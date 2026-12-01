@@ -156,8 +156,13 @@ slower speakers sooner.
   failures in a row, instead of staying silent until it expires.
 - *Speech during an unanswered turn.* If the caller spoke again while their last turn was still
   being transcribed, that turn's answer began over them, with nothing yet to clear. Both turns
-  now get one answer. In one earlier barge-in trial no `playback.clear` arrived; the run also
-  had the speech model reloading after each barge-in, and no cause was isolated.
+  now get one answer.
+- *Missed `playback.clear`.* After a few barge-ins the chat model answered in fragments ("The
+  Moon", then "The"), copying the cut-off replies in its history; such an answer had finished
+  playing before the caller spoke, so there was nothing to clear. Cut-off replies now reach the
+  model inside the caller's next message instead of as its own turns (direct trials: replies of
+  50–100 words instead of 1–5). A local run of the new code against jpk-main then cleared all
+  eight barge-ins on the same question at 200–201 ms, with full answers between.
 
 **Timings fix found here.** Client-owned responses reported no `vad_end_ms`, `stt_ms` or
 end-of-speech wait. The client's first response after a heard turn now carries them, including

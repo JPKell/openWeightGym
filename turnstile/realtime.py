@@ -95,6 +95,12 @@ class Invalid(Exception):
         self.code, self.message, self.status = code, message, status
 
 
+def cut_in(heard):
+    """How the model learns that the caller interrupted its reply, and how much of it they heard."""
+    return f'(You had begun to answer "{heard}" when I cut in.)'
+
+
+
 def number(value, low, high, name, integer=False):
     """A bounded number, or Invalid."""
     if type(value) not in ((int,) if integer else (int, float)) or isinstance(value, bool) or not low <= value <= high or value != value:
@@ -1015,8 +1021,30 @@ class Call:
         if instructions:
             system = (system + "\n\n" + instructions).strip()
         messages = [{"role": "system", "content": system}] if system else []
-        messages += [{"role": item["role"], "content": item["content"]} for item in self.items if item.get("content")]
+        # A reply cut off by the caller is shown to the model in the caller's next message, not as
+        # its own turn: models copy the length of their earlier replies, so a history of cut-off
+        # replies makes them answer in fragments, whatever marks them as interrupted.
+        cut = None
+        for item in self.items:
+            if not item.get("content"):
+                continue
+            if item["role"] == "assistant" and item.get("interrupted"):
+                cut = item["content"]
+                continue
+            content = item["content"]
+            if cut is not None and item["role"] == "user":
+                content, cut = cut_in(cut) + " " + content, None
+            messages.append({"role": item["role"], "content": content})
+        if cut is not None:
+            messages.append({"role": "user", "content": cut_in(cut)})
         messages += extra or []
+        joined = []
+        for message in messages:  # some chat templates require user and assistant turns to alternate
+            if joined and message["role"] == "user" == joined[-1]["role"] and isinstance(message["content"], str) and isinstance(joined[-1]["content"], str):
+                joined[-1] = {"role": "user", "content": joined[-1]["content"] + "\n" + message["content"]}
+            else:
+                joined.append(message)
+        messages = joined
         while len(messages) > 2 and len(json.dumps(messages)) > 200_000:
             messages.pop(1)
         return messages
@@ -1253,7 +1281,9 @@ class Call:
         if self.config["conversation"]["owner"] == "suite":
             self.items = [item for item in self.items if item["id"] != answer.item_id]
             if heard:
-                self.items.append({"id": answer.item_id, "role": "assistant", "content": heard})
+                whole = (speakable(answer.text) or answer.text).split()
+                self.items.append({"id": answer.item_id, "role": "assistant", "content": heard,
+                                   **({"interrupted": True} if len(heard.split()) < len(whole) else {})})
         if not answer.done:
             answer.done, answer.status = True, "cancelled"
             self.send({"type": "response.done", "response_id": answer.id, "item_id": answer.item_id, "status": "cancelled",

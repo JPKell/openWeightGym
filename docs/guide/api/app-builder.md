@@ -793,6 +793,9 @@ closes the socket rather than leave a session that can no longer hear or speak; 
 **The conversation is what was heard.** A completed answer joins the history whole. An
 interrupted one joins as `heard_text`: the phrases played completely, and the share of the
 current phrase's words its played samples cover. Send `playback.progress` for an exact count.
+The model is shown a cut-off reply inside the user's next message, as words it had begun when
+the user cut in, rather than as a reply of its own: models copy the length of their earlier
+replies, and would otherwise start answering in fragments.
 When the user speaks again before a turn's answer has started, that turn's `transcript.final`
 still arrives and its words join the history, and one answer follows the later turn for both.
 Conversation history stays in the server's memory for the session only.

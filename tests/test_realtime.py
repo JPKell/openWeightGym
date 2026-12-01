@@ -305,8 +305,9 @@ def test_barge_in_clears_playback_at_once_and_history_keeps_only_what_was_heard(
         read.until("transcript.final", text="Stop")
         read.until("response.done", status="completed")
         last = [body for _, path, body, _ in live.models.requests if path == "/v1/chat/completions"][-1]
-        assert last["messages"][2] == {"role": "assistant", "content": heard}
-        assert last["messages"][3] == {"role": "user", "content": "Stop"}
+        # The cut-off reply reaches the model inside the caller's next words, never as a turn of its own to imitate.
+        assert [one["role"] for one in last["messages"]] == ["system", "user"]
+        assert last["messages"][1]["content"] == "Tell me a story\n" + rt.cut_in(heard) + " Stop"
 
 
 def test_a_speech_model_that_keeps_failing_ends_the_session_instead_of_leaving_it_silent(live):
@@ -343,7 +344,7 @@ def test_speaking_again_before_a_turn_is_answered_gets_one_answer_to_both(live):
         done = read.until("response.done")
         assert done["status"] == "completed" and read.kinds().count("response.started") == 1
         chats = [body for _, path, body, _ in live.models.requests if path == "/v1/chat/completions"]
-        assert len(chats) == 1 and [one["content"] for one in chats[0]["messages"][1:]] == ["Book a table", "for two at seven"]
+        assert len(chats) == 1 and chats[0]["messages"][1:] == [{"role": "user", "content": "Book a table\nfor two at seven"}]
         assert "playback.clear" not in read.kinds()
 
 
@@ -478,7 +479,7 @@ def test_say_cancel_items_updates_text_only_progress_and_ping(live):
         assert read.until("response.done")["status"] == "completed" and len(read.audio) == before
         chat = [body for _, path, body, _ in live.models.requests if path == "/v1/chat/completions"][-1]
         assert chat["messages"][0]["content"] == "Be brief.\n\nAnswer in text."
-        assert {"role": "assistant", "content": "Welcome home."} in chat["messages"]
+        assert {"role": "user", "content": rt.cut_in("Welcome home.")} in chat["messages"]  # 1 of 20 heard
 
 
 def test_quiet_sessions_send_every_model_call_unlogged(live):
