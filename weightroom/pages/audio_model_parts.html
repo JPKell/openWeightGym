@@ -38,7 +38,7 @@
 {% else %}
 {{ select('gpu','GPU assignment',[('GPU 0','GPU 0'),('GPU 1','GPU 1'),('GPU 0 + GPU 1','GPU 0 + GPU 1'),('CPU','CPU only')]) }}
 {% endif %}
-{{ number('am-ram','Host RAM budget','MiB',1024,131072,8192,required=true) }}
+{{ number('am-ram','System RAM budget','MiB',1024,131072,8192,required=true,wide=true,help='Main memory (not GPU memory) for this model\'s engine, whether it runs on a GPU or the CPU. A GPU model still uses system RAM for its process, CUDA buffers, audio processing and file cache. The engine cannot use more than this, and the whole amount is reserved when the model loads, so other models must fit in what is left. Too low and the engine slows down or is stopped; too high and fewer models can be loaded at once. GPU memory is measured automatically.') }}
 {% if not live %}<div class="col-12"><label class="form-check"><input id="am-alone" name="alone" type="checkbox" class="form-check-input"><span class="form-check-label">Keep GPUs exclusive to this model</span></label><p class="form-text" id="exclusive-note">Music and sound models require exclusive GPUs.</p></div>{% else %}<div class="col-12 form-hint" id="am-exclusive-hint">Music and sound models require exclusive GPUs.</div>{% endif %}
 </div></section>
 <section id="panel-output" data-panel="output" hidden><div class="row g-3">

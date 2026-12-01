@@ -94,7 +94,7 @@
   {% if once %}
   {% call card('Copy now: shown once', class_='account-secrets', hint='Neither is shown again. Make a new one if it is lost.') %}
     {% for what, secret in once %}<p class="mb-1 small"><strong>{{ what }}.</strong> Copy it now: it is not shown again.</p>
-<pre class="secret">{{ secret }}</pre>{% endfor %}
+<pre class="secret"{% if loop.first %} data-shown-once{% endif %} tabindex="-1" aria-label="{{ what }}">{{ secret }}</pre>{% endfor %}
   {% endcall %}
   {% endif %}
 

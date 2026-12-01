@@ -207,7 +207,7 @@ def test_a_first_sign_in_chooses_a_password_and_sets_up_a_code_on_the_same_page(
     browser.post("/sign-out")
 
     setup = sign_in(browser, "cleo")
-    secret = re.search(r'<pre class="secret">(\w+)</pre>', setup.text).group(1)
+    secret = re.search(r'<pre class="secret"[^>]*>(\w+)</pre>', setup.text).group(1)
     assert "authenticator app" in setup.text
     assert '<h1 class="page-title wrap">Status</h1>' in sign_in(browser, "cleo", code=code_at(secret, int(time.time() // 30))).text
     browser.post("/sign-out")
@@ -222,7 +222,7 @@ def test_my_account_shows_and_changes_what_is_ones_own(desk):
     assert "No keys." in browser.get("/account/keys").text
 
     made = browser.post("/account/keys", data={"label": "<b>laptop</b>"})
-    key = re.search(r'<pre class="secret">(lc_[\w-]+)</pre>', made.text).group(1)
+    key = re.search(r'<pre class="secret"[^>]*>(lc_[\w-]+)</pre>', made.text).group(1)
     assert users.by_key(key).name == "pat"
     assert "&lt;b&gt;laptop&lt;/b&gt;" in made.text and "<b>laptop</b>" not in made.text  # what a person typed is never run as HTML
     assert made.history[0].status_code == 303
@@ -393,7 +393,7 @@ def test_the_users_page_adds_an_account_and_its_own_page_changes_it(desk):
     assert wrong.status_code == 400 and "a user name is lowercase letters" in wrong.text and 'value="Ada L"' in wrong.text
     assert re.search(r'<section class="card mb-3 users-add" id="add-account" data-add-panel="">', wrong.text)  # refused, the form stays open with what was typed
     added = browser.post("/users", data={"name": "ada", "group": "plain", "password": "on"})
-    secret = re.findall(r'<pre class="secret">(.+?)</pre>', added.text)
+    secret = re.findall(r'<pre class="secret"[^>]*>(.+?)</pre>', added.text)
     assert "Added ada." in added.text and "Temporary password." in added.text and len(secret) == 1 and "API key." not in added.text
     assert (users.listing("ada")[0]["password"], users.listing("ada")[0]["keys"]) == ("temporary", []) and secret[0] not in browser.get("/users/ada").text
 
@@ -443,9 +443,9 @@ def test_the_users_page_adds_an_account_and_its_own_page_changes_it(desk):
     browser.post("/users/ada", data={"do": "group", "group": "careful"})
     assert users.listing("ada")[0]["group"] == "careful" and "No group named" in browser.post("/users/ada", data={"do": "group", "group": "nobody"}).text
     again = browser.post("/users/ada", data={"do": "password-new"})
-    assert "Temporary password." in again.text and re.search(r'<pre class="secret">(.+?)</pre>', again.text).group(1) != secret[0]
+    assert "Temporary password." in again.text and re.search(r'<pre class="secret"[^>]*>(.+?)</pre>', again.text).group(1) != secret[0]
     made = browser.post("/users/ada", data={"do": "keys-add", "label": "laptop"})
-    key = re.search(r'<pre class="secret">(lc_[\w-]+)</pre>', made.text).group(1)
+    key = re.search(r'<pre class="secret"[^>]*>(lc_[\w-]+)</pre>', made.text).group(1)
     assert users.by_key(key).name == "ada" and "laptop" in made.text
     browser.post("/users/ada", data={"do": "enabled-no"})
     assert users.by_key(key) is None and 'class="account-status" data-account-status data-state="disabled">Disabled</span>' in browser.get("/users/ada").text

@@ -235,7 +235,7 @@ whole life, so later turns are not.
 
 A session's transcription, speech and chat models must fit on one node together, or creating it
 answers 503 `not_admitted` with what each member needs. Every audio model reserves its whole
-**Host RAM budget** (Models → Audio models, 8192 MiB unless changed) beside its card memory, so
+**System RAM budget** (Models → Audio models, 8192 MiB unless changed) beside its card memory, so
 two audio models and a large chat model can exceed a node's memory even when the cards have room.
 An administrator can lower each audio model's budget toward its measured peak, or choose a
 smaller chat model. With `"conversation": {"owner": "client"}` only the two audio models are held.

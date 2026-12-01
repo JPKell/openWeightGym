@@ -20,7 +20,7 @@ Use an account with [model management](/docs/system/abilities#ability-manage-mod
 
 ## Options
 
-Node pills switch between installed copies while retaining drafts. **Additional generation defaults (JSON)** preserves extra saved keys; **Session options (JSON)** follows the selected family's contract. **Discard changes** restores the saved editor state.
+**System RAM budget** (Hardware) is main memory, not GPU memory: a model on a GPU still uses system RAM for its process, CUDA buffers, audio processing and file cache, and the whole budget is reserved while it is loaded. Set it above the engine's real use with room to spare; an engine at its limit slows down as its cache is reclaimed. GPU memory is measured automatically. Node pills switch between installed copies. Choosing another model or node discards unsaved changes to an installed model, so returning to it shows its saved settings; an unfinished new model keeps its draft. **Additional generation defaults (JSON)** preserves extra saved keys; **Session options (JSON)** follows the selected family's contract. **Discard changes** restores the saved editor state.
 
 ## Limits and troubleshooting
 

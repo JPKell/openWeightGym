@@ -455,3 +455,20 @@ def test_enter_in_an_option_search_picks_a_match_not_the_kept_selection(desk):
         page.locator('#find').press('Enter')
         playwright.expect(page.locator('#weights')).to_have_value('late')
         browser.close()
+
+
+def test_a_new_api_key_takes_focus_selected_and_ready_to_copy(desk):
+    server, _, users = desk
+    sign_in(server, 'jordan')
+    with playwright.sync_playwright() as engine:
+        browser, page = browser_context(engine, server)
+        page.set_viewport_size({'width': 390, 'height': 700})
+        page.goto('http://console.test/account/keys')
+        page.locator('#label').fill('Focus check')
+        page.get_by_role('button', name='Make a key').click()
+        key = page.locator('[data-shown-once]')
+        playwright.expect(key).to_be_focused()
+        playwright.expect(key).to_be_in_viewport()
+        assert page.evaluate('getSelection().toString().trim()') == key.inner_text().strip()
+        assert key.inner_text().strip().startswith('lc_')
+        browser.close()

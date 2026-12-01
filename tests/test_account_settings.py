@@ -27,10 +27,10 @@ def test_key_disclosure_is_single_use_and_bound_to_creating_session(desk):
     url = created.headers['location']
     other = users.new_key('jordan')
     refused = server.get(url, headers={'cookie': 'weightroom=' + other})
-    assert '<pre class="secret">' not in refused.text
+    assert '<pre class="secret"' not in refused.text
     shown = server.get(url)
-    assert '<pre class="secret">' in shown.text
-    assert '<pre class="secret">' not in server.get(url).text
+    assert '<pre class="secret"' in shown.text
+    assert '<pre class="secret"' not in server.get(url).text
     assert len(users.listing('pat')[0]['keys']) == 1
 
 

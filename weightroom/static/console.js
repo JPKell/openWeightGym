@@ -377,4 +377,19 @@ window.suiteNodeLabel = name => name === 'front' ? 'Control node' : name;
     box.remove();
     said();
   });
+  // A secret shown only once (a new API key) takes focus, in view and selected, ready to copy.
+  function showOnce() {
+    const secret = document.querySelector('[data-shown-once]:not([data-shown])');
+    if (!secret) return;
+    secret.dataset.shown = 'yes';
+    secret.scrollIntoView({block: 'center'});
+    secret.focus({preventScroll: true});
+    const range = document.createRange();
+    range.selectNodeContents(secret);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showOnce);
+  else showOnce();
+  document.addEventListener('htmx:afterSettle', showOnce);
 })();

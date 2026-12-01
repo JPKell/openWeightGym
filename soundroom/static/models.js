@@ -351,13 +351,19 @@
     else { url.searchParams.delete('model'); url.searchParams.set('new','1'); }
     history.replaceState(null,'',url);
   }
+  // Leaving an installed model forgets its unsaved edits, so returning to it shows what is saved.
+  // A new model's unfinished setup is kept: nothing about it can look saved.
+  function discardDraft() {
+    if (!selected) { captureDraft(); return; }
+    drafts.delete(key()); dirty=false;
+  }
   function selectModel(name,node) {
     if (busy) return;
-    captureDraft(); activeNode=node; populate(name); updateLocation(); renderProfiles();
+    discardDraft(); activeNode=node; populate(name); updateLocation(); renderProfiles();
   }
   function startNew() {
     if (busy) return;
-    captureDraft();
+    discardDraft();
     activeNode=(accepting(activeNode) ? activeNode : computeNodes.find(one=>accepting(one.name))?.name) || activeNode;
     section='files'; populate(); updateLocation(); renderProfiles(); $('install-targets').querySelector('input:not(:disabled)')?.focus();
   }

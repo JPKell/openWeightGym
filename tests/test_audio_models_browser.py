@@ -109,7 +109,7 @@ def studio(desk):
         assert not errors
 
 
-def test_model_and_node_drafts_preserve_unknown_settings_and_save_to_selected_node(studio):
+def test_switching_models_or_nodes_forgets_unsaved_edits_and_saves_to_selected_node(studio):
     page,state = studio
     page.goto('http://console.test/models/audio?model=speaker')
     playwright.expect(page.locator('#am-total-models')).to_have_text('2')
@@ -118,13 +118,20 @@ def test_model_and_node_drafts_preserve_unknown_settings_and_save_to_selected_no
     page.locator('#am-option-speed').fill('1.5')
     page.locator('[aria-label="Configure speaker on nova: Loaded"]').click()
     playwright.expect(page.locator('#am-option-speed')).to_have_value('2')
+    # Coming back shows the saved values: unsaved edits never look saved.
     page.locator('[aria-label="Configure speaker on atlas: Loaded"]').click()
-    playwright.expect(page.locator('#am-option-speed')).to_have_value('1.5')
+    playwright.expect(page.locator('#am-option-speed')).to_have_value('1')
+    playwright.expect(page.locator('#am-draft-status')).to_have_text('Saved configuration')
     page.locator('[data-section="advanced"]').click()
     page.locator('#am-session').fill('{unfinished')
     page.locator('#am-profiles [data-model="song"] [data-identity]').click()
     page.locator('#am-profiles [data-model="speaker"] [data-identity]').click()
-    playwright.expect(page.locator('#am-session')).to_have_value('{unfinished')
+    playwright.expect(page.locator('#am-session')).not_to_have_value('{unfinished')
+    assert not page.evaluate('''()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented}''')
+    page.locator('[data-section="output"]').click()
+    page.locator('#am-option-speed').fill('1.5')
+    page.locator('[data-section="advanced"]').click()
+    page.locator('#am-session').fill('{unfinished')
     page.locator('#am-submit').click()
     playwright.expect(page.locator('#am-message')).to_contain_text('JSON')
     assert not state['posts']
@@ -169,7 +176,7 @@ def test_whisper_profile_reuses_audio_editor_and_saves_only_native_options(studi
 
 
 @pytest.mark.parametrize('width',[1440,390])
-def test_main_node_pills_switch_configuration_and_preserve_per_node_drafts(studio,width):
+def test_main_node_pills_switch_configuration_and_forget_unsaved_edits(studio,width):
     page,state=studio
     page.set_viewport_size({'width':width,'height':1100})
     page.goto('http://console.test/models/audio?model=speaker')
@@ -189,7 +196,8 @@ def test_main_node_pills_switch_configuration_and_preserve_per_node_drafts(studi
     playwright.expect(page.locator('#am-option-speed')).to_have_value('1')
     page.locator('#am-option-speed').fill('1.5')
     nova.locator('..').click()
-    playwright.expect(page.locator('#am-option-speed')).to_have_value('2.5')
+    playwright.expect(page.locator('#am-option-speed')).to_have_value('2')
+    page.locator('#am-option-speed').fill('2.5')
     assert parse_qs(urlsplit(page.url).query)['node']==['nova']
     assert not state['posts']
     page.locator('#am-submit').click()
@@ -199,7 +207,7 @@ def test_main_node_pills_switch_configuration_and_preserve_per_node_drafts(studi
     assert body['settings']['audiocpp']['defaults']['speed']==2.5
     assert state['inventories']['atlas'][0]['audiocpp']['defaults']['speed']==1
     atlas.locator('..').click()
-    playwright.expect(page.locator('#am-option-speed')).to_have_value('1.5')
+    playwright.expect(page.locator('#am-option-speed')).to_have_value('1')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
 
 
@@ -466,7 +474,7 @@ def test_multiple_node_pills_retain_drafts_and_track_every_install(studio):
     assert body['machines']==['atlas','nova'] and body['source_machine']=='vault'
     page.locator('#am-profiles [data-model="speaker"] [data-identity]').click()
     page.locator('[data-section="output"]').click()
-    playwright.expect(page.locator('#am-option-speed')).to_have_value('1.75')
+    playwright.expect(page.locator('#am-option-speed')).to_have_value('1')
 
 
 def test_background_installs_preserve_the_next_draft_and_report_partial_failure(studio):
