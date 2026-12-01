@@ -5824,6 +5824,15 @@ model access, and `load` when the model needs loading. The duration is capped by
 owned by the account, not by a connection; repeating it renews that account/model pair.
 `DELETE /loadcoach/hold/{model}` releases only the caller's hold.
 
+`POST /loadcoach/holds` with `{"models":[...],"seconds":N}` holds up to eight models as one set
+(the public `/v1/holds` sends it to a node offering them all). It first places the whole set on a
+disposable scheduler snapshot, the load-out joint fit without the exact-context rule; a set that
+cannot be resident together is refused at once with 503 and the reason. It then admits the
+models largest first, each through ordinary admission, and holds each under a per-set key, so
+it is independent of the account's single-model holds. A failure releases what was taken. The
+set lives and ends whole: `GET`, renewing `POST` and `DELETE /loadcoach/holds/{id}`, and a set
+that lost a model is released entirely. Sets are in memory; a restart ends them.
+
 Held models cannot be evicted or reconfigured underneath a call. Requests using a held model
 can continue while an incompatible load, unload-all or exclusive lock waits. Requests for
 other available cards still proceed. A queued unload or lock must not reserve the held card

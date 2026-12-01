@@ -157,3 +157,56 @@ def test_a_quiet_node_refuses_at_once_with_the_reason_and_held_models_give_an_es
     runner.running.append(Ticket('small', 'user', 'here', 'normal', server=small))
     assert runner.stuck(ticket, settings, set()) is None and ticket.stuck_since is None  # work in progress may free room
     models.db.close()
+
+
+def test_a_set_hold_keeps_models_resident_together_or_refuses_at_once(fake_llama_server, fake_cards):
+    """Realtime voice needs chat, hearing and speaking resident at once: held whole, renewed, released, or refused with why."""
+    models = {'chat': model('chat.gguf', ['GPU0'], mib=9000), 'other': model('other.gguf', ['GPU0'], mib=9000),
+              'say': model('say.gguf', ['GPU1'], mib=3000)}
+    with gateway(fake_llama_server, models, nvidia_smi=fake_cards[0], max_wait=8) as client:
+        for name in models:  # measured as they load
+            assert ask(client, name).status_code == 200
+        owner = add_user(client, 'owner', 'admin')
+        plain = add_user(client, 'plain', 'plain', by=owner)
+        assert client.post('/loadcoach/holds', headers=plain, json={'models': ['chat']}).status_code == 403
+        assert client.post('/loadcoach/holds', headers=owner, json={'models': ['chat', 'chat']}).status_code == 400
+        assert client.post('/loadcoach/holds', headers=owner, json={'models': ['nope']}).status_code == 404
+        held = client.post('/loadcoach/holds', headers=owner, json={'models': ['say', 'chat'], 'seconds': 60})
+        assert held.status_code == 201, held.text
+        hold = held.json()
+        assert hold['id'].startswith('hold_') and hold['models'] == ['chat', 'say'] and 55 < hold['seconds_left'] <= 60
+        status = client.get('/loadcoach/status', headers=owner).json()
+        assert {one['model'] for one in status['holds']} == {'chat', 'say'}
+        began = time.monotonic()
+        refused = client.post('/loadcoach/holds', headers=owner, json={'models': ['other', 'chat']})
+        assert refused.status_code == 503 and 'Not admitted' in refused.json()['error']['message']
+        assert int(refused.headers['retry-after']) > 0 and time.monotonic() - began < 3
+        # A model the set needs room from is held: asking for it alone is refused quickly too, with the wait.
+        alone = client.post('/v1/chat/completions', headers=owner, json={'model': 'other'})
+        assert alone.status_code == 503 and 'held' in alone.json()['error']['message']
+        assert [one['id'] for one in client.get('/loadcoach/holds', headers=owner).json()['data']] == [hold['id']]
+        renewed = client.post(f"/loadcoach/holds/{hold['id']}", headers=owner, json={'seconds': 100})
+        assert renewed.status_code == 200 and renewed.json()['seconds_left'] > 95
+        assert client.post(f"/loadcoach/holds/{hold['id']}", headers=owner, json={'seconds': 10**6}).status_code == 400
+        assert client.delete(f"/loadcoach/holds/{hold['id']}", headers=owner).json()['released'] is True
+        assert client.get(f"/loadcoach/holds/{hold['id']}", headers=owner).status_code == 404
+        assert client.get('/loadcoach/status', headers=owner).json()['holds'] == []
+        assert client.post('/v1/chat/completions', headers=owner, json={'model': 'other'}).status_code == 200
+
+
+def test_the_public_door_offers_set_holds(fake_llama_server, fake_cards):
+    models = {'chat': model('chat.gguf', ['GPU0'], mib=9000), 'say': model('say.gguf', ['GPU1'], mib=3000)}
+    with gateway(fake_llama_server, models, nvidia_smi=fake_cards[0], max_wait=8) as client:
+        owner = add_user(client, 'owner', 'admin')
+        assert client.post('/v1/holds', json={'models': ['chat']}).status_code == 401
+        assert client.post('/v1/holds', headers=owner, json={'models': ['chat'], 'extra': 1}).status_code == 400
+        assert client.post('/v1/holds', headers=owner, json={'models': ['nope']}).status_code == 404
+        held = client.post('/v1/holds', headers=owner, json={'models': ['chat', 'say'], 'seconds': 30})
+        assert held.status_code == 201, held.text
+        hold = held.json()
+        assert [one['id'] for one in client.get('/v1/holds', headers=owner).json()['data']] == [hold['id']]
+        assert client.get(f"/v1/holds/{hold['id']}", headers=owner).json()['models'] == hold['models']
+        assert client.post(f"/v1/holds/{hold['id']}", headers=owner, json={'seconds': 60}).json()['seconds'] == 60
+        assert client.delete(f"/v1/holds/{hold['id']}", headers=owner).json()['released'] is True
+        assert client.get(f"/v1/holds/{hold['id']}", headers=owner).status_code == 404
+        assert client.get('/v1/holds/whatever', headers=owner).status_code == 404

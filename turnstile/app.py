@@ -87,6 +87,8 @@ from loadcoach.platform_services import PlatformServices, PlatformServiceGate, S
 
 # Headers that belong to one connection, not to the request. They are made afresh on each side.
 HOP_HEADERS = {"connection", "content-length", "host", "keep-alive", "te", "trailer", "transfer-encoding", "upgrade"}
+HOLD_FIELDS = {"models", "seconds", "node"}  # POST /v1/holds
+HOLD_WAIT = 900  # seconds a new set hold may take to load its models
 NODE_HEADER = "x-suite-node"  # names the node a request is for, as ?node= does
 NO_WAKE = "x-turnstile-no-wake"  # a request with this header is never held to wake compute
 NO_WAKE_PATHS = frozenset({"/loadcoach/loadouts", "/loadcoach/plugins/mirror", "/loadcoach/alert-evidence",
@@ -890,6 +892,81 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                 fact.pop("wait", None)
         return {**told, "models": models}
 
+    async def set_holds(request: Request, user: User, path: str, body: bytes, named: str) -> Response:
+        """`/v1/holds`: keep several local models resident together on one node, for a while.
+
+        A new set goes to a node that offers every model (or the named one). Reading, renewing
+        and releasing ask every node, since a hold lives on the node that holds the models.
+        """
+        def relay_answer(answer: httpx.Response | None, extra: dict | None = None) -> Response:
+            """A node's answer about a hold, as the caller sees it."""
+            if answer is None:
+                return error(503, 'The node holding these models is not answering.', {'retry-after': f'{runtime_setting("busy_retry_seconds"):g}'})
+            try:
+                value = answer.json()
+            except ValueError:
+                return error(502, 'The node gave an unreadable answer.')
+            if extra and answer.is_success:
+                value.update(extra)
+            headers = {key: answer.headers[key] for key in ('retry-after',) if key in answer.headers}
+            return JSONResponse(value, answer.status_code, headers={'cache-control': 'no-store', **headers})
+        names = list(machines.names)
+        if path == '/v1/holds' and request.method == 'GET':
+            replies = await asyncio.gather(*(ask_compute(user, 'GET', '/loadcoach/holds', machine=name, timeout=5) for name in names))
+            data = [one for reply in replies if reply is not None and reply.is_success for one in reply.json().get('data', [])]
+            return JSONResponse({'object': 'list', 'data': data,
+                                 'unavailable_nodes': [name for name, reply in zip(names, replies) if reply is None]},
+                                headers={'cache-control': 'no-store'})
+        if path == '/v1/holds' and request.method == 'POST':
+            try:
+                asked = json.loads(body or b'{}')
+                if not isinstance(asked, dict):
+                    raise ValueError
+            except ValueError:
+                return error(400, 'Send a JSON object with models and seconds.')
+            if unknown := asked.keys() - HOLD_FIELDS:
+                return error(400, 'Unknown hold field(s): ' + ', '.join(sorted(unknown)) + '.')
+            wanted, target = asked.get('models'), asked.get('node') or named
+            if not isinstance(wanted, list) or not wanted or not all(isinstance(one, str) and one for one in wanted):
+                return error(400, 'models must list the local models to hold.')
+            if not isinstance(target, str):
+                return error(400, 'node must be a configured node name.')
+            if bad := [one for one in wanted if one in hosted.offered(user) or one in routing.roles.names()]:
+                return error(400, f'Hold specific local models rather than hosted models or roles: {", ".join(bad)}.')
+            facts = await facts_for(request, user)
+            if isinstance(facts, Response):
+                return facts
+            offered = facts.get('models', {})
+            where_each = []
+            for one in wanted:
+                entry = offered.get(one)
+                if not entry or entry.get('hosted') or entry.get('why_not'):
+                    return error(404, f'There is no permitted local model called {one}.')
+                where_each.append(set(facts.get('placements', {}).get(one) or [entry.get('machine')]))
+            together = sorted(set.intersection(*where_each) - {None})
+            if target:
+                target = node(target)
+                if target not in names:
+                    return error(404, f'No node called {target}.')
+                together = [one for one in together if one == target]
+            if not together:
+                return error(409, 'No single node offers all of these models' + (f' ({target} does not).' if target else '.'))
+            chosen = together[0]
+            aliases = facts.get('location_models', {})
+            local = [aliases.get(one, {}).get(chosen, one) for one in wanted]
+            sent = json.dumps({'models': local, **({'seconds': asked['seconds']} if 'seconds' in asked else {})}).encode()
+            answer = await ask_compute(user, 'POST', '/loadcoach/holds', sent, machine=chosen, timeout=HOLD_WAIT)
+            return relay_answer(answer, {'models': wanted} if local != wanted else None)
+        identifier = path.removeprefix('/v1/holds/')
+        if not re.fullmatch(r'hold_[0-9a-f]{24}', identifier) or request.method not in ('GET', 'POST', 'DELETE'):
+            return error(404, 'There is no such hold of yours.')
+        where = '/loadcoach/holds/' + identifier
+        for name in [node(named)] if named else names:
+            answer = await ask_compute(user, request.method, where, body if request.method == 'POST' else b'', machine=name, timeout=10)
+            if answer is not None and answer.status_code != 404:
+                return relay_answer(answer)
+        return error(404, 'There is no such hold of yours; it may have run out.')
+
     async def facts_for(request: Request, user: User) -> dict | Response:
         """Choose from the control node's retained fleet inventory; single-node facts keep their live path."""
         scope = discovery_key(user, ",".join(settings.machines), "/loadcoach/facts")
@@ -1580,6 +1657,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         # Sent on, and signed, as the caller sent it: decoding "a%2Fb" to "a/b" would make it another address.
         where = statement.address((request.scope.get("raw_path") or request.url.path.encode()).decode(), query)
         path = request.url.path
+        if port == settings.ports[0] and user is not None and (path == '/v1/holds' or path.startswith('/v1/holds/')):
+            return await set_holds(request, user, path, body, named)
         if port == settings.ports[0] and user is not None and path == '/loadcoach/hold' and request.method == 'POST':
             try:
                 held_model = json.loads(body).get('model')

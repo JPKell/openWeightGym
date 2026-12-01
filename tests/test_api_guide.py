@@ -109,6 +109,7 @@ def code_fields():
         'Music and sound': set(constant(soundroom, 'GENERATION_FIELDS')),
         'Script': set(constant(soundroom, 'SCRIPT_FIELDS')),
         'Voice': set(constant('soundroom/front.py', 'VOICE_FIELDS')),
+        'Hold': set(constant('turnstile/app.py', 'HOLD_FIELDS')),
         'Voice consent': set(constant('soundroom/front.py', 'CONSENT_FIELDS')),
         'Rerank': literal_set(function('loadcoach/rerank.py', 'checked'), 'query'),
         'Classifier': literal_set(function('loadcoach/classifier.py', 'validate'), 'questions'),
@@ -139,6 +140,8 @@ def code_routes():
     assert 'path == "/v1/workflows"' in turnstile and "'/v1/audio/translations'" in turnstile
     assert "request.url.path == '/v1/rerank'" in loadcoach
     dispatched = {('GET', '/v1/workflows'), ('POST', '/v1/audio/translations')}
+    assert "path == '/v1/holds'" in turnstile
+    dispatched |= {('POST', '/v1/holds'), ('GET', '/v1/holds'), ('GET', '/v1/holds/{id}'), ('POST', '/v1/holds/{id}'), ('DELETE', '/v1/holds/{id}')}
     dispatched |= {('POST', path) for path in constant('loadcoach/batches.py', 'ENDPOINTS')}
     dispatched |= {('POST', path) for path in constant('loadcoach/classifier.py', 'NATIVE_PATHS')}
     return declared, declared | dispatched

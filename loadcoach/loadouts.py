@@ -125,7 +125,7 @@ class Loadouts:
                 settings['flags'].pop('tensor-split', None)
         return name, {'settings': settings, 'order': current['order']}
 
-    def joint_fit(self, reviews, lock=''):
+    def joint_fit(self, reviews, lock='', exact=True):
         """Run the real placement rule on a disposable scheduler snapshot, pinning each pick.
 
         Existing Server objects are read only. The snapshot owns its maps, holds, wake event
@@ -170,7 +170,7 @@ class Loadouts:
                 server = Server(name, cards, launch, configured=settings, ready=True,
                                 mib=measure['mib'] if measure and len(measure['mib']) == len(cards) else None)
                 trial.servers[name] = server
-            if launch['flags']['ctx-size'] != settings['flags']['ctx-size'] or set(cards) != set(settings.get('gpus') or []):
+            if exact and (launch['flags']['ctx-size'] != settings['flags']['ctx-size'] or set(cards) != set(settings.get('gpus') or [])):
                 errors.append(f'{name} cannot be admitted at its exact saved cards and context.')
             trial.holds[name, 'preview'] = float('inf')
             placements.append({'name': name, 'cards': list(cards), 'context': launch['flags']['ctx-size'] or None, 'reuse': bool(reusable),

@@ -134,6 +134,11 @@ identifier returned when it was created.
 | `POST /v1/audio/transcriptions` | Speech to text |
 | `POST /v1/audio/translations` | Speech to English text, for models that translate |
 | `POST /v1/audio/diarizations` | Speech to text with speakers |
+| `POST /v1/holds` | Keep several local models loaded together for a while, or be refused at once with why |
+| `GET /v1/holds` | This account's set holds |
+| `GET /v1/holds/{id}` | One set hold and its time left |
+| `POST /v1/holds/{id}` | Renew a set hold |
+| `DELETE /v1/holds/{id}` | Release a set hold |
 | `POST /v1/voices` | Save a voice from a reference recording, with the speaker's consent on record |
 | `GET /v1/voices` | Saved voices this account owns or its group shares |
 | `GET /v1/voices/{id}` | One saved voice |
@@ -297,6 +302,36 @@ and `context.max`. Every answer says which in its `X-LoadCoach-Context-Tokens` h
 When `loaded_context` is less than `max_context`, the app may shorten the request or retry
 later. When they are equal, only a shorter request fits. Keep prompts within `guaranteed` when an
 answer must not depend on what else is loaded.
+
+## Keeping models loaded {#app-holds}
+
+Loading a model takes seconds to minutes. An app that needs several models answering
+quickly together, such as a chat model plus speech recognition and synthesis for a voice
+assistant, can hold them as a set with `POST /v1/holds`. The account needs the `hold` ability,
+and `seconds` is at most its group's hold limit (often 120). Renew before it runs out.
+
+```json
+{"models": ["qwen3-8b", "parakeet-tdt", "Qwen3-tts-1.7B-Base-q8"], "seconds": 120}
+```
+
+The server checks first whether the whole set can be resident together on one node (named with
+`node`, or the first node that offers all of them). If not, it answers at once with 503
+`Not admitted: …` and `Retry-After`, instead of waiting. Otherwise it loads the models, largest
+first, and answers 201 when all are held:
+
+```json
+{"id": "hold_9c2e…", "object": "hold", "models": ["qwen3-8b", "Qwen3-tts-1.7B-Base-q8", "parakeet-tdt"],
+ "node": "gpu-1", "seconds": 120, "seconds_left": 119.8, "expires_at": 1796113044}
+```
+
+`POST /v1/holds/{id}` with `{"seconds": 120}` renews it; `DELETE /v1/holds/{id}` releases it;
+`GET /v1/holds` lists the account's holds. A set is held whole: if one of its models stops (it
+crashed, or an administrator unloaded it), the whole hold ends and renewal answers 404 or 409.
+While held, other requests that need the held memory are refused with 503 `Not admitted` and
+the hold's remaining time as `Retry-After`. Realtime voice sessions hold their models
+themselves.
+
+**Hold fields:** `models`, `seconds`, `node`
 
 ## Thinking (reasoning) {#app-thinking}
 
@@ -656,6 +691,7 @@ Show `message` to the user. Branch on the status and `code`, not on the message 
 | 409 | A required model identity changed, every node holding the model is disabled for new work, or the request conflicts with current state | Read `message` before retrying |
 | 413 | The body is too large | Send less |
 | 429, 503 | Busy, out of allowance, or the model's node is unavailable | Wait for `Retry-After` when present; a spent allowance does not recover by retrying |
+| 503 `Not admitted: …` | The node is quiet but the model cannot fit: other programs use the memory, or held models are in the way | Answered within seconds instead of waiting. `message` names what is in the way; `Retry-After` is when a hold in the way ends, unless renewed |
 | 502, 504 | The model engine failed or timed out | Retry later, once |
 
 A stream that started with 200 can still end early. Check for a final chunk or terminal event.

@@ -29,6 +29,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import math
 import time
 from collections import deque
 from datetime import datetime
@@ -1217,6 +1218,129 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             runner.release(ticket)
         log.add("hold", "held", user.name, address(request), model=name, seconds=seconds)
         return JSONResponse({"model": name, "seconds": seconds})
+
+    # ---- set holds: several models kept resident together, for one caller ---------------------
+    #
+    # A realtime voice session needs its chat, hearing and speaking models resident at once.
+    # Holding them one by one could pin the first where the second needs room. A set is checked
+    # whole on a snapshot first and refused at once if the models cannot be resident together,
+    # then admitted largest first. All its models are held, or none.
+
+    set_holds: dict[str, dict] = {}
+
+    def set_hold_view(identity: str, held: dict) -> dict:
+        """One set hold as its owner sees it."""
+        now = time.monotonic()
+        left = min((runner.holds.get((name, held["key"]), now) for name in held["models"]), default=now) - now
+        return {"id": identity, "object": "hold", "models": held["models"], "node": config.machine_name,
+                "seconds": held["seconds"], "seconds_left": max(0, round(left, 1)), "expires_at": int(time.time() + max(0, left))}
+
+    def live_set_holds(user: User | None = None) -> dict[str, dict]:
+        """Set holds whose every model is still held; a set that lost one is released whole."""
+        runner.held()
+        for identity, held in list(set_holds.items()):
+            if any((name, held["key"]) not in runner.holds for name in held["models"]):
+                for name in held["models"]:
+                    runner.unhold(name, held["key"])
+                del set_holds[identity]
+        return {identity: held for identity, held in set_holds.items() if user is None or held["owner"] == (user.identity or user.name)}
+
+    async def set_hold(request: Request, user: User) -> Response:
+        """Load and hold a set of permitted local models together for `seconds`, or refuse at once with why."""
+        if denied := lacks(user, "hold"):
+            return denied
+        asked = await read_json(request, {"models", "seconds"})
+        if isinstance(asked, Response):
+            return asked
+        names, seconds = asked.get("models"), asked.get("seconds", 60)
+        if not isinstance(names, list) or not 1 <= len(names) <= 8 or not all(isinstance(name, str) for name in names) or len(set(names)) != len(names):
+            return error(400, "models must list 1–8 different local model names.")
+        if type(seconds) not in (int, float) or not 0 < seconds <= user.group.max_hold:
+            return error(400, f"seconds must be above zero and at most {user.group.max_hold:g}.")
+        for name in names:
+            if name not in library.names() or not user.group.may_use(name):
+                return error(404, f"No permitted local model called {name!r}.")
+            if not Path(library.get(name)["flags"]["model"]).is_file():
+                return error(404, f"The model file of {name} is missing.")
+        if len(live_set_holds(user)) >= 8:
+            return error(409, "You already have 8 set holds on this node; release one first.")
+        if draining:
+            return not_now()
+        await runner.look()
+
+        def size(name: str) -> float:
+            """Largest first: unmeasured models reserve whole cards, so they go first."""
+            settings = library.get(name)
+            measure = library.measure(name, settings)
+            return sum(measure["mib"]) if measure else float("inf")
+        ordered = sorted(names, key=size, reverse=True)
+        snapshot = loadouts.joint_fit([{"name": name, "effective": library.get(name), "errors": []} for name in ordered],
+                                      request.headers.get("x-loadcoach-lock", ""), exact=False)
+        if not snapshot["fits"]:
+            held_ends = [until - time.monotonic() for (_, _), until in runner.holds.items()]
+            wait = max(1, min(3600, math.ceil(min(held_ends)))) if held_ends else 30
+            why = " ".join(snapshot["errors"]) or "These models cannot be resident together on this node."
+            log.add("hold", "refused", user.name, address(request), models=ordered, why=why)
+            return error(503, f"Not admitted: {why} Other holds end in about {wait} seconds unless renewed." if held_ends else f"Not admitted: {why}",
+                         {"retry-after": str(wait)})
+        identity = "hold_" + secrets.token_hex(12)
+        key = f"{user.name} {identity}"
+        taken: list[str] = []
+        try:
+            for name in ordered:
+                ticket = await take_turn(request, user, name, settings=library.get(name))
+                if isinstance(ticket, Response):
+                    log.add("hold", "refused", user.name, address(request), models=ordered, **reason(ticket.body))
+                    for one in taken:
+                        runner.unhold(one, key)
+                    return ticket
+                runner.hold(name, key, seconds)
+                taken.append(name)
+                runner.release(ticket)
+        except BaseException:
+            for one in taken:
+                runner.unhold(one, key)
+            raise
+        set_holds[identity] = {"owner": user.identity or user.name, "key": key, "models": ordered, "seconds": seconds}
+        log.add("hold", "held", user.name, address(request), models=ordered, seconds=seconds, hold=identity)
+        return JSONResponse(set_hold_view(identity, set_holds[identity]), 201)
+
+    async def set_hold_list(request: Request, user: User) -> Response:
+        """This caller's set holds on this node."""
+        return JSONResponse({"object": "list", "data": [set_hold_view(identity, held) for identity, held in live_set_holds(user).items()]},
+                            headers={"cache-control": "no-store"})
+
+    async def set_hold_one(request: Request, user: User) -> Response:
+        """GET reads, POST renews for `seconds`, DELETE releases one of this caller's set holds."""
+        identity = request.path_params["identifier"]
+        held = live_set_holds(user).get(identity)
+        if held is None:
+            return error(404, "There is no such hold of yours on this node; it may have run out.")
+        if request.method == "DELETE":
+            for name in held["models"]:
+                runner.unhold(name, held["key"])
+            del set_holds[identity]
+            log.add("hold", "released", user.name, address(request), models=held["models"], hold=identity)
+            return JSONResponse({"id": identity, "object": "hold", "released": True})
+        if request.method == "POST":
+            if denied := lacks(user, "hold"):
+                return denied
+            asked = await read_json(request, {"seconds"})
+            if isinstance(asked, Response):
+                return asked
+            seconds = asked.get("seconds", held["seconds"])
+            if type(seconds) not in (int, float) or not 0 < seconds <= user.group.max_hold:
+                return error(400, f"seconds must be above zero and at most {user.group.max_hold:g}.")
+            if any(not user.group.may_use(name) for name in held["models"]):
+                return error(403, "You may no longer use every held model.")
+            for name in held["models"]:
+                server = runner.serving(name)
+                if not server or server.dead():
+                    return error(409, f"{name} is no longer loaded; release this hold and create it again.")
+            for name in held["models"]:
+                runner.hold(name, held["key"], seconds)
+            held["seconds"] = seconds
+        return JSONResponse(set_hold_view(identity, held))
 
     async def unhold(request: Request, user: User) -> Response:
         """Give up one's own hold. Administrative unload waits for remaining holds."""
@@ -3199,6 +3323,11 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             route("/loadcoach/unload", unload, "POST"),
             route("/loadcoach/hold", hold, "POST"),
             route("/loadcoach/hold/{name:path}", unhold, "DELETE"),
+            route("/loadcoach/holds", set_hold, "POST"),
+            route("/loadcoach/holds", set_hold_list),
+            route("/loadcoach/holds/{identifier}", set_hold_one),
+            route("/loadcoach/holds/{identifier}", set_hold_one, "POST"),
+            route("/loadcoach/holds/{identifier}", set_hold_one, "DELETE"),
             route("/loadcoach/lock", lock, "POST"),
             route("/loadcoach/unlock", unlock, "POST"),
             route("/loadcoach/clear", clear, "POST"),
