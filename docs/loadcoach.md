@@ -6939,11 +6939,18 @@ servers: `others(card)`. LoadCoach knows its servers by their process numbers.
 
 Some engines take far more of a card than `nvidia-smi` lists against their processes: on the
 owner's RTX 5060 Ti cards an idle audio.cpp server listed 212 MiB while its card showed 2004 MiB
-used. So `bring_up` asks the cards afresh just before it starts a model, and `attribute()` counts
-the card's growth beyond what the new server's processes list as that server's own `unseen`
-memory. `others()` leaves it out and `takes()` adds it, so evicting the server frees it in the
-plan. A concurrent load on the same card makes the growth ambiguous, and then nothing is
-attributed. The stored measurement keeps only the listed figure (problem 1 of
+used. audio.cpp allocates through CUDA's virtual-memory calls (`cuMemCreate`/`cuMemMap`), which
+the driver does not list against the process, and takes most of it on its first request, not
+at load. So `bring_up` asks the cards afresh just before it starts a model, and `baseline()`
+notes in `foreign` what of each card's unlisted memory belongs to no model server. Every
+`measure()` after that (after a load, after each `/v1/audio/*`, image or video request, and
+once more before a server stops) runs `attribute()`: the card's unlisted memory beyond
+`foreign` and beyond the other servers' shares becomes this server's `unseen` memory, kept at
+its peak. `others()` leaves it out, and the stored measurement includes it, so evicting the
+server frees it in the plan and a plan made before the model loads again reserves all of it.
+A concurrent load on the same card makes the growth ambiguous, and then nothing is attributed.
+Two pool engines growing on one card at once may credit both growths to the first looked at;
+the card's total stays right, and each model's peak is corrected on a later load (problem 1 of
 [the realtime voice plan](realtime-voice-plan.md)).
 
 **A model takes what it measured.** `takes(server, card)` is that figure, or the whole card

@@ -134,6 +134,53 @@ def test_chat_returns_after_audio_models_whose_card_memory_nvidia_smi_does_not_l
         assert time.monotonic() - began < 5
 
 
+def test_card_memory_an_audio_engine_takes_unlisted_on_its_first_request_is_kept_in_its_measure(fake_llama_server, fake_cards):
+    """audio.cpp lists about 250 MiB against its pid but takes about 2.6 GB of pools on its first request.
+
+    The measure kept only the listed part, so plans made before it loaded (a set hold beside a
+    large chat model) left it no room. The growth is now its own, and its measure keeps it.
+    """
+    models = {'say': model('say.gguf', ['GPU1'], mib=200)}
+    with gateway(fake_llama_server, models, nvidia_smi=fake_cards[0], max_wait=8) as client:
+        (fake_cards[1] / '0.json').write_text('{"1": 500}')  # a desktop's share of the card stays its own
+        assert ask(client, 'say', grow_hidden=1800).status_code == 200
+        assert client.post('/loadcoach/unload').status_code == 200  # measured once more as it goes
+        measured = {one['name']: one['measured'] and one['measured']['mib'] for one in client.get('/loadcoach/models').json()['models']}
+        assert measured == {'say': [2000]}
+        assert ask(client, 'say').status_code == 200  # loads again without the pool yet: the plan keeps its peak
+        loaded = {one['model']: one['mib'] for one in client.get('/loadcoach/status').json()['loaded']}
+        assert loaded == {'say': [2000]}
+
+
+def test_unlisted_growth_on_a_shared_card_is_credited_once_and_never_to_foreign_memory():
+    runner = Runner(Config(gpus=('GPU0',)), None, models=Models(':memory:'))
+    look = lambda used, **pids: setattr(runner, 'seen', {'cards': {0: {'total': 16000, 'used': used}},  # noqa: E731
+                                                       'pids': {int(pid[1:]): {0: mib} for pid, mib in pids.items()}})
+    hear = Server('hear', ('GPU0',), {}, ready=True)
+    hear.process = type('P', (), {'pid': 1})()
+    runner.servers['hear'] = hear
+    look(700, p1=200)  # 500 unlisted before `say` starts: hear holds none of it, so it is foreign
+    say = Server('say', ('GPU0',), {})
+    say.process = type('P', (), {'pid': 2})()
+    runner.servers['say'] = say
+    runner.baseline(say)
+    assert runner.foreign == {'GPU0': 500}
+    say.ready = True
+    look(3200, p1=200, p2=300)  # say's first request took 2200 unlisted
+    runner.attribute(say)
+    runner.attribute(hear)
+    assert say.unseen == [2200] and hear.unseen is None
+    assert runner.uses(say) == [2500] and runner.others('GPU0') == 500
+    look(4200, p1=200, p2=300)  # now hear's took 1000
+    runner.attribute(hear)
+    runner.attribute(say)
+    assert (say.unseen, hear.unseen) == ([2200], [1000])
+    look(2700, p1=200, p2=300)  # a pool given back: the peak stays the room the model needs
+    runner.attribute(say)
+    assert say.unseen == [2200]
+    runner.models.db.close()
+
+
 def test_a_quiet_node_refuses_at_once_with_the_reason_and_held_models_give_an_estimated_wait():
     models = Models(':memory:')
     for name in ('big', 'small'):

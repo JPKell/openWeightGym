@@ -109,8 +109,10 @@ class Server:
     ready: bool = False  # False while the model is still loading
     used: float = 0.0  # when a request last started on it; the longest idle is replaced first
     mib: list[int] | None = None  # what the model measured on each of its cards, in their order. None until it has been measured
-    # Card memory its process took when it loaded that nvidia-smi does not list against its pids
-    # (audio.cpp's CUDA pools, for one). Counted as this server's, so evicting it frees that too.
+    # Card memory its process took that nvidia-smi does not list against its pids (audio.cpp's
+    # CUDA virtual-memory pools, for one), at its load or while it answered: the peak seen, so a
+    # pool that is freed and taken again is still room the model needs. Counted as this server's
+    # and kept in its measure, so evicting it frees that too and later plans reserve it.
     unseen: list[int] | None = None
     rss_mib: int | None = None  # current measured resident host RAM, including child processes
     rss_peak_mib: int | None = None
@@ -220,6 +222,10 @@ class Runner:
         # None if it could not be asked, and then no card is shared.
         self.seen: dict | None = None
         self.seen_at = 0.0
+        # Each card's memory that is in no process's listing and belongs to no model server (a
+        # driver's own, a desktop's pools), as last found before a model was started on it. Growth
+        # of the unlisted memory beyond this, and beyond other servers' `unseen`, is a server's own.
+        self.foreign: dict[str, int] = {}
         self._gpu_members_seen = None
         self._gpu_members_at = 0.0
         self._gpu_members = {}  # owned session membership for this GPU reading only
@@ -607,34 +613,54 @@ class Runner:
         if engine_for(server.settings).id=='sdcpp' and not engine_for(server.settings).model.fixed_split(server.settings,len(server.cards)):
             whole=True
         index = server.cards.index(card)
-        return math.inf if whole else server.mib[index] + (server.unseen[index] if server.unseen else 0)
+        return math.inf if whole else server.mib[index]  # with the unlisted part it holds (see `measure`)
 
-    async def card_use(self, cards: tuple[str, ...]) -> dict[str, int] | None:
-        """What each card holds now, freshly asked, before a model is started on it. None if a card cannot be seen."""
-        if not cards:
+    def unlisted(self, card: str) -> int | None:
+        """MiB of a card in use at the last look that nvidia-smi lists against no process. None if the card is not seen."""
+        now, number = self.known(card), telemetry_index(self.config, card)
+        if now is None:
             return None
-        await self.look(fresh=True)
-        found = {card: self.known(card) for card in cards}
-        return None if any(value is None for value in found.values()) else {card: value["used"] for card, value in found.items()}
+        return max(0, now["used"] - sum(uses.get(number, 0) for uses in self.seen["pids"].values()))
 
-    def attribute(self, server: Server, before: dict[str, int] | None) -> None:
-        """Count the card memory a load took, beyond what nvidia-smi lists for its processes, as the server's own.
+    def ambiguous(self, server: Server) -> bool:
+        """True while another model loads on one of a server's cards: growth there could be either's."""
+        return any(other is not server and not other.ready and set(other.cards) & set(server.cards)
+                   for other in self.reservations())
 
-        Some engines (audio.cpp's CUDA memory pools) take far more of a card than nvidia-smi lists
-        against their pids. Left as another program's, it is never freed by evicting them, and a
-        model that needs it waits forever. A concurrent load on the same card makes the growth
-        ambiguous, so nothing is attributed then.
+    def baseline(self, server: Server) -> None:
+        """Before a server starts, note what of its cards' unlisted memory belongs to no model server (see `foreign`)."""
+        if self.ambiguous(server):
+            return  # a load in progress would be counted as foreign: keep the earlier baseline
+        for card in server.cards:
+            if (hidden := self.unlisted(card)) is not None:
+                self.foreign[card] = max(0, hidden - self.hidden_of_others(server, card))
+
+    def hidden_of_others(self, server: Server, card: str) -> int:
+        """The unlisted memory of a card already counted as other model servers' own."""
+        return sum(other.unseen[other.cards.index(card)] for other in self.reservations()
+                   if other is not server and card in other.cards and other.unseen)
+
+    def attribute(self, server: Server) -> None:
+        """Count the card memory a server holds, beyond what nvidia-smi lists for its processes, as its own.
+
+        Some engines (audio.cpp's CUDA virtual-memory pools) take far more of a card than
+        nvidia-smi lists against their pids, and take most of it on their first request rather
+        than at load. Left as another program's, it is never freed by evicting them, and a model
+        that needs it waits forever; left out of the measure, plans made before the model loads
+        put others in its room. Each look after a load or a request credits the card's unlisted
+        growth beyond `foreign` and the other servers' shares. A concurrent load on the same card
+        makes the growth ambiguous, so nothing is attributed then. Two pool engines growing on
+        one card at once may credit both growths to the one looked at first; the card's total
+        stays right, and each model's own peak is corrected on a later load.
         """
-        listed = self.listed_uses(server)
-        if before is None or listed is None or any(
-                other is not server and not other.ready and set(other.cards) & set(server.cards) for other in self.reservations()):
+        if not server.cards or self.ambiguous(server):
             return
-        unseen = []
-        for card, mib in zip(server.cards, listed):
-            now = self.known(card)
-            if now is None:
-                return
-            unseen.append(max(0, now["used"] - before[card] - mib))
+        unseen = list(server.unseen or [0] * len(server.cards))
+        for index, card in enumerate(server.cards):
+            hidden = self.unlisted(card)
+            if hidden is None or card not in self.foreign:
+                continue
+            unseen[index] = max(unseen[index], hidden - self.foreign[card] - self.hidden_of_others(server, card))
         server.unseen = unseen if any(unseen) else None
 
     def free(self, card: str, without: tuple[Server, ...] | list[Server] = ()) -> float:
@@ -1000,7 +1026,9 @@ class Runner:
                 loaded = None
             server.process, server.listener, server.said = None, None, b""
             server.settings = at_context(original, context)
-            server.mib = None
+            server.mib, server.unseen = None, None
+            await self.look(fresh=True)
+            self.baseline(server)
             try:
                 await self.start(server)
                 await self.measure(server)
@@ -1033,6 +1061,9 @@ class Runner:
                 await self.stop(server)
             server.process, server.listener, server.said = None, None, b""
             server.settings = at_context(original, best["context"])
+            server.unseen = None
+            await self.look(fresh=True)
+            self.baseline(server)
             await self.start(server)
             await self.measure(server)
 
@@ -1171,9 +1202,14 @@ class Runner:
         if not server.cards:
             return
         await self.look(fresh=True)
-        # The record keeps what nvidia-smi lists; `attribute` adds the unlisted part of a load, through `takes`.
-        if (uses := self.listed_uses(server)) and self.models.stored(server.model):
-            server.mib = self.models.measured(server.model, server.settings, uses)
+        self.attribute(server)
+        # The record keeps what nvidia-smi lists with the unlisted part the server was found to hold,
+        # so a plan made before it loads again reserves all of it.
+        if uses := self.uses(server):
+            if self.models.stored(server.model):
+                server.mib = self.models.measured(server.model, server.settings, uses)
+            elif server.mib and len(server.mib) == len(uses):  # removed while loaded: nothing to keep, but its room is still taken
+                server.mib = [max(pair) for pair in zip(server.mib, uses)]
 
     async def bring_up(self, server: Server, replaced: list[Server]) -> None:
         """Stop the models being replaced, start the new one, and tell dispatch how it went."""
@@ -1197,10 +1233,11 @@ class Runner:
             if server.calibrating:
                 await self.calibrate(server)
             else:
-                before = await self.card_use(server.cards)
+                if server.cards:
+                    await self.look(fresh=True)  # what the cards hold before it starts
+                    self.baseline(server)
                 await self.start(server)
                 await self.measure(server)
-                self.attribute(server, before)  # against the fresh look `measure` just took
             if self.manages_ram(server):
                 # The child is measured before ordinary requests can use it. Recheck host
                 # room without its own loading reservation, after replaced children exited.

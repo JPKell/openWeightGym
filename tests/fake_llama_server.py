@@ -11,7 +11,8 @@ streams one small piece of thinking after another for that long, like a model ca
 reports, and exit as the real one does if a card has not that much left. A request body with
 `"grow": N` makes it use N more from then on, like a model that grows while it answers.
 `--hidden-mib N` also takes N MiB of each card that nvidia-smi's process list leaves out, as
-audio.cpp's CUDA memory pools do. `--takes N` makes it need N seconds to load. `--context-mib` adds the context size to
+audio.cpp's CUDA memory pools do, and `"grow_hidden": N` takes N more of it, as those pools do on
+their first request. `--takes N` makes it need N seconds to load. `--context-mib` adds the context size to
 `--mib`, so context-fitting tests observe a different allocation at each size.
 """
 
@@ -144,9 +145,16 @@ if "--mib" in arguments:
     if "--split-total" in arguments:
         needed //= len(flag("--device").split(","))
     use(needed)
+def hide(mib):
+    """Take `mib` more MiB of each card this was started on that nvidia-smi's process list leaves out."""
+    from fake_nvidia_smi import FOLDER, hidden
+
+    had = hidden().get(os.getpid(), {})
+    (FOLDER / f"hidden-{os.getpid()}.json").write_text(json.dumps({int(card[-1]): had.get(int(card[-1]), 0) + mib for card in flag("--device").split(",")}))
+
+
 if "--hidden-mib" in arguments:
-    from fake_nvidia_smi import FOLDER
-    (FOLDER / f"hidden-{os.getpid()}.json").write_text(json.dumps({int(card[-1]): int(flag("--hidden-mib")) for card in flag("--device").split(",")}))
+    hide(int(flag("--hidden-mib")))
 if "--takes" in arguments:  # seconds it needs to load, before it answers /health
     time.sleep(float(flag("--takes")))
 
@@ -380,6 +388,8 @@ class Handler(BaseHTTPRequestHandler):
         time.sleep(request.get("sleep", 0))
         if "grow" in request:
             use(request["grow"])
+        if "grow_hidden" in request:
+            hide(request["grow_hidden"])
         if "messages" in request and "--ctx-size" in arguments:
             words = sum(len(str(message.get("content", "")).split()) for message in request["messages"])
             if words > int(flag("--ctx-size")):  # here a word is a token

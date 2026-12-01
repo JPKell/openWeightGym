@@ -180,3 +180,10 @@ on jpk-main during the run: the speech engine survived all eight barge-ins.
 **Timings fix found here.** Client-owned responses reported no `vad_end_ms`, `stt_ms` or
 end-of-speech wait. The client's first response after a heard turn now carries them, including
 the app's own time.
+
+**Audio card memory in the measure.** audio.cpp allocates its CUDA pools through virtual-memory
+calls the driver does not list against the process, and takes most of them on its first request.
+The record kept only the listed part (parakeet 252 MiB of about 2.6 GB), so a plan made before
+it loaded could leave a card with nothing free. Every measure now credits a server with its
+cards' unlisted growth beyond what belongs to no model server and to other servers, and the
+stored measure keeps that peak ([LoadCoach](loadcoach.md), Other programs).
