@@ -48,6 +48,8 @@ class Models:
         self.word_samples = 2400  # 100 ms of speech per word
         self.chunk_delay = 0.0
         self.holds = []
+        self.speech_fails = False  # a speech model that stopped and cannot come back
+        self.transcribe_delay = 0.0
 
     async def handler(self, request):
         path = request.url.path
@@ -69,6 +71,7 @@ class Models:
                 assert file.getframerate() == 16000
                 seconds = file.getnframes() / 16000
             said = self.heard.pop(0) if self.heard else ""
+            await asyncio.sleep(self.transcribe_delay)
             words = [{"word": word, "start": 0.1 + index * 0.2, "end": 0.25 + index * 0.2} for index, word in enumerate(said.split())]
             return httpx.Response(200, json={"text": said, "words": words, "duration": seconds})
         if path == "/v1/chat/completions":
@@ -87,6 +90,8 @@ class Models:
             return httpx.Response(200, content=chunks(), headers={"content-type": "text/event-stream"})
         if path == "/v1/audio/speech":
             assert body["stream_format"] == "audio" and body["response_format"] == "pcm"
+            if self.speech_fails:
+                return httpx.Response(503, json={"error": {"message": "Not admitted: say does not fit on this node."}})
             total = len(body["input"].split()) * self.word_samples * 2
 
             async def pcm():
@@ -302,6 +307,44 @@ def test_barge_in_clears_playback_at_once_and_history_keeps_only_what_was_heard(
         last = [body for _, path, body, _ in live.models.requests if path == "/v1/chat/completions"][-1]
         assert last["messages"][2] == {"role": "assistant", "content": heard}
         assert last["messages"][3] == {"role": "user", "content": "Stop"}
+
+
+def test_a_speech_model_that_keeps_failing_ends_the_session_instead_of_leaving_it_silent(live):
+    live.models.heard = ["Hello"]
+    live.models.answers = ["One. Two. Three. Four."]
+    live.models.speech_fails = True
+    with connect(live, create(live).json()) as socket:
+        read = Reader(socket)
+        read.until("session.ready")
+        speak(socket)
+        failures = [read.until("error", code="speech_failed") for _ in range(rt.FAILURES_TO_END)]
+        assert all("does not fit" in one["message"] for one in failures)
+        ended = read.until("error", code="model_unavailable")
+        assert ended["fatal"] is True and "Create a new session" in ended["message"]
+        with pytest.raises(AssertionError, match="closed"):
+            read.until("never")
+    assert live.service.sessions == {}
+
+
+def test_speaking_again_before_a_turn_is_answered_gets_one_answer_to_both(live):
+    """An answer to the earlier words would start while the caller is talking, with nothing yet to clear."""
+    live.models.heard = ["Book a table", "for two at seven"]
+    live.models.answers = ["Booked for two at seven."]
+    live.models.transcribe_delay = 0.4
+    with connect(live, create(live).json()) as socket:
+        read = Reader(socket)
+        read.until("session.ready")
+        speak(socket, quiet_frames=7)  # the first turn ends; it is still being transcribed when the caller goes on
+        speak(socket, loud_frames=8, quiet_frames=0)
+        read.until("transcript.final", text="Book a table")
+        for _ in range(8):
+            socket.send_bytes(QUIET)
+        read.until("transcript.final", text="for two at seven")
+        done = read.until("response.done")
+        assert done["status"] == "completed" and read.kinds().count("response.started") == 1
+        chats = [body for _, path, body, _ in live.models.requests if path == "/v1/chat/completions"]
+        assert len(chats) == 1 and [one["content"] for one in chats[0]["messages"][1:]] == ["Book a table", "for two at seven"]
+        assert "playback.clear" not in read.kinds()
 
 
 def test_hold_to_talk_commits_by_hand_and_24_khz_input_is_heard_at_16(live):

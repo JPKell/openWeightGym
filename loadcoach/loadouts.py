@@ -11,7 +11,7 @@ import secrets
 import time
 
 from . import model_setup
-from .models import at_context
+from .models import at_context, contexts
 from .runner import Refusal, Server
 from .media_setup import profile_key
 
@@ -140,12 +140,34 @@ class Loadouts:
             needs += f' and reserves its whole {budget} MiB host-RAM cap'
         return said + needs + '.'
 
-    def joint_fit(self, reviews, lock='', exact=True):
+    def joint_fit(self, reviews, lock='', exact=True, displace=()):
         """Run the real placement rule on a disposable scheduler snapshot, pinning each pick.
 
         Existing Server objects are read only. The snapshot owns its maps, holds, wake event
         and fake ready servers, so neither rejection nor preview can unload or pin anything.
+        Without `exact`, a member placed at more than its smallest measured context is stepped
+        down when a later member has no room, and each placement says the context it planned.
         """
+        ceilings = {}
+        while True:
+            plan = self.joint_attempt(reviews, lock, exact, displace, ceilings)
+            if plan['fits'] or exact or not plan['errors']:
+                return plan
+            lower = None
+            for placed in plan['placements']:
+                review = next(one for one in reviews if one['name'] == placed['name'])
+                if not isinstance(placed['context'], int):
+                    continue  # a loaded member counts too: an idle one can be reloaded smaller
+                smaller = [size for size in contexts(review['effective']) if isinstance(size, int) and size < placed['context']]
+                if smaller:
+                    lower = placed['name'], max(smaller)
+                    break  # the largest member first: members are reviewed largest first
+            if lower is None:
+                return plan
+            ceilings[lower[0]] = lower[1]
+
+    def joint_attempt(self, reviews, lock, exact, displace, ceilings):
+        """One pass of joint_fit with each member's context capped by `ceilings`."""
         trial = copy.copy(self.runner)
         trial.servers = dict(self.runner.servers)
         trial.holds = dict(self.runner.holds)
@@ -153,6 +175,23 @@ class Loadouts:
         trial.seen = copy.deepcopy(self.runner.seen)
         trial.wake, trial.note = asyncio.Event(), lambda *_, **__: None
         placements, leaves, errors = [], [], []
+
+        def forget(old):
+            """A process removed only from the snapshot must not reappear as an outside GPU user
+            when the next member's placement is calculated."""
+            trial.servers.pop(old.model, None)
+            if trial.seen and old.process:
+                used = trial.seen['pids'].pop(old.process.pid, {})
+                for card, mib in used.items():
+                    if card in trial.seen['cards']:
+                        trial.seen['cards'][card]['used'] = max(0, trial.seen['cards'][card]['used'] - mib)
+            if old.model not in leaves:
+                leaves.append(old.model)
+        # Idle members already loaded may be planned as reloaded after the others: a large model
+        # with an automatic split needs empty cards, and small members can then use what it leaves.
+        for server in displace:
+            if trial.servers.get(server.model) is server:
+                forget(server)
         held = trial.holder()
         if held and held.token != lock:
             errors.append('Another GPU lock is active.')
@@ -160,9 +199,12 @@ class Loadouts:
             if review['errors']:
                 continue
             name, settings = review['name'], review['effective']
+            ceiling = ceilings.get(name, 0)
             server = trial.serving(name, settings)
-            reusable = server and server.ready and not server.dead() and trial.answers(server, settings)
-            fitted = None if reusable else trial.fit(name, settings, set(), configured=settings)
+            reusable = (server and server.ready and not server.dead() and trial.answers(server, settings)
+                        and not (ceiling and isinstance(server.settings['flags'].get('ctx-size'), int)
+                                 and server.settings['flags']['ctx-size'] > ceiling))
+            fitted = None if reusable else trial.fit(name, settings, set(), configured=settings, ceiling=ceiling)
             if not reusable and fitted is None:
                 errors.append(self.no_room(trial, name, settings))
                 continue
@@ -171,16 +213,7 @@ class Loadouts:
             else:
                 launch, cards, gone = fitted
                 for old in [*trial.replacements(name, settings), *gone]:
-                    trial.servers.pop(old.model, None)
-                    # A process removed only from the snapshot must not reappear as an
-                    # outside GPU user when the next member's placement is calculated.
-                    if trial.seen and old.process:
-                        used = trial.seen['pids'].pop(old.process.pid, {})
-                        for card, mib in used.items():
-                            if card in trial.seen['cards']:
-                                trial.seen['cards'][card]['used'] = max(0, trial.seen['cards'][card]['used'] - mib)
-                    if old.model not in leaves:
-                        leaves.append(old.model)
+                    forget(old)
                 measure = self.library.measure(name, launch)
                 server = Server(name, cards, launch, configured=settings, ready=True,
                                 mib=measure['mib'] if measure and len(measure['mib']) == len(cards) else None)

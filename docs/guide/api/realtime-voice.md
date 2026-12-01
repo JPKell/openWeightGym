@@ -27,7 +27,9 @@ and `capabilities.chat`). A [saved voice](/docs/api/voices) gives the assistant 
 
 If the user speaks during step 3 or while the audio is still playing, the server sends
 `playback.clear` (stop and discard queued audio now) and `turn.interrupted` with the
-`heard_text` the conversation keeps, then listens to the new turn. With
+`heard_text` the conversation keeps, then listens to the new turn. If the user starts again
+before an answer has begun (while their last words are still being transcribed), nothing is
+cleared: both turns' words join the conversation and one answer follows. With
 `"turn_detection": {"type": "manual"}` there is no automatic turn-taking: send `input.commit`
 when the user releases the talk button.
 
@@ -239,3 +241,15 @@ answers 503 `not_admitted` with what each member needs. Every audio model reserv
 two audio models and a large chat model can exceed a node's memory even when the cards have room.
 An administrator can lower each audio model's budget toward its measured peak, or choose a
 smaller chat model. With `"conversation": {"owner": "client"}` only the two audio models are held.
+
+A chat model with a context range (a minimum context below its maximum) is loaded below its
+largest measured context when that is what leaves card memory for the audio models, whatever
+order they were loaded in before.
+
+## When the models fail {#realtime-failures}
+
+A failing stage sends an `error` (`transcription_failed`, `response_failed` or `speech_failed`)
+and the session listens on. After three failures in a row with no success between, it sends a
+fatal `model_unavailable` and closes, rather than stay silent until it expires: create a new
+session. A barge-in does not unload the speech model; the sentence it was making finishes unheard,
+and the next answer waits for it.

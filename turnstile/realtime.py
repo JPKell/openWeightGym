@@ -51,6 +51,7 @@ UTTERANCE_SECONDS = 60
 EVENT_BYTES = 262144
 AUDIO_AHEAD_SECONDS = 10  # input may arrive this far ahead of real time, for clients that send recorded audio
 TOOL_ROUNDS = 8
+FAILURES_TO_END = 3  # model failures in a row (no success between) that end a session rather than leave it silent
 FRAME_BYTES = 4800  # 100 ms of output per binary frame
 URGENT = {"playback.clear", "turn.interrupted", "input.speech_started", "input.speech_stopped", "transcript.partial", "pong"}
 
@@ -603,6 +604,7 @@ class Call:
         self.partial_mark = 0
         self.item_for_utterance = None
         self.turns: asyncio.Queue = asyncio.Queue(maxsize=8)
+        self.owed = False  # a turn went unanswered because the caller kept talking
         self.heard_turn = None  # client-owned: the last heard turn's end and timings, for the client's answer to it
         self.answer: Answer | None = None
         self.answering = asyncio.Lock()
@@ -611,6 +613,8 @@ class Call:
         self.warned_fast = False
         self.toollocker = None
         self.tasks: list[asyncio.Task] = []
+        self.failures = 0  # model failures since the last success
+        self.ending = asyncio.Event()
 
     @staticmethod
     def item_id():
@@ -666,6 +670,20 @@ class Call:
         self.send({"type": "error", "code": code, "message": message, **({"event_type": event_type} if event_type else {}),
                    **({"fatal": True} if fatal else {}), **more})
 
+    def failed(self, code, message, **more):
+        """A model failed: say so, and end the session once failures repeat with no success between,
+        rather than leave the caller with a session that can no longer hear or speak."""
+        self.error(code, message, **more)
+        self.failures += 1
+        if self.failures >= FAILURES_TO_END and not self.ending.is_set():
+            self.error("model_unavailable", f"The session's models failed {self.failures} times in a row, so it has ended. "
+                       "Create a new session; if this repeats, the models may not fit together on their node.", fatal=True)
+            self.ending.set()
+
+    def succeeded(self):
+        """A model answered: the run of failures is over."""
+        self.failures = 0
+
     def set_state(self, state):
         """Say when the session starts listening, thinking or speaking."""
         if state != self.state:
@@ -685,14 +703,20 @@ class Call:
                    "config": public_config(self.config), "limits": self.realtime.limits(),
                    "held": self.session.held, "expires_at": int(self.session.expires)})
         self.set_state("listening")
+        ending = asyncio.ensure_future(self.ending.wait())
+        self.tasks.append(ending)
         try:
             async with asyncio.timeout(max(1, self.session.expires - time.time())):
                 while True:
                     receiving = asyncio.ensure_future(self.websocket.receive())
-                    done, _ = await asyncio.wait({receiving, writing}, return_when=asyncio.FIRST_COMPLETED)
+                    done, _ = await asyncio.wait({receiving, writing, ending}, return_when=asyncio.FIRST_COMPLETED)
                     if writing in done:
                         receiving.cancel()
                         writing.result()
+                    if ending in done:
+                        receiving.cancel()
+                        await self.flushed()
+                        break
                     message = receiving.result()
                     if message["type"] == "websocket.disconnect":
                         break
@@ -702,10 +726,7 @@ class Call:
                         await self.event(message["text"])
         except TimeoutError:
             self.error("session_expired", f"Realtime sessions last at most {SESSION_MINUTES} minutes; create a new one.", fatal=True)
-            with suppress(Exception):
-                async with asyncio.timeout(2):
-                    while self.urgent or self.out:
-                        await asyncio.sleep(.01)
+            await self.flushed()
         except (WebSocketDisconnect, RuntimeError):
             pass
         except Exception:  # noqa: BLE001 - a broken socket ends the session; nothing of the caller's is logged
@@ -721,6 +742,13 @@ class Call:
             await asyncio.gather(*self.tasks, *([self.answer.task] if self.answer and self.answer.task else []), return_exceptions=True)
             with suppress(Exception):
                 await self.websocket.close()
+
+    async def flushed(self):
+        """Give queued events (a fatal error above all) up to two seconds to reach the caller."""
+        with suppress(Exception):
+            async with asyncio.timeout(2):
+                while self.urgent or self.out:
+                    await asyncio.sleep(.01)
 
     # ---- hearing ----------------------------------------------------------------------------
 
@@ -837,21 +865,34 @@ class Call:
             try:
                 heard = await self.transcribe(pcm, words=True)
             except (Invalid, httpx.HTTPError) as problem:
-                self.error("transcription_failed", getattr(problem, "message", "The transcription model is not answering."), item_id=item)
+                self.failed("transcription_failed", getattr(problem, "message", "The transcription model is not answering."), item_id=item)
                 continue
+            self.succeeded()
             stt_ms = round((time.monotonic() - began) * 1000)
             words = [{"word": one["word"], "start": round(one["start"] + start_ms / 1000, 3), "end": round(one["end"] + start_ms / 1000, 3)}
                      for one in heard.get("words", []) or [] if "start" in one and "end" in one]
             said = (heard.get("text") or "").strip()
             self.send({"type": "transcript.final", "item_id": item, "text": said, "words": words, "language": heard.get("language")})
-            if not said:
+            if said:
+                self.items.append({"id": item, "role": "user", "content": said})
+            elif not self.owed:
                 continue
-            self.items.append({"id": item, "role": "user", "content": said})
             timings = {"vad_end_ms": round((decided - speech_end) * 1000), "stt_ms": stt_ms}
             if self.config["conversation"]["owner"] == "suite" and self.config["turn_detection"]["create_response"]:
+                if await self.superseded():
+                    self.owed = True  # the caller went on talking: their next turn is answered with this one
+                    continue
+                self.owed = False
                 await self.start_answer("turn", speech_end=speech_end, timings=timings, wait=True)
             elif self.config["conversation"]["owner"] == "client":
                 self.heard_turn = (speech_end, timings)
+
+    async def superseded(self):
+        """Whether the caller spoke again before this turn was answered. Answering it then would talk
+        over them, with nothing to clear yet, so the next turn answers both."""
+        while self.speaking_user and not self.closed:
+            await asyncio.sleep(.02)
+        return not self.turns.empty()
 
     # ---- answers ----------------------------------------------------------------------------
 
@@ -1010,6 +1051,7 @@ class Call:
             began = time.monotonic()
             for _ in range(TOOL_ROUNDS):
                 calls = await self.model_round(answer, self.chat_body(messages, definitions, tool_choice), began)
+                self.succeeded()
                 if not calls:
                     break
                 tool_choice = "auto" if tool_choice else None
@@ -1023,7 +1065,7 @@ class Call:
             raise
         except Exception as problem:  # noqa: BLE001 - the client hears why the answer failed
             message = problem.message if isinstance(problem, Invalid) else "The conversation model failed: " + str(problem)[:300]
-            self.error(problem.code if isinstance(problem, Invalid) else "response_failed", message, response_id=answer.id)
+            self.failed(problem.code if isinstance(problem, Invalid) else "response_failed", message, response_id=answer.id)
             answer.phrases.put_nowait(None)
             await self.finish(answer, "failed")
 
@@ -1140,9 +1182,10 @@ class Call:
             try:
                 await self.synthesize(answer, segment)
             except (Invalid, httpx.HTTPError) as problem:
-                self.error("speech_failed", getattr(problem, "message", "The speech model is not answering."), response_id=answer.id)
+                self.failed("speech_failed", getattr(problem, "message", "The speech model is not answering."), response_id=answer.id)
                 answer.segments.remove(segment)
                 continue
+            self.succeeded()
             self.send({"type": "playback.segment", "response_id": answer.id, "segment": segment.number, "text": segment.text,
                        "start_sample": segment.start, "samples": segment.samples})
 

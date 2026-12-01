@@ -184,6 +184,7 @@ class Ticket:
     validate_settings: Callable[[dict], None] | None = field(default=None, repr=False)
     estimate: dict | None = None  # the admission snapshot, never a resource reservation
     context: int = 0  # inferred tokens a text request needs; may grow an idle server's window, never refuses
+    ceiling: int = 0  # the largest context a load for this ticket may choose, so a set hold leaves room for its other members
     stuck_since: float | None = None  # when a quiet node was first seen unable to place it; see Runner.stuck
 
 
@@ -874,9 +875,9 @@ class Runner:
         return min(plans, key=lambda plan: (max((server.idle_since for server in plan[1]), default=0),
                                             -sum(self.free(card, leave + plan[1]) for card in plan[0])))
 
-    def fit(self, model: str, settings: dict, taken: set[str], *, configured: dict | None = None) -> tuple[dict, tuple[str, ...], list[Server]] | None:
+    def fit(self, model: str, settings: dict, taken: set[str], *, configured: dict | None = None, ceiling: int = 0) -> tuple[dict, tuple[str, ...], list[Server]] | None:
         """Apply the live resident cap to the normal memory placement plan."""
-        placed = self._fit(model,settings,taken,configured=configured)
+        placed = self._fit(model,settings,taken,configured=configured,ceiling=ceiling)
         limit = self.config.max_loaded_models
         if placed is None or not limit:
             return placed
@@ -916,7 +917,7 @@ class Runner:
                   why=f'a request needs about {ticket.context} tokens; it was loaded with {loaded}')
         return placed
 
-    def _fit(self, model: str, settings: dict, taken: set[str], *, configured: dict | None = None) -> tuple[dict, tuple[str, ...], list[Server]] | None:
+    def _fit(self, model: str, settings: dict, taken: set[str], *, configured: dict | None = None, ceiling: int = 0) -> tuple[dict, tuple[str, ...], list[Server]] | None:
         """Prefer maximum context, evicting only stale idle models, then try smaller measured sizes.
 
         An uncalibrated model first reserves empty cards to measure its three contexts. Until
@@ -936,7 +937,7 @@ class Runner:
                 count = layout["gpus"]
                 if self.impossible_layout(model, layout):
                     continue
-                placed = self.fit(model, layout, taken, configured=configured)
+                placed = self.fit(model, layout, taken, configured=configured, ceiling=ceiling)
                 if placed:
                     return placed
                 if count == 1:
@@ -954,6 +955,8 @@ class Runner:
             placed = self.place(model, settings, taken, calibrating=True, configured=configured)
             return (settings, *placed) if placed else None
         for context in reversed(contexts(settings)):
+            if ceiling and isinstance(context, int) and context > ceiling:
+                continue  # a set hold planned a smaller context so that its other members fit
             candidate = at_context(settings, context)
             if not self.models.measure(model, candidate):
                 continue  # a failed or unobserved size cannot be used to predict a fit
@@ -1349,7 +1352,7 @@ class Runner:
                         ticket.error = Refusal(503, f"{ticket.model} has too few enabled cards. Change its Cards setting or enable a card under System → Compute nodes.")
                         ticket.turn.set()
                         continue
-                    placed = self.fit(ticket.model, loading, taken)
+                    placed = self.fit(ticket.model, loading, taken, ceiling=ticket.ceiling)
                     if placed is None:
                         if ticket.observe:
                             ticket.observe('queue')

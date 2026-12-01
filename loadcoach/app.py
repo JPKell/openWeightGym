@@ -588,6 +588,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         work: dict | None = None,
         validate_settings=None,
         context: int = 0,
+        ceiling: int = 0,
     ) -> Ticket | Response:
         """Wait in line on this request's behalf. Returns the ticket, or the response that ends it."""
         asked = request.headers.get("x-loadcoach-priority")
@@ -612,6 +613,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             work=work,
             validate_settings=validate_settings,
             context=context,
+            ceiling=ceiling,
         )
         if flight:
             flight.ticket = ticket
@@ -998,6 +1000,10 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             yield content
 
         complete, broke, timed_out = False, "", False
+        # Streamed speech left by its caller part-way (a barge-in) keeps its engine: the audio
+        # child finishes the line it was making and discards it, rather than reloading the model.
+        speech_stream = (request.url.path == "/v1/audio/speech" and isinstance(asked, dict)
+                         and asked.get("stream_format") in ("audio", "sse"))
         media_capture = media.Capture(upstream.headers.get('content-type', ''),**({'max_event':704*2**20} if request.url.path.startswith('/v1/videos/') else {})) if media else None
 
         async def answer():
@@ -1028,7 +1034,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
                 finally:
                     if media_capture:  # generated media load weights on their first request: measure what the run left resident
                         with anyio.CancelScope(shield=True):
-                            if not complete or broke:
+                            if broke or not (complete or speech_stream):
                                 await runner.stop(ticket.server)
                             else:
                                 await runner.measure(ticket.server)
@@ -1274,8 +1280,28 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             measure = library.measure(name, settings)
             return sum(measure["mib"]) if measure else float("inf")
         ordered = sorted(names, key=size, reverse=True)
-        snapshot = loadouts.joint_fit([{"name": name, "effective": library.get(name), "errors": []} for name in ordered],
-                                      request.headers.get("x-loadcoach-lock", ""), exact=False)
+        reviews = [{"name": name, "effective": library.get(name), "errors": []} for name in ordered]
+        lock = request.headers.get("x-loadcoach-lock", "")
+        snapshot = loadouts.joint_fit(reviews, lock, exact=False)
+        # Members loaded first in another order (say small audio models, one per card) can block a
+        # large member that needs empty cards. Idle, unheld members may be reloaded after it.
+        movable = [server for name in ordered if (server := runner.servers.get(name)) and server.ready
+                   and not runner.busy(server) and not runner.pinned(server)]
+        if not snapshot["fits"] and movable:
+            again = loadouts.joint_fit(reviews, lock, exact=False, displace=movable)
+            if again["fits"]:
+                snapshot = again
+        if snapshot["fits"]:
+            # A member the plan reloads (displaced, or loaded larger than its planned context) is
+            # unloaded now: an idle server that still answers would otherwise be used as it is.
+            reloaded = {one["name"] for one in snapshot["placements"] if not one["reuse"]}
+            for server in movable:
+                if server.model in reloaded and runner.servers.get(server.model) is server and not runner.busy(server) and not runner.pinned(server):
+                    del runner.servers[server.model]
+                    await runner.stop(server)
+                    log.add("model", "unloaded", user.name, address(request), model=server.model,
+                            why="reloaded as a set hold planned")
+            runner.wake.set()
         if not snapshot["fits"]:
             held_ends = [until - time.monotonic() for (_, _), until in runner.holds.items()]
             wait = max(1, min(3600, math.ceil(min(held_ends)))) if held_ends else 30
@@ -1286,9 +1312,12 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         identity = "hold_" + secrets.token_hex(12)
         key = f"{user.name} {identity}"
         taken: list[str] = []
+        # Each member loads no larger than planned, so the first one cannot take its largest
+        # context and leave no room for the rest.
+        planned = {one["name"]: one["context"] for one in snapshot["placements"] if not one["reuse"] and isinstance(one["context"], int)}
         try:
             for name in ordered:
-                ticket = await take_turn(request, user, name, settings=library.get(name))
+                ticket = await take_turn(request, user, name, settings=library.get(name), ceiling=planned.get(name, 0))
                 if isinstance(ticket, Response):
                     log.add("hold", "refused", user.name, address(request), models=ordered, **reason(ticket.body))
                     for one in taken:

@@ -220,3 +220,23 @@ def test_context_range_and_refusal_shapes():
     assert at_most["code"] == "context_too_small" and "largest window m allows" in at_most["message"]
     assert context_refusal(b'{"error": {"message": "bad grammar"}}', "m", 8192, None) is None
     assert context_refusal(b"not json", "m", 8192, None) is None
+
+
+def test_a_set_hold_loads_a_large_member_at_the_context_that_leaves_room_for_the_rest(fake_llama_server, fake_cards):
+    """Loaded first at its largest context, `new` would leave `say` no room; the hold plans and loads a smaller measured one."""
+    models = {"new": adaptive(), "say": model("say.gguf", ["GPU0"], mib=6000)}
+    with gateway(fake_llama_server, models, nvidia_smi=fake_cards[0], max_wait=8) as caller:
+        assert context(ask(caller, "new")) == 10000  # measured at 2000, 6000 and 10000
+        assert ask(caller, "say").status_code == 200
+        held = caller.post("/loadcoach/holds", json={"models": ["say", "new"], "seconds": 60})
+        assert held.status_code == 201, held.text
+        assert held.json()["models"] == ["new", "say"]
+        listed = {one["name"]: one for one in caller.get("/loadcoach/models").json()["models"]}
+        assert listed["new"]["context_loaded"] == 6000 and listed["say"]["loaded"]
+        assert caller.delete(f"/loadcoach/holds/{held.json()['id']}").status_code == 200
+        caller.post("/loadcoach/unload")
+        assert context(ask(caller, "new")) == 10000  # loaded alone, at its largest: an idle server that would still answer
+        held = caller.post("/loadcoach/holds", json={"models": ["new", "say"], "seconds": 60})
+        assert held.status_code == 201, held.text
+        listed = {one["name"]: one for one in caller.get("/loadcoach/models").json()["models"]}
+        assert listed["new"]["context_loaded"] == 6000 and listed["say"]["loaded"]

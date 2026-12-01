@@ -685,6 +685,86 @@ def test_streamed_speech_comes_natively_or_one_sentence_at_a_time(music, manifes
         assert native.requests[0][1]["voice"] == "af_heart"
 
 
+def ask_and_leave(app, body, after=1):
+    """Raw ASGI: ask for streamed speech, read `after` pieces of audio, then hang up. Gives the pieces read."""
+    import asyncio
+    pieces, left = [], asyncio.Event()
+
+    async def receive():
+        if not hasattr(receive, "sent"):
+            receive.sent = True
+            return {"type": "http.request", "body": json.dumps(body).encode(), "more_body": False}
+        await left.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        if message["type"] == "http.response.body" and message.get("body"):
+            pieces.append(message["body"])
+            if len(pieces) >= after:
+                left.set()
+                await asyncio.sleep(0)
+
+    scope = {"type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1", "method": "POST",
+             "scheme": "http", "path": "/v1/audio/speech", "raw_path": b"/v1/audio/speech", "query_string": b"", "root_path": "",
+             "headers": [(b"authorization", b"Bearer secret"), (b"content-type", b"application/json")],
+             "client": ("127.0.0.1", 1), "server": ("127.0.0.1", 80)}
+    return scope, receive, send, pieces
+
+
+def test_a_barge_in_lets_the_line_finish_unheard_instead_of_killing_the_engine(music, manifest):
+    """Leaving a stream between pieces keeps the native server; the next line waits for the abandoned one."""
+    import asyncio
+
+    class SlowNative(FakeNative):
+        def __init__(self, fail=False):
+            super().__init__(fail)
+            self.finished = 0
+
+        async def stream(self, path, sent):
+            self.requests.append((path, sent))
+            for number in range(4):
+                if number:
+                    await asyncio.sleep(.05)
+                if self.fail and number == 2:
+                    raise RuntimeError("audio.cpp stopped: fixture")
+                yield {"type": "speech.audio.delta", "audio": base64.b64encode(b"\x01\x00" * 480).decode()}
+            self.finished += 1
+
+        async def call(self, path, **kwargs):
+            self.requests.append((path, kwargs["json"]))
+            return {"audio": base64.b64encode(wav_bytes(seconds=.5, rate=24000, channels=1)).decode()}
+
+    reference = base64.b64encode(wav_bytes(seconds=1, rate=16000, channels=1)).decode()
+    clone = {**music, "audiocpp": {**music["audiocpp"], "family": "qwen3_tts", "kind": "clone"}}
+    asked = {"model": "q", "input": "Hello there.", "voice_audio": reference, "voice_text": "Hi.", "stream_format": "audio"}
+
+    async def run(native, settings, body):
+        app = create_app({"token": "secret", "settings": settings, "installation": {"manifest": manifest}, "cards": []}, native)
+        scope, receive, send, pieces = ask_and_leave(app, body)
+        await app(scope, receive, send)
+        left = len(pieces)
+        scope, receive, send, again = ask_and_leave(app, body, after=99)  # the next line, heard whole
+        try:
+            await app(scope, receive, send)
+        except RuntimeError:  # a failing native run ends a raw PCM stream part-way
+            assert native.fail
+        return left, b"".join(again)
+
+    native = SlowNative()
+    left, again = asyncio.run(run(native, clone, asked))
+    assert left == 1 and native.stops == 0 and native.finished == 2  # the abandoned line finished, unheard
+    assert again == b"\x01\x00" * 480 * 4
+    failing = SlowNative(fail=True)
+    asyncio.run(run(failing, clone, asked))
+    assert failing.stops >= 1  # a run that fails while draining still kills the server
+    speech = {**music, "audiocpp": {**music["audiocpp"], "family": "kokoro_tts", "kind": "speech"}}
+    native = SlowNative()
+    left, again = asyncio.run(run(native, speech, {"model": "k", "input": "One. Two? Three!", "voice": "af_heart", "stream_format": "audio"}))
+    # one sentence at a time: nothing is killed, the abandoned line makes no more than its sentences, the next is whole
+    assert left == 1 and native.stops == 0 and abs(len(again) - 3 * 24000) <= 12
+    assert [sent["input"] for _, sent in native.requests][-3:] == ["One.", "Two?", "Three!"] and len(native.requests) <= 6
+
+
 def test_audio_capture_counts_streamed_or_whole_audio_without_keeping_it():
     from soundroom import stream
     capture = stream.Capture("audio/pcm")

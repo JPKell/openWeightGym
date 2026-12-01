@@ -325,7 +325,9 @@ and `seconds` is at most its group's hold limit (often 120). Renew before it run
 The server checks first whether the whole set can be resident together on one node (named with
 `node`, or the first node that offers all of them). If not, it answers at once with 503
 `Not admitted: …` and `Retry-After`, instead of waiting. Otherwise it loads the models, largest
-first, and answers 201 when all are held:
+first, and answers 201 when all are held. A model with a context range is loaded below its
+largest context when that is what leaves room for the rest of the set. Idle members already
+loaded are reloaded when their placement or context would block the others:
 
 ```json
 {"id": "hold_9c2e…", "object": "hold", "models": ["qwen3-8b", "Qwen3-tts-1.7B-Base-q8", "parakeet-tdt"],
@@ -333,8 +335,9 @@ first, and answers 201 when all are held:
 ```
 
 `POST /v1/holds/{id}` with `{"seconds": 120}` renews it; `DELETE /v1/holds/{id}` releases it;
-`GET /v1/holds` lists the account's holds. A set is held whole: if one of its models stops (it
-crashed, or an administrator unloaded it), the whole hold ends and renewal answers 404 or 409.
+`GET /v1/holds` lists the account's holds. A set is held until it runs out or is released, and
+then renewal answers 404. A held model that stops (it crashed) stays held and is loaded again
+by its next request.
 While held, other requests that need the held memory are refused with 503 `Not admitted` and
 the hold's remaining time as `Retry-After`. Realtime voice sessions hold their models
 themselves.
@@ -783,9 +786,15 @@ the app's own time to answer.
 
 **Error codes:** `invalid_event`, `invalid_config`, `invalid_audio`, `unauthorized`, `model_unavailable`, `not_admitted`, `transcription_failed`, `response_failed`, `speech_failed`, `tool_failed`, `tool_timeout`, `response_active`, `client_owned`, `suite_owned`, `empty_input`, `input_too_fast`, `input_too_long`, `session_expired`, `internal_error`
 
+If the session's models fail three times in a row (`transcription_failed`, `response_failed` or
+`speech_failed` with no success between), the server sends a fatal `model_unavailable` error and
+closes the socket rather than leave a session that can no longer hear or speak; create a new one.
+
 **The conversation is what was heard.** A completed answer joins the history whole. An
 interrupted one joins as `heard_text`: the phrases played completely, and the share of the
 current phrase's words its played samples cover. Send `playback.progress` for an exact count.
+When the user speaks again before a turn's answer has started, that turn's `transcript.final`
+still arrives and its words join the history, and one answer follows the later turn for both.
 Conversation history stays in the server's memory for the session only.
 
 **Client-owned conversations** (`conversation.owner: "client"`) keep their own history and model:

@@ -125,17 +125,39 @@ hold-to-talk at p50 965 ms. Turnstile treated only `"stream": true` as streaming
 `stream_format` speech until the whole sentence was synthesized. `c073fcc` relays it as it is
 made, which gave the figures above.
 
-**Not measured here.**
-- *The full session with the chat model.* On jpk-main the 35B model and the two audio models
-  cannot be resident together. Each audio engine reserves its whole 8192 MiB host-RAM budget,
-  although its measured peak is about 2.2 GB. Two of them plus the 35B exceed LoadCoach's
-  22.5 GB service memory, though the cards have room. So a session naming the chat model is
-  refused with 503, `Retry-After: 30` and "… It needs 332 MiB of card memory and reserves its
-  whole 8192 MiB host-RAM cap." Lowering those two models' **Host RAM budget** (for example to
-  4096 MiB) would let them co-reside. That is the owner's setting, so it was left unchanged and
-  the session was measured client-owned.
-- *Client and ToolLocker tools* need the chat model in the session, so they are covered only by
-  fake-model tests.
+**Full session with the chat model.** The owner then lowered both audio models' System RAM
+budget to about 6144 MiB and added `qwen3.6-35b-a3b-tight` (131072-token maximum, 65000 minimum).
+A server-owned session through the front door (`c073fcc` there, `8444a0e` on jpk-main), with the
+saved cloned voice:
+
+| Measure | p50 | p95 | n |
+|---|---|---|---|
+| Hands-free, end of speech → first audio (600 ms `silence_ms`; stt 190, first token 225, first audio 202 ms at the server) | 1,302 ms | 1,391 ms | 10 |
+| Hold-to-talk, `input.commit` → first audio | 665 ms | 832 ms | 10 |
+| Barge-in: onset → `playback.clear` | 202 ms | 203 ms | 2 |
+
+A client function tool and a ToolLocker tool were each called and answered. Hands-free is about
+0.1 s over the 1.2 s target; `silence_ms` 500 would bring it under, at the cost of cutting off
+slower speakers sooner.
+
+**Fixes found in that run.**
+- *Barge-in unloaded the speech model.* LoadCoach and the audio child killed an audio engine
+  whenever a streamed request did not finish, because audio.cpp cannot cancel a run. Every
+  barge-in therefore reloaded Qwen3-TTS (3.5 s and a weight upload), and with the 262k chat model
+  resident the reload sometimes found no room, so every later answer was `speech_failed` until the
+  session expired. Now an abandoned speech line finishes unheard (killed only after 60 s or on
+  failure) and the next request waits for it.
+- *Set holds and load order.* With the audio models already loaded, one per card, a set hold with
+  the 262k model was refused, while holding the chat model first worked. The joint plan gave the
+  first, largest member its largest context, which left no card memory for the rest. The plan now
+  steps such a member down to a smaller measured context, and the hold loads it no larger than
+  planned. Idle members that would block a larger one are planned as reloaded after it.
+- *A session that cannot recover* now ends with a fatal `model_unavailable` after three model
+  failures in a row, instead of staying silent until it expires.
+- *Speech during an unanswered turn.* If the caller spoke again while their last turn was still
+  being transcribed, that turn's answer began over them, with nothing yet to clear. Both turns
+  now get one answer. In one earlier barge-in trial no `playback.clear` arrived; the run also
+  had the speech model reloading after each barge-in, and no cause was isolated.
 
 **Timings fix found here.** Client-owned responses reported no `vad_end_ms`, `stt_ms` or
 end-of-speech wait. The client's first response after a heard turn now carries them, including

@@ -15,7 +15,7 @@ from db.transfer import copy_store
 from loadcoach.config import Config
 from loadcoach.groups import Group
 from loadcoach.loadouts import Conflict, Loadouts
-from loadcoach.models import Models
+from loadcoach.models import Models, at_context
 from loadcoach.runner import Refusal, Runner, Server, Ticket
 from test_app import GROUPS, add_user, fake_llama_server, gateway, in_an_empty_folder, model  # noqa: F401
 from test_model_setup import SUPPORTED, native  # noqa: F401
@@ -301,3 +301,46 @@ def test_requesting_a_set_preserves_the_callers_model_access(native):  # noqa: F
         assert refused.status_code == 403
         assert all(one['flags']['ctx-size'] == 2048 for one in caller.get('/loadcoach/models', headers=owner).json()['models'])
         assert not caller.get('/loadcoach/status', headers=owner).json()['holds']
+
+
+def test_idle_members_may_be_planned_as_reloaded_after_a_split_that_needs_empty_cards(tmp_path):
+    """Small members loaded one per card first block an automatic split, which needs empty cards; displaced, all fit."""
+    library, _, _ = rig(tmp_path)
+    runner = Runner(Config(gpus=('GPU0', 'GPU1'), max_wait=2, model_idle_minutes=30), None, models=library)
+    sets = Loadouts(library, runner)
+    library.put('chat', {**model(str(tmp_path / 'one.gguf'), 'any'), 'allow_split': True})
+    for name, card in (('two', 'GPU0'), ('three', 'GPU1')):
+        library.put(name, model(str(tmp_path / f'{name}.gguf'), [card]))
+        library.measured(name, library.get(name), [2000])
+    single, split = runner.layouts(library.get('chat'))
+    library.measured('chat', single, None, 'out of memory')
+    library.measured('chat', split, [7000, 7000])
+    runner.servers = {name: Server(name, (card,), library.get(name), configured=library.get(name), ready=True, mib=[2000],
+                                   process=SimpleNamespace(pid=pid, returncode=None))
+                      for name, card, pid in (('two', 'GPU0', 41), ('three', 'GPU1', 42))}
+    runner.seen = {'cards': {0: {'total': 16000, 'used': 2000}, 1: {'total': 16000, 'used': 2000}},
+                   'pids': {41: {0: 2000}, 42: {1: 2000}}}
+    seen = copy.deepcopy(runner.seen)
+    reviews = [{'name': name, 'effective': library.get(name), 'errors': []} for name in ('chat', 'two', 'three')]
+    assert not sets.joint_fit(reviews, exact=False)['fits']
+    planned = sets.joint_fit(reviews, exact=False, displace=list(runner.servers.values()))
+    assert planned['fits'], planned['errors']
+    assert {one['name']: one['cards'] for one in planned['placements']} == {'chat': ['GPU0', 'GPU1'], 'two': ['GPU0'], 'three': ['GPU1']}
+    assert not any(one['reuse'] for one in planned['placements'])
+    assert set(planned['leaves']) == {'two', 'three'} and runner.seen == seen and set(runner.servers) == {'two', 'three'}
+
+
+def test_a_joint_plan_steps_a_large_member_down_so_the_others_fit(tmp_path):
+    """Placed first at its largest context, a model can leave no room for the rest; a measured smaller one is planned instead."""
+    library, runner, sets = rig(tmp_path, gpu=True)
+    library.put('one', {**model(str(tmp_path / 'one.gguf'), ['GPU0'], **{'ctx-size': 8192}), 'min_context': 1024})
+    for context, mib in ((1024, 4000), (4608, 6000), (8192, 8000)):
+        library.measured('one', at_context(library.get('one'), context), [mib])
+    library.measured('two', library.get('two'), [2000])
+    reviews = [{'name': name, 'effective': library.get(name), 'errors': []} for name in ('one', 'two')]
+    planned = sets.joint_fit(reviews, exact=False)
+    assert planned['fits'], planned['errors']
+    assert [(one['name'], one['context']) for one in planned['placements']] == [('one', 4608), ('two', 2048)]
+    assert not sets.joint_fit(reviews)['fits']  # a saved set's exact context is not changed
+    assert runner.fit('one', library.get('one'), set(), ceiling=4608)[0]['flags']['ctx-size'] == 4608
+    assert runner.fit('one', library.get('one'), set())[0]['flags']['ctx-size'] == 8192

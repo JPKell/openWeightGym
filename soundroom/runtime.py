@@ -2,14 +2,17 @@
 
 There is no independent job queue: one admitted request owns the engine. The native
 server is started before the child reports ready; it uploads weights on the first request.
-It is killed whenever a request does not finish, because audio.cpp cannot cancel a run.
+It is killed whenever a request does not finish, because audio.cpp cannot cancel a run. The
+exception is streamed speech whose caller leaves part-way (a barge-in): the line being made is
+finished unheard and the next request waits for it, so the model is not reloaded after every
+interruption. A line that fails, or takes over DRAIN_SECONDS once nobody listens, still kills it.
 """
 from __future__ import annotations
 
 import asyncio
 import base64
 import hashlib
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 import json
 import os
 from pathlib import Path
@@ -33,6 +36,7 @@ from soundroom import model
 from soundroom.requests import MAX_REQUEST_BYTES, checked_generation, checked_script, checked_speech, checked_transcription
 
 NATIVE_ID = "audio"
+DRAIN_SECONDS = 60  # the longest an abandoned line may take to finish before the native server is killed
 
 
 def free_port():
@@ -496,6 +500,13 @@ def create_app(job, native=None):
     """Expose only authenticated private health and audio routes to the owning Runner."""
     native = native or Native(job)
     busy = False
+    speaking: asyncio.Task | None = None  # a streamed line's native run, which may outlive its caller
+
+    async def settled():
+        """Let an abandoned line finish before the next request is judged busy or not."""
+        if speaking and not speaking.done():
+            with suppress(BaseException):
+                await asyncio.wait({speaking}, timeout=DRAIN_SECONDS + 5)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -533,6 +544,7 @@ def create_app(job, native=None):
         nonlocal busy
         if not authorized(request):
             return JSONResponse({"error": {"message": "Unauthorized"}}, 401)
+        await settled()
         if busy:
             return JSONResponse({"error": {"message": "This audio runtime already has an admitted job."}}, 409)
         try:
@@ -564,8 +576,9 @@ def create_app(job, native=None):
         media, content = await encoded(result_audio(value), resolved["format"])
         return Response(content, media_type=media, headers={"cache-control": "no-store"})
 
-    async def spoken_pcm(resolved):
-        """24 kHz PCM pieces of one line as soon as each exists: natively streamed, or one sentence at a time."""
+    async def spoken_pcm(resolved, gone=lambda: False):
+        """24 kHz PCM pieces of one line as soon as each exists: natively streamed, or one sentence at a time.
+        Sentence by sentence, it stops before the next sentence once `gone()` says nobody is listening."""
         line = resolved["line"]
         reference = await to_wav(line["voice_audio"], 24000, 1) if "voice_audio" in line else None
         family = model.CATALOG.get(job["settings"]["audiocpp"]["family"], {})
@@ -577,22 +590,50 @@ def create_app(job, native=None):
                     yield base64.b64decode(event["audio"])
             return
         for text in sentences(line["text"]):
+            if gone():
+                return
             value = await native.call("/v1/audio/speech", json=speech_request({**line, "text": text}, resolved["options"],
                                                                               resolved["seed"], reference, family))
             yield pcm_of(await to_wav(result_audio(value), STREAM_RATE, 1))
 
     async def streamed(request, resolved):
         """Speech while it is made: raw PCM (`audio`) or base64 PCM events with timings (`sse`)."""
-        nonlocal busy
+        nonlocal busy, speaking
         busy = True
         began = time.monotonic()
+        made, listener = asyncio.Queue(), {"gone": False}
+
+        async def produce():
+            """The native run, which goes on to its end even if the caller leaves part-way: audio.cpp
+            cannot cancel a run, and finishing it unheard is cheaper than reloading the model."""
+            nonlocal busy
+            try:
+                async for pcm in spoken_pcm(resolved, lambda: listener["gone"]):
+                    made.put_nowait(pcm)
+                made.put_nowait(None)
+            except BaseException as problem:
+                made.put_nowait(problem if isinstance(problem, Exception) else RuntimeError("The line was stopped."))
+                with anyio.CancelScope(shield=True):
+                    await native.stop()
+                if not isinstance(problem, Exception):
+                    raise
+            finally:
+                busy = False
+
+        async def cut(run):
+            """A line nobody hears may take DRAIN_SECONDS to finish; then the native server is killed."""
+            await asyncio.wait({run}, timeout=DRAIN_SECONDS)
+            run.cancel()
+
+        speaking = run = asyncio.create_task(produce())
 
         async def pieces():
-            """The line's audio; a stream that does not finish kills the native server, as a whole request's failure does."""
-            nonlocal busy
+            """The line's audio as it is made; a failure ends the stream (as an error event for SSE)."""
             completed, first, samples, count = False, None, 0, 0
             try:
-                async for pcm in spoken_pcm(resolved):
+                while (pcm := await made.get()) is not None:
+                    if isinstance(pcm, Exception):
+                        raise pcm
                     if not pcm:
                         continue
                     first = first if first is not None else time.monotonic()
@@ -615,10 +656,9 @@ def create_app(job, native=None):
                 else:
                     raise
             finally:
-                with anyio.CancelScope(shield=True):
-                    if not completed:
-                        await native.stop()
-                    busy = False
+                listener["gone"] = not completed
+                if not run.done():
+                    asyncio.get_running_loop().create_task(cut(run))
 
         headers = {"cache-control": "no-store", "x-accel-buffering": "no", "x-audio-sample-rate": str(STREAM_RATE), "x-audio-format": "pcm_s16le"}
         if resolved["stream"] == "audio":
@@ -645,6 +685,7 @@ def create_app(job, native=None):
             return JSONResponse({"error": {"message": "This model does not speak."}}, 400)
         if not authorized(request):
             return JSONResponse({"error": {"message": "Unauthorized"}}, 401)
+        await settled()
         if busy:
             return JSONResponse({"error": {"message": "This audio runtime already has an admitted job."}}, 409)
         try:
@@ -668,6 +709,7 @@ def create_app(job, native=None):
         nonlocal busy
         if not authorized(request):
             return JSONResponse({"error": {"message": "Unauthorized"}}, 401)
+        await settled()
         if busy:
             return JSONResponse({"error": {"message": "This audio runtime already has an admitted job."}}, 409)
         if kind in ("transcription", "diarization", "alignment"):
