@@ -120,7 +120,8 @@
     const file = chosen(), previous = $('family').value;
     const known = audioFamily(file);
     const declared=file ? fileKinds(file) : [];
-    const choices = families().filter(one => one.kinds.length && (!known || one.family === known) && (!$('kind').value || one.kinds.includes($('kind').value)) && (!declared.length || one.kinds.some(kind=>declared.includes(kind))));
+    // whisper.cpp loads only native ggml .bin weights; never offer it for a GGUF or other package file.
+    const choices = families().filter(one => one.kinds.length && (one.family !== 'whispercpp' || /\.bin$/i.test(file?.path || '')) && (!known || one.family === known) && (!$('kind').value || one.kinds.includes($('kind').value)) && (!declared.length || one.kinds.some(kind=>declared.includes(kind))));
     $('family').replaceChildren(new Option('Choose a compatible model family',''), ...choices.map(one => new Option(one.name || one.family, one.family)));
     $('family').value = known || (choices.some(one => one.family === previous) ? previous : '');
   }

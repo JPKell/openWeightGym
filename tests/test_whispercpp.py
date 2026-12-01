@@ -36,6 +36,9 @@ def test_native_format_and_capabilities_are_engine_specific(profile, tmp_path):
     bad = tmp_path/'wrong.bin'; bad.write_bytes(b'GGUF0000')
     with pytest.raises(ValueError, match='GGUF'):
         model.check_model('bad', {**profile, 'flags': {'model': str(bad), 'ctx-size': 0}}, ())
+    gguf = tmp_path/'whisper-medium-Q8_0.gguf'; gguf.write_bytes(b'GGUF0000')
+    with pytest.raises(ValueError, match='not GGUF'):
+        model.check_model('bad', {**profile, 'flags': {'model': str(gguf), 'ctx-size': 0}}, ())
     Path(profile['flags']['model']).write_bytes(b'lmgg'+struct.pack('<I', 51864))
     assert not engine.capabilities(profile)['translates']
     with pytest.raises(ValueError, match='one GPU'):

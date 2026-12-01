@@ -35,6 +35,9 @@ def check_model(name, settings, cards):
     if settings.get('engine') != 'whispercpp' or flags.keys() != {'model', 'ctx-size'} or flags['ctx-size'] != 0:
         raise ValueError('Whisper requires engine=whispercpp, flags.model and ctx-size=0.')
     path = flags['model']
+    if isinstance(path, str) and Path(path).suffix.lower() == '.gguf':
+        raise ValueError('whisper.cpp loads native ggml-*.bin Whisper models (for example ggml-large-v3.bin from '
+                         'ggerganov/whisper.cpp), not GGUF files.')
     if not isinstance(path, str) or '\0' in path or not Path(path).is_absolute() or Path(path).suffix.lower() != '.bin':
         raise ValueError('Choose an absolute path to a whisper.cpp ggml-*.bin model.')
     if Path(path).exists():
