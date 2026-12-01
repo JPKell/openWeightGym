@@ -176,7 +176,7 @@ not a queue to execute again. Detailed interview narratives are recoverable from
 | 162 | llama.cpp runtime refresh | active and endpoint-verified on compute/front_cpu/remote_cpu 2026-10-30 at `344846b4f`; [installation and recovery](installation.md); no GPU inference qualification |
 | 163 | Shared console components and UI consistency (U0–U7) | deployed 2026-10-30 on the control node WeightRoom/Voice gateway; [release, live checks and rollback](operations.md#ui-consistency-release-2026-10-30) |
 | 164 | Console usability (V1–V16) | implemented and deployed; [qualification and walkthrough limits](../makeBetter.md#execution) |
-| 165 | Public realtime voice API and audio fixes ([plan](realtime-voice-plan.md)) | R1 (admission: unlisted card memory attributed at load; quiet-node refusal with reason and `Retry-After`) and R2 (streamed `/v1/audio/speech`, reasoning guidance) implemented with fake-model tests 2026-12-01; R3–R7 (voices, set holds, async transcription, realtime protocol, guides) not started; live qualification pending |
+| 165 | Public realtime voice API and audio fixes ([plan](realtime-voice-plan.md)) | R1 (admission: unlisted card memory attributed at load; quiet-node refusal with reason and `Retry-After`) and R2 (streamed `/v1/audio/speech`, reasoning guidance) implemented with fake-model tests and deployed (`aba526e`) to the front and jpk-main 2026-12-01; live on jpk-main: transcribe → clone → qwen chat answered twice (21–29 s, the qwen reload), streamed cloned speech first chunk 95–98 ms warm (5.4 s cold); R3–R7 (voices, set holds, async transcription, realtime protocol, guides) not started; live qualification pending |
 
 ## Voice acceptance
 
