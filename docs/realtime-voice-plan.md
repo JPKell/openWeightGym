@@ -1,6 +1,6 @@
 # Public realtime voice API and the audio fixes it depends on
 
-Status: **planned 2026-12-01; R1–R7 implemented, deployed and qualified live on jpk-main 2026-12-01 (chat-model co-residence on jpk-main pending an owner decision; see Live qualification).** Milestone 165 in
+Status: **planned 2026-12-01; R1–R7 implemented, deployed and qualified live through the front door 2026-12-01 (chat-model co-residence on jpk-main pending an owner decision; see Live qualification).** Milestone 165 in
 [agent status](agent-status.md#milestones). This plan is frozen once each part ships; current
 behaviour belongs in the guides under `docs/guide/api/`.
 
@@ -89,45 +89,53 @@ front answered 401 to unauthenticated `/v1/realtime/sessions`, `/v1/voices`, `/v
 
 ## Live qualification (2026-12-01, jpk-main, 2 × RTX 5060 Ti 16 GB)
 
-Creating a front-door API key for these measurements was declined by the session's permission
-policy, so the realtime and long-transcription code (`turnstile/realtime.py`,
-`soundroom/longform.py` at the deployed revision plus the timings fix below) ran in a local
-process against jpk-main's LoadCoach model API with its CLI token. `/v1/holds` was mapped to
-`/loadcoach/holds` as turnstile does. A client streamed real-time 20 ms PCM frames of
-synthesized speech (kokoro) over a real WebSocket and timed the frames it received. The
-front-door hop is not included.
-
-Models: parakeet-tdt-0.6b-q8 (transcription), Qwen3-tts-1.7B-Base-q8 cloning a 6.8-second
-reference, and qwen3.6-35b-a3b-q4-img for chat. Warm turns only; the first two turns of each run
-were left out.
+**Setup.**
+- *Front door.* On 2026-12-01, with a short-lived key the owner issued, a client went through
+  the deployed front door (`c073fcc`) at `http://10.77.10.42:8442`. It created a session with
+  `POST /v1/realtime/sessions`, streamed real-time 20 ms PCM frames of synthesized speech
+  (kokoro) over the session's WebSocket, and timed the frames it received.
+- *Earlier local run.* Before the key existed, the same code ran in a local process against
+  jpk-main's LoadCoach. Its hands-free figure, 828 / 857 ms, shows what the front-door hop adds.
+- *Models.* parakeet-tdt-0.6b-q8 for transcription and Qwen3-tts-1.7B-Base-q8 for speech. The
+  speech model cloned a saved voice, created with `POST /v1/voices` from a 6.8-second reference
+  and used as `{"id": …}`. qwen3.6-35b-a3b-q4-img was the chat model. Only warm turns count; the
+  first two of each run were left out.
 
 | Measure | Target | p50 | p95 | n |
 |---|---|---|---|---|
-| Hands-free, cloned voice, end of speech → first audio (client-owned answer sent at once; includes the 600 ms `silence_ms`) | ≤ 1.2 s p50 | 828 ms | 857 ms | 18 |
-| — server stages: `stt_ms` / `tts_first_audio_ms` | | 130 / 110 ms | 135 / 111 ms | 10 |
+| Hands-free, saved cloned voice, end of speech → first audio (client-owned answer sent at once; includes the 600 ms `silence_ms`) | ≤ 1.2 s p50 | 907 ms | 929 ms | 10 |
+| — server stages: `stt_ms` / `tts_first_audio_ms` | | 178 / 142 ms | 191 / 174 ms | 10 |
 | Chat model alone, streamed, thinking off: first token / end of first sentence | | 147 / 189 ms | 202 / 367 ms | 10 |
-| Hands-free with the chat model, composed (600 + STT + first sentence + TTS) | ≤ 1.2 s p50 | ≈ 1.05 s | ≈ 1.25 s | — |
-| Barge-in: caller's speech onset → `playback.clear` (150 ms of it is `min_speech_ms`) | ≤ 200 ms | 201 ms | 201 ms | 6 |
-| Hold-to-talk, `input.commit` → first audio (client-owned) | ≤ 900 ms p50 | 252 ms | 271 ms | 12 |
-| Streamed speech first chunk (R2) | about 300 ms | 95–110 ms | | |
-| 30.6-minute two-speaker recording (MP3) as a job with diarization | srt/vtt | 31 s for 16 chunks | | 1 |
+| Hands-free with the chat model, composed (600 + STT + first sentence + TTS) | ≤ 1.2 s p50 | ≈ 1.1 s | ≈ 1.3 s | — |
+| Barge-in: caller's speech onset → `playback.clear` (150 ms of it is `min_speech_ms`) | ≤ 200 ms | 202 ms | 202 ms | 5 |
+| Hold-to-talk, `input.commit` → first audio (client-owned) | ≤ 900 ms p50 | 333 ms | 362 ms | 12 |
+| Streamed speech first chunk through the front door | about 300 ms | 141 ms | 171 ms | 6 |
+| 30.6-minute two-speaker MP3 as a background job with diarization | srt/vtt | 32 s for 16 chunks | | 1 |
 
-The long job returned 5,359 words in 389 segments, two speakers (`SPEAKER_00`/`SPEAKER_01`) and
-389 SRT and VTT cues. Scored against the known alternation of the two voices, labels agreed for
-about 87% of the speech time, linked across all 16 chunks.
+**Saved voices.** Saved voices were created (201), listed and used for speech (200). After they
+were deleted (200), speech that named them returned 404.
+
+**Background transcription job.** `POST /v1/audio/transcriptions` with `"async": true` returned
+202. The SRT, VTT and verbose JSON downloads each had 389 cues or segments and two speakers.
+Against the known alternation of the two voices, labels agreed for about 87% of the speech time
+across all 16 chunks. Deleting the job returned 200.
+
+**Streaming fix found here.** The first front-door run measured hands-free at p50 1,561 ms and
+hold-to-talk at p50 965 ms. Turnstile treated only `"stream": true` as streaming, so it buffered
+`stream_format` speech until the whole sentence was synthesized. `c073fcc` relays it as it is
+made, which gave the figures above.
 
 **Not measured here.**
 - *The full session with the chat model.* On jpk-main the 35B model and the two audio models
   cannot be resident together. Each audio engine reserves its whole 8192 MiB host-RAM budget,
   although its measured peak is about 2.2 GB. Two of them plus the 35B exceed LoadCoach's
-  22.5 GB service memory, though the cards have room. So `POST /v1/holds` refuses the trio with
-  503 (and a plain transcription evicts the 35B). Lowering those two models' **Host RAM budget**
-  (for example to 4096 MiB) would let them co-reside. That is the owner's setting, so it was
-  left unchanged and the session was measured client-owned. The refusal used to blame
-  "unmeasured placements"; it now states each member's measured card memory and host-RAM
-  reservation.
-- *Saved voices and ToolLocker tools through the front door* need a front-door key; they are
-  covered by fake-model tests.
+  22.5 GB service memory, though the cards have room. So a session naming the chat model is
+  refused with 503, `Retry-After: 30` and "… It needs 332 MiB of card memory and reserves its
+  whole 8192 MiB host-RAM cap." Lowering those two models' **Host RAM budget** (for example to
+  4096 MiB) would let them co-reside. That is the owner's setting, so it was left unchanged and
+  the session was measured client-owned.
+- *Client and ToolLocker tools* need the chat model in the session, so they are covered only by
+  fake-model tests.
 
 **Timings fix found here.** Client-owned responses reported no `vad_end_ms`, `stt_ms` or
 end-of-speech wait. The client's first response after a heard turn now carries them, including
