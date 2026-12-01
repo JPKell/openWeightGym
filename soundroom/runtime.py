@@ -50,6 +50,7 @@ def native_streaming(settings):
 
 SENTENCE = re.compile(r'[^.!?;:。！？]+(?:[.!?;:。！？]+["\')\]]*|$)\s*')
 STREAM_RATE = 24000  # streamed speech is always 24 kHz 16-bit mono PCM
+VOICE_CACHE_SLOTS = 8
 
 
 def sentences(text, longest=240):
@@ -82,7 +83,10 @@ def native_config(job, port):
              "mode": "streaming" if native_streaming(settings) else "offline", "lazy": False}
     for key in ("load_options", "session_options"):
         if options.get(key):
-            entry[key] = options[key]
+            entry[key] = dict(options[key])
+    if (cache := model.CATALOG.get(options["family"], {}).get("voice_cache")) and options["kind"] == "clone":
+        # Prepared voice conditioning for the most recently used saved or cloned voices (native default: one).
+        entry.setdefault("session_options", {}).setdefault(cache, str(VOICE_CACHE_SLOTS))
     return {"host": "127.0.0.1", "port": port, "backend": "cuda" if job["cards"] else "cpu", "device": 0,
             "threads": options.get("threads", 4), "lazy_load": False, "max_loaded_models": 1, "idle_unload_ms": 0,
             "busy_timeout_ms": 0, "ui": False, "ui_management": False, "max_request_body_bytes": MAX_REQUEST_BYTES,

@@ -134,6 +134,10 @@ identifier returned when it was created.
 | `POST /v1/audio/transcriptions` | Speech to text |
 | `POST /v1/audio/translations` | Speech to English text, for models that translate |
 | `POST /v1/audio/diarizations` | Speech to text with speakers |
+| `POST /v1/voices` | Save a voice from a reference recording, with the speaker's consent on record |
+| `GET /v1/voices` | Saved voices this account owns or its group shares |
+| `GET /v1/voices/{id}` | One saved voice |
+| `DELETE /v1/voices/{id}` | Delete a saved voice with its reference and consent recordings |
 | `POST /v1/files` | Upload a batch input file |
 | `GET /v1/files` | List this account's uploads |
 | `GET /v1/files/{id}` | One upload's details |
@@ -504,11 +508,47 @@ sentence is synthesized. Streaming works for built-in, cloned (`voice_audio`) an
  "voice_text": "Words spoken in the recording.", "stream_format": "sse"}
 ```
 
-**Speech fields:** `model`, `input`, `voice`, `voice_audio`, `voice_text`, `instructions`, `response_format`, `speed`, `seed`, `options`, `stream_format`, `user`
+**Speech fields:** `model`, `input`, `voice`, `voice_id`, `voice_audio`, `voice_text`, `instructions`, `response_format`, `speed`, `seed`, `options`, `stream_format`, `user`
+
+**Saved voices.** `"voice": {"id": "voice_…"}` (or `voice_id`) speaks in a voice saved with
+`POST /v1/voices`, in `/v1/audio/speech` and in each line of a `/v1/audio/generations` script.
+The server sends the voice's reference recording and words for you, so do not also send
+`voice_audio`. Without `model`, speech uses the voice's saved `model`. An ID the account may not
+use returns 404. Prepared voice conditioning is cached per model for the most recently used
+voices (eight by default), so repeated requests in one voice skip preparing it again.
 
 ```json
 {"model": "kokoro", "input": "Your order has shipped.", "voice": "af_heart", "response_format": "mp3"}
 ```
+
+**Voices.** `POST /v1/voices` saves a voice for cloning models. Send JSON with
+`reference_audio` as base64, or a multipart form with a `reference_audio` file and `consent` and
+`metadata` as JSON text fields (`consent[speaker_name]`-style fields and an `evidence_audio` file
+also work). `reference_audio` is 1–60 seconds; 5–20 seconds of one clear speaker works best.
+Instead of uploading, `asset` may name one of your recordings already kept in the web app.
+`reference_text` is the recording's exact words; when it is omitted, the server transcribes the
+recording with `transcription_model` or the first transcription model the account may use.
+`consent` is required. `metadata` is any JSON object up to 16 KiB, returned unchanged to the
+owner. The answer (also from `GET /v1/voices/{id}`) is the voice:
+
+```json
+{"id": "voice_3f…", "object": "voice", "name": "Ada", "description": "", "model": "Qwen3-tts-1.7B-Base-q8",
+ "reference_text": "The quick brown fox.", "reference_seconds": 8.4, "created_at": 1796112924, "mine": true,
+ "consent": {"speaker_name": "Ada Example", "statement": "I agree…", "method": "spoken statement",
+             "recorded_at": "2026-12-01T09:30:00Z", "evidence_audio_id": "aud_…"},
+ "metadata": {"member": 7}, "shared_with": []}
+```
+
+A voice shared with your group (in the web app) is listed with `"mine": false` and without
+`consent`, `metadata` or `shared_with`. Only the owner may delete a voice; deletion also removes
+its reference and consent recordings unless another voice uses them.
+
+**Voice fields:** `name`, `description`, `reference_audio`, `asset`, `reference_text`, `transcription_model`, `model`, `consent`, `metadata`
+
+**Voice consent fields:** `speaker_name`, `statement`, `recorded_at`, `method`, `evidence_audio`
+
+All but `evidence_audio` (base64 audio of the speaker giving consent) are required; `recorded_at`
+is an ISO 8601 date and time.
 
 `POST /v1/audio/transcriptions`, `/v1/audio/translations` and `/v1/audio/diarizations` accept
 the OpenAI SDK's multipart form (a `file` field), or JSON with `file` as base64 audio. A request

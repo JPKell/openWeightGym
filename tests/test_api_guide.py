@@ -108,6 +108,8 @@ def code_fields():
         'Transcription': set(constant(soundroom, 'TRANSCRIPTION_FIELDS')),
         'Music and sound': set(constant(soundroom, 'GENERATION_FIELDS')),
         'Script': set(constant(soundroom, 'SCRIPT_FIELDS')),
+        'Voice': set(constant('soundroom/front.py', 'VOICE_FIELDS')),
+        'Voice consent': set(constant('soundroom/front.py', 'CONSENT_FIELDS')),
         'Rerank': literal_set(function('loadcoach/rerank.py', 'checked'), 'query'),
         'Classifier': literal_set(function('loadcoach/classifier.py', 'validate'), 'questions'),
         'Batch': literal_set(function('turnstile/batches.py', 'batch_start'), 'input_file_id'),

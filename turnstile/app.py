@@ -1732,6 +1732,17 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     body = json.dumps({**payload, 'node': node(named)}).encode()
                 except (ValueError, TypeError, AttributeError):
                     return error(400, 'Send a JSON object with a model and optional node.')
+            if path in ('/v1/audio/speech', '/v1/audio/generations'):
+                # A saved voice, named as "voice": {"id": ...}, becomes its owner-checked reference here on the control node.
+                try:
+                    payload = json.loads(body)
+                    resolved = audio_work.with_saved_voices(user, payload)
+                except LookupError as problem:
+                    return error(404, str(problem))
+                except (ValueError, TypeError, AttributeError) as problem:
+                    return error(400, str(problem) if isinstance(problem, ValueError) and not isinstance(problem, json.JSONDecodeError) else 'Send a JSON object with a model.')
+                if resolved is not payload:
+                    body = json.dumps(resolved).encode()
             if path == '/v1/audio/generations' and not (platform().speech and platform().audio):
                 try:
                     selected = await audio_work.model_of(user, json.loads(body).get('model'))

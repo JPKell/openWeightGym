@@ -244,8 +244,12 @@ class Store:
         self.path(identifier).unlink(missing_ok=True)
         return True
 
-    def save_voice(self, owner, name, asset, transcript="", description="", consent=None):
-        """Save a named voice whose reference is one of the caller's retained recordings."""
+    def save_voice(self, owner, name, asset, transcript="", description="", consent=None, details=None):
+        """Save a named voice whose reference is one of the caller's retained recordings.
+
+        `details` holds what the public voices API adds: a preferred model, the consent record
+        and the app's own metadata.
+        """
         record = self.asset(owner, asset)
         if not record or record["temporary"] or not record["mine"] or record["kind"] not in ("reference", "recording", "speech"):
             raise ValueError("A voice needs one of your retained reference recordings or spoken takes.")
@@ -255,17 +259,18 @@ class Store:
             raise ValueError("Transcript is up to 4000 characters and description up to 1000.")
         identifier = "voice_" + secrets.token_hex(12)
         with self.db:
-            self.db.execute("INSERT INTO soundroom_voices VALUES (?,?,?,?,?,?,?,?)",
-                            (identifier, owner, name.strip(), asset, transcript.strip(), description.strip(), consent, time.time()))
+            self.db.execute("INSERT INTO soundroom_voices (id,owner_id,name,asset,transcript,description,consent,created,details) VALUES (?,?,?,?,?,?,?,?,?)",
+                            (identifier, owner, name.strip(), asset, transcript.strip(), description.strip(), consent, time.time(), json.dumps(details or {})))
         return next(voice for voice in self.voices(owner) if voice["id"] == identifier)
 
     def voices(self, owner, group=None):
         """The caller's voices and those shared with the caller's group."""
-        rows = self.db.execute("SELECT v.id,v.owner_id,v.name,v.asset,v.transcript,v.description,v.consent,v.created FROM soundroom_voices v "
+        rows = self.db.execute("SELECT v.id,v.owner_id,v.name,v.asset,v.transcript,v.description,v.consent,v.created,v.details FROM soundroom_voices v "
                                "WHERE v.owner_id=? OR EXISTS (SELECT 1 FROM soundroom_shares s WHERE s.item=v.id AND s.group_name=?) ORDER BY v.name",
                                (owner, group or None)).fetchall()
         return [{"id": r[0], "mine": r[1] == owner, "name": r[2], "asset": r[3], "transcript": r[4], "description": r[5],
-                 "consent": r[6], "created": r[7], "shared_with": self.shared_with(r[0]) if r[1] == owner else []} for r in rows]
+                 "consent": r[6], "created": r[7], "details": json.loads(r[8] or "{}"),
+                 "shared_with": self.shared_with(r[0]) if r[1] == owner else []} for r in rows]
 
     def voice(self, owner, identifier, group=None):
         """One visible voice, or None."""
@@ -280,12 +285,23 @@ class Store:
         content = self.content(row[0], voice["asset"])
         return (content, voice["transcript"]) if content else None
 
-    def delete_voice(self, owner, identifier):
-        """Delete one of the caller's voices; its recording stays until deleted separately."""
+    def delete_voice(self, owner, identifier, with_audio=False):
+        """Delete one of the caller's voices. Its recording stays, unless `with_audio` asks for it and
+        its consent evidence to go too, where no other voice or unfinished job uses them."""
+        voice = self.voice(owner, identifier)
+        if not voice or not voice["mine"]:
+            return False
         with self.db:
             gone = self.db.execute("DELETE FROM soundroom_voices WHERE id=? AND owner_id=?", (identifier, owner)).rowcount
             if gone:
                 self.db.execute("DELETE FROM soundroom_shares WHERE item=?", (identifier,))
+        if gone and with_audio:
+            for asset in (voice["asset"], voice["details"].get("consent", {}).get("evidence_audio_id")):
+                if asset and not self.db.execute("SELECT 1 FROM soundroom_voices WHERE asset=? LIMIT 1", (asset,)).fetchone():
+                    try:
+                        self.delete(owner, asset)
+                    except ValueError:
+                        pass  # an unfinished job still reads it; it goes with that job's own cleanup
         return bool(gone)
 
     def bind_job(self, identifier, owner, model_id, model_name, payload, sources=()):

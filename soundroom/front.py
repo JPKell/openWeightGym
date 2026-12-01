@@ -20,6 +20,10 @@ GENERATION = "/v1/audio/generations"
 FORMATS = {"wav": ("audio/wav", ["-c:a", "pcm_s16le", "-f", "wav"]), "flac": ("audio/flac", ["-c:a", "flac", "-f", "flac"]),
            "mp3": ("audio/mpeg", ["-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3"]), "opus": ("audio/ogg", ["-c:a", "libopus", "-b:a", "160k", "-f", "ogg"])}
 OUTPUT_KIND = {"music": "take", "sound": "sound", "speech": "speech", "clone": "speech", "design": "speech"}
+VOICE_FIELDS = {"name", "description", "reference_audio", "asset", "reference_text", "transcription_model", "model", "consent", "metadata"}
+CONSENT_FIELDS = {"speaker_name", "statement", "recorded_at", "method", "evidence_audio"}
+CONSENT_REQUIRED = CONSENT_FIELDS - {"evidence_audio"}
+VOICE_SECONDS = 60
 LYRICS_PROMPT = ("You write music generation prompts. From the idea, return only a JSON object with two keys: "
                  "\"caption\": comma-separated genre, mood, instruments, tempo and vocal style, at most 300 characters; "
                  "\"lyrics\": song lyrics with section tags such as [verse], [chorus] and [bridge] on their own lines, "
@@ -499,6 +503,205 @@ class Front:
         except ValueError as problem:
             return error(400, str(problem))
 
+    # ---- the public voices API: /v1/voices ----------------------------------------------------
+
+    def public_voice(self, voice):
+        """A saved voice as apps see it: no audio, no other owner's details."""
+        details = voice.get("details", {})
+        shown = {"id": voice["id"], "object": "voice", "name": voice["name"], "description": voice["description"],
+                 "model": details.get("model"), "reference_text": voice["transcript"],
+                 "reference_seconds": details.get("reference_seconds"), "created_at": int(voice["created"]),
+                 "mine": voice["mine"]}
+        if voice["mine"]:
+            shown.update(consent=details.get("consent"), metadata=details.get("metadata", {}), shared_with=voice["shared_with"])
+        return shown
+
+    async def public_voices(self, request, user):
+        """GET lists, POST saves a voice from a reference recording with the speaker's consent on record."""
+        if request.method == "GET":
+            return JSONResponse({"object": "list", "data": [self.public_voice(one) for one in self.store.voices(user.identity, user.group_name)]},
+                                headers={"cache-control": "no-store"})
+        try:
+            asked = await self.voice_form(request, user)
+            voice = await self.create_voice(user, asked)
+        except PermissionError as problem:
+            return error(403, str(problem))
+        except LookupError as problem:
+            return error(404, str(problem))
+        except (ValueError, json.JSONDecodeError) as problem:
+            return error(400, str(problem))
+        if self.log:
+            self.log.add("soundroom", "voice-saved", user.name, request.client.host if request.client else "",
+                         voice=voice["id"], designed=False, consent=True)
+        return JSONResponse(self.public_voice(voice), 201, headers={"cache-control": "no-store"})
+
+    async def public_voice_one(self, request, user):
+        """GET reads one visible voice; DELETE removes one of the caller's voices with its reference and evidence audio."""
+        identifier = request.path_params["identifier"]
+        voice = self.store.voice(user.identity, identifier, user.group_name)
+        if not voice:
+            return error(404, "There is no such voice you may use.")
+        if request.method == "GET":
+            return JSONResponse(self.public_voice(voice), headers={"cache-control": "no-store"})
+        if not voice["mine"] or not self.store.delete_voice(user.identity, identifier, with_audio=True):
+            return error(403, "Only the voice's owner may delete it.")
+        if self.log:
+            self.log.add("soundroom", "voice-deleted", user.name, request.client.host if request.client else "", voice=identifier)
+        return JSONResponse({"id": identifier, "object": "voice", "deleted": True})
+
+    async def voice_form(self, request, user):
+        """The create request, as JSON with base64 audio or as a multipart form with audio files."""
+        limits = self.limits.for_user(user)
+        if not request.headers.get("content-type", "").lower().startswith("multipart/form-data"):
+            return await self.read_json(request, limits)
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > MAX_REQUEST_BYTES:
+                raise ValueError("Voice request exceeds 96 MiB.")
+        import email
+        import email.policy
+        message = email.message_from_bytes(b"Content-Type: " + request.headers["content-type"].encode() + b"\r\n\r\n" + bytes(body), policy=email.policy.HTTP)
+        if not message.is_multipart():
+            raise ValueError("Invalid multipart voice form.")
+        asked, consent = {}, {}
+        for part in message.iter_parts():
+            name = part.get_param("name", header="content-disposition") or ""
+            content = part.get_payload(decode=True) or b""
+            if name in ("reference_audio", "file", "consent[evidence_audio]", "evidence_audio"):
+                value = base64.b64encode(content).decode()
+            else:
+                value = content.decode()
+            if name.startswith("consent[") and name.endswith("]"):
+                consent[name[8:-1]] = value
+            elif name == "evidence_audio":
+                consent["evidence_audio"] = value
+            elif name in ("consent", "metadata"):
+                asked[name] = json.loads(value)
+            elif not name or name in asked:
+                raise ValueError("Repeated or unnamed voice form field.")
+            else:
+                asked["reference_audio" if name == "file" else name] = value
+        if consent:
+            if isinstance(asked.get("consent"), dict):
+                raise ValueError("Send consent as one JSON field or as consent[...] fields, not both.")
+            asked["consent"] = consent
+        return asked
+
+    async def create_voice(self, user, asked):
+        """Check, keep and name a reference recording; fill its words by transcription when not given."""
+        from datetime import datetime
+        from soundroom.requests import encoded_audio
+        if unknown := asked.keys() - VOICE_FIELDS:
+            raise ValueError("Unknown voice field(s): " + ", ".join(sorted(unknown)) + ". A voice takes " + ", ".join(sorted(VOICE_FIELDS)) + ".")
+        consent = asked.get("consent")
+        if not isinstance(consent, dict) or consent.keys() - CONSENT_FIELDS or not CONSENT_REQUIRED <= consent.keys():
+            raise ValueError("consent needs speaker_name, statement, recorded_at and method (evidence_audio is optional).")
+        for key, most in (("speaker_name", 200), ("statement", 4000), ("method", 200), ("recorded_at", 64)):
+            if not isinstance(consent[key], str) or not 1 <= len(consent[key].strip()) <= most:
+                raise ValueError(f"consent.{key} must be text of 1–{most} characters.")
+        try:
+            datetime.fromisoformat(consent["recorded_at"].replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("consent.recorded_at must be an ISO 8601 date and time.") from None
+        metadata = asked.get("metadata", {})
+        if not isinstance(metadata, dict) or len(json.dumps(metadata)) > 16384:
+            raise ValueError("metadata must be a JSON object of up to 16 KiB.")
+        for key in ("name", "description", "reference_text", "model", "transcription_model"):
+            if key in asked and not isinstance(asked[key], str):
+                raise ValueError(f"{key} must be text.")
+        catalogue = None
+        if asked.get("model"):
+            catalogue = await self.catalogue(user)
+            chosen = next((one for one in catalogue if one["id"] == asked["model"]), None)
+            if not chosen or chosen.get("capabilities", {}).get("audio") != "clone":
+                raise LookupError("There is no voice-cloning model of that name you may use.")
+        limits = self.limits.for_user(user)
+        if bool(asked.get("reference_audio")) == bool(asked.get("asset")):
+            raise ValueError("Send the reference recording as reference_audio, or name one of your retained recordings as asset.")
+        kept = []
+        try:
+            if asked.get("asset"):
+                record = self.store.asset(user.identity, asked["asset"])
+                if not record or not record["mine"]:
+                    raise LookupError("There is no such retained recording of yours.")
+            else:
+                record = await asyncio.to_thread(self.store.save, user.identity, encoded_audio(asked["reference_audio"], 8), kind="reference",
+                                                 filename="voice-reference", metadata={"voice": True}, limits=limits)
+                kept.append(record["id"])
+            if record["seconds"] > VOICE_SECONDS:
+                raise ValueError(f"A reference recording is up to {VOICE_SECONDS} seconds; 5–20 seconds of clear speech works best.")
+            evidence = None
+            if consent.get("evidence_audio"):
+                evidence = await asyncio.to_thread(self.store.save, user.identity, encoded_audio(consent["evidence_audio"], 16), kind="recording",
+                                                   filename="consent-evidence", metadata={"consent_evidence": True}, limits=limits)
+                kept.append(evidence["id"])
+            words = (asked.get("reference_text") or "").strip()
+            if not words:
+                words = await self.words_of(user, self.store.content(user.identity, record["id"]), asked.get("transcription_model"), catalogue)
+            record_of = {key: consent[key].strip() for key in ("speaker_name", "statement", "method", "recorded_at")}
+            if evidence:
+                record_of["evidence_audio_id"] = evidence["id"]
+            details = {"model": asked.get("model"), "consent": record_of, "metadata": metadata, "reference_seconds": round(record["seconds"], 2)}
+            return self.store.save_voice(user.identity, asked.get("name"), record["id"], words, asked.get("description", ""), time.time(), details)
+        except BaseException:
+            for one in kept:
+                try:
+                    self.store.delete(user.identity, one)
+                except ValueError:
+                    pass
+            raise
+
+    async def words_of(self, user, content, model=None, catalogue=None):
+        """The words of a reference recording, by the named or first permitted transcription model."""
+        catalogue = catalogue if catalogue is not None else await self.catalogue(user)
+        hearing = [one for one in catalogue if one.get("capabilities", {}).get("audio") == "transcription"]
+        chosen = next((one for one in hearing if one["id"] == model), None) if model else (hearing[0] if hearing else None)
+        if not chosen:
+            raise ValueError("Send reference_text: no transcription model you may use can fill it in." if not model else
+                             "There is no transcription model of that name you may use.")
+        answer = await self.batches.door.post("/v1/audio/transcriptions", json={"model": chosen["id"], "file": base64.b64encode(content).decode()},
+                                              headers={"authorization": "Bearer " + self.batches.internal_key(user.name)}, timeout=600)
+        if answer.status_code >= 400:
+            raise ValueError("The reference recording could not be transcribed; send reference_text instead.")
+        return (answer.json().get("text") or "").strip()[:4000]
+
+    def with_saved_voices(self, user, asked):
+        """A speech or script request with every saved voice it names replaced by its reference."""
+        if not isinstance(asked, dict):
+            return asked
+        if isinstance(asked.get("script"), list):
+            asked = {**asked, "script": [self.saved_voice(user, line, line=True) if isinstance(line, dict) else line for line in asked["script"]]}
+        return self.saved_voice(user, asked)
+
+    def saved_voice(self, user, asked, line=False):
+        """Replace `"voice": {"id": ...}` (or `voice_id`) in a speech request with the saved voice's reference.
+
+        Returns the request unchanged when it names no saved voice. The voice's model is the default
+        when the request names none.
+        """
+        identifier = asked.get("voice_id")
+        if isinstance(asked.get("voice"), dict):
+            if asked["voice"].keys() != {"id"} or not isinstance(asked["voice"]["id"], str) or identifier:
+                raise ValueError('A saved voice is named as "voice": {"id": "voice_..."}.')
+            identifier = asked["voice"]["id"]
+        if not identifier:
+            return asked
+        if "voice_audio" in asked:
+            raise ValueError("Send a saved voice or voice_audio, not both.")
+        voice = self.store.voice(user.identity, identifier, user.group_name)
+        found = voice and self.store.voice_reference(user.identity, identifier, user.group_name)
+        if not found:
+            raise LookupError("There is no such voice you may use.")
+        content, words = found
+        resolved = {key: value for key, value in asked.items() if key not in ("voice", "voice_id")}
+        resolved["voice_audio"] = base64.b64encode(content).decode()
+        if words and "voice_text" not in asked:
+            resolved["voice_text"] = words
+        if not line and not resolved.get("model") and voice["details"].get("model"):
+            resolved["model"] = voice["details"]["model"]
+        return resolved
+
     async def voice_list(self, request, user):
         """The caller's voices and those shared with the caller's group, for the voice gateway's chooser."""
         return JSONResponse({"voices": [{key: voice[key] for key in ("id", "name", "mine", "description")} for voice in self.store.voices(user.identity, user.group_name)]},
@@ -613,7 +816,9 @@ class Front:
                 route("/soundroom/voices", self.voices, "POST"), route("/soundroom/voices/{identifier}", self.voices, "DELETE"),
                 route("/soundroom/voices/{identifier}/share", self.share_voice, "POST"),
                 route("/soundroom/preferences", self.preferences), route("/soundroom/preferences", self.preferences, "POST"),
-                route("/soundroom/lyrics", self.lyrics, "POST"), route("/soundroom/transcribe", self.transcribe, "POST")]
+                route("/soundroom/lyrics", self.lyrics, "POST"), route("/soundroom/transcribe", self.transcribe, "POST"),
+                route("/v1/voices", self.public_voices), route("/v1/voices", self.public_voices, "POST"),
+                route("/v1/voices/{identifier}", self.public_voice_one), route("/v1/voices/{identifier}", self.public_voice_one, "DELETE")]
 
 
 def speaker_at(turns, moment):

@@ -64,6 +64,8 @@ help = "Prompt-driven clips: describe the instruments, rhythm, mood and producti
 
 [families.qwen3_tts]
 kinds = ["speech", "clone", "design"]
+# Saved and cloned voices reuse prepared conditioning; one slot per recently used voice.
+voice_cache = "qwen3_tts.voice_prompt_cache_slots"
 # Loaded in audio.cpp's streaming mode, which also answers whole-file requests, so
 # stream_format requests get audio while it is generated (first chunk: one 80 ms frame).
 stream = true
@@ -72,6 +74,8 @@ commercial = "yes"
 
 [families.chatterbox]
 kinds = ["speech", "clone"]
+# Saved and cloned voices reuse prepared conditioning; one slot per recently used voice.
+voice_cache = "chatterbox.conditionals_cache_slots"
 licence = "MIT"
 commercial = "yes"
 
@@ -88,11 +92,15 @@ speaker_label = "Speaker 1: "
 
 [families.voxcpm2]
 kinds = ["speech", "clone", "design"]
+# Saved and cloned voices reuse prepared conditioning; one slot per recently used voice.
+voice_cache = "voxcpm2.prompt_cache_slots"
 licence = "Apache-2.0"
 commercial = "yes"
 
 [families.index_tts2]
 kinds = ["speech", "clone"]
+# Saved and cloned voices reuse prepared conditioning; one slot per recently used voice.
+voice_cache = "index_tts2.speaker_cache_slots"
 licence = "bilibili Model Use License"
 commercial = "conditional"
 

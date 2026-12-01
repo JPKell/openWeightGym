@@ -24,4 +24,6 @@ SOUNDROOM = (Migration(1, "private audio assets, voices, group shares and job bi
         PRIMARY KEY(item,group_name));
     CREATE TABLE IF NOT EXISTS soundroom_preferences (
         owner_id TEXT PRIMARY KEY, settings TEXT NOT NULL);
+"""), Migration(2, "saved voices keep a preferred model, a consent record and app metadata", """
+    ALTER TABLE soundroom_voices ADD COLUMN details TEXT NOT NULL DEFAULT '{}';
 """),)

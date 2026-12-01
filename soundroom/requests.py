@@ -90,7 +90,7 @@ def checked_generation(asked, settings):
     return resolved
 
 
-SPEECH_FIELDS = {"model", "input", "voice", "voice_audio", "voice_text", "instructions", "response_format", "speed", "seed", "options", "stream_format", "user"}
+SPEECH_FIELDS = {"model", "input", "voice", "voice_id", "voice_audio", "voice_text", "instructions", "response_format", "speed", "seed", "options", "stream_format", "user"}
 SCRIPT_FIELDS = {"model", "script", "seed", "gap", "options", "stream", "user"}
 LINE_FIELDS = {"text", "voice", "voice_audio", "voice_text", "instructions"}
 TRANSCRIPTION_FIELDS = {"model", "file", "language", "prompt", "response_format", "timestamp_granularities", "temperature", "user"}
@@ -130,6 +130,8 @@ def checked_speech(asked, settings):
         raise ValueError("The request must be an object.")
     if unknown := asked.keys() - SPEECH_FIELDS:
         raise ValueError("Unknown speech field(s): " + ", ".join(sorted(unknown)))
+    if "voice_id" in asked or isinstance(asked.get("voice"), dict):
+        raise ValueError("Saved voices are resolved by the control node: send this request to its model API.")
     line = checked_line({key: asked[key] for key in LINE_FIELDS - {"text"} if key in asked} | {"text": asked.get("input", "")},
                         settings, model.limits(settings))
     stream = asked.get("stream_format")
