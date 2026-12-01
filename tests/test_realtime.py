@@ -344,6 +344,9 @@ def test_a_client_owned_conversation_speaks_the_clients_words(live):
         socket.send_json({"type": "response.text.done"})
         done = read.until("response.done", response_id="mine_1")
         assert done["status"] == "completed"
+        # The answer to a heard turn carries that turn's waits, the app's own time included.
+        assert done["timings"]["stt_ms"] is not None and done["timings"]["vad_end_ms"] >= 0
+        assert done["timings"]["end_of_speech_to_first_audio_ms"] > 0
         spoken = [event["text"] for event in read.events if event["type"] == "playback.segment"]
         assert spoken == ["Done, the kitchen lights are on, and the hall lights too."] or len(spoken) >= 1
         assert not any(path == "/v1/chat/completions" for _, path, _, _ in live.models.requests)

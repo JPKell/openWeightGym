@@ -777,7 +777,9 @@ Use the browser's echo cancellation: without it the assistant's own voice can in
 `timings` in `response.done`, in milliseconds (null where they do not apply): `vad_end_ms` (the
 silence waited before the turn ended), `stt_ms`, `llm_first_token_ms`, `tts_first_audio_ms`,
 `end_of_speech_to_first_audio_ms` (the user's last sound to the first answer audio leaving the
-server) and `total_ms`.
+server) and `total_ms`. In a client-owned conversation, the client's first response after a
+heard turn carries that turn's `vad_end_ms`, `stt_ms` and end-of-speech wait, which then includes
+the app's own time to answer.
 
 **Error codes:** `invalid_event`, `invalid_config`, `invalid_audio`, `unauthorized`, `model_unavailable`, `not_admitted`, `transcription_failed`, `response_failed`, `speech_failed`, `tool_failed`, `tool_timeout`, `response_active`, `client_owned`, `suite_owned`, `empty_input`, `input_too_fast`, `input_too_long`, `session_expired`, `internal_error`
 

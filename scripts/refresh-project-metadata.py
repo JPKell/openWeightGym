@@ -27,6 +27,7 @@ def unmet(declared, installed_version=None):
     from importlib import metadata
     if installed_version is None:
         def installed_version(name):
+            """The version installed in this environment, or None."""
             try:
                 return metadata.version(name)
             except metadata.PackageNotFoundError:

@@ -126,6 +126,20 @@ def test_unmeasured_members_on_one_card_cannot_replace_each_other(tmp_path):
     assert not runner.servers and before == [library.setup(name) for name in ('one', 'two')]
 
 
+def test_a_measured_member_without_room_says_what_it_reserves():
+    measured = {'mib': [326]}
+    library = SimpleNamespace(calibrated=lambda name, settings: True, measure=lambda name, settings: measured)
+    sets = Loadouts.__new__(Loadouts)
+    sets.library = library
+    audio = SimpleNamespace(hybrid_budget=lambda settings: 8192)
+    said = sets.no_room(audio, 'tts', {})
+    assert 'It needs 326 MiB of card memory and reserves its whole 8192 MiB host-RAM cap.' in said
+    assert 'Unmeasured' not in said
+    assert sets.no_room(SimpleNamespace(hybrid_budget=lambda settings: 0), 'tts', {}).endswith('It needs 326 MiB of card memory.')
+    library.calibrated = lambda name, settings: False
+    assert sets.no_room(audio, 'tts', {}).endswith('Unmeasured placements reserve whole cards.')
+
+
 def test_set_holds_renew_expire_and_release_without_ending_manual_holds(tmp_path, monkeypatch):
     library, runner, sets = rig(tmp_path)
     async def run():

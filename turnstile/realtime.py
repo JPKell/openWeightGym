@@ -603,6 +603,7 @@ class Call:
         self.partial_mark = 0
         self.item_for_utterance = None
         self.turns: asyncio.Queue = asyncio.Queue(maxsize=8)
+        self.heard_turn = None  # client-owned: the last heard turn's end and timings, for the client's answer to it
         self.answer: Answer | None = None
         self.answering = asyncio.Lock()
         self.client_reports_playback = False
@@ -849,6 +850,8 @@ class Call:
             timings = {"vad_end_ms": round((decided - speech_end) * 1000), "stt_ms": stt_ms}
             if self.config["conversation"]["owner"] == "suite" and self.config["turn_detection"]["create_response"]:
                 await self.start_answer("turn", speech_end=speech_end, timings=timings, wait=True)
+            elif self.config["conversation"]["owner"] == "client":
+                self.heard_turn = (speech_end, timings)
 
     # ---- answers ----------------------------------------------------------------------------
 
@@ -1290,7 +1293,10 @@ class Call:
             identity = event.get("response_id")
             if identity is not None and (not isinstance(identity, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", identity)):
                 raise Invalid("invalid_event", "response_id is 1–64 letters, digits, _ or -.")
-            answer = await self.start_answer("client", response_id=identity)
+            # The client's first words after a heard turn answer it: its timings include the app's own wait.
+            speech_end, timings = self.heard_turn or (None, None)
+            self.heard_turn = None
+            answer = await self.start_answer("client", response_id=identity, speech_end=speech_end, timings=timings)
         answer.text += words
         if self.config["output"]["text"]:
             self.send({"type": "response.text.delta", "response_id": answer.id, "text": words})

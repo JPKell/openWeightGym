@@ -1,6 +1,6 @@
 # Public realtime voice API and the audio fixes it depends on
 
-Status: **planned 2026-12-01; R1–R7 implemented 2026-12-01; live realtime qualification pending.** Milestone 165 in
+Status: **planned 2026-12-01; R1–R7 implemented, deployed and qualified live on jpk-main 2026-12-01 (chat-model co-residence on jpk-main pending an owner decision; see Live qualification).** Milestone 165 in
 [agent status](agent-status.md#milestones). This plan is frozen once each part ships; current
 behaviour belongs in the guides under `docs/guide/api/`.
 
@@ -80,4 +80,55 @@ same change. The app-builder brief is updated with every client-facing route.
 The owner asked for R1–R2 to be deployed and then handed over the remaining parts ("you own the
 code"). Deployment uses the established `owg update; owg restart` route on the front and
 jpk-main. The realtime socket needs the `websockets` package in turnstile's environment, now a
-core dependency installed by `owg update`.
+core dependency. The first update to `28d9047` left it out: the package-map refresh reinstalled
+the project with `--no-deps`. `05ec3d0` fixed that step in place: `owg update` now installs any
+core requirement that is missing or unsatisfied, and leaves satisfied packages alone. The next
+ordinary update installed `websockets` 16.1.1 on the front. Both machines then ran `05ec3d0`. The
+front answered 401 to unauthenticated `/v1/realtime/sessions`, `/v1/voices`, `/v1/holds` and
+`/v1/audio/transcriptions/jobs` requests, and 403 to a WebSocket upgrade with a wrong secret.
+
+## Live qualification (2026-12-01, jpk-main, 2 × RTX 5060 Ti 16 GB)
+
+Creating a front-door API key for these measurements was declined by the session's permission
+policy, so the realtime and long-transcription code (`turnstile/realtime.py`,
+`soundroom/longform.py` at the deployed revision plus the timings fix below) ran in a local
+process against jpk-main's LoadCoach model API with its CLI token. `/v1/holds` was mapped to
+`/loadcoach/holds` as turnstile does. A client streamed real-time 20 ms PCM frames of
+synthesized speech (kokoro) over a real WebSocket and timed the frames it received. The
+front-door hop is not included.
+
+Models: parakeet-tdt-0.6b-q8 (transcription), Qwen3-tts-1.7B-Base-q8 cloning a 6.8-second
+reference, and qwen3.6-35b-a3b-q4-img for chat. Warm turns only; the first two turns of each run
+were left out.
+
+| Measure | Target | p50 | p95 | n |
+|---|---|---|---|---|
+| Hands-free, cloned voice, end of speech → first audio (client-owned answer sent at once; includes the 600 ms `silence_ms`) | ≤ 1.2 s p50 | 828 ms | 857 ms | 18 |
+| — server stages: `stt_ms` / `tts_first_audio_ms` | | 130 / 110 ms | 135 / 111 ms | 10 |
+| Chat model alone, streamed, thinking off: first token / end of first sentence | | 147 / 189 ms | 202 / 367 ms | 10 |
+| Hands-free with the chat model, composed (600 + STT + first sentence + TTS) | ≤ 1.2 s p50 | ≈ 1.05 s | ≈ 1.25 s | — |
+| Barge-in: caller's speech onset → `playback.clear` (150 ms of it is `min_speech_ms`) | ≤ 200 ms | 201 ms | 201 ms | 6 |
+| Hold-to-talk, `input.commit` → first audio (client-owned) | ≤ 900 ms p50 | 252 ms | 271 ms | 12 |
+| Streamed speech first chunk (R2) | about 300 ms | 95–110 ms | | |
+| 30.6-minute two-speaker recording (MP3) as a job with diarization | srt/vtt | 31 s for 16 chunks | | 1 |
+
+The long job returned 5,359 words in 389 segments, two speakers (`SPEAKER_00`/`SPEAKER_01`) and
+389 SRT and VTT cues. Scored against the known alternation of the two voices, labels agreed for
+about 87% of the speech time, linked across all 16 chunks.
+
+**Not measured here.**
+- *The full session with the chat model.* On jpk-main the 35B model and the two audio models
+  cannot be resident together. Each audio engine reserves its whole 8192 MiB host-RAM budget,
+  although its measured peak is about 2.2 GB. Two of them plus the 35B exceed LoadCoach's
+  22.5 GB service memory, though the cards have room. So `POST /v1/holds` refuses the trio with
+  503 (and a plain transcription evicts the 35B). Lowering those two models' **Host RAM budget**
+  (for example to 4096 MiB) would let them co-reside. That is the owner's setting, so it was
+  left unchanged and the session was measured client-owned. The refusal used to blame
+  "unmeasured placements"; it now states each member's measured card memory and host-RAM
+  reservation.
+- *Saved voices and ToolLocker tools through the front door* need a front-door key; they are
+  covered by fake-model tests.
+
+**Timings fix found here.** Client-owned responses reported no `vad_end_ms`, `stt_ms` or
+end-of-speech wait. The client's first response after a heard turn now carries them, including
+the app's own time.

@@ -230,3 +230,12 @@ while they generate; other speech models finish each sentence first.
 
 The first turn after the models load is slower; the session holds its models loaded for its
 whole life, so later turns are not.
+
+## When a session is not admitted {#realtime-admission}
+
+A session's transcription, speech and chat models must fit on one node together, or creating it
+answers 503 `not_admitted` with what each member needs. Every audio model reserves its whole
+**Host RAM budget** (Models → Audio models, 8192 MiB unless changed) beside its card memory, so
+two audio models and a large chat model can exceed a node's memory even when the cards have room.
+An administrator can lower each audio model's budget toward its measured peak, or choose a
+smaller chat model. With `"conversation": {"owner": "client"}` only the two audio models are held.

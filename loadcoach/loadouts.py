@@ -125,6 +125,21 @@ class Loadouts:
                 settings['flags'].pop('tensor-split', None)
         return name, {'settings': settings, 'order': current['order']}
 
+    def no_room(self, trial, name, settings):
+        """Why a member has no place beside the others: what it reserves, so the remedy is plain."""
+        said = f'{name} cannot fit now without displacing protected work or another member.'
+        measured = self.library.measure(name, settings) if self.library.calibrated(name, settings) else None
+        if not measured or not measured.get('mib'):
+            return said + ' Unmeasured placements reserve whole cards.'
+        try:
+            budget = trial.hybrid_budget(settings)
+        except ValueError:
+            budget = 0
+        needs = f' It needs {"+".join(str(one) for one in measured["mib"])} MiB of card memory'
+        if budget:
+            needs += f' and reserves its whole {budget} MiB host-RAM cap'
+        return said + needs + '.'
+
     def joint_fit(self, reviews, lock='', exact=True):
         """Run the real placement rule on a disposable scheduler snapshot, pinning each pick.
 
@@ -149,7 +164,7 @@ class Loadouts:
             reusable = server and server.ready and not server.dead() and trial.answers(server, settings)
             fitted = None if reusable else trial.fit(name, settings, set(), configured=settings)
             if not reusable and fitted is None:
-                errors.append(f'{name} cannot fit now without displacing protected work or another member. Unmeasured placements reserve whole cards.')
+                errors.append(self.no_room(trial, name, settings))
                 continue
             if reusable:
                 cards, launch = server.cards, server.settings
