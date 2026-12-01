@@ -110,6 +110,7 @@ def code_fields():
         'Script': set(constant(soundroom, 'SCRIPT_FIELDS')),
         'Voice': set(constant('soundroom/front.py', 'VOICE_FIELDS')),
         'Hold': set(constant('turnstile/app.py', 'HOLD_FIELDS')),
+        'Transcription job': set(constant('soundroom/longform.py', 'JOB_FIELDS')),
         'Voice consent': set(constant('soundroom/front.py', 'CONSENT_FIELDS')),
         'Rerank': literal_set(function('loadcoach/rerank.py', 'checked'), 'query'),
         'Classifier': literal_set(function('loadcoach/classifier.py', 'validate'), 'questions'),

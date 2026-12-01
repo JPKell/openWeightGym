@@ -104,6 +104,8 @@ class Front:
         from loadcoach.content_limits import ContentLimits
         self.limits = ContentLimits()
         self.progress, self.transient = {}, {}
+        from soundroom.longform import Jobs
+        self.long_jobs = Jobs(self.ask_as, self.catalogue, log)
 
     def visible(self, user, batch):
         """Additional stable-identity check for audio-owned batch rows."""
@@ -503,6 +505,85 @@ class Front:
         except ValueError as problem:
             return error(400, str(problem))
 
+    # ---- long transcriptions as background jobs ------------------------------------------------
+
+    async def ask_as(self, user, path, body, quiet=False):
+        """One model API request as this caller, through the public door, so every chunk is admitted and logged as theirs."""
+        headers = {"authorization": "Bearer " + self.batches.internal_key(user.name)}
+        if quiet:
+            headers["x-loadcoach-log"] = "off"
+        answer = await self.batches.door.post(path, json=body, headers=headers, timeout=None)
+        if answer.status_code >= 400:
+            try:
+                why = answer.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                why = answer.text[:300]
+            raise ValueError(f"{path} answered {answer.status_code}: {why}")
+        return answer.json() if answer.headers.get("content-type", "").startswith("application/json") else {"text": answer.text}
+
+    async def transcription_job(self, request, user, asked):
+        """Start a transcription job from a parsed request; 202 with the job."""
+        quiet = request.headers.get("x-loadcoach-log") == "off"
+        if quiet and not user.can("unlogged"):
+            return error(403, "Your account may not send requests that leave nothing behind.")
+        asked = {key: value for key, value in asked.items() if key != "async"}
+        if isinstance(asked.get("chunk_seconds"), str):
+            try:
+                asked["chunk_seconds"] = float(asked["chunk_seconds"])
+            except ValueError:
+                return error(400, "chunk_seconds is 30–600.")
+        try:
+            job = await self.long_jobs.create(user, asked, quiet)
+        except LookupError as problem:
+            return error(404, str(problem))
+        except PermissionError as problem:
+            return error(429, str(problem))
+        except ValueError as problem:
+            return error(400, str(problem))
+        return JSONResponse(job, 202, headers={"cache-control": "no-store", "location": "/v1/audio/transcriptions/jobs/" + job["id"]})
+
+    async def transcription_jobs(self, request, user):
+        """POST starts a job (JSON or the multipart form transcriptions take); GET lists the caller's jobs."""
+        if request.method == "GET":
+            return JSONResponse({"object": "list", "data": [self.long_jobs.view(job) for job in self.long_jobs.mine(user)]},
+                                headers={"cache-control": "no-store"})
+        from soundroom.requests import request_body
+        body = bytearray()
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > MAX_REQUEST_BYTES:
+                return error(413, "Audio request exceeds 96 MiB.")
+        try:
+            asked = request_body(request.headers.get("content-type", ""), bytes(body))
+        except (ValueError, TypeError, UnicodeError) as problem:
+            return error(400, str(problem))
+        return await self.transcription_job(request, user, asked)
+
+    async def transcription_job_one(self, request, user):
+        """GET a job (with its transcript once completed), its content in a format, cancel it or delete it."""
+        identity = request.path_params["identifier"]
+        jobs = self.long_jobs
+        job = next((one for one in jobs.mine(user) if one["id"] == identity), None)
+        if job is None:
+            return error(404, "There is no such transcription job of yours.")
+        if job.get("quiet"):
+            observation.silence()
+        if request.method == "DELETE":
+            jobs.delete(user, identity)
+            return JSONResponse({"id": identity, "object": "transcription.job", "deleted": True})
+        if request.url.path.endswith("/cancel"):
+            return JSONResponse(jobs.view(jobs.cancel(user, identity)))
+        if request.url.path.endswith("/content"):
+            from soundroom.longform import FORMATS, exported
+            form = request.query_params.get("response_format", job["response_format"])
+            if form not in FORMATS:
+                return error(400, "response_format is one of " + ", ".join(FORMATS) + ".")
+            if job["status"] != "completed":
+                return error(409, f"The job is {job['status']}; its transcript is ready when it is completed.")
+            content, media = exported(job["result"], form)
+            return Response(content, media_type=media, headers={"cache-control": "no-store"})
+        return JSONResponse(jobs.view(job, result=True), headers={"cache-control": "no-store"})
+
     # ---- the public voices API: /v1/voices ----------------------------------------------------
 
     def public_voice(self, voice):
@@ -804,6 +885,7 @@ class Front:
         """Expose the control node's audio operations through the existing API-key authority."""
         from turnstile.accounts import signed_in
         self.log = self.log or log
+        self.long_jobs.log = self.log
 
         def route(path, handler, method="GET"):
             """One SoundRoom handler behind the API-key authority."""
@@ -817,6 +899,11 @@ class Front:
                 route("/soundroom/voices/{identifier}/share", self.share_voice, "POST"),
                 route("/soundroom/preferences", self.preferences), route("/soundroom/preferences", self.preferences, "POST"),
                 route("/soundroom/lyrics", self.lyrics, "POST"), route("/soundroom/transcribe", self.transcribe, "POST"),
+                route("/v1/audio/transcriptions/jobs", self.transcription_jobs), route("/v1/audio/transcriptions/jobs", self.transcription_jobs, "POST"),
+                route("/v1/audio/transcriptions/jobs/{identifier}", self.transcription_job_one),
+                route("/v1/audio/transcriptions/jobs/{identifier}", self.transcription_job_one, "DELETE"),
+                route("/v1/audio/transcriptions/jobs/{identifier}/content", self.transcription_job_one),
+                route("/v1/audio/transcriptions/jobs/{identifier}/cancel", self.transcription_job_one, "POST"),
                 route("/v1/voices", self.public_voices), route("/v1/voices", self.public_voices, "POST"),
                 route("/v1/voices/{identifier}", self.public_voice_one), route("/v1/voices/{identifier}", self.public_voice_one, "DELETE")]
 

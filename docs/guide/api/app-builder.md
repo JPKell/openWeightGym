@@ -134,6 +134,12 @@ identifier returned when it was created.
 | `POST /v1/audio/transcriptions` | Speech to text |
 | `POST /v1/audio/translations` | Speech to English text, for models that translate |
 | `POST /v1/audio/diarizations` | Speech to text with speakers |
+| `POST /v1/audio/transcriptions/jobs` | Start a background transcription of a long recording (also `"async": true` on `/v1/audio/transcriptions`) |
+| `GET /v1/audio/transcriptions/jobs` | This account's transcription jobs |
+| `GET /v1/audio/transcriptions/jobs/{id}` | One job's status and progress, with its transcript once completed |
+| `GET /v1/audio/transcriptions/jobs/{id}/content` | A completed transcript as `json`, `verbose_json`, `text`, `srt` or `vtt` |
+| `POST /v1/audio/transcriptions/jobs/{id}/cancel` | Stop a job |
+| `DELETE /v1/audio/transcriptions/jobs/{id}` | Forget a job and its transcript |
 | `POST /v1/holds` | Keep several local models loaded together for a while, or be refused at once with why |
 | `GET /v1/holds` | This account's set holds |
 | `GET /v1/holds/{id}` | One set hold and its time left |
@@ -592,6 +598,44 @@ may be up to 96 MiB. `response_format` is `json` (default), `text`, `srt`, `vtt`
 
 **Transcription fields:** `model`, `file`, `language`, `prompt`, `response_format`, `timestamp_granularities`, `temperature`, `user`
 
+**Long recordings.** A single request suits recordings of a few minutes. For anything longer,
+send the same request with `"async": true` (or to `/v1/audio/transcriptions/jobs`); multipart
+forms send `async` as the text `true`. The answer is 202 with a job, and a `Location` header:
+
+```json
+{"id": "trjob_5a…", "object": "transcription.job", "status": "queued", "model": "parakeet-tdt",
+ "diarization_model": "sortformer", "response_format": "verbose_json", "created_at": 1796113000,
+ "started_at": null, "finished_at": null, "duration": 1800.0, "error": null,
+ "progress": {"chunks": 16, "chunks_done": 0, "seconds_done": 0.0, "fraction": 0.0}}
+```
+
+The server cuts the recording (up to four hours) into `chunk_seconds` pieces (default 120,
+30–600) that overlap by 4 seconds, transcribes them one after another as ordinary requests
+from your account, and merges them: each word comes from the chunk that heard it furthest from
+an edge, with times on the whole recording's clock. With `diarization_model`, each chunk is also
+diarized and its speakers are linked across chunks by who speaks in each overlap; words and
+segments then carry `speaker` (`SPEAKER_00`, `SPEAKER_01`, …). Speaker linking is a heuristic:
+someone who does not speak in an overlap is matched by elimination to a speaker already heard.
+Poll `GET …/jobs/{id}` every few seconds: `status` goes `queued`, `in_progress`, then
+`completed`, `failed` (with `error.message`) or `cancelled`. A completed job includes `result`:
+
+```json
+{"task": "transcribe", "language": "en", "duration": 1800.0, "text": "…",
+ "words": [{"word": "Hello", "start": 0.25, "end": 0.61, "speaker": "SPEAKER_00"}],
+ "segments": [{"id": 0, "start": 0.25, "end": 4.1, "text": "Hello everyone.", "speaker": "SPEAKER_00"}],
+ "speaker_turns": [{"speaker": "SPEAKER_00", "start": 0.0, "end": 52.3}],
+ "speakers": [{"speaker": "SPEAKER_00", "seconds": 912.4}]}
+```
+
+`GET …/jobs/{id}/content?response_format=srt` (or `vtt`, `text`, `json`, `verbose_json`;
+default the job's `response_format`) returns the transcript as a file; SRT lines start
+`SPEAKER_00: ` and VTT uses `<v SPEAKER_00>` voice tags. It is 409 until the job completes.
+Whisper models give segment times only, so their jobs have no `words`. An account has at most
+four unfinished jobs and keeps at most 50; finished jobs are forgotten after a day, and a restart
+of the control node ends unfinished ones. `X-LoadCoach-Log: off` applies to every chunk.
+
+**Transcription job fields:** `model`, `file`, `language`, `prompt`, `response_format`, `temperature`, `user`, `async`, `diarization_model`, `chunk_seconds`
+
 `POST /v1/audio/generations` makes music or sounds from a `prompt`, optionally with `lyrics`, or a
 spoken `script` of up to 500 lines, each with its own voice.
 
@@ -707,6 +751,7 @@ below read these as well; an endpoint not listed takes no other query parameters
 | `GET /v1/videos` | `after`, `limit`, `order` | `after` is the last job ID of the previous page; `limit` 1–100 (default 20); `order` `asc` or `desc` (default) |
 | `GET /v1/videos/{id}/content` | `variant` | `video` (default, WebM) or `thumbnail` (the poster) |
 | `GET /v1/responses/{id}/input_items` | `after`, `limit`, `order` | As for videos, with item IDs |
+| `GET /v1/audio/transcriptions/jobs/{id}/content` | `response_format` | `json`, `verbose_json`, `text`, `srt` or `vtt` (default the job's) |
 | `GET /owg/extractions` | `cursor` | The previous page's `next_cursor` |
 | `GET /owg/extractions/{id}/export` | `format`, `revision` | `format` is an output format (default the job's); `revision=original` exports the result before corrections |
 | `GET /owg/extraction-assets/{id}` | `prepared` | `1` downloads the PNG the model was sent instead of the original upload |

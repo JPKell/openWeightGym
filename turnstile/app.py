@@ -1620,9 +1620,15 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                 if len(content) > AUDIO_BYTES:
                     return error(413, 'Audio request exceeds 96 MiB.')
             try:
-                body = json.dumps(audio_body(request.headers.get('content-type', ''), bytes(content))).encode()
+                parsed = audio_body(request.headers.get('content-type', ''), bytes(content))
+                if parsed.get('async') in (False, 'false'):
+                    del parsed['async']
+                body = json.dumps(parsed).encode()
             except (ValueError, TypeError, UnicodeError) as problem:
                 return error(400, str(problem))
+            if request.url.path == '/v1/audio/transcriptions' and parsed.get('async') in (True, 'true') and user is not None and port == settings.ports[0]:
+                # A long recording, chunked and merged in the background: see soundroom/longform.py.
+                return await audio_work.transcription_job(request, user, parsed)
             headers = MutableHeaders(scope=request.scope)
             headers['content-type'] = 'application/json'
             headers['content-length'] = str(len(body))
