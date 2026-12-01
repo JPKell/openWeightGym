@@ -1277,6 +1277,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     from soundroom.front import Front as AudioFront
     audio_work = AudioFront(AudioStore(batch_work.store.db, settings.data), batch_work, users, log)
     audio_work.limits = content_limits
+    from turnstile.realtime import Realtime
+    from turnstile.tool_loop import ToolClient
+    # Realtime voice asks the model API over loopback: the in-process door buffers streamed answers.
+    loopback = '127.0.0.1' if settings.host in ('0.0.0.0', '', '::') else settings.host
+    realtime = Realtime(caller, httpx.AsyncClient(base_url=f'http://{loopback}:{settings.ports[0]}', timeout=httpx.Timeout(300, connect=10)), log,
+                        lambda key, trace: ToolClient(batch_work.door, 'http://turnstile.internal:8443/mcp', 'Bearer ' + key, trace))
     image_work.limits = content_limits
     batch_work.audio_work = audio_work
     batch_work.task_owner = lambda user,row: task_records.visible(user,row) and image_work.visible(user,row) and audio_work.visible(user,row)
@@ -3624,7 +3630,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
 
     from turnstile.responses import routes as response_routes
     from turnstile.classifier import routes as classifier_routes
-    app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),Route("/turnstile/ready", ready),
+    app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
                             Route("/turnstile/accounts", accounts_list),
                             Route("/turnstile/machines", machines_list),
@@ -3694,6 +3700,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     app.state.task_records = task_records
     app.state.mirrorwall = image_work
     app.state.soundroom = audio_work
+    app.state.realtime = realtime
     app.state.batches = batch_work
     app.state.responses = response_store
     app.state.extractions = extractions

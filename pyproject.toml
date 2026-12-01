@@ -9,7 +9,7 @@ description = "A self-hosted gym for open-weight models, chat, media, voice and 
 readme = "docs/README.md"
 requires-python = ">=3.13"
 # tzdata: time zones for zoneinfo where the system has no /usr/share/zoneinfo (minimal Debian and Ubuntu).
-dependencies = ["starlette", "httpx", "uvicorn", "jinja2", "typer", "markdown-it-py", "Pillow", "jsonschema==4.26.0", "cryptography==50.0.2", "tzdata"]
+dependencies = ["starlette", "httpx", "uvicorn", "jinja2", "typer", "markdown-it-py", "Pillow", "jsonschema==4.26.0", "cryptography==50.0.2", "tzdata", "websockets>=15,<17"]
 
 [project.optional-dependencies]
 knowledge = ["pypdf==6.20.1"]

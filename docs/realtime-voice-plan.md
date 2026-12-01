@@ -1,6 +1,6 @@
 # Public realtime voice API and the audio fixes it depends on
 
-Status: **planned 2026-12-01; R1 and R2 implemented, R3–R7 not started.** Milestone 165 in
+Status: **planned 2026-12-01; R1–R7 implemented 2026-12-01; live realtime qualification pending.** Milestone 165 in
 [agent status](agent-status.md#milestones). This plan is frozen once each part ships; current
 behaviour belongs in the guides under `docs/guide/api/`.
 
@@ -43,8 +43,29 @@ same change. The app-builder brief is updated with every client-facing route.
 - **Where the socket lives:** turnstile, because it is the public door and already checks keys,
   signs statements and routes to voice nodes. It keeps the caller's key in memory for the
   session, as the voice gateway does, and asks models with it.
-- **Who owns what in a realtime session:** the voice service owns audio, VAD, recognition,
-  synthesis and the playback ledger; turnstile owns the conversation, the model turn and tools.
+- **Who owns what in a realtime session (changed while building R6):** the plan had the compute
+  voice service own audio, VAD and the playback ledger. As built, `turnstile/realtime.py` runs the
+  whole session and makes every recognition, synthesis and chat call as an ordinary model API
+  request with the caller's key, over loopback HTTP (the in-process door buffers streamed
+  answers). Reasons: the voice service is not installed on this deployment; its audio calls use
+  the service key, which would bypass the caller's model permissions, allowances and saved-voice
+  ownership; and its socket protocol is per-utterance and agent-driven, so bridging it would
+  have meant a second protocol translation on every event. No speech engine or model server was
+  added: speech still runs in audio.cpp under LoadCoach, through the R2 streamed speech path, and
+  the session reuses SoundRoom's WAV helper, the voice service's phrase splitter and
+  `speakable` filter, R3 saved voices, R4 set holds and ToolLocker's `ToolClient`. The browser,
+  Hermes and telephone voice paths are untouched.
+- **Turn detection** is an RMS threshold with prefix padding, minimum speech and trailing
+  silence, as the existing audio.cpp voice profile uses; recognition is whole-utterance (partials
+  are periodic interim transcriptions, off by default).
+- **Event order:** urgent events (`playback.clear`, `turn.interrupted`, VAD and partial events,
+  `pong`) overtake queued audio; all others keep their order with it, so `response.done` follows
+  the response's last frame.
+- **Heard text** comes from the client's `playback.progress` when sent, otherwise from the clock
+  since the response's first frame, assuming real-time playback.
+- **Long transcription jobs and set holds live in memory**: a restart of the control node or a
+  compute node ends them. Speaker linking across chunks uses overlap agreement, then elimination
+  for a speaker silent in the overlap.
 - **Reconnect:** v1 does not resume. A closed socket ends its session; reconnecting creates a
   new session.
 - **Opus:** not in v1; PCM only.
@@ -54,8 +75,9 @@ same change. The app-builder brief is updated with every client-facing route.
 - **Ability:** realtime sessions need `front-voice` (or `superuser`), as other voice sessions do;
   set holds need `hold`.
 
-## Not authorized here
+## Deployment
 
-Deployment, installing the voice service on jpk-main and live qualification wait for the owner
-([owner deploys](agent-status.md#milestones)). The live acceptance numbers in the task are
-measured only after that.
+The owner asked for R1–R2 to be deployed and then handed over the remaining parts ("you own the
+code"). Deployment uses the established `owg update; owg restart` route on the front and
+jpk-main. The realtime socket needs the `websockets` package in turnstile's environment, now a
+core dependency installed by `owg update`.

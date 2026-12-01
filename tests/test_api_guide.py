@@ -66,6 +66,15 @@ def subscripts(node, name):
             and one.value.id == name and isinstance(one.slice, ast.Constant)}
 
 
+def realtime_fields():
+    """The realtime configuration's sections and fields, from the protocol's own defaults."""
+    from turnstile import realtime
+    fields = {'Realtime session': set(realtime.SESSION_FIELDS),
+              'Realtime function tool': literal_set(function('turnstile/realtime.py', 'checked_tools'), 'filler')}
+    fields |= {f'Realtime {name}': set(values) for name, values in realtime.SECTION_FIELDS.items()}
+    return fields
+
+
 def code_fields():
     """Each field list in the brief, read from its validator's allowlist."""
     soundroom = 'soundroom/requests.py'
@@ -111,6 +120,7 @@ def code_fields():
         'Voice': set(constant('soundroom/front.py', 'VOICE_FIELDS')),
         'Hold': set(constant('turnstile/app.py', 'HOLD_FIELDS')),
         'Transcription job': set(constant('soundroom/longform.py', 'JOB_FIELDS')),
+        **realtime_fields(),
         'Voice consent': set(constant('soundroom/front.py', 'CONSENT_FIELDS')),
         'Rerank': literal_set(function('loadcoach/rerank.py', 'checked'), 'query'),
         'Classifier': literal_set(function('loadcoach/classifier.py', 'validate'), 'questions'),
@@ -155,7 +165,7 @@ def section(anchor):
     return found.group(1)
 
 
-ROUTE_ROW = r'^\| `(GET|POST|PATCH|PUT|DELETE) (/\S+)` \|'
+ROUTE_ROW = r'^\| `(GET|POST|PATCH|PUT|DELETE|WS) (/\S+)` \|'
 
 
 def documented_routes():

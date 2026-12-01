@@ -145,6 +145,8 @@ identifier returned when it was created.
 | `GET /v1/holds/{id}` | One set hold and its time left |
 | `POST /v1/holds/{id}` | Renew a set hold |
 | `DELETE /v1/holds/{id}` | Release a set hold |
+| `POST /v1/realtime/sessions` | Start a realtime voice session: a short-lived secret and the socket address |
+| `WS /v1/realtime` | The realtime voice socket: microphone PCM in, speech and events out |
 | `POST /v1/voices` | Save a voice from a reference recording, with the speaker's consent on record |
 | `GET /v1/voices` | Saved voices this account owns or its group shares |
 | `GET /v1/voices/{id}` | One saved voice |
@@ -649,6 +651,158 @@ Each script line needs `text`; the others are optional. Which modes and options 
 combination returns 400 naming what the model accepts. The [Music and sounds](/docs/web-app/music-sounds)
 and [Speech](/docs/web-app/speech) guides describe the families.
 
+## Realtime voice {#app-realtime}
+
+A realtime session turns an app into a voice assistant: the app streams microphone audio in and
+plays audio out, and the server does the rest. It notices when the user starts and stops
+speaking, transcribes each turn, asks the conversation model (or lets the app answer), runs tools
+and speaks the answer sentence by sentence while it is still being written. When the user talks
+over the answer it stops at once and remembers only what was heard. The account needs the
+`front-voice` ability, and permission for each model it names. The
+[Realtime voice guide](/docs/api/realtime-voice) has complete Python and browser examples.
+
+**1. Create a session** with `POST /v1/realtime/sessions` and the account's key, from the app's
+server (never put a key in a browser). The body is the session configuration below; it needs at
+least a transcription model, a speech model and (unless the app owns the conversation) a chat
+model. The server checks the models and keeps them loaded together for the session (a set hold,
+as [Keeping models loaded](#app-holds) describes; an account without `hold` gets an unheld
+session). A set that cannot be resident together is refused at once with 503
+`not_admitted` and `Retry-After`.
+
+```json
+{"transcription": {"model": "parakeet-tdt"},
+ "speech": {"model": "Qwen3-tts-1.7B-Base-q8", "voice": {"id": "voice_3f…"}},
+ "conversation": {"model": "qwen3-8b", "instructions": "You are the family's kitchen assistant."}}
+```
+
+The answer (201):
+
+```json
+{"session_id": "rt_9a…", "object": "realtime.session", "protocol_version": 1,
+ "client_secret": {"value": "kS2…", "expires_at": 1796113060},
+ "ws_url": "wss://gym.example/v1/realtime?session_id=rt_9a…", "expires_at": 1796114800,
+ "held": true, "held_models": ["parakeet-tdt", "Qwen3-tts-1.7B-Base-q8", "qwen3-8b"],
+ "limits": {"max_session_minutes": 30, "secret_seconds": 60, "sessions_per_account": 2,
+            "input_sample_rates": [16000, 24000], "output_sample_rate": 24000, "max_frame_ms": 100,
+            "max_utterance_seconds": 60, "max_event_bytes": 262144},
+ "config": {"…": "the effective configuration, defaults filled in"}}
+```
+
+**2. Connect** to `ws_url` within 60 seconds. A browser offers two WebSocket subprotocols,
+`openweightgym.realtime.v1` and `openweightgym.secret.` followed by `client_secret.value`; the
+secret works once. A server-side client may instead send `Authorization: Bearer API_KEY` (the
+same account). A session has one connection: when the socket closes the session ends and its
+models are released; reconnecting means creating a new session. Errors in creating are
+`{"error": {"message", "type": "realtime_error", "code"}}` with the codes below.
+
+**3. Talk.** Binary frames are audio; text frames are JSON events with a `type`. Send 16-bit
+little-endian mono PCM at `input.sample_rate` (16000 or 24000) in frames of at most 100 ms (20 ms
+is typical), as it is recorded. Audio sent more than 10 seconds ahead of real time is dropped
+(`input_too_fast`). Play binary frames from the server as 24 kHz 16-bit mono PCM, in order.
+Use the browser's echo cancellation: without it the assistant's own voice can interrupt it.
+
+**Session configuration** (in the create body, and in `session.update` as a partial change):
+
+| Section | Fields and defaults |
+|---|---|
+| `input` | `sample_rate` 16000 or 24000 (16000) |
+| `turn_detection` | `type` `server_vad` (the server finds turns) or `manual` (hold-to-talk: the app sends `input.commit`); `silence_ms` 100–5000 (600) of quiet that ends a turn; `threshold` 0.0005–1 (0.02), the loudness (RMS, share of full scale) that counts as speech; `prefix_padding_ms` 0–2000 (300) kept before the onset; `min_speech_ms` 0–2000 (150) of speech before a turn starts; `interrupt_response` (true): speech over an answer stops it; `create_response` (true): answer each turn |
+| `transcription` | `model`; `language` a code or `auto`; `partials` (false): interim `transcript.partial` events while the user speaks, every `partial_every_ms` 300–5000 (1000), each one an extra transcription request |
+| `conversation` | `owner` `suite` (the server asks `model`) or `client` (the app sends the words); `model`; `instructions` (a short voice-style prompt); `reasoning_effort` `none` (default: no thinking, fastest), `low`, `medium`, `high` or `null` for the model's own setting; `max_output_tokens` 1–8192 (400); `temperature` 0–2 or `null`; `history`: up to 100 `{role, content}` messages to start from (`user`, `assistant` or `system`) |
+| `tools` | Up to 64: `{"type": "function", "name", "description", "parameters", "filler"}` runs in the app; `{"type": "toollocker", "allowed_tools": [...]}` adds the account's ToolLocker tools, run on the server (needs `use-tools`) |
+| `tool_choice` | `auto`, `none`, `required` or `{"type": "function", "name": …}` |
+| `tool_settings` | `timeout_ms` 1000–300000 (15000) for the app to answer a tool call; `filler` ("One moment.") said when a tool takes longer than `filler_after_ms` 0–60000 (1500; 0 never) and nothing was said yet; a function tool's own `filler` replaces it; `parallel` (false) |
+| `speech` | `model`; `voice`: a preset name, `{"id": "voice_…"}` ([saved voice](#app-audio)), `{"reference": base64 WAV, "text": its words}` or `{"design": description}`; `speed` 0.5–2 (1); `chunking` `sentence` or `clause` (also at commas: earlier first audio, flatter intonation) |
+| `output` | `audio` (true) and `text` (true): with `audio` false the session answers in text only and needs no speech model |
+
+**Realtime session fields:** `input`, `turn_detection`, `transcription`, `conversation`, `tools`, `tool_choice`, `tool_settings`, `speech`, `output`
+
+**Realtime turn_detection fields:** `type`, `silence_ms`, `threshold`, `prefix_padding_ms`, `min_speech_ms`, `interrupt_response`, `create_response`
+
+**Realtime transcription fields:** `model`, `language`, `partials`, `partial_every_ms`
+
+**Realtime conversation fields:** `owner`, `model`, `instructions`, `reasoning_effort`, `max_output_tokens`, `temperature`, `history`
+
+**Realtime tool_settings fields:** `timeout_ms`, `filler`, `filler_after_ms`, `parallel`
+
+**Realtime speech fields:** `model`, `voice`, `speed`, `chunking`
+
+**Realtime output fields:** `audio`, `text`
+
+**Realtime input fields:** `sample_rate`
+
+**Realtime function tool fields:** `type`, `name`, `description`, `parameters`, `filler`
+
+**Events the app sends**
+
+| Event | Fields | Effect |
+|---|---|---|
+| `input.commit` | | End the current utterance (hold-to-talk release) and answer it |
+| `input.clear` | | Drop audio not yet committed |
+| `response.create` | `instructions`, `input` (messages for this response only), `tool_choice` | Ask for a response now (server-owned conversations) |
+| `say` | `text`, `interrupt` | Speak these words as the assistant; `interrupt: true` speaks over a response in progress |
+| `response.cancel` | | Stop the response and its playback, as a barge-in does |
+| `response.text.append` | `text`, `response_id` (optional, first append) | Client-owned conversations: words to speak, as they arrive |
+| `response.text.done` | | Client-owned: the response's words are complete |
+| `conversation.item.create` | `item: {role, content}` | Add a message to the conversation |
+| `conversation.item.delete` | `item_id` | Remove one |
+| `tool.result` | `call_id`, `output` (text or JSON) | The answer to a `tool.call` |
+| `playback.progress` | `response_id`, `samples` | How many of the response's output samples have played; send it every 100–250 ms while playing. Without it the server assumes playback began with the first frame and runs in real time |
+| `session.update` | `config` | Change the configuration; new models are checked and held first |
+| `ping` | `id` | Answered by `pong` |
+
+**Events the server sends**
+
+| Event | Fields | Meaning |
+|---|---|---|
+| `session.ready` | `session_id`, `protocol_version`, `input`, `output`, `config`, `limits`, `held`, `expires_at` | First event |
+| `session.state` | `state` (`listening`, `thinking`, `speaking`), `config` after an update | The session's state changed |
+| `input.speech_started` | `item_id`, `audio_start_ms` | Speech began (input clock, from the socket's first sample) |
+| `input.speech_stopped` | `item_id`, `audio_end_ms` | The turn ended |
+| `transcript.partial` | `item_id`, `text` | Interim words, when `partials` is on |
+| `transcript.final` | `item_id`, `text`, `words` (`word`, `start`, `end` in input-clock seconds, where the model gives them), `language` | The user's turn. Empty text starts no response |
+| `response.started` | `response_id`, `item_id`, `trigger` (`turn`, `response.create`, `say`, `client`) | A response began |
+| `response.text.delta` | `response_id`, `text` | The answer's words as they are written (with `output.text`) |
+| `response.text.done` | `response_id`, `text` | The complete written answer |
+| `tool.call` | `response_id`, `call_id`, `name`, `arguments` (JSON text) | Run the app's tool and send `tool.result` |
+| `tool.call.cancelled` | `response_id`, `call_id`, `reason` | The call timed out or the response was interrupted; drop its result |
+| `playback.segment` | `response_id`, `segment`, `text`, `start_sample`, `samples` | One spoken phrase was sent: its words and where its audio lies in the response's output |
+| `playback.clear` | `response_id` | Stop playing and discard all queued audio of this response now. Sent ahead of any queued audio |
+| `turn.interrupted` | `response_id`, `item_id`, `reason`, `heard_text`, `played_samples` | The response was cut off; `heard_text` is what the conversation keeps |
+| `response.done` | `response_id`, `item_id`, `status` (`completed`, `cancelled`, `failed`), `usage`, `timings`, `output_samples`, `heard_text` (when cancelled) | The response ended; its audio frames all came before this event |
+| `conversation.item.created`, `conversation.item.deleted` | `item`, `item_id` | Answers to the app's item events |
+| `error` | `code`, `message`, `event_type`, `fatal`, and `response_id`, `item_id` or `call_id` where one applies | Something failed; only `fatal` errors end the session |
+| `pong` | `id` | Answer to `ping` |
+
+`timings` in `response.done`, in milliseconds (null where they do not apply): `vad_end_ms` (the
+silence waited before the turn ended), `stt_ms`, `llm_first_token_ms`, `tts_first_audio_ms`,
+`end_of_speech_to_first_audio_ms` (the user's last sound to the first answer audio leaving the
+server) and `total_ms`.
+
+**Error codes:** `invalid_event`, `invalid_config`, `invalid_audio`, `unauthorized`, `model_unavailable`, `not_admitted`, `transcription_failed`, `response_failed`, `speech_failed`, `tool_failed`, `tool_timeout`, `response_active`, `client_owned`, `suite_owned`, `empty_input`, `input_too_fast`, `input_too_long`, `session_expired`, `internal_error`
+
+**The conversation is what was heard.** A completed answer joins the history whole. An
+interrupted one joins as `heard_text`: the phrases played completely, and the share of the
+current phrase's words its played samples cover. Send `playback.progress` for an exact count.
+Conversation history stays in the server's memory for the session only.
+
+**Client-owned conversations** (`conversation.owner: "client"`) keep their own history and model:
+the server sends `transcript.final`, the app decides what to say, and sends it with
+`response.text.append` (as its own model streams) and `response.text.done`. Barge-in, speech and
+`heard_text` work the same; `response.create` returns `client_owned`.
+
+**Tools.** When the model calls a function tool the server sends `tool.call` and waits up to
+`timeout_ms` for `tool.result`, saying the filler if it takes long. A timeout sends
+`tool.call.cancelled`, an `error` with `tool_timeout`, and tells the model the tool did not
+answer. ToolLocker tools run on the server under the account's permissions; the app sees only the
+spoken result.
+
+**Limits.** Two sessions per account and eight per server at once (`not_admitted` beyond);
+30 minutes per session (`session_expired`, fatal); utterances up to 60 seconds; events up to
+256 KiB. Every model call is an ordinary request from the account, so allowances, model
+permissions and logging apply; create the session with `X-LoadCoach-Log: off` to make every call
+unlogged (needs `unlogged`).
+
 ## Files and batches {#app-batches}
 
 Batches run many requests durably, in the OpenAI Batch format.
@@ -751,6 +905,7 @@ below read these as well; an endpoint not listed takes no other query parameters
 | `GET /v1/videos` | `after`, `limit`, `order` | `after` is the last job ID of the previous page; `limit` 1–100 (default 20); `order` `asc` or `desc` (default) |
 | `GET /v1/videos/{id}/content` | `variant` | `video` (default, WebM) or `thumbnail` (the poster) |
 | `GET /v1/responses/{id}/input_items` | `after`, `limit`, `order` | As for videos, with item IDs |
+| `WS /v1/realtime` | `session_id` | The `session_id` from `POST /v1/realtime/sessions`; never put the key in the address |
 | `GET /v1/audio/transcriptions/jobs/{id}/content` | `response_format` | `json`, `verbose_json`, `text`, `srt` or `vtt` (default the job's) |
 | `GET /owg/extractions` | `cursor` | The previous page's `next_cursor` |
 | `GET /owg/extractions/{id}/export` | `format`, `revision` | `format` is an output format (default the job's); `revision=original` exports the result before corrections |
@@ -834,7 +989,8 @@ clients, or they need a signature an app cannot make; sending one does nothing u
 `X-LoadCoach-Proxy-Seen`, `X-LoadCoach-Task`, `X-LoadCoach-Probe-ID`, `X-LoadCoach-Image-Owner`,
 `X-LoadCoach-Upscaler-Path`, `X-MirrorWall-Job`, `X-MirrorWall-Line`, `X-MirrorWall-Intermediate`,
 `X-SoundRoom-Job`, `X-SoundRoom-Line`, `X-Hermes-Session-Key`, `X-Twilio-Signature`,
-`X-Weightroom-Form-Return`, `X-Turnstile-Report-Cache` and `X-Forwarded-For`. Roles are chosen
+`X-Weightroom-Form-Return`, `X-Turnstile-Report-Cache`, `X-Forwarded-For`, and `X-Forwarded-Host` and
+`X-Forwarded-Proto` (set by a reverse proxy; the realtime `ws_url` follows them). Roles are chosen
 with the `model` field, never a header.
 
 [Headers](/docs/api/headers) explains each in more depth.
