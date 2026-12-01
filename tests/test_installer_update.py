@@ -546,3 +546,24 @@ def test_failed_package_registration_is_retried_not_marked_complete(tmp_path):
     calls = []
     helper.refresh(tmp_path, lambda command, **options: calls.append(command))
     assert len(calls) == 2
+
+
+def test_update_installs_newly_declared_dependencies_and_leaves_satisfied_ones_alone(tmp_path):
+    (tmp_path / '.venv').mkdir()
+    (tmp_path / 'pyproject.toml').write_text(
+        '[project]\nname="openWeightGym"\n'
+        'dependencies=["httpx", "websockets>=15,<17", "jsonschema==4.26.0", "torch", "audioop-lts; python_version < \'3.0\'"]\n')
+    installed = {'httpx': '0.28.1', 'jsonschema': '4.25.0', 'torch': '2.9.0+cu130'}
+    calls = []
+    helper = metadata_helper()
+    helper.refresh(tmp_path, lambda command, **options: calls.append(command), installed.get)
+    assert calls[0] == [str(tmp_path / '.venv/bin/python'), '-m', 'pip', 'install', '--upgrade-strategy', 'only-if-needed',
+                        'websockets>=15,<17', 'jsonschema==4.26.0']
+    # Later updates with an unchanged manifest still add what is missing, and nothing else.
+    installed.update({'websockets': '16.0', 'jsonschema': '4.26.0'})
+    calls.clear()
+    helper.refresh(tmp_path, lambda command, **options: calls.append(command), installed.get)
+    assert calls == []
+    del installed['websockets']
+    helper.refresh(tmp_path, lambda command, **options: calls.append(command), installed.get)
+    assert calls == [[str(tmp_path / '.venv/bin/python'), '-m', 'pip', 'install', '--upgrade-strategy', 'only-if-needed', 'websockets>=15,<17']]
