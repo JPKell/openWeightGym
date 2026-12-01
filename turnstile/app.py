@@ -782,11 +782,14 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             if number := upstream.headers.get("x-loadcoach-request-id", ""):
                 if number.isdigit():
                     upstream.headers["x-loadcoach-request-id"] = str(public_number(name, int(number)))
+        path = where.partition("?")[0]
         try:
-            streaming = json.loads(body).get("stream") is True
+            asked_body = json.loads(body)
+            # Streamed speech asks with stream_format (raw PCM or SSE) rather than "stream": true.
+            streaming = asked_body.get("stream") is True or (
+                path == "/v1/audio/speech" and asked_body.get("stream_format") in ("audio", "sse"))
         except (ValueError, AttributeError):
             streaming = False
-        path = where.partition("?")[0]
         # Read JSON/admin and non-streaming model answers before sending their status. A
         # dropped compute connection can then become a clean 502 (or a retryable 503 on a
         # secondary machine), instead of a success/error status with a broken body.

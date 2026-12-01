@@ -197,3 +197,72 @@ def test_node_body_drop_returns_retryable_503_before_output(tmp_path):
                 # Every node is a peer: a broken answer is retryable on another node, so it is a 503 with Retry-After.
                 assert answer.status_code == 503 and answer.headers['retry-after']
                 assert 'complete answer' in answer.json()['error']['message'] or 'sent an answer' in answer.json()['error']['message']
+
+
+@pytest.mark.parametrize('form', ['audio', 'sse'])
+def test_streamed_speech_reaches_the_caller_before_compute_finishes(tmp_path, form):
+    """stream_format speech is relayed chunk by chunk, not buffered like an ordinary answer."""
+    users = Users(str(tmp_path / 'accounts.db'), {'plain': Group(can=frozenset({'load'}))})
+    users.add('pat', 'plain')
+    key = users.new_key('pat')
+    primary_key = machine_key(tmp_path)
+    wire = Two(worker(primary_key, 'compute', False), worker(primary_key, 'rig', False))
+    original = wire.handle_async_request
+
+    async def exercise():
+        rest = asyncio.Event()
+
+        class Speech(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                yield b'first-chunk'
+                await rest.wait()
+                yield b'last-chunk'
+
+        async def speaking(request):
+            if request.url.path == '/v1/audio/speech':
+                encoded = request.headers[statement.HEADER].partition('.')[0]
+                import base64
+                nonce = json.loads(base64.urlsafe_b64decode(encoded))['nonce']
+                return httpx.Response(200, headers={statement.PROOF: statement.proof(statement.read_key(primary_key), nonce),
+                                                    'content-type': 'audio/pcm'}, stream=Speech(), request=request)
+            return await original(request)
+
+        wire.handle_async_request = speaking
+        app = build_app(Settings(compute='compute', data=str(tmp_path), machine_key_file=primary_key),
+                        httpx.AsyncClient(transport=wire), users=users)
+        body = json.dumps({'model': 'small', 'input': 'Hello there.', 'stream_format': form}).encode()
+        sent, consumed, done = [], False, asyncio.Event()
+
+        async def receive():
+            nonlocal consumed
+            if not consumed:
+                consumed = True
+                return {'type': 'http.request', 'body': body, 'more_body': False}
+            await done.wait()
+            return {'type': 'http.disconnect'}
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {'type': 'http', 'asgi': {'version': '3.0'}, 'http_version': '1.1', 'method': 'POST',
+                 'scheme': 'http', 'path': '/v1/audio/speech', 'raw_path': b'/v1/audio/speech', 'query_string': b'',
+                 'root_path': '', 'server': ('front', 8442), 'client': ('127.0.0.1', 1),
+                 'headers': [(b'host', b'front:8442'), (b'content-type', b'application/json'),
+                             (b'authorization', ('Bearer ' + key).encode())]}
+        async with app.router.lifespan_context(app):
+            task = asyncio.create_task(app(scope, receive, send))
+            try:
+                for _ in range(200):
+                    if any(b'first-chunk' in message.get('body', b'') for message in sent):
+                        break
+                    await asyncio.sleep(0.01)
+                assert any(b'first-chunk' in message.get('body', b'') for message in sent), sent
+                assert not any(b'last-chunk' in message.get('body', b'') for message in sent)
+                rest.set()
+                await asyncio.wait_for(task, 2)
+                assert any(b'last-chunk' in message.get('body', b'') for message in sent)
+            finally:
+                done.set()
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+    asyncio.run(exercise())
