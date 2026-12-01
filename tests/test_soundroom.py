@@ -632,3 +632,68 @@ def test_future_audio_family_uses_declared_mode_fields_without_new_runtime_branc
                                     "mode": "repaint", "repaint_start": 1.5, "repaint_end": 3.0},
                                    {"audiocpp": {"family": "future_audio"}}, 42, None)
     assert result["options"] == {"description": "test", "seed": 42, "operation": "patch", "begin": "1.5", "end": "3.0"}
+
+
+def test_streamed_speech_is_refused_for_files_and_defaults_to_pcm(music):
+    from soundroom.requests import checked_speech
+    speech = {**music, "audiocpp": {**music["audiocpp"], "family": "kokoro_tts", "kind": "speech"}}
+    assert checked_speech({"model": "k", "input": "Hi", "stream_format": "audio"}, speech)["format"] == "pcm"
+    assert checked_speech({"model": "k", "input": "Hi"}, speech)["stream"] is None
+    with pytest.raises(ValueError, match="response_format pcm"):
+        checked_speech({"model": "k", "input": "Hi", "stream_format": "sse", "response_format": "mp3"}, speech)
+    with pytest.raises(ValueError, match="stream_format is audio"):
+        checked_speech({"model": "k", "input": "Hi", "stream_format": "chunks"}, speech)
+    clone = {**music, "audiocpp": {**music["audiocpp"], "family": "qwen3_tts", "kind": "clone"}}
+    assert native_config({"settings": clone, "cards": []}, 1)["models"][0]["mode"] == "streaming"
+    assert native_config({"settings": speech, "cards": []}, 1)["models"][0]["mode"] == "offline"
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg converts the reference and each sentence")
+def test_streamed_speech_comes_natively_or_one_sentence_at_a_time(music, manifest):
+    class StreamingNative(FakeNative):
+        async def stream(self, path, sent):
+            self.requests.append((path, sent))
+            for piece in (b"\x01\x00" * 1920, b"\x02\x00" * 3840):
+                yield {"type": "speech.audio.delta", "audio": base64.b64encode(piece).decode()}
+            yield {"type": "speech.audio.done", "timing": {"ttft_ms": 90}}
+
+        async def call(self, path, **kwargs):
+            self.requests.append((path, kwargs["json"]))
+            return {"audio": base64.b64encode(wav_bytes(seconds=.5, rate=22050, channels=1)).decode()}
+
+    headers = {"authorization": "Bearer secret"}
+    clone = {**music, "audiocpp": {**music["audiocpp"], "family": "qwen3_tts", "kind": "clone"}}
+    native = StreamingNative()
+    reference = base64.b64encode(wav_bytes(seconds=1, rate=16000, channels=1)).decode()
+    with TestClient(create_app({"token": "secret", "settings": clone, "installation": {"manifest": manifest}, "cards": []}, native)) as client:
+        raw = client.post("/v1/audio/speech", headers=headers, json={"model": "q", "input": "Hello there.", "voice_audio": reference,
+                                                                     "voice_text": "Hi.", "stream_format": "audio"})
+        assert raw.status_code == 200 and raw.headers["content-type"] == "audio/pcm" and raw.headers["x-audio-sample-rate"] == "24000"
+        assert raw.content == b"\x01\x00" * 1920 + b"\x02\x00" * 3840
+        path, sent = native.requests[-1]
+        assert path == "/v1/audio/speech" and sent["stream_format"] == "sse" and sent["voice_ref"]["type"] == "base64"
+        events = client.post("/v1/audio/speech", headers=headers, json={"model": "q", "input": "Hello.", "voice_audio": reference, "stream_format": "sse"})
+        data = [json.loads(line[6:]) for line in events.text.splitlines() if line.startswith("data: {")]
+        assert [one["type"] for one in data] == ["speech.audio.delta", "speech.audio.delta", "speech.audio.done"]
+        assert data[-1]["sample_rate"] == 24000 and data[-1]["timings"]["audio_ms"] == 240 and events.text.endswith("data: [DONE]\n\n")
+    speech = {**music, "audiocpp": {**music["audiocpp"], "family": "kokoro_tts", "kind": "speech"}}
+    native = StreamingNative()
+    with TestClient(create_app({"token": "secret", "settings": speech, "installation": {"manifest": manifest}, "cards": []}, native)) as client:
+        raw = client.post("/v1/audio/speech", headers=headers, json={"model": "k", "input": "One. Two? Three!", "voice": "af_heart", "stream_format": "audio"})
+        assert raw.status_code == 200 and [sent["input"] for _, sent in native.requests] == ["One.", "Two?", "Three!"]
+        assert abs(len(raw.content) - 3 * 24000) <= 12  # three half-second sentences, resampled to 24 kHz
+        assert native.requests[0][1]["voice"] == "af_heart"
+
+
+def test_audio_capture_counts_streamed_or_whole_audio_without_keeping_it():
+    from soundroom import stream
+    capture = stream.Capture("audio/pcm")
+    capture.feed(b"\x00\x01" * 1000)
+    assert json.loads(capture.snapshot()) == {"audio_bytes": 2000, "content_type": "audio/pcm"} and capture.outcome() == "success"
+    events = stream.Capture("text/event-stream")
+    events.feed(stream.encode({"type": "speech.audio.delta", "audio": "AUDIO"}) + stream.encode({"type": "speech.audio.done", "timings": {"first_audio_ms": 80}}))
+    assert events.outcome() == "success" and b"AUDIO" not in events.snapshot()
+    text = stream.Capture("application/json")
+    text.feed(b'{"text": "Hello"}')
+    text.snapshot()
+    assert text.outcome() == "success"

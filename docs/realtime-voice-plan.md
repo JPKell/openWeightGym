@@ -1,0 +1,61 @@
+# Public realtime voice API and the audio fixes it depends on
+
+Status: **planned 2026-12-01; R1 and R2 implemented, R3–R7 not started.** Milestone 165 in
+[agent status](agent-status.md#milestones). This plan is frozen once each part ships; current
+behaviour belongs in the guides under `docs/guide/api/`.
+
+## Why
+
+A household web app on the control node's machine calls the suite with an ordinary account
+API key. All speech work (hearing, turn-taking, the language model turn, server tools and
+speaking) happens in the suite; the app streams microphone audio in, plays audio out, runs its
+own function tools and stores its own records. A client test on 2026-12-01 found four problems:
+chat never returned after audio work, `/v1/audio/speech` refused streaming, qwen reasoned by
+default, and audio stopped at 600 seconds.
+
+## Findings that shape the plan
+
+| Finding | Consequence |
+|---|---|
+| **Problem 1 is an accounting bug, not memory.** On jpk-main, nvidia-smi attributes 212 MiB to the idle parakeet `audiocpp_server` while CUDA0 shows 2004 MiB used; 290 MiB of 2876 on CUDA1. LoadCoach counts the unattributed ~1.8/2.6 GB as another program's memory, which evicting the idle audio model does not free. qwen's smallest measured context needs 13,592 MiB on CUDA0; the planner sees 13,495 free after eviction, so no plan ever exists and the request waits the whole 600 s. Earlier loads succeeded only while the stored measure was 13,492 MiB. | Attribute a server's whole card growth at load time to that server, so eviction credits it. Refuse at once, with a reason, when a quiet node still cannot place a request. |
+| The native audio.cpp server already streams speech (`stream_format`, `speech.audio.delta`) for Qwen3-TTS (Base, VoiceDesign, CustomVoice) and VoxCPM2 in `mode: "streaming"`; Kokoro, Chatterbox and IndexTTS2 are offline only. Qwen3-TTS caches prepared voice prompts (`qwen3_tts.voice_prompt_cache_slots`). | Native streaming where the family supports it; sentence-by-sentence synthesis otherwise. Native prompt caches give per-voice conditioning reuse. |
+| Neither `voice.service` nor `voice-gateway` is installed on this deployment. Turnstile has no WebSocket routes and its environment lacks `websockets`. | The realtime socket lives in turnstile (the public door on :8442) and bridges to the compute voice service. Turnstile gains the `websockets` dependency. Live qualification needs the voice service installed on jpk-main. |
+| The voice service already has turns, barge-in, `playback.clear`, playback ledgers and capacity admission; its `hermes` mode waits for `agent.text.*` from the gateway. | A realtime session is the same agent-driven session: turnstile is its conversation owner, as the gateway is for Hermes. No second speech stack. |
+| `/loadcoach/hold` pins one model at a time, so holding a chat model and then audio models can deadlock; load-out leases hold sets but need `manage-models`. | A caller-owned set hold with a TTL (`/v1/holds`), admitted jointly and refused at once when the set cannot be resident together. |
+
+## Milestones
+
+Each milestone ships with tests and its guide, endpoint inventory and settings reference in the
+same change. The app-builder brief is updated with every client-facing route.
+
+| Part | Scope | Tests |
+|---|---|---|
+| **R1** | Problem 1: card attribution at load, quiet-node refusal with reason and estimated wait (`Retry-After`). | Fake-model runner regression: transcription, clone, then chat on two cards with unattributed memory; quiet-node refusal; holds give an estimated wait. |
+| **R2** | A5 reasoning docs; A2 streamed speech: `stream_format: "audio"` (chunked 24 kHz s16le) and `"sse"` (`speech.audio.delta` / `speech.audio.done` with timings) for preset, reference, saved and designed voices. | Runtime child with a fake native server, streamed and sentence-chunked paths, resampling, LoadCoach/turnstile pass-through. |
+| **R3** | A3 `/v1/voices`: create (JSON or multipart), list, read, delete; consent and metadata; reference text filled by transcription; `voice: {"id": …}` anywhere a voice is accepted. Reuses SoundRoom's voice store and sharing. | Owner scoping, consent validation, delete removes audio, saved voice in speech. |
+| **R4** | A1 public set holds `/v1/holds` within the caller's `hold` ability and `max_hold`; realtime sessions take one automatically. | Joint admission, renewal, release, refusal when a set cannot co-reside. |
+| **R5** | A4 async transcription jobs (`"async": true`), chunking with overlap, merged words, optional `diarization_model` with speakers linked across chunks, progress, cancel, json/verbose_json/text/srt/vtt exports. | Fake models: 30-minute synthetic input, merge, speaker linking, exports, cancel. |
+| **R6** | Realtime voice protocol v1: `POST /v1/realtime/sessions`, `WS /v1/realtime`, voice-service realtime sessions (VAD parameters, manual turns, `say`, `response.create`, text-only, 16/24 kHz input, partials, word timings), turnstile conversation owner (suite or client owned, client and ToolLocker tools, heard history, per-turn timings). | Protocol suite against fake models, following the existing voice tests. |
+| **R7** | Guides: Realtime voice (Python and browser TypeScript), Voices, async transcription; live qualification recorded in the guide after deployment. | Docs checks, API brief checks. |
+
+## Decisions and deviations
+
+- **Where the socket lives:** turnstile, because it is the public door and already checks keys,
+  signs statements and routes to voice nodes. It keeps the caller's key in memory for the
+  session, as the voice gateway does, and asks models with it.
+- **Who owns what in a realtime session:** the voice service owns audio, VAD, recognition,
+  synthesis and the playback ledger; turnstile owns the conversation, the model turn and tools.
+- **Reconnect:** v1 does not resume. A closed socket ends its session; reconnecting creates a
+  new session.
+- **Opus:** not in v1; PCM only.
+- **Cached conditioning on delete:** native prompt caches are in-process, keyed by reference
+  content, bounded and freed on unload. After deletion no ID reaches them and the reference
+  audio is removed; no native call exists to purge them earlier.
+- **Ability:** realtime sessions need `front-voice` (or `superuser`), as other voice sessions do;
+  set holds need `hold`.
+
+## Not authorized here
+
+Deployment, installing the voice service on jpk-main and live qualification wait for the owner
+([owner deploys](agent-status.md#milestones)). The live acceptance numbers in the task are
+measured only after that.

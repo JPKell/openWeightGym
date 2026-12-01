@@ -312,6 +312,14 @@ engine unchanged:
 - `"reasoning_effort": "low"` chooses how hard the model thinks, for templates that support it.
   `"none"` asks for no thinking.
 
+A thinking model spends its tokens on `reasoning_content` first. With a small `max_tokens`
+(say 50), every token can go to thinking and `content` comes back empty with
+`finish_reason: "length"`. For short, quick answers (voice, autocomplete, classification) turn
+thinking off: on qwen3.6-35b-a3b, `"reasoning_effort": "none"` cut the first answer token from
+about 4 s to about 0.1 s in a 2026-12-01 client test. Qwen3 templates also honour
+`chat_template_kwargs.enable_thinking: false`; sending both is harmless. Realtime voice sessions
+send no thinking unless their `conversation.reasoning_effort` asks for it.
+
 ```json
 {"model": "qwen3-8b", "messages": [{"role": "user", "content": "Say hello."}],
  "chat_template_kwargs": {"enable_thinking": false}}
@@ -480,6 +488,21 @@ the differences from the retired OpenAI Videos API.
 `wav`, `mp3` (default), `flac`, `opus` or `pcm`. `voice` names a voice the model offers. A cloning
 model also needs `voice_audio` (base64 recording) and `voice_text` (its transcript); a
 voice-design model needs `instructions` describing the voice.
+
+**Streamed speech.** `stream_format` sends the audio while it is made, always as 24 kHz 16-bit
+little-endian mono PCM (`response_format` `pcm`, the default when streaming; any other format is
+400). `"audio"` returns the raw PCM as a chunked `audio/pcm` body with `X-Audio-Sample-Rate: 24000`.
+`"sse"` returns server-sent events: `speech.audio.delta` events with base64 PCM in `audio`, then
+one `speech.audio.done` event with `sample_rate`, `format` and `timings` (`first_audio_ms`,
+`total_ms`, `audio_ms`, `chunks`), then `data: [DONE]`. A failure after the stream starts ends it
+with an `error` event. Qwen3-TTS models (Base cloning, VoiceDesign, CustomVoice) stream while they
+generate; other models speak one sentence at a time, so the first audio arrives after the first
+sentence is synthesized. Streaming works for built-in, cloned (`voice_audio`) and designed voices.
+
+```json
+{"model": "Qwen3-tts-1.7B-Base-q8", "input": "Dinner is ready.", "voice_audio": "<base64 WAV>",
+ "voice_text": "Words spoken in the recording.", "stream_format": "sse"}
+```
 
 **Speech fields:** `model`, `input`, `voice`, `voice_audio`, `voice_text`, `instructions`, `response_format`, `speed`, `seed`, `options`, `stream_format`, `user`
 
@@ -672,6 +695,7 @@ mistaken for options.
 | `X-Suite-Allowance` | JSON list of spending allowances near their limit (`scope`, `name`, `recorded`, `allowance`, `remaining`, `reset_at`), when the administrator warns instead of blocking |
 | `X-Suite-Ignored-Parameters` | Agent chat models: the comma-separated fields that were dropped |
 | `X-Suite-Image-Temporary`, `X-Suite-Audio-Temporary` | `1` when the generated file is not kept in the library |
+| `X-Audio-Sample-Rate`, `X-Audio-Format` | Streamed speech: `24000` and `pcm_s16le` |
 | `X-Suite-Retained` | `1` when a listing was answered from the last known state because a node did not answer |
 | `X-Suite-Data-Owner` | The control node answered from its own records |
 | `X-Suite-Proof` | Signature of a worker's answer, checked by the gateway; apps can ignore it |

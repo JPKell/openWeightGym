@@ -111,3 +111,49 @@ def test_role_residency_bonus_selects_capable_loaded_model_and_preserves_explici
         assert explicit.status_code == 200 and 'x-loadcoach-role' not in explicit.headers
         assert client.post('/loadcoach/roles/code', headers=owner, json={'models':weights, 'loaded_bonus':0}).status_code == 200
         assert client.get('/loadcoach/pick?model=code', headers=owner).json()['picked'] == 'best'
+
+
+def test_chat_returns_after_audio_models_whose_card_memory_nvidia_smi_does_not_list(fake_llama_server, fake_cards):
+    """Problem 1 of 2026-12-01: transcription and cloning, then chat, waited 600 s with the cards nearly empty.
+
+    Two small one-card models (as audio.cpp's are) each take far more of their card than
+    nvidia-smi lists against their pids. That memory was counted as another program's, so
+    evicting them freed nothing in the plan, and the measured chat model never fitted again.
+    """
+    hidden = {'mib': 200, 'hidden-mib': 1800}
+    models = {'chat': model('chat.gguf', ['GPU0', 'GPU1'], mib=13600),
+              'hear': model('hear.gguf', ['GPU0'], **hidden), 'say': model('say.gguf', ['GPU1'], **hidden)}
+    with gateway(fake_llama_server, models, nvidia_smi=fake_cards[0], max_wait=8) as client:
+        for _ in range(2):
+            assert ask(client, 'chat').status_code == 200  # measured on both cards the first time
+            assert ask(client, 'hear').status_code == 200
+            assert ask(client, 'say').status_code == 200
+        began = time.monotonic()
+        again = ask(client, 'chat')
+        assert again.status_code == 200, again.text
+        assert time.monotonic() - began < 5
+
+
+def test_a_quiet_node_refuses_at_once_with_the_reason_and_held_models_give_an_estimated_wait():
+    models = Models(':memory:')
+    for name in ('big', 'small'):
+        models.put(name, model(name + '.gguf', ['GPU0']))
+    runner = Runner(Config(gpus=('GPU0',), model_idle_minutes=0), None, models=models)
+    runner.seen = {'cards': {0: {'total': 16000, 'used': 4000}}, 'pids': {}}
+    runner.seen_at = time.monotonic() + 3600  # no nvidia-smi here: keep this reading
+    settings = {**models.get('big'), 'gpus': ['GPU0']}
+    ticket = Ticket('big', 'user', 'here', 'normal')
+    assert runner.stuck(ticket, settings, set()) is None  # first sight: look again before deciding
+    runner.seen_at = time.monotonic() + 3600
+    ticket.stuck_since -= 5
+    refusal = runner.stuck(ticket, settings, set())
+    assert refusal.status == 503 and 'does not fit on this node' in str(refusal) and '4000 MiB used by other programs' in str(refusal)
+    small = Server('small', ('GPU0',), models.get('small'), ready=True, mib=[3000])
+    runner.servers['small'] = small
+    runner.holds['small', 'voice'] = time.monotonic() + 40
+    refusal = runner.stuck(ticket, settings, set())
+    assert 'small is held' in str(refusal) and 35 <= refusal.retry_after <= 40
+    ticket.stuck_since = None
+    runner.running.append(Ticket('small', 'user', 'here', 'normal', server=small))
+    assert runner.stuck(ticket, settings, set()) is None and ticket.stuck_since is None  # work in progress may free room
+    models.db.close()

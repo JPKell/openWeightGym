@@ -10,7 +10,8 @@ streams one small piece of thinking after another for that long, like a model ca
 `--mib N` makes it use N MiB of each card it was given, as the stand-in for nvidia-smi then
 reports, and exit as the real one does if a card has not that much left. A request body with
 `"grow": N` makes it use N more from then on, like a model that grows while it answers.
-`--takes N` makes it need N seconds to load. `--context-mib` adds the context size to
+`--hidden-mib N` also takes N MiB of each card that nvidia-smi's process list leaves out, as
+audio.cpp's CUDA memory pools do. `--takes N` makes it need N seconds to load. `--context-mib` adds the context size to
 `--mib`, so context-fitting tests observe a different allocation at each size.
 """
 
@@ -127,11 +128,12 @@ def flag(name):
 
 def use(mib):
     """Take `mib` MiB of each card this was started on, on top of what it has. See fake_nvidia_smi.py."""
-    from fake_nvidia_smi import FOLDER, TOTAL, held
+    from fake_nvidia_smi import FOLDER, TOTAL, held, hidden
 
     mine = FOLDER / f"{os.getpid()}.json"
     now = {int(card[-1]): held().get(os.getpid(), {}).get(int(card[-1]), 0) + mib for card in flag("--device").split(",")}
-    if any(sum(uses.get(card, 0) for pid, uses in held().items() if pid != os.getpid()) + wanted > TOTAL for card, wanted in now.items()):
+    others = [uses for pid, uses in [*held().items(), *hidden().items()] if pid != os.getpid()]
+    if any(sum(uses.get(card, 0) for uses in others) + wanted > TOTAL for card, wanted in now.items()):
         print(f"0.00.002.000 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating {mib}.00 MiB: cudaMalloc failed: out of memory", flush=True)
         sys.exit(3)
     mine.write_text(json.dumps(now))
@@ -142,6 +144,9 @@ if "--mib" in arguments:
     if "--split-total" in arguments:
         needed //= len(flag("--device").split(","))
     use(needed)
+if "--hidden-mib" in arguments:
+    from fake_nvidia_smi import FOLDER
+    (FOLDER / f"hidden-{os.getpid()}.json").write_text(json.dumps({int(card[-1]): int(flag("--hidden-mib")) for card in flag("--device").split(",")}))
 if "--takes" in arguments:  # seconds it needs to load, before it answers /health
     time.sleep(float(flag("--takes")))
 

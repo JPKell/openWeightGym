@@ -2,7 +2,7 @@
 import json
 
 MAX_EVENT = 192 * 1024 * 1024
-COMPLETED = ("audio_generation.completed",)
+COMPLETED = ("audio_generation.completed", "speech.audio.done")
 PAYLOAD = ("b64_wav", "audio", "audio_base64")
 
 
@@ -39,6 +39,9 @@ class Capture:
     def __init__(self, content_type):
         """Start an empty, bounded capture for one answer."""
         self.sse = "text/event-stream" in content_type
+        # Speech answered as audio (a file, or PCM streamed while it is made): only its size is kept.
+        self.binary = content_type.split(";")[0].strip() if content_type.startswith(("audio/", "application/octet-stream")) else ""
+        self.audio_bytes = 0
         self.buffer = bytearray()
         self.records = []
         self.overflow = self.error = False
@@ -57,6 +60,9 @@ class Capture:
 
     def feed(self, chunk):
         """Take the next piece of the answer."""
+        if self.binary:
+            self.audio_bytes += len(chunk)
+            return
         if self.overflow:
             return
         self.buffer.extend(chunk.replace(b"\r", b"") if self.sse else chunk)
@@ -77,6 +83,8 @@ class Capture:
 
     def snapshot(self):
         """What the log keeps of the answer."""
+        if self.binary:
+            return json.dumps({"audio_bytes": self.audio_bytes, "content_type": self.binary}).encode()
         if self.sse:
             return b"".join(encode(value) for value in self.records)
         if self.overflow:
@@ -84,7 +92,7 @@ class Capture:
         try:
             value = json.loads(self.buffer)
             self.error = bool(value.get("error"))
-            self.count = len(value.get("data", []))
+            self.count = len(value.get("data", [])) if "data" in value else 1  # a transcript or other single answer
             return json.dumps(metadata(value)).encode()
         except (ValueError, AttributeError):
             return bytes(self.buffer[:4096])
@@ -93,4 +101,6 @@ class Capture:
         """How the answer ended, for reliability."""
         if self.error:
             return "error"
+        if self.binary:
+            return "success" if self.audio_bytes else "error"
         return "success" if self.count else "unscored" if self.overflow else "error"

@@ -37,6 +37,7 @@ from loadcoach.devices import allowed, disabled, inventory, telemetry_index
 # outranks everything; the other three are chosen by the caller.
 RANK = {"lock": 0, "high": 1, "normal": 2, "low": 3}
 LOOK_EVERY = 5  # seconds that what nvidia-smi said is believed, before it is asked again
+STUCK_SECONDS = 2  # how long a quiet node must stay unable to place a request, with a fresh look, before it is refused
 
 
 
@@ -108,6 +109,9 @@ class Server:
     ready: bool = False  # False while the model is still loading
     used: float = 0.0  # when a request last started on it; the longest idle is replaced first
     mib: list[int] | None = None  # what the model measured on each of its cards, in their order. None until it has been measured
+    # Card memory its process took when it loaded that nvidia-smi does not list against its pids
+    # (audio.cpp's CUDA pools, for one). Counted as this server's, so evicting it frees that too.
+    unseen: list[int] | None = None
     rss_mib: int | None = None  # current measured resident host RAM, including child processes
     rss_peak_mib: int | None = None
     image_profile: dict | None = None
@@ -180,6 +184,7 @@ class Ticket:
     validate_settings: Callable[[dict], None] | None = field(default=None, repr=False)
     estimate: dict | None = None  # the admission snapshot, never a resource reservation
     context: int = 0  # inferred tokens a text request needs; may grow an idle server's window, never refuses
+    stuck_since: float | None = None  # when a quiet node was first seen unable to place it; see Runner.stuck
 
 
 class Runner:
@@ -561,7 +566,14 @@ class Runner:
         return self.seen["cards"].get(number) if self.seen and number is not None else None
 
     def uses(self, server: Server) -> list[int] | None:
-        """What a model server's process used on each of its cards at the last look, in MiB. None if that is not known for every one."""
+        """What a model server used on each of its cards at the last look, in MiB, with the card memory its load took unlisted. None if not known for every one."""
+        each = self.listed_uses(server)
+        if each is None or not server.unseen:
+            return each
+        return [mib + extra for mib, extra in zip(each, server.unseen)]
+
+    def listed_uses(self, server: Server) -> list[int] | None:
+        """What nvidia-smi lists against a model server's processes on each of its cards, in MiB. None if that is not known for every one."""
         if not server.cards or self.seen is None:
             return None
         if self._gpu_members_seen is not self.seen or self._gpu_members_at != self.seen_at:
@@ -593,7 +605,36 @@ class Runner:
         whole = server.calibrating or server.mib is None or server.settings.get("alone") or self.known(card) is None
         if engine_for(server.settings).id=='sdcpp' and not engine_for(server.settings).model.fixed_split(server.settings,len(server.cards)):
             whole=True
-        return math.inf if whole else server.mib[server.cards.index(card)]
+        index = server.cards.index(card)
+        return math.inf if whole else server.mib[index] + (server.unseen[index] if server.unseen else 0)
+
+    async def card_use(self, cards: tuple[str, ...]) -> dict[str, int] | None:
+        """What each card holds now, freshly asked, before a model is started on it. None if a card cannot be seen."""
+        if not cards:
+            return None
+        await self.look(fresh=True)
+        found = {card: self.known(card) for card in cards}
+        return None if any(value is None for value in found.values()) else {card: value["used"] for card, value in found.items()}
+
+    def attribute(self, server: Server, before: dict[str, int] | None) -> None:
+        """Count the card memory a load took, beyond what nvidia-smi lists for its processes, as the server's own.
+
+        Some engines (audio.cpp's CUDA memory pools) take far more of a card than nvidia-smi lists
+        against their pids. Left as another program's, it is never freed by evicting them, and a
+        model that needs it waits forever. A concurrent load on the same card makes the growth
+        ambiguous, so nothing is attributed then.
+        """
+        listed = self.listed_uses(server)
+        if before is None or listed is None or any(
+                other is not server and not other.ready and set(other.cards) & set(server.cards) for other in self.reservations()):
+            return
+        unseen = []
+        for card, mib in zip(server.cards, listed):
+            now = self.known(card)
+            if now is None:
+                return
+            unseen.append(max(0, now["used"] - before[card] - mib))
+        server.unseen = unseen if any(unseen) else None
 
     def free(self, card: str, without: tuple[Server, ...] | list[Server] = ()) -> float:
         """MiB of a card that one more model could have, with the servers in `without` gone from it."""
@@ -1127,7 +1168,8 @@ class Runner:
         if not server.cards:
             return
         await self.look(fresh=True)
-        if (uses := self.uses(server)) and self.models.stored(server.model):
+        # The record keeps what nvidia-smi lists; `attribute` adds the unlisted part of a load, through `takes`.
+        if (uses := self.listed_uses(server)) and self.models.stored(server.model):
             server.mib = self.models.measured(server.model, server.settings, uses)
 
     async def bring_up(self, server: Server, replaced: list[Server]) -> None:
@@ -1152,8 +1194,10 @@ class Runner:
             if server.calibrating:
                 await self.calibrate(server)
             else:
+                before = await self.card_use(server.cards)
                 await self.start(server)
                 await self.measure(server)
+                self.attribute(server, before)  # against the fresh look `measure` just took
             if self.manages_ram(server):
                 # The child is measured before ordinary requests can use it. Recheck host
                 # room without its own loading reservation, after replaced children exited.
@@ -1314,9 +1358,15 @@ class Runner:
                             ticket.error = Refusal(503, f"{ticket.model} cannot fit on its allowed enabled cards. See its measurements or allow a two-card split.")
                             ticket.turn.set()
                             continue
+                        if refusal := self.stuck(ticket, loading, taken):
+                            self.waiting.remove(ticket)
+                            ticket.error = refusal
+                            ticket.turn.set()
+                            continue
                         need = self.needs(settings)
                         taken |= set(need if isinstance(need, list) else pool)
                         continue
+                    ticket.stuck_since = None
                     server = self.load(ticket.model, *placed)
                 if ticket.observe:
                     ticket.observe('queue' if server.ready else 'loading')
@@ -1328,6 +1378,45 @@ class Runner:
                     ticket.turn.set()
                 else:
                     taken |= set(server.cards)  # still loading, full, or promised to someone ahead
+
+    def stuck(self, ticket: Ticket, settings: dict, taken: set[str]) -> Refusal | None:
+        """Refuse, with why and an estimated wait, a request that nothing in progress can let in.
+
+        A request that cannot be placed waits while something can change that: work running or
+        loading, a model leaving, someone ahead in line, an idle model not yet old enough to go,
+        or a lock. On a quiet node only a hold ending or another program freeing a card can
+        change it, so after STUCK_SECONDS and a fresh look it is refused at once instead of
+        waiting out `max_wait` in silence.
+        """
+        now = time.monotonic()
+        stale = self.config.model_idle_minutes * 60
+        moving = (self.running or self.loads or self.retiring or taken or self.holder()
+                  or any(not server.ready or now - server.idle_since < stale for server in self.servers.values()))
+        if moving:
+            ticket.stuck_since = None
+            return None
+        if ticket.stuck_since is None:
+            ticket.stuck_since = now
+            self.seen_at = 0  # the next pass asks nvidia-smi afresh before deciding
+            return None
+        if now - ticket.stuck_since < STUCK_SECONDS:
+            return None
+        self.held()
+        pinned = [server for server in self.servers.values() if self.pinned(server)]
+        if pinned:
+            ends = [until for (name, _), until in self.holds.items() if any(self.answers_for(server, [name]) for server in pinned)]
+            ends += [lease['until'] for lease in self.loadout_leases.values()
+                     if any(server in lease['_servers'].values() for server in pinned)]
+            seconds = max(1, min(3600, math.ceil(min(ends) - now))) if ends else None
+            names = ', '.join(sorted(server.model for server in pinned))
+            return Refusal(503, f"Not admitted: {ticket.model} needs room that {names} {'is' if len(pinned) == 1 else 'are'} held in"
+                           + (f" for about {seconds} more seconds unless renewed." if seconds else " by a model lock.")
+                           + " Release the hold or lock, or try again then.", seconds or 30)
+        cards = [card for card in self.engine_cards(settings) if self.known(card)]
+        room = '; '.join(f"{card} has {max(0, round(self.free(card, list(self.servers.values())))):g} MiB free with every idle model unloaded"
+                         f" ({self.others(card)} MiB used by other programs)" for card in cards)
+        return Refusal(503, f"Not admitted: {ticket.model} does not fit on this node even with every idle model unloaded."
+                       + (f" {room}." if room else "") + " See its measurements, or free memory used by other programs.", 30)
 
     def status(self) -> dict:
         """What is loaded where, who is in line and who holds the lock, for /loadcoach/status."""

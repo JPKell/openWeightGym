@@ -204,6 +204,12 @@ A caller sends a chat request naming the model `gemma-31b`. `forward` handles it
    - The caller hangs up. The ticket is removed and nothing more happens.
    - `max_wait` seconds pass. The ticket is removed and the caller gets `503` with a
      `Retry-After` header.
+   - Nothing can let it in. When its model cannot be placed and the node is quiet (nothing
+     running, loading, retiring or ahead in line, no lock, no idle model still inside
+     `model_idle_minutes`), dispatch looks at the cards afresh and, two seconds later, refuses it
+     with `503`. The message names what is in the way: models held or locked, with the seconds
+     left on their holds as `Retry-After`, or the free memory on each card with every idle model
+     unloaded and the memory other programs use (`Retry-After: 30`).
    - Its model will not load. The caller gets `502` with the reason.
 8. **Its turn comes.** `dispatch` reads the line from the control node. Under a lock it looks only at
    the holder's tickets. For this request, one of four things happens:
@@ -364,6 +370,7 @@ optionally how many seconds to suggest waiting before trying again.
 |---|---|
 | A model will not load, or `llama-server` cannot be started | `502` |
 | A request spent `max_wait` seconds in line | `503`, retry in 10 |
+| A quiet node cannot place a request (`Runner.stuck`) | `503`, retry when the blocking hold ends, else 30 |
 | Someone else holds a lock that refuses others | `503`, retry when the lock runs out, at most 60 |
 | A request carries a lock token that is not in force | `409` |
 
@@ -1657,6 +1664,7 @@ Changes to the file take effect when LoadCoach is restarted. Changes to users ta
 | `model` is not in the configuration, or not one the user may use | `404` with code `model_not_found`, listing the names they may use | LoadCoach |
 | `X-LoadCoach-Lock` carries a token that is not in force | `409` | LoadCoach |
 | In line longer than `max_wait` | `503` with `Retry-After: 10` | LoadCoach |
+| Cannot be placed on a quiet node: held models, or not enough free card memory | `503` at once, with the reason and `Retry-After` | LoadCoach |
 | Model will not load, or takes longer than `load_timeout` | `502` with the reason in `llama-server`'s own words | LoadCoach |
 | `llama-server` cannot be started at all | `502` naming the program | LoadCoach |
 | Model server answers with an error, such as `400` | That same error, unchanged | Model server |
@@ -6919,6 +6927,15 @@ does not have it asked at every turn. Stopping a model server makes the next loo
 
 **Other programs** are whatever a card has in use that is not one of LoadCoach's own model
 servers: `others(card)`. LoadCoach knows its servers by their process numbers.
+
+Some engines take far more of a card than `nvidia-smi` lists against their processes: on the
+owner's RTX 5060 Ti cards an idle audio.cpp server listed 212 MiB while its card showed 2004 MiB
+used. So `bring_up` asks the cards afresh just before it starts a model, and `attribute()` counts
+the card's growth beyond what the new server's processes list as that server's own `unseen`
+memory. `others()` leaves it out and `takes()` adds it, so evicting the server frees it in the
+plan. A concurrent load on the same card makes the growth ambiguous, and then nothing is
+attributed. The stored measurement keeps only the listed figure (problem 1 of
+[the realtime voice plan](realtime-voice-plan.md)).
 
 **A model takes what it measured.** `takes(server, card)` is that figure, or the whole card
 for three kinds of model:

@@ -95,6 +95,7 @@ SCRIPT_FIELDS = {"model", "script", "seed", "gap", "options", "stream", "user"}
 LINE_FIELDS = {"text", "voice", "voice_audio", "voice_text", "instructions"}
 TRANSCRIPTION_FIELDS = {"model", "file", "language", "prompt", "response_format", "timestamp_granularities", "temperature", "user"}
 SPEECH_FORMATS = ("wav", "mp3", "flac", "opus", "pcm")
+STREAM_FORMATS = ("audio", "sse")
 TRANSCRIPT_FORMATS = ("json", "text", "srt", "vtt", "verbose_json")
 
 
@@ -131,11 +132,14 @@ def checked_speech(asked, settings):
         raise ValueError("Unknown speech field(s): " + ", ".join(sorted(unknown)))
     line = checked_line({key: asked[key] for key in LINE_FIELDS - {"text"} if key in asked} | {"text": asked.get("input", "")},
                         settings, model.limits(settings))
-    form = asked.get("response_format", "mp3")
+    stream = asked.get("stream_format")
+    if stream is not None and stream not in STREAM_FORMATS:
+        raise ValueError("stream_format is audio (raw PCM) or sse (base64 PCM events).")
+    form = asked.get("response_format", "pcm" if stream else "mp3")
     if form not in SPEECH_FORMATS:
         raise ValueError("response_format is one of " + ", ".join(SPEECH_FORMATS) + ".")
-    if "stream_format" in asked:
-        raise ValueError("Streamed speech belongs to spoken chat; ask for a whole file here.")
+    if stream and form != "pcm":
+        raise ValueError("Streamed speech is 24 kHz 16-bit mono PCM: use response_format pcm.")
     seed = asked.get("seed", -1)
     if type(seed) is not int or not -1 <= seed < 2**32:
         raise ValueError("seed must be -1 (random) or 0 to 4294967295.")
@@ -143,7 +147,7 @@ def checked_speech(asked, settings):
     model.scalars(options, "request option")
     if "speed" in asked:
         options["speed"] = number(asked["speed"], "speed", .25, 4)
-    return {"line": line, "format": form, "seed": seed, "options": options}
+    return {"line": line, "format": form, "seed": seed, "options": options, "stream": stream}
 
 
 def checked_script(asked, settings):

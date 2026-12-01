@@ -42,12 +42,44 @@ def free_port():
         return probe.getsockname()[1]
 
 
+def native_streaming(settings):
+    """Whether this speaking profile's family streams natively; others stream one sentence at a time."""
+    options = settings["audiocpp"]
+    return options["kind"] in ("speech", "clone", "design") and bool(model.CATALOG.get(options["family"], {}).get("stream"))
+
+
+SENTENCE = re.compile(r'[^.!?;:。！？]+(?:[.!?;:。！？]+["\')\]]*|$)\s*')
+STREAM_RATE = 24000  # streamed speech is always 24 kHz 16-bit mono PCM
+
+
+def sentences(text, longest=240):
+    """Split text where a voice would pause, keeping each piece short enough to start speaking soon."""
+    pieces = []
+    for found in SENTENCE.findall(text):
+        found = found.strip()
+        while len(found) > longest:
+            cut = found.rfind(" ", 0, longest) + 1 or longest
+            pieces.append(found[:cut].strip())
+            found = found[cut:].strip()
+        if found:
+            pieces.append(found)
+    return pieces or [text.strip()]
+
+
+def pcm_of(wav):
+    """The samples of a 16-bit WAV, without its header."""
+    import io
+    import wave
+    with wave.open(io.BytesIO(wav)) as read:
+        return read.readframes(read.getnframes())
+
+
 def native_config(job, port):
     """One model, loaded at start, nothing the native server would evict or expose on its own."""
     settings = job["settings"]
     options = settings["audiocpp"]
     entry = {"id": NATIVE_ID, "family": options["family"], "path": options["path"], "task": model.TASKS[options["kind"]],
-             "mode": "offline", "lazy": False}
+             "mode": "streaming" if native_streaming(settings) else "offline", "lazy": False}
     for key in ("load_options", "session_options"):
         if options.get(key):
             entry[key] = options[key]
@@ -347,6 +379,22 @@ class Native:
             if not done:
                 await self.stop()
 
+    async def stream(self, path, sent):
+        """A native SSE answer's events, one at a time. The caller stops the server if it does not finish."""
+        await self.start()
+        async with self.client.stream("POST", path, json=sent) as answer:
+            if answer.status_code >= 400:
+                value = json.loads(await answer.aread() or b"{}")
+                message = (value.get("error") or {}).get("message") if isinstance(value.get("error"), dict) else value.get("error")
+                raise RuntimeError("audio.cpp refused the request: " + str(message or answer.status_code)[:600])
+            async for line in answer.aiter_lines():
+                if not line.startswith("data:") or line[5:].strip() == "[DONE]":
+                    continue
+                event = json.loads(line[5:])
+                if event.get("type") == "error" or "error" in event:
+                    raise RuntimeError("audio.cpp stopped: " + str((event.get("error") or {}).get("message", "unknown error"))[:600])
+                yield event
+
     async def run(self, request):
         """Run one native task; a run that does not complete kills the server."""
         await self.start()
@@ -476,7 +524,7 @@ def create_app(job, native=None):
                 raise ValueError("Audio request exceeds 96 MiB.")
         return json.loads(body)
 
-    async def once(request, checked, work):
+    async def once(request, checked, work, asked=None):
         """Run one whole-file request; a failure part-way kills the native server before the slot frees."""
         nonlocal busy
         if not authorized(request):
@@ -484,7 +532,7 @@ def create_app(job, native=None):
         if busy:
             return JSONResponse({"error": {"message": "This audio runtime already has an admitted job."}}, 409)
         try:
-            resolved = checked(await body_of(request), job["settings"])
+            resolved = checked(await body_of(request) if asked is None else asked, job["settings"])
         except (ValueError, TypeError) as problem:
             return JSONResponse({"error": {"message": str(problem)}}, 400)
         busy = True
@@ -512,6 +560,67 @@ def create_app(job, native=None):
         media, content = await encoded(result_audio(value), resolved["format"])
         return Response(content, media_type=media, headers={"cache-control": "no-store"})
 
+    async def spoken_pcm(resolved):
+        """24 kHz PCM pieces of one line as soon as each exists: natively streamed, or one sentence at a time."""
+        line = resolved["line"]
+        reference = await to_wav(line["voice_audio"], 24000, 1) if "voice_audio" in line else None
+        family = model.CATALOG.get(job["settings"]["audiocpp"]["family"], {})
+        if native_streaming(job["settings"]):
+            sent = {**speech_request(line, resolved["options"], resolved["seed"], reference, family),
+                    "response_format": "pcm", "stream_format": "sse"}
+            async for event in native.stream("/v1/audio/speech", sent):
+                if event.get("type") == "speech.audio.delta" and event.get("audio"):
+                    yield base64.b64decode(event["audio"])
+            return
+        for text in sentences(line["text"]):
+            value = await native.call("/v1/audio/speech", json=speech_request({**line, "text": text}, resolved["options"],
+                                                                              resolved["seed"], reference, family))
+            yield pcm_of(await to_wav(result_audio(value), STREAM_RATE, 1))
+
+    async def streamed(request, resolved):
+        """Speech while it is made: raw PCM (`audio`) or base64 PCM events with timings (`sse`)."""
+        nonlocal busy
+        busy = True
+        began = time.monotonic()
+
+        async def pieces():
+            """The line's audio; a stream that does not finish kills the native server, as a whole request's failure does."""
+            nonlocal busy
+            completed, first, samples, count = False, None, 0, 0
+            try:
+                async for pcm in spoken_pcm(resolved):
+                    if not pcm:
+                        continue
+                    first = first if first is not None else time.monotonic()
+                    samples, count = samples + len(pcm) // 2, count + 1
+                    if resolved["stream"] == "audio":
+                        yield pcm
+                    else:
+                        yield "event: speech.audio.delta\ndata: " + json.dumps({"type": "speech.audio.delta", "audio": base64.b64encode(pcm).decode()}) + "\n\n"
+                if not count:
+                    raise RuntimeError("audio.cpp returned no audio.")
+                completed = True
+                if resolved["stream"] == "sse":
+                    timings = {"first_audio_ms": round((first - began) * 1000), "total_ms": round((time.monotonic() - began) * 1000),
+                               "audio_ms": round(samples / STREAM_RATE * 1000), "chunks": count}
+                    yield "event: speech.audio.done\ndata: " + json.dumps({"type": "speech.audio.done", "sample_rate": STREAM_RATE,
+                                                                             "format": "pcm_s16le", "timings": timings}) + "\n\n" + "data: [DONE]\n\n"
+            except Exception as problem:
+                if resolved["stream"] == "sse":
+                    yield "event: error\ndata: " + json.dumps({"type": "error", "error": {"message": str(problem)[:600]}}) + "\n\n"
+                else:
+                    raise
+            finally:
+                with anyio.CancelScope(shield=True):
+                    if not completed:
+                        await native.stop()
+                    busy = False
+
+        headers = {"cache-control": "no-store", "x-accel-buffering": "no", "x-audio-sample-rate": str(STREAM_RATE), "x-audio-format": "pcm_s16le"}
+        if resolved["stream"] == "audio":
+            return StreamingResponse(pieces(), media_type="audio/pcm", headers=headers)
+        return StreamingResponse(pieces(), media_type="text/event-stream", headers=headers)
+
     async def transcribe(resolved):
         """Transcribe, or find who spoke when, in one recording."""
         wav = await to_wav(resolved["audio"], 16000, 1)
@@ -530,7 +639,19 @@ def create_app(job, native=None):
         """OpenAI-shaped speech, for speech, clone and design profiles."""
         if not spoken:
             return JSONResponse({"error": {"message": "This model does not speak."}}, 400)
-        return await once(request, checked_speech, speak)
+        if not authorized(request):
+            return JSONResponse({"error": {"message": "Unauthorized"}}, 401)
+        if busy:
+            return JSONResponse({"error": {"message": "This audio runtime already has an admitted job."}}, 409)
+        try:
+            asked = await body_of(request)
+            if not isinstance(asked, dict):
+                raise ValueError("The request must be an object.")
+            if asked.get("stream_format") is not None:
+                return await streamed(request, checked_speech(asked, job["settings"]))
+        except (ValueError, TypeError) as problem:
+            return JSONResponse({"error": {"message": str(problem)}}, 400)
+        return await once(request, checked_speech, speak, asked)
 
     async def transcriptions(request: Request):
         """Transcription or diarization, for listening profiles."""

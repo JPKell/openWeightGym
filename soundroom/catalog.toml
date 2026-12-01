@@ -64,6 +64,9 @@ help = "Prompt-driven clips: describe the instruments, rhythm, mood and producti
 
 [families.qwen3_tts]
 kinds = ["speech", "clone", "design"]
+# Loaded in audio.cpp's streaming mode, which also answers whole-file requests, so
+# stream_format requests get audio while it is generated (first chunk: one 80 ms frame).
+stream = true
 licence = "Apache-2.0"
 commercial = "yes"
 
