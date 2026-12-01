@@ -164,6 +164,19 @@ slower speakers sooner.
   50–100 words instead of 1–5). A local run of the new code against jpk-main then cleared all
   eight barge-ins on the same question at 200–201 ms, with full answers between.
 
+**After the fixes (front door, `c9f109b` on the front, `cd73d77` on jpk-main).** The same
+server-owned session with `qwen3.6-35b-a3b-tight` and a saved cloned voice:
+
+| Measure | p50 | p95 | n |
+|---|---|---|---|
+| Hands-free, end of speech → first audio (600 ms `silence_ms`; stt 180, first token 198, first audio 186 ms at the server) | 1,228 ms | 1,338 ms | 10 |
+| Hold-to-talk, `input.commit` → first audio | 638 ms | 777 ms | 12 |
+| Barge-in: onset → `playback.clear`, eight in a row on the same question | 202 ms | 204 ms | 8 |
+
+The client tool and the ToolLocker tool were each answered, and the saved voice was created,
+used and deleted (speech that named it then returned 404). No model was loaded, unloaded or lost
+on jpk-main during the run: the speech engine survived all eight barge-ins.
+
 **Timings fix found here.** Client-owned responses reported no `vad_end_ms`, `stt_ms` or
 end-of-speech wait. The client's first response after a heard turn now carries them, including
 the app's own time.
