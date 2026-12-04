@@ -1,5 +1,5 @@
 {% extends "frame.html" %}
-{% from "parts.html" import card, said_box, swaps, page_header, more, section_title, confirm_loss, confirm_two, node_state %}
+{% from "parts.html" import alert, card, said_box, swaps, page_header, more, section_title, confirm_loss, confirm_two, node_state %}
 {% from "navigation_parts.html" import pills, pill_button %}
 {% from "kpi_parts.html" import kpi_row, kpi %}
 {% block title %}{{ model.name }} · openWeightGym{% endblock %}
@@ -42,6 +42,11 @@
     <span class="small text-secondary ms-md-auto" data-model-scope-note>Shared settings apply to all copies. Node settings apply on the next load.</span>
     {% if columns|length > 1 %}<label class="form-check form-switch mb-0 small"><input class="form-check-input" type="checkbox" data-matrix-differences><span class="form-check-label">Only rows that differ</span></label>{% endif %}
   </div>
+  {% if model.family %}{% call alert('info', class_='small py-2', attrs={'data-model-family': model.family.architecture}) %}
+    <strong>{{ model.family.label }}:</strong> {{ model.family.why }}
+    {% if model.family.flags %}Added at launch: {% for flag, value in model.family.flags|dictsort %}<code>--{{ flag }} {{ value|join(',') if value is sequence and value is not string else value }}</code>{{ ', ' if not loop.last }}{% endfor %}. Set a flag below to replace it.{% endif %}
+    Recommended sampling is in <a href="#model-view-presets" data-model-show="presets">Presets</a>.
+  {% endcall %}{% endif %}
   <form id="model-settings" method="post" action="{{ address(model.name) }}" data-model-settings data-hold-refresh>
     <input type="hidden" name="engine" value="{{ engine_schema.id }}">
     {% include engine_schema.matrix_template %}

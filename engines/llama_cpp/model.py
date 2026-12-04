@@ -8,6 +8,8 @@ import re
 OUR_FLAGS = {"host", "port", "device"}
 
 FILES = ("model", "mmproj")  # the flags that name a file: a model, and the projector some carry. What is in such a file is part of what the model is
+# llama.cpp's name for the first of a model split over several files; it opens the rest itself.
+FIRST_PART = re.compile(r"-00001-of-(\d{5})\.gguf$")
 ADAPTER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # the short name an adapter has within its model, which a request narrows by
 FIRST_PLACE = 10  # the sort order every model starts with, so that there is room to put one before the rest and one after
 
@@ -20,8 +22,12 @@ ADAPTER_FLAGS = {"lora", "lora-scaled", "lora-init-without-apply"}  # llama-serv
 
 
 def files_of(settings: dict) -> dict[str, str]:
-    """Every file a model is made of, by what it is: `model`, `mmproj` if it has a projector, and `adapter NAME` for each adapter."""
+    """Every file a model is made of, by what it is: `model`, `model part N` for the later files of
+    a split model, `mmproj` if it has a projector, and `adapter NAME` for each adapter."""
     found = {flag: settings["flags"][flag] for flag in FILES if isinstance(settings["flags"].get(flag), str)}
+    if "model" in found and (split := FIRST_PART.search(found["model"])):
+        stem, count = found["model"][:split.start()], int(split[1])
+        found |= {f"model part {part}": f"{stem}-{part:05d}-of-{count:05d}.gguf" for part in range(2, count + 1)}
     return found | {f"adapter {name}": adapter["file"] for name, adapter in settings.get("adapters", {}).items()}
 
 
@@ -60,7 +66,8 @@ def effective(settings: dict, defaults: dict) -> dict:
         budget = flags.get('ctx-size', decision.get('trained_context') or 8192)
         flags['batch-size'] = max(flags.get('batch-size', 0), budget)
         flags['ubatch-size'] = max(flags.get('ubatch-size', 0), flags['batch-size'])
-    return {**settings, 'flags': flags}
+    from engines.llama_cpp.families import launch_flags
+    return {**settings, 'flags': launch_flags(settings, flags)}
 
 
 def host_ram_budget(settings: dict) -> int:

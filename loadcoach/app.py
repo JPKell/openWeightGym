@@ -82,6 +82,7 @@ from loadcoach.role_evidence import RoleEvidence
 from loadcoach.schedule_grants import ScheduleGrants
 from loadcoach.schedule_time import is_due, occurrence_ids
 from engines import engine_for, engine_ids, catalogue as engine_catalogue
+from engines.llama_cpp.families import summary as family_summary
 from loadcoach.models import request_context, Models, check_model, check_order, effective, files_of, lora_field
 from loadcoach import waiting as waits
 from loadcoach.loadouts import Conflict as LoadoutConflict, Loadouts
@@ -1614,6 +1615,8 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
                     "capabilities": engine_for(settings).capabilities(library.get(name)),
                     **runner.model_metadata(name),
                     "host_ram_budget_mib": runner.hybrid_budget(settings),
+                    # Flags the file's architecture needs to load, added under the model's own at launch.
+                    "family": family_summary(settings),
                     'resident_measurements': library.resident_measurements(name, memory_settings),
                     'loadout_profile': loadouts_profile_key(library, name),
                     "size": file.stat().st_size if file.is_file() else None,  # None: the file is missing
@@ -2258,7 +2261,11 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         if not isinstance(label, str):
             return error(400, "A preset name must be text.")
         if action == "delete-preset":
-            if not library.delete_preset(name, label):
+            try:
+                deleted = library.delete_preset(name, label)
+            except ValueError as problem:
+                return error(400, str(problem))
+            if not deleted:
                 return error(404, "That preset does not exist.")
             log.add("model", "preset-deleted", user.name, address(request), name, preset=label)
             return JSONResponse({"deleted": label})

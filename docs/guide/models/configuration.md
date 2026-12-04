@@ -24,6 +24,16 @@ Use an account with [model management](/docs/system/abilities#ability-manage-mod
 
 **Presets** reuses compatible settings. **Load preset** fills the editor; saving applies it. **Save preset** retains a named configuration. Shared presets can affect compatible quantizations; **Same file only** and **This entry only** identify narrower scopes. The target retains its own file, projector and adapters.
 
+### Built-in architecture settings (Qwen4)
+
+Some GGUF architectures cannot load on llama.cpp's defaults. OWG recognises them from the file's own `general.architecture`, so every quant and fine-tune is covered from the moment it is added, with nothing to set up. The Configuration view names the architecture and lists the flags added at launch. The flags are not written into the saved settings, so they don't count as changes.
+
+**Qwen4 architecture** (`qwen4exp`: Qwen4-35B-A3B, Qwen3.8-Flash-Next and their quants) carries a per-layer n-gram embedding table, also called the engram, of roughly 11–100 GB. With `gpu-layers = all`, llama.cpp would place that table on the first card, and every load would fail out of memory. OWG adds two flags at launch: `override-tensor = per_layer_token_embd=CPU` and `lazy-mode = on`. Together they keep the table on the processor and read its rows from the memory-mapped file on demand. Your own `override-tensor` placements are kept, with this one first; to place the table yourself, name `per_layer_token_embd` in your own override. Setting either flag to null removes it.
+
+These files also get built-in presets: **Qwen · Thinking** (Qwen's recommended sampling with reasoning on), **Qwen · Instant** (reasoning off with Qwen's non-thinking sampling) and, when the file has a multi-token prediction head, **Qwen · Faster decoding (MTP)** (`spec-type = draft-mtp`, `spec-draft-n-max = 2`). Each preset changes only the flags it names. Built-in presets cannot be deleted; a saved preset with the same name replaces one. Qwen4-35B-A3B needs llama.cpp v1.1.1 (build 12977) or newer. Install it with `owg upgrade --llama-build v1.1.1 llama.cpp`, then `owg restart loadcoach`. Flash-Next also loads on earlier builds.
+
+A model split over several files (`…-00001-of-0000N.gguf`) is configured by its first file. OWG treats every part as one of the model's files, so copying or moving the model brings all of its parts, and they keep their deletion protection.
+
 ### Native MoE caching and host RAM
 
 For a llama.cpp GPU model that keeps experts or other weights in host RAM, set **Hardware → Host RAM budget (MiB)** on each node. This reserves the full budget before loading and caps the whole process in the worker's existing memory controls. Include weights, context, work buffers and loading overhead; the GPU cache size alone does not describe host RAM use. A positive budget is required when native caching is enabled. With caching disabled, blank or zero retains existing admission. CPU-only models use measured RAM admission and reject a nonzero Host RAM budget.

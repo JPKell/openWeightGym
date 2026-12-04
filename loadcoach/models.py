@@ -234,6 +234,16 @@ class Models:
                 labels.add(shown)
                 result.append({"name": shown, "configuration": shared_presets.for_target(json.loads(settings), target),
                                "updated": updated, "scope": scope, "stored_name": label})
+        # A family's built-in presets follow; a saved preset of the same name takes its place.
+        from engines.llama_cpp.families import family_of, presets as family_presets
+        build, _ = family_of(target)
+        for preset in family_presets(target):
+            if preset["name"] in labels:
+                continue
+            settings = {**target, "flags": {**target["flags"], **preset["flags"]}}
+            result.append({"name": preset["name"], "configuration": {"settings": settings, "order": self.place(name)},
+                           "updated": None, "scope": "builtin:" + build, "stored_name": preset["name"],
+                           "builtin": True, "why": preset["why"]})
         return result
 
     def preset_group(self, name: str) -> dict:
@@ -249,7 +259,7 @@ class Models:
         if not isinstance(label, str) or not label.strip() or len(label) > 80 or any(ord(c) < 32 for c in label):
             raise ValueError("A preset name is 1–80 characters, without control characters.")
         scope = self.preset_group(name)['key']
-        if previous := next((row for row in self.presets(name) if row['name'] == label.strip()), None):
+        if previous := next((row for row in self.presets(name) if row['name'] == label.strip() and not row.get('builtin')), None):
             scope, label = previous['scope'], previous['stored_name']
         with self.db:
             self.db.execute("""INSERT INTO shared_model_presets VALUES (?,?,?,?)
@@ -261,6 +271,8 @@ class Models:
         selected = next((row for row in self.presets(name) if row['name'] == label), None)
         if selected is None:
             return False
+        if selected.get("builtin"):
+            raise ValueError("Built-in presets come with the model's architecture and cannot be deleted.")
         with self.db:
             return bool(self.db.execute("DELETE FROM shared_model_presets WHERE scope=? AND name=?", (selected['scope'], selected['stored_name'])).rowcount)
 
