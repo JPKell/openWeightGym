@@ -26,7 +26,7 @@ source "$SCRIPT_DIR/lib/build.sh"
 # This script as a person would type it, for the next steps it gives.
 SELF=$(shell_path "$SCRIPT_DIR/install-llamacpp.sh")
 
-BUILD=${OWG_LLAMACPP_BUILD:-b12008}  # llama.cpp 344846b4, the build qualified on 2026-10-30
+BUILD=${OWG_LLAMACPP_BUILD:-v1.1.1}  # llama.cpp 1579b025 (b12977): Qwen4 support, qualified on 2026-12-04
 PREFIX=${OWG_LLAMACPP_PREFIX:-$ROOT/runtimes/llamacpp}
 RELEASES=https://github.com/ggml-org/llama.cpp/releases/download
 SOURCE=https://github.com/ggml-org/llama.cpp.git
@@ -253,11 +253,11 @@ main() {
   fi
   if [[ $BACKEND == auto ]]; then
     BACKEND=$LLAMA_BACKEND
-    # 1.0 replaced CUDA 13.4 assets with 13.5. Reuse the compatible 12.8 binaries
+    # 1.x releases replaced CUDA 13.4 assets with 13.5. Reuse the compatible 12.8 binaries
     # unless the operator explicitly selects 13.5; source builds keep their toolkit.
-    if [[ $BUILD == v1.0.0 && $METHOD == prebuilt && $BACKEND == cuda-13.4 ]]; then
+    if [[ $BUILD =~ ^v[1-9][0-9]*\. && $METHOD == prebuilt && $BACKEND == cuda-13.4 ]]; then
       BACKEND=cuda-12.8
-      ui_note "Using CUDA 12.8: llama.cpp v1.0.0 has no CUDA 13.4 prebuilt"
+      ui_note "Using CUDA 12.8: llama.cpp $BUILD has no CUDA 13.4 prebuilt"
     fi
   fi
   local release=$BUILD-$BACKEND

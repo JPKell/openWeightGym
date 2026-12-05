@@ -411,7 +411,7 @@ log is under `~/.local/state/openweightgym/upgrade-*.log`.
 ## The engine: llama.cpp
 
 The installer runs [`scripts/install-llamacpp.sh`](../scripts/install-llamacpp.sh), which installs
-the official ggml-org build pinned to `b12008` (llama.cpp `344846b4`) for the cards it finds:
+the official ggml-org release pinned to `v1.1.1` (build b12977, llama.cpp `1579b025`) for the cards it finds:
 CUDA 13.4 or 12.8 on NVIDIA (by what the driver supports), ROCm on AMD with ROCm installed, Vulkan on
 other AMD and Intel cards, and the processor build otherwise. Missing system libraries, such as
 `libgomp`, are named, with the package that provides them. Run it again at any time:
@@ -427,10 +427,12 @@ scripts/install-llamacpp.sh --build v1.0.0 --from-source --backend cpu
 ```
 
 Version tags resolve prebuilt downloads through the release's `nightly-tag.txt`; v1.0.0 maps to
-`b12359`. Source builds check out the requested version tag directly. The v1.0.0 NVIDIA binaries
-offer CUDA 13.5 and 12.8; automatic selection uses 12.8 when detection selects the older 13.4
-backend. Explicitly choose `--backend cuda-13.5` with a compatible driver. The qualified default remains
-`b12008`; selecting another release does not qualify its GPU workloads or change running children.
+`b12359` and v1.1.1 to `b12977`. Source builds check out the requested version tag directly. The 1.x NVIDIA
+binaries offer CUDA 13.5 and 12.8; automatic selection uses 12.8 when detection selects the older 13.4
+backend. Explicitly choose `--backend cuda-13.5` with a compatible driver. The qualified default is
+`v1.1.1`, the first release that loads Qwen4-35B-A3B (2026-12-04, two RTX 5060 Ti, Qwen4 Q4 at 262,144
+tokens); selecting another release does not qualify its GPU workloads or change running children.
+An installed node moves to it with `owg upgrade --llama-build v1.1.1 llama.cpp`, then `owg restart loadcoach`.
 
 The [1.0 stability promise](https://huggingface.co/blog/ggml-org/llama-cpp-v1) applies to public C
 headers and ABI. OWG uses the server's HTTP API and discovers launch flags from its installed
