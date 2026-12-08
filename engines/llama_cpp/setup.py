@@ -106,6 +106,8 @@ def preview(name: str, candidate: dict, library, runner, supported: list[dict], 
             item["compatibility"] = "model metadata read; runtime unqualified" if model_facts else "metadata unavailable"
             if model_facts and model_facts.get("what") not in ("model", "classifier"):
                 errors.append("The selected model file describes a projector or adapter, not model weights.")
+        elif role.startswith("model part "):  # a later file of a split model: tensors only, described by the first part
+            item["compatibility"] = "part of the split model file"
         elif item["facts"]:
             expected = "projector" if role == "mmproj" else "adapter"
             if item["facts"].get("what") != expected:

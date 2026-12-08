@@ -466,3 +466,17 @@ def test_reviewed_apply_and_undo_preserve_protected_native_process(native, tmp_p
             assert caller.delete('/loadcoach/hold/example').status_code == 200
         elif protection == 'locked':
             assert caller.post('/loadcoach/model-lock', json={'name':'example','on':False}).status_code == 200
+
+
+def test_later_parts_of_a_split_model_are_checked_as_parts_not_adapters(tmp_path):
+    library, runner, settings = rig(tmp_path)
+    first, second = tmp_path / "Example-00001-of-00002.gguf", tmp_path / "Example-00002-of-00002.gguf"
+    gguf(first, general__architecture="qwen", general__name="Example", qwen__context_length=8192, split__count=2)
+    gguf(second, split__no=1, split__count=2)
+    candidate = configuration({**settings, "flags": {**settings["flags"], "model": str(first)}})
+    report = preview("example", candidate, library, runner, SUPPORTED)
+    assert not report["errors"], report["errors"]
+    part = next(a for a in report["artifacts"] if a["role"] == "model part 2")
+    assert part["path"] == str(second) and part["compatibility"] == "part of the split model file"
+    second.unlink()
+    assert any("model part 2" in e for e in preview("example", candidate, library, runner, SUPPORTED)["errors"])
