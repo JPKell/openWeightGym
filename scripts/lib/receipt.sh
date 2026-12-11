@@ -58,12 +58,27 @@ receipt_publish() {
     for key in version state installed mode dir created_dir topology services unit_dir python venv uv runtime models \
       linger_enabled owg_link pointer database admin polkit_rule service_user etc_dir var_dir \
       llama voice platform_services linger_wanted power_rule wake_mac wake_address front_url compute_url machine_name join_url operation \
-      strata strata_host_ram_mib sdcpp sdcpp_backend audiocpp audiocpp_backend whispercpp whispercpp_backend whispercpp_version installer_pid installer_start; do
+      strata strata_host_ram_mib sdcpp sdcpp_backend audiocpp audiocpp_backend whispercpp whispercpp_backend whispercpp_version installer_pid installer_start \
+      nas_share nas_user nas_at nas_storage nas_units nas_credentials; do
       [[ -v RECEIPT[$key] ]] && printf '%s=%s\n' "$key" "${RECEIPT[$key]}"
     done
     :
   } | as_owner bash -c 'umask 022; cat >"$1.new" && chmod 644 "$1.new" && mv "$1.new" "$1"' _ "$root/.install-receipt"
   RECEIPT_FILE=$root/.install-receipt
+}
+
+# Change keys in this installation's receipt, keeping the rest: receipt_set KEY=VALUE... (an empty
+# VALUE removes KEY). Needs a loaded receipt.
+receipt_set() {
+  local pair
+  for pair in "$@"; do
+    if [[ -n ${pair#*=} ]]; then RECEIPT[${pair%%=*}]=${pair#*=}; else unset "RECEIPT[${pair%%=*}]"; fi
+  done
+  local -a keys=("${!RECEIPT[@]}") key
+  {
+    echo "# What install.sh made here, read by the uninstaller. Only what is listed is removed."
+    for key in "${keys[@]}"; do printf '%s=%s\n' "$key" "${RECEIPT[$key]}"; done | sort
+  } | as_owner bash -c 'umask 022; cat >"$1.new" && chmod 644 "$1.new" && mv "$1.new" "$1"' _ "$RECEIPT_FILE"
 }
 
 receipt_unit_dir() {

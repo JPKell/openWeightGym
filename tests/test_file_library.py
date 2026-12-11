@@ -125,10 +125,11 @@ def test_one_model_folder_per_node_and_a_retired_second_root_adds_ordinary_place
 # ---- the whole way round: a page, a bulk change, and the files on the control node and a node -------------
 
 @pytest.fixture
-def library_desk(tmp_path, monkeypatch):
+def library_desk(tmp_path, monkeypatch, request):
     """weightroom and turnstile with control node model storage, and a compute node whose spotter receives files.
 
     Yields the browser, the switch to the node, the control node's storage, and the node's storage.
+    Parametrized with a folder name, the node mounts that folder as Storage (`storage_mount`).
     """
     monkeypatch.setattr("weightroom.app.LOOK_EVERY", 0.05)
     (tmp_path / "data").mkdir()
@@ -142,8 +143,11 @@ def library_desk(tmp_path, monkeypatch):
     for folder in places.values():
         Path(folder).mkdir(parents=True)
     later = Later()
+    mount = {"storage_mount": str(tmp_path / request.param)} if getattr(request, "param", None) else {}
+    if mount:
+        Path(mount["storage_mount"]).mkdir()
     compute = Switch(build_loadcoach(Config(database=database, gpus=(), places=places, nvidia_smi="no-such-program",
-                                            machine_key_file=key, front="http://front:8442"), FakeHub({}).client(), door(later, 8442)))
+                                            machine_key_file=key, front="http://front:8442", **mount), FakeHub({}).client(), door(later, 8442)))
     receiver = Switch(spotter.build_app(spotter.Settings(services={}, machine_key_file=key, database=database, places=places,
                                                          history=str(tmp_path / "spotter.db"), disks=(str(tmp_path),))))
     front = later.app = turnstile_to(tmp_path, users, {8442: compute, 8444: receiver}, keep_console_settings_on_front=True)
@@ -480,3 +484,71 @@ def test_a_node_box_copies_in_bulk_and_shows_progress(library_desk, monkeypatch)
         finally:
             release.set()
             chrome.close()
+
+
+# ---- a node that mounts Storage itself, such as a shared NAS ----------------------------------
+
+def test_a_node_that_mounts_storage_reads_its_copies_there_and_others_are_sent_them():
+    found = listing(front=[file("/f/storage/llm/a.gguf")], rig=[file("/rig/llm/own.gguf")], pod=[])
+    next(node for node in found["nodes"] if node["name"] == "rig")["storage_mount"] = "/mnt/nas/models"
+    rows = {row["name"]: row["id"] for row in library.rows(found)}
+    steps = {step["at"]: step for step in library.plan(found, [
+        {"row": rows["a.gguf"], "at": "rig", "keep": True}, {"row": rows["a.gguf"], "at": "pod", "keep": True},
+        {"row": rows["own.gguf"], "at": "pod", "keep": True}])}
+    assert steps["rig"]["mount"] == "/mnt/nas/models" and steps["rig"]["root_relative"] == "llm/a.gguf"
+    assert "mount" not in steps["pod"]  # pod has no mount: it is sent the file, as before
+    own = library.plan(found, [{"row": rows["own.gguf"], "at": "storage", "keep": True}])[0]
+    assert "mount" not in own  # only Storage's own copies are read through a mount
+
+
+def test_installing_a_model_reads_storage_files_through_the_destination_mount():
+    from turnstile.model_install import plan as install_plan
+    found = listing(front=[file("/f/storage/llm/a.gguf")], rig=[])
+    nodes = found["nodes"]
+    nodes[1]["storage_mount"] = "/mnt/nas/models"
+    settings = {"engine": "llama_cpp", "flags": {"model": "/f/storage/llm/a.gguf"}}
+    step = install_plan(settings, nodes, "rig", store="front")["steps"][0]
+    assert (step["mount"], step["root_relative"], step["path"]) == ("/mnt/nas/models", "llm/a.gguf", "/rig/llm/a.gguf")
+    assert "mount" not in install_plan(settings, nodes, "rig", store="rig")["steps"][0]  # another machine keeps Storage
+
+
+def test_a_drive_without_hard_links_gets_a_real_copy_renamed_into_place(tmp_path, monkeypatch):
+    import errno
+    import os
+    from loadcoach import files
+    source = tmp_path / "a.gguf"
+    source.write_bytes(b"weights" * 1000)
+    def refuse(*_):
+        raise OSError(errno.EPERM, "Operation not permitted")
+    monkeypatch.setattr(files.os, "link", refuse)  # as a CIFS share answers
+    progress = {"done": 0, "of": source.stat().st_size}
+    files.carry(source, tmp_path / "b.gguf", progress)
+    assert (tmp_path / "b.gguf").read_bytes() == source.read_bytes() and progress["done"] == progress["of"]
+    assert os.stat(tmp_path / "b.gguf").st_ino != os.stat(source).st_ino  # a copy, not a second name
+    assert not list(tmp_path.glob("*.part"))
+    (tmp_path / "c.gguf").write_bytes(b"someone else's")
+    with pytest.raises(FileExistsError):
+        files.carry(source, tmp_path / "c.gguf", {"done": 0, "of": 1})
+    assert (tmp_path / "c.gguf").read_bytes() == b"someone else's" and not list(tmp_path.glob("*.part"))
+
+
+@pytest.mark.parametrize("library_desk", ["nas"], indirect=True)
+def test_a_node_mounting_storage_reads_copies_there_checks_them_and_is_sent_what_it_cannot_read(library_desk, tmp_path):
+    browser, compute, storage, node = library_desk
+    nas = tmp_path / "nas"  # the node's own view of Storage, as a NAS share mounted on both would be
+    (nas / "llm").mkdir()
+    same = Path(gguf(storage / "llm" / "same.gguf", general__name="Same", general__architecture="tiny"))
+    (nas / "llm" / "same.gguf").write_bytes(same.read_bytes())
+    changed = Path(gguf(storage / "llm" / "changed.gguf", general__name="Changed", general__architecture="tiny"))
+    (nas / "llm" / "changed.gguf").write_bytes(changed.read_bytes()[:-4] + b"XXXX")  # same size, other bytes
+    absent = Path(gguf(storage / "llm" / "absent.gguf", general__name="Absent", general__architecture="tiny"))
+    browser.post("/files", data={"do": "refresh-files", "back": "/files?"})
+    page = browser.get("/files?complete=1").text
+    started = send(browser, page, tick=["same.gguf in compute", "changed.gguf in compute", "absent.gguf in compute"])
+    assert "Started 3 copies" in started.text, started.text[started.text.find("said-box"):][:400]
+    page = finished(browser)
+    assert "Bulk change finished: 2 of 3 done, 1 failed." in page
+    assert "failed SHA-256 verification and was removed" in page  # the mounted copy is checked, like a sent one
+    assert (node / "llm" / "same.gguf").read_bytes() == same.read_bytes()
+    assert (node / "llm" / "absent.gguf").read_bytes() == absent.read_bytes()  # not in the mount: sent instead
+    assert not (node / "llm" / "changed.gguf").exists()

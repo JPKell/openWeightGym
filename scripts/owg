@@ -18,6 +18,8 @@
 #   owg discard-install [--yes]                 remove partial engine builds and cancel saved choices
 #   owg doctor             check the installation and say what to fix
 #   owg pair [--minutes N] let a GPU node join this console, with a one-time code
+#   owg nas [--remove]     mount an SMB share for model storage (a NAS), from every boot, or
+#                          remove that mount; the share's files are never touched
 #   owg uninstall [--yes] [--everything] [--no-backup] [--plain]
 #                          remove openWeightGym, choosing what to keep; --yes keeps settings,
 #                          keys, data and models; --everything removes them after a backup
@@ -96,6 +98,7 @@ main() {
     discard-install) exec "$ROOT/install.sh" --discard-install --dir "$ROOT" "$@" ;;
     doctor) doctor ;;
     pair) pair "$@" ;;
+    nas) nas "$@" ;;
     uninstall) exec "$ROOT/uninstall.sh" --dir "$ROOT" "$@" ;;
     version|--version|-V) printf 'openWeightGym %s (%s)\n' "$(version)" "$(commit)" ;;
     help|-h|--help) usage ;;
@@ -264,6 +267,51 @@ logs() {
   if [[ -n $program ]]; then units=(--user-unit "$program.service")
   else while read -r argument; do units+=(--user-unit "$argument.service"); done < <(programs); fi
   owg_journalctl "${units[@]}" -n "$lines" --no-pager "${follow[@]}"
+}
+
+# Mount network model storage, or remove the mount, and keep the receipt in step.
+nas() {
+  local share at user storage writable=1 owner
+  # shellcheck source=lib/nas.sh
+  source "$ROOT/scripts/lib/nas.sh"
+  receipt_present || ui_die "No installation receipt in $ROOT, so owg cannot record the mount." \
+    'Run the installer once to write it: owg repair'
+  if [[ ${1:-} == --remove ]]; then
+    at=$(receipt_get nas_at)
+    [[ -n $at ]] || { ui_info 'No network model storage is mounted by openWeightGym here.'; return 0; }
+    ui_confirm "Unmount $(receipt_get nas_share) from $at? Its files stay on the NAS" y || return 0
+    ui_sudo "removing the mount of $(receipt_get nas_share)"
+    storage=$(receipt_get nas_storage)
+    nas_unmount "$at" "$(receipt_get nas_credentials)"
+    receipt_set nas_share= nas_user= nas_at= nas_storage= nas_units= nas_credentials=
+    [[ -z $storage ]] || ui_info 'Clear storage_mount in settings/loadcoach.toml, then: owg restart'
+    return 0
+  fi
+  (($# == 0)) || ui_die "Unknown nas option: $1" 'Use: owg nas [--remove]'
+  if [[ -n $(receipt_get nas_at) ]]; then
+    ui_info "$(receipt_get nas_share) is already mounted at $(receipt_get nas_at)" 'To change it: owg nas --remove, then owg nas'
+    return 0
+  fi
+  ((UI_ASK)) || ui_die 'owg nas asks which share to mount.' 'Run it without --yes, or install with --nas'
+  share=//NAS/ai at=/mnt/owg-nas user='' storage=''
+  ui_input share 'The share' "$share" nas_valid_share
+  ui_input user 'Its account (leave empty for guest access)' '' nas_valid_account
+  ui_input at 'Mount it at' "$at" nas_valid_where
+  if [[ $(receipt_get topology) == compute ]]; then
+    writable=0
+    ui_input storage "Folder on the share holding the console's model storage, such as /models (empty if not there yet)" '' nas_valid_folder
+  fi
+  owner=$(receipt_get service_user)
+  owner=${owner:-$(id -un)}
+  detect_package_manager
+  nas_mount "$share" "$at" "$user" "$writable" "$owner"
+  receipt_set nas_share="$share" nas_user="$user" nas_at="$at" nas_storage="$storage" nas_units="$NAS_UNITS" nas_credentials="$NAS_CREDENTIALS"
+  if [[ -n $storage ]]; then
+    nas_storage_mount "$ROOT/settings/loadcoach.toml" "${at%/}${storage%/}"
+    ui_info 'Restart to read Storage copies from it: owg restart'
+  elif [[ $(receipt_get topology) != compute ]]; then
+    ui_info "To keep model storage on it, set Settings → Model file locations to a folder under $at"
+  fi
 }
 
 pair() {

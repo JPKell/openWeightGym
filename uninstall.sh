@@ -51,7 +51,7 @@ main() {
   find_installation
   inventory
   choose
-  if [[ -n ${OWG_OWNER:-} || -n ${REMOVE[postgresql]:-} ]]; then
+  if [[ -n ${OWG_OWNER:-} || -n ${REMOVE[postgresql]:-} || -n ${REMOVE[nas]:-} ]]; then
     ui_sudo "backing up and removing the selected components"
   fi
   backup
@@ -95,7 +95,7 @@ load_ui() {
   local self=${BASH_SOURCE[0]:-} part base
   if [[ -n $self && -f $self && -f $(dirname "$self")/scripts/lib/ui.sh ]]; then
     base=$(cd -- "$(dirname -- "$self")" && pwd)/scripts/lib
-    for part in ui detect receipt; do
+    for part in ui detect receipt nas; do
       # shellcheck disable=SC1090
       source "$base/$part.sh"
     done
@@ -103,7 +103,7 @@ load_ui() {
     command -v curl >/dev/null || boot_failed "The uninstaller needs curl, and it is not installed." \
       "Install it: sudo apt-get install curl, sudo dnf install curl, sudo zypper install curl or sudo pacman -S curl"
     base=$(mktemp -d)
-    for part in ui detect receipt; do
+    for part in ui detect receipt nas; do
       curl -fsSL --retry 2 "$OWG_RAW/$OWG_REF/scripts/lib/$part.sh" -o "$base/$part.sh" ||
         boot_failed "The uninstaller could not download its parts from $OWG_RAW (branch $OWG_REF)." \
           "Check this machine can reach GitHub: curl -sSI https://raw.githubusercontent.com | head -1" \
@@ -196,6 +196,7 @@ inventory() {
   [[ -e $DIR/models ]] && add_item models "Models" "downloaded model files, $(size_of "$DIR/models")" off
   if compgen -G "$DIR/keys/postgresql/*.dsn" >/dev/null 2>&1; then add_item postgresql "PostgreSQL databases" "the openWeightGym role and databases made by the installer" off; fi
   [[ $(receipt_get linger_enabled) == 1 ]] && add_item linger "Keep-running setting" "turned on by the installer (loginctl linger)" on
+  [[ -n $(receipt_get nas_at) ]] && add_item nas "Network model storage mount" "$(receipt_get nas_share) at $(receipt_get nas_at); the files on the NAS stay" on
   [[ -n $(receipt_get polkit_rule) && -e $(receipt_get polkit_rule) ]] && add_item polkit "Power control rule" "$(receipt_get polkit_rule)" on
   [[ $MODE == system ]] && add_item account "The $(receipt_get service_user) account" "the service account system installations run as" on
 
@@ -414,6 +415,7 @@ remove() {
     as_root loginctl disable-linger "$who" 2>>"$OWG_LOG" || sudo -n loginctl disable-linger "$who" 2>>"$OWG_LOG" || true
     ui_ok "Turned off keep-running for $who"
   fi
+  if [[ -n ${REMOVE[nas]:-} ]]; then nas_unmount "$(receipt_get nas_at)" "$(receipt_get nas_credentials)"; fi
   if [[ -n ${REMOVE[polkit]:-} ]]; then sudo -n rm -f -- "$(receipt_get polkit_rule)" && ui_ok "Removed the power control rule"; fi
   if [[ -n ${REMOVE[account]:-} ]]; then
     sudo -n loginctl disable-linger "$OWG_OWNER" 2>/dev/null || true

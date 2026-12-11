@@ -36,6 +36,14 @@ The matrix has a **Storage** column for the control node's model storage, when i
 
 A node that still has the retired second model folder (`models_storage_folder`) set keeps it working: its folders appear as extra locations named `storage_llm`, `storage_image` and so on. Move their files into model storage from each file's page, then clear the setting.
 
+### Model storage on a network share
+
+The control node's model storage can be a mounted network share, such as an SMB folder on a NAS. Mount it on the control node, then set **Settings → Model file locations** to the mounted folder, as for a local drive. A share that cannot hard-link gets a real copy, renamed into place only once it is complete; an existing file is never overwritten.
+
+A compute node that mounts the same share can read Storage files from it instead of having them sent across the network. On that node, set **Model storage mounted here** (`storage_mount`) to the folder where it mounts the control node's model storage, and restart the node. Copies and model installs then read the file from the mount, check its SHA-256 against Storage's, and remove a copy that does not match. A node without the setting, or one whose mount lacks the file or holds a different size, is sent the file as before. The node reads nothing outside the mounted folder.
+
+The installer can mount the share for you: answer yes to **Mount network model storage** and give the share, such as `//10.77.10.21/ai`, and an account or guest access. On an existing install, run `owg nas`. The password is asked for in the terminal and kept in a root-only credentials file; uninstalling removes the mount and that file.
+
 A file's **Used by** counts the models that load it directly and those that load a node copy of it, as the **in use** mark in the list does; for a Storage original the record names the nodes whose copies are used. A file a model loads directly is protected from deletion. Deleting a Storage original whose copies are in use is allowed, labelled **copies in use**: the copies and their models keep working, but a new copy can then only come from downloading the file again.
 
 Deletion is permanent and requires the current unused-file checks. Check the selected copy and all node usage before confirming it. Metadata is evidence read from the file, not a guarantee that its configuration will load.

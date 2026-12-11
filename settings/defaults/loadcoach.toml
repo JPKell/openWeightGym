@@ -21,6 +21,12 @@ models_folder = ""
 # `llm`, `adapters`, `projectors`, `image`, `audio` and `encoders` folders. Empty keeps a new installation's storage disabled.
 models_storage_folder = ""
 
+# Optional. Where this node mounts the Storage machine's model storage (the folder whose `llm`,
+# `image`... subfolders Files calls Storage), such as a NAS share mounted on both machines. Copies
+# from Storage to this node are then read from here instead of being sent over the network by the
+# Storage machine; each copy is still checked by its SHA-256. Empty sends every copy. Takes effect after restart.
+storage_mount = ""
+
 # Seconds to wait for a model to load before giving up.
 load_timeout = 300
 

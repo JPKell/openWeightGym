@@ -9,6 +9,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 
 from loadcoach import hub
+from loadcoach.files import publish
 
 BASE='https://civitai.com'
 
@@ -156,8 +157,7 @@ async def fetch(http,repository,entry,target,token,progress):
         if actual!=entry['sha256']:
             part.unlink()
             raise OSError('Civitai SHA-256 verification failed; the download was discarded.')
-        os.link(part,target)
-        part.unlink()
+        publish(part,target)  # a NAS share without hard links is renamed into place instead
         source=target.with_name(target.name+'.source.json')
         source.write_text(json.dumps({'source':'civitai','repository':repository,'version':entry['version'],'sha256':actual,
                                      'bytes':target.stat().st_size,'base_model':entry.get('base_model'),'trigger_words':entry.get('trigger_words',[])},indent=2)+'\n')

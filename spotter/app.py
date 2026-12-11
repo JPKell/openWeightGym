@@ -48,7 +48,7 @@ from starlette.routing import Route
 
 from loadcoach.config import CLI, data_folder, kept_by_loadcoach, model_places, read_settings, said_in
 from loadcoach.component_versions import interval_seconds
-from loadcoach.files import SPARE
+from loadcoach.files import SPARE, publish
 from loadcoach.file_index import NODE_INDEX, FileIndex
 from loadcoach.log import LEGACY
 from loadcoach.log import Log
@@ -773,8 +773,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
                 raise ValueError(f"received {received} of {transfer['size']} bytes")
             if digest.hexdigest() != transfer["sha256"]:
                 raise ValueError("SHA-256 did not match")
-            os.link(part, target)
-            part.unlink()
+            publish(part, target)  # a NAS share without hard links is renamed into place instead
             log.add("file", "received", transfer["by"], transfer["caller"], path=str(target), size=received,
                     sha256=transfer["sha256"])
             if settings.file_index:

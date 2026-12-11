@@ -2801,6 +2801,36 @@ def test_a_file_can_be_copied_between_places_without_removing_the_original(fake_
         assert not {"tier", "shared", "cleanup"} & ({*listed} | {*by_path[source]})  # one kind of storage: no cache, nothing to clean up
 
 
+def test_a_node_copies_storage_files_from_its_own_mount_and_reads_nothing_outside_it(fake_llama_server, tmp_path):
+    mount, here = tmp_path / "nas", tmp_path / "llm"
+    (mount / "llm").mkdir(parents=True)
+    here.mkdir()
+    stored = gguf(mount / "llm" / "m.gguf", general__name="Stored", general__architecture="tiny", tiny__context_length=4096)
+    (tmp_path / "secret.gguf").write_bytes(b"not in storage")
+    size = Path(stored).stat().st_size
+    with gateway(fake_llama_server, {}, places={"llm": str(here)}, storage_mount=str(mount)) as caller:
+        admin = add_user(caller, "jordan", "admin")
+        assert caller.get("/loadcoach/files", headers=admin).json()["storage_mount"] == str(mount)
+        ask = lambda **body: caller.post("/loadcoach/files/copy-mounted", json={"to": "llm", "target": "m.gguf", **body}, headers=admin)
+        assert ask(relative="../secret.gguf", size=14).status_code == 400  # never outside the mount
+        assert ask(relative="llm/m.gguf", size=size + 1).status_code == 404  # not the file Storage has
+        started = ask(relative="llm/m.gguf", size=size)
+        assert started.status_code == 202, started.text
+        target = started.json()["target"]
+        deadline = time.monotonic() + 5
+        while caller.get("/loadcoach/files/mounted", params={"target": target}, headers=admin).json()["state"] == "copying":
+            assert time.monotonic() < deadline
+            time.sleep(0.05)
+        assert caller.get("/loadcoach/files/mounted", params={"target": target}, headers=admin).json() == {"state": "done", "done": size, "of": size}
+        assert Path(target).read_bytes() == Path(stored).read_bytes() and Path(stored).exists()
+        assert target in {entry["path"] for entry in caller.get("/loadcoach/files", headers=admin).json()["files"]}
+        assert ask(relative="llm/m.gguf", size=size).status_code == 409  # already there
+    with gateway(fake_llama_server, {}, places={"llm": str(here)}) as caller:  # no mount: the control node sends it instead
+        admin = add_user(caller, "jordan", "admin")
+        assert caller.post("/loadcoach/files/copy-mounted", json={"to": "llm", "target": "n.gguf", "relative": "llm/m.gguf", "size": size},
+                           headers=admin).status_code == 400
+
+
 def test_there_is_no_cache_cleanup_on_a_node(fake_llama_server, tmp_path):
     used = gguf(tmp_path / "used.gguf", general__name="Used")
     spare = gguf(tmp_path / "spare.gguf", general__name="Spare")

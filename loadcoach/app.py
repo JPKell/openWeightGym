@@ -249,6 +249,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     # Files being carried from one place to another right now, by the path they are leaving:
     # {"to": the place, "done": bytes so far, "of": bytes in all}.
     moving: dict[str, dict] = {}
+    mounted: dict[str, dict] = {}  # copies read from storage_mount, by target path: state, done, of, why
     carrying: set[asyncio.Task] = set()
     # Set when a model file may be waiting to have its SHA-256 worked out, which a model's fingerprint needs. `read_files` does the work.
     hashing = asyncio.Event()
@@ -1722,6 +1723,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             if part.get("facts", {}).get("what") in ("adapter", "projector"):
                 part["goes_with"] = [{"path": file["path"], "models": file["used_by"]} for file in whole if goes_with(part["facts"], file["facts"])]
         return JSONResponse({"places": where, "files": found, "checked": FileIndex.checked(index),
+                             "storage_mount": config.storage_mount if config.storage_mount and Path(config.storage_mount).is_dir() else "",
                              "problems": index.get("problems", []),
                              "conversions": [*classifier_jobs.jobs.recent(user.identity or user.name),*video_conversions.jobs.recent(user.identity or user.name)]})
 
@@ -1817,6 +1819,87 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             log.add("file", "copy-failed", by, caller, path=str(source), why=f"{type(problem).__name__}: {problem}")
         finally:
             moving.pop(str(source), None)
+
+    def mounted_source(relative: object, size: object) -> Path:
+        """The Storage file `relative` names, as this node sees it through storage_mount, if it is the size Storage says.
+
+        Only a supported model file inside the mount is read; a path leaving it, or a file of another size, is refused."""
+        from mirrorwall.assets import supported
+        if not config.storage_mount or not Path(config.storage_mount).is_dir():
+            raise ValueError("This node has no mounted model storage. Set Model storage mounted here in Settings.")
+        parts = Path(relative).parts if isinstance(relative, str) else ()
+        if not parts or Path(relative).is_absolute() or len(parts) > 8 or any(part in (".", "..") for part in parts):
+            raise ValueError("Name a model file inside model storage.")
+        root = Path(config.storage_mount).resolve()
+        source = root.joinpath(*parts)
+        if source.is_symlink() or not source.resolve().is_relative_to(root) or not supported(source) or not source.is_file():
+            raise FileNotFoundError(f"{relative} is not in the mounted model storage at {config.storage_mount}.")
+        if type(size) is not int or source.stat().st_size != size:
+            raise FileNotFoundError(f"The mounted copy of {relative} is not the size of the one in Storage.")
+        return source
+
+    async def file_copy_mounted(request: Request, user: User) -> Response:
+        """Copy a Storage file into one of this node's places, read from where this node mounts Storage.
+
+        The control node asks this instead of sending the file when the node mounts the same storage,
+        such as a NAS share. It then checks the new copy's SHA-256 against Storage's, as for a sent copy.
+        `GET /loadcoach/files/mounted?target=PATH` follows how far it has got."""
+        if denied := lacks(user, "manage-models"):
+            return denied
+        asked = await read_json(request, {"relative", "size", "to", "target"})
+        if isinstance(asked, Response):
+            return asked
+        try:
+            source = mounted_source(asked.get("relative"), asked.get("size"))
+        except ValueError as problem:
+            return error(400, str(problem))
+        except FileNotFoundError as problem:
+            return error(404, str(problem))
+        to, inside = str(asked.get("to", "")), asked.get("target")
+        if to not in places() or not Path(places()[to]).is_dir():
+            return error(400, f"There is no place named {to!r} with a folder that exists. Places: {', '.join(places())}")
+        parts = Path(inside).parts if isinstance(inside, str) else ()
+        root = Path(places()[to]).resolve()
+        if not parts or Path(inside).is_absolute() or len(parts) > 6 or any(part in (".", "..") for part in parts):
+            return error(400, "Choose a relative model file path inside the destination place.")
+        target, size = root.joinpath(*parts), asked["size"]
+        if not target.resolve().is_relative_to(root):
+            return error(400, "The destination leaves its configured place.")
+        if target.exists() or str(target) in mounted and mounted[str(target)]["state"] == "copying":
+            return error(409, f"{to} already has a file named {target.name}.")
+        free = room(places()[to])["free"]
+        if free < size + SPARE:
+            return error(409, f"{to} has {free / 2**30:.1f} GB free. The file is {size / 2**30:.1f} GB, and 1 GB must be left over.")
+        progress = mounted[str(target)] = {"state": "copying", "done": 0, "of": size, "source": str(source)}
+        log.add("file", "copying", user.name, address(request), path=str(source), to=to, size=size, mounted=True)
+
+        async def copy() -> None:
+            """Carry the copy, then list it; a failure leaves nothing behind and says why."""
+            began = time.monotonic()
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                await asyncio.to_thread(carry, source, target, progress)
+                await asyncio.to_thread(files_changed, target)
+                progress["state"] = "done"
+                log.add("file", "copied", user.name, address(request), path=str(target), source=str(source),
+                        seconds=round(time.monotonic() - began, 1), mounted=True)
+            except Exception as problem:
+                progress.update(state="failed", why=f"{type(problem).__name__}: {problem}")
+                log.add("file", "copy-failed", user.name, address(request), path=str(source), why=progress["why"])
+
+        task = asyncio.create_task(copy())
+        carrying.add(task)
+        task.add_done_callback(carrying.discard)
+        return JSONResponse({"copying": str(source), "to": to, "target": str(target), "size": size}, status_code=202)
+
+    async def file_mounted(request: Request, user: User) -> Response:
+        """How far a copy from mounted model storage has got: copying, done or failed (with why)."""
+        if denied := lacks(user, "manage-models"):
+            return denied
+        progress = mounted.get(request.query_params.get("target", ""))
+        if progress is None:
+            return error(404, "No copy from mounted model storage to that path.")
+        return JSONResponse({key: value for key, value in progress.items() if key != "source"})
 
     async def file_digest(request: Request, user: User) -> Response:
         """Hash only a complete model file in a configured place for verified distribution."""
@@ -3413,6 +3496,8 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             route("/loadcoach/file", file_facts),
             route("/loadcoach/files/move", file_move, "POST"),
             route("/loadcoach/files/copy", file_copy, "POST"),
+            route("/loadcoach/files/copy-mounted", file_copy_mounted, "POST"),
+            route("/loadcoach/files/mounted", file_mounted),
             route("/loadcoach/files/hash", file_digest),
             route("/loadcoach/files/content", file_content),
             route("/loadcoach/files/delete", file_delete, "POST"),

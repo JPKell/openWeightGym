@@ -7,6 +7,7 @@ the web. It only looks at folders and copies bytes.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import os
 import shutil
@@ -63,6 +64,28 @@ def same_drive(file: Path, folder: Path) -> bool:
     return os.stat(file).st_dev == os.stat(folder).st_dev
 
 
+# What a drive without hard links answers os.link with: SMB and other NAS shares, and some FUSE drives.
+NO_LINKS = frozenset(getattr(errno, name) for name in ("EPERM", "EOPNOTSUPP", "ENOTSUP", "ENOSYS", "EMLINK", "EXDEV")
+                     if hasattr(errno, name))
+
+
+def publish(part: Path, target: Path) -> None:
+    """Give a finished copy its name, never replacing a file made there since the caller looked.
+
+    A hard link fails if the name is taken. Where the drive has no hard links, the name is checked and
+    the copy renamed: the moment between the two is the only window left, on drives that offer nothing better."""
+    try:
+        os.link(part, target)
+        part.unlink()
+        return
+    except OSError as problem:
+        if problem.errno not in NO_LINKS:
+            raise
+    if target.exists():
+        raise FileExistsError(errno.EEXIST, "a file of that name appeared while it was being copied", str(target))
+    os.rename(part, target)
+
+
 def carry(source: Path, target: Path, progress: dict) -> None:
     """Put a copy of `source` at `target`, leaving `source` where it is. `progress["done"]` counts the bytes.
 
@@ -70,9 +93,13 @@ def carry(source: Path, target: Path, progress: dict) -> None:
     before the old one is taken away. Raises OSError if it cannot be done, leaving nothing behind.
     """
     if same_drive(source, target.parent):
-        os.link(source, target)  # a second name for the same file, made in an instant
-        progress["done"] = progress["of"]
-        return
+        try:
+            os.link(source, target)  # a second name for the same file, made in an instant
+            progress["done"] = progress["of"]
+            return
+        except OSError as problem:
+            if problem.errno not in NO_LINKS:
+                raise  # a drive without hard links, such as many NAS shares, gets a real copy below
     descriptor, name = tempfile.mkstemp(prefix=target.name + ".", suffix=".part", dir=target.parent)
     part = Path(name)
     try:
@@ -84,11 +111,14 @@ def carry(source: Path, target: Path, progress: dict) -> None:
             os.fsync(new.fileno())  # truly on the drive before the original may go
         if part.stat().st_size != source.stat().st_size:
             raise OSError("the copy is not the size of the original")
-        shutil.copystat(source, part)  # keeps the file's date, which is how it is known to be the same file
+        try:
+            shutil.copystat(source, part)  # keeps the file's date, which is how it is known to be the same file
+        except PermissionError:  # a share that keeps its own permissions still keeps the date
+            seen = source.stat()
+            os.utime(part, ns=(seen.st_atime_ns, seen.st_mtime_ns))
         # Publish without overwriting a target created after the caller's preflight.
         # The private temporary name also prevents concurrent copies sharing a writer.
-        os.link(part, target)
-        part.unlink()
+        publish(part, target)
     except BaseException:
         part.unlink(missing_ok=True)
         raise

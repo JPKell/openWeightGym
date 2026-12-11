@@ -2202,8 +2202,47 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             if missing >= 3:
                 raise ValueError(source.get("transfer_failure") or stopped)
 
-    async def transfer_model_file(user, step, digest, job):
-        """Stream a signed source response to the existing hash-verifying Spotter receiver."""
+    async def mounted_copy(user, step, digest, job, verify=True):
+        """Have a node that mounts Storage itself copy the file from there, then check its SHA-256.
+
+        True when the copy is made. False when the node cannot read it there (no mount, or the mounted
+        file is missing or another size), so the caller sends it instead. Any other failure is raised."""
+        body = json.dumps({"relative": step["root_relative"], "size": step["file"]["size"],
+                           "to": step["place"]["name"], "target": step["relative"]}).encode()
+        answer = await ask_machine(user, "POST", "/loadcoach/files/copy-mounted", body, machine=step["node"], timeout=30)
+        if answer is None:
+            raise ValueError(f"{step['node']} is not answering.")
+        if answer.status_code in (400, 404, 405):
+            return False  # nothing to read there, or a node from before mounted copies: send it
+        if answer.status_code != 202:
+            raise ValueError(answer.json()["error"]["message"])
+        target = answer.json()["target"]
+        while True:
+            await asyncio.sleep(.5)
+            answer = await ask_machine(user, "GET", "/loadcoach/files/mounted?" + urlencode({"target": target}),
+                                       machine=step["node"], timeout=30)
+            if answer is None or answer.status_code != 200:
+                raise ValueError(f"The copy on {step['node']} could not be followed.")
+            progress = answer.json()
+            job["done"] = progress.get("done", 0)
+            if progress["state"] == "failed":
+                raise ValueError(progress.get("why") or "The copy from mounted storage failed.")
+            if progress["state"] == "done":
+                break
+        if verify and await managed_digest(user, step["node"], target) != digest:
+            await ask_machine(user, "POST", "/loadcoach/files/delete",
+                              json.dumps({"path": target, "name": Path(target).name}).encode(), machine=step["node"], timeout=60)
+            raise ValueError(f"The copy read from mounted storage on {step['node']} failed SHA-256 verification and was removed.")
+        return True
+
+    async def transfer_model_file(user, step, digest, job, verify=True):
+        """Stream a signed source response to the existing hash-verifying Spotter receiver.
+
+        A node that mounts Storage itself reads the file there instead (`mounted_copy`); `verify` False
+        leaves that copy's SHA-256 check to a caller that checks every placed file anyway."""
+        if step.get("mount") and step.get("root_relative") and step["node"] != "front":
+            if await mounted_copy(user, step, digest, job, verify):
+                return
         prepared = json.dumps({"place": step["place"]["name"], "relative": step["relative"],
                                "size": step["file"]["size"], "sha256": digest}).encode()
         answer = await ask_machine(user, "POST", "/spotter/files/prepare", prepared, spotter=True, machine=step["node"])
@@ -2347,7 +2386,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         # Node schema validation is read-only and runs before any transfer.
         selected.model.check_model(name, selected.model.effective({key:value for key,value in candidate.items() if key != 'order'}, inventory.json().get("defaults") or {}),
                                    tuple(inventory.json().get("cards") or []))
-        prepared = installation_plan(candidate, nodes, destination, asked.get("source_machine", ""))
+        prepared = installation_plan(candidate, nodes, destination, asked.get("source_machine", ""), file_store())
         for step in prepared["steps"]:
             spot = (step["node"], step["path"])
             if not step["existing"] and (installation_placing[spot] or placing[spot]):
@@ -2381,7 +2420,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             """Place a verified bundle, then publish its model configuration."""
             try:
                 placed = await install_files(prepared, lambda machine, path: managed_digest(user, machine, path, job),
-                                             lambda step, digest, progress: transfer_model_file(user, step, digest, progress), job,
+                                             lambda step, digest, progress: transfer_model_file(user, step, digest, progress, verify=False), job,
                                              claim=placement_claim)
                 job.update(state='creating', working_machine=destination, done=0, of=0, progress_available=False)
                 async with configuration_lock:
@@ -2494,6 +2533,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             nodes.append({"name": name, "state": 'ready' if name == 'front' else reports.get(name, {}).get("state", "unknown"),
                           "answering": answering, "checked": found.get("checked"),
                           "places": found.get("places", []), "files": found.get("files", []),
+                          "storage_mount": found.get("storage_mount", "") if name != 'front' else "",
                           "problems": found.get('problems', []),
                           'conversions': found.get('conversions', [])})
         source = next(node for node in nodes if node['name'] == file_store())
@@ -2533,6 +2573,17 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                                     "why": f"{name} has no {kind_of(job['source_place'])} model storage folder."}
             return
         state = job["targets"][name] = {"state": "preparing", "place": target["name"], "done": 0, "of": job["size"]}
+        if node.get("storage_mount") and job.get("root_relative"):  # the node mounts Storage itself: it reads the file there
+            state["state"] = "copying"
+            try:
+                if await mounted_copy(user, {"node": name, "place": target, "relative": relative, "root_relative": job["root_relative"],
+                                             "file": {"size": job["size"]}}, digest, state):
+                    state.update(state="complete", path=str(Path(target["folder"]) / relative))
+                    return
+            except (ValueError, httpx.HTTPError) as problem:
+                state.update(state="failed", why=str(problem))
+                return
+            state.update(state="preparing", done=0)
         prepared = json.dumps({"place": target["name"], "relative": relative, "size": job["size"], "sha256": digest}).encode()
         answer = await ask_machine(user, "POST", "/spotter/files/prepare", prepared, spotter=True, machine=name, timeout=30)
         if answer is None or answer.status_code != 201:
@@ -2566,6 +2617,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             job.update(path=str(source), source_place=file["place"])
             root = Path(next(place["folder"] for place in job["source_places"] if place["name"] == file["place"]))
             relative = str(source.relative_to(root))
+            job["root_relative"] = str(source.relative_to(root.parent))  # the file under Storage's root, for nodes that mount it
             job["state"] = "copying"
             await asyncio.gather(*(distribute_one(user, source, relative, digest, node, job)
                                    for node in nodes if node["name"] in selected))
@@ -2728,7 +2780,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                                               step["size"], digest, step, source=step["source"])
                 return
             await transfer_model_file(user, {"node": step["machine"], "place": step["place"], "relative": step["relative"],
-                                             "file": step["source_file"], "source": step["source"]}, digest, step)
+                                             "file": step["source_file"], "source": step["source"], "path": step["path"],
+                                             **{key: step[key] for key in ("mount", "root_relative") if key in step}}, digest, step)
 
         async def one(step):
             """Do one step and keep how it went, so one failure leaves the others to run."""

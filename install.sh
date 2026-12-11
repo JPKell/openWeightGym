@@ -66,6 +66,10 @@ Usage: install.sh [options]        (curl ... | bash -s -- [options])
   --power-control         let the console put this machine to sleep, restart or switch it off
   --wake-mac MAC          let the console wake this computer using this network MAC address
   --wake-address IP       Wake broadcast destination (default: 255.255.255.255)
+  --nas //HOST/SHARE      mount this SMB share for model storage, from every boot
+  --nas-user NAME         its account (password from OWG_NAS_PASSWORD, or asked); none for guest
+  --nas-at FOLDER         where to mount it (default: /mnt/owg-nas)
+  --nas-storage FOLDER    GPU node: the console's model storage on the mount, read for copies
   --behind-proxy          console: served only through a reverse proxy on this machine, over
                           HTTPS (listens on 127.0.0.1, HTTPS-only cookie, trusts the proxy)
   --no-linger             let the services stop when you log out
@@ -77,7 +81,7 @@ Usage: install.sh [options]        (curl ... | bash -s -- [options])
   --uninstall             remove openWeightGym (see uninstall.sh --help)
   -h, --help              show this help
 
-Environment: OWG_HOME (same as --dir), OWG_ADMIN_PASSWORD, NO_COLOR, OWG_QUIET=1 (no animation).
+Environment: OWG_HOME (same as --dir), OWG_ADMIN_PASSWORD, OWG_NAS_PASSWORD, NO_COLOR, OWG_QUIET=1 (no animation).
 EOF
 }
 
@@ -93,6 +97,7 @@ main() {
   ui_log_init || ui_die "Cannot create a private installer log at $OWG_LOG." \
     "Check this account can write to $(dirname "$OWG_LOG"), or name another log: OWG_LOG=/tmp/owg-install.log"
   export OWG_LOG
+  [[ -n $ARGUMENT_ERROR ]] || check_nas_arguments
   if [[ -n $ARGUMENT_ERROR ]]; then
     OWG_STOP_TITLE='Nothing was changed' ui_die --status 2 "$ARGUMENT_ERROR" "${ARGUMENT_STEPS[@]}" \
       'See every option and what it takes: run the same command with --help'
@@ -204,6 +209,7 @@ parse_arguments() {
   ACTION='' PASSTHROUGH=() JOIN_URL='' PAIR_CODE='' PAIRED=0 MACHINE_NAME=''
   VOICE_KEY_FILE='' VOICE_KEY=''
   WAKE_MAC='' WAKE_ADDRESS=255.255.255.255 BEHIND_PROXY=0
+  NAS_SHARE='' NAS_USER='' NAS_AT=/mnt/owg-nas NAS_STORAGE='' NAS_UNITS='' NAS_CREDENTIALS=''
   PLATFORM_SERVICES=images,speech,audio,downloads,classifiers
   ADD_SERVICES='' STRATA_ACTION=keep STRATA_HOST_RAM_MIB=22528
   SDCPP_ACTION=keep SDCPP_BACKEND=cuda AUDIOCPP_ACTION=keep AUDIOCPP_BACKEND=cuda WHISPERCPP_ACTION=keep WHISPERCPP_BACKEND=cuda
@@ -221,6 +227,7 @@ parse_arguments() {
     [--audiocpp]='install, skip or keep' [--audiocpp-backend]='cuda, vulkan or cpu'
     [--whispercpp]='install, skip or keep' [--whispercpp-backend]='cuda, vulkan or cpu'
     [--classifier-tools]='install, skip or keep' [--wake-mac]='a MAC address' [--wake-address]='an IPv4 address'
+    [--nas]='a share such as //10.77.10.21/ai' [--nas-user]='an account' [--nas-at]='a folder' [--nas-storage]='a folder'
     [--platform-services]='images,speech,audio,downloads,classifiers or none')
   [[ -n $DIR ]] && DIR_GIVEN=1
   while (($#)); do
@@ -252,6 +259,10 @@ parse_arguments() {
       --power-control) POWER_RULE=1; PLAN_GIVEN[POWER_RULE]=1; shift ;;
       --wake-mac) WAKE_MAC=$2; PLAN_GIVEN[WAKE_MAC]=1; shift 2 ;;
       --wake-address) WAKE_ADDRESS=$2; PLAN_GIVEN[WAKE_ADDRESS]=1; shift 2 ;;
+      --nas) NAS_SHARE=$2; PLAN_GIVEN[NAS_SHARE]=1; shift 2 ;;
+      --nas-user) NAS_USER=$2; PLAN_GIVEN[NAS_USER]=1; shift 2 ;;
+      --nas-at) NAS_AT=$2; PLAN_GIVEN[NAS_AT]=1; shift 2 ;;
+      --nas-storage) NAS_STORAGE=$2; PLAN_GIVEN[NAS_STORAGE]=1; shift 2 ;;
       --behind-proxy) BEHIND_PROXY=1; PLAN_GIVEN[BEHIND_PROXY]=1; shift ;;
       --no-model) shift ;;  # no model is downloaded any more; still accepted so older commands work
       --no-linger) LINGER_WANTED=0; PLAN_GIVEN[LINGER_WANTED]=1; shift ;;
@@ -325,7 +336,7 @@ load_ui() {
   local self=${BASH_SOURCE[0]:-} part
   if [[ -n $self && -f $self && -f $(dirname "$self")/scripts/lib/ui.sh ]]; then
     CHECKOUT=$(cd -- "$(dirname -- "$self")" && pwd)
-    for part in ui detect receipt; do
+    for part in ui detect receipt nas; do
       # shellcheck disable=SC1090
       source "$CHECKOUT/scripts/lib/$part.sh"
     done
@@ -333,7 +344,7 @@ load_ui() {
     command -v curl >/dev/null || boot_failed "The installer needs curl, and it is not installed." \
       "Install it: sudo apt-get install curl, sudo dnf install curl, sudo zypper install curl or sudo pacman -S curl"
     BOOT=$(mktemp -d)
-    for part in ui detect receipt; do
+    for part in ui detect receipt nas; do
       curl -fsSL --retry 2 "$OWG_RAW/$OWG_REF/scripts/lib/$part.sh" -o "$BOOT/$part.sh" ||
         boot_failed "The installer could not download its parts from $OWG_RAW (branch $OWG_REF)." \
           "Check this machine can reach GitHub: curl -sSI https://raw.githubusercontent.com | head -1" \
@@ -419,7 +430,8 @@ resume_settings() {
     MACHINE_NAME:machine_name JOIN_URL:join_url STRATA_ACTION:strata STRATA_HOST_RAM_MIB:strata_host_ram_mib \
     SDCPP_ACTION:sdcpp SDCPP_BACKEND:sdcpp_backend AUDIOCPP_ACTION:audiocpp AUDIOCPP_BACKEND:audiocpp_backend WHISPERCPP_ACTION:whispercpp WHISPERCPP_BACKEND:whispercpp_backend \
     CLASSIFIER_TOOLS_ACTION:classifier_tools \
-    PLATFORM_SERVICES:platform_services WAKE_MAC:wake_mac WAKE_ADDRESS:wake_address BEHIND_PROXY:behind_proxy; do
+    PLATFORM_SERVICES:platform_services WAKE_MAC:wake_mac WAKE_ADDRESS:wake_address BEHIND_PROXY:behind_proxy \
+    NAS_SHARE:nas_share NAS_USER:nas_user NAS_AT:nas_at NAS_STORAGE:nas_storage; do
     variable=${pair%%:*} key=${pair#*:}
     value=$(receipt_get "$key")
     [[ -z $value || -n ${PLAN_GIVEN[$variable]:-} ]] || printf -v "$variable" '%s' "$value"
@@ -428,6 +440,7 @@ resume_settings() {
   LINGER_ENABLED=${RECEIPT[linger_enabled]:-0}
   UV_DOWNLOADED=${RECEIPT[uv]:+1}
   POLKIT_RULE=$(receipt_get polkit_rule)
+  NAS_UNITS=$(receipt_get nas_units) NAS_CREDENTIALS=$(receipt_get nas_credentials)
   if [[ -n $JOIN_URL ]]; then PAIRED=1; fi
 }
 
@@ -1220,6 +1233,7 @@ show_plan() {
     ((POWER_RULE)) && lines+=("${C_MUTED}Power        ${C_RESET}the console may sleep, restart or switch off this machine")
     [[ -z $WAKE_MAC ]] || lines+=("${C_MUTED}Wake         ${C_RESET}$WAKE_MAC via $WAKE_ADDRESS")
   fi
+  [[ -z $NAS_SHARE ]] || lines+=("${C_MUTED}Model share  ${C_RESET}$NAS_SHARE at $NAS_AT, ${NAS_USER:-as guest}$([[ -z $NAS_STORAGE ]] || printf '; Storage copies read from %s' "$NAS_AT$NAS_STORAGE")")
   ui_box "Your setup" "${lines[@]}"
 }
 
@@ -1273,8 +1287,56 @@ customize() {
     ui_confirm "Let the console put this machine to sleep, restart it or switch it off?" n && POWER_RULE=1 || POWER_RULE=0
     choose_wake
   fi
+  choose_nas
   if ((SYSTEMD_USER && !SYSTEM)); then
     ui_confirm "Keep the services running when you are not signed in?" y && LINGER_WANTED=1 || LINGER_WANTED=0
+  fi
+}
+
+# A NAS share for model storage: the console can keep model storage on it, and a GPU node that
+# mounts it too reads Storage copies from it instead of being sent them.
+choose_nas() {
+  [[ -z ${PLAN_GIVEN[NAS_SHARE]:-} ]] || return 0
+  ((SYSTEMD)) || return 0
+  ui_confirm "Mount network model storage (an SMB share on a NAS)?" "$([[ -n $NAS_SHARE ]] && printf y || printf n)" || { NAS_SHARE=''; return 0; }
+  ui_input NAS_SHARE "The share" "${NAS_SHARE:-//NAS/ai}" nas_valid_share
+  ui_input NAS_USER "Its account (leave empty for guest access)" "$NAS_USER" nas_valid_account
+  ui_input NAS_AT "Mount it at" "$NAS_AT" nas_valid_where
+  if [[ $TOPOLOGY == compute ]]; then
+    ui_input NAS_STORAGE "Folder on the share holding the console's model storage, such as /models (empty if not there yet)" \
+      "$NAS_STORAGE" nas_valid_folder
+  fi
+}
+
+# The --nas options, checked once the checks themselves (nas.sh) are loaded.
+check_nas_arguments() {
+  if [[ -n $NAS_SHARE ]]; then
+    nas_valid_share "$NAS_SHARE" >/dev/null || ARGUMENT_ERROR='--nas needs a share such as //10.77.10.21/ai.'
+    nas_valid_where "$NAS_AT" >/dev/null || ARGUMENT_ERROR='--nas-at needs an absolute folder, such as /mnt/owg-nas.'
+    nas_valid_account "$NAS_USER" >/dev/null || ARGUMENT_ERROR='--nas-user needs a user name, or DOMAIN\name.'
+    nas_valid_folder "$NAS_STORAGE" >/dev/null || ARGUMENT_ERROR='--nas-storage needs an absolute folder.'
+  elif [[ -n $NAS_USER$NAS_STORAGE || -n ${PLAN_GIVEN[NAS_AT]:-} ]]; then
+    ARGUMENT_ERROR='--nas-user, --nas-at and --nas-storage also need --nas.'
+  fi
+  [[ -z $NAS_STORAGE || $TOPOLOGY != front ]] || ARGUMENT_ERROR='--nas-storage is for a GPU node; the console sets its model storage in Settings.'
+}
+
+# Mount the share once; a later install, repair or update finds it already there.
+setup_nas() {
+  local writable=1 owner=${OWG_OWNER:-${USER:-$(id -un)}}
+  [[ $TOPOLOGY == compute ]] && writable=0
+  nas_units_for "$NAS_AT"
+  if [[ -f /etc/systemd/system/$NAS_AUTOMOUNT_UNIT ]]; then
+    ui_ok "$NAS_SHARE is already mounted" "$NAS_AT"
+    NAS_UNITS=$NAS_AUTOMOUNT_UNIT,$NAS_MOUNT_UNIT
+    NAS_CREDENTIALS=${NAS_CREDENTIALS:-$(receipt_get nas_credentials)}
+  else
+    nas_mount "$NAS_SHARE" "$NAS_AT" "$NAS_USER" "$writable" "$owner"
+  fi
+  if [[ -n $NAS_STORAGE ]]; then
+    nas_storage_mount "$DIR/settings/loadcoach.toml" "${NAS_AT%/}${NAS_STORAGE%/}"
+  elif [[ $TOPOLOGY != compute ]]; then
+    ui_info "To keep model storage on it, set Settings → Model file locations to a folder under $NAS_AT"
   fi
 }
 
@@ -1605,6 +1667,7 @@ finishing() {
     fi
   fi
   ((POWER_RULE)) && power_rule
+  [[ -z $NAS_SHARE ]] || setup_nas
   link_owg
   write_receipt pending
 }
@@ -1722,6 +1785,18 @@ write_receipt() {
     echo "join_url=$JOIN_URL"
     [[ -n ${ADMIN:-} ]] && echo "admin=$ADMIN"
     [[ -n ${POLKIT_RULE:-} ]] && echo "polkit_rule=$POLKIT_RULE"
+    # A run that did not ask about the share (update, repair) keeps what the receipt says.
+    if [[ -n ${NAS_SHARE:-} ]]; then
+      echo "nas_share=$NAS_SHARE"
+      echo "nas_user=${NAS_USER:-}"
+      echo "nas_at=$NAS_AT"
+      echo "nas_storage=${NAS_STORAGE:-}"
+      echo "nas_units=${NAS_UNITS:-}"
+      echo "nas_credentials=${NAS_CREDENTIALS:-}"
+    elif [[ -n $(receipt_get nas_units) ]]; then
+      local key
+      for key in nas_share nas_user nas_at nas_storage nas_units nas_credentials; do echo "$key=$(receipt_get "$key")"; done
+    fi
     if ((SYSTEM)); then
       echo "service_user=$SVC"
       echo "etc_dir=$SYS_ETC"

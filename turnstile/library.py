@@ -13,7 +13,9 @@ cannot be removed until it is.
 
 Two copies are the same file when they have the same name, size and description, as the rest of
 the Files page counts them. Every copy that is made is checked: a copy made on one drive by its
-size, and a copy sent between machines by its SHA-256.
+size, and a copy sent between machines by its SHA-256. A node that mounts Storage's folder itself,
+such as a shared NAS, reads a copy from Storage there instead of being sent it (`mounted`), and that
+copy is checked by its SHA-256 too.
 
 `rows` and `columns` are what the page shows, and `plan` turns the boxes that changed into the
 steps that make them so, after checking each against what is in the folders now. They are shared
@@ -139,6 +141,15 @@ def source(row: dict, column: dict, avoid: set[tuple[str, str]]) -> dict | None:
     return (local or copies or [None])[0]
 
 
+def mounted(origin: dict, origin_place: dict, node: dict, found: dict) -> dict:
+    """How a node that mounts Storage itself finds this copy there: the mount and the file's path under
+    Storage's root. Empty for a copy that is not Storage's, or a node with no mount; it is then sent."""
+    mount = node.get("storage_mount", "")
+    if not mount or origin["machine"] != found.get("artifact_machine", "front") or not origin_place.get("folder"):
+        return {}
+    return {"mount": mount, "root_relative": str(Path(origin["path"]).relative_to(Path(origin_place["folder"]).parent))}
+
+
 def relative(copy: dict, found: dict) -> str:
     """Where a copy is inside its own place's folder, so the new copy goes to the same spot in its own."""
     nodes = {node["name"]: node for node in found.get("nodes", [])}
@@ -232,7 +243,8 @@ def plan(found: dict, changes: list[dict], *, copy_first: bool = False) -> list[
                       "file": row["name"], "machine": column["machine"], "size": row["size"],
                       "source": origin["machine"], "source_file": {key: origin[key] for key in ("path", "place", "size") if key in origin},
                       "place": {key: place[key] for key in ("name", "folder") if key in place},
-                      "relative": within, "path": str(Path(place["folder"]) / within)})
+                      "relative": within, "path": str(Path(place["folder"]) / within),
+                      **mounted(origin, origin_place, nodes.get(column["machine"], {}), found)})
         # A copy on one drive of the same machine is a second name for the file and takes no room.
         if origin["machine"] != column["machine"] or origin_place.get("filesystem") != place.get("filesystem"):
             drive = room.setdefault((column["machine"], place.get("filesystem", place["folder"])),

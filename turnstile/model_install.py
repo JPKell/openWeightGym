@@ -5,7 +5,7 @@ from pathlib import Path
 from engines import engine_for
 from loadcoach.config import kind_of
 from loadcoach.files import SPARE
-from turnstile.library import place_for
+from turnstile.library import mounted, place_for
 from turnstile.model_configuration import relocate
 
 
@@ -23,7 +23,7 @@ def relative_path(node, file):
     return str(Path(file["path"]).relative_to(root))
 
 
-def plan(settings, nodes, destination, source_machine=""):
+def plan(settings, nodes, destination, source_machine="", store="front"):
     """Resolve every file and check aggregate free space before any copying or model creation.
 
     A file already on the destination node is used where it is. Any other is copied once, into
@@ -44,8 +44,10 @@ def plan(settings, nodes, destination, source_machine=""):
         relative = relative_path(source, file)
         destination_place = storage_place(target, file)
         target_path = str(Path(destination_place["folder"]) / relative)
+        origin_place = next((place for place in source["places"] if place["name"] == file["place"]), {})
         steps.append({"source": source["name"], "file": file, "node": destination, "place": destination_place,
-                      "relative": relative, "path": target_path})
+                      "relative": relative, "path": target_path,
+                      **mounted({**file, "machine": source["name"]}, origin_place, target, {"artifact_machine": store})})
         paths[path] = target_path
     unique = {}
     for step in steps:

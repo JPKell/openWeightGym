@@ -58,6 +58,25 @@ as a model from **Files**.
 Step output is in the private log it names, under `~/.local/state/openweightgym/`; command
 arguments containing credentials are omitted. Logs are readable only by their owner.
 
+## Network model storage (a NAS)
+
+Setup can mount an SMB share, such as a folder on a NAS, for model storage (default: no). Give
+the share (`//10.77.10.21/ai`), its account or nothing for guest access, and where to mount it
+(`/mnt/owg-nas`). The password is asked for in the terminal, or read from `OWG_NAS_PASSWORD`, and kept
+only in a root-only file in `/etc/openweightgym`; it never appears on a command line, in the log or
+in the receipt. systemd mounts the share on first use, from every boot, with `soft` and `nofail`, so
+a NAS that is off delays nothing and a NAS that stops answering returns errors instead of hanging.
+`cifs-utils` is installed when it is missing.
+
+On a console the share is mounted read and write: set **Settings → Model file locations** to a folder
+on it to keep model storage there. On a GPU node it is mounted read-only; give the folder on the share
+that holds the console's model storage, and the node's `storage_mount` is set so copies from Storage
+are read from the share, each checked by its SHA-256, instead of being sent over the network.
+See [Model storage on a network share](/docs/model-guides/files#model-storage-on-a-network-share).
+
+On an existing installation, `owg nas` asks the same questions; `owg nas --remove` and the
+uninstaller remove the mount, its units and the credentials file, never the files on the share.
+
 ## One machine or several
 
 | Choice | Runs | Use it for |
@@ -347,6 +366,7 @@ the `pg_hba.conf` lines to add.
 | `owg install [OPTIONS]` | adds omitted services and model engines; equivalent to `install.sh --components` |
 | `owg doctor` | checks the environment, services, settings, llama.cpp, key permissions, linger, the console and disk space, and says what to fix |
 | `owg pair [--minutes N]` | makes a pairing code for a GPU node (on a console), good for N minutes |
+| `owg nas [--remove]` | mounts an SMB share for model storage, from every boot, or removes that mount; see [Network model storage](#network-model-storage-a-nas) |
 | `owg uninstall [--yes] [--everything] [--no-backup] [--plain]` | removes openWeightGym, choosing what to keep; `--yes` keeps settings, keys, data and models without asking, `--everything` removes them too after a backup, which `--no-backup` skips |
 | `owg version`, `owg help` | the installed version and commit; every command and option |
 
@@ -608,6 +628,7 @@ curl -fsSL …/install.sh | OWG_ADMIN_PASSWORD='…' bash -s -- --yes --topology
 | `--voice-key-file FILE` | voice service key the control node keeps for a GPU node joined by hand |
 | `--power-control` | let the console sleep, restart or switch off this machine (a polkit rule) |
 | `--wake-mac MAC`, `--wake-address IP` | save Wake-on-LAN details; see [Wake-on-LAN during installation](#wake-on-lan-during-installation) |
+| `--nas //HOST/SHARE`, `--nas-user NAME`, `--nas-at FOLDER`, `--nas-storage FOLDER` | mount network model storage; the password comes from `OWG_NAS_PASSWORD` or is asked; see [Network model storage](#network-model-storage-a-nas) |
 | `--behind-proxy` | the console is served only through a reverse proxy on this machine, over HTTPS; see [Behind a reverse proxy](#behind-a-reverse-proxy) |
 | `--no-linger`, `--no-browser` | skip linger, or opening the console |
 | `--ref BRANCH` | which branch to install |
