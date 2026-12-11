@@ -425,6 +425,26 @@ class Store:
             self.db.execute("INSERT INTO mirrorwall_graph_versions VALUES (?,?,?,?,?,?,?,?)",(identifier,version,name,api_name,author,encoded,updated,None))
         return self.graph(identifier)
 
+    def model_renamed(self,old,new,author):
+        """An image model was renamed: each workflow whose latest version uses it gets a new version that
+        names it by its new name, published when the latest version was the published one, and presets
+        that name it follow. Earlier versions keep the name they were saved with. Gives the workflows."""
+        followed=[]
+        for row in self.graphs():
+            document=row['document']
+            if old not in {node['values'].get('model') for node in document['nodes'] if node['type']=='model'}:
+                continue
+            for node in document['nodes']:
+                if node['type']=='model' and node['values'].get('model')==old:
+                    node['values']['model']=new
+            saved=self.save_graph(author,document,row['id'],row['version'])
+            if row['published'] and row['published']==row['version']:
+                self.publish_graph(row['id'],saved['version'],saved['version'])
+            followed.append(row['name'])
+        with self.db:
+            self.db.execute("UPDATE mirrorwall_presets SET model_name=? WHERE model_name=?",(new,old))
+        return followed
+
     def publish_graph(self,identifier,version,expected_version):
         """Publish one saved version (callers then run it), or unpublish with version 0."""
         with self.db:

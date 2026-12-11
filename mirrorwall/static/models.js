@@ -172,7 +172,7 @@
     // Removal is confirmed on the model's own page, which keeps its files (QA-084).
     $('remove').hidden = !model; if (model) $('remove').href = '/models/' + encodeURIComponent(model.name) + '?node=' + encodeURIComponent(activeNode());
     const choose = (name, value) => value ? pick($(name), value, activeNode(), true) : $(name).value='';
-    $('name').value = model?.name || ''; $('name').readOnly = Boolean(model); choose('diffusion', model?.flags?.model);
+    $('name').value = model?.name || ''; $('name-note').hidden = !model; choose('diffusion', model?.flags?.model);
     for (const name of components) choose(name, profile.components?.[name]);
     $('family').value = profile.family || (video?'wan2.1':'flux2-klein'); $('split').value = profile.split_mode || 'single';
     SuiteHardware.set('mw', model?.gpus ?? 1, nodeCardsByNode[activeNode()] || nodeCards);
@@ -325,6 +325,12 @@
       syncLoras();
       const machines=[...$('install-targets').querySelectorAll('input:checked:not(:disabled)')].map(input=>input.value);
       if(!selected && !machines.length) {message('Choose at least one destination node.'); $('install-targets').scrollIntoView({block:'center'}); return;}
+      // A changed name is given first, on every node that holds the model; the settings are then saved under it.
+      let renamed = null;
+      if (selected && $('name').value.trim() !== selected.name) {
+        renamed = await api({name:selected.name, to:$('name').value.trim()}, '/rename');
+        modelDrafts.delete(modelKey(selected)); selected = {...selected, name:renamed.name};
+      }
       const answer = await api({name:$('name').value.trim(), settings:draft(), new:!selected,
         source_machine:$('diffusion').selectedOptions[0]?.dataset.machine || activeNode(),...(!selected?{machines}:{})});
       if(Array.isArray(answer.jobs)) {
@@ -333,7 +339,7 @@
       }
       if (answer.kind === 'model-install') { location.href = '/models?kind=image&install=' + encodeURIComponent(answer.id); return; }
       const savedNode=activeNode(); modelDrafts.delete(modelKey(selected));
-      await refresh(); fill(models.find(one => one.name === answer.name && one.node===savedNode)); $('saved').textContent = 'Saved.'; message('');
+      await refresh(); fill(models.find(one => one.name === answer.name && one.node===savedNode)); $('saved').textContent = renamed ? 'Renamed from ' + renamed.was + ' and saved.' : 'Saved.'; message('');
       dialog.close(); document.dispatchEvent(new CustomEvent('weightroom:image-saved',{detail:{name:answer.name,node:savedNode}}));
     } catch (error) { message(error.message); }
   };

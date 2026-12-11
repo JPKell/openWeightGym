@@ -110,6 +110,11 @@ class Fleet:
                     return JSONResponse({'error': {'message': 'No room on its cards.'}}, 400)
                 models[label] = body
                 return JSONResponse(body, 201 if request.query_params.get('new') else 200)
+            if path == '/loadcoach/model-rename':
+                if name in self.refuse:
+                    return JSONResponse({'error': {'message': 'It is locked.'}}, 409)
+                models[body['to']] = models.pop(body['name'])
+                return JSONResponse({'name': body['to'], 'was': body['name'], 'followed': []})
             if path == '/loadcoach/files/hash':
                 return JSONResponse({'sha256': 'f' * 64})
             if path == '/loadcoach/engines':
@@ -120,7 +125,8 @@ class Fleet:
 
 @pytest.fixture
 def fleet(tmp_path):
-    users = Users(str(tmp_path / 'accounts.db'), {'manager': Group(can=frozenset({'manage-models'}))})
+    users = Users(str(tmp_path / 'accounts.db'), {'manager': Group(can=frozenset({'manage-models'})),
+                                                 'testers': Group(models=('qwen',))})
     users.add('manager', 'manager')
     headers = {'authorization': 'Bearer ' + users.new_key('manager')}
     two = Fleet(tmp_path)
@@ -241,3 +247,30 @@ def test_a_retired_node_is_not_looked_for_when_saving_shared_settings(fleet):
     assert two.models['compute']['qwen']['order'] == 4 and two.models['rig'] == before
     catalogue = front.get('/turnstile/models', headers=headers).json()
     assert 'rig' not in catalogue.get('nodes', {}) and 'rig' not in catalogue.get('unavailable_machines', [])
+
+
+def test_a_rename_reaches_every_node_and_the_groups_that_list_the_model(fleet):
+    front, headers, two = fleet
+    answer = front.post('/turnstile/models/rename', headers=headers, json={'name': 'qwen', 'to': 'qwen-instruct'})
+    assert answer.status_code == 200, answer.text
+    assert answer.json()['nodes'] == ['compute', 'rig'] and answer.json()['was'] == 'qwen'
+    assert answer.json()['followed'] == ['the group testers']
+    assert set(two.models['compute']) == {'qwen-instruct'} and set(two.models['rig']) == {'qwen-instruct'}
+    assert front.post('/turnstile/models/rename', headers=headers, json={'name': 'qwen', 'to': 'x'}).status_code == 404
+
+
+def test_a_node_that_refuses_a_rename_puts_the_others_back(fleet):
+    front, headers, two = fleet
+    two.refuse.add('rig')
+    answer = front.post('/turnstile/models/rename', headers=headers, json={'name': 'qwen', 'to': 'qwen-instruct'})
+    assert answer.status_code == 409 and 'rig refused it' in answer.json()['error']['message']
+    assert set(two.models['compute']) == {'qwen'} and set(two.models['rig']) == {'qwen'}
+
+
+def test_a_rename_to_a_name_any_node_uses_changes_nothing(fleet):
+    front, headers, two = fleet
+    two.models['rig']['other'] = deepcopy(two.models['rig']['qwen'])
+    answer = front.post('/turnstile/models/rename', headers=headers, json={'name': 'qwen', 'to': 'other'})
+    assert answer.status_code == 409 and 'on rig' in answer.json()['error']['message']
+    assert 'qwen' in two.models['compute'] and 'qwen' in two.models['rig']
+    assert front.post('/turnstile/models/rename', headers=headers, json={'name': 'qwen', 'to': 'qwen'}).status_code == 400

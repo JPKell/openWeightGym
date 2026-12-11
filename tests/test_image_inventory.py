@@ -57,3 +57,28 @@ def test_all_inventory_does_not_depend_on_primary_node_availability():
         assert response.status_code==200
         assert response.json()['default_node']=='rig'
         assert response.json()['models'][0]['node']=='rig'
+
+
+def test_a_rename_goes_to_every_node_through_the_control_node_and_bad_names_stay_here():
+    sent=[]
+    def people(handler):
+        async def endpoint(request):
+            return await handler(request,SimpleNamespace(can=['manage-models'],key='manager'))
+        return endpoint
+    async def ask(method,path,key,**kwargs):
+        sent.append((method,path,kwargs.get('json')))
+        return httpx.Response(200,json={'name':'sdxl-photo','was':'image','nodes':['compute','rig'],'followed':[],'workflows':[]})
+    with TestClient(Starlette(routes=routes(people,None,ask,None))) as client:
+        answer=client.post('/mirrorwall-models/rename?node=rig',json={'name':'image','to':' sdxl-photo '})
+        assert answer.status_code==200 and answer.json()['nodes']==['compute','rig']
+        assert sent==[('POST','/turnstile/models/rename',{'name':'image','to':'sdxl-photo'})]
+        assert client.post('/video-models/rename',json={'name':'clip','to':'clip-2'}).status_code==200
+        assert client.post('/mirrorwall-models/rename',json={'name':'image','to':'bad name'}).status_code==400
+        assert client.post('/mirrorwall-models/rename',json={'name':'image'}).status_code==400
+        assert len(sent)==2
+    def viewer(handler):
+        async def endpoint(request):
+            return await handler(request,SimpleNamespace(can=[],key='viewer'))
+        return endpoint
+    with TestClient(Starlette(routes=routes(viewer,None,ask,None))) as client:
+        assert client.post('/mirrorwall-models/rename',json={'name':'image','to':'other'}).status_code==403

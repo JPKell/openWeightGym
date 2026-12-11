@@ -2962,6 +2962,66 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                 request.client.host if request.client else "?", machine=machine, model_id=model_id)
         return JSONResponse({"machine": machine, "model_id": model_id, "enabled": enabled})
 
+    async def rename_model(request: Request) -> Response:
+        """`POST /turnstile/models/rename` {name, to}: give a model another name on every node that holds it.
+
+        Every node must answer, and the new name must be free on all of them, before any is renamed;
+        a node that then refuses puts the ones already renamed back. The groups, accounts and roles
+        that list the model, and the image workflows and presets that use it, follow."""
+        user = caller(key_of(request))
+        if user is None:
+            return error(401, "Missing or wrong API key.")
+        if not user.can("manage-models"):
+            return error(403, "Your account may not add, change and remove models.")
+        try:
+            asked = json.loads(await request.body())
+            name, new = asked["name"], asked["to"]
+            if not isinstance(name, str) or not isinstance(new, str) or not name or not new.strip():
+                raise ValueError
+        except (ValueError, TypeError, KeyError):
+            return error(400, "Send the model's name and its new name.")
+        new = new.strip()
+        if new == name:
+            return error(400, f"{name} already has that name.")
+        async with configuration_lock:
+            inventories = await asyncio.gather(*(ask_machine(user, "GET", "/loadcoach/models", machine=node, timeout=5)
+                                                  for node in machines.names))
+            unavailable = [node for node, answer in zip(machines.names, inventories) if answer is None or answer.status_code != 200]
+            if unavailable:
+                return error(409, f"{name} was not renamed: these nodes cannot be checked: {', '.join(unavailable)}.")
+            listed = {node: {row["name"]: row for row in answer.json()["models"]} for node, answer in zip(machines.names, inventories)}
+            holders = [node for node in machines.names if name in listed[node]]
+            if not holders:
+                return error(404, f"There is no model named {name!r}.")
+            if taken := [node for node in machines.names if new in listed[node]]:
+                return error(409, f"There is already a model named {new!r} on {', '.join(taken)}.")
+            image = any(listed[node][name].get("engine") == "sdcpp" for node in holders)
+            if image:
+                from mirrorwall.model import check_name
+                try:
+                    check_name(new)
+                except ValueError as problem:
+                    return error(400, str(problem))
+            done = []
+            for node in holders:
+                answer = await ask_compute(user, "POST", "/loadcoach/model-rename", json.dumps({"name": name, "to": new}).encode(),
+                                           machine=node, timeout=20)
+                if answer is None or not answer.is_success:
+                    for back in done:
+                        await ask_compute(user, "POST", "/loadcoach/model-rename", json.dumps({"name": new, "to": name}).encode(),
+                                          machine=back, timeout=20)
+                    why = answer.json().get("error", {}).get("message", "") if answer is not None else f"LoadCoach {node} is not answering."
+                    return error(answer.status_code if answer is not None and answer.status_code < 500 else 503,
+                                 f"{name} was not renamed: {node} refused it. {why}".strip())
+                done.append(node)
+            routing.roles.renamed(name, new)
+            followed = users.model_renamed(name, new)
+            workflows = image_work.store.model_renamed(name, new, user.name) if image else []
+            facts_seen.clear()
+        log.add("model", "renamed", user.name, request.client.host if request.client else "?", new, was=name,
+                nodes=done, followed=followed, workflows=workflows)
+        return JSONResponse({"name": new, "was": name, "nodes": done, "followed": followed, "workflows": workflows})
+
     async def front_file_settings(request: Request) -> Response:
         """Configure optional control node storage even before a worker has connected."""
         user = caller(key_of(request))
@@ -3706,6 +3766,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                             Route("/turnstile/models/install", install_model, methods=["POST"]),
                             Route('/turnstile/models/install/{number}/retry', retry_installation, methods=['POST']),
                             Route("/turnstile/models/location", model_location, methods=["POST"]),
+                            Route("/turnstile/models/rename", rename_model, methods=["POST"]),
                             Route("/turnstile/models/configure", configure_models, methods=["POST"]),
                             Route("/turnstile/machines/{name}/download-credentials", machine_download_credentials, methods=["GET", "POST"]),
                             Route("/turnstile/machines/{name}/settings", machine_settings),

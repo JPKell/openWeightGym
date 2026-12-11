@@ -120,6 +120,54 @@ def test_node_dropdown_filters_all_copies_and_edits_the_correct_node(studio,widt
         browser.close()
 
 
+def test_a_model_is_renamed_from_its_edit_dialog_and_then_saved_under_the_new_name(studio):
+    server,_,_,library=studio
+    original=deepcopy(library.get('sketch'))
+    copies=[{**original,'name':'sketch','node':'compute','model_id':'compute-sketch','workflow_model':'sketch',
+             'workflow_model_id':library.identity('sketch'),'gpus':['C0'],'flags':{'model':'/compute/sketch.safetensors','ctx-size':0}}]
+    sent=[]; refuse=[]
+    def capture(route,path):
+        base=path.partition('?')[0]
+        if base=='/mirrorwall-models' and route.request.method=='GET':
+            route.fulfill(content_type='application/json',body=json.dumps({'models':copies,'cards':['C0'],'node_cards':{'compute':['C0']},
+                'default_node':'compute','nodes':[{'name':'compute','state':'ready'}],'engines':{'engines':[{'id':'sdcpp','available':True}]}}));return True
+        if base=='/mirrorwall-models/rename':
+            body=route.request.post_data_json; sent.append(('rename',body))
+            if refuse:
+                route.fulfill(status=409,content_type='application/json',body=json.dumps({'error':{'message':'There is already a model named \'taken\' on rig.'}}));return True
+            copies[0]['name']=copies[0]['workflow_model']=body['to']
+            route.fulfill(content_type='application/json',body=json.dumps({'name':body['to'],'was':body['name'],'nodes':['compute'],'followed':[],'workflows':[]}));return True
+        if base=='/mirrorwall-models' and route.request.method=='POST':
+            body=route.request.post_data_json; sent.append(('save',body['name']))
+            route.fulfill(content_type='application/json',body=json.dumps({'name':body['name']}));return True
+        if base=='/mirrorwall-models/check':
+            route.fulfill(content_type='application/json',body=json.dumps({'ready':True,'slots':[],'loras':[],'get_diffusion':[]}));return True
+    with playwright.sync_playwright() as driver:
+        browser,page=browser_context(driver,server,capture=capture)
+        errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+        page.goto('http://console.test/models/images')
+        page.locator('#studio-model-list [data-model=sketch]').click()
+        page.locator('#studio-edit-model').click()
+        name=page.locator('#mw-name')
+        playwright.expect(name).to_be_editable()
+        playwright.expect(page.locator('#mw-name-note')).to_be_visible()
+        refuse.append(True)
+        name.fill('taken')
+        page.get_by_role('button',name='Save model',exact=True).click()
+        playwright.expect(page.locator('#model-dialog')).to_contain_text("There is already a model named 'taken' on rig.")
+        assert sent==[('rename',{'name':'sketch','to':'taken'})]  # nothing is saved under a name it could not take
+        refuse.clear()
+        name.fill('sketch-xl')
+        page.get_by_role('button',name='Save model',exact=True).click()
+        playwright.expect(page.locator('#model-dialog')).not_to_be_visible()
+        assert sent[1:]==[('rename',{'name':'sketch','to':'sketch-xl'}),('save','sketch-xl')]
+        playwright.expect(page.locator('#studio-model-list [data-model="sketch-xl"]')).to_have_count(1)
+        page.locator('#mw-new').click()
+        playwright.expect(page.locator('#mw-name-note')).to_be_hidden()
+        assert not errors,errors
+        browser.close()
+
+
 def test_revision_migration_ownership_and_stale_edits(tmp_path):
     batches=Batches(str(tmp_path/'accounts.db'))
     store=Store(batches.db,tmp_path)

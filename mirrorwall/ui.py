@@ -242,6 +242,21 @@ def routes(for_people, page, ask, model_api):
                                  prepare_files=bool(body.get("new")), source_machine=body.get("source_machine", ""), machines=destinations)
         return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control": "no-store"})
 
+    async def model_rename(request, person):
+        """Give an image or video model another name on every node that holds it."""
+        if "manage-models" not in person.can:
+            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+        try:
+            body = await Front.read_json(request)
+            name, new = body["name"], body["to"]
+            if not isinstance(name, str) or not isinstance(new, str) or not name:
+                raise ValueError("Send the model's name and its new name.")
+            check_name(new.strip())
+        except (ValueError, KeyError, TypeError) as problem:
+            return JSONResponse({"error": {"message": str(problem)}}, 400)
+        answer = await ask("POST", "/turnstile/models/rename", person.key, json={"name": name, "to": new.strip()})
+        return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control": "no-store"})
+
     async def model_check(request, person):
         """Check new bundles across the library, or existing profiles on their selected node."""
         if "manage-models" not in person.can:
@@ -295,6 +310,7 @@ def routes(for_people, page, ask, model_api):
             Route('/video-api/{action:path}',for_people(video_proxy),methods=['GET','POST','DELETE']),
             Route('/video-models',for_people(inventory)),Route('/video-models',for_people(model_save),methods=['POST']),
             Route('/video-models/check',for_people(model_check),methods=['POST']),
+            Route('/video-models/rename',for_people(model_rename),methods=['POST']),
             Route("/chat/images", for_people(studio)),
             Route("/models/images", for_people(models)),
             Route("/models/images/workflows", for_people(workflows)),
@@ -303,6 +319,7 @@ def routes(for_people, page, ask, model_api):
             Route("/mirrorwall-models", for_people(inventory)),
             Route("/mirrorwall-models", for_people(model_save), methods=["POST"]),
             Route("/mirrorwall-models/check", for_people(model_check), methods=["POST"]),
+            Route("/mirrorwall-models/rename", for_people(model_rename), methods=["POST"]),
             Route('/civitai',for_people(discovery_page)),
             Route('/mirrorwall-discovery',for_people(discovery),methods=['GET','POST']),
             Route("/mirrorwall-api/{action:path}", for_people(proxy), methods=["GET", "POST", "DELETE"])]

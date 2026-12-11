@@ -454,14 +454,14 @@ def check(document, models=None, upscalers=None):
         if not isinstance(overridable, dict):
             raise ValueError(f'{identifier}: overridable fields map a field to [lowest, highest].')
         bounds = {}
-        for name, span in overridable.items():
-            field = fields.get(name)
+        for overridden, span in overridable.items():  # not `name`: that is the workflow's own, used below
+            field = fields.get(overridden)
             if not field or not field.get('overridable') or field['kind'] != 'number':
-                raise ValueError(f'{identifier}: {name} cannot be overridden by callers.')
+                raise ValueError(f'{identifier}: {overridden} cannot be overridden by callers.')
             if (not isinstance(span, list) or len(span) != 2 or any(type(one) not in (int, float) or not math.isfinite(one) for one in span)
                     or not field.get('min', -math.inf) <= span[0] <= span[1] <= field.get('max', math.inf)):
                 raise ValueError(f"{identifier}: {field['label']} bounds must lie within {field.get('min')}–{field.get('max')}, lowest first.")
-            bounds[name] = list(span)
+            bounds[overridden] = list(span)
         if set(exposed) & set(bounds):
             raise ValueError(f'{identifier}: a field is either set by callers or overridable within bounds, not both.')
         clean.append({'id': identifier, 'type': kind, 'title': title.strip(), 'values': values, 'at': list(at),

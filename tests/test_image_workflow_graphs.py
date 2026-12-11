@@ -140,6 +140,7 @@ def test_versions_publishing_pins_and_removal(tmp_path):
     document = graph.check(sample('SDXL two-model refine'), MODELS)[0]
     first = store.save_graph('author-1', document)
     assert first['version'] == 1 and first['published'] == 0 and store.runnable_graph('sdxl-two-model-refine') is None
+    assert first['name'] == 'SDXL two-model refine'  # a workflow with overridable fields keeps its own name
     with pytest.raises(ValueError, match='changed elsewhere'):
         store.save_graph('author-2', document, first['id'])
     with pytest.raises(ValueError, match='already uses the API name'):
@@ -165,6 +166,26 @@ def test_versions_publishing_pins_and_removal(tmp_path):
     assert not store.remove_graph(first['id'], 1)
     assert store.remove_graph(first['id'], 2)
     assert store.graphs() == [] and store.graph_versions(first['id']) == []
+
+
+def test_a_renamed_model_is_followed_by_workflows_and_presets_and_earlier_versions_keep_their_names(tmp_path):
+    store = Store(Batches(str(tmp_path / 'accounts.db')).db, tmp_path)
+    document = graph.check(sample('SDXL two-model refine'), MODELS)[0]
+    uses = sorted(graph.models_of(document))
+    old = uses[0]
+    published = store.save_graph('author-1', document)
+    store.publish_graph(published['id'], 1, 1)
+    other = graph.check(sample('SDXL two-model refine'), MODELS)[0] | {'name': 'Draft copy', 'api_name': 'draft-copy'}
+    draft = store.save_graph('author-1', other)
+    store.save_preset('someone', 'Mine', old, '', {'steps': 20})
+    assert sorted(store.model_renamed(old, 'sdxl-renamed', 'manager')) == ['Draft copy', 'SDXL two-model refine']
+    renamed = store.graph(published['id'])
+    assert renamed['version'] == 2 and renamed['published'] == 2 and renamed['author'] == 'manager'
+    assert old not in graph.models_of(renamed['document']) and 'sdxl-renamed' in graph.models_of(renamed['document'])
+    assert store.graph(draft['id'])['published'] == 0  # never published, so it stays unpublished
+    assert old in graph.models_of(store.graph_versions(published['id'])[1]['document'])
+    assert store.presets('someone')[0]['model'] == 'sdxl-renamed'
+    assert store.model_renamed('not-used', 'other', 'manager') == []
 
 
 def test_migration_adds_graph_tables_to_an_existing_store_without_touching_presets(tmp_path):
