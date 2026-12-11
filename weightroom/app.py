@@ -2686,12 +2686,15 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return go(node_model_address(request, name) + ("&said=" if request.query_params.get("node") else "?said=") + quote(f"Forgot what {name} measured. The next time it loads it has its cards to itself, and is measured afresh."))
         if form.get("do", [""])[-1] == "rename":
             new = form.get("to", [""])[-1].strip()
-            answer = await model_api(request, person, "POST", "/loadcoach/model-rename", json={"name": name, "to": new})
+            # Every node where the model has this name is renamed together, and what lists it follows, on the control node.
+            answer = await ask("POST", "/turnstile/models/rename", person.key, json={"name": name, "to": new})
             if answer.status_code != 200:
                 return await model_page(request, person, answer.json()["error"]["message"], failed=True)
-            followed = answer.json()["followed"]
+            renamed, followed = answer.json(), answer.json()["followed"]
+            new, nodes = renamed["name"], renamed["nodes"]
+            where = f" on {', '.join(nodes)}" if len(nodes) > 1 else ""
             also = f" {', '.join(followed)} now list{'s' if len(followed) == 1 else ''} it by its new name." if followed else ""
-            return go(node_model_address(request, new) + ("&said=" if request.query_params.get("node") else "?said=") + quote(f"Renamed {name} to {new}. Whatever asks for it must use the new name from now on.{also}"))
+            return go(node_model_address(request, new) + ("&said=" if request.query_params.get("node") else "?said=") + quote(f"Renamed {name} to {new}{where}. Whatever asks for it must use the new name from now on.{also}"))
         try:
             made = settings_from(form)
         except ValueError as problem:

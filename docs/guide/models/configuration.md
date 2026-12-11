@@ -20,6 +20,8 @@ Use an account with [model management](/docs/system/abilities#ability-manage-mod
 
 ## Options
 
+**Name → Rename** gives the model a new name at once on every node where it has that name, and only when every node answers and none already uses the new name; otherwise nothing changes. Callers, including the API, must then ask for it by the new name. Groups, accounts and roles that list the model follow; the confirmation names them. A copy with a different name on another node keeps its own.
+
 **Adapters → Remove from draft** removes one adapter on Save without deleting its file. **Discard changes** restores saved rows.
 
 **Presets** reuses compatible settings. **Load preset** fills the editor; saving applies it. **Save preset** retains a named configuration. Shared presets can affect compatible quantizations; **Same file only** and **This entry only** identify narrower scopes. The target retains its own file, projector and adapters.
