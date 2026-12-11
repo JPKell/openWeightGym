@@ -552,7 +552,11 @@ diagnose_log() {
       "See which program has it: sudo ss -ltnp${port:+ \"sport = :$port\"}" \
       "If it is an older openWeightGym (or suite) still running, stop that one: systemctl --user list-units --type=service | grep -E 'loadcoach|toollocker|spotter|weightroom|turnstile|voice'"
   fi
-  if diagnose__has 'password authentication failed for user|Peer authentication failed|Ident authentication failed|no pg_hba\.conf entry|connection to server .* failed|could not connect to server|Is the server running'; then
+  if line=$(grep -m1 -oE 'database "[^"]+" does not exist' <<<"$diagnose_text"); then
+    # The server answered: it is running and let the sign-in through, so the database itself is missing.
+    diagnose__cause "PostgreSQL is running, but its $line." \
+      'List the databases it has: sudo -u postgres psql -l'
+  elif diagnose__has 'password authentication failed for user|Peer authentication failed|Ident authentication failed|no pg_hba\.conf entry|connection to server .* failed|could not connect to server|Is the server running'; then
     diagnose__cause 'PostgreSQL is not running, or refused the sign-in.' \
       'Check it is running: sudo systemctl status postgresql' \
       "Check its own account can sign in: sudo -u postgres psql -c 'SELECT 1'"

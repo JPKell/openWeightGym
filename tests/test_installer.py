@@ -174,6 +174,55 @@ def test_real_postgres_login_can_verify_backups_and_repair_grants_it_to_older_in
     assert_postgres_connections(root)
 
 
+def test_real_postgres_uninstall_finishes_after_an_interrupted_one_and_a_cut_short_backup_check(tmp_path, local_postgres):
+    """As on a console whose first uninstall dropped the databases, then stopped at a role a killed restore check still owned."""
+    from urllib.parse import urlsplit
+    root = tmp_path / "install"
+    provision_live_postgres(root, local_postgres, "fixture_interrupted")
+    paths = sorted((root / "keys/postgresql").glob("*.dsn"))
+    role = urlsplit(paths[0].read_text().strip()).username
+    for path in paths:
+        local_postgres["admin"](f'DROP DATABASE "{urlsplit(path.read_text().strip()).path.lstrip("/")}";')
+    local_postgres["admin"](f'CREATE DATABASE suite_verify_0123456789abcdef0123 OWNER "{role}";')
+    local_postgres["admin"]('CREATE DATABASE suite_verify_not_ours;')
+    functions = (ROOT / "uninstall.sh").read_text().rsplit('\nmain "$@"', 1)[0]
+    source = functions + '''
+for part in ui detect receipt; do source "$TEST_REPO/scripts/lib/$part.sh"; done
+ui_init
+DIR=$INSTALL
+dump_postgresql "$INSTALL/backup"
+drop_postgresql
+'''
+    environment = {**local_postgres["environment"], "INSTALL": str(root), "TEST_REPO": str(ROOT),
+                   "OWG_LOG": str(tmp_path / "uninstall.log")}
+    answer = subprocess.run(["bash", "-c", source], env=environment, text=True, capture_output=True, timeout=45)
+    assert answer.returncode == 0, answer.stdout + answer.stderr
+    assert answer.stdout.count("already removed, so there is nothing to back up") == len(paths)
+    assert not list((root / "backup/postgresql").iterdir())
+    assert local_postgres["admin"](f"SELECT COUNT(*) FROM pg_roles WHERE rolname='{role}';") == "0"
+    # Only the role's own scratch database goes; one it does not own is someone else's.
+    assert local_postgres["admin"]("SELECT datname FROM pg_database WHERE datname LIKE 'suite_verify%';") == "suite_verify_not_ours"
+    local_postgres["admin"]("DROP DATABASE suite_verify_not_ours;")
+
+
+def test_real_postgres_backup_check_removes_what_a_killed_one_left(tmp_path, local_postgres):
+    import psycopg
+    from db import postgresql_tools
+    from db.database import Database
+    root = tmp_path / "install"
+    provision_live_postgres(root, local_postgres, "fixture_leftover")
+    dsn = root / "keys/postgresql/accounts.dsn"
+    with psycopg.connect(dsn.read_text().strip(), autocommit=True) as connection:
+        connection.execute("CREATE TABLE kept (n INTEGER)")
+        connection.execute("CREATE DATABASE suite_verify_killedmidway00000000")
+    local_postgres["admin"]('CREATE DATABASE suite_verify_another_login;')
+    database = Database.postgresql(dsn, "accounts", "accounts")
+    metadata, _ = postgresql_tools.snapshot_dump(database, tmp_path / "accounts.pgdump")
+    postgresql_tools.verify_custom_restore(database, tmp_path / "accounts.pgdump", metadata)
+    assert local_postgres["admin"]("SELECT datname FROM pg_database WHERE datname LIKE 'suite_verify%';") == "suite_verify_another_login"
+    local_postgres["admin"]("DROP DATABASE suite_verify_another_login;")
+
+
 @pytest.mark.parametrize("problem", ["foreign-owner", "foreign-port", "privileged-role"])
 def test_real_postgres_repair_refuses_unmanaged_database_changes(tmp_path, local_postgres, problem):
     from urllib.parse import urlsplit, urlunsplit

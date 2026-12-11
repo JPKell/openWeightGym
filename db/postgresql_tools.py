@@ -297,6 +297,26 @@ def snapshot_dump(database: Database, output: Path) -> tuple[dict, dict]:
     return metadata, dump
 
 
+def _drop_leftover_verifications(admin, sql) -> None:
+    """Remove restore checks a killed backup left behind.
+
+    Checks run only under the machine's backup lock and each node signs in as its own login,
+    so any scratch database this login owns is from a backup that was stopped part-way.
+    """
+    # Tidying never fails a backup: what cannot go now waits for the next backup or the uninstaller.
+    try:
+        leftovers = admin.execute(
+            "SELECT d.datname FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba "
+            "WHERE r.rolname = current_user AND d.datname LIKE 'suite\\_verify\\_%'").fetchall()
+    except Exception:
+        return
+    for (name,) in leftovers:
+        try:
+            admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name)))
+        except Exception:
+            pass
+
+
 def verify_custom_restore(database: Database, archive: Path, expected: dict) -> dict:
     """Restore a custom dump into a new database, validate it, and remove it."""
     try:
@@ -313,6 +333,7 @@ def verify_custom_restore(database: Database, archive: Path, expected: dict) -> 
     created = False
     try:
         admin = psycopg.connect(safe_admin, password=password or None, autocommit=True, connect_timeout=10)
+        _drop_leftover_verifications(admin, sql)
         try:
             admin.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(temporary)))
         except psycopg.errors.InsufficientPrivilege:

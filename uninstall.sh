@@ -298,12 +298,26 @@ backup() {
   ui_ok "Backup written" "$BACKUP_FILE"
 }
 
+# Ask PostgreSQL's own account; names travel as psql variables, never inside the SQL text.
+pg_query() {  # pg_query SQL NAME=VALUE...
+  local statement=$1 arguments=() pair
+  shift
+  for pair in "$@"; do arguments+=(-v "$pair"); done
+  printf '%s\n' "$statement" | (cd / && sudo -n -u postgres psql -X -qAt -v ON_ERROR_STOP=1 "${arguments[@]}" postgres)
+}
+
 # Each DSN file names a database; dump them all beside the files being backed up.
 dump_postgresql() {
-  local work=$1/postgresql dsn database
+  local work=$1/postgresql dsn database found
   mkdir -p "$work"
   for dsn in "$DIR"/keys/postgresql/*.dsn; do
     database=$(as_reader cat "$dsn" | sed -E 's#.*/([^/?]+).*#\1#')
+    # An earlier, interrupted uninstall may have dropped it already; when PostgreSQL cannot say, the dump reports why.
+    found=$(pg_query "SELECT 1 FROM pg_database WHERE datname = :'name'" name="$database" 2>/dev/null) || found=unknown
+    if [[ -z $found ]]; then
+      ui_ok "PostgreSQL $database" "already removed, so there is nothing to back up"
+      continue
+    fi
     ui_step "Dumping PostgreSQL $database" -- bash -c 'cd / && sudo -n -u postgres pg_dump --format=custom "$1" >"$2"' _ "$database" "$work/$database.dump" ||
       ui_die "Could not dump $database, so nothing was removed." \
         "The lines above, from the log, say why; is PostgreSQL running? systemctl status postgresql" \
@@ -483,8 +497,18 @@ drop_postgresql() {
         "The lines above, from the log, say why (a program still connected to it, often): put that right"
   done
   mapfile -t roles < <(printf '%s\n' "${roles[@]}" | sort -u)
+  local leftovers
   for role in "${roles[@]}"; do
     [[ $role == suite_* ]] || { ui_warn "Kept PostgreSQL role $role: the installer did not make it"; continue; }
+    # A backup's restore check that was cut short (a restart mid-backup) leaves its scratch database, owned by this role.
+    mapfile -t leftovers < <(pg_query "SELECT d.datname FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba
+      WHERE r.rolname = :'role' AND d.datname LIKE 'suite\_verify\_%'" role="$role" 2>/dev/null)
+    for database in "${leftovers[@]}"; do
+      [[ -n $database ]] || continue
+      ui_step "Dropping leftover backup-check database $database" -- bash -c 'cd / && sudo -n -u postgres dropdb --if-exists --force "$1"' _ "$database" ||
+        ui_die "Could not remove PostgreSQL database $database; its connection files were kept." \
+          "The lines above, from the log, say why: put that right"
+    done
     ui_step "Dropping PostgreSQL role $role" -- bash -c 'cd / && sudo -n -u postgres dropuser --if-exists "$1"' _ "$role" ||
       ui_die "Could not remove PostgreSQL role $role; its connection files were kept." \
         "The lines above, from the log, say why (it may still own something): put that right"

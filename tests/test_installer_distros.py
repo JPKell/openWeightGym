@@ -491,6 +491,16 @@ def test_a_failed_steps_own_words_name_the_cause_and_the_fix_for_this_system(tmp
     assert step in answer.stdout
 
 
+def test_a_missing_postgresql_database_is_not_blamed_on_a_stopped_server(tmp_path):
+    log = ('pg_dump: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5433" failed: '
+           'FATAL:  database "suite_jpk_k_srv_accounts" does not exist')
+    answer = bash(tmp_path, 'PKG_MANAGER=apt PKG_INSTALL=(apt)\ndiagnose_log "$LOG_TEXT"\nprintf "%s\\n" "${DIAGNOSIS[@]}" "${DIAGNOSIS_STEPS[@]}"',
+                  env={"LOG_TEXT": log})
+    assert answer.returncode == 0, answer.stderr
+    assert 'PostgreSQL is running, but its database "suite_jpk_k_srv_accounts" does not exist.' in answer.stdout
+    assert "sudo -u postgres psql -l" in answer.stdout and "not running" not in answer.stdout
+
+
 def test_a_permission_problem_in_the_home_folder_says_whose_file_and_how_to_take_it_back(tmp_path):
     answer = bash(tmp_path, 'PKG_MANAGER=apt PKG_INSTALL=(apt)\n'
                             'diagnose_log "PermissionError: [Errno 13] Permission denied: \'$HOME/openWeightGym/.venv/lib\'"\n'
