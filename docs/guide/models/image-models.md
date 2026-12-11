@@ -40,6 +40,21 @@ Raw starts at 1024 × 1024, 20 Euler steps, the discrete scheduler and CFG 3.5. 
 
 See the [native setup guide](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/krea2.md).
 
+## Ming Image
+
+Choose **Ming Image 0.1 Design**. Supply four files, all checked by the component checklist:
+
+- the diffusion weights from `Comfy-Org/Ming-Image`, `diffusion_models/ming_image_0.1_design_bf16.safetensors` (or its `int8_convrot` file);
+- the **BF16 Ling-mini-2.0** text encoder, `text_encoders/ming_image_0.1_ling_mini_2.0_bf16.safetensors` (34 GiB). The INT8 and W4A8 encoders do not load, and the checklist marks them as wrong;
+- the **Ming Image VAE**, `vae/ming_image_vae_bf16.safetensors`. It decodes an alpha channel; the Wan 2.1 VAE does not fit;
+- the **Ling tokenizer JSON** from `inclusionAI/Ming-Image-0.1-Design`, file `mllm/tokenizer.json`.
+
+Ming Image's transformer has the same shape as Z-Image's, so the checklist recognizes it from the name its checkpoint records. A file without that record shows as a Z-Image or Lumina-style transformer, which is not supported.
+
+Start with 1024 × 1024, 12 Euler steps, the discrete scheduler and CFG 1. Dimensions must be multiples of 16. These profiles generate from text; set **Reference images** to 0. Negative prompts have no effect on Ming Image, so requests that send one are refused. Results keep their transparency: they are RGBA PNGs, and a response reports `background` as `transparent` when any pixel is see-through. A model upscale enlarges the colour with the upscaler and the transparency with Lanczos. Advanced workflows flatten Ming results to RGB between steps.
+
+See the [native setup guide](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/ming_image.md).
+
 ## Advanced workflows {#advanced-workflows}
 
 Advanced workflows chain several steps (samplers, refine passes, upscaling and outputs) into one

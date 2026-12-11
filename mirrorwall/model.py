@@ -7,7 +7,7 @@ import re
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}")
 
 OUR_FLAGS = frozenset()
-FAMILIES = ("flux2-klein", "flux2-dev", "sdxl", "qwen-image", "qwen-image-2.1", "moss-image", "krea2")
+FAMILIES = ("flux2-klein", "flux2-dev", "sdxl", "qwen-image", "qwen-image-2.1", "moss-image", "krea2", "ming-image")
 SPLITS = ("single", "components", "layer", "row")
 # Native stable-diffusion.cpp names (it silently falls back to its default for unknown names).
 SAMPLERS = ("euler", "euler_a", "heun", "dpm2", "dpm++2s_a", "dpm++2m", "dpm++2mv2", "ipndm", "ipndm_v", "lcm",
@@ -44,7 +44,7 @@ def path(value, label):
 
 def text_only(settings):
     """Families whose integrated profiles accept prompts without reference images."""
-    return settings.get('sdcpp', {}).get('family') in ('qwen-image', 'qwen-image-2.1', 'moss-image', 'krea2')
+    return settings.get('sdcpp', {}).get('family') in ('qwen-image', 'qwen-image-2.1', 'moss-image', 'krea2', 'ming-image')
 
 
 def defaults(settings):
@@ -56,9 +56,10 @@ def defaults(settings):
     qwen21=options.get("family")=="qwen-image-2.1"
     moss=options.get("family")=="moss-image"
     krea=options.get("family")=="krea2"  # Raw recipe; Turbo uses 8 steps at CFG 1
-    return {"width":1024,"height":1024,"steps":50 if qwen or moss else 28 if dev or sdxl else 20 if krea else 6,
+    ming=options.get("family")=="ming-image"  # upstream ming_image.md: 12 Euler steps, CFG 1
+    return {"width":1024,"height":1024,"steps":50 if qwen or moss else 28 if dev or sdxl else 20 if krea else 12 if ming else 6,
             "guidance":4.0 if dev else 1.0,"cfg_scale":6.0 if qwen21 else 4.0 if qwen else 3.0 if moss else 3.5 if krea else 7.0 if sdxl else 1.0,
-            "sampler":"euler","scheduler":"flux" if qwen21 else "discrete" if sdxl or qwen or moss or krea else "flux2",
+            "sampler":"euler","scheduler":"flux" if qwen21 else "discrete" if sdxl or qwen or moss or krea or ming else "flux2",
             "seed":-1,"n":1,"upscale":1,**options.get("defaults",{}),
             **({"sampler":native_sampler(options["defaults"]["sampler"])} if "sampler" in options.get("defaults",{}) else {})}
 
@@ -101,10 +102,10 @@ def check_model(name,settings,cards):
         raise ValueError("Choose a supported image family and split mode.")
     components=options.get("components",{})
     required={"vae","text_encoder"} if options["family"]!="sdxl" else set()
-    if options['family']=='moss-image':
+    if options['family'] in ('moss-image','ming-image'):
         required.add('tokenizer')
     if not isinstance(components,dict) or not required<=components.keys() or components.keys()-{"vae","text_encoder","clip_l","clip_g","tokenizer","control_net"}:
-        raise ValueError("Flux 2, Qwen Image, MOSS-Image and Krea 2 require explicit VAE and text-encoder components; MOSS-Image also requires its tokenizer JSON.")
+        raise ValueError("Flux 2, Qwen Image, MOSS-Image, Krea 2 and Ming Image require explicit VAE and text-encoder components; MOSS-Image and Ming Image also require their tokenizer JSON.")
     if "control_net" in components:
         # A ControlNet is loaded beside the UNet for the life of the native server and adds its weights to the
         # measured memory, so only an exclusive entry, which is admitted alone, may carry one.
@@ -156,6 +157,8 @@ def check_model(name,settings,cards):
         raise ValueError('MOSS-Image Base / SFT profiles support text-to-image generation; set max_references to 0.')
     if options['family']=='krea2' and maximum['max_references']!=0:
         raise ValueError('Krea 2 Raw / Turbo profiles support text-to-image generation; set max_references to 0. Reference editing needs a community LoRA and a separate profile integration.')
+    if options['family']=='ming-image' and maximum['max_references']!=0:
+        raise ValueError('Ming Image profiles support text-to-image generation; set max_references to 0.')
     configured=options.get("defaults",{})
     if configured.keys()-defaults({}).keys():
         raise ValueError("Unknown image default field.")

@@ -1,5 +1,6 @@
 """Image configuration, request boundaries and optional installer contracts without GPU work."""
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -304,6 +305,43 @@ def test_private_image_runtime_streams_previews_and_resolved_seeds(image_setting
         assert native.payloads[0]['sample_params']['sample_steps']==28
         assert native.payloads[0]['embed_image_metadata'] is False
         assert client.post('/v1/images/generations',headers=headers,json={'model':'flux2-dev','prompt':'Again','size':'256x256'}).status_code==200
+
+
+def test_ming_image_needs_its_tokenizer_refuses_negative_prompts_and_keeps_transparency(image_settings):
+    import base64
+    from copy import deepcopy
+    from PIL import Image
+    settings=deepcopy(image_settings)
+    settings['sdcpp']['family']='ming-image'
+    with pytest.raises(ValueError,match='tokenizer'):
+        model.check_model('ming',settings,('CUDA0','CUDA1'))
+    settings['sdcpp']['components']['tokenizer']=str(Path(settings['flags']['model']).with_name('tokenizer.json'))
+    Path(settings['sdcpp']['components']['tokenizer']).write_text('{}')
+    model.check_model('ming',settings,('CUDA0','CUDA1'))
+    assert model.limits(settings)['max_references']==0
+    command=native_command(private_job(settings),12345)
+    assert command[command.index('--tokenizer')+1]==settings['sdcpp']['components']['tokenizer']
+    with pytest.raises(ValueError,match='negative'):
+        checked_request({'model':'ming','prompt':'A sticker','negative_prompt':'blur'},settings)
+
+    class Transparent(FakeNative):
+        async def generate(self,payload):
+            self.payloads.append(payload)
+            sticker=Image.new('RGBA',(payload['width'],payload['height']),(255,0,0,0))
+            sticker.putpixel((0,0),(255,0,0,255))
+            yield {'type':'native.completed','data':{'b64_json':base64.b64encode(png_bytes(sticker)).decode()},'native_seconds':1}
+
+    native=Transparent();job=private_job(settings)
+    with TestClient(create_app(job,native)) as client:
+        response=client.post('/v1/images/generations',headers={'authorization':'Bearer '+job['token']},
+                             json={'model':'ming','prompt':'A cheerful orange cat sticker, transparent background','width':256,'height':256})
+        assert response.status_code==200,response.text
+        params=native.payloads[0]['sample_params']
+        assert (params['sample_steps'],params['scheduler'],params['guidance']['txt_cfg'])==(12,'discrete',1)
+        result=response.json()
+        assert result['data'][0]['background']=='transparent'
+        image=Image.open(io.BytesIO(base64.b64decode(result['data'][0]['b64_json'])))
+        assert image.mode=='RGBA' and image.getpixel((1,1))[3]==0 and image.getpixel((0,0))[3]==255
 
 
 @pytest.mark.parametrize('family,cfg,scheduler,alignment',[

@@ -29,6 +29,10 @@ LABELS.update({'moss-image': 'MOSS-Image (Base / SFT)', 'moss-image-base': 'MOSS
                'qwen3.5-tokenizer': 'Qwen3.5 tokenizer (JSON)'})
 LABELS.update({'krea2': 'Krea 2 (Raw / Turbo)', 'krea2-raw': 'Krea 2 Raw', 'krea2-turbo': 'Krea 2 Turbo',
                'qwen3-vl-4b': 'Qwen3-VL 4B text encoder'})
+LABELS.update({'ming-image': 'Ming Image 0.1 Design', 'ling-mini-2.0': 'Ling-mini-2.0 text encoder (Ming Image, BF16)',
+               'ling-mini-2.0-quantized': 'Ling-mini-2.0 INT8/W4A8 text encoder (Ming Image needs the BF16 file)',
+               'ming-image-vae': 'Ming Image VAE (RGBA, 16 latent channels)', 'ling-tokenizer': 'Ling tokenizer (JSON)',
+               'z-image': 'Z-Image or Lumina-style transformer (not supported here)'})
 # Where to get each missing part: a repository and file the Hugging Face page can bring down.
 GET = {"klein-4b": ("leejet/FLUX.2-klein-4B-GGUF", "flux-2-klein-4b-Q8_0.gguf"),
        "klein-9b": ("leejet/FLUX.2-klein-9B-GGUF", "flux-2-klein-9b-Q4_0.gguf"),
@@ -55,11 +59,15 @@ GET.update({'krea2-raw': ('realrebelai/KREA-2_GGUFs', 'BASE/Krea-2-Base-Q4_K_M.g
             'krea2-turbo': ('realrebelai/KREA-2_GGUFs', 'TURBO/Krea-2-Turbo-Q4_K_M.gguf'),
             'qwen3-vl-4b': ('Qwen/Qwen3-VL-4B-Instruct-GGUF', 'Qwen3VL-4B-Instruct-Q4_K_M.gguf'),
             'wan2.1-vae': ('Comfy-Org/Wan_2.1_ComfyUI_repackaged', 'split_files/vae/wan_2.1_vae.safetensors')})
+GET.update({'ming-image': ('Comfy-Org/Ming-Image', 'diffusion_models/ming_image_0.1_design_bf16.safetensors'),
+            'ling-mini-2.0': ('Comfy-Org/Ming-Image', 'text_encoders/ming_image_0.1_ling_mini_2.0_bf16.safetensors'),
+            'ming-image-vae': ('Comfy-Org/Ming-Image', 'vae/ming_image_vae_bf16.safetensors'),
+            'ling-tokenizer': ('inclusionAI/Ming-Image-0.1-Design', 'mllm/tokenizer.json')})
 SLOTS = (("diffusion", "Diffusion weights"), ("text_encoder", "Text encoder"), ("vae", "VAE"),
          ("clip_l", "CLIP L"), ("clip_g", "CLIP G"), ("upscaler", "Image upscaler"), ("tokenizer", "Tokenizer JSON"),
          ("control_net", "ControlNet"))
 FORMATS = (".gguf", ".safetensors", ".pth", ".json")
-IDENTITY_VERSION = 6  # ControlNets (5: Krea 2 transformers and Qwen3-VL 4B encoders; 4: video parts)
+IDENTITY_VERSION = 7  # Ming Image parts (6: ControlNets; 5: Krea 2 transformers and Qwen3-VL 4B encoders; 4: video parts)
 VIDEO_SLOTS=(("diffusion","Diffusion weights"),("text_encoder","Text encoder"),("vae","VAE"),
              ("high_noise_diffusion_model","High-noise diffusion weights"),("audio_vae","Audio VAE"),
              ("embeddings_connectors","Embeddings connector"),("byt5","ByT5 GlyphXL"),
@@ -98,6 +106,9 @@ def classify(shapes):
         width = next((shape[0] for name, shape in shapes.items() if "img_attn.proj" in name and ("lora_B" in name or "lora_up" in name)), None)
         return "lora", "flux2" if any("double_blocks" in name for name in names) else None, FLUX2.get(width)
     flat = {plain(name): shape for name, shape in shapes.items()}
+    ming = classify_ming(shapes)
+    if ming:
+        return ming
     video=classify_video(flat)
     if video:
         return video
@@ -157,6 +168,39 @@ def classify(shapes):
     if "conv_first.weight" in names or any(name.startswith(("model.0.", "body.")) for name in names):
         return "upscaler", None, None
     return "unknown", None, None
+
+
+def classify_ming(shapes):
+    """Ming Image's parts: a Z-Image-shaped transformer, a Ling MoE encoder with its connector, and an RGBA Wan-style VAE."""
+    names = set(shapes)
+    if any(name.endswith('thinker.embed_tokens.weight') for name in names) and any('connector.layers.' in name for name in names):
+        quantized = any(name.endswith(('.weight_scale', '.comfy_quant')) for name in names)
+        return 'text_encoder', None, 'ling-mini-2.0-quantized' if quantized else 'ling-mini-2.0'
+    parts = {name.removeprefix('first_stage_model.'): shape for name, shape in shapes.items()}
+    encoder, decoder = parts.get('encoder.conv1.weight'), parts.get('decoder.conv1.weight')
+    if encoder and decoder and len(encoder) == 5 and encoder[1] == 4 and decoder[1] == 16:
+        return 'vae', None, 'ming-image-vae'  # four input channels: RGB plus alpha
+    flat = {plain(name): shape for name, shape in shapes.items()}
+    if 'cap_embedder.1.weight' in flat and ('all_x_embedder.2-1.weight' in flat or 'x_embedder.weight' in flat):
+        # Ming Image and Z-Image share these shapes; only the checkpoint's metadata names Ming (see _identified).
+        return 'diffusion', 'z-image', None
+    return None
+
+
+def ming_metadata(file):
+    """Whether a Z-Image-shaped transformer's own metadata declares Ming Image."""
+    if file.suffix.lower() == '.gguf':
+        metadata = read_metadata(str(file))
+        return metadata.get('general.architecture') == 'ming_image' or 'ming_image' in str(metadata.get('config', ''))
+    with file.open('rb') as stream:
+        size = struct.unpack('<Q', stream.read(8))[0]
+        if size > 100 * 2**20:
+            return False
+        config = json.loads(stream.read(size)).get('__metadata__', {}).get('config', '')
+    try:
+        return json.loads(config).get('transformer', {}).get('image_model') == 'ming_image'
+    except (ValueError, AttributeError):
+        return False
 
 
 def classify_video(shapes):
@@ -241,6 +285,8 @@ def _identified(path, modified, size):
         if file.suffix.lower() == '.json':
             return identify_tokenizer(file)
         kind, family, variant = classify(shapes_of(file))
+        if family == 'z-image' and ming_metadata(file):
+            family = variant = 'ming-image'
         if file.suffix.lower()=='.gguf' and kind=='text_encoder' and variant in ('qwen2.5-7b','qwen3-4b','qwen3-8b','llm-5120'):
             architecture=read_metadata(str(file)).get('general.architecture')
             if variant=='qwen2.5-7b' and architecture=='qwen2vl':
@@ -254,7 +300,7 @@ def _identified(path, modified, size):
     except (OSError, ValueError, KeyError, IndexError, TypeError, struct.error):
         return {"kind": "unreadable", "family": None, "variant": None, "label": "Not a readable GGUF, safetensors or tokenizer JSON file"}
     label = LABELS.get(variant) or {"lora": "LoRA adapter", "upscaler": "Image upscaler", "flux1": "Flux 1 (not supported here)",
-                                    "sd1": "Stable Diffusion 1.x/2.x (not supported here)"}.get(family or kind, kind.replace("_", " "))
+                                    "sd1": "Stable Diffusion 1.x/2.x (not supported here)", "z-image": LABELS['z-image']}.get(family or kind, kind.replace("_", " "))
     if kind == "lora":
         label = "LoRA for " + LABELS[variant] if variant else "LoRA adapter"
     return {"kind": kind, "family": family, "variant": variant, "label": label}
@@ -276,8 +322,12 @@ def identify_tokenizer(file):
     matching = (vocabulary.get('type') == 'BPE' and len(vocabulary.get('vocab', {})) == 248044
                 and all(special.get(name) == number for name, number in
                         (('<|endoftext|>', 248044), ('<|im_start|>', 248045), ('<|im_end|>', 248046))))
-    return {'kind': 'tokenizer', 'family': None, 'variant': 'qwen3.5-tokenizer' if matching else None,
-            'label': LABELS['qwen3.5-tokenizer'] if matching else 'Tokenizer JSON with an incompatible vocabulary'}
+    ling = (vocabulary.get('type') == 'BPE' and len(vocabulary.get('vocab', {})) == 156891
+            and all(special.get(name) == number for name, number in
+                    (('<|startoftext|>', 156891), ('<|endoftext|>', 156892), ('<|role_end|>', 156895))))
+    variant = 'qwen3.5-tokenizer' if matching else 'ling-tokenizer' if ling else None
+    return {'kind': 'tokenizer', 'family': None, 'variant': variant,
+            'label': LABELS[variant] if variant else 'Tokenizer JSON with an incompatible vocabulary'}
 
 
 def identify(path, roots=None):
@@ -340,6 +390,11 @@ def needs(family, variant):
                 'vae': (True, 'vae', 'flux2-vae', 'MOSS-Image uses the Flux 2 VAE (32 latent channels).'),
                 'tokenizer': (True, 'tokenizer', 'qwen3.5-tokenizer', 'Supply the external tokenizer/tokenizer.json from MOSS-Image; the embedded Qwen vocabulary is incompatible.'),
                 'clip_l': None, 'clip_g': None, 'upscaler': upscaler}
+    if family == 'ming-image':
+        return {'text_encoder': (True, 'text_encoder', 'ling-mini-2.0', 'Ming Image reads prompts with its BF16 Ling-mini-2.0 encoder; the INT8 and W4A8 encoders do not load.'),
+                'vae': (True, 'vae', 'ming-image-vae', 'Ming Image decodes RGBA with its own VAE; the Wan 2.1 VAE has no alpha channel.'),
+                'tokenizer': (True, 'tokenizer', 'ling-tokenizer', 'Supply the Ling tokenizer.json from Ming-Image-0.1-Design (mllm/tokenizer.json).'),
+                'clip_l': None, 'clip_g': None, 'upscaler': upscaler}
     if family == 'krea2':
         return {'text_encoder': (True, 'text_encoder', 'qwen3-vl-4b', 'Krea 2 uses Qwen3-VL 4B, not the text-only Qwen3 4B used by Flux 2 klein.'),
                 'vae': (True, 'vae', 'wan2.1-vae', 'Krea 2 decodes with the Wan 2.1 VAE (16 latent channels); the Comfy Krea 2 bundle ships it as qwen_image_vae.'),
@@ -401,10 +456,10 @@ def check(settings, folder, roots=None, *, inventory=None):
                  "why": rule[3] if rule else ""}
         expected_kind, expected = (rule[1], rule[2]) if rule else (None, None)
         get = GET.get(expected or ("upscaler" if slot == "upscaler" else ""))
-        if slot == "diffusion" and family in ("flux1", "sd1",'qwen-image-layered'):
-            entry["status"], entry["message"] = "wrong", found["label"] + ": Mirror Wall runs Flux 2 klein, Flux 2 Dev and SDXL, plus Qwen Image, MOSS-Image and Krea 2 text-to-image profiles."
+        if slot == "diffusion" and family in ("flux1", "sd1",'qwen-image-layered','z-image'):
+            entry["status"], entry["message"] = "wrong", found["label"] + ": Mirror Wall runs Flux 2 klein, Flux 2 Dev and SDXL, plus Qwen Image, MOSS-Image, Krea 2 and Ming Image text-to-image profiles."
         elif slot == "diffusion" and found and found["kind"] == "diffusion" and not variant:
-            entry["status"], entry["message"] = "wrong", "Diffusion weights of an unrecognized size; Mirror Wall knows Flux 2 klein 4B and 9B, Flux 2 Dev, SDXL, Qwen Image, Qwen Image 2.1, MOSS-Image and Krea 2."
+            entry["status"], entry["message"] = "wrong", "Diffusion weights of an unrecognized size; Mirror Wall knows Flux 2 klein 4B and 9B, Flux 2 Dev, SDXL, Qwen Image, Qwen Image 2.1, MOSS-Image, Krea 2 and Ming Image."
         elif found and found["kind"] in ("missing", "unreadable"):
             entry["status"], entry["message"] = "wrong", found["label"] + (": copy the file to this node from Files, or correct the path." if found["kind"] == "missing" else ".")
         elif found and rule is None:
@@ -433,9 +488,9 @@ def check(settings, folder, roots=None, *, inventory=None):
                       "message": found["label"] if fits else (found or {}).get("label", "Not a LoRA") + (f"; this model is {LABELS.get(variant, variant)}." if found and found["kind"] == "lora" else ".")})
         ready &= fits
     from mirrorwall.video import FAMILIES
-    detected = family if family in (*FAMILIES,"flux2-klein", "flux2-dev", "sdxl",'qwen-image','qwen-image-2.1','moss-image','krea2') else None
+    detected = family if family in (*FAMILIES,"flux2-klein", "flux2-dev", "sdxl",'qwen-image','qwen-image-2.1','moss-image','krea2','ming-image') else None
     if detected and options.get("family") and options["family"] != detected:
         ready = False
     return {"detected_family": detected, "variant": variant, "variant_label": LABELS.get(variant, ""), "family_matches": not detected or options.get("family") == detected,
             "slots": slots, "loras": loras, "ready": bool(ready and diffusion and detected), "folder": str(folder or ""),
-            "get_diffusion": [] if video else [{"label": LABELS[key], "repository": GET[key][0], "file": GET[key][1]} for key in ("klein-4b", "klein-9b", "dev", "checkpoint",'qwen-image','qwen-image-2.1','moss-image-base','moss-image-sft','krea2-raw','krea2-turbo')]}
+            "get_diffusion": [] if video else [{"label": LABELS[key], "repository": GET[key][0], "file": GET[key][1]} for key in ("klein-4b", "klein-9b", "dev", "checkpoint",'qwen-image','qwen-image-2.1','moss-image-base','moss-image-sft','krea2-raw','krea2-turbo','ming-image')]}

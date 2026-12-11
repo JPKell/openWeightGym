@@ -57,6 +57,8 @@ deletes a saved image. Image details (model, seed, size, steps, sampler, schedul
 
 **Krea 2 Raw / Turbo** offers CFG and negative prompts; Turbo runs at CFG 1, where negative prompts have no effect. See [Krea 2 setup](/docs/model-guides/image-models#krea-2).
 
+**Ming Image 0.1 Design** draws designs that can have transparent backgrounds; results are saved as PNGs with their alpha channel. It has no negative prompt or CFG control. See [Ming Image setup](/docs/model-guides/image-models#ming-image).
+
 ## Library downloads and deletion
 
 Tick the checkboxes on image thumbnails to select several images, or use **Select all shown**.
@@ -96,7 +98,7 @@ API callers of an exclusive model entry can add an `advanced` object to
 | Field | Range | Applies to |
 |---|---|---|
 | `eta` | 0–2 | Ancestral and SDE samplers |
-| `flow_shift` | 0–100 | Flow-matching families (Flux, Qwen, Krea, MOSS); not SDXL |
+| `flow_shift` | 0–100 | Flow-matching families (Flux, Qwen, Krea, MOSS, Ming); not SDXL |
 | `shifted_timestep`, `clip_skip` | 0–1000; 1–12 (integers) | SDXL only |
 | `img_cfg` | 0–30 | Image guidance for reference editing |
 | `slg` | `scale` 0–10, `layer_start` < `layer_end` (0–1), optional `layers` (1–16 numbers) | DiT families; not SDXL |

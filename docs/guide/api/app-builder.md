@@ -467,6 +467,8 @@ each image up to 20 MiB, as PNG, JPEG or WebP, base64 or a data URL.
 - Results are PNG as `b64_json` only: `{"created": ..., "data": [{"b64_json": "..."}]}`. Other
   `response_format` or `output_format` values are refused. Images are also saved to the
   account's library.
+- A Ming Image model returns PNGs that keep their alpha channel, so backgrounds may be
+  transparent, and it refuses `negative_prompt`.
 - `"stream": true` returns events; each finished image arrives as an
   `image_generation.completed` event with `b64_json`.
 - `references` (or `image`, not both) is a list of input images and `mask` one image; `loras` is

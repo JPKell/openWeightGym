@@ -34,6 +34,8 @@ FAMILIES = {
     'qwen-image-2.1': {'label': 'Qwen Image 2.1', 'negative': True, 'guidance': False, 'init': False, 'references': 0, 'alignment': 32},
     'moss-image': {'label': 'MOSS-Image', 'negative': True, 'guidance': False, 'init': False, 'references': 0, 'alignment': 16},
     'krea2': {'label': 'Krea 2', 'negative': True, 'guidance': False, 'init': False, 'references': 0, 'alignment': 16},
+    # sd.cpp's Ming unconditional input is zeros, so a negative prompt would change nothing.
+    'ming-image': {'label': 'Ming Image', 'negative': False, 'guidance': False, 'init': False, 'references': 0, 'alignment': 16},
 }
 
 # The step caches each family's network takes: SDXL is a UNet, the others are DiT block caches (QA-093).
@@ -56,6 +58,7 @@ DEFAULTS = {
     'qwen-image-2.1': {'steps': 50, 'sampler': 'euler', 'scheduler': 'flux', 'cfg_scale': 6, 'basis': 'Upstream qwen_image_2.1.md'},
     'moss-image': {'steps': 50, 'sampler': 'euler', 'scheduler': 'discrete', 'cfg_scale': 3, 'basis': 'Upstream moss_image.md'},
     'krea2': {'steps': 20, 'sampler': 'euler', 'scheduler': 'discrete', 'cfg_scale': 3.5, 'basis': 'Upstream krea2.md (Raw); Turbo uses 8 steps at CFG 1'},
+    'ming-image': {'steps': 12, 'sampler': 'euler', 'scheduler': 'discrete', 'cfg_scale': 1, 'basis': 'Upstream ming_image.md'},
 }
 
 

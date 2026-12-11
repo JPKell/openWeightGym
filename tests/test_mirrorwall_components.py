@@ -27,9 +27,10 @@ def gguf(path, tensors, metadata=None):
     return str(path)
 
 
-def safetensors(path, tensors):
+def safetensors(path, tensors, metadata=None):
     """A safetensors header naming tensors and shapes, and no weights."""
-    header = json.dumps({name: {"dtype": "F16", "shape": list(shape), "data_offsets": [0, 0]} for name, shape in tensors.items()}).encode()
+    entries = {name: {"dtype": "F16", "shape": list(shape), "data_offsets": [0, 0]} for name, shape in tensors.items()}
+    header = json.dumps({**({"__metadata__": metadata} if metadata else {}), **entries}).encode()
     path.write_bytes(struct.pack("<Q", len(header)) + header)
     return str(path)
 
@@ -153,6 +154,47 @@ def test_krea2_needs_qwen3_vl_4b_and_the_wan_vae(library, format):
     assert slots['text_encoder']['get']['repository'] == 'Qwen/Qwen3-VL-4B-Instruct-GGUF'
     assert {one['repository'] for one in found['get_diffusion'] if one['label'].startswith('Krea 2')} == {'realrebelai/KREA-2_GGUFs'}
     assert not check(draft(weights, 'qwen-image', text_encoder=encoder, vae=vae), folder)['ready']
+
+
+def ling_tokenizer(path, vocabulary=156891):
+    """A tokenizer.json with Ling's BPE vocabulary size and special-token numbering."""
+    special = [('<|startoftext|>', 156891), ('<|endoftext|>', 156892), ('[CLS]', 156893), ('[gMASK]', 156894), ('<|role_end|>', 156895)]
+    path.write_text(json.dumps({'model': {'type': 'BPE', 'vocab': {f't{n}': n for n in range(vocabulary)}},
+                                'added_tokens': [{'content': text, 'id': number} for text, number in special]}))
+    return str(path)
+
+
+def test_ming_image_parts_are_told_apart_from_z_image_and_the_wan_vae(library):
+    folder = library['folder']
+    dit = {'cap_embedder.0.weight': (2560,), 'cap_embedder.1.weight': (3840, 2560), 'all_x_embedder.2-1.weight': (3840, 64)}
+    weights = safetensors(folder / 'ming_image_0.1_design_bf16.safetensors', dit, {'config': '{"transformer": {"image_model": "ming_image"}}'})
+    z_image = safetensors(folder / 'z_image.safetensors', dit)
+    ling = {'thinker.embed_tokens.weight': (157184, 2048), 'connector.layers.0.self_attn.q_proj.weight': (1536, 1536), 'tokenizer_json': (12210709,)}
+    encoder = safetensors(folder / 'ling_bf16.safetensors', ling)
+    int8 = safetensors(folder / 'ling_int8.safetensors', {**ling, 'thinker.layers.0.mlp.experts.0.down_proj.weight_scale': (2048,)})
+    vae = safetensors(folder / 'ming_image_vae_bf16.safetensors', {'decoder.conv1.weight': (384, 16, 3, 3, 3), 'encoder.conv1.weight': (96, 4, 3, 3, 3)})
+    wan = safetensors(folder / 'wan_2.1_vae.safetensors', {'decoder.conv1.weight': (384, 16, 3, 3, 3), 'encoder.conv1.weight': (96, 3, 3, 3, 3)})
+    tokenizer = ling_tokenizer(folder / 'tokenizer.json')
+    assert identify(weights)['family'] == identify(weights)['variant'] == 'ming-image'
+    int8_dit = {'cap_embedder.1.weight': (3840, 2560), 'x_embedder.weight': (3840, 64), 'layers.0.attention.to_q.comfy_quant': (40,)}
+    assert identify(safetensors(folder / 'ming_int8.safetensors', int8_dit, {'config': '{"transformer": {"image_model": "ming_image"}}'}))['variant'] == 'ming-image'
+    assert identify(z_image)['family'] == 'z-image' and identify(z_image)['variant'] is None
+    assert [identify(one)['variant'] for one in (encoder, int8, vae, wan, tokenizer)] == [
+        'ling-mini-2.0', 'ling-mini-2.0-quantized', 'ming-image-vae', 'wan2.1-vae', 'ling-tokenizer']
+    found = check(draft(weights, 'ming-image', text_encoder=encoder, vae=vae, tokenizer=tokenizer), folder)
+    assert found['ready'] and found['detected_family'] == 'ming-image'
+    assert {'repository': 'Comfy-Org/Ming-Image', 'file': 'diffusion_models/ming_image_0.1_design_bf16.safetensors'} in [
+        {key: one[key] for key in ('repository', 'file')} for one in found['get_diffusion']]
+    wrong = check(draft(weights, 'ming-image', text_encoder=int8, vae=wan), folder)
+    slots = {row['slot']: row for row in wrong['slots']}
+    assert not wrong['ready'] and slots['text_encoder']['status'] == slots['vae']['status'] == 'wrong'
+    assert slots['tokenizer']['status'] == 'missing'
+    assert slots['tokenizer']['get'] == {'repository': 'inclusionAI/Ming-Image-0.1-Design', 'file': 'mllm/tokenizer.json'}
+    assert slots['text_encoder']['candidates'] == [encoder] and slots['vae']['candidates'] == [vae]
+    unsupported = check(draft(z_image, 'ming-image', text_encoder=encoder, vae=vae, tokenizer=tokenizer), folder)
+    assert not unsupported['ready'] and next(row for row in unsupported['slots'] if row['slot'] == 'diffusion')['status'] == 'wrong'
+    Path(tokenizer).write_text(Path(ling_tokenizer(folder / 'other.json', 1000)).read_text())
+    assert not check(draft(weights, 'ming-image', text_encoder=encoder, vae=vae, tokenizer=tokenizer), folder)['ready']
 
 
 @pytest.mark.parametrize('content', ['[]', '{"model":[]}', '{"model":{},"added_tokens":[null]}', '{broken'])

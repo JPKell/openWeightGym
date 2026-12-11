@@ -46,6 +46,11 @@ def free_port():
         return probe.getsockname()[1]
 
 
+def transparent(image):
+    """Whether any pixel of a decoded output is less than fully opaque."""
+    return image.mode=="RGBA" and image.getchannel("A").getextrema()[0]<255
+
+
 def png_bytes(image):
     """Encode clean RGB pixels without inherited prompt/EXIF metadata."""
     stream=io.BytesIO()
@@ -53,8 +58,8 @@ def png_bytes(image):
     return stream.getvalue()
 
 
-def decode_image(encoded):
-    """Decode/normalize a bounded upload with explicit orientation and white alpha matte."""
+def decode_image(encoded,alpha=False):
+    """Decode/normalize a bounded upload with explicit orientation; alpha is matted on white unless `alpha` keeps it."""
     raw=base64.b64decode(encoded,validate=True)
     with Image.open(io.BytesIO(raw)) as source:
         if source.format not in ("PNG","JPEG","WEBP"):
@@ -65,6 +70,8 @@ def decode_image(encoded):
         image=ImageOps.exif_transpose(source)
         if "A" in image.getbands():
             rgba=image.convert("RGBA")
+            if alpha:
+                return rgba
             background=Image.new("RGBA",image.size,"white")
             background.alpha_composite(rgba)
             return background.convert("RGB")
@@ -191,10 +198,10 @@ class Native:
             if self.job.get("qualification_log"):
                 with Path(self.job["qualification_log"]).open("a") as record:
                     record.write(text)
-            if re.search(r"(?:flux|qwen|moss|krea2|diffusion|dit|unet|wan(?!_vae)|ltxav|hunyuan_video(?!_vae)|minimax_h3(?!_audio_vae|_vae)).*graph-cut layer split:.*segments",text,re.I):
+            if re.search(r"(?:flux|qwen|moss|krea2|ming|diffusion|dit|unet|wan(?!_vae)|ltxav|hunyuan_video(?!_vae)|minimax_h3(?!_audio_vae|_vae)).*graph-cut layer split:.*segments",text,re.I):
                 if match:=re.search(r"CUDA\s*([0-9]+)",text,re.I):
                     self.split_devices.add(int(match[1]))
-            if re.search(r"(?:flux|qwen|moss|krea2|diffusion|dit|unet|wan(?!_vae)|ltxav|hunyuan_video(?!_vae)|minimax_h3(?!_audio_vae|_vae)).*row split: [1-9][0-9]* tensors .*split across 2 devices",text,re.I):
+            if re.search(r"(?:flux|qwen|moss|krea2|ming|diffusion|dit|unet|wan(?!_vae)|ltxav|hunyuan_video(?!_vae)|minimax_h3(?!_audio_vae|_vae)).*row split: [1-9][0-9]* tensors .*split across 2 devices",text,re.I):
                 self.row_split=True
             clean=re.sub(r'\x1b\[[0-9;]*m','',text).strip()
             clean=re.sub(r' --- [^\r\n]+:\d+$','',clean)
@@ -457,7 +464,8 @@ async def upscale(job,image,target,folder,label,model_path=None,tile=512):
         raise ValueError("This reference/output requires a configured model upscaler; ordinary enlargement is not a fallback.")
     source=folder/(label+"-input.png")
     output=folder/(label+"-upscaled.png")
-    image.save(source)
+    mask=image.getchannel("A") if image.mode=="RGBA" else None  # upscalers enlarge colour only
+    image.convert("RGB").save(source)
     command=[job["installation"]["cli"],"-M","upscale","--init-img",str(source),"--output",str(output),
              "--upscale-model",model_path,"--upscale-repeats","1","--upscale-tile-size",str(tile),
              "--backend","upscaler=cpu" if job['settings'].get('gpus') == 0 else "upscaler=cuda0","--threads",str(options.get("threads",4))]
@@ -468,7 +476,10 @@ async def upscale(job,image,target,folder,label,model_path=None,tile=512):
             raise RuntimeError("The model upscaler failed; no ordinary-resize fallback was used.")
         with Image.open(output) as decoded:
             result=decoded.convert("RGB")
-        return result.resize(target,Image.Resampling.LANCZOS) if result.size!=target else result
+        result=result.resize(target,Image.Resampling.LANCZOS) if result.size!=target else result
+        if mask is not None:
+            result.putalpha(mask.resize(target,Image.Resampling.LANCZOS))
+        return result
     finally:
         if process.returncode is None:
             process.terminate()
@@ -653,7 +664,7 @@ async def workflow(job,asked,native,cache=None,owner=None,upscaler_path=None):
         if resolved["upscale"]>1 or resize_target:
             await native.stop()
         for index,(data,native_seconds) in enumerate(generated):
-            image=decode_image(data["b64_json"])
+            image=decode_image(data["b64_json"],alpha=options.get("family")=="ming-image")  # Ming draws RGBA
             if edit_mask is not None:
                 mask=edit_mask.resize(image.size,Image.Resampling.LANCZOS)
                 original=sources[0].resize(image.size,Image.Resampling.LANCZOS)
@@ -670,8 +681,8 @@ async def workflow(job,asked,native,cache=None,owner=None,upscaler_path=None):
                 target=(round(image.width*resolved["upscale"]),round(image.height*resolved["upscale"]))
                 image=await upscale(job,image,target,folder,"output-"+str(index))
             yield {"type":"image_generation.completed","image_index":index,"b64_json":base64.b64encode(png_bytes(image)).decode(),
-                   'created_at':int(time.time()),'output_format':'png','background':'opaque','quality':'auto','size':f'{image.width}x{image.height}',
-                   "seed":(seed+index)%(2**31),"width":image.width,"height":image.height,
+                   'created_at':int(time.time()),'output_format':'png','background':'transparent' if transparent(image) else 'opaque',
+                   'quality':'auto','size':f'{image.width}x{image.height}',"seed":(seed+index)%(2**31),"width":image.width,"height":image.height,
                    "settings":{**{k:v for k,v in resolved.items() if k not in ("references","mask","metadata","user","control")},
                                **({"control":{k:v for k,v in resolved["control"].items() if k!="image"}} if "control" in resolved else {})},
                    "native_seconds":native_seconds,"elapsed_seconds":time.monotonic()-start,

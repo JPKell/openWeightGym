@@ -285,6 +285,8 @@ def checked_request(asked,settings=None):
         raise ValueError("Invalid negative prompt.")
     if negative and settings and settings["sdcpp"]["family"]!='sdxl' and not model.text_only(settings):
         raise ValueError("Negative prompts are not supported by this Flux workflow.")
+    if negative and settings and settings["sdcpp"]["family"]=='ming-image':
+        raise ValueError("Ming Image ignores negative prompts: its unconditional input is empty.")
     if 'strength' in asked and settings and settings['sdcpp']['family']!='sdxl':
         raise ValueError('Strength applies to SDXL image-to-image; Flux uses reference conditioning.')
     if settings and settings['sdcpp']['family']!='sdxl':
