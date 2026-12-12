@@ -1109,6 +1109,12 @@ Unsupported formats return 415 `unsupported_media`. Oversize files return 413.
 `GET /owg/assets` returns `object: "list"`, `data`, `first_id`, `last_id` and `has_more`.
 Use `last_id` as the next `after` cursor. The list includes only the caller's retained assets.
 
+Use `{"asset_id":"…"}` in place of an inline image in `image`, `references` or `mask`
+on image requests. The same form works in music generation's `audio`, speech's
+`voice_audio`, script lines' `voice_audio`, and JSON `file` on audio transcription,
+translation and diarization. Normal request bounds still apply. Foreign, missing and temporary
+references return 404 `asset_not_found`.
+
 `GET /owg/assets/{id}/content` returns the original bytes by default. Use `variant=thumbnail`
 for the retained image thumbnail or video poster (PNG) and `Range` for partial reads.
 Unsupported variants return 400 `invalid_variant`. Missing files, temporary files, foreign

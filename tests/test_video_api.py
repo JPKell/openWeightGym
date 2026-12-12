@@ -1,7 +1,9 @@
 """Video jobs reuse real batch storage, stable identities and authenticated control routes."""
 import asyncio
+import base64
 from functools import partial
 import io
+import json
 from types import SimpleNamespace
 
 import httpx
@@ -120,6 +122,42 @@ def test_asset_upload_context_and_owner_scoped_cursor(api):
     assert api.get('/owg/assets', headers=foreign).json()['data'] == []
     assert api.get('/owg/assets', headers=foreign, params={'after': uid}).status_code == 404
     assert api.post('/owg/assets', files=file, data={'project': 'bad space'}).status_code == 400
+
+
+def test_owned_asset_inputs_reach_normal_media_admission(api, monkeypatch):
+    from PIL import Image
+
+    requests = []
+
+    # An ordinary ASGI error response keeps capture from recording a generation.
+    from starlette.responses import JSONResponse
+
+    async def admitted(request, user, where, body):
+        requests.append(json.loads(body))
+        return JSONResponse({'error': {'message': 'mocked admission'}}, status_code=429)
+
+    monkeypatch.setattr(api.wire.front.state.routing, 'answer', admitted)
+    buffer = io.BytesIO()
+    Image.new('RGB', (4, 5)).save(buffer, 'PNG')
+    png = buffer.getvalue()
+    owner = api.users.identity('jordan')
+    image = api.front.store.save(owner, png)
+    source = {'asset_id': image['id']}
+    asked = {'model': 'studio', 'prompt': 'Edit', 'image': [source], 'mask': source}
+    assert api.post('/v1/images/edits', json=asked).status_code == 429
+    assert requests[-1]['image'] == [base64.b64encode(png).decode()]
+    assert requests[-1]['mask'] == base64.b64encode(png).decode()
+    foreign = {'authorization': 'Bearer ' + api.users.new_key('pat')}
+    assert api.post('/v1/images/edits', headers=foreign, json=asked).status_code == 404
+    assert len(requests) == 1
+
+    monkeypatch.setattr('soundroom.store.probe', lambda content: (1, 16000, 1))
+    audio = api.wire.front.state.soundroom.store.save(owner, b'fLaCfixture')
+    script = {'model': 'studio', 'script': [{'text': 'Line', 'voice_audio': {'asset_id': audio['id']}}]}
+    assert api.post('/v1/audio/generations', json=script).status_code == 429
+    assert requests[-1]['script'][0]['voice_audio'] == base64.b64encode(b'fLaCfixture').decode()
+    assert api.post('/v1/audio/generations', headers=foreign, json=script).status_code == 404
+    assert len(requests) == 2
 
 
 def test_unsupported_inputs_foreign_assets_and_platform_switch_fail_before_queueing(api):

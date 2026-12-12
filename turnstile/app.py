@@ -1606,7 +1606,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             return error(401, "Missing or wrong API key.")
         # A request with no key at all goes on, naming nobody: a task's or a schedule's own token, or a page that needs none. Compute says whether it holds.
         if request.method == 'POST' and request.url.path in ('/v1/images/generations','/v1/images/edits'):
-            from mirrorwall.requests import request_body,MAX_REQUEST_BYTES
+            from mirrorwall.requests import request_body,MAX_IMAGE_BYTES,MAX_REQUEST_BYTES
+            from turnstile.assets import resolve_inputs
+            from weightroom.extraction import Problem
             from starlette.datastructures import MutableHeaders,Headers
             content=bytearray()
             async for chunk in request.stream():
@@ -1615,7 +1617,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     return error(413,'Image request exceeds 60 MiB.')
             try:
                 parsed=request_body(request.headers.get('content-type',''),bytes(content))
+                resolve_inputs(parsed, user, image_work.store, dict.fromkeys(('references', 'image', 'mask'), MAX_IMAGE_BYTES),
+                               MAX_REQUEST_BYTES-len(content))
                 body=json.dumps(parsed).encode()
+            except Problem as problem:
+                return problem_response(problem)
             except (ValueError,TypeError,UnicodeError) as problem:
                 return error(400,str(problem))
             if isinstance(parsed,dict) and isinstance(parsed.get('model'),str) and parsed['model'].startswith('workflow:') and port == settings.ports[0]:
@@ -1630,6 +1636,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             request._body=body
         elif request.method == 'POST' and request.url.path in ('/v1/audio/transcriptions', '/v1/audio/translations', '/v1/audio/diarizations'):
             from soundroom.requests import request_body as audio_body, MAX_REQUEST_BYTES as AUDIO_BYTES
+            from turnstile.assets import resolve_inputs
+            from weightroom.extraction import Problem
             from starlette.datastructures import MutableHeaders, Headers
             content = bytearray()
             async for chunk in request.stream():
@@ -1638,9 +1646,13 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     return error(413, 'Audio request exceeds 96 MiB.')
             try:
                 parsed = audio_body(request.headers.get('content-type', ''), bytes(content))
+                resolve_inputs(parsed, user, audio_work.store, {'file': content_limits.for_user(user)['audio_upload_mib']*2**20},
+                               AUDIO_BYTES-len(content))
                 if parsed.get('async') in (False, 'false'):
                     del parsed['async']
                 body = json.dumps(parsed).encode()
+            except Problem as problem:
+                return problem_response(problem)
             except (ValueError, TypeError, UnicodeError) as problem:
                 return error(400, str(problem))
             if request.url.path == '/v1/audio/transcriptions' and parsed.get('async') in (True, 'true') and user is not None and port == settings.ports[0]:
@@ -1836,15 +1848,22 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     return error(400, 'Send a JSON object with a model and optional node.')
             if path in ('/v1/audio/speech', '/v1/audio/generations'):
                 # A saved voice, named as "voice": {"id": ...}, becomes its owner-checked reference here on the control node.
+                from soundroom.requests import MAX_REQUEST_BYTES as AUDIO_BYTES
+                from turnstile.assets import resolve_inputs
+                from weightroom.extraction import Problem
                 try:
                     payload = json.loads(body)
                     resolved = audio_work.with_saved_voices(user, payload)
+                    resolved = resolve_inputs(resolved, user, audio_work.store,
+                                              {'audio': content_limits.for_user(user)['audio_upload_mib']*2**20, 'voice_audio': 8*2**20},
+                                              AUDIO_BYTES-len(body), scripts=True)
+                except Problem as problem:
+                    return problem_response(problem)
                 except LookupError as problem:
                     return error(404, str(problem))
                 except (ValueError, TypeError, AttributeError) as problem:
                     return error(400, str(problem) if isinstance(problem, ValueError) and not isinstance(problem, json.JSONDecodeError) else 'Send a JSON object with a model.')
-                if resolved is not payload:
-                    body = json.dumps(resolved).encode()
+                body = json.dumps(resolved).encode()
             if path == '/v1/audio/generations' and not (platform().speech and platform().audio):
                 try:
                     selected = await audio_work.model_of(user, json.loads(body).get('model'))
@@ -3759,7 +3778,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         import loadcoach
         return diagnostic_page(Path(loadcoach.__file__).with_name('test.html'))
 
-    from turnstile.responses import routes as response_routes
+    from turnstile.responses import problem_response, routes as response_routes
     from turnstile.classifier import routes as classifier_routes
     app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),

@@ -1,6 +1,7 @@
 """Owner-scoped app files over the existing image and audio libraries."""
 
 import asyncio
+import base64
 from datetime import datetime
 import email
 import email.policy
@@ -15,6 +16,44 @@ from turnstile.extractions import PRIVATE, bounded_body
 from weightroom.extraction import Problem
 
 CONTEXT = ('project', 'conversation', 'operation')
+
+
+def resolve_inputs(body, user, store, fields, remaining, *, scripts=False):
+    """Replace owned retained asset references with bounded inline inputs before admission."""
+    owner = (user.identity or user.name) if user else None
+
+    def resolve(value, maximum):
+        """Authorize and bound a reference before reading its file."""
+        nonlocal remaining
+        if not isinstance(value, dict) or set(value) != {'asset_id'}:
+            return value
+        identifier = value['asset_id']
+        if not owner or not isinstance(identifier, str):
+            raise Problem('Asset not found.', 404, 'asset_not_found')
+        record = store.asset(owner, identifier)
+        if not record or record['temporary'] or record['kind'] == 'video':
+            raise Problem('Asset not found.', 404, 'asset_not_found')
+        remaining -= (record['bytes'] + 2) // 3 * 4
+        if record['bytes'] > maximum or remaining < 0:
+            raise Problem('The referenced media exceeds the input size limit.', 413, 'asset_too_large')
+        content = store.content(owner, identifier)
+        if content is None:
+            raise Problem('Asset not found.', 404, 'asset_not_found')
+        return base64.b64encode(content).decode()
+
+    for field, maximum in fields.items():
+        if field not in body:
+            continue
+        value = body[field]
+        if field in ('references', 'image') and isinstance(value, list):
+            body[field] = [resolve(item, maximum) for item in value]
+        else:
+            body[field] = resolve(value, maximum)
+    if scripts and isinstance(body.get('script'), list):
+        for line in body['script']:
+            if isinstance(line, dict) and 'voice_audio' in line:
+                line['voice_audio'] = resolve(line['voice_audio'], 8*2**20)
+    return body
 
 
 def media_type(prefix, kind=None):
