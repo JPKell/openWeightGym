@@ -1,12 +1,14 @@
 """App-visible retained media jobs over the console's batch-backed records."""
 
+import asyncio
 from datetime import datetime
 import json
+import time
 
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route
 
-from turnstile.accounts import address, signed_in
+from turnstile.accounts import address, key_of, signed_in
 from turnstile.extractions import PRIVATE
 from weightroom.extraction import Problem
 
@@ -94,6 +96,49 @@ def routes(caller, log, images, audio):
         except Problem as error:
             return refused(error)
 
+    async def media_job_events(request, user):
+        """Follow current progress and previews, starting with a fresh snapshot on every attachment."""
+        owner, identifier = user.identity or user.name, request.path_params['identifier']
+        try:
+            row_for(owner, identifier)
+            last = int(request.headers.get('last-event-id', '0'))
+            if not 0 <= last < 2**53:
+                raise ValueError
+        except Problem as error:
+            return refused(error)
+        except ValueError:
+            return refused(Problem('Last-Event-ID must be a nonnegative sequence number.'))
+
+        async def snapshots():
+            """Send changes until the owned job ends or the caller stops holding access."""
+            sequence, previous, heartbeat = last, None, time.monotonic()
+            while True:
+                current = caller(key_of(request))
+                if not current or (current.identity or current.name) != owner:
+                    return
+                try:
+                    row = row_for(owner, identifier)
+                except Problem:
+                    return
+                result = public(row)
+                front = audio if row[6] == 'audio' else images
+                progress = front.progress.get(identifier) or {}
+                if isinstance(progress.get('preview_b64'), str):
+                    result['preview_b64'] = progress['preview_b64']
+                if result != previous:
+                    sequence += 1
+                    previous, heartbeat = result, time.monotonic()
+                    event = 'job.progress' if row[4] in ACTIVE else 'job.ended'
+                    yield f'id: {sequence}\nevent: {event}\ndata: ' + json.dumps(result) + '\n\n'
+                elif time.monotonic() - heartbeat >= 15:
+                    heartbeat = time.monotonic()
+                    yield ': keep-alive\n\n'
+                if row[4] not in ACTIVE:
+                    return
+                await asyncio.sleep(.5)
+
+        return StreamingResponse(snapshots(), media_type='text/event-stream', headers=PRIVATE)
+
     async def list_media_jobs(request, user):
         """Page across the image, video and audio job stores of this owner."""
         owner = user.identity or user.name
@@ -138,4 +183,5 @@ def routes(caller, log, images, audio):
 
     return [Route('/owg/jobs', signed_in(caller, log, list_media_jobs)),
             Route('/owg/jobs/{identifier}', signed_in(caller, log, media_job), methods=['GET', 'DELETE']),
-            Route('/owg/jobs/{identifier}/cancel', signed_in(caller, log, cancel_media_job), methods=['POST'])]
+            Route('/owg/jobs/{identifier}/cancel', signed_in(caller, log, cancel_media_job), methods=['POST']),
+            Route('/owg/jobs/{identifier}/events', signed_in(caller, log, media_job_events))]

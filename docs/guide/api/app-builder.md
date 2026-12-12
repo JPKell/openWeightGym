@@ -365,6 +365,7 @@ identifier returned when it was created.
 | `DELETE /owg/assets/{id}` | Delete a retained media file |
 | `GET /owg/jobs` | List the caller's retained image, video and audio jobs |
 | `GET /owg/jobs/{id}` | Read the job's batch status, progress and retained outputs |
+| `GET /owg/jobs/{id}/events` | Follow an owned job's progress and previews using SSE |
 | `POST /owg/jobs/{id}/cancel` | Stop an active media job |
 | `DELETE /owg/jobs/{id}` | Remove the job record and keep its output files |
 | `POST /owg/extraction-assets` | Upload one source image for extraction |
@@ -1139,6 +1140,11 @@ Missing and foreign jobs return 404 `job_not_found`.
 
 `GET /owg/jobs` returns `object: "list"`, `data`, `first_id`, `last_id` and `has_more`.
 Use the previous page's `last_id` as `after`.
+
+`GET /owg/jobs/{id}/events` streams `job.progress` snapshots and one `job.ended` snapshot
+when the job reaches a terminal state. A snapshot may include `preview_b64` when the engine
+provides a preview. On reconnect, send the last received SSE event ID in `Last-Event-ID`
+to continue numbering. The server starts with the latest snapshot.
 
 `POST /owg/jobs/{id}/cancel` takes no fields and returns the updated job. In-progress or
 paused jobs can be cancelled. Repeat requests during or after cancellation return the existing
