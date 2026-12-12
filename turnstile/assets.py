@@ -18,7 +18,7 @@ from weightroom.extraction import Problem
 CONTEXT = ('project', 'conversation', 'operation')
 
 
-def resolve_inputs(body, user, store, fields, remaining, *, scripts=False):
+def resolve_inputs(body, user, store, fields, remaining, *, scripts=False, references=None):
     """Replace owned retained asset references with bounded inline inputs before admission."""
     owner = (user.identity or user.name) if user else None
 
@@ -39,6 +39,8 @@ def resolve_inputs(body, user, store, fields, remaining, *, scripts=False):
         content = store.content(owner, identifier)
         if content is None:
             raise Problem('Asset not found.', 404, 'asset_not_found')
+        if references is not None:
+            references.add(identifier)
         return base64.b64encode(content).decode()
 
     for field, maximum in fields.items():

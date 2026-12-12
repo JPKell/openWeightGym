@@ -193,6 +193,42 @@ def test_owned_asset_inputs_reach_normal_media_admission(api, monkeypatch):
     assert len(requests) == 2
 
 
+def test_background_media_submission_keeps_the_apps_authority(api, monkeypatch):
+    from PIL import Image
+
+    async def image_model(user, kind):
+        return [{'id': 'studio', 'model_id': 'stable-image', 'image_workflow': {}}]
+
+    async def audio_model(user, name):
+        return {'id': name, 'model_id': 'stable-audio', 'capabilities': {'audio': 'music'}}
+
+    monkeypatch.setattr(api.front, 'media_catalogue', image_model)
+    monkeypatch.setattr(api.wire.front.state.soundroom, 'model_of', audio_model)
+    sso = api.wire.front.state.sso
+    sso.register('pat', {'redirects': ['https://app.example/cb'], 'groups': ['admin'], 'models': True})
+    key = api.users.new_key('jordan', via='pat', hours=1)
+    headers = {'authorization': 'Bearer '+key, 'x-suite-application': 'spoofed'}
+    png = io.BytesIO()
+    Image.new('RGB', (4, 5)).save(png, 'PNG')
+    asset = api.front.store.save(api.users.identity('jordan'), png.getvalue())
+    image = api.post('/v1/images/edits', json={'model': 'studio', 'prompt': 'Paint', 'image': {'asset_id': asset['id']},
+                                            'background': True, 'project': 'test', 'operation': 'image'}, headers=headers)
+    music = api.post('/v1/audio/generations', json={'model': 'music', 'prompt': 'Rain', 'background': True}, headers=headers)
+    assert image.status_code == music.status_code == 202, (image.text, music.text)
+    assert api.delete('/owg/assets/'+asset['id']).status_code == 409
+    assert api.front.batches.store.get(image.json()['id'])['endpoint'] == '/v1/images/edits'
+    assert api.front.batches.store.get(music.json()['id'])['endpoint'] == '/v1/audio/generations'
+    for response in (image, music):
+        identifier = response.json()['id']
+        job = api.get('/owg/jobs/'+identifier).json()
+        assert job['application'] == 'pat' and job['application_declared'] is False
+        authority = api.front.batches.media_authority(identifier)
+        assert authority['caller']().via == 'pat'
+    assert api.front.batches.media_authority(image.json()['id'])['trace'] == 'image'
+    sso.register('pat', {'models': False})
+    assert api.front.batches.media_authority(image.json()['id'])['caller']() is None
+
+
 def test_unsupported_inputs_foreign_assets_and_platform_switch_fail_before_queueing(api):
     for extra in ({'init_image':'https://example.com/private.png'},{'init_image':{'asset_id':'image_'+'a'*32}},
                   {'ref_audios':['audio']},{'native_arguments':'--unsafe'}):

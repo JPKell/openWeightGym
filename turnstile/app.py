@@ -432,6 +432,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         if key in extraction_delegations:
             claimed, expires = extraction_delegations[key]
             user = delegated_user(claimed) if expires > time.time() else None
+        elif key.startswith(internal_token + ":media:"):
+            binding = media_authorization(batch_work.store.db, key.split(":", 2)[2])
+            user = media_worker_user(binding, users, sso) if binding else None
         elif key.startswith(internal_token + ":"):
             user = users.by_name(key.split(":", 1)[1])
         elif settings.host in LOOPBACK and not users.any():
@@ -1296,6 +1299,23 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                         lambda key, trace: ToolClient(batch_work.door, 'http://turnstile.internal:8443/mcp', 'Bearer ' + key, trace))
     image_work.limits = content_limits
     batch_work.audio_work = audio_work
+    from turnstile.media_jobs import app_context as media_app_context, authorization as media_authorization, worker_user as media_worker_user
+
+    def media_authority(identifier):
+        """Build an internal worker key for an owned, durably bound app media job."""
+        binding = media_authorization(batch_work.store.db, identifier)
+        if binding is None:
+            return None
+        context = binding[1]
+
+        def current():
+            """Read current authorization when the worker admits another line."""
+            return media_worker_user(binding, users, sso)
+
+        return {"key": f"{internal_token}:media:{identifier}", "caller": current,
+                "trace": context.get("trace") or identifier, "application": context.get("application")}
+
+    batch_work.media_authority = media_authority
     batch_work.task_owner = lambda user,row: task_records.visible(user,row) and image_work.visible(user,row) and audio_work.visible(user,row)
 
     def identify(authorization: str) -> dict:
@@ -1605,6 +1625,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             log.add("refused", "401", "", request.client.host if request.client else "?", path=request.url.path, why="Missing or wrong API key.")
             return error(401, "Missing or wrong API key.")
         # A request with no key at all goes on, naming nobody: a task's or a schedule's own token, or a page that needs none. Compute says whether it holds.
+        media_references = set()
         if request.method == 'POST' and request.url.path in ('/v1/images/generations','/v1/images/edits'):
             from mirrorwall.requests import request_body,MAX_IMAGE_BYTES,MAX_REQUEST_BYTES
             from turnstile.assets import resolve_inputs
@@ -1618,7 +1639,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             try:
                 parsed=request_body(request.headers.get('content-type',''),bytes(content))
                 resolve_inputs(parsed, user, image_work.store, dict.fromkeys(('references', 'image', 'mask'), MAX_IMAGE_BYTES),
-                               MAX_REQUEST_BYTES-len(content))
+                               MAX_REQUEST_BYTES-len(content), references=media_references)
                 body=json.dumps(parsed).encode()
             except Problem as problem:
                 return problem_response(problem)
@@ -1856,7 +1877,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     resolved = audio_work.with_saved_voices(user, payload)
                     resolved = resolve_inputs(resolved, user, audio_work.store,
                                               {'audio': content_limits.for_user(user)['audio_upload_mib']*2**20, 'voice_audio': 8*2**20},
-                                              AUDIO_BYTES-len(body), scripts=True)
+                                              AUDIO_BYTES-len(body), scripts=True, references=media_references)
                 except Problem as problem:
                     return problem_response(problem)
                 except LookupError as problem:
@@ -1871,6 +1892,27 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     return error(400, 'Choose an available audio model.')
                 if not selected or not platform().model_enabled(selected):
                     return error(403, 'This audio task is disabled in General settings → Platform services.')
+            if path in ('/v1/images/generations', '/v1/images/edits', '/v1/audio/generations'):
+                payload = json.loads(body)
+                if isinstance(payload, dict) and payload.get('background') is True:
+                    from weightroom.extraction import Problem
+                    try:
+                        payload.pop('background')
+                        context = media_app_context(request, user, payload, users, sso)
+                        model = payload.get('model')
+                        if not isinstance(model, str) or not user.group.may_use(model):
+                            raise Problem('Choose an available model you may use.')
+                        audio = path == '/v1/audio/generations'
+                        front = audio_work if audio else image_work
+                        result = await front.start(request, user, asked={'request': payload, 'source_assets': sorted(media_references)},
+                                                   app_context=context)
+                        if result.status_code >= 400:
+                            return result
+                        identifier = json.loads(result.body)['id']
+                        return JSONResponse({'id': identifier, 'object': 'media.job', 'status': 'queued', 'model': model},
+                                            status_code=202, headers={'cache-control': 'no-store'})
+                    except Problem as problem:
+                        return problem_response(problem)
             response=await routing.answer(request, user, where, body)
             if path == '/v1/audio/generations':
                 return await audio_work.capture(request, user, response, json.loads(body))

@@ -703,7 +703,7 @@ fields, and its schema and properties only these keys:
 multipart form (`image`/`image[]` files and an optional `mask`). A request may be up to 60 MiB and
 each image up to 20 MiB, as PNG, JPEG or WebP, base64 or a data URL.
 
-**Image fields:** `model`, `prompt`, `negative_prompt`, `n`, `size`, `width`, `height`, `steps`, `seed`, `guidance`, `cfg_scale`, `sampler`, `scheduler`, `references`, `image`, `mask`, `strength`, `loras`, `upscale`, `stream`, `partial_images`, `response_format`, `output_format`, `user`, `quality`, `background`, `moderation`, `metadata`, `live_previews`, `reference_megapixels`, `detail_resize`, `advanced`, `upscale_with`, `control`
+**Image fields:** `model`, `prompt`, `negative_prompt`, `n`, `size`, `width`, `height`, `steps`, `seed`, `guidance`, `cfg_scale`, `sampler`, `scheduler`, `references`, `image`, `mask`, `strength`, `loras`, `upscale`, `stream`, `partial_images`, `response_format`, `output_format`, `user`, `quality`, `background`, `moderation`, `metadata`, `live_previews`, `reference_megapixels`, `detail_resize`, `advanced`, `upscale_with`, `control`, `project`, `conversation`, `operation`
 
 ```json
 {"model": "sdxl-base", "prompt": "A lighthouse at dusk, oil painting", "size": "1024x1024", "n": 1, "seed": 7}
@@ -894,9 +894,9 @@ of the control node ends unfinished ones. `X-LoadCoach-Log: off` applies to ever
 `POST /v1/audio/generations` makes music or sounds from a `prompt`, optionally with `lyrics`, or a
 spoken `script` of up to 500 lines, each with its own voice.
 
-**Music and sound fields:** `model`, `prompt`, `lyrics`, `instrumental`, `duration`, `seed`, `n`, `mode`, `audio`, `repaint_start`, `repaint_end`, `options`, `loop`, `stream`, `user`
+**Music and sound fields:** `model`, `prompt`, `lyrics`, `instrumental`, `duration`, `seed`, `n`, `mode`, `audio`, `repaint_start`, `repaint_end`, `options`, `loop`, `stream`, `user`, `background`, `project`, `conversation`, `operation`
 
-**Script fields:** `model`, `script`, `seed`, `gap`, `options`, `stream`, `user`
+**Script fields:** `model`, `script`, `seed`, `gap`, `options`, `stream`, `user`, `background`, `project`, `conversation`, `operation`
 
 **Script line fields:** `text`, `voice`, `voice_audio`, `voice_text`, `instructions`
 
@@ -1130,9 +1130,21 @@ voice references return 409 `asset_in_use`.
 
 ## Retained media jobs {#app-media-jobs}
 
+Set `"background": true` in JSON requests to `/v1/images/generations`, `/v1/images/edits`
+or `/v1/audio/generations` to enqueue a retained job. The HTTP 202 reply contains `id`,
+`object: "media.job"`, `status: "queued"` and `model`. Background work requires logging
+and uses the current permissions of both the account and its registered app. Poll the job ID
+or connect to its events endpoint. Published image workflows have their own contract.
+
+Background submissions accept `project`, `conversation` and `operation` with the same
+syntax as Responses. `operation` sets the request trace and must match
+`X-LoadCoach-Trace` when both are supplied. App attribution comes from the key's app,
+with `X-Suite-Application` used as a self-declared label for other keys.
+
 `GET /owg/jobs/{id}` reads an owned image, video or audio job from the same records used
 by the console. It returns `id`, `object: "media.job"`, `kind`, `model`, `status`, `created`,
-`completed`, `outputs` and `progress`. Timestamps use Unix seconds; `completed` is null
+`completed`, `outputs`, `progress`, `application`, `application_declared`, `project`,
+`conversation` and `operation`. Unrecorded context and attribution are null. Timestamps use Unix seconds; `completed` is null
 until the batch ends. Outputs contain `asset_id` and any recorded `seed`, `output` or `step`.
 `progress` contains `done` (successful and failed lines), `total`, `failed` and the current
 `queue_position` if known. Status is the batch status. A completed batch can contain failed lines.

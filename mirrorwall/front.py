@@ -97,8 +97,11 @@ class Front:
         if job:
             metadata.update(job=job,batch_line=line)
         video=kind=='video_generation.completed'
+        from turnstile.media_jobs import authorization
+        bound = authorization(self.store.db, job, 'mirrorwall') if job and not quiet else None
         asset=self.store.save(user.identity,content,kind='video' if video else 'output',filename='generated-'+str(event.get('seed',0))+('.webm' if video else '.png'),
-                              metadata=metadata,temporary=quiet,job=job if job and not quiet else None,limits=self.limits.for_user(user))
+                              metadata=metadata,temporary=quiet,job=job if job and not quiet else None,limits=self.limits.for_user(user),
+                              context=bound[1] if bound else None)
         if job:
             self.progress[job]={'type':'video_generation.progress' if video else 'image_generation.progress','stage':'completed','at':time.time()}
         return {**event,'asset_id':asset['id'],'asset_url':'/mirrorwall/assets/'+asset['id']+'/content'}
@@ -229,7 +232,8 @@ class Front:
             headers['x-loadcoach-log']='off'
         result=[]
         request_id=''
-        async with self.batches.door.stream('POST','/v1/videos/generations' if video else '/v1/images/edits' if references or mask else '/v1/images/generations',json=sent,headers=headers,timeout=None) as response:
+        edit = references or mask or batch and batch['endpoint'] == '/v1/images/edits'
+        async with self.batches.door.stream('POST','/v1/videos/generations' if video else '/v1/images/edits' if edit else '/v1/images/generations',json=sent,headers=headers,timeout=None) as response:
             request_id=response.headers.get('x-loadcoach-request-id','')
             if response.status_code>=400:
                 await response.aread()
@@ -420,10 +424,11 @@ class Front:
                 raise ValueError(f"Reference {index+1} ({record['width']}×{record['height']}) is smaller than this model's {megapixels:g} MP reference size "
                                  "and the model has no upscaler: use a larger image, lower the reference size, or add an upscaler to the model.")
 
-    async def start(self,request,user):
+    async def start(self,request,user,*,asked=None,app_context=None):
         """Submit an image job to the established control node batch executor."""
         try:
-            asked=await self.read_json(request)
+            if asked is None:
+                asked=await self.read_json(request)
             video=request.url.path=='/v1/videos'
             if video:
                 from mirrorwall.video_api import prepare
@@ -435,6 +440,8 @@ class Front:
             if not selected:
                 raise ValueError('Choose an available image model you may use.')
             references=[*asked.get('references',[]),*([asked['mask']] if asked.get('mask') else [])]
+            if app_context is not None:
+                references.extend(asked['source_assets'])
             for identifier in references:
                 if not self.store.asset(user.identity,identifier):
                     raise ValueError('There is no such reference image of yours.')
@@ -481,8 +488,12 @@ class Front:
             self.batches.store.models=__import__('turnstile.batches',fromlist=['Pins']).Pins(await self.batches.model_ids(user))
             source=self.batches.store.put_file(user.name,'images.jsonl','batch',b'')
             self.store.bind_upload(source['id'],user.identity)
-            batch=self.batches.store.start(user.name,'/v1/videos/generations' if video else IMAGE_PATHS[0],source['id'],lines,{'mirrorwall':True,'owner_id':user.identity})
-            self.store.bind_job(batch['id'],user.identity,selected.get('model_id',''),selected['id'],asked,references)
+            def bind(identifier, connection):
+                """Bind ownership and references in the same transaction as the batch lines."""
+                self.store.bind_job(identifier,user.identity,selected.get('model_id',''),selected['id'],asked,references,
+                                    app_context=app_context,connection=connection)
+            endpoint = '/v1/videos/generations' if video else request.url.path if app_context is not None else IMAGE_PATHS[0]
+            batch=self.batches.store.start(user.name,endpoint,source['id'],lines,{'mirrorwall':True,'owner_id':user.identity},bind=bind)
             self.batches.work(batch['id'],self.users.by_name)
             return JSONResponse({'id':batch['id'],'temporary':False},201)
         except (ValueError,KeyError,TypeError) as problem:

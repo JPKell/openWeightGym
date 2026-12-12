@@ -50,6 +50,7 @@ class FrontBatches:
         self.image_work = None  # optional image progress/storage hook; admission stays in LoadCoach
         self.setting = lambda name: default_for("turnstile",name)
         self.audio_work = None  # the same for SoundRoom's audio
+        self.media_authority = None  # optional per-job app authorization for durable media submissions
         self.image_waiting = {}  # FIFO job descriptors; queued images have not begun a batch line
         self.image_active = {}
         self.image_changed = asyncio.Condition()
@@ -209,7 +210,17 @@ class FrontBatches:
         if batch['endpoint'].startswith('/v1/images/'):
             models = list(dict.fromkeys((json.loads(body)['model'], identity) for body, identity in
                 store.db.execute('SELECT body,model_id FROM batch_lines WHERE batch=? AND result IS NULL ORDER BY line', (number,))))
+        media = self.media_authority(number) if self.media_authority else None
         headers = {"authorization": "Bearer " + self.internal_key(batch["user"]), "x-loadcoach-priority": "low", "x-loadcoach-trace": number}
+        if media:
+            headers.update(authorization="Bearer " + media["key"])
+            headers["x-loadcoach-trace"] = media["trace"]
+            if media["application"]:
+                headers["x-suite-application"] = media["application"]
+
+        def current_owner():
+            """Recheck queued requests under the current person and app permissions."""
+            return media["caller"]() if media else user_for(batch["user"])
         waiting = None
         def deferred(line, reason, **details):
             """Record one transition into a wait, rather than every polling attempt."""
@@ -225,7 +236,7 @@ class FrontBatches:
             store.keep(number, line['line'], status, request_id, result)
             self.line_outcome(batch, line, status, request_id, result, **details)
         try:
-            async with self.image_turn(number, models, lambda: user_for(batch['user']),
+            async with self.image_turn(number, models, current_owner,
                                        lambda: store.get(number)['status'] == 'in_progress'):
                 while store.get(number)["status"] == "in_progress":
                     if not (line := store.next_line(number, on_failure=lambda *args: self.line_outcome(batch, *args))):
@@ -242,7 +253,7 @@ class FrontBatches:
                                 'type': 'invalid_request_error', 'code': 'unsupported_parameter'}})
                             continue
                         body.setdefault('store', False)
-                    current_user=user_for(batch["user"])
+                    current_user=current_owner()
                     if current_user is None or self.task_owner and not self.task_owner(current_user,batch):
                         keep(line, 401, "", {"error": {"message": "The account this was handed in by is gone or disabled."}})
                         continue
@@ -262,7 +273,7 @@ class FrontBatches:
                     self.in_flight[number] = {"line": line["line"], "model": body["model"], "since": time.monotonic()}
                     began = time.monotonic()
                     try:
-                        with observation.job("batch_line", number+":"+str(line["line"]), user_for(batch["user"]), getattr(self.log, "observations", None)):
+                        with observation.job("batch_line", number+":"+str(line["line"]), current_user, getattr(self.log, "observations", None)):
                             observation.annotate(benchmark=bool(batch.get('metadata', {}).get('benchmark')))
                             if self.image_work and endpoint.startswith(('/v1/images/','/v1/videos/')):
                                 answer=await self.image_work.execute_line(number,line,body,current_user,headers)

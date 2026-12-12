@@ -2,12 +2,15 @@
 
 import asyncio
 from datetime import datetime
+from dataclasses import replace
 import json
 import time
 
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route
 
+from loadcoach.groups import limited
+from loadcoach.observability import LABEL
 from turnstile.accounts import address, key_of, signed_in
 from turnstile.extractions import PRIVATE
 from weightroom.extraction import Problem
@@ -24,6 +27,62 @@ JOBS = """
 """
 
 ACTIVE = frozenset({'validating', 'in_progress', 'finalizing', 'paused', 'cancelling'})
+BACKGROUND_FIELDS = ('background', 'project', 'conversation', 'operation')
+
+
+def app_context(request, user, body, users, sso):
+    """Validate server-owned attribution and take context out of engine fields."""
+    if not user.identity:
+        raise Problem('Sign in to submit a background media job.', 401, 'invalid_api_key')
+    if request.headers.get('x-loadcoach-log', '').lower() == 'off':
+        raise Problem('Background media jobs require logging.')
+    app_account = users.identity(user.via) if user.via else None
+    if user.via and not app_permitted(sso.app_for(app_account or ''), user):
+        raise Problem('The app account is not authorized for background media.', 403, 'scope_missing')
+    context = {'app_account': app_account}
+    label = request.headers.get('x-suite-application', '')
+    context['application_declared'] = not user.via and bool(LABEL.fullmatch(label))
+    context['application'] = label if context['application_declared'] else user.via
+    for field in BACKGROUND_FIELDS[1:]:
+        if field in body:
+            value = body.pop(field)
+            if not isinstance(value, str) or not LABEL.fullmatch(value):
+                raise Problem(f'{field} must contain 1–128 ASCII letters, digits, dots, underscores, colons or dashes.')
+            context[field] = value
+    context['trace'] = request.headers.get('x-loadcoach-trace')
+    if operation := context.get('operation'):
+        if context['trace'] is not None and context['trace'] != operation:
+            raise Problem('operation must match X-LoadCoach-Trace when both are provided.')
+        context['trace'] = operation
+    elif context['trace'] is not None and not LABEL.fullmatch(context['trace']):
+        raise Problem('Invalid X-LoadCoach-Trace.')
+    return context
+
+
+def app_permitted(app, person):
+    """Check the app registration and current membership at every admission."""
+    return app is not None and app.enabled and app.models and person.group_name in app.groups
+
+
+def authorization(db, number, family=None):
+    """Read only the worker binding attached by the authenticated submission handler."""
+    families = (family,) if family else ('mirrorwall', 'soundroom')
+    query = " UNION ALL ".join(f"SELECT owner_id,app_context FROM {one}_jobs WHERE id=? AND deleted=0" for one in families)
+    row = db.execute(query, (number,) * len(families)).fetchone()
+    return (row[0], json.loads(row[1])) if row and row[1] is not None else None
+
+
+def worker_user(binding, users, sso):
+    """Resolve the current owner and reapply the SSO app account's current limits."""
+    owner, context = binding
+    person = users.by_identity(owner)
+    if person is None or not context['app_account']:
+        return person
+    app = sso.app_for(context['app_account'])
+    account = users.by_identity(context['app_account'])
+    if account is None or not app_permitted(app, person):
+        return None
+    return replace(person, via=account.name, group=limited(person.group, account.group))
 
 
 def routes(caller, log, images, audio):
@@ -55,8 +114,11 @@ def routes(caller, log, images, audio):
             output.append({'asset_id': asset, **{field: stored[field] for field in ('seed', 'output', 'step') if field in stored}})
         snapshot = front.progress.get(identifier) or {}
         done = counts['completed'] + counts['failed']
+        binding = authorization(db, identifier, family)
+        context = binding[1] if binding else {}
         return {'id': identifier, 'object': 'media.job', 'kind': kind, 'model': model, 'status': status,
                 'created': created, 'completed': ended, 'outputs': output,
+                **{field: context.get(field) for field in ('application', 'application_declared', 'project', 'conversation', 'operation')},
                 'progress': {'done': done, 'total': counts['total'], 'failed': counts['failed'],
                              'queue_position': snapshot.get('queue_position')}}
 

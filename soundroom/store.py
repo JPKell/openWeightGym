@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from contextlib import nullcontext
 
 from db import migrate
 from loadcoach.content_limits import value as limit_value
@@ -308,16 +309,17 @@ class Store:
                         pass  # an unfinished job still reads it; it goes with that job's own cleanup
         return bool(gone)
 
-    def bind_job(self, identifier, owner, model_id, model_name, payload, sources=()):
+    def bind_job(self, identifier, owner, model_id, model_name, payload, sources=(), *, app_context=None, connection=None):
         """Bind the existing durable batch to stable account and model identities."""
         for asset in sources:
             if not self.asset(owner, asset):
                 raise ValueError("There is no such source audio of yours.")
-        with self.db:
-            self.db.execute("INSERT INTO soundroom_jobs (id,owner_id,model_id,model_name,payload,created) VALUES (?,?,?,?,?,?)",
-                            (identifier, owner, model_id or "", model_name, json.dumps(payload), time.time()))
+        with nullcontext(connection) if connection is not None else self.db as db:
+            db.execute("INSERT INTO soundroom_jobs (id,owner_id,model_id,model_name,payload,created,app_context) VALUES (?,?,?,?,?,?,?)",
+                       (identifier, owner, model_id or "", model_name, json.dumps(payload), time.time(),
+                        json.dumps(app_context) if app_context is not None else None))
             for asset in set(sources):
-                self.db.execute("INSERT INTO soundroom_job_assets VALUES (?,?,?)", (identifier, asset, "source"))
+                db.execute("INSERT INTO soundroom_job_assets VALUES (?,?,?)", (identifier, asset, "source"))
 
     def owner(self, identifier):
         """Resolve stable job ownership independently of mutable account names."""

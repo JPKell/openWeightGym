@@ -13,6 +13,7 @@ import re
 import secrets
 import shutil
 import time
+from contextlib import nullcontext
 
 from db import migrate
 from mirrorwall.schema import MIRRORWALL
@@ -241,16 +242,17 @@ class Store:
         rows=self.db.execute('SELECT id,payload FROM mirrorwall_jobs WHERE owner_id=?',(owner,)).fetchall()
         return [identifier for identifier,payload in rows if {'sampler','scheduler'}&set((json.loads(payload).get('sweep') or {}))]
 
-    def bind_job(self,identifier,owner,model_id,model_name,payload,references=()):
+    def bind_job(self,identifier,owner,model_id,model_name,payload,references=(),*,app_context=None,connection=None):
         """Bind the existing durable batch to stable account/model identities."""
         for asset in references:
             if not self.asset(owner,asset):
                 raise ValueError("There is no such reference image of yours.")
-        with self.db:
-            self.db.execute("INSERT INTO mirrorwall_jobs (id,owner_id,model_id,model_name,payload,created) VALUES (?,?,?,?,?,?)",
-                            (identifier,owner,model_id or "",model_name,json.dumps(payload),time.time()))
+        with nullcontext(connection) if connection is not None else self.db as db:
+            db.execute("INSERT INTO mirrorwall_jobs (id,owner_id,model_id,model_name,payload,created,app_context) VALUES (?,?,?,?,?,?,?)",
+                       (identifier,owner,model_id or "",model_name,json.dumps(payload),time.time(),
+                        json.dumps(app_context) if app_context is not None else None))
             for asset in set(references):
-                self.db.execute("INSERT INTO mirrorwall_job_assets VALUES (?,?,?)",(identifier,asset,"reference"))
+                db.execute("INSERT INTO mirrorwall_job_assets VALUES (?,?,?)",(identifier,asset,"reference"))
 
     def owner(self,identifier):
         """Resolve stable ownership independently of mutable account names."""

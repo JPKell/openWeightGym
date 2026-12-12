@@ -140,8 +140,11 @@ class Front:
             metadata["model"] = model
         if job:
             metadata.update(job=job, batch_line=line)
+        from turnstile.media_jobs import authorization
+        bound = authorization(self.store.db, job, 'soundroom') if job and not quiet else None
         asset = self.store.save(user.identity, content, kind=OUTPUT_KIND.get(kind, "take"), filename=f"{kind or 'audio'}-{event.get('seed', 0)}.wav",
-                                metadata=metadata, temporary=quiet, job=job if job and not quiet else None)
+                                metadata=metadata, temporary=quiet, job=job if job and not quiet else None,
+                                context=bound[1] if bound else None)
         if job:
             self.progress[job] = {"type": "audio_generation.progress", "stage": "completed", "at": time.time()}
         if self.log and not quiet:
@@ -400,10 +403,11 @@ class Front:
         return [{"custom_id": f"take-{index + 1}", "body": {**body, "n": 1, "stream": True, "seed": (seed + index) % 2**32 if seed >= 0 else -1}}
                 for index in range(count)]
 
-    async def start(self, request, user):
+    async def start(self, request, user, *, asked=None, app_context=None):
         """Submit an audio job to the established control node batch executor."""
         try:
-            asked = await self.read_json(request)
+            if asked is None:
+                asked = await self.read_json(request)
             lines = self.lines(asked)
             selected = await self.model_of(user, lines[0]["body"].get("model"))
             if not selected or selected.get("capabilities", {}).get("audio") not in OUTPUT_KIND:
@@ -417,6 +421,8 @@ class Front:
                 if isinstance(line, dict) and line.get("voice_id") and not self.store.voice(user.identity, line["voice_id"], user.group_name):
                     raise ValueError("There is no such voice you may use.")
             sources = [asked["source"]] if asked.get("source") else []
+            if app_context is not None:
+                sources.extend(asked["source_assets"])
             for identifier in sources:
                 if not self.store.asset(user.identity, identifier):
                     raise ValueError("There is no such source audio of yours.")
@@ -457,8 +463,12 @@ class Front:
                 return JSONResponse({"id": identifier, "temporary": True}, 201)
             self.batches.store.models = __import__("turnstile.batches", fromlist=["Pins"]).Pins(await self.batches.model_ids(user))
             source = self.batches.store.put_file(user.name, "audio.jsonl", "batch", b"")
-            batch = self.batches.store.start(user.name, GENERATION, source["id"], lines, {"soundroom": True, "owner_id": user.identity})
-            self.store.bind_job(batch["id"], user.identity, selected.get("model_id", ""), selected["id"], asked, sources)
+            def bind(identifier, connection):
+                """Bind ownership and references in the same transaction as the batch lines."""
+                self.store.bind_job(identifier, user.identity, selected.get("model_id", ""), selected["id"], asked, sources,
+                                    app_context=app_context, connection=connection)
+            batch = self.batches.store.start(user.name, GENERATION, source["id"], lines,
+                                             {"soundroom": True, "owner_id": user.identity}, bind=bind)
             self.batches.work(batch["id"], self.users.by_name)
             return JSONResponse({"id": batch["id"], "temporary": False}, 201)
         except (ValueError, KeyError, TypeError) as problem:

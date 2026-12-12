@@ -48,4 +48,6 @@ MIRRORWALL = (Migration(1,"private image assets and versioned workflow presets",
     CREATE INDEX mirrorwall_job_assets_asset ON mirrorwall_job_assets(asset,role);
 """),Migration(6,'retain stable batch ownership after media record deletion',"""
     ALTER TABLE mirrorwall_jobs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
+"""),Migration(7,'app authorization and context for retained image jobs',"""
+    ALTER TABLE mirrorwall_jobs ADD COLUMN app_context TEXT;
 """))

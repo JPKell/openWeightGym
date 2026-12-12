@@ -148,7 +148,8 @@ class Batches:
 
     # ---- batches ---------------------------------------------------------------------------
 
-    def start(self, user: str, endpoint: str, input_file: str, lines: list[dict], metadata: dict | None = None, *, number: str | None = None) -> dict:
+    def start(self, user: str, endpoint: str, input_file: str, lines: list[dict], metadata: dict | None = None, *,
+              number: str | None = None, bind=None) -> dict:
         """Write a batch down with every one of its requests. From here on it goes on until it has ended, whatever happens to LoadCoach."""
         number = number or "batch_" + secrets.token_hex(12)
         with self.db:
@@ -156,6 +157,8 @@ class Batches:
                             (number, user, endpoint, input_file, time.time(), json.dumps(metadata or {})))  # fmt: skip
             self.db.executemany("INSERT INTO batch_lines (batch, line, custom_id, body, model_id, endpoint) VALUES (?, ?, ?, ?, ?, ?)",
                                 [(number, count, line["custom_id"], json.dumps(line["body"]), self.models.identity(line['body']['model']) if self.models else None, line.get('endpoint')) for count, line in enumerate(lines)])  # fmt: skip
+            if bind is not None:
+                bind(number, self.db)
         return self.get(number)  # type: ignore[return-value]
 
     def get(self, number: str) -> dict | None:
