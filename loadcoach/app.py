@@ -453,7 +453,17 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
 
     async def models(request: Request, user: User) -> Response:
         """GET /v1/models, as OpenAI has it: the configured models this user may use."""
-        return JSONResponse({"object": "list", "data": [described(name) for name in offered(user)]})  # turnstile adds the roles
+        listed = [described(name) for name in offered(user)]
+        lock = request.headers.get('x-loadcoach-lock')
+        for model in listed:
+            name = model['id']
+            if model['availability'] == 'ready' and runner.free_now(name, lock):
+                model['estimated_wait'] = 0
+            elif model['availability'] != 'unavailable' and (model['availability'] == 'ready' or name in pace['of']['load']):
+                ticket = Ticket(name, user.name, address(request), user.group.priority, token=lock, settings=library.get(name))
+                if (seconds := waits.estimate(runner, ticket, pace['of'])['seconds']) is not None:
+                    model['estimated_wait'] = seconds
+        return JSONResponse({"object": "list", "data": listed})  # turnstile adds the roles
 
     # ---- what turnstile picks a role's model with --------------------------------------------
     #

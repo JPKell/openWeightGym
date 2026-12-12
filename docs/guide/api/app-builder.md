@@ -278,7 +278,8 @@ openWeightGym facts:
 - `availability` is `ready` for a loaded copy or configured hosted route, `can_load` for
   an eligible local copy on an answering node, `asleep` after a reported sleep, or
   `unavailable` when no eligible copy can currently answer. It is advisory. A seconds-valued
-  `estimated_wait` can be absent when there is no estimate.
+  `estimated_wait` uses the best available live scheduler estimate in seconds and is absent
+  when there is no reliable estimate.
 - Media `parameters` declare the profile bounds. For images, construct sizes from `width` and
   `height` (`min`, `max`, `step`) and keep their product within `max_pixels`. The object
   includes `steps`, `guidance`, `cfg_scale`, `sampler`, `scheduler`, configured `loras`,

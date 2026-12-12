@@ -2047,12 +2047,18 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     location.setdefault('availability', 'ready' if 'loaded_context' in location else 'can_load')
                 if user is not None and not user.can('load') and location['availability'] != 'ready':
                     location['availability'] = 'unavailable'
+                if name in missing or location['availability'] == 'unavailable':
+                    location.pop('estimated_wait', None)
                 if model.get('video_workflow') and 'parameters' in location:
                     seconds = location['parameters']['seconds']
                     location['parameters'] = {**location['parameters'], 'seconds': {
                         **seconds, 'max': min(seconds['max'], policy['video_max_seconds'])}}
             if model.get('locations'):
                 model['availability'] = min((location['availability'] for location in model['locations']), key=priorities.index)
+                estimates = [location['estimated_wait'] for location in model['locations'] if 'estimated_wait' in location]
+                model.pop('estimated_wait', None)
+                if estimates:
+                    model['estimated_wait'] = min(estimates)
             else:
                 model.setdefault('availability', 'ready' if 'loaded_context' in model else 'can_load')
         said = routing.with_roles(listed)

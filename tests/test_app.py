@@ -783,7 +783,10 @@ def test_a_user_without_load_may_use_a_loaded_model_but_not_bring_one_in(fake_ll
         rides = caller.post("/v1/chat/completions", json={"model": "small"}, headers=rider)
         refused = caller.post("/v1/chat/completions", json={"model": "big"}, headers=rider)
         still = caller.get("/loadcoach/status", headers=admin).json()["loaded"]
+        available = caller.get("/v1/models/small", headers=rider).json()
 
+    assert available["availability"] == "ready"
+    assert available["estimated_wait"] == 0
     assert rides.status_code == 200
     assert refused.status_code == 403 and "may not load" in refused.json()["error"]["message"]
     assert [entry["model"] for entry in still] == ["small"]  # nothing was replaced on their account
