@@ -63,10 +63,11 @@ class Hosted:
         """The hosted models this user may name: their group may use hosted models, and this one."""
         return [name for name in self.models() if user.can("hosted") and user.group.may_use(name)] if user else []
 
-    def described(self, name):
+    def described(self, name, user=None):
         """Publish the mapped model's inference kind without exposing its credential."""
         there = self.models()[name]
-        result = {'id': name, 'object': 'model', 'created': 0, 'owned_by': 'hosted'}
+        result = {'id': name, 'object': 'model', 'created': 0, 'owned_by': 'hosted', 'network': 'internet',
+                  'availability': 'unavailable' if self.why_not(name, user) else 'ready'}
         if there.get('systemone'):
             from loadcoach.classifier import limits
             result.update(type='classifier', capabilities={'classifier': 'systemone', 'chat': False, 'raw_completion': False,

@@ -320,3 +320,23 @@ def test_a_file_that_is_not_an_image_says_so_plainly():
     with pytest.raises(ValueError) as refused:
         Store.decoded(b'plain text, not an image')
     assert str(refused.value) == 'This file could not be read as an image. Choose a PNG, JPEG or WebP image.'
+
+
+@pytest.mark.parametrize('family,alignment', [('sdxl', 16), ('qwen-image-2.1', 32), ('flux2-dev', 16)])
+def test_image_discovery_bounds_use_generation_validation(family, alignment):
+    from mirrorwall.requests import checked_request, image_parameters
+
+    settings = {'sdcpp': {'family': family}}
+    fields = image_parameters(settings)
+    width, height = fields['width'], fields['height']
+    assert width['step'] == height['step'] == alignment
+    base = {'model': 'image', 'prompt': 'A sky', 'height': height['min']}
+    edges = {'width': width['max'], 'steps': fields['steps']['max'],
+             'guidance': fields['guidance']['max'], 'cfg_scale': fields['cfg_scale']['max'],
+             'sampler': fields['sampler'][-1], 'scheduler': fields['scheduler'][-1]}
+    assert checked_request({**base, **edges}, settings)['width'] == width['max']
+    for name, value in [('width', width['max'] + alignment), ('width', width['min'] + 1),
+                        ('steps', fields['steps']['max'] + 1), ('guidance', fields['guidance']['max'] + 1),
+                        ('cfg_scale', fields['cfg_scale']['max'] + 1)]:
+        with pytest.raises(ValueError):
+            checked_request({**base, **edges, name: value}, settings)

@@ -13,140 +13,15 @@ from pathlib import Path
 import re
 
 from test_app import fake_llama_server, gateway, add_user, model  # noqa: F401
+from turnstile.api_contract import NOT_FOR_APPS, code_fields, code_routes, function, handler, literal_set, normal, query_reads
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / 'docs/guide/api/app-builder.md'
 
-# Declared routes deliberately left out of the brief, each with the reason. A stale entry fails.
-NOT_FOR_APPS = {
-    ('POST', '/owg/classifier-tools/classify'): 'delegated ToolLocker tool dispatch, not a client API',
-    ('POST', '/owg/extraction-tools/{id}'): 'delegated ToolLocker tool dispatch, not a client API',
-    ('GET', '/owg/docs/abilities'): 'administrator-only generated reference',
-    ('GET', '/owg/docs/endpoints'): 'administrator-only generated reference',
-    ('GET', '/owg/docs/settings'): 'administrator-only generated reference',
-    ('GET', '/owg/docs/source'): 'administrator-only source reference',
-    ('GET', '/owg/sso/config'): 'single sign-on: the issuer (weightroom) reads its settings',
-    ('POST', '/owg/sso/authorize'): 'single sign-on: the issuer (weightroom) passes on a browser\'s authorization request',
-    ('POST', '/owg/sso/resume'): 'single sign-on: the issuer (weightroom) carries on after the sign-in page',
-    ('POST', '/owg/sso/consent'): 'single sign-on: the issuer (weightroom) passes on the consent page\'s answer',
-    ('POST', '/owg/sso/end-session'): 'single sign-on: the issuer (weightroom) passes on a sign-out; apps use /oauth/end-session',
-    ('POST', '/owg/sso/adopt'): 'single sign-on: the issuer (weightroom) takes over a console sign-in',
-    ('POST', '/owg/sso/console'): 'single sign-on: the console\'s silent sign-in, between weightroom\'s two hosts',
-    ('POST', '/owg/sso/console/redeem'): 'single sign-on: the console\'s silent sign-in, between weightroom\'s two hosts',
-    ('GET', '/owg/sso/apps'): 'single sign-on: administrators register apps on the Users page',
-    ('GET', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
-    ('POST', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
-    ('DELETE', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
-    ('POST', '/owg/sso/apps/{id}/secret'): 'single sign-on: administrators register apps on the Users page',
-    ('GET', '/owg/sso/sessions'): 'single sign-on: people see their shared sign-ins in My account',
-    ('DELETE', '/owg/sso/sessions/{id}'): 'single sign-on: people end their shared sign-ins in My account',
-}
 
 
 def text():
     return GUIDE.read_text(encoding='utf-8')
-
-
-def normal(path):
-    """Compare paths independently of each handler's parameter names and converters."""
-    return re.sub(r'\{[^}]+\}', '{id}', path)
-
-
-def function(relative, name):
-    tree = ast.parse((ROOT / relative).read_text(encoding='utf-8'))
-    return next(node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name)
-
-
-def literal_set(node, contains=None, kind=ast.Set):
-    """The first string set (or `kind`) literal under `node`, optionally one that holds `contains`."""
-    for one in ast.walk(node):
-        if isinstance(one, kind) and one.elts and all(isinstance(e, ast.Constant) for e in one.elts):
-            values = {e.value for e in one.elts}
-            if contains is None or contains in values:
-                return values
-    raise AssertionError('no literal set found')
-
-
-def constant(relative, name):
-    tree = ast.parse((ROOT / relative).read_text(encoding='utf-8'))
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return ast.literal_eval(node.value)
-    raise AssertionError(f'{name} is not a constant in {relative}')
-
-
-def subscripts(node, name):
-    """String keys read as `name["key"]` under `node`: the fields of a parsed form."""
-    return {one.slice.value for one in ast.walk(node) if isinstance(one, ast.Subscript) and isinstance(one.value, ast.Name)
-            and one.value.id == name and isinstance(one.slice, ast.Constant)}
-
-
-def realtime_fields():
-    """The realtime configuration's sections and fields, from the protocol's own defaults."""
-    from turnstile import realtime
-    fields = {'Realtime session': set(realtime.SESSION_FIELDS),
-              'Realtime function tool': literal_set(function('turnstile/realtime.py', 'checked_tools'), 'filler')}
-    fields |= {f'Realtime {name}': set(values) for name, values in realtime.SECTION_FIELDS.items()}
-    return fields
-
-
-def code_fields():
-    """Each field list in the brief, read from its validator's allowlist."""
-    soundroom = 'soundroom/requests.py'
-    responses, images = 'turnstile/responses.py', 'mirrorwall/requests.py'
-    inputs = function(responses, 'append_input')
-    advanced = function(images, 'checked_advanced')
-    classifier, shim = function('loadcoach/classifier.py', 'validate'), function('loadcoach/classifier.py', 'shim_request')
-    return {
-        'Strata chat': literal_set(function('engines/strata/runtime.py', 'checked_request'), 'min_p'),
-        'Agent chat': literal_set(function('plugins/_runtime.py', 'chat'), 'reasoning_effort', ast.Tuple),
-        'Responses': literal_set(function(responses, 'chat_request'), 'previous_response_id'),
-        'Responses message item': literal_set(inputs, 'role'),
-        'Responses image part': literal_set(inputs, 'image_url'),
-        'Responses function_call item': literal_set(inputs, 'arguments'),
-        'Responses function_call_output item': literal_set(inputs, 'output'),
-        'Responses mcp_approval_response item': literal_set(function('turnstile/response_tools.py', 'prepare'), 'approval_request_id'),
-        'Responses text format': literal_set(function(responses, 'chat_request'), 'schema'),
-        'Responses function tool': literal_set(function(responses, 'function_tools'), 'parameters'),
-        'Responses MCP tool': literal_set(function('turnstile/tool_loop.py', 'configuration'), 'server_label'),
-        'JSON Schema keywords': literal_set(function('weightroom/extraction.py', 'schema_checked'), 'pattern'),
-        'Classifier question': literal_set(classifier, 'criteria'),
-        'Classifier noul criteria': literal_set(classifier, 'true'),
-        'Classifier chat': literal_set(shim, 'top_logprobs'),
-        'Classifier schema': literal_set(shim, 'additionalProperties'),
-        'Classifier property': literal_set(shim, 'x-levels'),
-        'Image advanced': literal_set(advanced, 'clip_skip'),
-        'Image slg': literal_set(advanced, 'layer_start'),
-        'Image hires': literal_set(advanced, 'denoising_strength'),
-        'Image control': literal_set(function(images, 'checked_control'), 'edges'),
-        'Image upscale_with': literal_set(function(images, 'checked_upscale_with'), 'tile'),
-        'Workflow call': set(constant('mirrorwall/graph_run.py', 'CALLER_FIELDS')),
-        'Script line': set(constant(soundroom, 'LINE_FIELDS')),
-        'Video poster': literal_set(function('mirrorwall/video_api.py', 'poster'), 'b64_json'),
-        'File upload form': subscripts(function('turnstile/batches.py', 'file_upload'), 'form'),
-        'Extraction preset': literal_set(function('turnstile/extractions.py', 'presets'), 'spec'),
-        'Extraction review': literal_set(function('turnstile/extractions.py', 'review'), 'reviewed'),
-        'Image': literal_set(function('mirrorwall/requests.py', 'checked_request'), 'prompt') | set(constant('turnstile/media_jobs.py', 'BACKGROUND_FIELDS')),
-        'Video': literal_set(function('mirrorwall/video.py', 'checked_request'), 'prompt'),
-        'Speech': set(constant(soundroom, 'SPEECH_FIELDS')),
-        'Transcription': set(constant(soundroom, 'TRANSCRIPTION_FIELDS')),
-        'Music and sound': set(constant(soundroom, 'GENERATION_FIELDS')) | set(constant('turnstile/media_jobs.py', 'BACKGROUND_FIELDS')),
-        'Script': set(constant(soundroom, 'SCRIPT_FIELDS')) | set(constant('turnstile/media_jobs.py', 'BACKGROUND_FIELDS')),
-        'Voice': set(constant('soundroom/front.py', 'VOICE_FIELDS')),
-        'Hold': set(constant('turnstile/app.py', 'HOLD_FIELDS')),
-        'Transcription job': set(constant('soundroom/longform.py', 'JOB_FIELDS')),
-        **realtime_fields(),
-        'Voice consent': set(constant('soundroom/front.py', 'CONSENT_FIELDS')),
-        'Rerank': literal_set(function('loadcoach/rerank.py', 'checked'), 'query'),
-        'Classifier': literal_set(function('loadcoach/classifier.py', 'validate'), 'questions'),
-        'Batch': literal_set(function('turnstile/batches.py', 'batch_start'), 'input_file_id'),
-        'Extraction': literal_set(function('weightroom/extraction.py', 'specification'), 'asset_id'),
-        'Batch endpoints': set(constant('loadcoach/batches.py', 'ENDPOINTS')),
-        'Sign-in page sign-in': set(constant('turnstile/sso_routes.py', 'SIGN_IN_FIELDS')),
-        'Own password': set(constant('turnstile/sso_routes.py', 'PASSWORD_FIELDS')),
-        'Own authenticator': set(constant('turnstile/sso_routes.py', 'SECOND_STEP_FIELDS')),
-        'Token request': set(constant('turnstile/sso_routes.py', 'TOKEN_FIELDS')),
-    }
 
 
 def documented_fields():
@@ -156,25 +31,6 @@ def documented_fields():
         assert label not in found, f'{label} is listed twice'
         found[label] = set(re.findall(r'`([^`]+)`', names))
     return found
-
-
-def code_routes():
-    """Client-facing routes: declared /v1 and /owg routes, plus paths the gateways dispatch by hand."""
-    from weightroom import system_docs
-    declared = {(row['method'], normal(row['path']))
-                for group in system_docs.api_reference(system_docs.source_files('api')) for row in group['rows']
-                if row['path'].startswith(('/v1/', '/owg/'))}
-    # Dispatched inside Turnstile's pass_on or LoadCoach's /v1/{path:path} proxy, so absent from declarations.
-    turnstile = (ROOT / 'turnstile/app.py').read_text(encoding='utf-8')
-    loadcoach = (ROOT / 'loadcoach/app.py').read_text(encoding='utf-8')
-    assert 'path == "/v1/workflows"' in turnstile and "'/v1/audio/translations'" in turnstile
-    assert "request.url.path == '/v1/rerank'" in loadcoach
-    dispatched = {('GET', '/v1/workflows'), ('POST', '/v1/audio/translations')}
-    assert "path == '/v1/holds'" in turnstile
-    dispatched |= {('POST', '/v1/holds'), ('GET', '/v1/holds'), ('GET', '/v1/holds/{id}'), ('POST', '/v1/holds/{id}'), ('DELETE', '/v1/holds/{id}')}
-    dispatched |= {('POST', path) for path in constant('loadcoach/batches.py', 'ENDPOINTS')}
-    dispatched |= {('POST', path) for path in constant('loadcoach/classifier.py', 'NATIVE_PATHS')}
-    return declared, declared | dispatched
 
 
 def section(anchor):
@@ -295,6 +151,9 @@ def test_thinking_example_is_accepted_by_the_gateway(fake_llama_server, tmp_path
         assert refused.status_code == 400 and refused.json()['error']['code'] == 'unsupported_parameter'
 
 
+# OpenAPI vendor extension names share the HTTP custom-header prefix.
+OPENAPI_EXTENSIONS = {'x-batch-endpoints', 'x-websocket-paths'}
+
 PACKAGES = ('turnstile', 'loadcoach', 'mirrorwall', 'soundroom', 'weightroom', 'toollocker', 'voice', 'plugins', 'engines')
 
 # Ordinary headers the code reads from requests that an app does not send to the API, each with the reason.
@@ -324,7 +183,8 @@ def code_headers():
             if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
                 value = node.value.decode('latin-1') if isinstance(node.value, bytes) else node.value
                 if re.fullmatch(r'[xX]-[A-Za-z0-9-]*[A-Za-z0-9]', value):
-                    custom.add(value.lower())
+                    if value.lower() not in OPENAPI_EXTENSIONS:
+                        custom.add(value.lower())
             read = node.func if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ('get', 'getlist') else None
             target = read.value if read else node.value if isinstance(node, ast.Subscript) else None
             key = (node.args[0] if read and node.args else None) if read else node.slice if isinstance(node, ast.Subscript) else None
@@ -352,32 +212,6 @@ def test_every_header_is_documented():
     assert not set(NOT_APP_HEADERS) - standard, f'stale NOT_APP_HEADERS: {sorted(set(NOT_APP_HEADERS) - standard)}'
     unnamed = sorted(header for header in standard - set(NOT_APP_HEADERS) if not named(page, header))
     assert not unnamed, f'document these request headers in the brief, or add them to NOT_APP_HEADERS with a reason: {unnamed}'
-
-
-def handler(row, files):
-    """The function that serves one declared route."""
-    owner = next(path for path in files if row['id'].startswith('endpoint-' + re.sub(r'[^a-z0-9]+', '-', path.lower()) + '-'))
-    *container, name = row['handler'].split('.')
-    candidates = [ROOT / owner] if not container else sorted((ROOT / owner.split('/')[0]).rglob('*.py'))
-    for path in candidates:
-        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
-            if container and not (isinstance(node, ast.ClassDef) and node.name == container[-1]):
-                continue
-            for one in ast.walk(node):
-                if isinstance(one, (ast.FunctionDef, ast.AsyncFunctionDef)) and one.name == name:
-                    return one
-    raise AssertionError(f'no handler {row["handler"]} for {row["method"]} {row["path"]}')
-
-
-def query_reads(node):
-    """Query parameter names read as `….query_params.get('name')` or `….query_params['name']`."""
-    names = set()
-    for one in ast.walk(node):
-        call = one.func if isinstance(one, ast.Call) and isinstance(one.func, ast.Attribute) and one.func.attr in ('get', 'getlist') else None
-        target, key = (call.value, one.args[0] if one.args else None) if call else (one.value, one.slice) if isinstance(one, ast.Subscript) else (None, None)
-        if isinstance(target, ast.Attribute) and target.attr == 'query_params' and isinstance(key, ast.Constant):
-            names.add(key.value)
-    return names
 
 
 def test_every_query_parameter_is_documented():
@@ -409,3 +243,25 @@ def test_every_query_parameter_is_documented():
     assert 'request.query_params.get("key", "")' in (ROOT / 'turnstile/accounts.py').read_text(encoding='utf-8')
     assert 'if name == "node"' in (ROOT / 'turnstile/app.py').read_text(encoding='utf-8')
     assert '`key`' in written and '`node`' in written
+
+
+def test_openapi_matches_the_brief_and_gateway(fake_llama_server):
+    from turnstile.api_contract import contract_schema
+
+    with gateway(fake_llama_server) as caller:
+        headers = add_user(caller, 'schema-reader', 'admin')
+        assert caller.get('/v1/openapi.json').status_code == 401
+        answer = caller.get('/v1/openapi.json', headers=headers)
+    assert answer.status_code == 200, answer.text
+    document = answer.json()
+    routes = {(method.upper(), path) for path, operations in document['paths'].items() for method in operations}
+    routes.update(('WS', path) for path in document['x-websocket-paths'])
+    assert routes == documented_routes()
+    fields = documented_fields()
+    schemas = document['components']['schemas']
+    assert document['x-batch-endpoints'] == sorted(fields.pop('Batch endpoints'))
+    assert {name: set(schema['properties']) for name, schema in schemas.items()} == {
+        contract_schema(label): names for label, names in fields.items()}
+    edits = document['paths']['/v1/images/edits']['post']['requestBody']['content']
+    assert edits['application/json']['schema']['$ref'] == '#/components/schemas/Image'
+    assert edits.keys() == {'application/json', 'multipart/form-data'}

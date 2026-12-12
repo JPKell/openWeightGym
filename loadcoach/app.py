@@ -374,8 +374,9 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """One model, with the same four fields OpenAI gives. `created` is the age of its file."""
         try:
             created = int(Path(library.get(name)["flags"]["model"]).stat().st_mtime)
+            present = True
         except (OSError, TypeError):  # its file is missing, or the model was removed this instant
-            created = 0
+            created, present = 0, False
         # Two fields OpenAI does not have: exactly which model this is, and the llama-server that would run it. A benchmark keeps them with its result.
         marks = {"model_id": library.identity(name), "fingerprint": library.fingerprint(library.get(name), name), "build": runner.known_version(library.get(name))}
         marks['engine_id'] = engine_for(library.get(name)).id
@@ -387,10 +388,11 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
                          limits=marks['capabilities']['limits'])
         marks.update(runner.model_metadata(name))
         if marks['capabilities'].get('video_generation'):
-            from mirrorwall.video import defaults as video_defaults, limits as video_limits
+            from mirrorwall.video import defaults as video_defaults, limits as video_limits, video_parameters
             options=library.get(name)['sdcpp']
             evidence,_=runner.image_evidence(name,library.get(name))
             evidence=evidence if evidence.get('runtime_capabilities') or evidence.get('qualified') else {}
+            marks['parameters'] = video_parameters(library.get(name))
             marks['video_workflow']={'exclusive':True,'family':options['family'],'mode':'vid_gen',
                 'vae_tiling':options.get('vae_tiling',False),'temporal_tiling':options.get('temporal_tiling',False),
                 'defaults':video_defaults(library.get(name)),'limits':video_limits(library.get(name)),
@@ -402,7 +404,9 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
                 'loras':{key:{'scale':entry.get('scale',1)} for key,entry in options.get('loras',{}).items()}}
         if marks['capabilities'].get('image_generation'):
             from mirrorwall.model import defaults as image_defaults,limits as image_limits
+            from mirrorwall.requests import image_parameters
             options=library.get(name)['sdcpp']
+            marks['parameters'] = image_parameters(library.get(name))
             marks['image_workflow']={'exclusive':library.get(name).get('alone',False),'family':options['family'],'defaults':image_defaults(library.get(name)),
                                      'limits':image_limits(library.get(name)),'split_mode':options.get('split_mode','single'),
                                      'reference_megapixels':options.get('reference_megapixels',1),
@@ -412,10 +416,11 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
                                      'loras':{key:{'scale':entry.get('scale',1)} for key,entry in options.get('loras',{}).items()},
                                      'qualification':qualifier.state(name,library.get(name))}
         if marks['capabilities'].get('audio'):
-            from soundroom.model import profile as audio_profile
+            from soundroom.model import audio_parameters, profile as audio_profile
             if marks["engine_id"] == "whispercpp":
                 from engines.whisper_cpp.model import profile as audio_profile
             marks['audio_profile'] = audio_profile(library.get(name), getattr(config, "engines", {}).get(marks["engine_id"], {}).get("manifest", ""))
+            marks["parameters"] = audio_parameters(marks["audio_profile"])
             marks["translates"] = marks["capabilities"].get("translates", False)
         marks['name_history'] = library.name_history(name)
         marks['local_model_guard'] = True
@@ -431,9 +436,13 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             marks['context_tokens'] = request_context(minimum_flags)
         # The window range, and the window of the copy running now: what the next request would get without a reload.
         marks['context'] = context_range(library.get(name))
-        running = runner.serving(name, library.get(name)) if marks['context'] else None
+        running = runner.serving(name, library.get(name))
+        marks['network'] = 'local'
+        marks['availability'] = 'can_load' if present else 'unavailable'
         if running and running.ready and not running.dead() and runner.answers(running, library.get(name)):
-            marks['loaded_context'] = request_context(running.settings['flags'])
+            marks['availability'] = 'ready'
+            if marks['context']:
+                marks['loaded_context'] = request_context(running.settings['flags'])
         return {"id": name, "object": "model", "created": created, "owned_by": "loadcoach",
                 **{key: value for key, value in marks.items() if value}, "order": library.place(name)}
 

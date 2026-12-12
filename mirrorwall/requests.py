@@ -213,6 +213,37 @@ def checked_upscale_with(asked,result):
     return {"upscaler":value["upscaler"],"factor":factor,"tile":tile}
 
 
+IMAGE_NUMBER_RANGES = {"guidance": (0, 20, 1), "cfg_scale": (0, 30, 1), "strength": (0, 1, .75)}
+MIN_IMAGE_SIDE = 256
+
+
+def image_alignment(settings):
+    """Return the pixel alignment used by this image profile."""
+    return 32 if (settings or {}).get('sdcpp', {}).get('family') == 'qwen-image-2.1' else 16
+
+
+def image_parameters(settings):
+    """Publish bounds for generation and edits from the request validator's profile."""
+    most = model.limits(settings)
+    options = settings.get('sdcpp', {})
+    alignment = image_alignment(settings)
+    minimum, maximum, _ = IMAGE_NUMBER_RANGES['cfg_scale']
+    if not settings.get('alone') and model.defaults(settings)['cfg_scale'] == 1:
+        minimum = maximum = 1
+    return {
+        'width': {'min': MIN_IMAGE_SIDE, 'max': most['max_width'] // alignment * alignment, 'step': alignment},
+        'height': {'min': MIN_IMAGE_SIDE, 'max': most['max_height'] // alignment * alignment, 'step': alignment},
+        'max_pixels': most['max_pixels'], 'steps': {'min': 1, 'max': most['max_steps']},
+        'guidance': {'min': IMAGE_NUMBER_RANGES['guidance'][0], 'max': IMAGE_NUMBER_RANGES['guidance'][1]},
+        'cfg_scale': {'min': minimum, 'max': maximum},
+        'sampler': list(model.SAMPLERS), 'scheduler': list(model.SCHEDULERS),
+        'loras': {name: {'default': entry.get('scale', 1), 'min': -4, 'max': 4}
+                  for name, entry in options.get('loras', {}).items()},
+        'references': {'min': 0, 'max': most['max_references']},
+        'mask': {'supported': most['max_references'] > 0, 'requires': 'references'},
+    }
+
+
 def checked_request(asked,settings=None):
     """Normalize supported OpenAI fields and explicit openWeightGym image extensions."""
     if not isinstance(asked,dict):
@@ -242,15 +273,15 @@ def checked_request(asked,settings=None):
         result.update(width=width,height=height)
     result.pop("size",None)
     maximum=model.limits(settings) if settings else {"max_width":4096,"max_height":4096,"max_pixels":16777216,"max_steps":200,"max_images":64,"max_references":8}
-    for key,lo,hi in (("width",256,maximum["max_width"]),("height",256,maximum["max_height"]),
+    for key,lo,hi in (("width",MIN_IMAGE_SIDE,maximum["max_width"]),("height",MIN_IMAGE_SIDE,maximum["max_height"]),
                       ("steps",1,maximum["max_steps"]),("n",1,maximum["max_images"]),("seed",-1,2**31-1)):
         value=result[key]
         if type(value) is not int or not lo<=value<=hi:
             raise ValueError(f"{key} must be an integer from {lo} to {hi}.")
-    alignment=32 if settings and settings.get('sdcpp',{}).get('family')=='qwen-image-2.1' else 16
+    alignment=image_alignment(settings)
     if result["width"]%alignment or result["height"]%alignment or result["width"]*result["height"]>maximum["max_pixels"]:
         raise ValueError(f"Dimensions must be multiples of {alignment} within the workflow's pixel limit.")
-    for key,lo,hi,default in (("guidance",0,20,1),("cfg_scale",0,30,1),("strength",0,1,.75)):
+    for key,(lo,hi,default) in IMAGE_NUMBER_RANGES.items():
         value=result.get(key,default)
         if type(value) not in (int,float) or not math.isfinite(value) or not lo<=value<=hi:
             raise ValueError(f"Invalid {key}.")

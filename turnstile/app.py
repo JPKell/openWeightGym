@@ -1977,6 +1977,58 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             return await read_on(request, user, body, upstream)
         return relay(upstream)
 
+    async def public_openapi(request: Request, user: User) -> Response:
+        """GET /v1/openapi.json gives a caller the app endpoint and request field inventory."""
+        from turnstile.api_contract import openapi_document
+        return JSONResponse(openapi_document())
+
+    def discovery_parameters(model, policy):
+        """Apply the caller's current video policy to a retained or live profile."""
+        if workflow := model.get('video_workflow'):
+            from mirrorwall.video import video_parameters
+            return video_parameters({'sdcpp': {'family': workflow['family'], 'limits': workflow['limits']}}, policy)
+        return model.get('parameters')
+
+    def discovery_models(listed, user, missing):
+        """Enrich the caller's models and roles with current placement and network evidence."""
+        policy = content_limits.for_user(user)
+        priorities = ('ready', 'can_load', 'asleep', 'unavailable')
+        for model in listed['data']:
+            if model.get('owned_by') != 'loadcoach':
+                continue
+            model['network'] = 'local'
+            parameters = discovery_parameters(model, policy)
+            if parameters:
+                model['parameters'] = parameters
+            for location in model.get('locations', []):
+                name = location['machine']
+                if not location.get('enabled', True):
+                    location['availability'] = 'unavailable'
+                elif name in missing and location.get('availability') != 'unavailable':
+                    location['availability'] = ('asleep' if notice.get('action') == 'sleep' and notice.get('machine') == name
+                                                else 'unavailable')
+                else:
+                    location.setdefault('availability', 'ready' if 'loaded_context' in location else 'can_load')
+                if user is not None and not user.can('load') and location['availability'] != 'ready':
+                    location['availability'] = 'unavailable'
+                if model.get('video_workflow') and 'parameters' in location:
+                    seconds = location['parameters']['seconds']
+                    location['parameters'] = {**location['parameters'], 'seconds': {
+                        **seconds, 'max': min(seconds['max'], policy['video_max_seconds'])}}
+            if model.get('locations'):
+                model['availability'] = min((location['availability'] for location in model['locations']), key=priorities.index)
+            else:
+                model.setdefault('availability', 'ready' if 'loaded_context' in model else 'can_load')
+        said = routing.with_roles(listed)
+        by_id = {model['id']: model for model in listed['data']}
+        for model in said['data']:
+            if model.get('owned_by') == 'role':
+                choices = [by_id[name] for name in routing.roles.get(model['id'])['models'] if name in by_id]
+                model['network'] = 'internet' if any(one.get('network') == 'internet' for one in choices) else 'local'
+                model['availability'] = min((one.get('availability', 'unavailable') for one in choices),
+                                            key=priorities.index, default='unavailable')
+        return said
+
     async def combined_view(request: Request, user: User, path: str) -> Response:
         """A caller sees retained deployments and answering machines' active work."""
         names = machines.active_names if path == "/v1/models" else machines.names
@@ -1984,9 +2036,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                                          for name in names))
         found = {name: answer.json() for name, answer in zip(names, answers) if answer is not None and answer.status_code == 200}
         if not found and path == "/v1/models" and not names:
-            return JSONResponse(routing.with_roles({"object": "list", "data": [
-                hosted.described(name) for name in hosted.offered(user)],
-                "unavailable_machines": [], "available_machines": []}))
+            return JSONResponse(discovery_models({"object": "list", "data": [
+                hosted.described(name, user) for name in hosted.offered(user)],
+                "unavailable_machines": [], "available_machines": []}, user, ()))
         only = node("")
         if not found and path == "/v1/models" and only:  # one node: wake it, as the old default node was
             if NO_WAKE in request.headers:
@@ -2009,7 +2061,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             listed = [model for model in listed if
                       (any(one.get("enabled", True) for one in model["locations"]) if model.get("locations") else
                        model_locations.enabled(only, model.get("model_id")))]
-            listed.extend(hosted.described(name) for name in hosted.offered(user))
+            listed.extend(hosted.described(name, user) for name in hosted.offered(user))
             listed = [model for model in listed if platform().model_enabled(model)]
             missing = sorted(name for name, answer in zip(names, answers)
                              if answer is None or answer.status_code != 200 or answer.headers.get("x-suite-retained"))
@@ -2017,9 +2069,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                 for location in model.get("locations", []):
                     if location["machine"] in missing:
                         location.pop("loaded_context", None)
-            return JSONResponse(routing.with_roles({"object": "list", "data": listed,
-                                                    "unavailable_machines": missing,
-                                                    "available_machines": sorted(set(names) - set(missing))}))
+            return JSONResponse(discovery_models({"object": "list", "data": listed,
+                                                 "unavailable_machines": missing,
+                                                 "available_machines": sorted(set(names) - set(missing))}, user, missing))
         primary = next(iter(found.values()), {})
         combined = {**primary, "unavailable_machines": sorted(set(names) - set(found))}
         for status_field in ("running", "waiting", "holds", "loaded", "active_batches"):
@@ -2075,8 +2127,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         await upstream.aclose()
         if request.url.path == "/v1/models":
             if user is not None:  # the outside models are the control node's own: compute does not list them
-                said["data"] = [*said["data"], *(hosted.described(name) for name in hosted.offered(user))]
-            return JSONResponse(routing.with_roles(said))
+                said["data"] = [*said["data"], *(hosted.described(name, user) for name in hosted.offered(user))]
+            return JSONResponse(discovery_models(said, user, ()))
         if request.url.path == "/loadcoach/status":
             if user is not None:
                 outside = hosted.status(user)
@@ -3854,6 +3906,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     from turnstile.classifier import routes as classifier_routes
     app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
+                            Route("/v1/openapi.json", signed_in(caller, log, public_openapi)),
                             Route("/turnstile/accounts", accounts_list),
                             Route("/turnstile/machines", machines_list),
                             Route("/turnstile/machines/{name}/lifecycle", machine_lifecycle, methods=["POST"]),

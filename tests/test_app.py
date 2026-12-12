@@ -220,6 +220,8 @@ def test_the_models_endpoints_match_openai(fake_llama_server, tmp_path):
         assert entry['model_id'].startswith('model_') and entry['name_history']
         entry.pop('model_id'), entry.pop('name_history')
         assert entry.pop('local_model_guard') is True
+        assert entry.pop('network') == 'local'
+        assert entry.pop('availability') == ('can_load' if entry['id'] == 'small' else 'unavailable')
         assert entry.pop('engine_id') == 'llama_cpp'
         assert entry.pop('capabilities')['native_probes'] is True
         assert entry.pop('order') == 10

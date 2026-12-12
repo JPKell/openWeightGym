@@ -179,6 +179,14 @@ def config_from(path: Path, data: dict, file: dict | None = None) -> Config:
     return config
 
 
+def public_tool(name, server, described):
+    """Preserve MCP hints and mark tools that may send requests over the network."""
+    annotations = described.get('annotations')
+    annotations = dict(annotations) if isinstance(annotations, dict) else {}
+    annotations['network'] = ('internet' if isinstance(server, Remote) or annotations.get('network') == 'internet' else 'local')
+    return {**described, 'name': name, 'annotations': annotations}
+
+
 def note_changes(tools: dict[str, tuple[Server, dict]], log: Log) -> None:
     """Write to the log every tool that is new, or whose description has changed since last time.
 
@@ -416,7 +424,8 @@ def build_app(config: Config) -> Starlette:
         if method == "ping":
             return answer({})
         if method == "tools/list":
-            return answer({"tools": [{**described, "name": name} for name, (_, described) in allowed.items()]})
+            return answer({"tools": [public_tool(name, server, described)
+                                     for name, (server, described) in allowed.items()]})
         if method == "tools/call":
             name, arguments = params.get("name"), params.get("arguments") or {}
             if name not in allowed or not isinstance(arguments, dict):

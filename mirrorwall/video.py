@@ -44,9 +44,33 @@ def number(value, name, minimum, maximum, *, integer=False):
     return value
 
 
+MIN_SECONDS, MIN_FRAMES, MAX_FRAMES = .1, 5, 601
+
+
+def fps_bounds(family):
+    """Return the accepted frame rate range for a video family."""
+    return (24, 24) if family == 'minimax-h3' else (1, 60)
+
+
+def video_parameters(settings, account_limits=None):
+    """Expose the video bounds and the frame normalization used at admission."""
+    maximum = limits(settings)
+    family = settings.get('sdcpp', {}).get('family')
+    least_fps, most_fps = fps_bounds(family)
+    return {
+        'seconds': {'min': MIN_SECONDS,
+                    'max': min(maximum['max_seconds'], (account_limits or {}).get('video_max_seconds', maximum['max_seconds']))},
+        'fps': {'min': least_fps, 'max': most_fps},
+        'frames': {'min': MIN_FRAMES, 'max': MAX_FRAMES, 'max_effective': maximum['max_frames'],
+                   'step': 17 if family == 'minimax-h3' else 4,
+                   'round': 'up' if family == 'minimax-h3' else 'down'},
+        'max_pixel_frames': maximum['max_pixel_frames'],
+    }
+
+
 def frame_count(target, family):
     """Mirror native normalization: ordinary 4n+1 downward, MiniMax 17k+5 upward."""
-    number(target,'frames',5,601,integer=True)
+    number(target,'frames',MIN_FRAMES,MAX_FRAMES,integer=True)
     if family=='minimax-h3':
         return 5+17*math.ceil((target-5)/17)
     return 1+4*((target-1)//4)
@@ -121,14 +145,12 @@ def checked_request(asked, settings=None, *, capabilities=None, account_limits=N
     # Portrait presets use the same maximum side and area budget as landscape.
     if result['width']*result['height']>policy.get('video_max_width',1280)*policy.get('video_max_height',1280):
         raise ValueError('Video dimensions exceed the account pixel limit.')
-    for key,lo,hi in [('fps',1,60),('steps',1,maximum['max_steps']),('seed',-1,2**31-1)]:
+    for key,lo,hi in [('fps',*fps_bounds(family)),('steps',1,maximum['max_steps']),('seed',-1,2**31-1)]:
         number(result[key],key,lo,hi,integer=True)
-    if family=='minimax-h3' and result['fps']!=24:
-        raise ValueError('MiniMax-H3 requires 24 fps.')
     seconds=result['seconds']
     if isinstance(seconds,str) and re.fullmatch(r'\d+(?:\.\d+)?',seconds):
         seconds=float(seconds)
-    number(seconds,'seconds',.1,min(maximum['max_seconds'],policy.get('video_max_seconds',10)))
+    number(seconds,'seconds',MIN_SECONDS,min(maximum['max_seconds'],policy.get('video_max_seconds',10)))
     target=asked.get('frames',math.floor(seconds*result['fps']))
     frames=frame_count(target,family)
     effective=frames/result['fps']

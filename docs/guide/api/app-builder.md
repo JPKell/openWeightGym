@@ -273,6 +273,25 @@ openWeightGym facts:
  "available_machines": ["gpu-1"], "unavailable_machines": []}
 ```
 
+- `network` is `local` for inference on OWG nodes and `internet` for hosted inference.
+  A role is `internet` if any of its permitted models can use a hosted provider.
+- `availability` is `ready` for a loaded copy or configured hosted route, `can_load` for
+  an eligible local copy on an answering node, `asleep` after a reported sleep, or
+  `unavailable` when no eligible copy can currently answer. It is advisory. A seconds-valued
+  `estimated_wait` can be absent when there is no estimate.
+- Media `parameters` declare the profile bounds. For images, construct sizes from `width` and
+  `height` (`min`, `max`, `step`) and keep their product within `max_pixels`. The object
+  includes `steps`, `guidance`, `cfg_scale`, `sampler`, `scheduler`, configured `loras`,
+  `references` and `mask`. A mask needs a reference image. If the model is hosted on multiple
+  nodes with different profiles, each location lists its own bounds. Use that location's
+  node selector when building a form from its bounds.
+- Video parameters include `seconds`, `fps`, `frames` and `max_pixel_frames`. Derive a
+  target frame count by rounding seconds × fps down, then apply `frames.step` from
+  `frames.min` in the stated `frames.round` direction. The resulting count must fit
+  `frames.max_effective`, the resulting duration and the pixel-frame budget.
+- Audio parameters include `modes`, `limits`, `max_seconds`, and declared engine `options`.
+  Generation exposes a `duration` range. Where available, the object includes voice choices
+  (`voices`) or language choices (`languages`). List saved voices at `GET /v1/voices`.
 - `capabilities` says what the model can do. Treat a missing key as "no", except `tools`, which
   is listed only when a model cannot call tools.
 - `embedding: true` marks an embedding model and `rerank: true` a reranker. Like every other
@@ -294,14 +313,21 @@ openWeightGym facts:
   or outside providers; extraction models and records leave them out too. An account that may
   manage models is the exception.
 
+MCP `tools/list` returns `annotations.network` on each tool. Remote tools and tools that
+declare outside access are `internet`. Other locally run tools are `local`.
+
 ## Endpoint index {#app-endpoints}
 
 All paths are on the model API listener unless the table says otherwise. `{id}` is the resource
-identifier returned when it was created.
+identifier returned when it was created. The OpenAPI inventory uses the same route and field
+sources as this guide. It includes closed field-set schemas where the server has a dedicated
+allowlist and WebSocket operations under `x-websocket-paths`. See the sections below for
+request types, cross-field constraints, examples, and response bodies.
 
 | Endpoint | Purpose |
 |---|---|
 | `GET /v1/models` | Models and roles this account may use |
+| `GET /v1/openapi.json` | Authenticated OpenAPI 3.1 endpoint and request-field inventory |
 | `GET /v1/models/{id}` | One model entry |
 | `POST /v1/chat/completions` | OpenAI chat, streaming, tools, JSON schema output, vision |
 | `POST /v1/completions` | OpenAI raw text completion, for models whose `raw_completion` capability is true |

@@ -303,3 +303,20 @@ def profile(settings, manifest):
             "device": "cpu" if settings.get("gpus", 1) == 0 else "gpu", "options": declared_options,
             "defaults": options.get("defaults", {}), "help": family.get("help", ""), "lyrics_required": family.get("lyrics_required", False),
             "turbo": turbo}
+
+
+def audio_parameters(profile):
+    """Describe accepted modes and the voice and language choices declared by the engine."""
+    kind = profile['kind']
+    choices = {option['name']: option['values'] for option in profile.get('options', []) if 'values' in option}
+    fields = {'modes': profile.get('modes', [kind]) if kind in GENERATION else [kind],
+              'max_seconds': profile['limits']['max_seconds'],
+              'limits': profile['limits'], 'options': profile.get('options', [])}
+    if kind in GENERATION:
+        fields['duration'] = {'min': 1, 'max': profile['limits']['max_seconds']}
+    if kind in ('speech', 'clone', 'design'):
+        fields['voices'] = {'presets': choices.get('voice', choices.get('speaker', [])), 'saved': '/v1/voices',
+                            'reference': kind == 'clone', 'instructions': kind == 'design'}
+    if 'language' in choices:
+        fields['languages'] = choices['language']
+    return fields
