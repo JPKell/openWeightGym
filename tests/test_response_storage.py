@@ -90,7 +90,9 @@ def test_create_default_get_input_paging_delete(stored):
     response = create(client, input=[{'role': 'user', 'content': 'one'}, {'role': 'user', 'content': 'two'}])
     assert response['store'] is True
     path = '/v1/responses/'+response['id']
-    assert client.get(path).json() == response
+    read = client.get(path).json()
+    assert read.pop('owg')['request_id'] == '123'
+    assert read == response
     page = client.get(path+'/input_items?limit=1').json()
     assert page['data'][0]['content'] == 'two' and page['has_more']
     assert page['first_id'] == page['last_id'] == page['data'][0]['id']
@@ -203,7 +205,36 @@ def test_stream_persists_final_object_before_terminal_event(stored, model, statu
     response = client.post('/v1/responses', json={'model': model, 'input': 'Hello', 'stream': True})
     result = events(response.text)[-1]['response']
     assert result['status'] == status
-    assert client.get('/v1/responses/'+result['id']).json() == result
+    read = client.get('/v1/responses/'+result['id']).json()
+    assert read.pop('owg')['completed'] >= read['created_at']
+    assert read == result
+
+
+def test_context_trace_and_same_owner_listing_across_apps(stored):
+    client, store, users, keys, calls = stored
+    first = create(client, project='my.deck', conversation='thread:1', operation='draft-1')
+    assert calls[-1][1]['x-loadcoach-trace'] == 'draft-1'
+    assert 'project' not in calls[-1][0]
+    app_key = users.new_key('alice', via='bob', hours=1)
+    second = client.post('/v1/responses', headers={'Authorization': 'Bearer '+app_key},
+                         json={'model': 'test', 'input': 'Continue', 'previous_response_id': first['id']}).json()
+    context = client.get('/v1/responses/'+second['id']).json()['owg']
+    assert (context['application'], context['project'], context['conversation'], context['operation']) == (
+        'bob', 'my.deck', 'thread:1', None)
+    with store.db:
+        store.db.execute('UPDATE responses SET created=1 WHERE id=?', (first['id'],))
+    page = client.get('/v1/responses', params={'project': 'my.deck', 'limit': 1}).json()
+    assert page['has_more'] and page['last_id'] == second['id']
+    next_page = client.get('/v1/responses', params={'project': 'my.deck', 'limit': 1, 'after': page['last_id']}).json()
+    assert not next_page['has_more'] and next_page['first_id'] == first['id']
+    assert client.get('/v1/responses?project=my.deck&order=asc&limit=1').json()['first_id'] == first['id']
+    assert client.get('/v1/responses?since=1970-01-02T00:00:00Z').json()['first_id'] == second['id']
+    assert client.get('/v1/responses', headers=as_user(keys, 'reader')).json()['data'] == []
+    assert client.get('/v1/responses', params={'after': first['id']}, headers=as_user(keys, 'bob')).status_code == 404
+    for body in ({'operation': 'another'}, {'project': None}):
+        refused = client.post('/v1/responses', headers={'X-LoadCoach-Trace': 'draft-1'},
+                              json={'model': 'test', 'input': 'Hi', **body})
+        assert refused.status_code == 400
 
 
 def test_failed_nonstreaming_requests_are_retained(stored):

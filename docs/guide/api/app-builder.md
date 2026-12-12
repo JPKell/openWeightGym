@@ -306,6 +306,7 @@ identifier returned when it was created.
 | `POST /v1/chat/completions` | OpenAI chat, streaming, tools, JSON schema output, vision |
 | `POST /v1/completions` | OpenAI raw text completion, for models whose `raw_completion` capability is true |
 | `POST /v1/responses` | OpenAI Responses, streaming, server-run MCP tools, stored chains |
+| `GET /v1/responses` | List the caller's stored responses |
 | `GET /v1/responses/{id}` | One stored response |
 | `DELETE /v1/responses/{id}` | Delete a stored response |
 | `GET /v1/responses/{id}/input_items` | Page through a stored response's inputs |
@@ -436,12 +437,28 @@ controls and text, JSON or schema formatting.
   per-account record and byte limits. A configured storage limit returns 409 `storage_limit`.
 - `"stream": true` returns Responses events. Treat `response.completed`, `response.failed` and
   `response.incomplete` as the end.
+- A stored stream continues on the control node after the client disconnects. Use the
+  response ID from `response.created` to read the record after generation finishes.
+  Streams sent with `store: false` stop when the client disconnects.
 - Server-run tools: declare `{"type": "mcp", "server_label": "toollocker", "server_url": "/mcp/docs"}`
   with optional `allowed_tools`. Other MCP servers are refused. Function tools run in the app.
 - Refused: `background`, remote image or file URLs, automatic truncation and other OpenAI
   resource parameters.
 
-**Responses fields:** `model`, `input`, `instructions`, `text`, `store`, `stream`, `max_output_tokens`, `temperature`, `top_p`, `previous_response_id`, `background`, `truncation`, `tools`, `tool_choice`, `parallel_tool_calls`
+**Responses fields:** `model`, `input`, `instructions`, `text`, `store`, `stream`, `max_output_tokens`, `temperature`, `top_p`, `previous_response_id`, `background`, `truncation`, `tools`, `tool_choice`, `parallel_tool_calls`, `project`, `conversation`, `operation`
+
+The optional context fields `project`, `conversation` and `operation` take 1–128 ASCII letters,
+digits, dots, underscores, colons or dashes. Continuations inherit the previous response's
+project and conversation when omitted. An operation sets the request trace. If you supply
+`X-LoadCoach-Trace` too, it must match the operation or the request returns 400.
+
+`GET /v1/responses/{id}` and entries in `GET /v1/responses` add an `owg` object to the stored
+response. It contains `application`, `project`, `conversation`, `operation`, `request_id`,
+`created`, `completed`, `owner_name` and `level`. Unknown attribution, context or request IDs
+are null. Times are Unix seconds. Use `input_items` to read stored inputs separately.
+The list returns `object: "list"`, `data`, `first_id`, `last_id` and `has_more`. It includes
+the caller's records across all apps under their current clearance. An inaccessible or missing
+cursor returns 404 `response_not_found`.
 
 `model` is required. `input` is a string or 1–100 input items. `max_output_tokens` is 1–32768,
 `temperature` 0–2 and `top_p` 0–1. `background` may only be `false` and `truncation` only
@@ -1126,6 +1143,7 @@ below read these as well; an endpoint not listed takes no other query parameters
 | `GET /v1/videos` | `after`, `limit`, `order` | `after` is the last job ID of the previous page; `limit` 1–100 (default 20); `order` `asc` or `desc` (default) |
 | `GET /v1/videos/{id}/content` | `variant` | `video` (default, WebM) or `thumbnail` (the poster) |
 | `GET /v1/responses/{id}/input_items` | `after`, `limit`, `order` | As for videos, with item IDs |
+| `GET /v1/responses` | `project`, `conversation`, `operation`, `application`, `model`, `status`, `since`, `until`, `after`, `limit`, `order` | Exact-match filters plus inclusive ISO 8601 creation times with UTC offsets. Use `last_id` as `after`. Limit 1–100 (default 20), order `asc` or `desc` (default) |
 | `WS /v1/realtime` | `session_id` | The `session_id` from `POST /v1/realtime/sessions`; never put the key in the address |
 | `GET /v1/audio/transcriptions/jobs/{id}/content` | `response_format` | `json`, `verbose_json`, `text`, `srt` or `vtt` (default the job's) |
 | `GET /owg/extractions` | `cursor` | The previous page's `next_cursor` |

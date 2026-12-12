@@ -14,6 +14,9 @@
 <div class="col-sm-6 col-lg-3">{{ users_groups('responses', groups, user_groups, filters.user, filters.group) }}</div>
 {% endif %}
 <div class="col-sm-6 col-lg-3"><label for="responses-model" class="form-label">Model</label><input id="responses-model" name="model" value="{{ filters.model }}" class="form-control form-control-sm"></div>
+{% for field in ('application', 'project', 'conversation', 'operation') %}
+<div class="col-sm-6 col-lg-3"><label for="responses-{{ field }}" class="form-label">{{ field|capitalize }}</label><input id="responses-{{ field }}" name="{{ field }}" value="{{ filters[field] }}" class="form-control form-control-sm"></div>
+{% endfor %}
 <div class="col-sm-6 col-lg-3"><label for="responses-status" class="form-label">Status</label><select id="responses-status" name="status" class="form-select form-select-sm"><option value="">All statuses</option>{% for status in ('completed','incomplete','failed') %}<option value="{{ status }}"{{ ' selected' if filters.status == status }}>{{ status|capitalize }}</option>{% endfor %}</select></div>
 <div class="col-sm-6 col-lg-3"><label for="responses-since" class="form-label">From (UTC)</label><input id="responses-since" name="since" type="datetime-local" value="{{ filters.since }}" class="form-control form-control-sm"></div>
 <div class="col-sm-6 col-lg-3"><label for="responses-until" class="form-label">Until (UTC)</label><input id="responses-until" name="until" type="datetime-local" value="{{ filters.until }}" class="form-control form-control-sm"></div>

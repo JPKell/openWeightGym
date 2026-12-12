@@ -15,11 +15,15 @@
   {{ request_fact('ID', record.id) }}
   {{ request_fact('User', record.owner_name) }}
   {% call request_fact('Application') %}{{ response_application(record) }}{% endcall %}
+  {% for field in ('project', 'conversation', 'operation') %}
+  {% if record[field] %}{{ request_fact(field|capitalize, record[field]) }}{% endif %}
+  {% endfor %}
   {{ request_fact('Model', record.model) }}
   {% call request_fact('Status') %}{{ status_badge(record.status, error=record.status == 'failed') }}{% endcall %}
   {% call request_fact('Sensitivity') %}{{ security_badge(record.level) }}{% endcall %}
   {% call request_fact('Created') %}{{ record.created|timestamp }}{% endcall %}
   {% if record.request_id %}{% call request_fact('Model request') %}<a href="/requests/{{ record.request_id|urlencode }}">#{{ record.request_id }}</a>{% endcall %}{% endif %}
+  {% if record.trace %}{% call request_fact('Trace') %}<a href="/log?trace={{ record.trace|urlencode }}">{{ record.trace }}</a>{% endcall %}{% endif %}
 </dl>
 {% endcall %}
 {% call kpi_row('Usage') %}{{ kpi('Input tokens', record.response.usage.input_tokens|count) }}{{ kpi('Output tokens', record.response.usage.output_tokens|count) }}{{ kpi('Reasoning tokens', record.response.usage.output_tokens_details.reasoning_tokens|count) }}{% endcall %}

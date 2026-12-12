@@ -23,7 +23,8 @@ def routes(for_people, page, store):
     async def listing(request, person):
         """Apply native GET filters and SQL pagination within the reader's current scope."""
         user = reader(person)
-        filters = {key: request.query_params.get(key, '')[:1000] for key in ('user', 'group', 'model', 'status', 'q', 'since', 'until')}
+        filters = {key: request.query_params.get(key, '')[:1000] for key in
+                   ('user', 'group', 'model', 'status', 'q', 'since', 'until', 'project', 'conversation', 'operation', 'application')}
         filters['scope'] = request.query_params.get('scope', 'own')
         displayed = dict(filters)
         groups, user_groups = [], {}

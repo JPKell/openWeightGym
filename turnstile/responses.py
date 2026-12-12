@@ -1,11 +1,13 @@
 """OpenAI Responses adaptation over ordinary chat admission and cancellation."""
 
+import asyncio
 import base64
 import binascii
 import json
 import re
 import secrets
 import time
+from datetime import datetime
 from urllib.parse import quote
 
 import anyio
@@ -15,8 +17,9 @@ from starlette.routing import Route
 
 from turnstile.extractions import PRIVATE, read_json
 from weightroom.extraction import MAX_BODY, Problem, image_upload, schema_checked
-from weightroom.response_store import normalized_input, owner_of
+from weightroom.response_store import normalized_input, owner_of, response_object
 from loadcoach.groups import LEVELS
+from loadcoach.observability import LABEL
 
 
 FUNCTION_NAME = re.compile(r'^[a-zA-Z0-9_-]{1,64}$')
@@ -113,9 +116,12 @@ def append_input(messages, item):
 
 def chat_request(body):
     """Validate Responses input and build an ordinary chat request."""
-    allowed = {'model', 'input', 'instructions', 'text', 'store', 'stream', 'max_output_tokens', 'temperature', 'top_p', 'previous_response_id', 'background', 'truncation', 'tools', 'tool_choice', 'parallel_tool_calls'}
+    allowed = {'model', 'input', 'instructions', 'text', 'store', 'stream', 'max_output_tokens', 'temperature', 'top_p', 'previous_response_id', 'background', 'truncation', 'tools', 'tool_choice', 'parallel_tool_calls', 'project', 'conversation', 'operation'}
     if body.keys() - allowed:
         raise Problem('Unsupported Responses parameter.', 400, 'unsupported_parameter')
+    for field in ('project', 'conversation', 'operation'):
+        if field in body and (not isinstance(body[field], str) or not LABEL.fullmatch(body[field])):
+            raise Problem(f'{field} must contain 1–128 ASCII letters, digits, dots, underscores, colons or dashes.')
     if type(body.get('store', True)) is not bool:
         raise Problem('store must be a boolean.')
     if body.get('background', False) is not False or body.get('truncation', 'disabled') != 'disabled':
@@ -470,6 +476,51 @@ class ClosingStream(StreamingResponse):
                 await self.upstream.__aexit__(None, None, None)
 
 
+class DetachedStream(StreamingResponse):
+    """Keep a stored generation draining after its HTTP subscriber disconnects."""
+
+    def __init__(self, source, running):
+        self.source = source
+        self.running = running
+        self.pending = asyncio.Queue(maxsize=1)
+        self.subscribed = True
+        super().__init__(self.events(), status_code=source.status_code)
+        self.raw_headers = source.raw_headers
+
+    async def events(self):
+        while (event := await self.pending.get()) is not None:
+            yield event
+
+    async def produce(self):
+        try:
+            async for chunk in self.source.body_iterator:
+                if self.subscribed:
+                    await self.pending.put(chunk)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await self.source.upstream.__aexit__(None, None, None)
+            if self.subscribed and not asyncio.current_task().cancelling():
+                await self.pending.put(None)
+
+    async def __call__(self, scope, receive, send):
+        task = asyncio.create_task(self.produce())
+        self.running.add(task)
+
+        def done(finished):
+            self.running.discard(finished)
+            if not finished.cancelled() and (error := finished.exception()):
+                asyncio.get_running_loop().call_exception_handler({
+                    'message': 'Stored Responses stream failed', 'exception': error})
+
+        task.add_done_callback(done)
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.subscribed = False
+            if not self.pending.empty():
+                self.pending.get_nowait()
+
+
 async def stream_response(service, body, sent, headers, on_done=None):
     """Open and validate upstream status before sending the first downstream byte."""
     context = service.door.stream('POST', '/v1/chat/completions', json=sent, headers=headers, timeout=None)
@@ -506,6 +557,8 @@ def problem_response(error):
 
 def routes(caller, service, chat_fallback=None):
     """Register creation and the private stored Responses lifecycle on the model gateway."""
+    service.response_streams = set()
+
     def authenticated(request):
         """Resolve the current bearer identity for every read, write and continuation."""
         user = caller(request.headers.get('authorization', '').removeprefix('Bearer '))
@@ -546,6 +599,10 @@ def routes(caller, service, chat_fallback=None):
             if LEVELS.index(level) > LEVELS.index(user.group.max_sensitivity):
                 raise Problem('This sensitivity level is not allowed.', 403, 'sensitivity_not_allowed')
             if body.get('previous_response_id'):
+                parent = store.one(user, body['previous_response_id'], own=True)
+                for field in ('project', 'conversation'):
+                    if parent[field] is not None:
+                        body.setdefault(field, parent[field])
                 prior, previous_level = store.history(user, body['previous_response_id'])
                 level = max(level, previous_level, key=LEVELS.index)
                 first = 1 if 'instructions' in body else 0
@@ -555,6 +612,9 @@ def routes(caller, service, chat_fallback=None):
                 store.capacity(owner_of(user), len(json.dumps(saved).encode()), user)
             headers = {key: value for key, value in request.headers.items()
                        if key == 'authorization' or key.startswith(('x-loadcoach-', 'x-suite-'))}
+            if operation := body.get('operation'):
+                if headers.setdefault('x-loadcoach-trace', operation) != operation:
+                    raise Problem('operation must match X-LoadCoach-Trace when both are provided.')
             if request.headers.get('x-loadcoach-log') != 'off' or level != 'normal':
                 headers['x-loadcoach-sensitivity'] = level
             def finished(result, response_headers):
@@ -569,39 +629,46 @@ def routes(caller, service, chat_fallback=None):
                     actual = service.tool_level(current, headers.get('x-loadcoach-trace')) if hasattr(service, 'tool_level') and headers.get('x-loadcoach-trace') else level
                     stored_level = max(level, actual if actual in LEVELS else level, key=LEVELS.index)
                     store.save(user, saved, result, stored_level, response_headers.get('x-loadcoach-request-id'),
-                               application_label=request.headers.get('x-suite-application', ''))
+                               application_label=request.headers.get('x-suite-application', ''),
+                               trace=headers.get('x-loadcoach-trace'))
             attempted = True
             if tool_context:
                 from turnstile.response_tools import respond as tool_response
                 from turnstile.docs_help import NATIVE
                 token = NATIVE.set(help_question is not None)
                 try:
-                    return await tool_response(tool_context, body, sent, headers, service, user, finished, store)
+                    answer = await tool_response(tool_context, body, sent, headers, service, user, finished, store)
                 finally:
                     NATIVE.reset(token)
-            if sent['stream']:
-                return await stream_response(service, body, sent, headers, finished)
-            answer = await service.door.post('/v1/chat/completions', json=sent, headers=headers, timeout=None)
-            forwarded = {key: value for key, value in answer.headers.items() if key.startswith(('x-loadcoach-', 'x-suite-'))}
-            if not answer.is_success:
-                if storing:
-                    finished(final_body(body, [], status='failed', error={'message': 'Inference request failed.', 'code': 'upstream_error'}), answer.headers)
-                return preserved_response(answer, forwarded)
-            try:
-                result = response_body(answer.json(), body)
-            except (ValueError, Problem) as error:
-                problem = error if isinstance(error, Problem) else Problem('Upstream returned invalid JSON.', 502, 'invalid_upstream_response')
-                if storing:
-                    finished(final_body(body, [], status='failed', error={'message': str(problem), 'code': problem.code}), answer.headers)
-                raise problem
-            finished(result, answer.headers)
-            return JSONResponse(result, headers={**PRIVATE, **forwarded})
+            elif sent['stream']:
+                answer = await stream_response(service, body, sent, headers, finished)
+            else:
+                return await complete(body, sent, headers, finished, storing)
+            return DetachedStream(answer, service.response_streams) if storing and isinstance(answer, ClosingStream) else answer
         except httpx.HTTPError:
             if attempted and storing:
                 finished(final_body(body, [], status='failed', error={'message': 'Model gateway is unavailable.', 'code': 'gateway_unavailable'}), {})
             return problem_response(Problem('Model gateway is unavailable.', 503, 'gateway_unavailable'))
         except Problem as error:
             return problem_response(error)
+
+    async def complete(body, sent, headers, finished, storing):
+        """Complete a non-streamed model request and hand off final storage."""
+        answer = await service.door.post('/v1/chat/completions', json=sent, headers=headers, timeout=None)
+        forwarded = {key: value for key, value in answer.headers.items() if key.startswith(('x-loadcoach-', 'x-suite-'))}
+        if not answer.is_success:
+            if storing:
+                finished(final_body(body, [], status='failed', error={'message': 'Inference request failed.', 'code': 'upstream_error'}), answer.headers)
+            return preserved_response(answer, forwarded)
+        try:
+            result = response_body(answer.json(), body)
+        except (ValueError, Problem) as error:
+            problem = error if isinstance(error, Problem) else Problem('Upstream returned invalid JSON.', 502, 'invalid_upstream_response')
+            if storing:
+                finished(final_body(body, [], status='failed', error={'message': str(problem), 'code': problem.code}), answer.headers)
+            raise problem
+        finished(result, answer.headers)
+        return JSONResponse(result, headers={**PRIVATE, **forwarded})
 
     async def lifecycle(request):
         """Read, delete or page normalized inputs with current identity and clearance."""
@@ -633,11 +700,47 @@ def routes(caller, service, chat_fallback=None):
                 page = items[:limit]
                 return JSONResponse({'object': 'list', 'data': page, 'first_id': page[0]['id'] if page else None,
                                      'last_id': page[-1]['id'] if page else None, 'has_more': len(items)>limit}, headers=PRIVATE)
-            return JSONResponse(record['response'], headers=PRIVATE)
+            return JSONResponse(response_object(record), headers=PRIVATE)
         except Problem as error:
             return problem_response(error)
+
+    async def list_responses(request):
+        """Page the caller's own stored Responses under their current clearance."""
+        try:
+            user = authenticated(request)
+            store = service.responses
+            limit = int(request.query_params.get('limit', '20'))
+            order = request.query_params.get('order', 'desc')
+            if not 1 <= limit <= 100 or order not in ('asc', 'desc'):
+                raise Problem('Use limit 1–100 and order asc or desc.')
+            after = request.query_params.get('after')
+            cursor = store.one(user, after, own=True) if after else None
+            filters = {
+                'project': request.query_params.get('project'),
+                'conversation': request.query_params.get('conversation'),
+                'operation': request.query_params.get('operation'),
+                'application': request.query_params.get('application'),
+                'model': request.query_params.get('model'),
+                'status': request.query_params.get('status'),
+            }
+            dates = {'since': request.query_params.get('since'), 'until': request.query_params.get('until')}
+            for field, text in dates.items():
+                if text is not None:
+                    instant = datetime.fromisoformat(text)
+                    if instant.tzinfo is None:
+                        raise ValueError
+                    filters[field] = instant.timestamp()
+            rows, _ = store.listing(user, filters, limit=limit+1, order=order, after=cursor)
+            page = [response_object(record) for record in rows[:limit]]
+            return JSONResponse({'object': 'list', 'data': page, 'first_id': page[0]['id'] if page else None,
+                                 'last_id': page[-1]['id'] if page else None, 'has_more': len(rows) > limit}, headers=PRIVATE)
+        except Problem as error:
+            return problem_response(error)
+        except (ValueError, OverflowError, OSError):
+            return problem_response(Problem('Use an integer limit and ISO 8601 times with a UTC offset.'))
     from turnstile.docs_help import routes as help_routes
     return [*help_routes(caller, service, create, chat_fallback), Route('/v1/responses', create, methods=['POST']),
+            Route('/v1/responses', list_responses),
             Route('/v1/responses/{identifier}/input_items', lifecycle),
             Route('/v1/responses/{identifier}', lifecycle, methods=['GET', 'DELETE'])]
 

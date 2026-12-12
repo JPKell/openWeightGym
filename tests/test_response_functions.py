@@ -71,7 +71,9 @@ def test_stream_function_arguments_identity_and_storage(stored):
     assert item['arguments'] == ''.join(event['delta'] for event in data if event['type'].endswith('arguments.delta'))
     assert item['id'] == data[2]['item']['id'] and item['call_id'] == 'call_lookup'
     assert result['usage']['total_tokens'] == 6
-    assert client.get('/v1/responses/'+result['id']).json() == result
+    read = client.get('/v1/responses/'+result['id']).json()
+    assert read.pop('owg')['completed'] >= read['created_at']
+    assert read == result
 
 
 def test_parallel_calls_have_independent_output_indices():

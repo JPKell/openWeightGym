@@ -10,6 +10,7 @@ import httpx
 import pytest
 from starlette.applications import Starlette
 
+from loadcoach.groups import Group
 from turnstile.responses import chat_request, response_body, routes
 
 
@@ -36,7 +37,7 @@ class Source(httpx.AsyncByteStream):
 
 
 @asynccontextmanager
-async def response_app(source, *, status=200):
+async def response_app(source, *, status=200, store=None):
     calls = []
 
     async def upstream(request):
@@ -44,8 +45,8 @@ async def response_app(source, *, status=200):
         return httpx.Response(status, stream=source, headers={'x-loadcoach-request-id': '42', 'x-suite-node': 'test'})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(upstream), base_url='http://gateway') as door:
-        app = Starlette(routes=routes(lambda key: SimpleNamespace(name='alice', identity='alice', group=SimpleNamespace(max_sensitivity='restricted')) if key == 'key' else None,
-                                     SimpleNamespace(door=door)))
+        app = Starlette(routes=routes(lambda key: SimpleNamespace(name='alice', identity='alice', group=Group(max_sensitivity='restricted')) if key == 'key' else None,
+                                     SimpleNamespace(door=door, responses=store)))
         yield app, calls
 
 
@@ -146,6 +147,55 @@ def test_client_disconnect_closes_upstream():
             await app({'type': 'http', 'asgi': {'spec_version': '2.0'}, 'method': 'POST', 'path': '/v1/responses',
                        'headers': [(b'authorization', b'Bearer key')], 'query_string': b''}, receive, send)
             assert source.closed
+    asyncio.run(run())
+
+
+def test_stored_stream_finishes_after_disconnect(tmp_path):
+    from weightroom.response_store import Responses
+
+    async def run():
+        resume, sent_event, closed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        class PausedSource(Source):
+            async def __aiter__(self):
+                yield frame({'content': 'First '}).encode()
+                await resume.wait()
+                yield frame({'content': 'second'}).encode()
+                yield frame(finish='stop').encode()
+
+            async def aclose(self):
+                closed.set()
+
+        store = Responses(tmp_path/'accounts.db')
+        try:
+            async with response_app(PausedSource([]), store=store) as (app, _):
+                sent = False
+
+                async def receive():
+                    nonlocal sent
+                    if not sent:
+                        sent = True
+                        return {'type': 'http.request', 'body': b'{"model":"test","input":"Hi","stream":true}'}
+                    await sent_event.wait()
+                    return {'type': 'http.disconnect'}
+
+                async def send(message):
+                    if message['type'] == 'http.response.body':
+                        sent_event.set()
+                        await asyncio.sleep(10)
+
+                async with asyncio.timeout(3):
+                    await app({'type': 'http', 'asgi': {'spec_version': '2.0'}, 'method': 'POST', 'path': '/v1/responses',
+                               'headers': [(b'authorization', b'Bearer key')], 'query_string': b''}, receive, send)
+                    assert not closed.is_set()
+                    resume.set()
+                    await closed.wait()
+                owner = SimpleNamespace(name='alice', identity='alice', group=Group())
+                records, count = store.listing(owner, {})
+                assert count == 1 and records[0]['status'] == 'completed'
+                assert records[0]['response']['output'][0]['content'][0]['text'] == 'First second'
+        finally:
+            store.db.close()
+
     asyncio.run(run())
 
 

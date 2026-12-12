@@ -15,7 +15,15 @@ from weightroom.extraction import Problem
 from weightroom.extraction_store import encoded
 
 COLUMNS = ('id,owner,owner_name,level,created,expires,status,model,previous,request_id,'
-           'request,response,preview,stored_size,application,application_declared')
+           'request,response,preview,stored_size,application,application_declared,project,conversation,operation,completed,trace')
+
+
+def response_object(record):
+    """Add the public OWG context to the stored response without changing the inference payload."""
+    details = {key: record[key] for key in ('application', 'project', 'conversation', 'operation',
+                                            'request_id', 'created', 'owner_name', 'level')}
+    details['completed'] = record['completed'] or record['created']
+    return {**record['response'], 'owg': details}
 
 
 def owner_of(user):
@@ -89,7 +97,7 @@ class Responses:
             return
         raise Problem(f'Stored Responses limit reached ({limit}). Delete older responses or send store:false.', 409, 'storage_limit')
 
-    def save(self, user, request, response, level, request_id=None, *, application_label=''):
+    def save(self, user, request, response, level, request_id=None, *, application_label='', trace=None):
         """Save final objects, preferring the authenticated key's app to a caller-supplied label."""
         asked, result = encoded(request), encoded(response)
         size = len(asked.encode()) + len(result.encode())
@@ -100,10 +108,12 @@ class Responses:
         application = application_label if declared else via
         with self.db:
             self.capacity(owner_of(user), size, user)
-            self.db.execute('INSERT INTO responses (' + COLUMNS + ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            self.db.execute('INSERT INTO responses (' + COLUMNS + ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                 (response['id'], owner_of(user), user.name, level, now, now + days*86400 if days else None,
                  response['status'], response['model'], request.get('previous_response_id'), str(request_id) if request_id else None,
-                 asked, result, input_preview(request['input']), size, application, int(declared)))
+                 asked, result, input_preview(request['input']), size, application, int(declared),
+                 request.get('project'), request.get('conversation'), request.get('operation'), now,
+                 trace if trace and LABEL.fullmatch(trace) else None))
 
     def one(self, user, identifier, *, delete=False, own=False):
         """Return the same 404 for absent, foreign, expired or above-clearance records."""
@@ -187,7 +197,7 @@ class Responses:
             items.extend(results)
         return items, level
 
-    def listing(self, user, filters, *, limit=25, offset=0):
+    def listing(self, user, filters, *, limit=25, offset=0, order='desc', after=None):
         """Page scoped previews in SQL, sharing the exact predicate with the total count."""
         levels = LEVELS[:LEVELS.index(user.group.max_sensitivity)+1]
         condition, retained = self.retained()
@@ -195,7 +205,7 @@ class Responses:
         values = [*retained, *levels]
         if 'see-log' not in user.group.can or filters.get('scope', 'own') != 'all':
             where.append('owner=?'); values.append(owner_of(user))
-        for key in ('model', 'status'):
+        for key in ('model', 'status', 'project', 'conversation', 'operation', 'application'):
             if filters.get(key):
                 where.append(key+'=?'); values.append(filters[key])
         if 'see-log' in user.group.can and filters.get('user'):
@@ -205,7 +215,7 @@ class Responses:
             where.append('owner_name IN (' + ','.join('?' for _ in owners) + ')' if owners else '1=0')
             values.extend(owners)
         for key, op in (('since', '>='), ('until', '<=')):
-            if filters.get(key):
+            if filters.get(key) is not None and filters.get(key) != '':
                 where.append('created'+op+'?'); values.append(filters[key])
         if filters.get('q'):
             where.append("LOWER(preview) LIKE ? ESCAPE '!' ")
@@ -213,7 +223,11 @@ class Responses:
             values.append('%'+text+'%')
         clause = ' AND '.join(where)
         total = int(self.db.execute('SELECT COUNT(*) FROM responses WHERE '+clause, values).fetchone()[0])
-        rows = self.db.execute('SELECT '+COLUMNS+' FROM responses WHERE '+clause+' ORDER BY created DESC,id DESC LIMIT ? OFFSET ?',
+        direction, comparison = ('ASC', '>') if order == 'asc' else ('DESC', '<')
+        if after:
+            clause += f' AND (created,id){comparison}(?,?)'
+            values.extend((after['created'], after['id']))
+        rows = self.db.execute(f'SELECT {COLUMNS} FROM responses WHERE {clause} ORDER BY created {direction},id {direction} LIMIT ? OFFSET ?',
                                (*values, limit, offset)).fetchall()
         records = []
         for row in rows:

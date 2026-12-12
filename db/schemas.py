@@ -65,6 +65,9 @@ RESPONSES = (Migration(1, 'front-owned Responses lifecycle and input items', '''
 ''', '''
     ALTER TABLE responses ALTER COLUMN expires DROP NOT NULL;
     CREATE INDEX responses_expires ON responses(expires) WHERE expires IS NOT NULL;
+'''), Migration(4, 'record Responses completion and trace', '''
+    ALTER TABLE responses ADD COLUMN completed DOUBLE PRECISION;
+    ALTER TABLE responses ADD COLUMN trace TEXT;
 '''))
 
 

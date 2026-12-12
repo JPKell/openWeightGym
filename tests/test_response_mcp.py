@@ -72,7 +72,8 @@ def mcp(tmp_path):
             class BlockingSource(httpx.AsyncByteStream):
                 async def __aiter__(self):
                     yield frame({'content': 'partial'}).encode()
-                    await asyncio.Event().wait()
+                    await getattr(rig, 'release', asyncio.Event()).wait()
+                    yield frame(finish='stop').encode()
                 async def aclose(self):
                     rig.closed = True
             return httpx.Response(200, stream=BlockingSource(), headers={'x-loadcoach-request-id': '42'})
@@ -132,7 +133,9 @@ def test_loop_exact_results_accounting_and_one_caller_trace(mcp):
     traces = {headers['x-loadcoach-trace'] for _, _, headers in rig.rpc_calls} | {headers['x-loadcoach-trace'] for _, headers in rig.model_calls}
     assert traces == {response['id']}
     assert rig.executions == [('alice', 'fake__echo', {'text': 'hello'})]
-    assert client.get('/v1/responses/'+response['id']).json() == response
+    read = client.get('/v1/responses/'+response['id']).json()
+    assert read.pop('owg')['completed'] >= read['created_at']
+    assert read == response
 
 
 def test_two_accounts_and_app_session_only_receive_their_tools(mcp):
@@ -297,17 +300,20 @@ def test_shared_client_uses_real_signed_toollocker_and_rechecks_permission(tmp_p
         server.portal.call(run)
 
 
-def test_stream_disconnect_closes_the_shared_model_run(mcp):
+@pytest.mark.parametrize('store', [False, True])
+def test_stream_disconnect_respects_storage_in_the_shared_model_run(mcp, store):
     import asyncio
-    client, _, _, keys, rig = mcp
+    client, service, users, keys, rig = mcp
     rig.block = True
     async def run():
         sent, received = False, asyncio.Event()
+        rig.release = asyncio.Event()
         async def receive():
             nonlocal sent
             if not sent:
                 sent = True
-                return {'type': 'http.request', 'body': json.dumps({'model': 'test', 'input': 'Hi', 'stream': True, 'tools': [MCP]}).encode()}
+                return {'type': 'http.request', 'body': json.dumps({'model': 'test', 'input': 'Hi', 'stream': True,
+                                                                   'store': store, 'tools': [MCP]}).encode()}
             await received.wait()
             return {'type': 'http.disconnect'}
         async def send(message):
@@ -317,7 +323,13 @@ def test_stream_disconnect_closes_the_shared_model_run(mcp):
         await client.app({'type': 'http', 'asgi': {'spec_version': '2.0'}, 'method': 'POST', 'path': '/v1/responses',
                           'headers': [(b'authorization', ('Bearer '+keys['alice']).encode())], 'query_string': b'',
                           'scheme': 'http', 'server': ('front', 8442)}, receive, send)
-        assert rig.closed
+        assert rig.closed is not store
+        if store:
+            rig.release.set()
+            async with asyncio.timeout(3):
+                await asyncio.gather(*service.response_streams)
+            records, count = service.responses.listing(users.by_name('alice'), {})
+            assert rig.closed and count == 1 and records[0]['status'] == 'completed'
     client.portal.call(run)
 
 

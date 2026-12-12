@@ -3714,6 +3714,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         try:
             yield
         finally:
+            response_streams = tuple(extractions.response_streams)
+            for task in response_streams:
+                task.cancel()
+            await asyncio.gather(*response_streams, return_exceptions=True)
             await extractions.close()
             response_store.db.close()
             extractions.docs_gaps.db.close()
