@@ -64,7 +64,7 @@ def app_context(request, user, body, users, sso, *, background=True):
 
 def app_permitted(app, person):
     """Check the app registration and current membership at every admission."""
-    return app is not None and app.enabled and app.models and person.group_name in app.groups
+    return app is not None and app.enabled and app.models and app.admits(person)
 
 
 def authorization(db, number, family=None):

@@ -203,3 +203,99 @@ def test_a_polling_fragment_never_starts_a_silent_sign_in(issuer):
     assert ISSUER not in fragment.headers.get("hx-redirect", "") and "location" not in fragment.headers
     assert ISSUER not in posted.headers.get("location", "")
     assert page.headers["location"].startswith(ISSUER + "/sso/console?")  # only a full page asks the issuer
+
+
+def policy_form(html: str) -> list[tuple[str, str]]:
+    """What a browser sends from the page's one permissions form (class account-policy), as it stands."""
+    from html.parser import HTMLParser
+
+    class Form(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.inside, self.fields, self.select, self.area, self.option = False, [], None, None, None
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "form" and "account-policy" in (attrs.get("class") or ""):
+                self.inside = True
+            if not self.inside or "disabled" in attrs:
+                return
+            name = attrs.get("name")
+            if tag == "input" and name and attrs.get("type") not in ("submit", "button"):
+                if attrs.get("type") in ("checkbox", "radio"):
+                    if "checked" in attrs:
+                        self.fields.append((name, attrs.get("value", "on")))
+                else:
+                    self.fields.append((name, attrs.get("value") or ""))
+            elif tag == "select" and name:
+                self.select = [name, None, None]
+            elif tag == "option" and self.select:
+                self.option = [attrs.get("value"), "", "selected" in attrs]  # without a value, a browser sends its text
+            elif tag == "textarea" and name:
+                self.area = [name, ""]
+
+        def handle_data(self, data):
+            if self.area is not None:
+                self.area[1] += data
+            if self.option is not None:
+                self.option[1] += data
+
+        def handle_endtag(self, tag):
+            if tag == "option" and self.option is not None and self.select:
+                value = self.option[0] if self.option[0] is not None else self.option[1].strip()
+                if self.select[2] is None:
+                    self.select[2] = value
+                if self.option[2]:
+                    self.select[1] = value
+                self.option = None
+            if tag == "form" and self.inside:
+                self.inside = False
+            elif tag == "select" and self.select:
+                chosen = self.select[1] if self.select[1] is not None else self.select[2]
+                self.fields.append((self.select[0], chosen or ""))
+                self.select = None
+            elif tag == "textarea" and self.area is not None:
+                self.fields.append(tuple(self.area))
+                self.area = None
+
+    form = Form()
+    form.feed(html)
+    return form.fields
+
+
+def as_data(fields: list[tuple[str, str]]) -> dict[str, list[str]]:
+    """Form fields as the test client sends them: each name with its values in order."""
+    data: dict[str, list[str]] = {}
+    for name, value in fields:
+        data.setdefault(name, []).append(value)
+    return data
+
+
+def test_the_users_and_groups_pages_choose_who_may_use_each_app(issuer):
+    browser, users, landing, app, secret, _ = issuer
+    from test_weightroom import sign_in
+    sign_in(browser, "jordan")
+    own = lambda: users.db.execute("SELECT own FROM users WHERE name='cleo'").fetchone()[0]  # noqa: E731
+    own_before = own()
+    page = browser.get("/users/cleo").text  # cleo's group may not use Kitchen
+    sent = [field for field in policy_form(page) if field[0] != "app"] + [("app", app.client_id), ("do", "save")]
+    saved = browser.post("/users/cleo", data=as_data(sent), follow_redirects=False)
+    after = browser.get("/users/cleo").text
+    own_after = own()
+    group_page = browser.get("/groups/careful").text
+    group_sent = [field for field in policy_form(group_page) if field[0] != "app"] + [("app", app.client_id), ("do", "save")]
+    group_saved = browser.post("/groups/careful", data=as_data(group_sent), follow_redirects=False)
+    group_after = browser.get("/groups/careful").text
+    kitchen = [row for row in users.db.execute("SELECT groups, accounts_added, accounts_removed FROM sso_apps WHERE client_id=?", (app.client_id,))][0]
+    registered = browser.post("/users/kitchen", data={"do": "sso-save", "sso_title": "Kitchen", "sso_kind": "confidential",
+                                                      "sso_redirects": BACK, "sso_group": ["plain"], "trusted": "on",
+                                                      "sso_home": "https://kitchen.example/"}, follow_redirects=False)
+    listed = browser.get(ISSUER + "/owg/sso/my-apps", headers={"authorization": "Bearer " + users.new_key("pat")}).json()
+
+    assert 'name="apps_listed"' in page and f'value="{app.client_id}" type="checkbox" class="form-check-input" >' in page
+    assert saved.status_code == 303
+    assert own_after == own_before  # the rest of the form saved as it was
+    assert f'value="{app.client_id}" type="checkbox" class="form-check-input" checked' in after and "given" in after
+    assert group_saved.status_code == 303 and f'value="{app.client_id}" type="checkbox" class="form-check-input" checked' in group_after
+    assert "careful" in kitchen[0] and users.identity("cleo") in kitchen[1]  # cleo's own gift stays hers, as a given ability does
+    assert registered.status_code == 303 and listed["apps"][0]["home"] == "https://kitchen.example/"

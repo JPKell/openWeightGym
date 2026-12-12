@@ -85,6 +85,10 @@ Give the page an address that answers 2xx while it can sign people in, and enter
 
 To let people change their own password and authenticator on your page, register the page as a trusted app that may ask for `owg-account`, sign the person in through it as any app does, and call `ISSUER/owg/account/password` or `ISSUER/owg/account/second-step` with their access token. The brief lists the fields and answers. Changing a password ends the person's other sign-ins.
 
+## Show the person's apps
+
+Once someone is signed in through the page, `GET ISSUER/owg/sso/my-apps` with their access token lists the apps they may use, each with its title and home address, for a launcher. Leave out the entry marked `sign_in_page`, which is your page itself. The [brief](/docs/api/app-builder#app-sso) has the exact answer.
+
 ## Limits and troubleshooting
 
 - **Every call answers 403:** the key lacks the **sign-in-page** ability.

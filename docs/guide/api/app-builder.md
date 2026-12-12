@@ -77,7 +77,9 @@ Single sign-on**, and give you:
   shown to them once). A browser, mobile or desktop app is registered as *public* and has no secret;
 - confirmation of your exact **redirect addresses** and, optionally, where to go after sign-out.
   HTTPS is required, except `http://localhost` while developing;
-- which **groups** may sign in to the app, and whether it may use models for people (`owg-models`).
+- which **groups** may sign in to the app (an administrator can also give or take it away from
+  single accounts), and whether it may use models for people (`owg-models`);
+- optionally, the app's **home address**, where a launcher of the person's apps opens it.
 
 Use an OpenID Connect client library and configure it from
 `ISSUER/.well-known/openid-configuration`. All of the following are on the issuer's address; while
@@ -194,6 +196,19 @@ Offline grants persist through shared sign-out. The browser returns to
 `id_token_hint` or `client_id`; otherwise the issuer shows that the person is signed out. Other
 apps are not told directly. They find out when their access token stops working or their refresh
 fails, within the access-token lifetime.
+
+**The person's apps.** `GET ISSUER/owg/sso/my-apps` lists the apps the person may sign in to, for
+a launcher or an "other apps" menu. Send any access token from their sign-in (no extra scope is
+needed), or the person's own API key, as `Authorization: Bearer`. It reflects the current
+settings: their group's apps, with those given to or taken from them alone.
+
+```json
+{"apps": [{"client_id": "owg_…", "title": "Kitchen", "home": "https://kitchen.example.com/", "sign_in_page": false}]}
+```
+
+The list is ordered by `title` and leaves out turned-off apps. `home` is `null` for an app
+without a home address; `sign_in_page` marks the sign-in page itself, which a launcher on it
+would leave out. 401 without a valid key or token.
 
 ### Building the sign-in page {#app-sso-page}
 
@@ -427,6 +442,7 @@ request types, cross-field constraints, examples, and response bodies.
 | `POST /owg/extractions/{id}/cancel` | Cancel pending extraction work |
 | `GET /owg/extractions/{id}/export` | Download a result revision |
 | `PATCH /owg/extractions/{id}/review` | Save corrections to a result |
+| `GET /owg/sso/my-apps` | The apps the signed-in person may use, with their home addresses ([Single sign-on](#app-sso)) |
 | `GET /owg/sso/challenges/{id}` | Sign-in page: what a pending sign-in is for ([Single sign-on](#app-sso)) |
 | `POST /owg/sso/challenges/{id}/sign-in` | Sign-in page: check what the person typed |
 | `POST /owg/sso/challenges/{id}/cancel` | Sign-in page: the person chose not to sign in |

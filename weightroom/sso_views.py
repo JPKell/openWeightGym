@@ -28,7 +28,7 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 SESSION_COOKIE, FLOW_COOKIE = "owg_sso", "owg_flow"
-RELAYED = ("/.well-known/openid-configuration", "/oauth/jwks", "/oauth/token", "/oauth/revoke", "/oauth/userinfo")
+RELAYED = ("/.well-known/openid-configuration", "/oauth/jwks", "/oauth/token", "/oauth/revoke", "/oauth/userinfo", "/owg/sso/my-apps")
 # The sign-in page's own calls, so that it needs only the issuer's address.
 RELAYED_UNDER = ("/owg/sso/challenges/", "/owg/account/")
 PASSED_HEADERS = ("authorization", "content-type", "accept", "x-loadcoach-from", "x-loadcoach-agent")

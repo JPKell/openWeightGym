@@ -1051,6 +1051,10 @@ SSO = (Migration(1, 'single sign-on apps, shared sign-ins, challenges, codes, re
     ALTER TABLE sso_sessions ALTER CONSTRAINT sso_sessions_account_fkey DEFERRABLE;
     ALTER TABLE sso_consents ALTER CONSTRAINT sso_consents_account_fkey DEFERRABLE;
     ALTER TABLE sso_consents ALTER CONSTRAINT sso_consents_client_id_fkey DEFERRABLE;
+"""), Migration(3, 'single sign-on app home addresses and per-account access', """
+    ALTER TABLE sso_apps ADD COLUMN home TEXT NOT NULL DEFAULT '';
+    ALTER TABLE sso_apps ADD COLUMN accounts_added TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE sso_apps ADD COLUMN accounts_removed TEXT NOT NULL DEFAULT '[]';
 """))
 
 STREAMS["turnstile.sso"] = SSO

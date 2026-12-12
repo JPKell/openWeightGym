@@ -18,6 +18,8 @@ Use [account-management access](/docs/system/abilities#ability-manage-users); ad
 2. Copy the values under **Copy now: shown once** privately. The account's panels expose **Sign-in & group**, **API keys**, **Permissions** and **Limits & tools**.
 3. Review changes and use the account's save action. **Rename** preserves identity; **Move** changes its group.
 
+When single sign-on is on, **Permissions → Single sign-on apps** gives or takes away apps for this account alone; see [Single sign-on](/docs/administration/single-sign-on#choose-who-may-use-each-app).
+
 Use **Single sign-on → Copy sign-in ID** to [link this account to a user's existing site account](/docs/api/link-existing-site).
 
 **Sign-in & group → Media storage** shows the account's retained original bytes by media kind.

@@ -28,6 +28,10 @@ NOT_FOR_APPS = {
     ('POST', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
     ('DELETE', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
     ('POST', '/owg/sso/apps/{id}/secret'): 'single sign-on: administrators register apps on the Users page',
+    ('GET', '/owg/sso/access/accounts/{id}'): 'single sign-on: administrators choose an account\'s apps on the Users page',
+    ('POST', '/owg/sso/access/accounts/{id}'): 'single sign-on: administrators choose an account\'s apps on the Users page',
+    ('GET', '/owg/sso/access/groups/{id}'): 'single sign-on: administrators choose a group\'s apps on the Groups page',
+    ('POST', '/owg/sso/access/groups/{id}'): 'single sign-on: administrators choose a group\'s apps on the Groups page',
     ('GET', '/owg/sso/sessions'): 'single sign-on: people see their shared sign-ins in My account',
     ('DELETE', '/owg/sso/sessions/{id}'): 'single sign-on: people end their shared sign-ins in My account',
 }

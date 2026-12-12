@@ -495,3 +495,57 @@ def test_a_new_password_or_a_disabled_account_ends_what_apps_were_given(fake_lla
     assert parse_qs(urlsplit(silent["redirect"]).query)["error"] == ["login_required"]
     assert after_disable.status_code == 401 and refreshed_after_disable.status_code == 400
     assert parse_qs(urlsplit(silent_after_disable["redirect"]).query)["error"] == ["login_required"]
+
+
+def test_a_person_lists_the_apps_they_may_use_and_each_account_can_differ_from_its_group(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller, home="https://kitchen.example/")
+        it.add("pantry", "kitchen")
+        pantry = caller.post("/owg/sso/apps/pantry", headers=it.admin, json={
+            "title": "Pantry", "redirects": ["https://pantry.example/cb"], "groups": ["owner"]}).json()
+        mine = lambda key: [app["title"] for app in caller.get("/owg/sso/my-apps", headers=key).json()["apps"]]  # noqa: E731
+        listed = caller.get("/owg/sso/my-apps", headers=it.pat).json()
+        token = it.exchange(it.through(scope="openid")["redirect"]).json()["access_token"]  # an access token without owg-models
+        with_token = caller.get("/owg/sso/my-apps", headers=bearer(token))
+        before = (mine(it.pat), mine(it.add("lee2", "owner")))
+        # Pantry given to pat alone; Kitchen taken away from pat alone.
+        set_pat = caller.post("/owg/sso/access/accounts/pat", headers=it.admin, json={"apps": [pantry["client_id"]]})
+        after = mine(it.pat)
+        sam2 = it.add("sam2", "careful")
+        sam_still = mine(sam2)  # an account in another group the app allows is unaffected
+        # The group loses Kitchen: pat's own exception for Pantry stays.
+        group_set = caller.post("/owg/sso/access/groups/careful", headers=it.admin, json={"apps": []})
+        sam_after = mine(sam2)
+        shown = caller.get("/owg/sso/access/accounts/pat", headers=it.admin).json()["apps"]
+        by_plain = caller.post("/owg/sso/access/accounts/sam", headers=it.pat, json={"apps": []})
+        unknown = caller.post("/owg/sso/access/accounts/pat", headers=it.admin, json={"apps": ["owg_nothing"]})
+        bad_home = caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"home": "http://kitchen.example/"})
+        nobody = caller.get("/owg/sso/my-apps")
+        logged = [entry["what"] for entry in caller.log.read(0, 300, None, "sso")]
+
+    assert listed == {"apps": [{"client_id": it.app["client_id"], "title": "Kitchen", "home": "https://kitchen.example/", "sign_in_page": False}]}
+    assert with_token.status_code == 200 and [app["title"] for app in with_token.json()["apps"]] == ["Kitchen"]
+    assert before == (["Kitchen"], ["Pantry"])
+    assert set_pat.status_code == 200 and after == ["Pantry"]
+    assert sam_still == ["Kitchen"] and group_set.status_code == 200 and sam_after == []
+    assert {(app["title"], app["group"], app["allowed"]) for app in shown} == {("Kitchen", True, False), ("Pantry", False, True)}
+    assert by_plain.status_code == 403 and unknown.status_code == 400
+    assert bad_home.status_code == 400 and nobody.status_code == 401
+    assert logged.count("access-changed") == 2
+
+
+def test_an_account_taken_off_an_app_cannot_sign_in_to_it_or_keep_its_tokens(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        resumed = it.through()
+        said = it.exchange(resumed["redirect"]).json()
+        caller.post("/owg/sso/access/accounts/pat", headers=it.admin, json={"apps": []})
+        refreshed = caller.post("/oauth/token", headers=basic(it.app["client_id"], it.app["client_secret"]),
+                                data={"grant_type": "refresh_token", "refresh_token": said["refresh_token"]})
+        again = it.authorize(session=resumed["session"], prompt="none").json()
+        caller.post("/owg/sso/access/accounts/lee", headers=it.admin, json={"apps": [it.app["client_id"]]})
+        lee = it.through("lee")
+
+    assert refreshed.status_code == 400 and refreshed.json()["error"] == "invalid_grant"
+    assert parse_qs(urlsplit(again["redirect"]).query)["error"] == ["access_denied"]
+    assert "code" in parse_qs(urlsplit(lee["redirect"]).query)  # given to lee, although the owner group may not

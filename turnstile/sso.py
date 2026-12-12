@@ -103,6 +103,18 @@ class App:
     models: bool
     enabled: bool
     offline: bool
+    home: str = ""  # where a launcher opens the app; empty when it has none
+    added: tuple[str, ...] = ()  # identities of accounts that may use it although their group may not
+    removed: tuple[str, ...] = ()  # identities of accounts that may not, although their group may
+
+    def admits(self, person) -> bool:
+        """Whether a person may sign in to this app: their group may, unless taken away from them; or given to them alone."""
+        if person is None:
+            return False
+        identity = getattr(person, "identity", None)
+        if identity in self.removed:
+            return False
+        return person.group_name in self.groups or identity in self.added
 
     def allows(self, scope: str) -> bool:
         """Whether this app may ever be given a scope."""
@@ -115,14 +127,16 @@ class App:
         return scope in SCOPES
 
 
-APP_COLUMNS = "client_id,account,title,kind,secret,redirects,logout_redirects,trusted,sign_in_page,groups,models,enabled,offline"
+APP_COLUMNS = ("client_id,account,title,kind,secret,redirects,logout_redirects,trusted,sign_in_page,groups,models,enabled,offline,"
+               "home,accounts_added,accounts_removed")
 
 
 def app_of(row) -> App:
     """An App from one `sso_apps` row."""
-    client_id, account, title, kind, secret, redirects, logout, trusted, page, groups, models, enabled, offline = row
+    client_id, account, title, kind, secret, redirects, logout, trusted, page, groups, models, enabled, offline, home, added, removed = row
     return App(client_id, account, title, kind, secret, tuple(json.loads(redirects)), tuple(json.loads(logout)),
-               bool(trusted), bool(page), tuple(json.loads(groups)), bool(models), bool(enabled), bool(offline))
+               bool(trusted), bool(page), tuple(json.loads(groups)), bool(models), bool(enabled), bool(offline),
+               home or "", tuple(json.loads(added or "[]")), tuple(json.loads(removed or "[]")))
 
 
 def check_address(value: str, what: str) -> str:
@@ -240,26 +254,81 @@ class SingleSignOn:
         """Every registered app, by title."""
         return [app_of(row) for row in self.db.execute(f"SELECT {APP_COLUMNS} FROM sso_apps ORDER BY title")]
 
+    def apps_for(self, person) -> list[App]:
+        """The enabled apps a person may sign in to, by title. An app whose own account is gone is left out."""
+        return [app for app in self.apps() if app.enabled and app.admits(person) and self.users.by_identity(app.account)]
+
+    def account_access(self, name: str) -> list[dict]:
+        """For an account's page: each app, whether its group may use it, and whether the account may."""
+        person = self.users.by_name(name, also_disabled=True)
+        if person is None:
+            raise ValueError(f"No user named {name!r}.")
+        return [{"client_id": app.client_id, "title": app.title, "group": person.group_name in app.groups,
+                 "allowed": app.admits(person), "enabled": app.enabled} for app in self.apps()]
+
+    def set_account_access(self, name: str, client_ids: list[str]) -> list[dict]:
+        """Let an account use exactly these apps: what differs from its group is kept as its own, given or taken away."""
+        person = self.users.by_name(name, also_disabled=True)
+        if person is None:
+            raise ValueError(f"No user named {name!r}.")
+        wanted = set(client_ids)
+        if unknown := wanted - {app.client_id for app in self.apps()}:
+            raise ValueError(f"No registered app {', '.join(sorted(unknown))}.")
+        with self.db:
+            for app in self.apps():
+                added, removed = [one for one in app.added if one != person.identity], [one for one in app.removed if one != person.identity]
+                by_group = person.group_name in app.groups
+                if app.client_id in wanted and not by_group:
+                    added.append(person.identity)
+                elif app.client_id not in wanted and by_group:
+                    removed.append(person.identity)
+                if (tuple(added), tuple(removed)) != (app.added, app.removed):
+                    self.db.execute("UPDATE sso_apps SET accounts_added=?, accounts_removed=? WHERE client_id=?",
+                                    (json.dumps(added), json.dumps(removed), app.client_id))
+        return self.account_access(name)
+
+    def group_access(self, group: str) -> list[dict]:
+        """For a group's page: each app and whether the group's members may use it."""
+        if group not in self.users.groups:
+            raise ValueError(f"No group named {group!r}.")
+        return [{"client_id": app.client_id, "title": app.title, "allowed": group in app.groups, "enabled": app.enabled}
+                for app in self.apps()]
+
+    def set_group_access(self, group: str, client_ids: list[str]) -> list[dict]:
+        """Let a group's members use exactly these apps, each member's own exceptions kept."""
+        if group not in self.users.groups:
+            raise ValueError(f"No group named {group!r}.")
+        wanted = set(client_ids)
+        if unknown := wanted - {app.client_id for app in self.apps()}:
+            raise ValueError(f"No registered app {', '.join(sorted(unknown))}.")
+        with self.db:
+            for app in self.apps():
+                groups = [one for one in app.groups if one != group] + ([group] if app.client_id in wanted else [])
+                if set(groups) != set(app.groups):
+                    self.db.execute("UPDATE sso_apps SET groups=? WHERE client_id=?", (json.dumps(groups), app.client_id))
+        return self.group_access(group)
+
     def register(self, account_name: str, settings: dict) -> tuple[App, str | None]:
         """Register an account as an app, or change its registration. Returns it and a new secret, shown once.
 
         `settings` may set title, kind, redirects, logout_redirects, trusted, sign_in_page, groups,
-        models, enabled and offline. A confidential app gets a secret when it is registered; changing kind
+        models, enabled, offline and home (where a launcher opens it). A confidential app gets a secret when it is registered; changing kind
         from public to confidential makes one too.
         """
         account = self.users.identity(account_name)
         if account is None:
             raise ValueError(f"No user named {account_name!r}.")
-        known = {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline"}
+        known = {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline", "home"}
         if extra := settings.keys() - known:
             raise ValueError(f"An app's registration may set {sorted(known)}, nothing else; not {sorted(extra)}.")
         current = self.app_for(account)
         merged = {"title": account_name, "kind": "confidential", "redirects": [], "logout_redirects": [], "trusted": False,
-                  "sign_in_page": False, "groups": [], "models": False, "enabled": True, "offline": False}
+                  "sign_in_page": False, "groups": [], "models": False, "enabled": True, "offline": False, "home": ""}
         if current:
             merged.update(title=current.title, kind=current.kind, redirects=list(current.redirects),
                           logout_redirects=list(current.logout_redirects), trusted=current.trusted, sign_in_page=current.sign_in_page,
-                          groups=list(current.groups), models=current.models, enabled=current.enabled, offline=current.offline)
+                          groups=list(current.groups), models=current.models, enabled=current.enabled, offline=current.offline,
+                          home=current.home)
         merged.update(settings)
         title = merged["title"]
         if not isinstance(title, str) or not title.strip() or len(title) > 80:
@@ -274,6 +343,9 @@ class SingleSignOn:
                 raise ValueError(f"{field} is a list of at most 20 entries.")
         redirects = [check_address(one, "Redirect address") for one in dict.fromkeys(merged["redirects"])]
         logout = [check_address(one, "Sign-out address") for one in dict.fromkeys(merged["logout_redirects"])]
+        if not isinstance(merged["home"], str):
+            raise ValueError("home is the app's address, or empty.")
+        home = check_address(merged["home"].strip(), "Home address") if merged["home"].strip() else ""
         if unknown := [group for group in merged["groups"] if group not in self.users.groups]:
             raise ValueError(f"No group named {', '.join(unknown)}.")
         secret = None
@@ -288,15 +360,15 @@ class SingleSignOn:
                 self.db.execute("UPDATE sso_apps SET sign_in_page = 0 WHERE account <> ?", (account,))
             values = (title.strip(), merged["kind"], stored, json.dumps(redirects), json.dumps(logout), merged["trusted"],
                       merged["sign_in_page"], json.dumps(list(dict.fromkeys(merged["groups"]))), merged["models"], merged["enabled"],
-                      merged["offline"])
+                      merged["offline"], home)
             if current:
                 self.db.execute("UPDATE sso_apps SET title=?,kind=?,secret=?,redirects=?,logout_redirects=?,trusted=?,sign_in_page=?,"
-                                "groups=?,models=?,enabled=?,offline=? WHERE account=?", (*values, account))
+                                "groups=?,models=?,enabled=?,offline=?,home=? WHERE account=?", (*values, account))
                 if not merged["offline"] or not merged["enabled"]:
                     self.db.execute("DELETE FROM sso_offline_grants WHERE client_id=?", (current.client_id,))
             else:
                 self.db.execute("INSERT INTO sso_apps (client_id,account,title,kind,secret,redirects,logout_redirects,trusted,"
-                                "sign_in_page,groups,models,enabled,offline,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                "sign_in_page,groups,models,enabled,offline,home,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                 ("owg_" + secrets.token_urlsafe(16), account, *values, time.time()))
         return self.app_for(account), secret
 
@@ -494,7 +566,7 @@ class SingleSignOn:
     def carry_on(self, app: App, asked: dict, session: dict, flow: str) -> dict:
         """With someone signed in: check they may use the app, ask for consent if needed, then hand the app a code."""
         person = self.users.by_identity(session["account"])
-        if person is None or person.group_name not in app.groups:
+        if not app.admits(person):
             self.log.add("sso", "refused", session["name"], app=app.title, why="group")
             return self.back(asked, error="access_denied", error_description="Your account may not use this app.")
         scopes = set(asked["scope"].split())
@@ -715,7 +787,7 @@ class SingleSignOn:
         person = session and self.users.by_identity(session["account"])
         if person is None:
             raise Refused("invalid_grant", "The sign-in has ended. Sign in again.")
-        if person.group_name not in app.groups:
+        if not app.admits(person):
             raise Refused("invalid_grant", "This account may no longer use this app.")
         return person
 
@@ -749,14 +821,14 @@ class SingleSignOn:
         """Sign 60 seconds of delegation for an enabled app and currently permitted caller."""
         self.on()
         app = self.app(audience)
-        if not app or not app.enabled or not self.users.by_identity(app.account) or user.group_name not in app.groups:
+        if not app or not app.enabled or not self.users.by_identity(app.account) or not app.admits(user):
             raise Refused('invalid_target', 'This caller may not use the registered MCP app.', 403)
         actor = {'sub': 'toollocker'}
         if user.via:
             source_id = self.users.identity(user.via)
             source = self.app_for(source_id) if source_id else None
             if source:
-                if not source.enabled or user.group_name not in source.groups:
+                if not source.enabled or not source.admits(user):
                     raise Refused('invalid_grant', 'The calling app is unavailable to this account.', 403)
                 actor['act'] = {'sub': source.client_id}
         now = int(time.time())

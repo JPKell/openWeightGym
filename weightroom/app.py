@@ -4996,11 +4996,13 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if "manage-users" not in person.can:
             return {}
         told = await issuer.config()
-        app, sessions = await asyncio.gather(ask("GET", f"/owg/sso/apps/{quote(name, safe='')}", person.key),
-                                             ask("GET", "/owg/sso/sessions", person.key, params={"name": name}))
+        app, sessions, access = await asyncio.gather(ask("GET", f"/owg/sso/apps/{quote(name, safe='')}", person.key),
+                                                     ask("GET", "/owg/sso/sessions", person.key, params={"name": name}),
+                                                     ask("GET", f"/owg/sso/access/accounts/{quote(name, safe='')}", person.key))
         listed = sessions.json() if sessions.is_success else {}
         return {"on": bool(told.get("issuer")), "issuer": told.get("issuer", ""),
                 "app": app.json() if app.status_code == 200 else None,
+                "access": access.json()["apps"] if access.status_code == 200 else None,
                 "sessions": listed.get("sessions", []), "offline_grants": listed.get("offline_grants", [])}
 
     def lines_of(value: str) -> list[str]:
@@ -5035,6 +5037,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 "title": one("sso_title") or name, "kind": one("sso_kind") or "confidential",
                 "redirects": lines_of(one("sso_redirects")), "logout_redirects": lines_of(one("sso_logout")),
                 "groups": form.get("sso_group", []), **{field: field in form for field in ("trusted", "sign_in_page", "models", "offline")},
+                "home": one("sso_home"),
                 "enabled": "sso_off" not in form})
         elif do == "sso-secret":
             answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}/secret", person.key)
@@ -5060,6 +5063,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     own |= {key: names_in(one(key)) for key in ("add_tools", "remove_tools")}
                 # A list left empty is left out, so that an account with nothing of its own is its group again. No models at all is something of its own.
                 answer = await ask("POST", where, person.key, json={"own": {key: value for key, value in own.items() if value != [] or key == "models"}})
+                if do == "save" and answer.status_code < 300 and "apps_listed" in form:  # the single sign-on apps ticked with its permissions
+                    answer = await ask("POST", f"/owg/sso/access/accounts/{quote(name, safe='')}", person.key, json={"apps": form.get("app", [])})
         card = do.partition("-")[0]
         if answer.status_code >= 300:
             return await user_page(request, person, answer.json()["error"]["message"], failed=True, opened=card)
@@ -5131,7 +5136,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         accounts = {one["name"]: {**one, **account_facts(one)} for one in listing[0].json()["users"]} if listing and listing[0].is_success else {}
         showing = {**group, **(typed_in or {})} if group else {}  # what was just typed if saving it failed, otherwise what is kept
         models = list(dict.fromkeys([*person.me.get("models", []), *(showing["models"] if isinstance(showing.get("models"), list) else [])]))
-        return page(request, "groups.html", person, status=400 if failed else 200, group=group, groups=groups, showing=showing, known=known, content_contracts=content_contracts(), global_limits=content_limits.for_user(),
+        app_access_rows = None  # the single sign-on apps its members may use, when single sign-on is on and the one looking may choose them
+        if group and "manage-groups" in person.can and (await issuer.config()).get("issuer"):
+            listed = await ask("GET", f"/owg/sso/access/groups/{quote(group['name'], safe='')}", person.key)
+            app_access_rows = listed.json()["apps"] if listed.status_code == 200 else None
+        return page(request, "groups.html", person, app_access_rows=app_access_rows, status=400 if failed else 200, group=group, groups=groups, showing=showing, known=known, content_contracts=content_contracts(), global_limits=content_limits.for_user(),
                     ticks=tick_list(person, known, showing["can"]) if group else [], models=models, form=form or {},
                     members=[accounts.get(member, {"name": member}) for member in (group or {}).get("members", [])],
                     trend_url=f"/groups/{quote(group['name'], safe='')}?part=activity" if group else "",
@@ -5200,6 +5209,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                                params=None if do in ("abilities", "limits", "tools") else {"replace": "1"})  # QA-046
         if answer.status_code == 404:
             return page(request, "refused.html", person, status=404, why=f"There is no group named {name}: it was removed, so nothing was saved.")
+        if answer.status_code == 200 and one("do") == "save" and "apps_listed" in form:  # the single sign-on apps ticked with its permissions
+            answer = await ask("POST", f"/owg/sso/access/groups/{quote(name, safe='')}", person.key, json={"apps": form.get("app", [])})
         if answer.status_code != 200:
             return await group_page(request, person, answer.json()["error"]["message"], failed=True, typed_in=made)
         return go(f"/groups/{quote(name, safe='')}?said=Saved.")

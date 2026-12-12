@@ -14,6 +14,8 @@ Who may call what:
 - `/owg/sso/authorize`, `resume`, `consent`, `end-session`, `adopt`, `console…`, `config`: the
   issuer, which is weightroom, with its `sign-in` key.
 - `/owg/sso/apps…`: `manage-users`, within the caller's reach.
+- `/owg/sso/my-apps`: any key or access token of a person: the apps they may sign in to.
+- `/owg/sso/access/accounts/…`: `manage-users`, within reach; `/owg/sso/access/groups/…`: `manage-groups`.
 - `/owg/sso/sessions…`: one's own shared sign-ins; anyone's with `manage-users`.
 - `/owg/account/…`: an access token with the `owg-account` scope.
 """
@@ -268,7 +270,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         return {"client_id": app.client_id, "account": account.name if account else None, "title": app.title, "kind": app.kind,
                 "redirects": list(app.redirects), "logout_redirects": list(app.logout_redirects), "trusted": app.trusted,
                 "sign_in_page": app.sign_in_page, "groups": list(app.groups), "models": app.models, "enabled": app.enabled,
-                "offline": app.offline,
+                "offline": app.offline, "home": app.home,
                 **({"client_secret": secret} if secret else {})}
 
     def manager(request: Request, name: str | None = None):
@@ -307,7 +309,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         name = request.path_params["name"]
         if denied := manager(request, name):
             return denied
-        asked = await read_json(request, {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline"})
+        asked = await read_json(request, {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline", "home"})
         if isinstance(asked, Response):
             return asked
         existed = sso.app_for(users.identity(name) or "") is not None
@@ -339,6 +341,66 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
             return error(404, f"{name} is not registered for single sign-on.")
         log.add("sso", "app-removed", who(request).name, address(request), name=name)
         return JSONResponse({"removed": name})
+
+    # ---- who may use which app ----------------------------------------------------------------
+
+    async def my_apps(request: Request) -> Response:
+        """The apps the caller may sign in to, by title, with where to open each. Any key or access token of the person."""
+        user = who(request)
+        if user is None:
+            return error(401, "Missing or wrong API key.")
+        return JSONResponse({"apps": [{"client_id": app.client_id, "title": app.title, "home": app.home or None,
+                                       "sign_in_page": app.sign_in_page} for app in sso.apps_for(user)]},
+                            headers={"cache-control": "no-store"})
+
+    async def account_access(request: Request) -> Response:
+        """Which apps an account may use, and which its group may: read, or set exactly with `apps` (client IDs)."""
+        name = request.path_params["name"]
+        if denied := manager(request, name):
+            return denied
+        try:
+            if request.method == "GET":
+                return JSONResponse({"apps": sso.account_access(name)})
+            asked = await read_json(request, {"apps"})
+            if isinstance(asked, Response):
+                return asked
+            if not isinstance(asked.get("apps"), list) or not all(isinstance(one, str) for one in asked["apps"]):
+                return error(400, "apps is a list of client IDs.")
+            listed = sso.set_account_access(name, asked["apps"])
+        except ValueError as problem:
+            return error(404 if str(problem).startswith("No user") else 400, str(problem))
+        log.add("sso", "access-changed", who(request).name, address(request), name=name,
+                apps=[one["title"] for one in listed if one["allowed"]])
+        return JSONResponse({"apps": listed})
+
+    async def group_access(request: Request) -> Response:
+        """Which apps a group's members may use: read, or set exactly with `apps` (client IDs)."""
+        name = request.path_params["name"]
+        user = who(request)
+        if user is None:
+            return error(401, "Missing or wrong API key.")
+        if not user.can("manage-groups"):
+            return error(403, "Choosing a group's apps needs manage-groups.")
+        group = users.groups.get(name)
+        if group is None:
+            return error(404, f"No group named {name!r}.")
+        from loadcoach.groups import beyond
+        if request.method == "POST" and (more := beyond(user.group, group)):
+            return error(403, f"{name} may do more than you: {more}. Only someone who may do that too can change it.")
+        try:
+            if request.method == "GET":
+                return JSONResponse({"apps": sso.group_access(name)})
+            asked = await read_json(request, {"apps"})
+            if isinstance(asked, Response):
+                return asked
+            if not isinstance(asked.get("apps"), list) or not all(isinstance(one, str) for one in asked["apps"]):
+                return error(400, "apps is a list of client IDs.")
+            listed = sso.set_group_access(name, asked["apps"])
+        except ValueError as problem:
+            return error(400, str(problem))
+        log.add("sso", "access-changed", user.name, address(request), group=name,
+                apps=[one["title"] for one in listed if one["allowed"]])
+        return JSONResponse({"apps": listed})
 
     # ---- one's own shared sign-ins ------------------------------------------------------------
 
@@ -459,6 +521,9 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         Route("/owg/sso/apps/{name}", app_put, methods=["POST"]),
         Route("/owg/sso/apps/{name}", app_remove, methods=["DELETE"]),
         Route("/owg/sso/apps/{name}/secret", app_secret, methods=["POST"]),
+        Route("/owg/sso/my-apps", my_apps),
+        Route("/owg/sso/access/accounts/{name}", account_access, methods=["GET", "POST"]),
+        Route("/owg/sso/access/groups/{name}", group_access, methods=["GET", "POST"]),
         Route("/owg/sso/sessions", sessions),
         Route("/owg/sso/sessions/{sid}", session_end, methods=["DELETE"]),
         Route("/owg/account/password", own_password, methods=["POST"]),
@@ -469,12 +534,12 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
 class SsoScope:
     """ASGI middleware: a single sign-on access token reaches only what its scopes allow.
 
-    Without `owg-models` it reaches only userinfo and revocation, and with `owg-account` one's own
+    Without `owg-models` it reaches only userinfo, revocation and the person's own app list, and with `owg-account` one's own
     password and authenticator. With `owg-models` it reaches what any session made through the
     app may, limited by both the person and the app's account. Every other key passes untouched.
     """
 
-    ALWAYS = ("/oauth/userinfo", "/oauth/revoke")
+    ALWAYS = ("/oauth/userinfo", "/oauth/revoke", "/owg/sso/my-apps")
 
     def __init__(self, app, sso: SingleSignOn) -> None:
         """Wrap the application."""
