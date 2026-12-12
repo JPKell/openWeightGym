@@ -16,6 +16,9 @@ Investigate operational episodes and distinguish acknowledgment from recovery.
 
 ## Options
 
+**Media storage free below** watches the control node's storage volume for retained media.
+Set it under **Settings → Platform → Alerts and notifications**. Zero disables the threshold.
+
 The offered scopes distinguish open episodes, history, unacknowledged items, manual review and unknown recovery. Delivery status is shown alongside an episode when retained.
 
 ## Limits and troubleshooting

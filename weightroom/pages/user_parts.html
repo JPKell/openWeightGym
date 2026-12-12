@@ -31,6 +31,14 @@
 </ul>
 {% endmacro %}
 
+{% macro media_storage(values, class_='account-facts') %}
+<dl class="{{ class_ }} mb-0">
+  {% for key, label in [('image', 'Images'), ('audio', 'Audio'), ('video', 'Video'), ('upload', 'Uploads')] %}
+  <div><dt>{{ label }}</dt><dd>{{ values[key]|disk_size }}</dd></div>
+  {% endfor %}
+</dl>
+{% endmacro %}
+
 {# Initials. A person is round; a program, which has keys and no password, is square and monospaced; a group is a rounded square. #}
 {% macro account_avatar(account=None, class_='') -%}
 <span class="account-avatar{{ ' ' ~ class_ if class_ }}" aria-hidden="true" data-avatar{% if account %} data-kind="{{ account.kind }}"{% endif %}>{{ account.initials if account }}</span>

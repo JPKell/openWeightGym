@@ -115,6 +115,9 @@ class Front:
         quiet=request.headers.get('x-loadcoach-log')=='off'
         job=request.headers.get('x-mirrorwall-job')
         line=request.headers.get('x-mirrorwall-line')
+        direct = getattr(request.state, 'direct_generation', None)
+        if direct:
+            job, line = direct.identifier, 0
         if job and self.job_owner(job)!=user.identity:
             return error(404,"There is no such image job of yours.")
         if quiet:
@@ -138,6 +141,7 @@ class Front:
         if 'text/event-stream' in response.headers.get('content-type',''):
             async def forwarded():
                 """Retain completed private renders while passing live preview events."""
+                status = 499
                 try:
                     async for event in stream.events(chunks(),max_event=704*2**20 if request.url.path.startswith('/v1/videos/') else stream.MAX_EVENT):
                         if event.get('type')=='video_generation.completed':
@@ -146,10 +150,20 @@ class Front:
                                 {key:value for key,value in event.items() if key not in ('b64_json','type')},
                                 remux=self.video_remux())
                             event={**event,**metadata,'b64_json':base64.b64encode(data).decode()}
-                        yield stream.encode(shown(self.retain_event(user,{**event,**provenance} if event.get('type') in ('image_generation.completed','image_edit.completed','video_generation.completed') else event,job,line,quiet)))
+                        retained = shown(self.retain_event(user,{**event,**provenance} if event.get('type') in ('image_generation.completed','image_edit.completed','video_generation.completed') else event,job,line,quiet))
+                        if direct:
+                            direct.captured(retained)
+                        if 'error' in event:
+                            status = 502
+                        yield stream.encode(retained)
+                    if status != 502:
+                        status = 200
                 except Exception as problem:
+                    status = 502
                     yield stream.encode({'type':'error','error':{'message':str(problem)}})
                 finally:
+                    if direct:
+                        direct.finish(status)
                     iterator=getattr(response,'body_iterator',None)
                     if iterator and hasattr(iterator,'aclose'):
                         await iterator.aclose()
@@ -159,6 +173,8 @@ class Front:
         async for chunk in chunks():
             body.extend(chunk)
             if len(body)>(704 if video else 256)*2**20:
+                if direct:
+                    direct.finish(502)
                 return error(502,"Image response exceeds the configured response limit.")
         try:
             decoded=json.loads(body)
@@ -169,10 +185,16 @@ class Front:
                         {key:value for key,value in item.items() if key!='b64_json'},remux=self.video_remux())
                     item={**item,**metadata,'b64_json':base64.b64encode(data).decode()}
                 event=self.retain_event(user,{'type':'video_generation.completed' if video else 'image_generation.completed','image_index':index,**item,**provenance},job,line,quiet)
+                if direct:
+                    direct.captured(event)
                 item.update({k:v for k,v in shown(event).items() if k not in ('type','image_index')})
                 decoded['data'][index]=item
+            if direct:
+                direct.finish(200)
             return JSONResponse(decoded,headers=headers,background=response.background)
         except (ValueError,KeyError,TypeError) as problem:
+            if direct:
+                direct.finish(502)
             return error(502,'Could not retain the generated image: '+str(problem))
 
     async def execute_line(self,number,line,body,user,headers,*,quiet=False):
@@ -490,7 +512,9 @@ class Front:
             self.store.bind_upload(source['id'],user.identity)
             def bind(identifier, connection):
                 """Bind ownership and references in the same transaction as the batch lines."""
-                self.store.bind_job(identifier,user.identity,selected.get('model_id',''),selected['id'],asked,references,
+                from turnstile.media_jobs import recorded_request
+                saved = {**asked, 'request': recorded_request(asked['request'])} if app_context is not None else asked
+                self.store.bind_job(identifier,user.identity,selected.get('model_id',''),selected['id'],saved,references,
                                     app_context=app_context,connection=connection)
             endpoint = '/v1/videos/generations' if video else request.url.path if app_context is not None else IMAGE_PATHS[0]
             batch=self.batches.store.start(user.name,endpoint,source['id'],lines,{'mirrorwall':True,'owner_id':user.identity},bind=bind)

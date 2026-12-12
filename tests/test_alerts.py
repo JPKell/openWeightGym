@@ -23,6 +23,22 @@ def condition(active=True, key='hot', **more):
     return dict(key=key, active=active, title='GPU hot', explanation='90°C', **more)
 
 
+def test_media_storage_threshold_and_missing_evidence(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from weightroom.alerts import media_storage_condition
+
+    monkeypatch.setattr('weightroom.alerts.shutil.disk_usage', lambda folder: SimpleNamespace(total=100, free=9))
+    assert media_storage_condition(tmp_path, 10)['active'] is True
+    assert media_storage_condition(tmp_path, 0)['active'] is False
+    assert media_storage_condition(tmp_path, 9)['active'] is False
+
+    def missing(folder):
+        raise OSError
+
+    monkeypatch.setattr('weightroom.alerts.shutil.disk_usage', missing)
+    assert media_storage_condition(tmp_path, 10)['active'] is None
+
+
 def test_episode_dedup_acknowledgement_unknown_recovery_and_restart(tmp_path):
     path = tmp_path / 'alerts.db'
     kept = Alerts(path)
@@ -286,7 +302,7 @@ def test_alert_collection_marks_all_monitoring_sources_no_wake(desk_with_machine
     assert observed == paths
     # Node evidence is unknown while every node is off. Control-node records (allowances and the
     # retained fleet inventory that reports node silence) still answer.
-    control_node = {'observability', 'Allowances', 'Node silence', 'Disk space', 'GPU memory', 'Host RAM'}
+    control_node = {'observability', 'Allowances', 'Node silence', 'Disk space', 'GPU memory', 'Host RAM', 'Media storage'}
     assert not any(row['available'] for row in browser.app.state.alerts.sources() if row['source'] not in control_node)
 
 

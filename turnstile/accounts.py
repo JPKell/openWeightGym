@@ -93,7 +93,7 @@ def signed_in(caller, log: Log, handler):
     return checked
 
 
-def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambda user: [], batches=None, *, hosted_models=lambda: {}, forget_extractions=None, forget_responses=None, phone_numbers=lambda owner: [], forget_phone=lambda name: None, notification_threshold=lambda: 0, spending=None, sso=None) -> list[Route]:
+def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambda user: [], batches=None, *, hosted_models=lambda: {}, forget_extractions=None, forget_responses=None, phone_numbers=lambda owner: [], forget_phone=lambda name: None, notification_threshold=lambda: 0, spending=None, sso=None, media_bytes=lambda owner: {}) -> list[Route]:
     """The account addresses. `caller(key)` is who a key belongs to, as turnstile says.
     `ask_compute(user, method, path, body)` asks compute as that user, or gives None if it is not answering.
     `roles_for(models)` are the roles someone who may use those models may ask for.
@@ -244,6 +244,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
                 "tools": not configured.get(name, {}).get('systemone'),
                 "provider": configured.get(name, {}).get('service', 'Cloud'), "hosted": True} for name in hosted})
         said["hosted_spent"] = round(log.spent(user.name), 4)  # in the last 24 hours, from this machine's log
+        said["media_bytes"] = media_bytes(user.identity)
         if said["models"]:
             said["roles"] = roles_for(said["models"])  # kept here, for the models they may use
         said['limits'] = dict(group.limits)
@@ -348,6 +349,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         usage = {"usage": [{"days": span, **log.usage(name, span * 86400)} for span in (1, 7, days)], "keep_days": log.keep_days}
         why_not = ONES_OWN if user.name == name and "own" in own_closed(user) else too_far(user, name)
         return JSONResponse({**found[0], **usage, "why_not": why_not,
+            "media_bytes": media_bytes(users.identity(name)),
             **({"sign_in_id": users.identity(name)} if user.can("manage-users") else {}),
             **({'phone_numbers': phone_numbers(users.identity(name))} if user.can('manage-settings') else {})})
 

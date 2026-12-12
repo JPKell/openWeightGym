@@ -20,6 +20,8 @@ Use [account-management access](/docs/system/abilities#ability-manage-users); ad
 
 Use **Single sign-on → Copy sign-in ID** to [link this account to a user's existing site account](/docs/api/link-existing-site).
 
+**Sign-in & group → Media storage** shows the account's retained original bytes by media kind.
+
 ## Limits and troubleshooting
 
 **Make a temporary password** and **Forget their authenticator** are explicit recovery actions. **Disable**, key removal and account removal have different scopes; read the confirmation. Recreating a removed name does not inherit the former account's private work. App sessions can do no more than the intersection of app and person access.

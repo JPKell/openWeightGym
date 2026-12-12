@@ -1299,7 +1299,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                         lambda key, trace: ToolClient(batch_work.door, 'http://turnstile.internal:8443/mcp', 'Bearer ' + key, trace))
     image_work.limits = content_limits
     batch_work.audio_work = audio_work
-    from turnstile.media_jobs import app_context as media_app_context, authorization as media_authorization, worker_user as media_worker_user
+    from turnstile.media_jobs import (DirectGeneration, app_context as media_app_context, authorization as media_authorization,
+                                      interrupt_direct, worker_user as media_worker_user)
 
     def media_authority(identifier):
         """Build an internal worker key for an owned, durably bound app media job."""
@@ -1624,6 +1625,14 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         if key and user is None:  # turned away here, before anything is sent on or woken, and on record here
             log.add("refused", "401", "", request.client.host if request.client else "?", path=request.url.path, why="Missing or wrong API key.")
             return error(401, "Missing or wrong API key.")
+        if not key.startswith(internal_token + ':'):
+            from starlette.datastructures import Headers, MutableHeaders
+            headers = MutableHeaders(scope=request.scope)
+            for name in ('x-mirrorwall-job', 'x-mirrorwall-line', 'x-mirrorwall-intermediate',
+                         'x-soundroom-job', 'x-soundroom-line'):
+                if name in headers:
+                    del headers[name]
+            request._headers = Headers(scope=request.scope)
         # A request with no key at all goes on, naming nobody: a task's or a schedule's own token, or a page that needs none. Compute says whether it holds.
         media_references = set()
         if request.method == 'POST' and request.url.path in ('/v1/images/generations','/v1/images/edits'):
@@ -1892,6 +1901,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     return error(400, 'Choose an available audio model.')
                 if not selected or not platform().model_enabled(selected):
                     return error(403, 'This audio task is disabled in General settings → Platform services.')
+            direct = None
             if path in ('/v1/images/generations', '/v1/images/edits', '/v1/audio/generations'):
                 payload = json.loads(body)
                 if isinstance(payload, dict) and payload.get('background') is True:
@@ -1913,7 +1923,25 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                                             status_code=202, headers={'cache-control': 'no-store'})
                     except Problem as problem:
                         return problem_response(problem)
+                try:
+                    if payload.get('background') is False:
+                        payload.pop('background')
+                    direct = media_app_context(request, user, payload, users, sso, background=False)
+                    if direct['trace']:
+                        from starlette.datastructures import Headers, MutableHeaders
+                        MutableHeaders(scope=request.scope)['x-loadcoach-trace'] = direct['trace']
+                        request._headers = Headers(scope=request.scope)
+                    body = json.dumps(payload).encode()
+                except Problem as problem:
+                    return problem_response(problem)
             response=await routing.answer(request, user, where, body)
+            if (direct is not None and response.status_code < 400 and user.identity and isinstance(payload.get('model'), str)
+                    and request.headers.get('x-loadcoach-log', '').lower() != 'off'
+                    and not any(request.headers.get(name) for name in ('x-mirrorwall-job', 'x-soundroom-job', 'x-mirrorwall-intermediate'))):
+                front = audio_work if path.startswith('/v1/audio/') else image_work
+                retained = [identifier for identifier in media_references if front.store.asset(user.identity, identifier)]
+                request.state.direct_generation = DirectGeneration(front, user, path, payload, direct, retained, response)
+                response.headers['x-suite-media-job'] = request.state.direct_generation.identifier
             if path == '/v1/audio/generations':
                 return await audio_work.capture(request, user, response, json.loads(body))
             return await image_work.capture(request,user,response) if path in ('/v1/images/generations','/v1/images/edits','/v1/videos/generations') else response
@@ -3744,7 +3772,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         return JSONResponse({**history, **({'host': retained} if retained else {})}, headers={"cache-control": "no-store"})
 
     methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]
-    from turnstile.assets import routes as asset_routes
+    from turnstile.assets import routes as asset_routes, stored_bytes
     from turnstile.media_jobs import routes as media_job_routes
 
     async def checkpoint_installations():
@@ -3762,6 +3790,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         extractions.store.interrupted()
         extractions.store.prune()
         response_store.interrupt_background()
+        interrupt_direct(batch_work.store)
         response_store.prune()
         tasks = [asyncio.create_task(tidy()), asyncio.create_task(machines.run()), asyncio.create_task(rotate_due_keys()),
                  asyncio.create_task(checkpoint_installations())]
@@ -3883,7 +3912,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                                              phone_numbers=lambda owner: telephone_admin.store.own(owner, mask=True),
                                              forget_phone=telephone_admin.forget_account,
                                              notification_threshold=lambda:live('weightroom','alert_allowance_percent',default_for('weightroom','alert_allowance_percent')), spending=spending,
-                                             sso=sso),
+                                             sso=sso, media_bytes=lambda owner: stored_bytes(batch_work.store.db, owner)),
                             *sso_routes.routes(sso, users, log, caller),
                             *allowances.routes(users, log, caller, ask_all, service=spending),
                             *routing.routes(),

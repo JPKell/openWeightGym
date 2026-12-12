@@ -161,6 +161,9 @@ class Front:
             return response
         quiet = request.headers.get("x-loadcoach-log") == "off"
         job, line = request.headers.get("x-soundroom-job"), request.headers.get("x-soundroom-line")
+        direct = getattr(request.state, 'direct_generation', None)
+        if direct:
+            job, line = direct.identifier, 0
         if job and self.job_owner(job) != user.identity:
             return error(404, "There is no such audio job of yours.")
         if quiet:
@@ -180,12 +183,23 @@ class Front:
         if "text/event-stream" in response.headers.get("content-type", ""):
             async def forwarded():
                 """Keep finished takes on the control node while passing every event on."""
+                status = 499
                 try:
                     async for event in events(chunks()):
-                        yield stream.encode(self.retain_event(user, event, kind, job, line, quiet, asked.get("model")))
+                        retained = self.retain_event(user, event, kind, job, line, quiet, asked.get("model"))
+                        if direct:
+                            direct.captured(retained)
+                        if 'error' in event:
+                            status = 502
+                        yield stream.encode(retained)
+                    if status != 502:
+                        status = 200
                 except Exception as problem:
+                    status = 502
                     yield stream.encode({"type": "error", "error": {"message": str(problem)}})
                 finally:
+                    if direct:
+                        direct.finish(status)
                     iterator = getattr(response, "body_iterator", None)
                     if iterator and hasattr(iterator, "aclose"):
                         await iterator.aclose()
@@ -194,14 +208,22 @@ class Front:
         async for chunk in chunks():
             body.extend(chunk)
             if len(body) > stream.MAX_EVENT:
+                if direct:
+                    direct.finish(502)
                 return error(502, "The audio response exceeds the response limit.")
         try:
             decoded = json.loads(body)
             for item in decoded.get("data", []):
                 event = self.retain_event(user, {"type": "audio_generation.completed", **item}, kind, job, line, quiet, asked.get("model"))
+                if direct:
+                    direct.captured(event)
                 item.update({k: v for k, v in event.items() if k != "type"})
+            if direct:
+                direct.finish(200)
             return JSONResponse(decoded, headers=headers, background=response.background)
         except (ValueError, KeyError, TypeError) as problem:
+            if direct:
+                direct.finish(502)
             return error(502, "Could not retain the generated audio: " + str(problem))
 
     async def execute_line(self, number, line, body, user, headers, *, quiet=False):
@@ -465,7 +487,9 @@ class Front:
             source = self.batches.store.put_file(user.name, "audio.jsonl", "batch", b"")
             def bind(identifier, connection):
                 """Bind ownership and references in the same transaction as the batch lines."""
-                self.store.bind_job(identifier, user.identity, selected.get("model_id", ""), selected["id"], asked, sources,
+                from turnstile.media_jobs import recorded_request
+                saved = {**asked, 'request': recorded_request(asked['request'])} if app_context is not None else asked
+                self.store.bind_job(identifier, user.identity, selected.get("model_id", ""), selected["id"], saved, sources,
                                     app_context=app_context, connection=connection)
             batch = self.batches.store.start(user.name, GENERATION, source["id"], lines,
                                              {"soundroom": True, "owner_id": user.identity}, bind=bind)

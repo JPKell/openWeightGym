@@ -2,7 +2,7 @@
 {% from "parts.html" import form_actions, card, said_box, swaps, page_header, section_title, more, alert, empty_row, confirm_loss, confirm_two %}
 {% from "navigation_parts.html" import pills %}
 {% from "deferred.html" import loading %}
-{% from "user_parts.html" import account_choice, account_avatar, account_status, ability_categories, phone_numbers_section, offline_grant_list %}
+{% from "user_parts.html" import account_choice, account_avatar, account_status, ability_categories, phone_numbers_section, offline_grant_list, media_storage %}
 {% from 'kpi_parts.html' import kpi_row, kpi %}
 {% block title %}{{ user.name }} · Users · openWeightGym{% endblock %}
 {% block scripts %}<link rel="stylesheet" href="/static/usage.css?v=2"><link rel="stylesheet" href="/static/users.css?v=5"><script src="/static/users.js?v=3" defer></script>{% endblock %}
@@ -126,6 +126,10 @@
         <div><dt>Authenticator</dt><dd>{{ "Set up" if user.second_step else "Not used" }}</dd></div>
         <div><dt>Signed in now</dt><dd>{{ "%d place%s"|format(user.sessions, "" if user.sessions == 1 else "s") if user.sessions else "Nowhere" }}</dd></div>
       </dl>
+      {% if user.media_bytes %}
+      {{ section_title('Media storage', level=3) }}
+      {{ media_storage(user.media_bytes) }}
+      {% endif %}
       {# What the compute service would refuse is shown and cannot be sent: a browser greys everything inside a disabled fieldset. #}
       <fieldset {{ "disabled" if user.why_not }}>
         <form method="post" action="{{ here }}" class="d-flex flex-wrap gap-2 mb-3" {{ swaps() }}>

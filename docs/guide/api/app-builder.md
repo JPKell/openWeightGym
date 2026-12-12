@@ -1136,16 +1136,24 @@ or `/v1/audio/generations` to enqueue a retained job. The HTTP 202 reply contain
 and uses the current permissions of both the account and its registered app. Poll the job ID
 or connect to its events endpoint. Published image workflows have their own contract.
 
-Background submissions accept `project`, `conversation` and `operation` with the same
+Direct, streamed and background submissions accept `project`, `conversation` and `operation` with the same
 syntax as Responses. `operation` sets the request trace and must match
 `X-LoadCoach-Trace` when both are supplied. App attribution comes from the key's app,
 with `X-Suite-Application` used as a self-declared label for other keys.
+An admitted direct or streamed generation with logging enabled returns `X-Suite-Media-Job`.
+Its job record is available through the same read endpoints. Close the client connection
+to stop live generation. A control-node restart ends unfinished live generations.
 
 `GET /owg/jobs/{id}` reads an owned image, video or audio job from the same records used
 by the console. It returns `id`, `object: "media.job"`, `kind`, `model`, `status`, `created`,
 `completed`, `outputs`, `progress`, `application`, `application_declared`, `project`,
 `conversation` and `operation`. Unrecorded context and attribution are null. Timestamps use Unix seconds; `completed` is null
 until the batch ends. Outputs contain `asset_id` and any recorded `seed`, `output` or `step`.
+The record includes `request` (saved request settings with inline media omitted), `source_assets`
+(known input asset IDs), `effective.outputs` (retained per-output settings), `request_ids` and
+`error` (the first failed line's code and a message, or null).
+`started` is the first retained model request time. `usage` reports known `gpu_seconds`
+and `cost` in USD from retained request outcomes. Unavailable measurements are null.
 `progress` contains `done` (successful and failed lines), `total`, `failed` and the current
 `queue_position` if known. Status is the batch status. A completed batch can contain failed lines.
 Missing and foreign jobs return 404 `job_not_found`.
@@ -1250,7 +1258,7 @@ below read these as well; an endpoint not listed takes no other query parameters
 | `GET /owg/extraction-assets/{id}` | `prepared` | `1` downloads the PNG the model was sent instead of the original upload |
 | `GET /owg/assets/{id}/content` | `variant` | `original` (default) or `thumbnail` |
 | `GET /owg/assets` | `kind`, `project`, `conversation`, `operation`, `application`, `job`, `since`, `until`, `after`, `limit`, `order` | Exact-match filters plus inclusive ISO 8601 creation times with UTC offsets. Use `last_id` as `after`. Limit 1–100 (default 20), order `asc` or `desc` (default) |
-| `GET /owg/jobs` | `kind`, `status`, `since`, `until`, `after`, `limit`, `order` | Media kinds `image`, `video`, `audio` and exact batch status. Date and paging parameters match the assets list |
+| `GET /owg/jobs` | `kind`, `status`, `project`, `conversation`, `operation`, `application`, `since`, `until`, `after`, `limit`, `order` | Exact-match filters, media kinds `image`, `video`, `audio`, and batch status. Date and paging parameters match the assets list |
 | `GET /owg/docs/catalogue` | `offset` | Paging offset, in steps of 20 (`next_offset`) |
 | `GET /owg/docs/search` | `q`, `scope`, `limit` | Query text; a section slug from the catalogue; 1–10 results |
 | `GET /owg/docs/article` | `url`, `anchor`, `offset` | An article `url` from the catalogue or a search hit; an optional section `anchor`; a character `offset` for long articles |
@@ -1313,6 +1321,7 @@ mistaken for options.
 | `X-Suite-Allowance` | JSON list of spending allowances near their limit (`scope`, `name`, `recorded`, `allowance`, `remaining`, `reset_at`), when the administrator warns instead of blocking |
 | `X-Suite-Ignored-Parameters` | Agent chat models: the comma-separated fields that were dropped |
 | `X-Suite-Image-Temporary`, `X-Suite-Audio-Temporary` | `1` when the generated file is not kept in the library |
+| `X-Suite-Media-Job` | Retained job ID for an admitted logged direct or streamed image or audio generation |
 | `X-Audio-Sample-Rate`, `X-Audio-Format` | Streamed speech: `24000` and `pcm_s16le` |
 | `X-Suite-Retained` | `1` when a listing was answered from the last known state because a node did not answer |
 | `X-Suite-Data-Owner` | The control node answered from its own records |

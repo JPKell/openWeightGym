@@ -14,6 +14,7 @@ Use the account menu to change your own preferences and security choices.
 2. To change a password, fill **Current password**, **New password** and **Confirm new password**, then select **Change password**. This ends your other sign-ins.
 3. Review **Your sign-ins**. **Sign out…** ends one other sign-in; **Sign out other devices…** ends the others after confirmation.
 4. Review **Offline grants** for apps that can keep working after sign-out. Select **Revoke** to end an app's offline access.
+5. **Media storage** shows the original retained bytes for images, audio, video and uploads.
 
 ## Options
 

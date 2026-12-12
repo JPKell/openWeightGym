@@ -18,6 +18,21 @@ from weightroom.extraction import Problem
 CONTEXT = ('project', 'conversation', 'operation')
 
 
+def stored_bytes(db, owner):
+    """Count the owner's original retained bytes by public asset kind."""
+    rows = db.execute("""
+        SELECT kind, SUM(bytes) FROM (
+            SELECT CASE WHEN kind IN ('reference','mask') THEN 'upload'
+                        WHEN kind='video' THEN 'video' ELSE 'image' END AS kind, bytes
+              FROM mirrorwall_assets WHERE owner_id=?
+            UNION ALL
+            SELECT CASE WHEN kind IN ('reference','recording') THEN 'upload' ELSE 'audio' END AS kind, bytes
+              FROM soundroom_assets WHERE owner_id=?
+        ) owned GROUP BY kind
+    """, (owner, owner)).fetchall()
+    return {**dict.fromkeys(('image', 'audio', 'video', 'upload'), 0), **{kind: int(size) for kind, size in rows}}
+
+
 def resolve_inputs(body, user, store, fields, remaining, *, scripts=False, references=None):
     """Replace owned retained asset references with bounded inline inputs before admission."""
     owner = (user.identity or user.name) if user else None

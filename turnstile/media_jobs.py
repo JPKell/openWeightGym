@@ -11,7 +11,9 @@ from starlette.routing import Route
 
 from loadcoach.groups import limited
 from loadcoach.observability import LABEL
+from loadcoach.usage import ENDINGS, amount
 from turnstile.accounts import address, key_of, signed_in
+from turnstile.app_view import without_identity
 from turnstile.extractions import PRIVATE
 from weightroom.extraction import Problem
 
@@ -19,10 +21,11 @@ from weightroom.extraction import Problem
 # Both media frontends keep their owners in the same logical store as the batch executor.
 JOBS = """
     SELECT j.id,j.owner_id,j.model_name,j.created,b.status,b.ended,
+           j.app_context,
            CASE WHEN b.endpoint LIKE '/v1/videos/%' THEN 'video' ELSE 'image' END AS kind
       FROM mirrorwall_jobs j JOIN batches b ON b.id=j.id WHERE j.owner_id=? AND j.deleted=0
     UNION ALL
-    SELECT j.id,j.owner_id,j.model_name,j.created,b.status,b.ended,'audio' AS kind
+    SELECT j.id,j.owner_id,j.model_name,j.created,b.status,b.ended,j.app_context,'audio' AS kind
       FROM soundroom_jobs j JOIN batches b ON b.id=j.id WHERE j.owner_id=? AND j.deleted=0
 """
 
@@ -30,14 +33,14 @@ ACTIVE = frozenset({'validating', 'in_progress', 'finalizing', 'paused', 'cancel
 BACKGROUND_FIELDS = ('background', 'project', 'conversation', 'operation')
 
 
-def app_context(request, user, body, users, sso):
+def app_context(request, user, body, users, sso, *, background=True):
     """Validate server-owned attribution and take context out of engine fields."""
-    if not user.identity:
+    if background and not user.identity:
         raise Problem('Sign in to submit a background media job.', 401, 'invalid_api_key')
-    if request.headers.get('x-loadcoach-log', '').lower() == 'off':
+    if background and request.headers.get('x-loadcoach-log', '').lower() == 'off':
         raise Problem('Background media jobs require logging.')
     app_account = users.identity(user.via) if user.via else None
-    if user.via and not app_permitted(sso.app_for(app_account or ''), user):
+    if background and user.via and not app_permitted(sso.app_for(app_account or ''), user):
         raise Problem('The app account is not authorized for background media.', 403, 'scope_missing')
     context = {'app_account': app_account}
     label = request.headers.get('x-suite-application', '')
@@ -85,6 +88,81 @@ def worker_user(binding, users, sso):
     return replace(person, via=account.name, group=limited(person.group, account.group))
 
 
+def recorded_request(body):
+    """Keep original settings without duplicating inline media or saved voice audio."""
+    inline = {'audio', 'file', 'image', 'mask', 'references', 'voice_audio', 'input_reference',
+              'reference_images', 'control_video', 'init_image'}
+    record = {key: value for key, value in body.items() if key not in inline}
+    if isinstance(record.get('script'), list):
+        record['script'] = [{key: value for key, value in line.items() if key not in inline}
+                            for line in record['script'] if isinstance(line, dict)]
+    return record
+
+
+class DirectGeneration:
+    """Bind one admitted live generation to the same job and asset records as queued work."""
+
+    def __init__(self, front, user, path, body, context, references, response):
+        """Create a single non-resumable batch line and an owned media binding."""
+        self.store = front.batches.store
+        self.request_id = response.headers.get('x-loadcoach-request-id', '')
+        model = body['model']
+        audio = path.startswith('/v1/audio/')
+        video = path.startswith('/v1/videos/')
+        saved = recorded_request(body)
+        envelope = {'request': saved, 'source_assets': sorted(references)}
+        if video:
+            envelope['kind'] = 'video'
+        source = self.store.put_file(user.name, 'direct-media.jsonl', 'batch', b'')
+
+        def bind(identifier, connection):
+            """Bind the live job when its batch line commits."""
+            front.store.bind_job(identifier, user.identity, '', model, envelope, references,
+                                 connection=connection, app_context={**context, 'direct': True})
+            if not audio:
+                connection.execute('INSERT INTO mirrorwall_uploads (file_id,owner_id) VALUES (?,?)',
+                                   (source['id'], user.identity))
+
+        endpoint = '/v1/audio/direct' if audio else '/v1/videos/direct' if video else '/v1/images/direct'
+        try:
+            batch = self.store.start(user.name, endpoint, source['id'], [{'custom_id': 'direct', 'body': saved}],
+                                     {'owner_id': user.identity}, bind=bind)
+        except Exception:
+            self.store.remove_file(source['id'])
+            raise
+        self.identifier = batch['id']
+        self.assets = []
+        self.finished = False
+
+    def captured(self, event):
+        """Remember retained outputs without collecting previews or bytes."""
+        if event.get('asset_id') and event['asset_id'] not in self.assets:
+            self.assets.append(event['asset_id'])
+        return event
+
+    def finish(self, status):
+        """Close the live record on success, upstream failure or client disconnect."""
+        if self.finished:
+            return
+        self.finished = True
+        if status == 200 and not self.assets:
+            status = 502
+        result = {'data': [{'asset_id': identifier} for identifier in self.assets]}
+        if status != 200:
+            result['error'] = {'code': 'media_interrupted', 'message': 'Generation ended before its normal completion.'}
+        self.store.keep(self.identifier, 0, status, self.request_id, result)
+        self.store.finish(self.identifier)
+
+
+def interrupt_direct(batches):
+    """End live generations that did not finish before the previous control node stopped."""
+    rows = batches.db.execute("SELECT id FROM batches WHERE status='in_progress' AND endpoint IN "
+                              "('/v1/images/direct','/v1/audio/direct','/v1/videos/direct')").fetchall()
+    for (identifier,) in rows:
+        batches.keep(identifier, 0, 503, '', {'error': {'code': 'interrupted', 'message': 'The control node restarted.'}})
+        batches.finish(identifier)
+
+
 def routes(caller, log, images, audio):
     """Register owner-scoped job reads on the model listener."""
     batches = images.batches.store
@@ -99,25 +177,69 @@ def routes(caller, log, images, audio):
 
     def public(row):
         """Expose requested model names, retained asset IDs and progress from the batch."""
-        identifier, owner, model, created, status, ended, kind = row
+        identifier, owner, model, created, status, ended, context, kind = row
         batch = batches.get(identifier)
         counts = batch['request_counts'] if batch else {'total': 0, 'completed': 0, 'failed': 0}
         front = audio if kind == 'audio' else images
         family = 'soundroom' if kind == 'audio' else 'mirrorwall'
-        output = []
-        for asset, metadata in db.execute(
-            f"SELECT a.id,a.metadata FROM {family}_assets a JOIN {family}_job_assets j ON a.id=j.asset "
+        output, effective = [], []
+        measured = 'a.seconds,NULL' if kind == 'audio' else 'a.width,a.height'
+        for asset, metadata, first, second in db.execute(
+            f"SELECT a.id,a.metadata,{measured} FROM {family}_assets a JOIN {family}_job_assets j ON a.id=j.asset "
             "WHERE j.job=? AND j.role='output' AND a.owner_id=? ORDER BY a.created,a.id",
             (identifier, owner),
         ):
             stored = json.loads(metadata)
             output.append({'asset_id': asset, **{field: stored[field] for field in ('seed', 'output', 'step') if field in stored}})
+            settings = {field: stored[field] for field in ('seed', 'width', 'height', 'seconds', 'fps', 'frames',
+                                                           'sampler', 'scheduler', 'steps', 'guidance', 'cfg_scale',
+                                                           'workflow_version') if field in stored}
+            if kind == 'audio':
+                settings.setdefault('seconds', first)
+            else:
+                settings.setdefault('width', first)
+                settings.setdefault('height', second)
+            effective.append({'asset_id': asset, **settings})
+        saved = db.execute(f'SELECT payload FROM {family}_jobs WHERE id=? AND owner_id=?', (identifier, owner)).fetchone()
+        envelope = json.loads(saved[0]) if saved else {}
+        asked = envelope.get('request', envelope)
+        request_ids = []
+        failure = None
+        for (raw,) in db.execute('SELECT result FROM batch_lines WHERE batch=? AND result IS NOT NULL ORDER BY line', (identifier,)):
+            line = json.loads(raw)
+            if line.get('request_id') and line['request_id'] not in request_ids:
+                request_ids.append(line['request_id'])
+            if failure is None and line.get('status_code', 200) >= 400:
+                error = line.get('body', {}).get('error', {}) if isinstance(line.get('body'), dict) else {}
+                code = error.get('code') if isinstance(error, dict) else None
+                failure = {'code': code or 'generation_failed', 'message': 'A media generation request failed.'}
         snapshot = front.progress.get(identifier) or {}
         done = counts['completed'] + counts['failed']
-        binding = authorization(db, identifier, family)
-        context = binding[1] if binding else {}
+        context = json.loads(context) if context else {}
+        account = front.users.by_identity(owner)
+        started, gpu_seconds, cost = [], [], []
+        for number in request_ids:
+            if not str(number).isdigit():
+                continue
+            events = log.about(int(number), request=True)
+            if not events or account is None or events[0]['user'] != account.name:
+                continue
+            started.append(datetime.fromisoformat(events[0]['at']).timestamp())
+            ending = next((event for event in reversed(events) if event['kind'] == 'request' and event['what'] in ENDINGS), None)
+            if ending:
+                gpu = amount(ending.get('gpu_seconds'))
+                price = amount(ending.get('cost'))
+                if gpu is not None:
+                    gpu_seconds.append(gpu)
+                if price is not None:
+                    cost.append(price)
         return {'id': identifier, 'object': 'media.job', 'kind': kind, 'model': model, 'status': status,
-                'created': created, 'completed': ended, 'outputs': output,
+                'created': created, 'started': min(started) if started else None, 'completed': ended, 'outputs': output,
+                'request': without_identity(recorded_request(asked)) if isinstance(asked, dict) else {},
+                'source_assets': envelope.get('source_assets', []),
+                'effective': {'outputs': effective}, 'request_ids': request_ids, 'error': failure,
+                'usage': {'gpu_seconds': float(sum(gpu_seconds)) if gpu_seconds else None,
+                          'cost': float(sum(cost)) if cost else None},
                 **{field: context.get(field) for field in ('application', 'application_declared', 'project', 'conversation', 'operation')},
                 'progress': {'done': done, 'total': counts['total'], 'failed': counts['failed'],
                              'queue_position': snapshot.get('queue_position')}}
@@ -134,7 +256,7 @@ def routes(caller, log, images, audio):
             if request.method == 'DELETE':
                 if row[4] in ACTIVE:
                     raise Problem('Stop the job and wait for it to end before deleting it.', 409, 'job_running')
-                family = 'soundroom' if row[6] == 'audio' else 'mirrorwall'
+                family = 'soundroom' if row[7] == 'audio' else 'mirrorwall'
                 with db:
                     db.execute(f"UPDATE {family}_jobs SET deleted=1,model_id='',model_name='',payload='{{}}' WHERE id=? AND owner_id=?",
                                (identifier, row[1]))
@@ -149,6 +271,9 @@ def routes(caller, log, images, audio):
         try:
             owner, identifier = user.identity or user.name, request.path_params['identifier']
             row = row_for(owner, identifier)
+            binding = authorization(db, identifier)
+            if binding and binding[1].get('direct'):
+                raise Problem('Live media requests are cancelled by closing their connection.', 409, 'job_not_cancellable')
             if row[4] in ('in_progress', 'paused'):
                 images.batches.cancel_batch(identifier, user, address(request))
                 row = row_for(owner, identifier)
@@ -183,7 +308,7 @@ def routes(caller, log, images, audio):
                 except Problem:
                     return
                 result = public(row)
-                front = audio if row[6] == 'audio' else images
+                front = audio if row[7] == 'audio' else images
                 progress = front.progress.get(identifier) or {}
                 if isinstance(progress.get('preview_b64'), str):
                     result['preview_b64'] = progress['preview_b64']
@@ -220,6 +345,13 @@ def routes(caller, log, images, audio):
             if status:
                 where.append('status=?')
                 values.append(status)
+            filters = {'project': request.query_params.get('project'), 'conversation': request.query_params.get('conversation'),
+                       'operation': request.query_params.get('operation'), 'application': request.query_params.get('application')}
+            for name, value in filters.items():
+                if value is not None:
+                    expression = f"json_extract(app_context, '$.{name}')" if db.engine == 'sqlite' else f"app_context::jsonb ->> '{name}'"
+                    where.append(f"({expression})=?")
+                    values.append(value)
             for value, comparator in ((request.query_params.get('since'), '>='), (request.query_params.get('until'), '<=')):
                 if value is not None:
                     stamp = datetime.fromisoformat(value)

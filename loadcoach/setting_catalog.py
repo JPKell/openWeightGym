@@ -706,6 +706,7 @@ for name, kind, default, minimum, maximum, label, unit, choices, rule, help_text
     ('notify_repeat_minutes','int',0,0,10080,'Repeat open episodes','min',(),None,'Zero disables repeats. Retries are limited to three attempts with backoff.'),
     ('notify_quiet_hours','text','',None,None,'Quiet hours','',(),_quiet_hours,'Empty disables quiet hours. HH:MM-HH:MM uses the control node time zone and delays pending deliveries.'),
     ('alert_disk_free_percent','float',10,0,100,'Disk free below','%',(),None,'Zero disables disk space alerts. Missing or stale readings never establish recovery.'),
+    ('alert_media_free_percent','float',10,0,100,'Media storage free below','%',(),None,'Control-node asset storage. Zero disables this alert.'),
     ('alert_node_offline_minutes','float',10,0,10080,'Node silent for','min',(),None,'Zero disables silence alerts. A silent node may be asleep, stopped or disconnected; this does not prove service failure.'),
     ('alert_gpu_memory_percent','float',0,0,100,'GPU memory above','%',(),None,'Zero disables GPU memory alerts. Uses fresh Spotter telemetry.'),
     ('alert_host_ram_percent','float',0,0,100,'Host RAM above','%',(),None,'Zero disables host RAM alerts. Uses fresh Spotter telemetry.'),

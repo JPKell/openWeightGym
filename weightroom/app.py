@@ -115,7 +115,7 @@ from weightroom import voice_settings, display
 from weightroom.navigation import navigation
 from weightroom.system_docs import BY_SLUG as DOC_SECTIONS, MOVED as MOVED_DOCS, api_reference, source_files, source_reference, visible as visible_docs, written as written_doc
 from weightroom import doc_markdown
-from weightroom.alerts import Alerts, machine_conditions
+from weightroom.alerts import Alerts, machine_conditions, media_storage_condition
 from weightroom.notify import NotificationKeys, Notifications, account_owner
 from weightroom.notification_views import context as notification_context, routes as notification_routes
 from weightroom.schedules import BUILTIN_BACKUP, Schedules, ScheduleWorker
@@ -210,6 +210,7 @@ class Settings:
     notify_repeat_minutes: int = default_for("weightroom","notify_repeat_minutes")
     notify_quiet_hours: str = default_for("weightroom","notify_quiet_hours")
     alert_disk_free_percent: float = default_for("weightroom","alert_disk_free_percent")
+    alert_media_free_percent: float = default_for("weightroom", "alert_media_free_percent")
     alert_node_offline_minutes: float = default_for("weightroom","alert_node_offline_minutes")
     alert_gpu_memory_percent: float = default_for("weightroom","alert_gpu_memory_percent")
     alert_host_ram_percent: float = default_for("weightroom","alert_host_ram_percent")
@@ -978,6 +979,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 alerts.observe('observability', observation_readings, now, missing_recovers=False)
                 for source,readings in alerts.resource_conditions(fleet,settings,now).items():
                     alerts.observe(source,readings,now,missing_recovers=False)
+                alerts.observe('Media storage', [media_storage_condition(data, settings.alert_media_free_percent)], now,
+                               missing_recovers=False)
                 alerts.observe('Allowances',delivery_feed.get('allowance_conditions',[]) if delivery_feed is not None else None,now)
                 notification_targets = delivery_feed.get('targets',[]) if delivery_feed is not None else None
                 for source in ('model failures', 'spending'):

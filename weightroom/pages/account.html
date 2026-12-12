@@ -1,7 +1,7 @@
 {% extends 'account_base.html' %}
 {% from 'parts.html' import card, alert, confirm_two %}
 {% from 'account_parts.html' import password_form %}
-{% from 'user_parts.html' import phone_numbers_section, offline_grant_list %}
+{% from 'user_parts.html' import phone_numbers_section, offline_grant_list, media_storage %}
 {% set account_title = 'Account' %}
 {% set account_hint = 'Review your sign-ins here. Application credentials have their own API keys page.' %}
 {% block account_body %}
@@ -24,4 +24,7 @@
 {% endcall %}
 {% endif %}
 {% if phone_numbers %}{{ phone_numbers_section(phone_numbers.numbers, own=true, registration=phone_numbers) }}{% endif %}
+{% if me.media_bytes %}
+{% call card('Media storage') %}{{ media_storage(me.media_bytes, 'account-identity-facts') }}{% endcall %}
+{% endif %}
 {% endblock %}

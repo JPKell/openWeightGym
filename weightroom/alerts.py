@@ -6,6 +6,7 @@ acknowledgement belongs to that episode and never changes its condition state.
 import time
 import uuid
 import math
+import shutil
 from datetime import datetime, timezone
 
 from db import database, migrate
@@ -14,6 +15,20 @@ from db.schemas import ALERTS
 COLUMNS = ('id', 'condition', 'source', 'title', 'explanation', 'state', 'first_at', 'last_at',
            'checked_at', 'resolved_at', 'recovery', 'acknowledged_by', 'acknowledged_at', 'manual')
 OBSERVATION_BACKLOG_SECONDS = 60
+
+
+def media_storage_condition(folder, threshold):
+    """Check the control-node media volume without treating missing evidence as recovery."""
+    try:
+        disk = shutil.disk_usage(folder)
+        free = 100 * disk.free / disk.total if disk.total else None
+    except OSError:
+        free = None
+    return {'key': 'media-storage', 'active': False if not threshold else None if free is None else free < threshold,
+            'title': 'Control node media storage',
+            'explanation': f'{free:.1f}% free. Alert threshold is {threshold:g}%.' if free is not None else
+                           'The control node media volume could not be read.',
+            'recovery': 'Free space met the configured threshold.' if threshold else 'The threshold is disabled.'}
 
 
 class Alerts:

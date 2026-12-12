@@ -225,8 +225,63 @@ def test_background_media_submission_keeps_the_apps_authority(api, monkeypatch):
         authority = api.front.batches.media_authority(identifier)
         assert authority['caller']().via == 'pat'
     assert api.front.batches.media_authority(image.json()['id'])['trace'] == 'image'
+    asked = []
+
+    async def generate(request, user, where, body):
+        from starlette.responses import StreamingResponse
+        asked.append((user.name, user.via, request.headers['x-loadcoach-trace']))
+        frame = {'type': 'image_edit.completed', 'b64_json': base64.b64encode(png.getvalue()).decode(), 'seed': 233}
+        return StreamingResponse(iter(['data: ' + json.dumps(frame) + '\n\n']), media_type='text/event-stream')
+
+    monkeypatch.setattr(api.wire.front.state.routing, 'answer', generate)
+    identifier = image.json()['id']
+    async def work():
+        transport = httpx.ASGITransport(app=api.wire.front)
+        async with httpx.AsyncClient(transport=transport, base_url='http://turnstile.internal:8442') as door:
+            monkeypatch.setattr(api.front.batches, 'door', door)
+            await api.front.batches.work_through(identifier, api.users.by_name)
+
+    api.browser.portal.call(work)
+    job = api.get('/owg/jobs/'+identifier).json()
+    assert asked == [('jordan', 'pat', 'image')]
+    assert job['progress']['done'] == 1
+    asset_id = job['outputs'][0]['asset_id']
+    assert api.get('/owg/assets/'+asset_id).json()['project'] == 'test'
     sso.register('pat', {'models': False})
     assert api.front.batches.media_authority(image.json()['id'])['caller']() is None
+
+
+def test_direct_image_generation_records_context_settings_and_outputs(api, monkeypatch):
+    from PIL import Image
+    from starlette.responses import JSONResponse
+
+    image = io.BytesIO()
+    Image.new('RGB', (4, 5)).save(image, 'PNG')
+    encoded = base64.b64encode(image.getvalue()).decode()
+
+    async def generate(request, user, where, body):
+        assert request.headers['x-loadcoach-trace'] == 'make-1'
+        assert 'project' not in json.loads(body)
+        return JSONResponse({'data': [{'b64_json': encoded, 'seed': 123, 'width': 4, 'height': 5}]},
+                            headers={'x-loadcoach-request-id': '42'})
+
+    monkeypatch.setattr(api.wire.front.state.routing, 'answer', generate)
+    generated = api.post('/v1/images/generations', json={'model': 'studio', 'prompt': 'Paint', 'project': 'deck',
+                                                        'operation': 'make-1'})
+    assert generated.status_code == 200, generated.text
+    identifier = generated.headers['x-suite-media-job']
+    produced = generated.json()['data'][0]['asset_id']
+    job = api.get('/owg/jobs/'+identifier).json()
+    assert job['request'] == {'model': 'studio', 'prompt': 'Paint'}
+    assert job['request_ids'] == ['42']
+    assert job['progress']['done'] == 1 and job['status'] == 'completed'
+    assert job['effective']['outputs'] == [{'asset_id': produced, 'seed': 123, 'width': 4, 'height': 5}]
+    asset = api.get('/owg/assets/'+produced).json()
+    assert (asset['job'], asset['project'], asset['operation']) == (identifier, 'deck', 'make-1')
+    stored = api.get('/loadcoach/me').json()['media_bytes']
+    assert stored == {'image': len(image.getvalue()), 'audio': 0, 'video': 0, 'upload': 0}
+    assert 'Media storage' in api.browser.get('/account').text
+    assert 'Media storage' in api.browser.get('/users/jordan').text
 
 
 def test_unsupported_inputs_foreign_assets_and_platform_switch_fail_before_queueing(api):

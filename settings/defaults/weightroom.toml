@@ -128,6 +128,8 @@ notify_repeat_minutes = 0
 notify_quiet_hours = ""
 # Fresh Spotter readings only. Zero disables each resource threshold.
 alert_disk_free_percent = 10
+# Free space on the control node's retained asset storage volume. Zero disables the alert.
+alert_media_free_percent = 10
 alert_gpu_memory_percent = 0
 alert_host_ram_percent = 0
 # Silence is a missing status response, not proof of a crash; zero disables this alert.
