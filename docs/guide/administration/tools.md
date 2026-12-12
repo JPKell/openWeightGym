@@ -29,6 +29,10 @@ A tool set only narrows what an account can already see. Sensitivity, tool patte
 The MCP catalogue marks remote tools and tools that declare outside access as `annotations.network: internet`. Locally run tools without an outside-access mark appear as `local`.
 
 
+## App-provided tools
+
+Add a remote MCP server with its HTTPS endpoint, registered OWG app client ID, saved bearer key, and tool set name. The app must be enabled and allow the caller's group. ToolLocker signs the caller into each tool call through the issuer. The remote app validates that assertion and applies its own account permissions. The saved key still authenticates the ToolLocker connection.
+
 ## Web research
 
 Choose **SearXNG** in **Web research** and enter the instance base address with JSON search enabled, or choose **Hosted** and save a Brave Search API key in **Web search credentials**. A superuser can change or remove the saved key. Choose **Off** to disable the built-in set.

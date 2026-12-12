@@ -15,7 +15,7 @@
 {% else %}<input id="{{ prefix }}-{{ field.name }}" name="{{ field.name }}" class="form-control" value="{{ value }}" type="{{ 'url' if field.name == 'url' else 'text' }}"{{ ' required' if field.name in ('name','url') }}{{ ' readonly' if name and field.name == 'name' }} autocomplete="off">{% endif %}
 {% endif %}</div>
 {% endfor %}
-<div class="col-md-6">{{ credential_input(prefix ~ '-key', 'credential', credential.label, row.credential|default({})) }}<p class="small text-secondary mb-0">Blank keeps the saved key; public servers send no key.</p></div>
+<div class="col-md-6">{{ credential_input(prefix ~ '-key', 'credential', credential.label, row.credential|default({})) }}<p class="small text-secondary mb-0">Blank keeps the saved key. Registered app calls require this key and HTTPS.</p></div>
 {% call form_actions() %}<button class="btn btn-primary" name="operation" value="save">{{ 'Save server' if name else 'Add server' }}</button>{% if name %}<button class="btn btn-outline-danger" name="operation" value="remove" {{ confirm_two('Remove this site-managed server? Its saved key is retained.') }}>Remove server</button>{% endif %}{% endcall %}
 </div>
 {% endcall %}

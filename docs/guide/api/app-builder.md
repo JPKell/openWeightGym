@@ -323,6 +323,18 @@ Search returns result titles, URLs and snippets. Fetch returns the final `url`, 
 `text`, and UTC `fetched_at` for citation. It accepts public HTTP(S) HTML and plain text,
 checks every redirect, and caps the body at 1 MiB, text at 48,000 characters and work at 12 seconds.
 
+A registered app can expose tools from its HTTPS MCP endpoint. In **Settings → Tools** a
+superuser supplies the endpoint, the app client ID, a static bearer key and a tool set.
+A caller adds that set to Responses as `server_url: "/mcp/SET"` within their tool permissions.
+
+For `tools/call`, ToolLocker sends the static bearer key plus `X-OWG-On-Behalf-Of`. The
+second credential is an issuer-signed RS256 JWT with the app client ID in `aud`, the
+person's stable account ID in `sub`, `purpose: "mcp-on-behalf-of"`, `iat`, `exp` (60
+seconds after issue), `trace`, and `act.sub: "toollocker"`. A registered calling app appears
+under `act.act.sub`. Verify the static credential, issuer, signature via its JWKS, audience,
+purpose and time bounds, then apply your own access rules for `sub`. Tool discovery and
+session setup use the static bearer key.
+
 ## Endpoint index {#app-endpoints}
 
 All paths are on the model API listener unless the table says otherwise. `{id}` is the resource
@@ -1161,6 +1173,8 @@ assets, and unavailable thumbnails return 404 `asset_not_found`.
 `DELETE /owg/assets/{id}` returns `{"id":"…","deleted":true}`. Active job references and saved
 voice references return 409 `asset_in_use`.
 
+Retained media have no default storage quota. A site can set a positive quota for video.
+
 ## Retained media jobs {#app-media-jobs}
 
 Set `"background": true` in JSON requests to `/v1/images/generations`, `/v1/images/edits`
@@ -1382,12 +1396,19 @@ clients, or they need a signature an app cannot make; sending one does nothing u
 `X-Weightroom-Form-Return`, `X-Turnstile-Report-Cache`, `X-Forwarded-For`, and `X-Forwarded-Host` and
 `X-Forwarded-Proto` (set by a reverse proxy; the realtime `ws_url` follows them). Roles are chosen
 with the `model` field, never a header. ToolLocker sends `X-Subscription-Token` only to the
-configured hosted search provider.
+configured hosted search provider. `X-OWG-On-Behalf-Of` is issued by OWG for outbound
+registered MCP tool calls; client requests to OWG must omit it.
 
 [Headers](/docs/api/headers) explains each in more depth.
 
+## Changes {#app-changes}
+
+| Date | App contract change |
+|---|---|
+| 2026-12-12 | Added offline grants, retained Responses and media records, model discovery, OpenAPI, web research and caller assertions for registered MCP apps. |
+
 ## Related
 
-[Authentication and keys](/docs/api/authentication) · [Examples](/docs/api/examples) ·
+[App integration overview](/docs/api/integration-overview) · [Authentication and keys](/docs/api/authentication) · [Examples](/docs/api/examples) ·
 [OpenAI compatibility](/docs/api/openai) · [MCP endpoint](/docs/api/mcp) ·
 [Generated endpoint inventory](/docs/api/custom)

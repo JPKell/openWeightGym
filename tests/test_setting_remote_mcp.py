@@ -20,13 +20,13 @@ from test_console_browser import browser_context,playwright
 from test_postgresql import postgres  # noqa: F401
 
 
-def gateway(tmp_path,servers=None,source=None):
+def gateway(tmp_path,servers=None,source=None,**tool_config):
     source=source or tmp_path/'accounts.db'
     users=Users(source,{'owner':read_group('owner',{'can':['superuser']}),
                         'admin':Group(can=frozenset({'manage-settings'})),'plain':Group()})
     for name in ('owner','admin','plain'):users.add(name,name)
     headers={name:{'authorization':'Bearer '+users.new_key(name)} for name in ('owner','admin','plain')}
-    config=Config(servers=servers or {},database=source,machine_key_file=str(tmp_path/'machine.key'))
+    config=Config(servers=servers or {},database=source,machine_key_file=str(tmp_path/'machine.key'), **tool_config)
     bindings=({'stores':{'accounts':{'engine':'postgresql','dsn_file':source.store.dsn_file}},
                'bindings':{'weightroom.accounts':'accounts'}} if getattr(source,'engine','')=='postgresql' else {})
     caller=front_of(lambda _:build_app(config),users,tmp_path,port=8443,databases=bindings,
@@ -304,3 +304,75 @@ def test_ordinary_manager_has_no_remote_editor_or_write_access(remote_console):
     response=console.get('/tools')
     assert response.status_code==200 and 'id="remote-servers"' not in response.text
     assert console.post('/tools/remotes',data={'operation':'save'}).status_code==403
+
+
+def test_registered_mcp_app_receives_only_call_assertions(tmp_path, monkeypatch):
+    from functools import partial
+    import re
+    from types import SimpleNamespace
+
+    from toollocker import remote_settings
+
+    issuer_url = 'https://issuer.example.test'
+    guide = (Path(__file__).resolve().parents[1] / 'docs/guide/api/integration-overview.md').read_text()
+    example = re.search(r'<!-- mcp-assertion-verifier -->\s*```python\n(.*?)```', guide, re.S)[1]
+    verifier = {}
+    exec(compile(example, 'integration-overview.md', 'exec'), verifier)
+    verify = verifier['verify_caller']
+    issued = []
+    sessions = []
+
+    def make(*args, **kwargs):
+        remote = ManagedRemote(*args, **kwargs)
+
+        def receive(request):
+            message = json.loads(request.content)
+            sessions.append(request.headers.get(remote_settings.ON_BEHALF_HEADER))
+            assert request.headers['authorization'] == 'Bearer private-server-proof'
+            if message['method'] == 'notifications/initialized':
+                return httpx.Response(202)
+            if message['method'] == 'initialize':
+                result = {'protocolVersion': '2025-06-18'}
+            elif message['method'] == 'tools/list':
+                result = {'tools': [{'name': 'echo', 'inputSchema': {}}]}
+            else:
+                token = request.headers[remote_settings.ON_BEHALF_HEADER]
+                claims = verify(token, sso.signer.jwks(), issuer_url, target.client_id)
+                issued.append((token, claims))
+                result = {'content': [{'type': 'text', 'text': 'Echo ' + token}]}
+            return httpx.Response(200, json={'jsonrpc': '2.0', 'id': message['id'], 'result': result})
+
+        remote.client = httpx.AsyncClient(transport=httpx.MockTransport(receive))
+        return remote
+
+    monkeypatch.setattr('toollocker.door.ManagedRemote', make)
+    with gateway(tmp_path, extraction_url='http://front:8443') as caller:
+        sso = caller.front.state.sso
+        monkeypatch.setattr(sso, 'setting', {'sso_issuer': issuer_url}.get)
+        target, _ = sso.register('admin', {'groups': ['plain']})
+        source, _ = sso.register('owner', {'groups': ['plain']})
+        headers = {'authorization': 'Bearer ' + sso.users.new_key('plain', hours=1, via='owner'),
+                   'x-loadcoach-trace': 'delegated-trace'}
+        transport = httpx.ASGITransport(app=caller.door)
+        monkeypatch.setattr(remote_settings, 'httpx', SimpleNamespace(
+            AsyncClient=partial(httpx.AsyncClient, transport=transport), HTTPError=httpx.HTTPError))
+        assert caller.post(remote_settings.ASSERTION_PATH, headers=headers, json={}).status_code == 403
+        save(caller, server={'url': 'https://remote.example.test/mcp', 'app_client_id': target.client_id,
+                             'toolset': 'app-tools'}, credential='private-server-proof')
+        refresh(caller)
+        listed = ask(caller, 'tools/list', headers=headers, path='/mcp/app-tools')['tools']
+        assert [row['name'] for row in listed] == ['far__echo']
+        allowed = ask(caller, 'tools/call', {'name': 'far__echo'}, headers=headers, path='/mcp/app-tools')
+        assert said(allowed) == 'Echo (redacted)'
+        token, claims = issued[0]
+        assert claims['sub'] == sso.users.identity('plain')
+        assert claims['act'] == {'sub': 'toollocker', 'act': {'sub': source.client_id}}
+        assert claims['trace'] == 'delegated-trace' and claims['exp'] - claims['iat'] == 60
+        assert sessions[:-1] and all(value is None for value in sessions[:-1])
+        with pytest.raises(ValueError, match='Invalid caller assertion'):
+            verify(token, sso.signer.jwks(), issuer_url, source.client_id)
+        with pytest.raises(ValueError, match='Invalid caller assertion'):
+            verify(token, sso.signer.jwks(), issuer_url, target.client_id, now=claims['exp'])
+        sso.register('admin', {'enabled': False})
+        refused = ask(caller, 'tools/call', {'name': 'far__echo'}, headers=headers, path='/mcp/app-tools')
+        assert refused['isError'] and len(issued) == 1

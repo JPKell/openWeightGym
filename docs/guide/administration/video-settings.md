@@ -21,7 +21,7 @@ and API admission; disabling video does not grant access through a bookmarked ro
 The [generated Settings reference](/docs/operations/settings-reference) documents each key,
 shipped default and scope. Portrait presets use the same longest side and pixel-area budget.
 Retention zero keeps clips until deletion. Pruning protects assets referenced by active jobs.
-Quota enforcement happens when retaining a completed output, without deleting earlier clips.
+The default video quota is zero (unlimited). A positive quota is enforced when retaining a completed output. Earlier clips are kept.
 
 ## Playback and policy
 

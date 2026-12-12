@@ -212,9 +212,9 @@ class Remote:
         self.ready = True
         print(f"toollocker: reached {self.name} with {len(self.tools)} tools", file=sys.stderr)
 
-    async def send(self, message: dict) -> dict | None:
+    async def send(self, message: dict, extra_headers: dict | None = None) -> dict | None:
         """POST one message. Returns the answer to it, or None when the server has nothing to say back."""
-        headers = {**self.headers, "accept": "application/json, text/event-stream"}
+        headers = {**self.headers, "accept": "application/json, text/event-stream", **(extra_headers or {})}
         if self.session:
             headers["mcp-session-id"] = self.session
         try:

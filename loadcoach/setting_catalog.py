@@ -536,10 +536,12 @@ for name,default,minimum,maximum,label,unit in (
     ('video_max_width',832,256,1280,'Maximum landscape width','px'),
     ('video_max_height',480,256,1280,'Maximum landscape height','px'),
     ('video_output_max_mib',512,1,512,'Maximum output file','MiB'),
-    ('video_quota_gib',10,1,1024,'Video quota per account','GiB'),
 ):
     _add('weightroom',name,'int',tier=NOW,scope='front',page='video',section='Video limits',label=label,
          default=default,min=minimum,ceiling=maximum,unit=unit,control='number',help='Applies to new video work. Groups may override; the qualified profile always imposes its hard limit.')
+_add('weightroom','video_quota_gib','int',tier=NOW,scope='front',page='video',section='Video storage',
+     label='Optional video quota per account',default=0,min=0,ceiling=1024,unit='GiB',control='number',
+     help='Zero allows unlimited retained video. A positive limit applies to new video outputs. Groups may override.')
 _add('weightroom','video_retention_days','int',tier=NOW,scope='front',page='video',section='Video storage',label='Clip retention',default=0,min=0,max=36500,unit='days',control='number',help='Zero keeps clips until deleted. Active jobs remain protected.')
 _add('weightroom','video_soundtrack_remux','bool',tier=NOW,scope='front',page='video',section='Video storage',label='Opus soundtracks',default=True,control='switch',help='Use optional control-node ffmpeg to copy video and remux generated PCM audio to Opus. Without it playback depends on the browser.')
 _add('weightroom', 'allow_speech', 'bool', tier='now', scope='front', page='general', section='Platform services', label='Speech · TTS, STT and Voice', control='switch', help='Allow text-to-speech, speech-to-text and Voice. Changes apply immediately.')
@@ -905,12 +907,26 @@ def _remote_description(value):
         raise ValueError('Remote server descriptions may contain at most 2,000 characters.')
 
 
+def _remote_app(value):
+    """Validate the optional registered MCP audience identifier."""
+    if value and not re.fullmatch(r'owg_[A-Za-z0-9_-]{22}', value):
+        raise ValueError('Use the client ID from a registered OWG app.')
+
+
+def _remote_toolset(value):
+    """Validate the optional named collection for this server's tools."""
+    if value:
+        _remote_name(value)
+
+
 REMOTE_SERVER_FIELDS = (
     Setting('toollocker', 'name', 'text', label='Server name', control='plain-text', rule=_remote_name, default=''),
     Setting('toollocker', 'url', 'text', label='MCP URL', control='plain-text', rule=_remote_url, default=''),
     Setting('toollocker', 'description', 'text', label='Description', control='plain-text', rule=_remote_description, default=''),
     Setting('toollocker', 'level', 'choice', label='Sensitivity', choices=('normal','sensitive','restricted'), default='normal'),
     Setting('toollocker', 'public', 'bool', label='Public HTTPS server (no key)', default=False),
+    Setting('toollocker', 'app_client_id', 'text', label='Registered app client ID', control='plain-text', rule=_remote_app, default=''),
+    Setting('toollocker', 'toolset', 'text', label='Tool set', control='plain-text', rule=_remote_toolset, default=''),
 )
 
 
@@ -922,11 +938,15 @@ def _remote_servers(value):
     for name, server in value.items():
         fields['name'].check(name)
         if not isinstance(server, dict) or server.keys() - (fields.keys() - {'name'}):
-            raise ValueError('Remote MCP servers accept URL, description, sensitivity and public mode; commands and key paths stay file-only.')
+            raise ValueError('Unknown remote MCP server field.')
         for field in REMOTE_SERVER_FIELDS[1:]:
             field.check(server.get(field.name, field.default))
         if server.get('public',False) and not server['url'].startswith('https://'):
             raise ValueError('Public MCP servers require HTTPS.')
+        if server.get('app_client_id') and (server.get('public') or not server['url'].startswith('https://')):
+            raise ValueError('Registered app calls require HTTPS and a saved server key.')
+        if server.get('toolset') in ('docs', 'web'):
+            raise ValueError('Choose a tool set other than the built-in docs or web set.')
 
 
 _add('toollocker', 'web_search_provider', 'choice', tier=NOW, scope='front', page='tools', section='Web research',

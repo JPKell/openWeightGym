@@ -3,16 +3,49 @@ import asyncio
 import hashlib
 import json
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
+import secrets
 from datetime import UTC, datetime
 from pathlib import Path
+
+import httpx
 
 from starlette.responses import JSONResponse
 
 from loadcoach.setting_catalog import REMOTE_SERVER_FIELDS, validate
 from loadcoach.settings import Changes, live
+from loadcoach import statement
 from loadcoach.statement import user_of
 from toollocker.servers import Remote, ToolProblem
 from voice.telephone_keys import atomic_secret
+
+
+ON_BEHALF_HEADER = 'X-OWG-On-Behalf-Of'
+ASSERTION_PATH = '/turnstile/tool-app-assertion'
+APP_ASSERTION = ContextVar('app_tool_assertion', default='')
+
+
+async def app_assertion(base, key_file, user, audience, trace):
+    """Ask the issuer to sign one scoped token and verify the returned service proof."""
+    raw = json.dumps({'audience': audience, 'trace': trace}).encode()
+    if not base or not key_file or not trace:
+        raise ToolProblem('The remote app delegation service is unavailable.')
+    try:
+        key = statement.read_key(key_file)
+        if not key:
+            raise ValueError()
+        signed, nonce = statement.make(key, 'POST', ASSERTION_PATH, raw, statement.caller_of(user), purpose='mcp-on-behalf-of')
+        async with httpx.AsyncClient(base_url=base, timeout=5, trust_env=False) as client:
+            answer = await client.post(ASSERTION_PATH, content=raw, headers={statement.HEADER: signed})
+        proof = answer.headers.get(statement.PROOF, '')
+        if not answer.is_success or not secrets.compare_digest(proof, statement.proof(key, nonce)):
+            raise ValueError()
+        token = answer.json()['token']
+        if not isinstance(token, str) or len(token) > 4096:
+            raise ValueError()
+        return token
+    except (httpx.HTTPError, KeyError, ValueError, OSError):
+        raise ToolProblem('The remote app delegation was refused.') from None
 
 
 class RemoteKeys:
@@ -67,14 +100,32 @@ class ManagedRemote(Remote):
 
     def safe(self,value):
         """Recursively redact this server's bearer credential from a result."""
-        secret=self.headers.get('authorization','').removeprefix('Bearer ')
+        private = (self.headers.get('authorization','').removeprefix('Bearer '), APP_ASSERTION.get())
         def clean(item):
             """Redact the credential from nested strings, lists and dictionaries."""
-            if isinstance(item,str):return item.replace(secret,'(redacted)') if secret else item
+            if isinstance(item, str):
+                for secret in private:
+                    if secret:
+                        item = item.replace(secret, '(redacted)')
+                return item
             if isinstance(item,list):return [clean(one) for one in item]
             if isinstance(item,dict):return {clean(key):clean(one) for key,one in item.items()}
             return item
         return clean(value)
+
+    async def send(self, message):
+        """Attach the current caller assertion only to this app's actual tools/call."""
+        if message.get('method') == 'tools/call' and (token := APP_ASSERTION.get()):
+            return await super().send(message, {ON_BEHALF_HEADER: token})
+        return await super().send(message)
+
+    async def call_on_behalf(self, token, tool, arguments, timeout):
+        """Send one caller-scoped token without sharing it across concurrent calls."""
+        context = APP_ASSERTION.set(token)
+        try:
+            return await self.call(tool, arguments, timeout)
+        finally:
+            APP_ASSERTION.reset(context)
 
     async def start(self):
         """Start a remote client while returning a sanitized connection failure."""

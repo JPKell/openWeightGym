@@ -745,6 +745,24 @@ class SingleSignOn:
         return {"access_token": access, "token_type": "Bearer", "expires_in": seconds, "refresh_token": refresh,
                 "id_token": self.signer.sign(claims), "scope": scope}
 
+    def app_tool_token(self, user, audience, trace):
+        """Sign 60 seconds of delegation for an enabled app and currently permitted caller."""
+        self.on()
+        app = self.app(audience)
+        if not app or not app.enabled or not self.users.by_identity(app.account) or user.group_name not in app.groups:
+            raise Refused('invalid_target', 'This caller may not use the registered MCP app.', 403)
+        actor = {'sub': 'toollocker'}
+        if user.via:
+            source_id = self.users.identity(user.via)
+            source = self.app_for(source_id) if source_id else None
+            if source:
+                if not source.enabled or user.group_name not in source.groups:
+                    raise Refused('invalid_grant', 'The calling app is unavailable to this account.', 403)
+                actor['act'] = {'sub': source.client_id}
+        now = int(time.time())
+        return self.signer.sign({'iss': self.issuer, 'sub': user.identity, 'aud': app.client_id, 'iat': now,
+                                 'exp': now + 60, 'purpose': 'mcp-on-behalf-of', 'act': actor, 'trace': trace})
+
     def claims(self, person, scope: str) -> dict:
         """What the granted scopes say about a person."""
         scopes = set(scope.split())

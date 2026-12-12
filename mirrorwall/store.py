@@ -93,12 +93,13 @@ class Store:
         filename=Path(str(filename).replace("\\","/")).name[:160] or "image.png"
         record={"id":identifier,"kind":kind,"filename":filename,"sha256":hashlib.sha256(content).hexdigest(),
                 "width":width,"height":height,"bytes":len(content),"created":time.time(),"metadata":metadata or {},"temporary":temporary}
+        quota = limit_value(limits, 'video_quota_gib') * 2**30 if kind == 'video' else 0
         if temporary:
             self.expire()
-            if kind=='video':
+            if quota:
                 used=self.db.execute("SELECT COALESCE(SUM(bytes),0) FROM mirrorwall_assets WHERE owner_id=? AND kind='video'",(owner,)).fetchone()[0]
                 used+=sum(row['record']['bytes'] for row in self.temporary.values() if row['owner']==owner and row['record']['kind']=='video')
-                if used+len(content)>limit_value(limits,'video_quota_gib')*2**30:
+                if used + len(content) > quota:
                     raise ValueError('Your video quota is full. Delete clips or ask an administrator to raise your quota.')
             if sum(len(row["content"])+len(row["thumbnail"]) for row in self.temporary.values())+len(content)+len(thumb)>256*2**20:
                 raise ValueError("Temporary image memory is full; remove temporary images and retry.")
@@ -118,14 +119,14 @@ class Store:
                     stream.flush()
                     os.fsync(stream.fileno())
             with self.db:
-                if kind=='video':
+                if quota:
                     if self.db.engine=='postgresql':
                         self.db.execute('SELECT pg_advisory_xact_lock(?)',(int.from_bytes(hashlib.sha256(('video-quota:'+owner).encode()).digest()[:8],signed=True),))
                     else:
                         self.db.execute("UPDATE mirrorwall_assets SET created=created WHERE owner_id=? AND kind='video'",(owner,))
                     used=self.db.execute("SELECT COALESCE(SUM(bytes),0) FROM mirrorwall_assets WHERE owner_id=? AND kind='video'",(owner,)).fetchone()[0]
                     used+=sum(row['record']['bytes'] for row in self.temporary.values() if row['owner']==owner and row['record']['kind']=='video')
-                    if used+len(content)>limit_value(limits,'video_quota_gib')*2**30:
+                    if used + len(content) > quota:
                         raise ValueError('Your video quota is full. Delete clips or ask an administrator to raise your quota.')
                 context = context or {}
                 self.db.execute("INSERT INTO mirrorwall_assets (id,owner_id,kind,filename,sha256,width,height,bytes,created,metadata,"

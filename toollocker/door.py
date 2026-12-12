@@ -50,7 +50,7 @@ from loadcoach.setting_catalog import default_for, entries as catalog_entries, v
 from loadcoach.settings import apply_live, changed_for, laid_over, said
 from loadcoach.users import User
 from toollocker.servers import Remote, Server, ToolProblem
-from toollocker.remote_settings import ManagedRemote, RemoteKeys, RemoteSettings
+from toollocker.remote_settings import app_assertion, ManagedRemote, RemoteKeys, RemoteSettings
 
 TEST_PAGE = Path(__file__).with_name("test.html")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")  # a server or a tool set: it becomes part of names and addresses
@@ -347,8 +347,15 @@ def build_app(config: Config) -> Starlette:
         try:
             with observation.span('tool_execution', tool_executed=False):
                 async with remote_settings.using(server):
-                    result = (await server.call_for(user, tool, arguments, level) if isinstance(server, ExtractionTools)
-                              else await server.call(tool, arguments, config.call_timeout))
+                    if getattr(server, 'site_managed', False) and (spec := remote_specs.get(server.name, {})).get('app_client_id'):
+                        if remote_settings.values().get(server.name) != spec or remote_servers.get(server.name) is not server:
+                            raise ToolProblem('The remote app configuration changed. Try again.')
+                        token = await app_assertion(config.extraction_url, config.machine_key_file, user, spec['app_client_id'], trace)
+                        result = await server.call_on_behalf(token, tool, arguments, config.call_timeout)
+                    elif isinstance(server, ExtractionTools):
+                        result = await server.call_for(user, tool, arguments, level)
+                    else:
+                        result = await server.call(tool, arguments, config.call_timeout)
                 observation.annotate(tool_executed=True)
                 if result.get('isError'):
                     observation.annotate(outcome='error', error_code='tool_failed')
@@ -419,6 +426,10 @@ def build_app(config: Config) -> Starlette:
                 toolsets['web'] = {'tools': [spec['name'] for spec in web.tools]}
             else:
                 toolsets.pop('web', None)
+        for name, spec in remote_specs.items():
+            if collection := spec.get('toolset'):
+                existing = toolsets.get(collection, {}).get('tools', [])
+                toolsets[collection] = {'tools': [*existing, name + '__*']}
         toolset = request.path_params.get("toolset")
         # A harness may also choose tool sets by header, on any address: "code,email" offers the tools of either.
         chosen = [one.strip() for one in request.headers.get("x-toollocker-sets", "").split(",") if one.strip()]

@@ -1977,6 +1977,36 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             return await read_on(request, user, body, upstream)
         return relay(upstream)
 
+    async def tool_app_assertion(request: Request) -> Response:
+        """Mint a caller-bound app token only for a fresh signed ToolLocker request."""
+        from loadcoach.app import TRACE
+        from turnstile.sso import Refused
+
+        try:
+            raw = bytearray()
+            async for chunk in request.stream():
+                if len(raw) + len(chunk) > 4096:
+                    raise ValueError()
+                raw.extend(chunk)
+            key = machine_key()
+            if not key:
+                raise ValueError()
+            said = statement.check(key, request.headers.get(statement.HEADER, ''), request.method,
+                                   statement.address(request.url.path, request.url.query), bytes(raw), extraction_nonces)
+            if said.get('purpose') != 'mcp-on-behalf-of':
+                raise ValueError()
+            user = delegated_user(statement.user_of(said['caller']))
+            body = json.loads(raw)
+            if (not user or not isinstance(body, dict) or body.keys() != {'audience', 'trace'}
+                    or not isinstance(body['audience'], str) or not isinstance(body['trace'], str)
+                    or not TRACE.fullmatch(body['trace'])):
+                raise ValueError()
+            token = sso.app_tool_token(user, body['audience'], body['trace'])
+        except (ValueError, KeyError, TypeError, Refused, OSError):
+            return error(403, 'The caller-bound app tool delegation was refused.')
+        return JSONResponse({'token': token}, headers={'cache-control': 'no-store',
+                                                       statement.PROOF: statement.proof(key, said['nonce'])})
+
     async def public_openapi(request: Request, user: User) -> Response:
         """GET /v1/openapi.json gives a caller the app endpoint and request field inventory."""
         from turnstile.api_contract import openapi_document
@@ -3907,6 +3937,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
                             Route("/v1/openapi.json", signed_in(caller, log, public_openapi)),
+                            Route("/turnstile/tool-app-assertion", tool_app_assertion, methods=["POST"]),
                             Route("/turnstile/accounts", accounts_list),
                             Route("/turnstile/machines", machines_list),
                             Route("/turnstile/machines/{name}/lifecycle", machine_lifecycle, methods=["POST"]),

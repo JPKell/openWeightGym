@@ -24,8 +24,8 @@ video_max_width = 832
 video_max_height = 480
 # Maximum encoded WebM file size in MiB. Groups may override; checked before retaining output.
 video_output_max_mib = 512
-# Retained video quota per stable account in GiB. Groups may override; outputs fail when full.
-video_quota_gib = 10
+# Optional video quota per stable account in GiB. Zero means unlimited retained video.
+video_quota_gib = 0
 # Video retention in days. Zero keeps clips until deleted; active jobs remain protected.
 video_retention_days = 0
 # Remux generated PCM soundtracks to Opus with optional control-node ffmpeg; video is copied.
