@@ -306,3 +306,97 @@ def test_without_an_issuer_single_sign_on_is_off(fake_llama_server, off):
         caller.front.state.sso.setting = {"sso_issuer": off}.get
         assert caller.get("/.well-known/openid-configuration").status_code == 503
         assert caller.get("/oauth/jwks").status_code == 503
+
+
+def test_max_age_asks_for_a_fresh_sign_in_once_the_shared_one_is_older(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        session = it.through()["session"]
+        sso = caller.front.state.sso
+        sso.db.execute("UPDATE sso_sessions SET auth_time=auth_time-120")  # signed in two minutes ago
+        sso.db.commit()
+        recent_enough = it.authorize(session=session, max_age="3600").json()
+        too_old = it.authorize(session=session, max_age="60").json()
+        too_old_silently = it.authorize(session=session, max_age="60", prompt="none").json()
+        nonsense = it.authorize(session=session, max_age="soon").json()
+        fresh = it.sign_in(too_old["challenge"])
+        resumed = caller.post("/owg/sso/resume", headers=it.front, json={"challenge": too_old["challenge"], "flow": "browser-1"}).json()
+        claims = claims_of(caller, it.exchange(resumed["redirect"]).json()["id_token"])
+
+    assert "code" in parse_qs(urlsplit(recent_enough["redirect"]).query)
+    assert "challenge" in too_old
+    assert parse_qs(urlsplit(too_old_silently["redirect"]).query)["error"] == ["login_required"]
+    assert parse_qs(urlsplit(nonsense["redirect"]).query)["error"] == ["invalid_request"]
+    assert fresh.status_code == 200 and claims["auth_time"] > claims["iat"] - 60
+
+
+def test_wrong_passwords_lock_the_name_from_the_address_the_sign_in_page_reports(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        challenge = it.authorize().json()["challenge"]
+        attempt = lambda password, address: caller.post(  # noqa: E731
+            f"/owg/sso/challenges/{challenge}/sign-in", headers={**it.page, "x-loadcoach-from": address},
+            json={"name": "pat", "password": password})
+        tries = [attempt("guess", "203.0.113.9").status_code for _ in range(5)]
+        locked = attempt("correct horse", "203.0.113.9")  # even the right password now waits
+        elsewhere = attempt("correct horse", "198.51.100.4")  # someone else's guesses do not lock the person out
+        logged = [(entry["what"], entry["caller"]) for entry in caller.log.read(0, 200, None, None)
+                  if entry["kind"] in ("refused", "sign-in") and entry["user"] == "pat"]
+
+    assert tries == [401] * 4 + [429]
+    assert locked.status_code == 429 and locked.json()["error"]["code"] == "throttled" and int(locked.headers["retry-after"]) >= 1
+    assert elsewhere.status_code == 200
+    assert ("sign-in", "203.0.113.9") in logged and ("throttled", "203.0.113.9") in logged
+
+
+def test_only_the_sign_in_page_is_believed_about_where_a_person_is(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        challenge = it.authorize().json()["challenge"]
+        forged = {"x-loadcoach-from": "192.0.2.66", "x-loadcoach-agent": "forged"}
+        as_person = caller.post(f"/owg/sso/challenges/{challenge}/sign-in", headers={**it.pat, **forged},
+                                json={"name": "pat", "password": "correct horse"})
+        as_app = caller.post(f"/owg/sso/challenges/{challenge}/sign-in", headers={**bearer_of(caller, "kitchen"), **forged},
+                             json={"name": "pat", "password": "correct horse"})
+        reported = {"x-loadcoach-from": "203.0.113.9", "x-loadcoach-agent": "Firefox"}
+        by_page = caller.post(f"/owg/sso/challenges/{challenge}/sign-in", headers={**it.page, **reported},
+                              json={"name": "pat", "password": "correct horse"})
+        shared = caller.get("/owg/sso/sessions", headers=it.pat).json()["sessions"]
+        addresses = [entry["caller"] for entry in caller.log.read(0, 200, None, None) if entry["user"] == "pat"]
+
+    assert as_person.status_code == 403 and as_app.status_code == 403
+    assert by_page.status_code == 200 and shared[0]["peer"] == "203.0.113.9"
+    assert "192.0.2.66" not in addresses and "203.0.113.9" in addresses
+
+
+def bearer_of(caller, name):
+    return bearer(caller.users.new_key(name))
+
+
+def test_a_new_password_or_a_disabled_account_ends_what_apps_were_given(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        refresh = lambda token: caller.post("/oauth/token", headers=basic(it.app["client_id"], it.app["client_secret"]),  # noqa: E731
+                                            data={"grant_type": "refresh_token", "refresh_token": token})
+        resumed = it.through()
+        said = it.exchange(resumed["redirect"]).json()
+        before = caller.get("/oauth/userinfo", headers=bearer(said["access_token"]))
+        caller.post("/loadcoach/users/pat", headers=it.admin, json={"password": "a different horse"})
+        after_password = caller.get("/oauth/userinfo", headers=bearer(said["access_token"]))
+        refreshed = refresh(said["refresh_token"])
+        silent = it.authorize(session=resumed["session"], prompt="none").json()
+        # Signed in again, then turned away by an administrator.
+        challenge = it.authorize(flow="browser-2").json()["challenge"]
+        assert it.sign_in(challenge, password="a different horse", new_password="the newest horse").status_code == 200  # an admin's password is changed first
+        again = caller.post("/owg/sso/resume", headers=it.front, json={"challenge": challenge, "flow": "browser-2"}).json()
+        second = it.exchange(again["redirect"]).json()
+        caller.post("/loadcoach/users/pat", headers=it.admin, json={"enabled": False})
+        after_disable = caller.get("/oauth/userinfo", headers=bearer(second["access_token"]))
+        refreshed_after_disable = refresh(second["refresh_token"])
+        silent_after_disable = it.authorize(session=again["session"], prompt="none").json()
+
+    assert before.status_code == 200
+    assert after_password.status_code == 401 and refreshed.status_code == 400
+    assert parse_qs(urlsplit(silent["redirect"]).query)["error"] == ["login_required"]
+    assert after_disable.status_code == 401 and refreshed_after_disable.status_code == 400
+    assert parse_qs(urlsplit(silent_after_disable["redirect"]).query)["error"] == ["login_required"]

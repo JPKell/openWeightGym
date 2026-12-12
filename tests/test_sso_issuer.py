@@ -164,3 +164,15 @@ def test_my_account_lists_shared_sign_ins_and_ends_one(issuer):
     del other
     ended = browser.post(f"/account/shared-sign-ins/{sid}/remove", follow_redirects=False)
     assert ended.status_code == 303 and users.db.execute("SELECT COUNT(*) FROM sso_sessions").fetchone()[0] == 0
+
+
+def test_a_polling_fragment_never_starts_a_silent_sign_in(issuer):
+    browser, *_ = issuer
+    fragment = browser.get(CONSOLE + "/requests", headers={"hx-request": "true"}, follow_redirects=False)
+    posted = browser.post(CONSOLE + "/requests", follow_redirects=False)
+    page = browser.get(CONSOLE + "/requests", follow_redirects=False)
+
+    assert fragment.status_code == 204 and fragment.headers["hx-redirect"].startswith("/sign-in")
+    assert ISSUER not in fragment.headers.get("hx-redirect", "") and "location" not in fragment.headers
+    assert ISSUER not in posted.headers.get("location", "")
+    assert page.headers["location"].startswith(ISSUER + "/sso/console?")  # only a full page asks the issuer

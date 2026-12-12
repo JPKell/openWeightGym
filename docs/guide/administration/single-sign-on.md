@@ -36,7 +36,7 @@ Each app signs in through its own account.
 
 ## Use your own sign-in page
 
-Register the sign-in page as an app as above, tick **This is the sign-in page**, and give its account's own key the **sign-in-page** ability under **Permissions**. Put that key on the page's server only. The [app-builder brief](/docs/api/app-builder#app-sso-page) describes the calls the page makes.
+Register the sign-in page as an app as above, tick **This is the sign-in page**, and give its account's own key the **sign-in-page** ability under **Permissions**. Put that key on the page's server only. [Building a sign-in page](/docs/api/sign-in-page) walks through the calls the page makes.
 
 ## Limits and troubleshooting
 
