@@ -365,6 +365,8 @@ identifier returned when it was created.
 | `DELETE /owg/assets/{id}` | Delete a retained media file |
 | `GET /owg/jobs` | List the caller's retained image, video and audio jobs |
 | `GET /owg/jobs/{id}` | Read the job's batch status, progress and retained outputs |
+| `POST /owg/jobs/{id}/cancel` | Stop an active media job |
+| `DELETE /owg/jobs/{id}` | Remove the job record and keep its output files |
 | `POST /owg/extraction-assets` | Upload one source image for extraction |
 | `GET /owg/extraction-assets/{id}` | Download an uploaded source |
 | `DELETE /owg/extraction-assets/{id}` | Delete an uploaded source |
@@ -1137,6 +1139,14 @@ Missing and foreign jobs return 404 `job_not_found`.
 
 `GET /owg/jobs` returns `object: "list"`, `data`, `first_id`, `last_id` and `has_more`.
 Use the previous page's `last_id` as `after`.
+
+`POST /owg/jobs/{id}/cancel` takes no fields and returns the updated job. In-progress or
+paused jobs can be cancelled. Repeat requests during or after cancellation return the existing
+status. Other statuses return 409 `job_not_cancellable`.
+
+`DELETE /owg/jobs/{id}` removes a finished job from the media history and returns
+`{"id":"…","deleted":true}`. Saved outputs and the underlying Batch ledger entry remain.
+Attempting to delete an active job returns 409 `job_running`.
 
 ## Image extraction {#app-extraction}
 

@@ -247,7 +247,8 @@ class Store:
             if not self.asset(owner,asset):
                 raise ValueError("There is no such reference image of yours.")
         with self.db:
-            self.db.execute("INSERT INTO mirrorwall_jobs VALUES (?,?,?,?,?,?)",(identifier,owner,model_id or "",model_name,json.dumps(payload),time.time()))
+            self.db.execute("INSERT INTO mirrorwall_jobs (id,owner_id,model_id,model_name,payload,created) VALUES (?,?,?,?,?,?)",
+                            (identifier,owner,model_id or "",model_name,json.dumps(payload),time.time()))
             for asset in set(references):
                 self.db.execute("INSERT INTO mirrorwall_job_assets VALUES (?,?,?)",(identifier,asset,"reference"))
 
@@ -258,7 +259,7 @@ class Store:
 
     def job(self,owner,identifier):
         """Read one owned job directly, including records older than the gallery window."""
-        row=self.db.execute('SELECT id,model_id,model_name,payload,created FROM mirrorwall_jobs WHERE id=? AND owner_id=?',
+        row=self.db.execute('SELECT id,model_id,model_name,payload,created FROM mirrorwall_jobs WHERE id=? AND owner_id=? AND deleted=0',
                             (identifier,owner)).fetchone()
         return {'id':row[0],'model_id':row[1],'model':row[2],'settings':json.loads(row[3]),'created':row[4]} if row else None
 
@@ -278,7 +279,7 @@ class Store:
 
     def jobs(self,owner,limit=40):
         """Return image batch IDs and saved settings for the signed-in owner."""
-        rows=self.db.execute("SELECT id,model_id,model_name,payload,created FROM mirrorwall_jobs WHERE owner_id=? ORDER BY created DESC LIMIT ?",(owner,min(100,max(1,int(limit))))).fetchall()
+        rows=self.db.execute("SELECT id,model_id,model_name,payload,created FROM mirrorwall_jobs WHERE owner_id=? AND deleted=0 ORDER BY created DESC LIMIT ?",(owner,min(100,max(1,int(limit))))).fetchall()
         return [{"id":r[0],"model_id":r[1],"model":r[2],"settings":json.loads(r[3]),"created":r[4]} for r in rows]
 
     def video_jobs(self,owner,limit=21,*,after=None,ascending=False):
@@ -290,7 +291,7 @@ class Store:
         while len(result)<limit:
             condition=' AND (created'+compare+'? OR (created=? AND id'+compare+'?))' if cursor else ''
             values=[owner,*( (cursor[0],cursor[0],cursor[1]) if cursor else () ),100]
-            rows=self.db.execute('SELECT id,payload,created FROM mirrorwall_jobs WHERE owner_id=?'+condition+' ORDER BY created '+direction+', id '+direction+' LIMIT ?',tuple(values)).fetchall()
+            rows=self.db.execute('SELECT id,payload,created FROM mirrorwall_jobs WHERE owner_id=? AND deleted=0'+condition+' ORDER BY created '+direction+', id '+direction+' LIMIT ?',tuple(values)).fetchall()
             if not rows:
                 break
             for identifier,payload,created in rows:

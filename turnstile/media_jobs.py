@@ -6,7 +6,7 @@ import json
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from turnstile.accounts import signed_in
+from turnstile.accounts import address, signed_in
 from turnstile.extractions import PRIVATE
 from weightroom.extraction import Problem
 
@@ -15,11 +15,13 @@ from weightroom.extraction import Problem
 JOBS = """
     SELECT j.id,j.owner_id,j.model_name,j.created,b.status,b.ended,
            CASE WHEN b.endpoint LIKE '/v1/videos/%' THEN 'video' ELSE 'image' END AS kind
-      FROM mirrorwall_jobs j JOIN batches b ON b.id=j.id WHERE j.owner_id=?
+      FROM mirrorwall_jobs j JOIN batches b ON b.id=j.id WHERE j.owner_id=? AND j.deleted=0
     UNION ALL
     SELECT j.id,j.owner_id,j.model_name,j.created,b.status,b.ended,'audio' AS kind
-      FROM soundroom_jobs j JOIN batches b ON b.id=j.id WHERE j.owner_id=?
+      FROM soundroom_jobs j JOIN batches b ON b.id=j.id WHERE j.owner_id=? AND j.deleted=0
 """
+
+ACTIVE = frozenset({'validating', 'in_progress', 'finalizing', 'paused', 'cancelling'})
 
 
 def routes(caller, log, images, audio):
@@ -61,9 +63,34 @@ def routes(caller, log, images, audio):
         return JSONResponse({'error': {'message': str(error), 'code': error.code}}, error.status, headers=PRIVATE)
 
     async def media_job(request, user):
-        """Read the caller's job and the output assets that still exist."""
+        """Read a retained job or remove its media record while keeping its files."""
         try:
-            return JSONResponse(public(row_for(user.identity or user.name, request.path_params['identifier'])), headers=PRIVATE)
+            identifier = request.path_params['identifier']
+            row = row_for(user.identity or user.name, identifier)
+            if request.method == 'DELETE':
+                if row[4] in ACTIVE:
+                    raise Problem('Stop the job and wait for it to end before deleting it.', 409, 'job_running')
+                family = 'soundroom' if row[6] == 'audio' else 'mirrorwall'
+                with db:
+                    db.execute(f"UPDATE {family}_jobs SET deleted=1,model_id='',model_name='',payload='{{}}' WHERE id=? AND owner_id=?",
+                               (identifier, row[1]))
+                (audio if family == 'soundroom' else images).progress.pop(identifier, None)
+                return JSONResponse({'id': identifier, 'deleted': True}, headers=PRIVATE)
+            return JSONResponse(public(row), headers=PRIVATE)
+        except Problem as error:
+            return refused(error)
+
+    async def cancel_media_job(request, user):
+        """Cancel an owned image, audio or video batch and preserve completed files."""
+        try:
+            owner, identifier = user.identity or user.name, request.path_params['identifier']
+            row = row_for(owner, identifier)
+            if row[4] in ('in_progress', 'paused'):
+                images.batches.cancel_batch(identifier, user, address(request))
+                row = row_for(owner, identifier)
+            elif row[4] not in ('cancelling', 'cancelled'):
+                raise Problem('This media job cannot be cancelled in its current state.', 409, 'job_not_cancellable')
+            return JSONResponse(public(row), headers=PRIVATE)
         except Problem as error:
             return refused(error)
 
@@ -110,4 +137,5 @@ def routes(caller, log, images, audio):
             return refused(Problem('Use an integer limit and ISO 8601 times with a UTC offset.'))
 
     return [Route('/owg/jobs', signed_in(caller, log, list_media_jobs)),
-            Route('/owg/jobs/{identifier}', signed_in(caller, log, media_job))]
+            Route('/owg/jobs/{identifier}', signed_in(caller, log, media_job), methods=['GET', 'DELETE']),
+            Route('/owg/jobs/{identifier}/cancel', signed_in(caller, log, cancel_media_job), methods=['POST'])]

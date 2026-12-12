@@ -78,6 +78,25 @@ def test_create_retrieve_content_range_and_delete_keep_owner(api):
     assert api.get(asset_url).status_code == 404
 
 
+def test_media_jobs_cancel_and_remove_a_record_without_removing_assets(api):
+    job = api.post('/v1/videos', json={'model': 'wan', 'prompt': 'Rain'}).json()
+    identifier = job['id']
+    path = '/owg/jobs/' + identifier
+    owner = api.users.identity('jordan')
+    asset = api.front.store.save(owner, b'\x1aE\xdf\xa3webm-fixture', kind='video', job=identifier,
+                                 metadata={'width': 832, 'height': 480, 'seconds': 1})
+    foreign = {'authorization': 'Bearer '+api.users.new_key('pat')}
+    assert api.post(path+'/cancel', headers=foreign).status_code == 404
+    assert api.delete(path).status_code == 409
+    assert api.post(path+'/cancel').json()['status'] == 'cancelled'
+    assert api.post(path+'/cancel').json()['outputs'] == [{'asset_id': asset['id']}]
+    assert api.delete(path).json()['deleted']
+    assert api.get(path).status_code == 404
+    assert api.get('/v1/videos/'+identifier).status_code == 404
+    assert api.get('/owg/assets/'+asset['id']+'/content').status_code == 200
+    assert api.front.store.owner(identifier) == owner
+
+
 def test_unified_assets_use_the_owner_library_and_real_media_type(api, monkeypatch):
     from PIL import Image
 

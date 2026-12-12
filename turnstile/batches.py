@@ -421,16 +421,21 @@ class FrontBatches:
         if isinstance(found, Response):
             return found
         if request.method == "POST" and found["status"] == "in_progress":
-            owner = self.store.get(found['id'])['user']
-            self.log.add("batch", "cancelling", owner, address(request), trace=found['id'], batch=found["id"], actor=user.name)
-            self.store.cancelling(found["id"])
-            if found["id"] in self.working and not self.working[found["id"]].done():
-                self.working[found["id"]].cancel()  # the request it is waiting for is given up, and the task ends the batch
-            else:
-                ended = self.store.finish(found["id"])
-                self.log.add('batch', ended['status'], owner, address(request), trace=found['id'],
-                             batch=found['id'], actor=user.name, **ended['request_counts'])
+            self.cancel_batch(found["id"], user, address(request))
         return JSONResponse(self.as_openai(self.store.get(found["id"])))
+
+    def cancel_batch(self, identifier, user, peer):
+        """Cancel an already authorized batch and record the actor in the Event log."""
+        found = self.store.get(identifier)
+        owner = found['user']
+        self.log.add('batch', 'cancelling', owner, peer, trace=identifier, batch=identifier, actor=user.name)
+        self.store.cancelling(identifier)
+        if (task := self.working.get(identifier)) and not task.done():
+            task.cancel()
+        else:
+            ended = self.store.finish(identifier)
+            self.log.add('batch', ended['status'], owner, peer, trace=identifier, batch=identifier,
+                         actor=user.name, **ended['request_counts'])
 
     # ---- accounts --------------------------------------------------------------------------------
 

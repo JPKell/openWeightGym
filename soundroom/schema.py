@@ -33,4 +33,6 @@ SOUNDROOM = (Migration(1, "private audio assets, voices, group shares and job bi
     ALTER TABLE soundroom_assets ADD COLUMN conversation TEXT;
     ALTER TABLE soundroom_assets ADD COLUMN operation TEXT;
     CREATE INDEX soundroom_job_assets_asset ON soundroom_job_assets(asset,role);
+"""), Migration(4, "retain stable batch ownership after media record deletion", """
+    ALTER TABLE soundroom_jobs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
 """))
