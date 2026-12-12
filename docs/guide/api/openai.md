@@ -28,7 +28,7 @@ Send `store:false` when the client needs no retained Responses record. Otherwise
 
 Function tools execute in the client. Server-run ToolLocker tools use one MCP definition with `server_label: toollocker` and a caller-permitted local tool set. See [MCP endpoint](/docs/api/mcp). Tool requests require [use-tools](/docs/system/abilities#ability-use-tools), even when a cloud model or batch line handles them.
 
-Responses accepts text, supported inline image data, sampling controls and text/JSON/schema formatting. Background execution, remote image/file references, automatic truncation and unrelated OpenAI resource parameters are rejected. A backend's native features do not automatically add them to this adapter.
+Responses accepts text, supported inline image data, sampling controls and text/JSON/schema formatting. Stored background execution supports polling, event replay and cancellation as described in the [app-builder brief](/docs/api/app-builder#app-chat). Remote image/file references and automatic truncation are rejected.
 
 ## Not implemented by openWeightGym {#api-unsupported}
 

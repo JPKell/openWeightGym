@@ -3698,6 +3698,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         extractions.door = batch_work.door
         extractions.store.interrupted()
         extractions.store.prune()
+        response_store.interrupt_background()
         response_store.prune()
         tasks = [asyncio.create_task(tidy()), asyncio.create_task(machines.run()), asyncio.create_task(rotate_due_keys()),
                  asyncio.create_task(checkpoint_installations())]

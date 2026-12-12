@@ -138,6 +138,24 @@ def test_loop_exact_results_accounting_and_one_caller_trace(mcp):
     assert read == response
 
 
+def test_background_tool_approval_keeps_the_pending_request(mcp):
+    import asyncio
+
+    client, service, _, _, rig = mcp
+    queued = create(client, background=True, tools=[{**MCP, 'require_approval': 'always'}])
+    assert queued['status'] == 'queued'
+
+    async def complete():
+        async with asyncio.timeout(3):
+            await asyncio.gather(*service.response_streams)
+
+    client.portal.call(complete)
+    saved = client.get('/v1/responses/'+queued['id']).json()
+    assert saved['status'] == 'incomplete'
+    assert any(item['type'] == 'mcp_approval_request' for item in saved['output'])
+    assert rig.executions == []
+
+
 def test_two_accounts_and_app_session_only_receive_their_tools(mcp):
     client, _, users, keys, rig = mcp
     alice = create(client)

@@ -124,8 +124,10 @@ def chat_request(body):
             raise Problem(f'{field} must contain 1–128 ASCII letters, digits, dots, underscores, colons or dashes.')
     if type(body.get('store', True)) is not bool:
         raise Problem('store must be a boolean.')
-    if body.get('background', False) is not False or body.get('truncation', 'disabled') != 'disabled':
-        raise Problem('Background Responses and automatic truncation are unsupported.', 400, 'unsupported_parameter')
+    if type(body.get('background', False)) is not bool or body.get('truncation', 'disabled') != 'disabled':
+        raise Problem('background must be a boolean and automatic truncation is unsupported.', 400, 'unsupported_parameter')
+    if body.get('background') and not body.get('store', True):
+        raise Problem('Background Responses require store:true.')
     if 'previous_response_id' in body and (not isinstance(body['previous_response_id'], str) or not body['previous_response_id'] or len(body['previous_response_id']) > 100):
         raise Problem('previous_response_id must be a response ID.')
     if type(body.get('stream', False)) is not bool:
@@ -480,6 +482,7 @@ class DetachedStream(StreamingResponse):
     """Keep a stored generation draining after its HTTP subscriber disconnects."""
 
     def __init__(self, source, running):
+        """Retain the upstream and bound buffered delivery to one event."""
         self.source = source
         self.running = running
         self.pending = asyncio.Queue(maxsize=1)
@@ -488,10 +491,12 @@ class DetachedStream(StreamingResponse):
         self.raw_headers = source.raw_headers
 
     async def events(self):
+        """Yield subscriber events until the producer closes delivery."""
         while (event := await self.pending.get()) is not None:
             yield event
 
     async def produce(self):
+        """Drain upstream independently of the HTTP connection."""
         try:
             async for chunk in self.source.body_iterator:
                 if self.subscribed:
@@ -503,10 +508,12 @@ class DetachedStream(StreamingResponse):
                 await self.pending.put(None)
 
     async def __call__(self, scope, receive, send):
+        """Release subscriber backpressure without cancelling the producer."""
         task = asyncio.create_task(self.produce())
         self.running.add(task)
 
         def done(finished):
+            """Remove completed tasks and report unexpected stream failures."""
             self.running.discard(finished)
             if not finished.cancelled() and (error := finished.exception()):
                 asyncio.get_running_loop().call_exception_handler({
@@ -521,7 +528,47 @@ class DetachedStream(StreamingResponse):
                 self.pending.get_nowait()
 
 
-async def stream_response(service, body, sent, headers, on_done=None):
+class BackgroundResponse:
+    """One durable record with a bounded, transient event replay buffer."""
+
+    def __init__(self, body):
+        """Create a response identity and empty replay buffer."""
+        self.state = ResponseStream(body)
+        self.events = []
+        self.size = 0
+        self.changed = asyncio.Event()
+        self.terminal = None
+        self.task = None
+
+    def publish(self, event):
+        """Wake subscribers and discard replay when its memory budget is reached."""
+        if self.events is not None:
+            self.size += len(event.encode('utf-8'))
+            if self.size > 2**20 or len(self.events) >= 4096:
+                self.events = None
+            else:
+                self.events.append(event)
+        self.changed.set()
+        self.changed = asyncio.Event()
+
+    async def read(self, after, readable):
+        """Replay subsequent events and wait for changes while the caller remains authorized."""
+        index = after + 1
+        while readable():
+            changed = self.changed
+            if self.events is not None and index < len(self.events):
+                event = self.events[index]
+                index += 1
+                yield event
+            elif self.terminal is not None:
+                if self.terminal:
+                    yield self.terminal
+                return
+            else:
+                await changed.wait()
+
+
+async def stream_response(service, body, sent, headers, on_done=None, background=None):
     """Open and validate upstream status before sending the first downstream byte."""
     context = service.door.stream('POST', '/v1/chat/completions', json=sent, headers=headers, timeout=None)
     answer = await context.__aenter__()
@@ -538,7 +585,8 @@ async def stream_response(service, body, sent, headers, on_done=None):
             first = await anext(chunks)
         except StopAsyncIteration:
             raise Problem('Upstream returned an empty stream.', 502, 'invalid_upstream_response') from None
-        stream = ResponseStream(body, (lambda result: on_done(result, answer.headers)) if on_done else None)
+        stream = background.state if background else ResponseStream(body)
+        stream.on_done = (lambda result: on_done(result, answer.headers)) if on_done else None
         response = ClosingStream(stream.events(chunks, first), context, media_type='text/event-stream',
                                  headers={**PRIVATE, **forwarded})
         handed_off = True
@@ -558,6 +606,7 @@ def problem_response(error):
 def routes(caller, service, chat_fallback=None):
     """Register creation and the private stored Responses lifecycle on the model gateway."""
     service.response_streams = set()
+    jobs = {}
 
     def authenticated(request):
         """Resolve the current bearer identity for every read, write and continuation."""
@@ -617,31 +666,62 @@ def routes(caller, service, chat_fallback=None):
                     raise Problem('operation must match X-LoadCoach-Trace when both are provided.')
             if request.headers.get('x-loadcoach-log') != 'off' or level != 'normal':
                 headers['x-loadcoach-sensitivity'] = level
+            background = BackgroundResponse(body) if body.get('background') else None
             def finished(result, response_headers):
                 """Keep the final object at its effective level with the ordinary request link."""
                 if help_question is not None:
                     from turnstile.docs_help import finished as help_finished
                     help_finished(result, help_question, service)
                 if storing:
+                    if background and (background.terminal is not None or asyncio.current_task().cancelling()):
+                        return
                     current = caller(request.headers.get('authorization', '').removeprefix('Bearer '))
                     if not current or owner_of(current) != owner_of(user):
                         raise Problem('Caller authorization changed.', 403, 'authorization_changed')
                     actual = service.tool_level(current, headers.get('x-loadcoach-trace')) if hasattr(service, 'tool_level') and headers.get('x-loadcoach-trace') else level
                     stored_level = max(level, actual if actual in LEVELS else level, key=LEVELS.index)
-                    store.save(user, saved, result, stored_level, response_headers.get('x-loadcoach-request-id'),
-                               application_label=request.headers.get('x-suite-application', ''),
-                               trace=headers.get('x-loadcoach-trace'))
-            attempted = True
-            if tool_context:
+                    if background:
+                        request_id = response_headers.get('x-loadcoach-request-id')
+                        try:
+                            store.update_background(result, user=user, level=stored_level, request_id=request_id)
+                        except Problem as error:
+                            failure = {**result, 'status': 'failed', 'output': [],
+                                       'error': {'code': error.code, 'message': str(error)}}
+                            store.update_background(failure, level=stored_level, request_id=request_id)
+                            raise
+                    else:
+                        store.save(user, saved, result, stored_level, response_headers.get('x-loadcoach-request-id'),
+                                   application_label=request.headers.get('x-suite-application', ''),
+                                   trace=headers.get('x-loadcoach-trace'))
+
+            async def stream():
+                """Open the model or ToolLocker stream through its normal admission path."""
+                if not tool_context:
+                    return await stream_response(service, body, sent, headers, finished, background)
                 from turnstile.response_tools import respond as tool_response
                 from turnstile.docs_help import NATIVE
                 token = NATIVE.set(help_question is not None)
                 try:
-                    answer = await tool_response(tool_context, body, sent, headers, service, user, finished, store)
+                    return await tool_response(tool_context, body, sent, headers, service, user, finished, store,
+                                               background=background)
                 finally:
                     NATIVE.reset(token)
-            elif sent['stream']:
-                answer = await stream_response(service, body, sent, headers, finished)
+
+            if background:
+                body['stream'] = sent['stream'] = True
+                sent['stream_options'] = {'include_usage': True}
+                queued = background.state.body('queued')
+                headers.setdefault('x-loadcoach-trace', queued['id'])
+                store.save(user, saved, queued, level, application_label=request.headers.get('x-suite-application', ''),
+                           trace=headers['x-loadcoach-trace'])
+                jobs[queued['id']] = background
+                background.task = asyncio.create_task(run_background(background, store, stream))
+                service.response_streams.add(background.task)
+                background.task.add_done_callback(service.response_streams.discard)
+                return JSONResponse(queued, headers=PRIVATE)
+            attempted = True
+            if tool_context or sent['stream']:
+                answer = await stream()
             else:
                 return await complete(body, sent, headers, finished, storing)
             return DetachedStream(answer, service.response_streams) if storing and isinstance(answer, ClosingStream) else answer
@@ -651,6 +731,41 @@ def routes(caller, service, chat_fallback=None):
             return problem_response(Problem('Model gateway is unavailable.', 503, 'gateway_unavailable'))
         except Problem as error:
             return problem_response(error)
+
+    async def run_background(job, store, stream):
+        """Run through ordinary admission and retain a terminal result for polling."""
+        identifier = job.state.identifier
+        try:
+            store.update_background(job.state.body('in_progress'))
+            answer = await stream()
+            if isinstance(answer, ClosingStream):
+                try:
+                    async for event in answer.body_iterator:
+                        job.publish(event)
+                finally:
+                    with anyio.CancelScope(shield=True):
+                        await answer.upstream.__aexit__(None, None, None)
+            else:
+                try:
+                    error = json.loads(answer.body).get('error') or {}
+                except ValueError:
+                    error = {}
+                raise Problem(error.get('message', 'Model request failed.'), answer.status_code,
+                              error.get('code', 'upstream_error'))
+            record = store.db.execute('SELECT status,response FROM responses WHERE id=?', (identifier,)).fetchone()
+            if record and record[0] in ('queued', 'in_progress'):
+                raise Problem('The final response could not be stored.', 409, 'storage_limit')
+            job.terminal = (job.state.event('response.' + record[0], response=json.loads(record[1]))
+                            if record and job.events is None else '')
+        except Exception as error:
+            code = getattr(error, 'code', 'gateway_unavailable')
+            failure = job.state.body('failed', {'code': code, 'message': str(error) if isinstance(error, Problem) else 'Model gateway is unavailable.'})
+            failure['output'] = []
+            store.update_background(failure)
+            job.terminal = job.state.event('response.failed', response=failure)
+        finally:
+            jobs.pop(identifier, None)
+            job.changed.set()
 
     async def complete(body, sent, headers, finished, storing):
         """Complete a non-streamed model request and hand off final storage."""
@@ -700,7 +815,61 @@ def routes(caller, service, chat_fallback=None):
                 page = items[:limit]
                 return JSONResponse({'object': 'list', 'data': page, 'first_id': page[0]['id'] if page else None,
                                      'last_id': page[-1]['id'] if page else None, 'has_more': len(items)>limit}, headers=PRIVATE)
+            stream = request.query_params.get('stream')
+            starting_after = request.query_params.get('starting_after')
+            if stream not in (None, 'true', 'false') or starting_after is not None and stream != 'true':
+                raise Problem('Use stream=true or stream=false. starting_after requires stream=true.')
+            if stream == 'true':
+                record = store.one(user, identifier, own=True)
+                try:
+                    after = int(starting_after) if starting_after is not None else -1
+                except ValueError:
+                    after = -2
+                if starting_after is not None and after < 0:
+                    raise Problem('starting_after must be a nonnegative sequence number.')
+                if job := jobs.get(identifier):
+                    def readable():
+                        """Apply current identity and trace clearance to emitted events."""
+                        current = caller(request.headers.get('authorization', '').removeprefix('Bearer '))
+                        if not current or owner_of(current) != owner_of(user):
+                            return False
+                        levels = [record['level']]
+                        if record['trace'] and hasattr(service, 'tool_level'):
+                            levels.append(service.tool_level(current, record['trace']))
+                        return all(LEVELS.index(level) <= LEVELS.index(current.group.max_sensitivity)
+                                   for level in levels if level in LEVELS)
+                    return StreamingResponse(job.read(after, readable), media_type='text/event-stream', headers=PRIVATE)
             return JSONResponse(response_object(record), headers=PRIVATE)
+        except Problem as error:
+            return problem_response(error)
+
+    async def cancel(request):
+        """Stop an owned background response and retain its current output."""
+        try:
+            user = authenticated(request)
+            store = service.responses
+            identifier = request.path_params['identifier']
+            record = store.one(user, identifier, own=True)
+            if record['status'] == 'cancelled':
+                return JSONResponse(response_object(record), headers=PRIVATE)
+            job = jobs.get(identifier)
+            if not job or record['status'] not in ('queued', 'in_progress'):
+                raise Problem('Only an active background response can be cancelled.', 409, 'response_not_running')
+            level = service.tool_level(user, record['trace']) if record['trace'] and hasattr(service, 'tool_level') else None
+            if level not in LEVELS or LEVELS.index(level) < LEVELS.index(record['level']):
+                level = record['level']
+            if LEVELS.index(level) > LEVELS.index(user.group.max_sensitivity):
+                raise Problem('Response not found.', 404, 'response_not_found')
+            response = job.state.body('cancelled')
+            for item in response['output']:
+                if item.get('status') == 'in_progress':
+                    item['status'] = 'incomplete'
+            store.update_background(response, level=level)
+            job.terminal = job.state.event('response.cancelled', response=response)
+            job.changed.set()
+            jobs.pop(identifier, None)
+            job.task.cancel()
+            return JSONResponse(response_object(store.one(user, identifier, own=True)), headers=PRIVATE)
         except Problem as error:
             return problem_response(error)
 
@@ -741,6 +910,7 @@ def routes(caller, service, chat_fallback=None):
     from turnstile.docs_help import routes as help_routes
     return [*help_routes(caller, service, create, chat_fallback), Route('/v1/responses', create, methods=['POST']),
             Route('/v1/responses', list_responses),
+            Route('/v1/responses/{identifier}/cancel', cancel, methods=['POST']),
             Route('/v1/responses/{identifier}/input_items', lifecycle),
             Route('/v1/responses/{identifier}', lifecycle, methods=['GET', 'DELETE'])]
 

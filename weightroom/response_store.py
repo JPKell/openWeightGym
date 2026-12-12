@@ -22,7 +22,8 @@ def response_object(record):
     """Add the public OWG context to the stored response without changing the inference payload."""
     details = {key: record[key] for key in ('application', 'project', 'conversation', 'operation',
                                             'request_id', 'created', 'owner_name', 'level')}
-    details['completed'] = record['completed'] or record['created']
+    details['completed'] = (None if record['status'] in ('queued', 'in_progress') else
+                            record['completed'] or record['created'])
     return {**record['response'], 'owg': details}
 
 
@@ -78,9 +79,9 @@ class Responses:
         if not days:
             return '1=1', ()
         now = time.time()
-        return '(expires IS NULL OR expires>?) AND created>?', (now, now - days*86400)
+        return "((expires IS NULL OR expires>?) AND created>? OR status IN ('queued','in_progress'))", (now, now - days*86400)
 
-    def capacity(self, owner, extra=0, user=None):
+    def capacity(self, owner, extra=0, user=None, *, replacing=None):
         """Refuse new stored state before inference when the per-account quota is full."""
         limits = self.limits.for_user(user)
         record_limit, mib_limit = limits["responses_max_records"], limits["responses_max_mib"]
@@ -89,7 +90,9 @@ class Responses:
         condition, values = self.retained()
         count, size = self.db.execute('SELECT COUNT(*),COALESCE(SUM(stored_size),0) FROM responses WHERE owner=? AND ' + condition,
                                       (owner, *values)).fetchone()
-        if record_limit and count >= record_limit:
+        if replacing is not None:
+            size -= replacing
+        if replacing is None and record_limit and count >= record_limit:
             limit = f'{record_limit:,} records'
         elif mib_limit and size + extra > mib_limit * 2**20:
             limit = f'{mib_limit:,} MiB'
@@ -112,8 +115,37 @@ class Responses:
                 (response['id'], owner_of(user), user.name, level, now, now + days*86400 if days else None,
                  response['status'], response['model'], request.get('previous_response_id'), str(request_id) if request_id else None,
                  asked, result, input_preview(request['input']), size, application, int(declared),
-                 request.get('project'), request.get('conversation'), request.get('operation'), now,
+                 request.get('project'), request.get('conversation'), request.get('operation'),
+                 None if response['status'] in ('queued', 'in_progress') else now,
                  trace if trace and LABEL.fullmatch(trace) else None))
+
+    def update_background(self, response, *, user=None, level=None, request_id=None):
+        """Advance an active record, ignoring completions that lost a race with cancellation."""
+        now = time.time()
+        active = response['status'] in ('queued', 'in_progress')
+        encoded_response = encoded(response)
+        with self.db:
+            row = self.db.execute("SELECT owner,request,stored_size FROM responses WHERE id=? AND status IN ('queued','in_progress')",
+                                  (response['id'],)).fetchone()
+            if row is None:
+                return
+            owner, asked, previous_size = row
+            size = len(asked.encode()) + len(encoded_response.encode())
+            if user is not None:
+                self.capacity(owner, size, user, replacing=previous_size)
+            self.db.execute("UPDATE responses SET status=?, response=?, stored_size=?, completed=?, "
+                            "level=COALESCE(?,level),request_id=COALESCE(?,request_id) "
+                            "WHERE id=? AND status IN ('queued','in_progress')",
+                            (response['status'], encoded_response, size, None if active else now, level,
+                             str(request_id) if request_id else None, response['id']))
+
+    def interrupt_background(self):
+        """Finish work that was still active when the control node stopped."""
+        rows = self.db.execute("SELECT response FROM responses WHERE status IN ('queued','in_progress')").fetchall()
+        for (result,) in rows:
+            response = json.loads(result)
+            response.update(status='failed', error={'code': 'interrupted', 'message': 'The control node restarted.'})
+            self.update_background(response)
 
     def one(self, user, identifier, *, delete=False, own=False):
         """Return the same 404 for absent, foreign, expired or above-clearance records."""
@@ -131,7 +163,9 @@ class Responses:
 
     def remove(self, user, identifier):
         """Delete an authorized record without broadening read access."""
-        self.one(user, identifier, delete=True)
+        record = self.one(user, identifier, delete=True)
+        if record['status'] in ('queued', 'in_progress'):
+            raise Problem('Cancel this response before deleting it.', 409, 'response_running')
         with self.db:
             self.db.execute('DELETE FROM responses WHERE id=?', (identifier,))
 
@@ -148,6 +182,8 @@ class Responses:
                 raise Problem('A Responses chain may contain at most 50 prior responses.', 400, 'chain_limit')
             visited.add(identifier)
             record = self.one(user, identifier, own=True)
+            if record['status'] in ('queued', 'in_progress'):
+                raise Problem('Wait for the previous response to finish.', 409, 'response_running')
             records.append(record)
             identifier = record['previous']
         return list(reversed(records))

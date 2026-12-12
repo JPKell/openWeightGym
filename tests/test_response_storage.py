@@ -155,6 +155,21 @@ def test_response_migrations_preserve_existing_records_and_clear_default_expiry(
     store.db.close()
 
 
+def test_restart_preserves_interrupted_background_record(stored):
+    _, store, users, _, _ = stored
+    from turnstile.responses import final_body
+
+    owner = users.by_name('alice')
+    request = {'model': 'test', 'input': [{'role': 'user', 'type': 'message', 'content': 'Hi', 'id': 'msg_one'}],
+               'background': True}
+    queued = final_body(request, [], status='queued')
+    store.save(owner, request, queued, 'normal')
+    store.interrupt_background()
+    record = store.one(owner, queued['id'])
+    assert record['response']['status'] == 'failed'
+    assert record['response']['error']['code'] == 'interrupted'
+
+
 def test_visibility_and_delete_use_independent_abilities_and_clearance(stored):
     client, _, users, keys, _ = stored
     ordinary = create(client)

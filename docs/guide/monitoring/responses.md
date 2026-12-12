@@ -20,3 +20,4 @@ Inspect retained Responses objects and their continuation chains.
 Stored Responses and ordinary request records are separate stores. Current account identity and sensitivity clearance still apply. A request sent without storage has no stored Responses object; a missing or hidden ID does not reveal another owner's record. By default, stored Responses stay until deleted. The control node clears previous expiry dates when retention is set to zero. [Settings](/docs/operations/settings-reference) can set a retention period, record cap or size cap.
 
 A stored stream continues after the client disconnects. Its record appears after the generation finishes.
+Background submissions are visible from the queued state. Use the [app-builder API](/docs/api/app-builder#app-chat) to follow events or cancel a running background response.

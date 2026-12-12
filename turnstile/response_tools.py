@@ -151,10 +151,13 @@ class CancelRun:
         await asyncio.gather(self.task, return_exceptions=True)
 
 
-async def respond(context, body, sent, headers, service, user, finished, store):
+async def respond(context, body, sent, headers, service, user, finished, store, *, background=None):
     """Run MCP calls through shared orchestration, streaming real native deltas when requested."""
     client_names = {tool['function']['name'] for tool in sent.get('tools', [])}
     state = ToolResponseStream(body, client_names, context.config['require_approval'])
+    if background:
+        state.identifier, state.created = background.state.identifier, background.state.created
+        background.state = state
     headers.setdefault('x-loadcoach-trace', state.identifier)
     key = headers.get('authorization', '').removeprefix('Bearer ')
     def current_level(trace):
@@ -322,6 +325,8 @@ async def respond(context, body, sent, headers, service, user, finished, store):
             await emit([state.event('error', **failure, param=None)])
         finally:
             cancelled = cancelled or bool(asyncio.current_task().cancelling())
+            if background and status == 'completed' and any(item['type'] == 'mcp_approval_request' for item in state.output):
+                status, incomplete = 'incomplete', {'reason': 'approval_required'}
             if status != 'completed':
                 for item in state.output:
                     if item.get('status') == 'in_progress':

@@ -199,6 +199,62 @@ def test_stored_stream_finishes_after_disconnect(tmp_path):
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('cancel', [False, True])
+def test_background_poll_replay_and_cancel(tmp_path, cancel):
+    from weightroom.response_store import Responses
+
+    async def run():
+        waiting, release = asyncio.Event(), asyncio.Event()
+
+        class PausedSource(Source):
+            async def __aiter__(self):
+                yield frame({'content': 'Partial'}).encode()
+                waiting.set()
+                await release.wait()
+                yield frame({'content': ' answer'}).encode()
+                yield frame(finish='stop').encode()
+
+        store = Responses(tmp_path/'accounts.db')
+        try:
+            async with response_app(PausedSource([]), store=store) as (app, _):
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url='http://test',
+                                             headers={'Authorization': 'Bearer key'}) as client:
+                    body = {'model': 'test', 'input': 'Hi', 'background': True}
+                    refused = await client.post('/v1/responses', json={**body, 'store': False})
+                    assert refused.status_code == 400
+                    queued = (await client.post('/v1/responses', json=body)).json()
+                    assert queued['status'] == 'queued'
+                    path = '/v1/responses/' + queued['id']
+                    async with asyncio.timeout(3):
+                        await waiting.wait()
+                        assert (await client.get(path)).json()['status'] == 'in_progress'
+                        assert (await client.delete(path)).status_code == 409
+                        follow = asyncio.create_task(client.get(path, params={'stream': 'true', 'starting_after': 1}))
+                        await asyncio.sleep(0)
+                        if cancel:
+                            stopped = (await client.post(path+'/cancel')).json()
+                            assert stopped['status'] == 'cancelled'
+                            assert stopped['output'][0]['content'][0]['text'] == 'Partial'
+                            assert (await client.post(path+'/cancel')).json() == stopped
+                        else:
+                            release.set()
+                        received = events((await follow).text)
+                    assert received[0]['sequence_number'] == 2
+                    status = 'cancelled' if cancel else 'completed'
+                    assert received[-1]['type'] == 'response.' + status
+                    assert sum(event['type'] == 'response.' + status for event in received) == 1
+                    saved = (await client.get(path)).json()
+                    assert saved['status'] == status and saved['id'] == queued['id']
+                    assert saved['owg']['completed'] is not None
+                    assert (await client.get(path, params={'stream': 'true'})).json() == saved
+                    if not cancel:
+                        assert saved['output'][0]['content'][0]['text'] == 'Partial answer'
+        finally:
+            store.db.close()
+
+    asyncio.run(run())
+
+
 def test_recorded_qwen_reasoning_stream():
     raw = (Path(__file__).parent / 'fixtures/responses/qwen3.6-35b-a3b-q4.sse').read_text()
     answer, _ = request_stream(Source([raw]))

@@ -308,6 +308,7 @@ identifier returned when it was created.
 | `POST /v1/responses` | OpenAI Responses, streaming, server-run MCP tools, stored chains |
 | `GET /v1/responses` | List the caller's stored responses |
 | `GET /v1/responses/{id}` | One stored response |
+| `POST /v1/responses/{id}/cancel` | Cancel an owned background response |
 | `DELETE /v1/responses/{id}` | Delete a stored response |
 | `GET /v1/responses/{id}/input_items` | Page through a stored response's inputs |
 | `POST /v1/embeddings` | OpenAI embeddings, from an embedding model |
@@ -442,7 +443,7 @@ controls and text, JSON or schema formatting.
   Streams sent with `store: false` stop when the client disconnects.
 - Server-run tools: declare `{"type": "mcp", "server_label": "toollocker", "server_url": "/mcp/docs"}`
   with optional `allowed_tools`. Other MCP servers are refused. Function tools run in the app.
-- Refused: `background`, remote image or file URLs, automatic truncation and other OpenAI
+- Refused: remote image or file URLs, automatic truncation and other OpenAI
   resource parameters.
 
 **Responses fields:** `model`, `input`, `instructions`, `text`, `store`, `stream`, `max_output_tokens`, `temperature`, `top_p`, `previous_response_id`, `background`, `truncation`, `tools`, `tool_choice`, `parallel_tool_calls`, `project`, `conversation`, `operation`
@@ -460,8 +461,24 @@ The list returns `object: "list"`, `data`, `first_id`, `last_id` and `has_more`.
 the caller's records across all apps under their current clearance. An inaccessible or missing
 cursor returns 404 `response_not_found`.
 
+With `background: true` and storage enabled, submission returns a response object with
+`status: "queued"`. Poll its ID for `in_progress`, `completed`, `incomplete`, `failed`
+or `cancelled`. Send `GET /v1/responses/{id}?stream=true&starting_after=N` to replay
+events after sequence number N and follow new events while generation runs. Omit
+`starting_after` to replay from the beginning. After the 1 MiB or 4096-event replay limit is
+exhausted, an attached request waits for the terminal event. If generation has already ended,
+the GET returns the stored JSON response.
+
+`POST /v1/responses/{id}/cancel` returns the cancelled record and preserves partial output.
+It accepts no fields. Repeat cancellation returns the same record. It returns 409
+`response_not_running` for other terminal records. Delete an active background response only
+after cancelling it. Deletion and continuation of an active record return 409 `response_running`. On a control-node
+restart, unfinished background responses become `failed` with error code `interrupted`.
+A background tool run waiting for approval ends `incomplete` with reason `approval_required`
+and includes its approval request in the output.
+
 `model` is required. `input` is a string or 1–100 input items. `max_output_tokens` is 1–32768,
-`temperature` 0–2 and `top_p` 0–1. `background` may only be `false` and `truncation` only
+`temperature` 0–2 and `top_p` 0–1. `background` is a boolean and `truncation` only
 `"disabled"`. `previous_response_id` names a stored response of this account.
 
 **Responses message item fields:** `type`, `role`, `content`, `id`, `status`
@@ -1143,6 +1160,7 @@ below read these as well; an endpoint not listed takes no other query parameters
 | `GET /v1/videos` | `after`, `limit`, `order` | `after` is the last job ID of the previous page; `limit` 1–100 (default 20); `order` `asc` or `desc` (default) |
 | `GET /v1/videos/{id}/content` | `variant` | `video` (default, WebM) or `thumbnail` (the poster) |
 | `GET /v1/responses/{id}/input_items` | `after`, `limit`, `order` | As for videos, with item IDs |
+| `GET /v1/responses/{id}` | `stream`, `starting_after` | `stream=true` follows an owned background response. `starting_after` is a nonnegative sequence number |
 | `GET /v1/responses` | `project`, `conversation`, `operation`, `application`, `model`, `status`, `since`, `until`, `after`, `limit`, `order` | Exact-match filters plus inclusive ISO 8601 creation times with UTC offsets. Use `last_id` as `after`. Limit 1–100 (default 20), order `asc` or `desc` (default) |
 | `WS /v1/realtime` | `session_id` | The `session_id` from `POST /v1/realtime/sessions`; never put the key in the address |
 | `GET /v1/audio/transcriptions/jobs/{id}/content` | `response_format` | `json`, `verbose_json`, `text`, `srt` or `vtt` (default the job's) |
