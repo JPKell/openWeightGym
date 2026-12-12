@@ -39,7 +39,7 @@ def test_compute_mirror_lists_models_and_front_says_who_may_use_them(desk):
     """Compute's list for the plugin path holds models only. Keys, expiry and an app's limits are the control node's to apply."""
     import hashlib
     browser, switch, users = desk
-    users.groups.put('adapter-app', {'can': ['app-sign-in', 'front-plugins'], 'models': ['hermes:gandalf']})
+    users.groups.put('adapter-app', {'can': ['front-plugins'], 'models': ['hermes:gandalf']})
     users.add('adapter-app', 'adapter-app')
     app_session = users.new_key('jordan', hours=1, via='adapter-app')
     expired = users.new_key('jordan', hours=1)

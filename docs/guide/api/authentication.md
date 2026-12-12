@@ -18,6 +18,8 @@ Create a key in [My account → API keys](/docs/web-app/api-keys). The client in
 2. Put the key in the client's API-key field or send `Authorization: Bearer API_KEY`. Keep it outside source files and shared request captures.
 3. List available models before choosing a configured model or role. A role can select a different permitted model for each request; see [Roles and routing](/docs/model-guides/roles).
 
+A web app that signs people in with their own accounts uses [single sign-on](/docs/administration/single-sign-on) instead of a shared key: each person's access token is a short-lived key limited to both the person and the app. See the [app-builder brief](/docs/api/app-builder#app-sso).
+
 Use the tool listener for MCP clients and the console address for Documentation JSON reads. These are separate listeners, not paths beneath the model API's base URL.
 
 ## Limits and troubleshooting
@@ -26,4 +28,4 @@ Use the tool listener for MCP clients and the console address for Documentation 
 
 ## Related
 
-[Request examples](/docs/api/examples), [Headers](/docs/api/headers), [Errors and limits](/docs/api/errors).
+[Request examples](/docs/api/examples), [Single sign-on](/docs/administration/single-sign-on), [Headers](/docs/api/headers), [Errors and limits](/docs/api/errors).

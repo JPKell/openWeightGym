@@ -217,7 +217,7 @@ def written(topic: dict, *, admin: bool = False) -> dict | None:
 # Fixed source ownership keeps query parameters from becoming arbitrary file reads.
 SOURCES = {
     "api": ("loadcoach/app.py", "loadcoach/tasks.py", "soundroom/packages.py", "turnstile/app.py",
-            "turnstile/accounts.py", "turnstile/events.py", "turnstile/roles.py", "turnstile/observations.py",
+            "turnstile/accounts.py", "turnstile/sso_routes.py", "turnstile/events.py", "turnstile/roles.py", "turnstile/observations.py",
             "turnstile/extractions.py", "turnstile/responses.py", "turnstile/docs_help.py", "turnstile/classifier.py", "turnstile/batches.py",
             "turnstile/allowances.py", "turnstile/tasks.py", "turnstile/settings.py", "turnstile/hosted.py", "turnstile/realtime.py",
             "soundroom/front.py", "soundroom/runtime.py", "mirrorwall/front.py", "mirrorwall/runtime.py", "mirrorwall/video_api.py", "plugins/_turnstile.py", "plugins/_runtime.py",
@@ -231,7 +231,8 @@ SOURCES = {
              "loadcoach/observability.py", "loadcoach/observation_store.py", "turnstile/observations.py"),
     "mirrorwall": ("mirrorwall", "engines/sdcpp"),
     "models": ("engines", "mirrorwall", "soundroom", "loadcoach/models.py", "loadcoach/model_setup.py", "loadcoach/roles.py", "loadcoach/files.py", "loadcoach/hub.py"),
-    "accounts": ("loadcoach/identity_bundle.py", "loadcoach/users.py", "loadcoach/groups.py", "loadcoach/statement.py", "turnstile/accounts.py"),
+    "accounts": ("loadcoach/identity_bundle.py", "loadcoach/users.py", "loadcoach/groups.py", "loadcoach/statement.py", "turnstile/accounts.py",
+                 "turnstile/sso.py", "turnstile/sso_routes.py", "weightroom/sso_views.py"),
     "operations": ("scripts", "weightroom/pairing.py", "loadcoach/config.py", "loadcoach/settings.py"),
 }
 

@@ -10,8 +10,10 @@
     {% endif %}
     {% if why %}{% call alert('danger', tag='p', role='alert') %}{{ why }}{% endcall %}{% endif %}
 
-    <form method="post" action="/sign-in" class="row g-3">
-      <input type="hidden" name="next" value="{{ next or '/' }}">
+    {# The single sign-on issuer shows this same form, with its challenge along, when the sign-in page is not answering. #}
+    <form method="post" action="{{ action|default('/sign-in') }}" class="row g-3">
+      {% if hidden %}{% for field, value in hidden.items() %}<input type="hidden" name="{{ field }}" value="{{ value }}">{% endfor %}
+      {% else %}<input type="hidden" name="next" value="{{ next or '/' }}">{% endif %}
       <div class="col-md-6">
         <label for="name" class="form-label">Name</label>
         <input id="name" name="name" class="form-control" value="{{ name or '' }}" autocomplete="username" autocapitalize="none" required {{ 'readonly' if wants else 'autofocus' }}>
@@ -53,7 +55,8 @@
 
       <div class="col-12 d-flex align-items-center gap-3">
         <button class="btn btn-primary main">{{ "Carry on" if wants else "Sign in" }}</button>
-        {% if wants %}<a href="/sign-in">Start again</a>{% endif %}
+        {% if restart %}<a href="{{ restart }}">{{ "Start again" if wants else "Cancel" }}</a>
+        {% elif wants %}<a href="/sign-in">Start again</a>{% endif %}
       </div>
     </form>
   {% endcall %}

@@ -1,0 +1,10 @@
+{% extends "frame.html" %}
+{% from "parts.html" import card, page_header, alert %}
+{% block title %}Sign-in problem · {{ site_name|default('openWeightGym') }}{% endblock %}
+{% block main %}
+{% call card("", class_="mx-auto mt-4 entry") %}
+  {{ page_header("Sign-in problem") }}
+  {% call alert('danger', tag='p', role='alert') %}{{ why }}{% endcall %}
+  <p class="text-secondary">Go back to the app you came from and try again. If it keeps happening, tell your administrator what this page says.</p>
+{% endcall %}
+{% endblock %}

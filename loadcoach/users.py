@@ -321,6 +321,11 @@ class Users:
             self.db.execute("UPDATE users SET choices = ?,notification_started=COALESCE(?,notification_started) WHERE name = ?",
                             (json.dumps({**previous,**chosen}),since,name))
 
+    def email(self, name: str) -> str | None:
+        """The email address an administrator entered for an account, if any. Single sign-on hands it to apps."""
+        row = self.db.execute("SELECT email FROM users WHERE name = ?", (name,)).fetchone()
+        return row[0] if row else None
+
     def password_hash(self, name: str) -> str | None:
         """The stored hash of a user's password, or None if they have none."""
         row = self.db.execute("SELECT password FROM users WHERE name = ?", (name,)).fetchone()
@@ -416,7 +421,8 @@ class Users:
         """Only this owner's unexpired sign-ins, with opaque revocation identifiers."""
         rows = self.db.execute('SELECT k.hash,k.created,k.expires,k.via,d.agent,d.peer,d.last_seen '
                                'FROM keys k LEFT JOIN session_details d ON d.key_hash=k.hash '
-                               "WHERE k.user=? AND k.kind='session' AND k.expires>? ORDER BY k.created DESC", (name, time.time()))
+                               "WHERE k.user=? AND k.kind='session' AND k.expires>? AND NOT (k.sso IS NOT NULL AND k.via IS NOT NULL) "
+                               "ORDER BY k.created DESC", (name, time.time()))
         return [dict(id=key_identity(verifier), created=created, expires=expires, via=via,
                      agent=agent or '', peer=peer or '', last_seen=seen,
                      current=secrets.compare_digest(verifier, hash_key(current)))
@@ -442,6 +448,15 @@ class Users:
 
         Any program on this machine may call this, which is why it lives here: LoadCoach today,
         and the helper that must still answer when LoadCoach does not.
+        """
+        name = name.lower()
+        group, _ = await self.verify(name, password, code, new_password, address=address)
+        return self.new_key(name, f"session via {via}" if via else "session", group.session_hours, via)
+
+    async def verify(self, name: str, password: str, code: str | None = None, new_password: str | None = None, *, address: str = 'unknown') -> tuple[Group, bool]:
+        """Check who someone is, as sign_in does, without making a key: their group, and whether a code was given.
+
+        Raises SignInRefused if it does not hold. Single sign-on starts its own session from this.
         """
         name = name.lower()  # one identity for lookup, failed attempts and authenticator replay checks
         now = time.time()
@@ -504,7 +519,37 @@ class Users:
             # Only now is the code used up, so that being asked to choose a password does not cost a code.
             self.used[name] = step
         self.failures.succeeded(name,address)
-        return self.new_key(name, f"session via {via}" if via else "session", group.session_hours, via)
+        return group, bool(group.second_step)
+
+    def start_second_step(self, name: str) -> str:
+        """Begin setting up one's own authenticator: a new secret, which counts once a code made from it is confirmed."""
+        secret = base64.b32encode(secrets.token_bytes(20)).decode()
+        row = self.db.execute("SELECT totp FROM users WHERE name = ?", (name,)).fetchone()
+        if row and row[0] and not row[0].startswith("pending:"):
+            raise ValueError("An authenticator is already set up. Remove it first to set up another.")
+        with self.db:
+            self.db.execute("UPDATE users SET totp = ? WHERE name = ?", ("pending:" + secret, name))
+        return secret
+
+    def confirm_second_step(self, name: str, code: str) -> None:
+        """Finish setting up an authenticator with a code it shows."""
+        row = self.db.execute("SELECT totp FROM users WHERE name = ?", (name,)).fetchone()
+        if not row or not row[0] or not row[0].startswith("pending:"):
+            raise ValueError("Start setting up an authenticator first.")
+        secret = row[0].removeprefix("pending:")
+        step = step_of(secret, code, time.time())
+        if step is None:
+            raise ValueError("That code is not right. Wait for the next one and try again.")
+        self.used[name] = step
+        with self.db:
+            self.db.execute("UPDATE users SET totp = ? WHERE name = ?", (secret, name))
+
+    def remove_second_step(self, name: str) -> None:
+        """Forget one's own authenticator, unless one's group requires it."""
+        row = self.db.execute("SELECT grp FROM users WHERE name = ?", (name,)).fetchone()
+        if row and self.groups.get(row[0], NOTHING).second_step:
+            raise ValueError("Your group requires an authenticator. Set up a new one instead of removing it.")
+        self.change(name, second_step=False)
 
     def end_sessions(self, name: str, but: str | None = None) -> None:
         """End every sign-in of this user, except the session key `but` if one is given."""
@@ -548,17 +593,23 @@ class Users:
         must_change: bool = False,
         second_step: bool | None = None,
         own: dict | None = None,
+        email: str | None = None,
     ):
         """Change what is given. `must_change` marks the password as one the user must replace at
         their next sign-in. `second_step=False` forgets their authenticator, so it is set up anew.
-        `own` replaces what the account may do that differs from its group; empty takes it all away."""
+        `own` replaces what the account may do that differs from its group; empty takes it all away.
+        `email` is the address single sign-on gives apps; empty forgets it."""
         if group is not None and group not in self.groups:
             raise ValueError(f"No group named {group!r}. Groups: {', '.join(self.groups) or 'none defined'}")
         if own is not None:
             check_own(own)
         if password is not None:
             self.check_password_length(password)
+        if email is not None and email and (len(email) > 254 or email.count("@") != 1 or any(char.isspace() or ord(char) < 32 for char in email)):
+            raise ValueError("Give an email address such as name@example.com, or leave it empty.")
         with self.db:
+            if email is not None:
+                self.db.execute("UPDATE users SET email = ? WHERE name = ?", (email or None, name))
             if own is not None:
                 self.db.execute("UPDATE users SET own = ? WHERE name = ?", (json.dumps(own) if own else None, name))
             if group is not None:
@@ -591,7 +642,8 @@ class Users:
         keys: dict[str, list[dict]] = {}
         sessions: dict[str, int] = {}
         for user, key_hash, label, created, expires, kind in self.db.execute(
-            "SELECT user, hash, label, created, expires, kind FROM keys WHERE expires IS NULL OR expires > ?", (time.time(),)
+            "SELECT user, hash, label, created, expires, kind FROM keys WHERE (expires IS NULL OR expires > ?)"
+            " AND NOT (sso IS NOT NULL AND via IS NOT NULL)", (time.time(),)  # an app's single sign-on tokens are listed with their shared sign-in
         ):
             if kind == 'session':
                 sessions[user] = sessions.get(user, 0) + 1  # sign-ins are counted, not listed one by one
@@ -609,9 +661,10 @@ class Users:
                 "keys": keys.get(name, []),
                 "own": json.loads(own) if own else {},  # what the account has that differs from its group
                 "can": sorted(self.user(name, group, own).group.can),  # and so, everything it may do
+                "email": email or "",
             }
-            for name, group, enabled, has, temporary, secret, own in self.db.execute(
-                "SELECT name, grp, enabled, password IS NOT NULL, must_change, totp, own FROM users"
+            for name, group, enabled, has, temporary, secret, own, email in self.db.execute(
+                "SELECT name, grp, enabled, password IS NOT NULL, must_change, totp, own, email FROM users"
                 " WHERE CAST(? AS TEXT) IS NULL OR name = ? ORDER BY name",
                 (only, only),
             )

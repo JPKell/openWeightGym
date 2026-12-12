@@ -63,11 +63,12 @@ ABILITIES = {
     "superuser": "do everything a person can be allowed to do, here and on the control node, also what is added later",
     "follow-settings": "read what was changed in a program's settings and say what it runs with; meant for a program's own key",
     "sign-in": "have someone else's sign-in checked, for a session that can do all that person may; meant for weightroom's own key",
-    "app-sign-in": "have someone else's sign-in checked here, for a session that can do no more than this account; meant for an app's own key",
+    "sign-in-page": "check what people type into the single sign-on page, for any registered app; meant for the sign-in page's own key",
+    "phone-sessions": "make telephone sessions for callers that can do no more than this account; meant for the voice gateway's own key",
     "mirror-users": "read the models for the control node's plugins and the evidence for alerts; meant for the control node",
 }
 # Abilities that existed once. A group may still list one, so that an old file still loads. It does nothing.
-RETIRED = {"act-for"}
+RETIRED = {"act-for", "app-sign-in"}  # app-sign-in: apps now sign people in through single sign-on
 # An ability starting with this is not LoadCoach's. It is passed to the control node untouched.
 FRONT_PREFIX = "front-"
 
@@ -109,7 +110,7 @@ class Group:
 
 # Abilities meant for a program's own key. With them a key can have any password tried, or read
 # password hashes, which no person needs. They are never part of "everything".
-OWN_KEY = frozenset({"sign-in", "app-sign-in", "mirror-users", "follow-settings"})
+OWN_KEY = frozenset({"sign-in", "sign-in-page", "phone-sessions", "mirror-users", "follow-settings"})
 # Everything a person can be allowed to do.
 EVERYTHING = Group(can=frozenset(ABILITIES) - OWN_KEY, max_sensitivity=LEVELS[-1])
 NOTHING = Group(models=())  # what a group that no longer exists grants: no ability and no model
@@ -212,7 +213,7 @@ def check_own(own: dict) -> None:
     for part in ("add", "remove", "models", "add_tools", "remove_tools"):
         if not isinstance(own.get(part, []), list) or not all(isinstance(one, str) for one in own.get(part, [])):
             raise ValueError(f"{part} must be a list of names.")
-    if unknown := [ability for ability in [*own.get("add", []), *own.get("remove", [])] if ability not in ABILITIES and not ability.startswith(FRONT_PREFIX)]:
+    if unknown := [ability for ability in [*own.get("add", []), *own.get("remove", [])] if ability not in ABILITIES and ability not in RETIRED and not ability.startswith(FRONT_PREFIX)]:
         raise ValueError(f"Unknown ability {unknown}. Known: {sorted(ABILITIES)}")
     if type(own.get("max_requests", 1)) is not int or own.get("max_requests", 1) < 1:
         raise ValueError("max_requests must be a whole number, 1 or more.")
@@ -224,7 +225,7 @@ def adjusted(group: Group, own: dict) -> Group:
     """A group as it is for one account: with what the account was given, without what was taken away, as tight as the tighter of the two, and at its own priority."""
     if not own:
         return group
-    can = set(group.can) | set(own.get("add", ()))
+    can = set(group.can) | (set(own.get("add", ())) - RETIRED)
     if "superuser" in own.get("add", ()):
         can |= EVERYTHING.can
     if taken := set(own.get("remove", ())) & can:

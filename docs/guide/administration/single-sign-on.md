@@ -1,0 +1,49 @@
+<!--docs
+title = "Single sign-on"
+summary = "Let your web apps sign people in with their OWG accounts, on your own sign-in page."
+order = 35
+covers = ["/users"]
+-->
+# Single sign-on
+
+OWG is an OpenID Connect provider: your web apps send people to it to sign in, and they arrive back signed in with their OWG account. Accounts, groups, second steps and disabling stay on the **Users** and **Groups** pages; nothing is copied into the apps.
+
+## Before you start
+
+You need [account-management access](/docs/system/abilities#ability-manage-users) and a host name for the issuer, such as `auth.example.com`, on the same domain as your apps.
+
+1. Point the issuer host at the console listener on your TLS reverse proxy, keeping the original `Host` header. The console answers only single sign-on addresses on that host.
+2. Add the proxy's address to `trusted_proxies` in the console's settings file, so sign-in limits and records see each person's own address.
+
+## Turn it on
+
+In **Settings → Security → Single sign-on**:
+
+1. Set **Issuer address** to the issuer host's HTTPS address. Empty turns single sign-on off.
+2. Set **Console address** to the console's public address. The console then signs in silently when someone is already signed in elsewhere, and its own sign-in form starts the shared sign-in.
+3. Optionally set **Sign-in page** and its **Sign-in page health check** to use your own page instead of the issuer's form. When the health check fails, people see the issuer's form instead.
+4. **Access token lifetime** decides how soon a disabled account, a changed group or a removed app stops working in apps (5 by default).
+
+## Register an app
+
+Each app signs in through its own account.
+
+1. In **Users**, add an account for the app and limit its group, models and tools as you would for a key: a sign-in through the app can do no more than both the app and the person.
+2. In the account's **Single sign-on** card, fill in the name people see, the **Kind** (**Keeps a secret on its server**, or **Public** for a browser, mobile or desktop app, which must use PKCE), the exact redirect addresses and any after-sign-out addresses.
+3. Tick the **Groups that may sign in to it**. Mark it **Trusted** only for your own apps; others ask each person to agree once.
+4. Tick **May use models on a person’s behalf** to let its access tokens call `/v1`.
+5. Select **Register as an app** and copy the client secret shown once (a public app has none). Give the app the client ID, any secret and the issuer address; it reads everything else from the issuer's `/.well-known/openid-configuration`.
+
+## Use your own sign-in page
+
+Register the sign-in page as an app as above, tick **This is the sign-in page**, and give its account's own key the **sign-in-page** ability under **Permissions**. Put that key on the page's server only. The [app-builder brief](/docs/api/app-builder#app-sso-page) describes the calls the page makes.
+
+## Limits and troubleshooting
+
+The **Single sign-on** card on a person's account lists where they are signed in, and **End** signs them out of that app. Disabling an account or changing its password ends its sign-ins; access already handed to apps stops within the access-token minutes. Everyone can see and end their own sign-ins in **My account**. Sign-ins, refusals and ended sessions are kept in the Event log.
+
+An app shown `access_denied` is not open to the person's group, or the person declined. `invalid_request` usually means the redirect address differs from the registered one in any character.
+
+## Related
+
+[Users](/docs/administration/users) · [Groups](/docs/administration/groups) · [Authentication and keys](/docs/api/authentication) · [Building apps](/docs/api/app-builder#app-sso)

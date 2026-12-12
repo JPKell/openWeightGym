@@ -1101,7 +1101,7 @@ def test_voice_setup_provisions_credentials_routes_profiles_and_only_required_bu
         users = Users(str(install / "data/accounts.db"), {})
         try:
             for name, abilities in {"voice-service": ("hold", "load", "see-all"),
-                                    "voice-gateway": ("app-sign-in", "load", "front-voice"),
+                                    "voice-gateway": ("phone-sessions", "load", "front-voice"),
                                     "voice-browser": ("front-voice",)}.items():
                 key = install / "keys" / (name + ".key")
                 user = users.by_key(key.read_text().strip())

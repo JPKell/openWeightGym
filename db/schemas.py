@@ -164,11 +164,44 @@ def _group_tool_ability(database, connection):
             connection.execute('UPDATE groups SET settings=? WHERE name=?', (json.dumps(section), name))
 
 
+def _retired_app_sign_in(abilities):
+    """The abilities without app-sign-in: phone-sessions instead where they also front voice calls."""
+    if 'app-sign-in' not in abilities:
+        return abilities
+    kept = [ability for ability in abilities if ability != 'app-sign-in']
+    if {'front-voice', 'front-phone'} & set(kept) and 'phone-sessions' not in kept:
+        kept.append('phone-sessions')
+    return kept
+
+
+def _group_phone_sessions(database, connection):
+    """Retire app-sign-in in stored groups: the voice gateway's use becomes phone-sessions."""
+    import json
+    for name, raw in connection.execute('SELECT name,settings FROM groups').fetchall():
+        section = json.loads(raw)
+        if 'app-sign-in' in section.get('can', []):
+            section['can'] = _retired_app_sign_in(section['can'])
+            connection.execute('UPDATE groups SET settings=? WHERE name=?', (json.dumps(section), name))
+
+
+def _account_phone_sessions(database, connection):
+    """Retire app-sign-in in accounts' own abilities, as for groups."""
+    import json
+    for name, raw in connection.execute('SELECT name,own FROM users WHERE own IS NOT NULL').fetchall():
+        own = json.loads(raw)
+        if 'app-sign-in' in own.get('add', []) or 'app-sign-in' in own.get('remove', []):
+            own['add'] = _retired_app_sign_in(own.get('add', []))
+            own['remove'] = [ability for ability in own.get('remove', []) if ability != 'app-sign-in']
+            own = {key: value for key, value in own.items() if value != [] or key not in ('add', 'remove')}
+            connection.execute('UPDATE users SET own=? WHERE name=?', (json.dumps(own) if own else None, name))
+
+
 GROUPS = (
     Migration(1, "groups table", """
         CREATE TABLE IF NOT EXISTS groups (name TEXT PRIMARY KEY, settings TEXT NOT NULL);
     """),
     Migration(2, 'preserve tool use for existing groups', _group_tool_ability),
+    Migration(3, 'retire app-sign-in: phone sessions for the voice gateway', _group_phone_sessions),
 )
 
 def _service_order(database, connection) -> None:
@@ -202,6 +235,14 @@ def _users_columns(database, connection) -> None:
         ("users", "identity", "TEXT"),
     ):
         add_column(database, connection, table, column, definition)
+
+
+def _sso_columns(database, connection) -> None:
+    """Mark keys made by single sign-on with their shared sign-in and scopes; give accounts an email address."""
+    add_column(database, connection, "keys", "sso", "TEXT")
+    add_column(database, connection, "keys", "scope", "TEXT")
+    add_column(database, connection, "users", "email", "TEXT")
+
 
 
 USERS = (
@@ -256,6 +297,8 @@ USERS = (
     Migration(9, 'personal delivery opt-in timestamp', """
         ALTER TABLE users ADD COLUMN notification_started DOUBLE PRECISION;
     """),
+    Migration(10, 'retire app-sign-in in accounts: phone sessions for the voice gateway', _account_phone_sessions),
+    Migration(11, 'keys and accounts for single sign-on', _sso_columns),
 )
 
 
@@ -932,3 +975,36 @@ STREAMS = {
 }
 STREAMS.update({'peer_nodes.' + owner: PEER_NODE_REFERENCES for owner in
                 ('weightroom.accounts', 'weightroom.roles', 'weightroom.benchmarks', 'loadcoach.core')})
+
+
+SSO = (Migration(1, 'single sign-on apps, shared sign-ins, challenges, codes, refresh tokens, consents and hand-overs', """
+    CREATE TABLE sso_apps (
+        client_id TEXT PRIMARY KEY, account TEXT NOT NULL UNIQUE REFERENCES users(identity) ON DELETE CASCADE,
+        title TEXT NOT NULL, kind TEXT NOT NULL, secret TEXT, redirects TEXT NOT NULL, logout_redirects TEXT NOT NULL,
+        trusted INTEGER NOT NULL DEFAULT 0, sign_in_page INTEGER NOT NULL DEFAULT 0, groups TEXT NOT NULL,
+        models INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 1, created DOUBLE PRECISION NOT NULL);
+    CREATE TABLE sso_sessions (
+        id TEXT PRIMARY KEY, secret TEXT UNIQUE, account TEXT NOT NULL REFERENCES users(identity) ON DELETE CASCADE,
+        created DOUBLE PRECISION NOT NULL, expires DOUBLE PRECISION NOT NULL, auth_time DOUBLE PRECISION NOT NULL,
+        amr TEXT NOT NULL, remember INTEGER NOT NULL DEFAULT 0, peer TEXT NOT NULL, agent TEXT NOT NULL,
+        last_seen DOUBLE PRECISION NOT NULL, via TEXT NOT NULL);
+    CREATE INDEX sso_sessions_account ON sso_sessions(account);
+    CREATE INDEX sso_sessions_expires ON sso_sessions(expires);
+    CREATE TABLE sso_challenges (
+        id TEXT PRIMARY KEY, flow TEXT NOT NULL, request TEXT NOT NULL, stage TEXT NOT NULL, session TEXT,
+        expires DOUBLE PRECISION NOT NULL);
+    CREATE TABLE sso_codes (
+        hash TEXT PRIMARY KEY, client_id TEXT NOT NULL, session TEXT NOT NULL, redirect TEXT NOT NULL, scope TEXT NOT NULL,
+        nonce TEXT, pkce TEXT NOT NULL, expires DOUBLE PRECISION NOT NULL, used INTEGER NOT NULL DEFAULT 0, family TEXT NOT NULL);
+    CREATE TABLE sso_refresh (
+        hash TEXT PRIMARY KEY, family TEXT NOT NULL, client_id TEXT NOT NULL, session TEXT NOT NULL, scope TEXT NOT NULL,
+        used INTEGER NOT NULL DEFAULT 0, created DOUBLE PRECISION NOT NULL);
+    CREATE INDEX sso_refresh_family ON sso_refresh(family);
+    CREATE INDEX sso_refresh_session ON sso_refresh(session);
+    CREATE TABLE sso_consents (
+        account TEXT NOT NULL REFERENCES users(identity) ON DELETE CASCADE,
+        client_id TEXT NOT NULL REFERENCES sso_apps(client_id) ON DELETE CASCADE, scope TEXT NOT NULL,
+        created DOUBLE PRECISION NOT NULL, PRIMARY KEY(account, client_id));
+    CREATE TABLE sso_tickets (
+        hash TEXT PRIMARY KEY, purpose TEXT NOT NULL, session TEXT NOT NULL, expires DOUBLE PRECISION NOT NULL);
+"""),)

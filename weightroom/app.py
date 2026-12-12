@@ -1129,6 +1129,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Return a redirect that follows form submissions with a GET request."""
         return RedirectResponse(where, status_code=303)  # 303: come back with a GET, whatever was just sent
 
+    async def silent_sign_in(request: Request) -> str | None:
+        """Where to ask the issuer whether this browser is signed in elsewhere already, or None to show the form.
+
+        Only for a full page on the console's configured address, and not again for a minute after
+        the issuer said there was no shared sign-in.
+        """
+        if request.method != 'GET' or request.headers.get('hx-request') == 'true' or request.cookies.get('owg_sso_tried'):
+            return None
+        shared = await shared_sign_in()
+        if not shared or request.headers.get('host') != urlsplit(shared['console']).netloc:
+            return None
+        target = sign_in_url(request)
+        wanted = parse_qs(urlsplit(target).query).get('next', ['/'])[0]
+        return shared['issuer'] + '/sso/console?' + urlencode({'next': wanted})
+
     def browser_redirect(request: Request, where: str) -> Response:
         """An authentication redirect must replace the page, never a polling fragment."""
         if request.headers.get('hx-request') == 'true':
@@ -1157,6 +1172,20 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """The fields of a form that was sent, each by its name, for a form that uses each name once."""
         return {name: values[-1] for name, values in (await typed_lists(request)).items()}
 
+    from weightroom.sso_views import Issuer
+    issuer = Issuer(ask, loadcoach, lambda: settings.key)
+
+    def browser_address(request: Request) -> str:
+        """Where the browser is, through trusted proxies only: what turnstile is told for its sign-in records."""
+        from loadcoach.client_address import client_address
+        return client_address(request.scope.get('suite_socket_peer', request.client.host if request.client else ''),
+                              request.headers.get('x-forwarded-for', ''), settings.trusted_proxies)
+
+    async def shared_sign_in() -> dict:
+        """Single sign-on's settings when both the issuer and this console's address are set; else empty."""
+        told = await issuer.config()
+        return told if told.get('issuer') and told.get('console') else {}
+
     def ours(request: Request) -> bool:
         """True unless another site made the browser send this. A browser says where a form came from."""
         origin = request.headers.get("origin")
@@ -1175,7 +1204,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 # Their sign-in is turnstile's to confirm, and turnstile is not answering.
                 return page(request, "off.html", status=503)
             if person is None:
-                return browser_redirect(request, sign_in_url(request))
+                return browser_redirect(request, await silent_sign_in(request) or sign_in_url(request))
             try:
                 if not platform().path_enabled(request.url.path, request.method, request.query_params):
                     why = 'This service is disabled in General settings → Platform services.'
@@ -1274,8 +1303,14 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return '/sign-in' + ('?next=' + quote(path, safe='') if path != '/status' else '')
 
     async def sign_in_page(request: Request) -> Response:
-        """Render the sign-in form without retaining its response in caches."""
-        return page(request, "sign_in.html", back="back" in request.query_params, next=sign_in_next(request.query_params['next']) if 'next' in request.query_params else '')
+        """Render the sign-in form without retaining its response in caches.
+
+        Back from the issuer with no shared sign-in (`sso=none`), it is not asked again for a minute.
+        """
+        answer = page(request, "sign_in.html", back="back" in request.query_params, next=sign_in_next(request.query_params['next']) if 'next' in request.query_params else '')
+        if request.query_params.get('sso') == 'none':
+            answer.set_cookie('owg_sso_tried', '1', max_age=60, httponly=True, samesite='lax', secure=settings.secure)
+        return answer
 
     async def sign_in(request: Request) -> Response:
         """Validate the browser form and request a session from the control node account authority."""
@@ -1288,10 +1323,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return again("The two new passwords are not the same.", wants="password")
         asked = {"name": name, "password": password}
         asked |= {field: form[field].strip() for field in ("code", "new_password") if form.get(field)}
+        shared = await shared_sign_in()
+        if shared:  # the sign-in also lets this browser into every app that uses single sign-on
+            asked["sso"] = True
         try:
             # Turnstile checks it, from the accounts on this machine. weightroom only says where the person is, for the log.
-            from loadcoach.client_address import client_address
-            from_where = {"x-loadcoach-from": client_address(request.scope.get('suite_socket_peer',request.client.host if request.client else ''), request.headers.get('x-forwarded-for',''),settings.trusted_proxies),
+            from_where = {"x-loadcoach-from": browser_address(request),
                           'x-loadcoach-agent': request.headers.get('user-agent', '')[:300],
                           'x-loadcoach-proxy-seen':'1' if request.headers.get('x-forwarded-for') else '0'}
             answer = await ask("POST", "/loadcoach/sign-in", settings.key, json=asked, headers=from_where)
@@ -1305,6 +1342,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 wanted = told.get('choices', {}).get('start_page', '/status')
                 if wanted in ('/status', '/chat', '/requests') and platform().path_enabled(wanted):
                     destination = wanted
+            if told.get("adopt") and shared:  # by way of the issuer, which keeps the shared sign-in, and straight back
+                destination = shared["issuer"] + "/sso/adopt?" + urlencode({"ticket": told["adopt"], "next": shared["console"] + destination})
             return welcome(told["key"], datetime.fromisoformat(told["ends"]).timestamp() - time.time(), destination)
         why = told.get("error", {})
         if answer.status_code == 429:
@@ -1602,6 +1641,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         rows = sessions.json().get('sessions', []) if sessions.is_success else []
         for session in rows:
             session['device'] = device_name(session['agent'])
+        shared = await ask('GET', '/owg/sso/sessions', person.key)  # single sign-on: the apps each shared sign-in reached
+        shared_rows = shared.json().get('sessions', []) if shared.is_success else []
+        for session in shared_rows:
+            session['device'] = device_name(session['agent'])
         is_keys = opened == 'keys' or bool(new_key)
         phone_numbers = None
         if 'front-phone' in person.can and not is_keys:
@@ -1609,7 +1652,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             phone_numbers = phone_reply.json() if phone_reply.is_success else {'numbers': [], 'pending': [], 'available': False,
                 'reason': 'Phone numbers are unavailable. Try again later.'}
         return page(request, 'account_keys.html' if is_keys else 'account.html', person,
-                    status=400 if failed else 200, me=me, sessions=rows,
+                    status=400 if failed else 200, me=me, sessions=rows, shared_sessions=shared_rows,
                     sessions_error=not sessions.is_success, said=said or asked.get("said", ""),
                     new_key=new_key, failed=failed or asked.get('failed') == '1',
                     phone_numbers=phone_numbers,
@@ -4894,7 +4937,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     def shown_once(made: dict) -> list[tuple[str, str]]:
         """The secrets in an answer of LoadCoach's, each with what to call it. They can be seen this one time."""
-        return [(what, made[field]) for what, field in (("Temporary password", "temporary_password"), ("API key", "key")) if field in made]
+        return [(what, made[field]) for what, field in (("Temporary password", "temporary_password"), ("API key", "key"),
+                                                        ("Client secret", "client_secret")) if field in made]
 
     async def user_activity(request: Request, person: Person, name: str) -> Response:
         """An account's requests per day over the last 30 days, and its 24-hour spending against its allowance.
@@ -4934,10 +4978,27 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         group = next((one for one in known["groups"] if one["name"] == user["group"]), {"can": []})  # its group may have been removed
         # The models to choose from are those the one looking may use, since nobody hands out more. One already chosen stays in the list.
         models = list(dict.fromkeys([*person.me.get("models", []), *user["own"].get("models", [])]))
+        sso = await single_sign_on_of(person, name)
         return page(request, "users.html", person, status=400 if failed else 200, user=user, facts=account_facts(user), accounts=accounts, group_names=listing["groups"],
+                    sso=sso,
                     known=known, ticks=tick_list(person, known, user["can"], group["can"]), models=models, form=form or {},
                     trend_url=f"/users/{quote(name, safe='')}?part=activity", said=said or asked.get("said", ""), failed=failed,
                     opened=opened or asked.get("open", ""), once=once)  # fmt: skip
+
+    async def single_sign_on_of(person: Person, name: str) -> dict:
+        """An account's single sign-on: whether it is on, its registration as an app, and its shared sign-ins."""
+        if "manage-users" not in person.can:
+            return {}
+        told = await issuer.config()
+        app, sessions = await asyncio.gather(ask("GET", f"/owg/sso/apps/{quote(name, safe='')}", person.key),
+                                             ask("GET", "/owg/sso/sessions", person.key, params={"name": name}))
+        return {"on": bool(told.get("issuer")), "issuer": told.get("issuer", ""),
+                "app": app.json() if app.status_code == 200 else None,
+                "sessions": sessions.json().get("sessions", []) if sessions.status_code == 200 else []}
+
+    def lines_of(value: str) -> list[str]:
+        """The non-empty lines of a text area, trimmed."""
+        return [line.strip() for line in value.splitlines() if line.strip()]
 
     async def change_user(request: Request, person: Person) -> Response:
         """Every form on a user's page comes here. `do` says which: the name of its card, and after a dash what to do there."""
@@ -4960,6 +5021,20 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             answer = await ask("DELETE", f"{where}/keys/{quote(one('key'), safe='')}", person.key)
         elif do in simple:
             answer = await ask("POST", where, person.key, json=simple[do])
+        elif do == "email":
+            answer = await ask("POST", where, person.key, json={"email": one("email")})
+        elif do == "sso-save":  # register the account as an app for single sign-on, or change its registration
+            answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}", person.key, json={
+                "title": one("sso_title") or name, "kind": one("sso_kind") or "confidential",
+                "redirects": lines_of(one("sso_redirects")), "logout_redirects": lines_of(one("sso_logout")),
+                "groups": form.get("sso_group", []), **{field: field in form for field in ("trusted", "sign_in_page", "models")},
+                "enabled": "sso_off" not in form})
+        elif do == "sso-secret":
+            answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}/secret", person.key)
+        elif do == "sso-remove":
+            answer = await ask("DELETE", f"/owg/sso/apps/{quote(name, safe='')}", person.key)
+        elif do == "sso-end":
+            answer = await ask("DELETE", f"/owg/sso/sessions/{quote(one('session'), safe='')}", person.key)
         else:
             # What the account has of its own is kept as one thing, so it is read, changed in part, and sent back whole.
             now, known = await ask("GET", where, person.key), await ask("GET", "/loadcoach/groups", person.key)
@@ -6067,6 +6142,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         docs_key_file = str((Path(settings.path).parent / read_settings(Path(settings.path)).get('turnstile', {}).get('machine_key_file', '../keys/machine.key')).resolve())
     docs_api = DocsAPI(pages.env, ask, source_reference, api_reference, docs_search_cache, docs_key_file)
     from weightroom.docs_help import routes as docs_help_routes
+    from weightroom import sso_views
+
+    def console_cookie(response: Response, key: str, seconds: float) -> None:
+        """Set the console's own sign-in cookie, as welcome() does."""
+        response.set_cookie(COOKIE, key, max_age=max(1, int(seconds)), httponly=True, samesite="lax", secure=settings.secure)
+
     app = Starlette(
         lifespan=lifespan,
         exception_handlers={HTTPException: http_error, 500: server_error},
@@ -6089,6 +6170,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/chat/tools/api/{operation:path}', tool_chat_api, 'POST'),
             route('/chat/tools/{ref}', tool_chat_page),
             route('/chat/tools/{ref}', tool_chat_change, 'POST'),
+            *sso_views.routes(issuer, page, ours, typed, browser_address, console_cookie),
             Route("/sign-in", sign_in_page),
             Route("/sign-in", sign_in, methods=["POST"]),
             Route("/sign-out", sign_out, methods=["POST"]),
@@ -6255,6 +6337,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     app.state.collect_alerts = collect_alerts
     app.state.alerts = alerts
     app.state.schedules, app.state.schedule_worker = schedules, schedule_worker
+    app.state.issuer = issuer
+    app.add_middleware(sso_views.IssuerHost, issuer=issuer)  # on the issuer's host name, only signing in answers
     app.add_middleware(ClientOrigin)
     from loadcoach.client_address import ProxyAddress
     app.add_middleware(ProxyAddress, trusted=settings.trusted_proxies)

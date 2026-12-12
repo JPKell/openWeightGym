@@ -45,7 +45,7 @@ class TelephoneAdmin:
 
     async def admit(self, request, user):
         """Only the signature-verifying gateway can exchange a caller match for a limited session."""
-        if user is None or user.name != 'voice-gateway' or not user.can('app-sign-in'):
+        if user is None or user.name != 'voice-gateway' or not user.can('phone-sessions'):
             return error(403, 'Telephone admission requires the voice gateway identity.')
         form = await read_json(request, {'number', 'caller', 'attestation', 'digits'})
         if not isinstance(form, dict):

@@ -135,6 +135,12 @@ def routes(for_people, page, ask, typed, go, platform, workflows, *, notificatio
             message = answer.json()['error']['message']
         return go('/account?' + ('failed=1&' if not answer.is_success else '') + 'said=' + quote(message))
 
+    async def end_shared(request, person):
+        """End one of the caller's shared sign-ins; every app it reached follows."""
+        answer = await ask('DELETE', '/owg/sso/sessions/' + quote(request.path_params['identifier'], safe=''), person.key)
+        message = 'Signed out of every app that sign-in reached.' if answer.is_success else answer.json()['error']['message']
+        return go('/account?' + ('failed=1&' if not answer.is_success else '') + 'said=' + quote(message))
+
     async def feed(request, person):
         """Read and present the caller's current authorized notices."""
         answer = await ask('GET', '/loadcoach/account-notices', person.key)
@@ -174,6 +180,7 @@ def routes(for_people, page, ask, typed, go, platform, workflows, *, notificatio
         Route('/account/preferences/{section}', for_people(save), methods=['POST']),
         Route('/account/sessions/{identifier}/remove', for_people(end_session), methods=['POST']),
         Route('/account/sessions/end-others', for_people(end_session), methods=['POST']),
+        Route('/account/shared-sign-ins/{identifier}/remove', for_people(end_shared), methods=['POST']),
         Route('/account/notices', for_people(feed)),
         Route('/account/notices/read', for_people(read_notices), methods=['POST']),
         Route('/account/preferences.json', for_people(export)),

@@ -9,7 +9,7 @@ from test_postgresql import postgres
 
 def test_postgresql_telephone_proofs_pin_sessions_and_account_cascade(postgres,tmp_path):
     users=Users(postgres,{'plain':Group(can=frozenset({'front-phone'}),models=('small',)),
-        'app':Group(can=frozenset({'app-sign-in','front-voice','front-phone'}),models=None)})
+        'app':Group(can=frozenset({'phone-sessions','front-voice','front-phone'}),models=None)})
     users.add('person','plain');users.add('voice-gateway','app')
     store=PhoneStore(users,tmp_path)
     owner=users.identity('person')
@@ -26,7 +26,7 @@ def test_postgresql_telephone_proofs_pin_sessions_and_account_cascade(postgres,t
     key=store.mint_session(person,app,'+15555550999',registered=True)
     scoped=store.scope_session(users.by_key(key),key)
     assert scoped.name=='person' and scoped.group.models==('small',)
-    assert scoped.can('front-voice') and not scoped.can('app-sign-in')
+    assert scoped.can('front-voice') and not scoped.can('phone-sessions')
     store.remove_number(owner,store.own(owner)[0]['id'])
     assert users.by_key(key) is None
     users.remove('person')

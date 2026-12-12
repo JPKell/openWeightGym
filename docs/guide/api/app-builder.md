@@ -55,9 +55,189 @@ Some features need an ability on the account: tool calls need `use-tools`, unlog
 `unlogged`, and high priority needs `high`. The [abilities reference](/docs/system/abilities)
 explains each one.
 
+An app that people sign in to with their own openWeightGym account uses
+[single sign-on](#app-sso) instead of asking for their password: it never sees one.
+
 To send work to one named compute node, add `?node=NAME` to the URL, the `X-Suite-Node: NAME`
 header, or a `"node"` field where an endpoint's fields list it. This works only where the
 administrator allows callers to choose a destination; leave it out to let the server choose.
+
+## Single sign-on {#app-sso}
+
+openWeightGym is an **OpenID Connect provider**. People sign in once, on the administrator's
+sign-in page or on the web console, and every app they are allowed into signs them in without
+asking again. Accounts, groups, passwords and authenticators stay in openWeightGym. **An app never
+sees a password**, and must never ask for one.
+
+**What to ask the administrator for.** They register the app on **Users → the app's account →
+Single sign-on**, and give you:
+
+- the **issuer** address, for example `https://auth.example.com`;
+- the **client ID** (`owg_…`) and, for an app with a server, the **client secret** (`owgs_…`,
+  shown to them once). A browser, mobile or desktop app is registered as *public* and has no secret;
+- confirmation of your exact **redirect addresses** and, optionally, where to go after sign-out.
+  HTTPS is required, except `http://localhost` while developing;
+- which **groups** may sign in to the app, and whether it may use models for people (`owg-models`).
+
+Use an OpenID Connect client library and configure it from
+`ISSUER/.well-known/openid-configuration`. All of the following are on the issuer's address:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /.well-known/openid-configuration` | Discovery: every address and option below |
+| `GET /oauth/authorize` | Send the browser here to sign in |
+| `POST /oauth/token` | Exchange a code or a refresh token for tokens (`application/x-www-form-urlencoded`) |
+| `GET /oauth/userinfo` | The person's current claims, with `Authorization: Bearer ACCESS_TOKEN` (POST works too) |
+| `GET /oauth/jwks` | The public keys ID tokens are signed with |
+| `POST /oauth/revoke` | Revoke a refresh token (with all that came from it) or an access token, with the app's credentials |
+| `GET /oauth/end-session` | Send the browser here to sign out (POST works too) |
+
+Only the **authorization code flow** is offered, and **PKCE with `S256` is required** of every
+app, with or without a secret. ID tokens are signed with `RS256`. The token endpoint accepts
+`client_secret_basic`, `client_secret_post`, or `none` for a public app.
+
+**Authorization request** (query parameters of `/oauth/authorize`):
+
+| Parameter | Value |
+|---|---|
+| `client_id` | The client ID |
+| `redirect_uri` | Exactly one of the registered redirect addresses |
+| `response_type` | `code` |
+| `scope` | Space-separated; must include `openid` |
+| `code_challenge`, `code_challenge_method` | PKCE: base64url SHA-256 of a 43–128 character verifier, and `S256` |
+| `state` | Recommended; returned unchanged (at most 512 characters) |
+| `nonce` | Recommended; copied into the ID token (at most 512 characters) |
+| `prompt` | Optional: `none` (never show anything), `login` (sign in again) or `consent` (ask again) |
+| `max_age` | Optional: seconds since the person last typed their password; older asks again |
+| `login_hint` | Optional: an account name, passed to the sign-in page (at most 512 characters) |
+
+The browser comes back to `redirect_uri` with `code`, `state` and `iss`. Check that `state` is
+yours and that `iss` equals the issuer. On failure it comes back with `error`,
+`error_description`, `state` and `iss` instead:
+
+| `error` | Meaning |
+|---|---|
+| `access_denied` | The person's group may not use this app, or they declined or cancelled |
+| `login_required` | `prompt=none`, and nobody is signed in |
+| `consent_required` | `prompt=none`, and the person has not yet agreed to these scopes |
+| `invalid_scope` | A scope that does not exist or that this app may not ask for |
+| `invalid_request` | PKCE missing or not `S256`, or another malformed parameter |
+| `unsupported_response_type` | `response_type` was not `code` |
+
+An unknown client ID or an unregistered redirect address is never sent back to the app: the
+issuer shows the error on its own page.
+
+**Scopes and claims.** Claims come in the ID token and from userinfo.
+
+| Scope | Claims and effect |
+|---|---|
+| `openid` | `sub`: the account's permanent identifier, unchanged when the account is renamed; use it as the user's key. Also `iss`, `aud`, `azp`, `exp`, `iat`, `auth_time`, `sid`, `amr` (`pwd`, plus `otp` when an authenticator code was used) and `nonce` |
+| `profile` | `preferred_username` and `name`: the account name. It can change; do not key on it |
+| `email` | `email` and `email_verified` (always `true`: an administrator entered it). Absent when the account has no address |
+| `groups` | `groups`: a list with the account's openWeightGym group |
+| `owg-models` | The access token also works as an API key on the model API, if the app is allowed it |
+| `owg-account` | The registered sign-in page only: change the person's own password and authenticator |
+
+People are asked to agree to an app's scopes the first time, unless the administrator marked the
+app as trusted.
+
+**Token request fields:** `grant_type`, `code`, `redirect_uri`, `code_verifier`, `client_id`, `client_secret`, `refresh_token`, `scope`
+
+`grant_type` is `authorization_code` (with `code`, `redirect_uri` and `code_verifier`) or
+`refresh_token` (with `refresh_token`, and optionally a narrower `scope`). Send the client
+credentials with HTTP Basic, or as `client_id` and `client_secret` in the form; a public app
+sends `client_id` only. The answer, with `Cache-Control: no-store`:
+
+```json
+{"access_token": "lc_…", "token_type": "Bearer", "expires_in": 300, "refresh_token": "owgr_…", "id_token": "eyJ…", "scope": "openid profile groups"}
+```
+
+- A **code** works once, within 60 seconds. Using one twice ends the sign-in it came from.
+- **Refresh tokens rotate**: each refresh returns a new one; keep it and discard the old. Using a
+  spent refresh token ends the person's whole shared sign-in, in every app, because one of the
+  two holders must have stolen it. Treat `invalid_grant` on refresh as "signed out".
+- The **ID token** lasts five minutes. Check its signature against `/oauth/jwks` (by `kid`), and
+  that `iss` is the issuer, `aud` is your client ID and `nonce` is yours. Its claims are as things
+  stood when it was issued; refresh, or call userinfo, for the current ones.
+- The **access token** lasts a few minutes (`expires_in`, five by default). Changes to the
+  person's group or permissions, and revoked sign-ins, reach your app within that time.
+  Userinfo answers 401 `invalid_token` once it has expired or been revoked.
+- With **`owg-models`**, use the access token as the `Authorization: Bearer` key for everything
+  else in this brief. It may do only what both the person and the app's own account may.
+  Without that scope, the model API answers 403 with the code `scope_missing`.
+
+Token errors are OAuth-shaped, for example `{"error": "invalid_grant", "error_description": "…"}`:
+`invalid_client` (401: unknown or disabled client, wrong secret), `invalid_grant` (a bad, used or
+expired code or refresh token, a wrong `code_verifier`, or a person no longer allowed),
+`invalid_scope`, `unsupported_grant_type` and `invalid_request`.
+
+**Silent sign-in.** Send `prompt=none` to find out whether the person is already signed in: they
+come straight back with a code, or with `login_required` or `consent_required`, without seeing a
+page.
+
+**Signing out.** Send the browser to
+`ISSUER/oauth/end-session?id_token_hint=ID_TOKEN&post_logout_redirect_uri=ADDRESS&state=STATE`.
+It ends the shared sign-in: the person is signed out of every app, their access tokens stop
+working at once, and every app's next refresh fails. The browser returns to
+`post_logout_redirect_uri` with `state` if that address is registered for the app named by
+`id_token_hint` or `client_id`; otherwise the issuer shows that the person is signed out. Other
+apps are not told directly. They find out when their access token stops working or their refresh
+fails, within the access-token lifetime.
+
+### Building the sign-in page {#app-sso-page}
+
+This part is only for the one app the administrator registers as **the sign-in page**: the page
+where people type their name and password. Its server needs an account key with the
+`sign-in-page` ability (`PAGE_KEY` below). Call these on the issuer's address, from the page's
+server only, never from the browser.
+
+1. openWeightGym sends the browser to the sign-in page's address with `?challenge=ID`. A challenge
+   lasts ten minutes and is used once.
+2. `GET ISSUER/owg/sso/challenges/{ID}` with `Authorization: Bearer PAGE_KEY` tells you what to
+   show: `{"app": "Kitchen", "trusted": true, "scopes": ["openid", "profile"], "login_hint": null, "expires_in": 600}`.
+   404 means it has run out or was used: tell the person to go back to the app.
+3. Send what the person typed to `POST ISSUER/owg/sso/challenges/{ID}/sign-in`, with
+   `X-LoadCoach-From` (the browser's IP address, as your reverse proxy saw it) and
+   `X-LoadCoach-Agent` (the browser's `User-Agent`).
+4. On 200 the answer is `{"redirect_to": "…"}`: send the browser there with a 303.
+
+**Sign-in page sign-in fields:** `name`, `password`, `code`, `new_password`
+
+Refusals use the error object in [Errors](#app-errors). Branch on `code` and show the next step:
+
+| Status, `code` | Show |
+|---|---|
+| 401 `wrong` | "Wrong name or password", and the form again |
+| 403 `second_step_setup` | The group requires an authenticator and none is set up. The body also has `secret` and `uri` (`otpauth://…`): show both, as text and as a QR code, then ask for a code. Send the name, password and `code` again |
+| 403 `code_required`, `code_wrong` | Ask for the six-digit authenticator code; send it with the name and password |
+| 403 `password_change` | The password was set by an administrator. Ask for a new one of at least `password_min_length` characters (in the body), twice, and send it as `new_password` with the name and password |
+| 429 `throttled` | Too many failures from this address or for this name. Wait `Retry-After` seconds |
+| 404 | The challenge ran out; go back to the app |
+
+To let the person give up, `POST ISSUER/owg/sso/challenges/{ID}/cancel` and send the browser to
+the `redirect` in the answer: the app is told `access_denied`.
+
+Serve the page over HTTPS and never log what was typed. The administrator can give openWeightGym
+a health address for the page; while it does not answer 2xx, people are shown the issuer's own
+sign-in form instead, so sign-in keeps working.
+
+**Self-service.** For people to change their own password and authenticator on the sign-in
+page, register it as an app too (trusted, with `owg-account`), sign the person in through it as
+above, and call these with the person's access token as `Authorization: Bearer`:
+
+- `POST ISSUER/owg/account/password` changes the password, proving the current one. 200
+  `{"changed": ["password"]}`. 403 `password_wrong` for a wrong current password; 400
+  `password_policy` for a new one that is too short. The person's other sign-ins end.
+- `POST ISSUER/owg/account/second-step` with `action` `start`, `confirm` or `remove`, always
+  with the current `password`. `start` answers `{"secret": "…", "uri": "otpauth://…"}`; `confirm`
+  with a `code` from the authenticator finishes it; `remove` is refused with 400 `second_step`
+  when the person's group requires one.
+
+**Own password fields:** `password`, `new_password`
+
+**Own authenticator fields:** `action`, `password`, `code`
+
+A token without `owg-account` is refused with 403 `scope_missing`.
 
 ## Models {#app-models}
 
@@ -177,6 +357,11 @@ identifier returned when it was created.
 | `POST /owg/extractions/{id}/cancel` | Cancel pending extraction work |
 | `GET /owg/extractions/{id}/export` | Download a result revision |
 | `PATCH /owg/extractions/{id}/review` | Save corrections to a result |
+| `GET /owg/sso/challenges/{id}` | Sign-in page: what a pending sign-in is for ([Single sign-on](#app-sso)) |
+| `POST /owg/sso/challenges/{id}/sign-in` | Sign-in page: check what the person typed |
+| `POST /owg/sso/challenges/{id}/cancel` | Sign-in page: the person chose not to sign in |
+| `POST /owg/account/password` | Sign-in page: change the signed-in person's own password |
+| `POST /owg/account/second-step` | Sign-in page: set up, confirm or remove the person's own authenticator |
 | `GET /owg/docs/search` | Search the documentation this account may read (console listener) |
 | `GET /owg/docs/article` | Read one documentation article (console listener) |
 | `GET /owg/docs/catalogue` | List documentation topics (console listener) |
@@ -906,6 +1091,7 @@ Show `message` to the user. Branch on the status and `code`, not on the message 
 | 400 `context_too_small` | The prompt and answer exceed the loaded window | Shorten it, or retry later if `loaded_context` < `max_context` ([Context windows](#app-context)) |
 | 401 | Missing, wrong, revoked or expired key | Ask for a new key |
 | 403 | The account lacks the model, ability or sensitivity level | Explain; do not retry |
+| 403 `scope_missing` | A single sign-on access token without the scope this needs (`owg-models` for the model API) | Ask for that scope at sign-in, if the app is allowed it |
 | 404 | No such model, or a record that is missing or not this account's | Refresh `GET /v1/models` or the list |
 | 409 | A required model identity changed, every node holding the model is disabled for new work, or the request conflicts with current state | Read `message` before retrying |
 | 413 | The body is too large | Send less |
@@ -973,6 +1159,8 @@ mistaken for options.
 | `X-Suite-Session-Mode` | Agent chat models only: `fresh` (default) or `persistent` |
 | `X-Suite-Session-ID` | Agent chat models only: resume a persistent session returned earlier |
 | `X-ToolLocker-Sets: a,b` | MCP clients: limit the tools listed to these comma-separated tool sets, within the account's permissions |
+| `X-LoadCoach-From: ADDRESS` | The sign-in page only, on its challenge calls: the browser's IP address, for throttling and the sign-in record. Believed only from a key with `sign-in-page`; ignored from any other |
+| `X-LoadCoach-Agent: TEXT` | The sign-in page only, as above: the browser's `User-Agent` (at most 300 characters), shown beside the person's sign-ins |
 
 **Response headers an app may read**
 
@@ -995,13 +1183,14 @@ mistaken for options.
 | `X-Suite-Retained` | `1` when a listing was answered from the last known state because a node did not answer |
 | `X-Suite-Data-Owner` | The control node answered from its own records |
 | `X-Suite-Proof` | Signature of a worker's answer, checked by the gateway; apps can ignore it |
+| `Retry-After` | Seconds to wait, on 429 and 503 |
+| `X-Content-Type-Options`, `X-Accel-Buffering` | Standard `nosniff` and stream buffering hints |
+| `X-Frame-Options` | `DENY` on the single sign-on issuer's pages, which may not be framed |
 
 An app is not told how the system is built. `X-LoadCoach-Model-ID`, `X-LoadCoach-Configured-Fingerprint`,
 `X-LoadCoach-Fingerprint`, `X-LoadCoach-Build`, `X-LoadCoach-Answered-ID`, `X-LoadCoach-Answered-Fingerprint`
 and `X-LoadCoach-Service` are kept for the site itself. An API key or a session made through an app
 receives them only when its account may manage models, which can read every model's settings anyway.
-| `Retry-After` | Seconds to wait, on 429 and 503 |
-| `X-Content-Type-Options`, `X-Accel-Buffering` | Standard `nosniff` and stream buffering hints |
 
 **Server headers an app must not send**
 
@@ -1010,7 +1199,7 @@ clients, or they need a signature an app cannot make; sending one does nothing u
 `X-Suite-Statement`, `X-Suite-Client-Origin`, `X-Suite-Site-Call`, `X-Suite-Schedule`, `X-Suite-User-ID`,
 `X-Suite-Instance`, `X-Suite-Model`, `X-Suite-Profile`, `X-Suite-Request-ID`, `X-Suite-Adaptor`,
 `X-Suite-Signature`, `X-Suite-Dump-Method`, `X-Suite-Image-Owner`, `X-Suite-Audio-Owner`,
-`X-LoadCoach-For`, `X-LoadCoach-Role-Context`, `X-LoadCoach-From`, `X-LoadCoach-Agent`,
+`X-LoadCoach-For`, `X-LoadCoach-Role-Context`,
 `X-LoadCoach-Proxy-Seen`, `X-LoadCoach-Task`, `X-LoadCoach-Probe-ID`, `X-LoadCoach-Image-Owner`,
 `X-LoadCoach-Upscaler-Path`, `X-MirrorWall-Job`, `X-MirrorWall-Line`, `X-MirrorWall-Intermediate`,
 `X-SoundRoom-Job`, `X-SoundRoom-Line`, `X-Hermes-Session-Key`, `X-Twilio-Signature`,

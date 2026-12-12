@@ -47,6 +47,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from loadcoach.client_origin import ClientOrigin
 from turnstile.accesses import ClientAccesses
+from turnstile import sso_routes
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
@@ -131,6 +132,11 @@ class Settings:
     password_min_length: int = default_for('turnstile','password_min_length')
     api_key_max_days: int = default_for('turnstile','api_key_max_days')
     session_idle_hours: float = default_for('turnstile','session_idle_hours')
+    sso_issuer: str = default_for('turnstile', 'sso_issuer')
+    sso_sign_in_page: str = default_for('turnstile', 'sso_sign_in_page')
+    sso_sign_in_page_health: str = default_for('turnstile', 'sso_sign_in_page_health')
+    sso_console_address: str = default_for('turnstile', 'sso_console_address')
+    sso_access_minutes: int = default_for('turnstile', 'sso_access_minutes')
     allowance_mode: str = default_for('turnstile', 'allowance_mode')
     allowance_period: str = default_for('turnstile', 'allowance_period')
     voice_port: int = 8445
@@ -1211,9 +1217,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         """Read a current control-node setting through the common validated getter."""
         return live('turnstile', name, getattr(settings, name))
     from turnstile.telephone import TelephoneAdmin
-    telephone_admin = TelephoneAdmin(users, log, console_settings.changes,
-        (Path(settings.path).parent / '../keys').resolve() if settings.path else
-        Path(settings.machine_key_file).parent if settings.machine_key_file else Path(settings.data) / 'keys')
+    keys_folder_here = ((Path(settings.path).parent / '../keys').resolve() if settings.path else
+                        Path(settings.machine_key_file).parent if settings.machine_key_file else Path(settings.data) / 'keys')
+    telephone_admin = TelephoneAdmin(users, log, console_settings.changes, keys_folder_here)
+    from turnstile.sso import SingleSignOn
+    sso = SingleSignOn(users, log, keys_folder_here, runtime_setting)
 
     def platform():
         """Read the effective platform switches from control-node overrides."""
@@ -2032,6 +2040,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                 response_store.prune()
             if last_pruned is None or time.monotonic() - last_pruned >= 86400:
                 users.forget_sessions()
+                sso.forget()
                 log.prune()
                 await asyncio.to_thread(prune_observations)
                 routing.reliability.prune(7)
@@ -3805,7 +3814,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                                              hosted_models=hosted.models, forget_extractions=extractions.forget, forget_responses=forget_responses,
                                              phone_numbers=lambda owner: telephone_admin.store.own(owner, mask=True),
                                              forget_phone=telephone_admin.forget_account,
-                                             notification_threshold=lambda:live('weightroom','alert_allowance_percent',default_for('weightroom','alert_allowance_percent')), spending=spending),
+                                             notification_threshold=lambda:live('weightroom','alert_allowance_percent',default_for('weightroom','alert_allowance_percent')), spending=spending,
+                                             sso=sso),
+                            *sso_routes.routes(sso, users, log, caller),
                             *allowances.routes(users, log, caller, ask_all, service=spending),
                             *routing.routes(),
                             Route("/{path:path}", pass_on, methods=methods)])
@@ -3823,6 +3834,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     app.state.extractions = extractions
     app.state.console_settings = console_settings
     app.state.allowances = spending
+    app.state.sso = sso
     app.state.live_settings = live
     app.state.fallthrough = fallthrough
     app.state.front_files = front_files
@@ -3832,6 +3844,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     from turnstile.app_view import AppView
     app.add_middleware(AppView, users=users, internal_prefix=internal_token + ':', key_file=settings.auth_key_file)
     app.add_middleware(ClientAccesses, users=users, log=log, internal_prefix=internal_token + ':')
+    app.add_middleware(sso_routes.SsoScope, sso=sso)  # before anything else reads the key: a token reaches only its scopes
     app.add_middleware(ClientOrigin, key_file=settings.auth_key_file)
     app.add_middleware(PlatformServiceGate, policy=platform)
     app.add_middleware(Barrier, gate=gate)

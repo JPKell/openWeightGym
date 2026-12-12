@@ -761,7 +761,7 @@ def user_adjust(
 
     weightroom user adjust chat-app remove=lock models=small max_requests=2
 
-    weightroom user adjust chat-app add=app-sign-in
+    weightroom user adjust judge-app add=rate-answers
 
     weightroom user adjust pat add_tools=nas__* remove_tools=code__diff
 

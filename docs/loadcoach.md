@@ -1299,7 +1299,8 @@ means five things to think about, not a hundred.
 | `see-capture` | Reading the text kept of sensitive requests. Without it, not even one's own |
 | `manage-users` | Adding, changing and removing users, within what one may do oneself. Section 21 |
 | `manage-groups` | Adding, changing and removing groups, within what one may do oneself. Section 21 |
-| `app-sign-in` | Having someone's sign-in checked, for a session that can do no more than the account that asked. For an app's own key. Section 21 |
+| `sign-in-page` | Checking what people type into the single sign-on page, for any registered app. For the sign-in page's own key. Section 21 |
+| `phone-sessions` | Making telephone sessions for callers that can do no more than the account that asked. For the voice gateway's own key |
 | `act-for` | Acting as another user by naming them. For the control node's own key |
 | `mirror-users` | Reading every user's abilities and password hash. For the control node |
 | `front-` anything | Not LoadCoach's. Passed to the control node untouched |
@@ -5042,13 +5043,16 @@ An app outside this suite uses compute in one of two ways.
 sends its API key. Its requests are its own in the log. What it may do is its group's, with
 whatever its account has of its own.
 
-**By signing a person in.** The app sends the person's name and password, with its own key, to
-`POST /loadcoach/sign-in`, and gets a session key back. It then sends that key, and the
-requests are the person's. For this the app's account needs the ability `app-sign-in`.
+**By signing a person in.** Since single sign-on, an app never sees a password: it sends the
+person to the issuer and gets a short-lived access token back, which is a session key for that
+person through that app (see [Single sign-on](guide/administration/single-sign-on.md)). An app's
+own key sent to `POST /loadcoach/sign-in` is refused with `use_single_sign_on`. The ability
+`app-sign-in` that allowed it was retired; the voice gateway's use of it became
+`phone-sessions`.
 
 ```bash
 loadcoach user add chat-app app
-loadcoach user adjust chat-app add=app-sign-in remove=lock
+loadcoach user adjust chat-app remove=lock
 ```
 
 **A session made through an app can do no more than the app.** It has only what both the
@@ -5061,10 +5065,11 @@ is disabled or removed. `GET /loadcoach/me` says which app a session came throug
 | Ability | A session made with it | Meant for |
 |---|---|---|
 | `sign-in` | Can do all that the person may | The control node's own key |
-| `app-sign-in` | Can do no more than the account that asked | An app's own key |
+| single sign-on | Can do no more than the person and the app together | An app registered on the Users page |
+| `phone-sessions` | Can do no more than the account that asked | The voice gateway's own key |
 
-Nothing else on the network can try a password: without one of those two, a sign-in is
-accepted only from compute itself. And neither is part of `superuser`, so a person's key
+Nothing else on the network can try a password: without `sign-in`, or `sign-in-page` for the
+single sign-on page, a sign-in is accepted only from compute itself. And none is part of `superuser`, so a person's key
 never has them unless it was given one by name.
 
 ### Limits
@@ -6026,7 +6031,7 @@ for the anonymous telephone caller's direct model requests, and `voice-hermes` f
 account's current permissions, independently of the selected voice model. The browser account
 needs `front-voice` for both Direct and Hermes; Hermes receives the final transcript as text
 and returns text for synthesis. Since step V10 the gateway signs nobody in, so its own account no longer
-needs `app-sign-in`. Turnstile wakes compute only for a key compute has accepted before: use the
+needs `app-sign-in` (now `phone-sessions`, for telephone sessions). Turnstile wakes compute only for a key compute has accepted before: use the
 browser key once while compute is awake. Secret files are mode 600 and ignored by Git. No credential belongs in
 a URL, browser JavaScript, documentation or the deployment script.
 
@@ -6504,7 +6509,7 @@ account, as section 21 describes for any account:
 |---|---|
 | `weightroom` | `sign-in`, `mirror-users` |
 | `voice-service` | `hold`, `load`, `see-all` |
-| `voice-gateway` | `app-sign-in`, `load`, `front-voice` |
+| `voice-gateway` | `phone-sessions`, `load`, `front-voice` |
 
 So a key that leaks can do what its one program does and no more. The voice gateway's key
 cannot have a password tried for a full session, which `sign-in` allows and only `weightroom`

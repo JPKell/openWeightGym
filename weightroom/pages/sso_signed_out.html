@@ -1,0 +1,8 @@
+{% extends "frame.html" %}
+{% from "parts.html" import card, page_header %}
+{% block title %}Signed out · {{ site_name|default('openWeightGym') }}{% endblock %}
+{% block main %}
+{% call card("", class_="mx-auto mt-4 entry") %}
+  {{ page_header("Signed out", lead="You are signed out of every app you signed in to here.") }}
+{% endcall %}
+{% endblock %}

@@ -222,7 +222,7 @@ Acceptance:
 LoadCoach decides. Nothing new is needed for it.
 
 - **The gateway has an account of its own** in the `app` group, with the ability
-  `app-sign-in`. A session it makes for a person can do no more than the gateway's account
+  `phone-sessions` (named `app-sign-in` before single sign-on). A session it makes for a person can do no more than the gateway's account
   can, whatever the person may do elsewhere. That is the rule the suite already has for apps.
 - **A browser caller is one account**, as a telephone caller is. The page asks for no name and
   no password; the owner asked for that on 12 October 2026 (step V10). Every caller is the

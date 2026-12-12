@@ -132,6 +132,13 @@
           <button class="btn btn-outline-primary btn-sm" name="do" value="password-new">Make a temporary password</button>
           {% if user.second_step %}<button class="btn btn-outline-danger btn-sm" name="do" value="password-code" {{ confirm_loss() }}>Forget their authenticator</button>{% endif %}
         </form>
+        <form method="post" action="{{ here }}" class="mb-3" {{ swaps() }}>
+          <label for="account-email" class="form-label">Email <small class="text-secondary">given to apps that sign in with single sign-on</small></label>
+          <div class="input-group input-group-sm">
+            <input id="account-email" name="email" type="email" class="form-control" value="{{ user.email or '' }}" maxlength="254" autocomplete="off" spellcheck="false">
+            <button class="btn btn-outline-primary" name="do" value="email">Save</button>
+          </div>
+        </form>
         <form method="post" action="{{ here }}" class="mb-1" {{ swaps() }}>
           <label for="account-group" class="form-label">Group</label>
           <div class="input-group input-group-sm">
@@ -190,6 +197,60 @@
         </form>
       </fieldset>
     {% endcall %}
+
+    {% if sso %}
+    {% set app = sso.app %}
+    {% call card('Single sign-on', id='account-sso', class_='account-panel', attrs={'data-panel': 'sso'}, hint='Where this account is signed in through single sign-on, and, for an app’s own account, its registration.' if sso.on else 'Single sign-on is off: set its issuer address in Settings → Security.') %}
+      {{ section_title("Shared sign-ins", level=3) }}
+      <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Since</th><th>How</th><th>Apps</th><th>From</th><th><span class="visually-hidden">End</span></th></tr></thead>
+        <tbody>
+        {% for one in sso.sessions %}
+        <tr>
+          <td class="when">{{ one.created|timestamp }}</td>
+          <td>{{ one.via }}{% if one.second_step %} · with authenticator{% endif %}</td>
+          <td>{{ one.apps|join(", ") or "none yet" }}</td>
+          <td>{{ one.peer }}</td>
+          <td class="text-end"><form method="post" action="{{ here }}" class="m-0" {{ swaps() }}><input type="hidden" name="session" value="{{ one.id }}"><button class="btn btn-outline-danger btn-sm" name="do" value="sso-end" {{ confirm_loss() }}>End</button></form></td>
+        </tr>
+        {% else %}
+        {% call empty_row(5) %}Not signed in through single sign-on anywhere.{% endcall %}
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+
+      {{ section_title("As an app", level=3) }}
+      <p class="form-hint">An app’s own account caps what its sign-ins may do. {% if app %}Apps use client ID <code>{{ app.client_id }}</code>{% if sso.issuer %} and the issuer <code>{{ sso.issuer }}</code>{% endif %}.{% else %}Register this account to let an app sign people in with single sign-on.{% endif %}</p>
+      <fieldset {{ "disabled" if user.why_not }}>
+      <form method="post" action="{{ here }}" class="row g-2" {{ swaps() }}>
+        <div class="col-sm-6"><label for="sso-title" class="form-label">Name shown to people</label><input id="sso-title" name="sso_title" class="form-control form-control-sm" maxlength="80" value="{{ app.title if app else user.name }}"></div>
+        <div class="col-sm-6"><label for="sso-kind" class="form-label">Kind</label>
+          <select id="sso-kind" name="sso_kind" class="form-select form-select-sm">
+            <option value="confidential" {{ "selected" if not app or app.kind == "confidential" }}>Keeps a secret on its server</option>
+            <option value="public" {{ "selected" if app and app.kind == "public" }}>Public: browser, mobile or desktop (PKCE only)</option>
+          </select></div>
+        <div class="col-sm-6"><label for="sso-redirects" class="form-label">Redirect addresses <small class="text-secondary">one to a line, exactly</small></label><textarea id="sso-redirects" name="sso_redirects" rows="2" class="form-control form-control-sm font-monospace" spellcheck="false">{{ (app.redirects if app else [])|join("\n") }}</textarea></div>
+        <div class="col-sm-6"><label for="sso-logout" class="form-label">After sign-out <small class="text-secondary">optional, one to a line</small></label><textarea id="sso-logout" name="sso_logout" rows="2" class="form-control form-control-sm font-monospace" spellcheck="false">{{ (app.logout_redirects if app else [])|join("\n") }}</textarea></div>
+        <div class="col-12"><span class="form-label d-block">Groups that may sign in to it</span>
+          {% for one in known.groups %}<div class="form-check form-check-inline"><input id="sso-group-{{ loop.index }}" name="sso_group" value="{{ one.name }}" type="checkbox" class="form-check-input" {{ "checked" if app and one.name in app.groups }}><label for="sso-group-{{ loop.index }}" class="form-check-label">{{ one.name }}</label></div>{% endfor %}
+        </div>
+        <div class="col-12">
+          <div class="form-check form-switch"><input id="sso-trusted" name="trusted" type="checkbox" class="form-check-input" {{ "checked" if app and app.trusted }}><label for="sso-trusted" class="form-check-label">Trusted: one of yours, so people are not asked to agree</label></div>
+          <div class="form-check form-switch"><input id="sso-models" name="models" type="checkbox" class="form-check-input" {{ "checked" if app and app.models }}><label for="sso-models" class="form-check-label">May use models on a person’s behalf (<code>owg-models</code>)</label></div>
+          <div class="form-check form-switch"><input id="sso-page" name="sign_in_page" type="checkbox" class="form-check-input" {{ "checked" if app and app.sign_in_page }}><label for="sso-page" class="form-check-label">This is the sign-in page (<code>owg-account</code>; there is one)</label></div>
+          {% if app %}<div class="form-check form-switch"><input id="sso-off" name="sso_off" type="checkbox" class="form-check-input" {{ "checked" if not app.enabled }}><label for="sso-off" class="form-check-label">Turned off: nobody signs in to it for now</label></div>{% endif %}
+        </div>
+        {% call form_actions() %}
+          <button class="btn btn-primary btn-sm" name="do" value="sso-save">{{ "Save registration" if app else "Register as an app" }}</button>
+          {% if app and app.kind == "confidential" %}<button class="btn btn-outline-secondary btn-sm" name="do" value="sso-secret" formnovalidate {{ confirm_loss('The old secret stops working at once.') }}>New secret</button>{% endif %}
+          {% if app %}<button class="btn btn-outline-danger btn-sm" name="do" value="sso-remove" formnovalidate {{ confirm_loss('Sign-ins through it end.') }}>Remove registration</button>{% endif %}
+        {% endcall %}
+      </form>
+      </fieldset>
+    {% endcall %}
+    {% endif %}
 
     {# Permissions, limits and tools are saved together. The form gives its cards to the grid around it (display: contents),
        and static/users.js keeps what is typed in it for each account while another is looked at. #}

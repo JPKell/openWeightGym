@@ -17,7 +17,7 @@ def registration(tmp_path, monkeypatch):
     app, changes, original, calls, users, switch = voice_panel(tmp_path)
     users.change('pat', own={'add': ['front-phone'], 'models': ['small'], 'max_requests': 2})
     users.add('voice-gateway', 'front')
-    users.change('voice-gateway', own={'add': ['app-sign-in', 'load', 'front-voice', 'front-phone'], 'models': ['small', 'agent']})
+    users.change('voice-gateway', own={'add': ['phone-sessions', 'load', 'front-voice', 'front-phone'], 'models': ['small', 'agent']})
     config = phone(); config['numbers'] = config['numbers'][:1]
     config['numbers'][0]['callers'] = {'mode': 'allowlist', 'entries': []}
     front = switch.front
@@ -57,7 +57,7 @@ def test_sms_ownership_flow_personal_session_limits_and_live_revocation(registra
     assert me['name'] == 'pat' and me['via'] == 'voice-gateway'
     assert set(me['models']) <= {'small'} and me['max_requests'] == 2
     assert {'front-phone', 'front-voice'} <= set(me['can'])
-    assert not {'sign-in', 'app-sign-in', 'manage-settings'} & set(me['can'])
+    assert not {'sign-in', 'phone-sessions', 'manage-settings'} & set(me['can'])
     assert not client.post('/loadcoach/telephone/admit', headers=gateway, json={**payload, 'attestation': ''}).json()['accepted']
     users.change('pat', own={'add': [], 'models': ['small']})
     assert client.get('/loadcoach/me', headers={'authorization': 'Bearer ' + key}).status_code == 401

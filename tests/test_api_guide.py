@@ -25,6 +25,21 @@ NOT_FOR_APPS = {
     ('GET', '/owg/docs/endpoints'): 'administrator-only generated reference',
     ('GET', '/owg/docs/settings'): 'administrator-only generated reference',
     ('GET', '/owg/docs/source'): 'administrator-only source reference',
+    ('GET', '/owg/sso/config'): 'single sign-on: the issuer (weightroom) reads its settings',
+    ('POST', '/owg/sso/authorize'): 'single sign-on: the issuer (weightroom) passes on a browser\'s authorization request',
+    ('POST', '/owg/sso/resume'): 'single sign-on: the issuer (weightroom) carries on after the sign-in page',
+    ('POST', '/owg/sso/consent'): 'single sign-on: the issuer (weightroom) passes on the consent page\'s answer',
+    ('POST', '/owg/sso/end-session'): 'single sign-on: the issuer (weightroom) passes on a sign-out; apps use /oauth/end-session',
+    ('POST', '/owg/sso/adopt'): 'single sign-on: the issuer (weightroom) takes over a console sign-in',
+    ('POST', '/owg/sso/console'): 'single sign-on: the console\'s silent sign-in, between weightroom\'s two hosts',
+    ('POST', '/owg/sso/console/redeem'): 'single sign-on: the console\'s silent sign-in, between weightroom\'s two hosts',
+    ('GET', '/owg/sso/apps'): 'single sign-on: administrators register apps on the Users page',
+    ('GET', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
+    ('POST', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
+    ('DELETE', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
+    ('POST', '/owg/sso/apps/{id}/secret'): 'single sign-on: administrators register apps on the Users page',
+    ('GET', '/owg/sso/sessions'): 'single sign-on: people see their shared sign-ins in My account',
+    ('DELETE', '/owg/sso/sessions/{id}'): 'single sign-on: people end their shared sign-ins in My account',
 }
 
 
@@ -127,6 +142,10 @@ def code_fields():
         'Batch': literal_set(function('turnstile/batches.py', 'batch_start'), 'input_file_id'),
         'Extraction': literal_set(function('weightroom/extraction.py', 'specification'), 'asset_id'),
         'Batch endpoints': set(constant('loadcoach/batches.py', 'ENDPOINTS')),
+        'Sign-in page sign-in': set(constant('turnstile/sso_routes.py', 'SIGN_IN_FIELDS')),
+        'Own password': set(constant('turnstile/sso_routes.py', 'PASSWORD_FIELDS')),
+        'Own authenticator': set(constant('turnstile/sso_routes.py', 'SECOND_STEP_FIELDS')),
+        'Token request': set(constant('turnstile/sso_routes.py', 'TOKEN_FIELDS')),
     }
 
 

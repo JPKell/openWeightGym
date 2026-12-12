@@ -154,7 +154,7 @@ class PhoneStore:
             return user
         person = self.users.by_identity(user.identity) if user else None
         app = self.users.by_name('voice-gateway')
-        if not person or not app or user.via != app.name or not app.can('app-sign-in'):
+        if not person or not app or user.via != app.name or not app.can('phone-sessions'):
             return None
         if row[1] == 'registered':
             own = self.db.execute('SELECT owner FROM telephone_numbers WHERE number_key=?', (row[0],)).fetchone()

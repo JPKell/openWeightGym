@@ -925,3 +925,17 @@ _add('toollocker', 'remote_servers', 'table', tier=NOW, scope='front', page='too
 _add('toollocker', 'remote_server_key', 'secret', tier=NOW, scope='front', page='tools', section='Tools',
      label='Remote MCP server key', default='', rule=_bearer_secret, permission='superuser',
      help='Write-only bearer key for the named site-managed remote server. Blank keeps the saved key. Explicit removal clears it. Never included in history, export or reported settings.')
+
+
+# Single sign-on (turnstile/sso.py): the issuer, the sign-in page and token lifetimes.
+for name, label, help_text in (
+    ('sso_issuer', 'Issuer address', 'The public HTTPS address of the single sign-on host, such as https://auth.example.com, reverse-proxied to weightroom. Empty turns single sign-on off. Apps read its /.well-known/openid-configuration.'),
+    ('sso_sign_in_page', 'Sign-in page', "Your own sign-in page's address. People are sent there with ?challenge=… to sign in. Empty uses the issuer's own form."),
+    ('sso_sign_in_page_health', 'Sign-in page health check', 'An address on the sign-in page that answers 2xx while it is working. If it does not, the issuer shows its own sign-in form instead.'),
+    ('sso_console_address', 'Console address', "This console's public address, such as https://owg.example.com. The console signs in silently when someone is already signed in elsewhere, and the issuer returns only here."),
+):
+    _add('turnstile', name, 'text', tier=NOW, scope='front', page='security', section='Single sign-on',
+         default='', label=label, rule=_notification_url, help=help_text)
+_add('turnstile', 'sso_access_minutes', 'int', tier=NOW, scope='front', page='security', section='Single sign-on',
+     default=5, min=1, max=60, label='Access token lifetime', unit='min', control='number',
+     help='How long an app\'s access token lasts. Permission changes and revoked sign-ins reach each app within this time.')

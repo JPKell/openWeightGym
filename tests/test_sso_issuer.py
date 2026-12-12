@@ -1,0 +1,148 @@
+"""The issuer's pages: a browser signs in once, on the owner's sign-in page or the console, and every app follows."""
+
+import base64
+import hashlib
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from test_weightroom import desk  # noqa: F401  (a fixture)
+from turnstile.sso import b64
+
+ISSUER, CONSOLE, PAGE, BACK = "https://auth.example", "https://owg.example", "https://home.example/sign-in", "https://kitchen.example/cb"
+VERIFIER = "a-long-random-pkce-verifier-of-at-least-forty-three-characters"
+
+
+@pytest.fixture
+def issuer(desk):  # noqa: F811
+    browser, switch, users = desk
+    users.groups.put("kitchen", {"can": ["load"]})
+    users.groups.put("pages", {"can": ["sign-in-page"]})
+    users.add("kitchen", "kitchen")
+    users.add("landing", "pages")
+    landing = users.new_key("landing")
+    sso = switch.front.state.sso
+    told = {"sso_issuer": ISSUER, "sso_console_address": CONSOLE, "sso_sign_in_page": PAGE, "sso_sign_in_page_health": "", "sso_access_minutes": 5}
+    sso.setting = told.get
+    app, secret = sso.register("kitchen", {"title": "Kitchen", "redirects": [BACK], "groups": ["plain"], "trusted": True})
+    browser.app.state.issuer.told = (0.0, {})  # read the settings again
+    return browser, users, {"authorization": "Bearer " + landing}, app, secret, told
+
+
+def authorize(**more):
+    query = {"client_id": more.pop("client_id"), "redirect_uri": BACK, "response_type": "code", "scope": "openid profile",
+             "state": "s1", "code_challenge": b64(hashlib.sha256(VERIFIER.encode()).digest()), "code_challenge_method": "S256", **more}
+    return ISSUER + "/oauth/authorize?" + "&".join(f"{key}={value}" for key, value in query.items())
+
+
+def test_a_browser_signs_in_on_the_sign_in_page_and_comes_back_to_the_app(issuer):
+    browser, users, landing, app, secret, _ = issuer
+    sent = browser.get(authorize(client_id=app.client_id), follow_redirects=False)
+    challenge = parse_qs(urlsplit(sent.headers["location"]).query)["challenge"][0]
+    # The sign-in page's backend asks through the issuer's address: the challenge, then the sign-in.
+    told = browser.get(f"{ISSUER}/owg/sso/challenges/{challenge}", headers=landing).json()
+    signed = browser.post(f"{ISSUER}/owg/sso/challenges/{challenge}/sign-in", headers={**landing, "x-loadcoach-from": "203.0.113.9"},
+                          json={"name": "pat", "password": "correct horse"}).json()
+    back = browser.get(signed["redirect_to"], follow_redirects=False)  # the browser returns to the issuer
+    code = parse_qs(urlsplit(back.headers["location"]).query)["code"][0]
+    tokens = browser.post(ISSUER + "/oauth/token", auth=(app.client_id, secret),
+                          data={"grant_type": "authorization_code", "code": code, "redirect_uri": BACK, "code_verifier": VERIFIER})
+    info = browser.get(ISSUER + "/oauth/userinfo", headers={"authorization": "Bearer " + tokens.json()["access_token"]}).json()
+    again = browser.get(authorize(client_id=app.client_id, prompt="none"), follow_redirects=False)  # the next app: no questions
+    discovered = browser.get(ISSUER + "/.well-known/openid-configuration").json()
+    console_here = browser.get(ISSUER + "/status", follow_redirects=False)
+    issuer_elsewhere = browser.get("/oauth/authorize", follow_redirects=False)
+
+    assert sent.status_code == 303 and sent.headers["location"].startswith(PAGE + "?challenge=")
+    assert sent.headers["x-frame-options"] == "DENY" and "owg_flow" in sent.headers["set-cookie"]
+    assert told["app"] == "Kitchen"
+    assert back.headers["location"].startswith(BACK + "?code=") and "owg_sso=" in back.headers["set-cookie"]
+    assert "secure" in back.headers["set-cookie"].lower() and "httponly" in back.headers["set-cookie"].lower()
+    assert tokens.status_code == 200 and info["preferred_username"] == "pat"
+    assert "code=" in again.headers["location"]
+    assert discovered["issuer"] == ISSUER and discovered["authorization_endpoint"] == ISSUER + "/oauth/authorize"
+    assert console_here.status_code == 404 and issuer_elsewhere.status_code == 404
+
+
+def test_without_the_sign_in_page_the_issuer_shows_its_own_form(issuer):
+    browser, users, landing, app, secret, told = issuer
+    told["sso_sign_in_page_health"] = "https://home.example/health"
+    browser.app.state.issuer.told = (0.0, {})
+    browser.app.state.issuer.checked["https://home.example/health"] = (1e18, False)  # it did not answer
+    form = browser.get(authorize(client_id=app.client_id), follow_redirects=False)
+    challenge = form.text.split('name="challenge" value="')[1].split('"')[0]
+    wrong = browser.post(ISSUER + "/oauth/sign-in", data={"challenge": challenge, "name": "pat", "password": "wrong horse"}, follow_redirects=False)
+    right = browser.post(ISSUER + "/oauth/sign-in", data={"challenge": challenge, "name": "pat", "password": "correct horse"}, follow_redirects=False)
+    back = browser.get(right.headers["location"], follow_redirects=False)
+
+    assert form.status_code == 200 and 'action="/oauth/sign-in"' in form.text and "Cancel" in form.text
+    assert wrong.status_code == 401 and "Wrong name or password." in wrong.text
+    assert right.status_code == 303 and back.headers["location"].startswith(BACK + "?code=")
+
+
+def test_the_console_signs_in_through_the_shared_sign_in_and_its_form_starts_one(issuer):
+    browser, users, landing, app, secret, _ = issuer
+    nobody = browser.get(CONSOLE + "/requests", follow_redirects=False)
+    asked = browser.get(nobody.headers["location"], follow_redirects=False)  # the issuer: nobody is signed in here
+    form = browser.get(asked.headers["location"], follow_redirects=False)
+    again = browser.get(CONSOLE + "/requests", follow_redirects=False)  # not asked again for a minute
+    signed = browser.post(CONSOLE + "/sign-in", data={"name": "pat", "password": "correct horse", "next": "/status"}, follow_redirects=False)
+    adopted = browser.get(signed.headers["location"], follow_redirects=False)
+    silent = browser.get(authorize(client_id=app.client_id, prompt="none"), follow_redirects=False)
+    # Another browser profile signed in on the issuer only: the console signs it in silently.
+    browser.cookies.delete("weightroom")
+    browser.cookies.delete("owg_sso_tried")
+    asked_again = browser.get(browser.get(CONSOLE + "/requests", follow_redirects=False).headers["location"], follow_redirects=False)
+    done = browser.get(asked_again.headers["location"], follow_redirects=False)
+
+    assert nobody.headers["location"] == ISSUER + "/sso/console?next=%2Frequests"
+    assert asked.headers["location"] == CONSOLE + "/sign-in?next=%2Frequests&sso=none"
+    assert form.status_code == 200 and "owg_sso_tried" in form.headers["set-cookie"]
+    assert again.headers["location"] == "/sign-in?next=%2Frequests"
+    assert signed.headers["location"].startswith(ISSUER + "/sso/adopt?ticket=")
+    assert adopted.headers["location"] == CONSOLE + "/status" and "owg_sso=" in adopted.headers["set-cookie"]
+    assert "code=" in silent.headers["location"]
+    assert asked_again.headers["location"].startswith(CONSOLE + "/sso/console/done?ticket=")
+    assert done.headers["location"] == "/requests" and users.by_key(browser.cookies.get("weightroom", domain="owg.example")).name == "pat"
+
+
+def test_an_administrator_registers_an_app_and_ends_a_shared_sign_in_from_the_users_page(issuer):
+    browser, users, landing, app, secret, _ = issuer
+    from test_weightroom import sign_in
+    sent = browser.get(authorize(client_id=app.client_id), follow_redirects=False)  # pat signs in on the sign-in page
+    challenge = parse_qs(urlsplit(sent.headers["location"]).query)["challenge"][0]
+    browser.post(f"{ISSUER}/owg/sso/challenges/{challenge}/sign-in", headers=landing, json={"name": "pat", "password": "correct horse"})
+    sign_in(browser, "jordan")
+    users.add("recipes", "kitchen")
+    registered = browser.post("/users/recipes", data={"do": "sso-save", "sso_title": "Recipes", "sso_kind": "confidential",
+                                                      "sso_redirects": "https://recipes.example/cb\n", "sso_group": ["plain"], "trusted": "on"})
+    shown = browser.get("/users/recipes")
+    emailed = browser.post("/users/pat", data={"do": "email", "email": "pat@example.com"}, follow_redirects=False)
+    pats = browser.get("/users/pat")
+    sid = pats.text.split('name="session" value="')[1].split('"')[0]
+    ended = browser.post("/users/pat", data={"do": "sso-end", "session": sid}, follow_redirects=False)
+    # This browser's own shared sign-in is now jordan's, from the console's form, and jordan's group may not use the app.
+    as_jordan = browser.get(authorize(client_id=app.client_id, prompt="none"), follow_redirects=False)
+    left = users.db.execute("SELECT COUNT(*) FROM sso_sessions WHERE account=?", (users.identity("pat"),)).fetchone()[0]
+    bad = browser.post("/users/recipes", data={"do": "sso-save", "sso_redirects": "http://recipes.example/cb"})
+
+    assert registered.status_code == 200 and "Client secret" in registered.text and "owgs_" in registered.text
+    assert "Recipes" in shown.text and "Save registration" in shown.text and "owgs_" not in shown.text
+    assert emailed.status_code == 303 and users.email("pat") == "pat@example.com"
+    assert "none yet" in pats.text and "sign-in page" in pats.text  # signed in, not yet back at any app
+    assert ended.status_code == 303 and left == 0
+    assert "access_denied" in as_jordan.headers["location"]
+    assert bad.status_code == 400 and "must use HTTPS" in bad.text
+
+
+def test_my_account_lists_shared_sign_ins_and_ends_one(issuer):
+    browser, users, landing, app, secret, _ = issuer
+    from test_weightroom import sign_in
+    sign_in(browser, "pat")  # the console's form starts a shared sign-in for this browser
+    page = browser.get("/account")
+    sid = users.db.execute("SELECT id FROM sso_sessions WHERE account=?", (users.identity("pat"),)).fetchone()[0]
+    assert "Single sign-on" in page.text and "Signed in on the console" in page.text and "Current" in page.text
+    other = browser.app.state  # a second, older shared sign-in, from the sign-in page
+    del other
+    ended = browser.post(f"/account/shared-sign-ins/{sid}/remove", follow_redirects=False)
+    assert ended.status_code == 303 and users.db.execute("SELECT COUNT(*) FROM sso_sessions").fetchone()[0] == 0

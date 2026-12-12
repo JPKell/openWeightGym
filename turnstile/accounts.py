@@ -93,11 +93,13 @@ def signed_in(caller, log: Log, handler):
     return checked
 
 
-def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambda user: [], batches=None, *, hosted_models=lambda: {}, forget_extractions=None, forget_responses=None, phone_numbers=lambda owner: [], forget_phone=lambda name: None, notification_threshold=lambda: 0, spending=None) -> list[Route]:
+def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambda user: [], batches=None, *, hosted_models=lambda: {}, forget_extractions=None, forget_responses=None, phone_numbers=lambda owner: [], forget_phone=lambda name: None, notification_threshold=lambda: 0, spending=None, sso=None) -> list[Route]:
     """The account addresses. `caller(key)` is who a key belongs to, as turnstile says.
     `ask_compute(user, method, path, body)` asks compute as that user, or gives None if it is not answering.
     `roles_for(models)` are the roles someone who may use those models may ask for.
-    `outside(user)` are the names of the hosted models that user may ask for, which are the control node's own."""
+    `outside(user)` are the names of the hosted models that user may ask for, which are the control node's own.
+    `sso` is single sign-on (turnstile/sso.py): a console sign-in starts a shared sign-in, and
+    signing out or changing a password ends them."""
 
     signed_in_here = partial(signed_in, caller, log)
 
@@ -144,17 +146,17 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
     async def sign_in(request: Request) -> Response:
         """Check a name and password, and hand back a session key: an API key that ends after some hours.
 
-        The password arrives as plain text, so it is accepted from three places only: this machine
-        itself; a caller whose own key has `sign-in`, which is weightroom passing on what someone
-        typed into its page; and a caller whose own key has `app-sign-in`, which is an app doing
-        the same. A session made through an app can do no more than the app's own account can.
+        The password arrives as plain text, so it is accepted from two places only: this machine
+        itself, and a caller whose own key has `sign-in`, which is weightroom passing on what
+        someone typed into its page. Apps never see passwords: they sign people in through single
+        sign-on (turnstile/sso.py), where the sign-in page's own key does this.
         """
         asking = caller(key_of(request))
         trusted = asking is not None and asking.can("sign-in")
-        app = asking.name if asking is not None and not trusted and asking.can("app-sign-in") else None
-        if not trusted and not app and address(request) not in LOOPBACK:
-            return error(403, "Sign in at the control node's site, through an app that may sign people in, or on this machine itself.")
-        asked = await read_json(request, {"name", "password", "code", "new_password"})
+        if not trusted and address(request) not in LOOPBACK:
+            return error(403, "Sign in at the control node's site or on this machine itself. "
+                              "Apps sign people in through single sign-on, and never see their password.", "use_single_sign_on")
+        asked = await read_json(request, {"name", "password", "code", "new_password", "sso"})
         if isinstance(asked, Response):
             return asked
         name, password = asked.get("name"), asked.get("password")
@@ -165,9 +167,18 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         seen = {"at_front_from": request.headers["x-loadcoach-from"]} if trusted and "x-loadcoach-from" in request.headers else {}
         if trusted:
             seen['proxy_seen'] = request.headers.get('x-loadcoach-proxy-seen') == '1'
+        shared = asked.get("sso") is True and trusted and sso is not None and bool(sso.issuer)
+        adopt = None
         try:
-            key = await users.sign_in(name, password, asked.get("code"), asked.get("new_password"), via=app,
-                                      address=seen.get('at_front_from', address(request)))
+            if shared:  # the console's form: its session starts a shared sign-in, for the issuer to adopt
+                group, code_used = await users.verify(name, password, asked.get("code"), asked.get("new_password"),
+                                                      address=seen.get('at_front_from', address(request)))
+                key = users.new_key(name, "session", group.session_hours)
+                adopt = sso.console_signed_in(name, group, code_used, key, seen.get('at_front_from', address(request)),
+                                              request.headers.get('x-loadcoach-agent', ''))
+            else:
+                key = await users.sign_in(name, password, asked.get("code"), asked.get("new_password"),
+                                          address=seen.get('at_front_from', address(request)))
         except SignInRefused as refused:
             if refused.status == 429:
                 log.add('sign-in','throttled',name,address(request), retry_after=refused.retry_after, **seen)
@@ -184,14 +195,17 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         user = users.by_key(key)
         users.note_session(key, request.headers.get('x-loadcoach-agent', '') if trusted else request.headers.get('user-agent', ''),
                            seen.get('at_front_from', address(request)))
-        log.add("user", "signed-in", name, address(request), hours=user.group.session_hours, **seen, **({"via": app} if app else {}))
+        log.add("user", "signed-in", name, address(request), hours=user.group.session_hours, **seen)
         ends = datetime.fromtimestamp(user.until).isoformat(timespec="seconds")
         return JSONResponse({"key": key, "name": name, "group": user.group_name, "can": sorted(user.group.can), "ends": ends,
-                             'choices': users.choices(name)}, status_code=201)
+                             'choices': users.choices(name), **({"adopt": adopt} if adopt else {})}, status_code=201)
 
     async def sign_out(request: Request, user: User) -> Response:
         """End the sign-in this request came with. An API key is not a sign-in and is left alone."""
+        shared = sso.sso_of_key(key_of(request)) if sso else None
         ended = users.sign_out(key_of(request))
+        if shared:  # signing out of the console signs out of every app the shared sign-in reached
+            sso.end(shared)
         if ended:
             log.add("user", "signed-out", user.name, address(request))
         return JSONResponse({"signed_out": ended})
@@ -367,7 +381,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         choose one's own. `temporary_password: true` makes one up and returns it.
         """
         name = request.path_params["name"]
-        asked = await read_json(request, {"group", "enabled", "password", "current_password", "temporary_password", "second_step", "own"})
+        asked = await read_json(request, {"group", "enabled", "password", "current_password", "temporary_password", "second_step", "own", "email"})
         if isinstance(asked, Response):
             return asked
         needs_manager = asked.keys() - {"password", "current_password"}  # only the password is one's own to change
@@ -393,6 +407,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
             or (password is not None and not isinstance(password, str))
             or asked.get("second_step", False) is not False
             or asked.get("temporary_password", True) is not True
+            or not isinstance(asked.get("email", ""), str)
         ):
             return error(400, "group is a name, enabled is true or false, password is text, "
                               "second_step can only be set to false, temporary_password only to true.")  # fmt: skip
@@ -402,12 +417,18 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
             if not await asyncio.to_thread(check_password, stored, str(asked.get("current_password"))):
                 return error(403, "Your current password is incorrect. Enter it again to change your password.")
         try:
-            users.change(name, group, enabled, password, must_change=not own, second_step=asked.get("second_step"), own=asked.get("own"))
+            users.change(name, group, enabled, password, must_change=not own, second_step=asked.get("second_step"), own=asked.get("own"),
+                         email=asked["email"].strip() if "email" in asked else None)
         except ValueError as problem:
             return error(400, str(problem))
         answer: dict = {"changed": sorted(asked.keys() - {"current_password"})}
         if password:  # other sign-ins of theirs end; the one making this change, if it is their own, stays
             users.end_sessions(name, but=key_of(request) if own else None)
+        if sso and (password or enabled is False):  # and so do their shared sign-ins, but the one this change came from
+            keep = sso.sso_of_key(key_of(request)) if own else None
+            for one in sso.sessions_of(name):
+                if one["id"] != keep:
+                    sso.end(one["id"])
         if asked.get("temporary_password"):
             answer["temporary_password"] = users.temporary_password(name)  # shown this once
         # What changed, and to what. Never a password itself, only that it was set.

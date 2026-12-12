@@ -22,7 +22,7 @@ from turnstile.phone_store import PhoneStore
 def admission(tmp_path):
     users = Users(str(tmp_path / 'accounts.db'), {**GROUPS,
         'app': Group(can=frozenset({'load', 'front-voice'})),
-        'gateway': Group(can=frozenset({'load', 'front-voice', 'app-sign-in'}), models=('small',))})
+        'gateway': Group(can=frozenset({'load', 'front-voice', 'phone-sessions'}), models=('small',))})
     users.add('owner', 'admin'); users.add('voice-gateway', 'gateway'); users.add('person', 'app')
     users.change('person', own={'models': ['small', 'private']})
     app_key = users.new_key('voice-gateway')
@@ -71,7 +71,7 @@ def test_anyone_allowlist_precedence_and_personal_account_session(admission):
     item = app.state.phone_calls['CApersonal']
     delegated = users.by_key(item['session_key'])
     assert delegated.name == 'person' and delegated.via == 'voice-gateway'
-    assert delegated.group.models == ('small',) and not delegated.can('app-sign-in')
+    assert delegated.group.models == ('small',) and not delegated.can('phone-sessions')
     number['callers']['mode'] = 'anyone'
     assert '<Connect>' in send(call='CApublic', caller='+15555550888').text
     assert set(seen) == {'/loadcoach/telephone/admit'}  # no compute, model or hold request

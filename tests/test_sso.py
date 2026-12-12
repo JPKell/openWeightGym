@@ -1,0 +1,308 @@
+"""Single sign-on: one sign-in on the owner's sign-in page or the console lets someone into every app they may use."""
+
+import base64
+import hashlib
+import json
+import sqlite3
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+from loadcoach.groups import ABILITIES, OWN_KEY, Group
+from test_app import GROUPS, fake_llama_server, gateway, in_an_empty_folder  # noqa: F401  (two of them set a check up)
+from turnstile.sso import b64
+
+PEOPLE = {
+    **GROUPS,
+    "owner": Group(can=frozenset(ABILITIES) - OWN_KEY, max_sensitivity="restricted"),
+    "kitchen": Group(can=frozenset({"load"})),  # what the kitchen app's own account may do caps its sessions
+    "pages": Group(can=frozenset({"sign-in-page"})),  # the owner's sign-in page
+    "careful": Group(can=frozenset({"load"}), second_step=True),
+}
+VERIFIER = "a-long-random-pkce-verifier-of-at-least-forty-three-characters"
+CHALLENGE = b64(hashlib.sha256(VERIFIER.encode()).digest())
+BACK = "https://kitchen.example/callback"
+ISSUER = "https://auth.example"
+
+
+def bearer(key):
+    return {"authorization": "Bearer " + key}
+
+
+def basic(client_id, secret):
+    return {"authorization": "Basic " + base64.b64encode(f"{client_id}:{secret}".encode()).decode()}
+
+
+class Setup:
+    """An admin, weightroom's key, a sign-in page, a registered app and people with passwords."""
+
+    def __init__(self, caller, **app):
+        self.caller = caller
+        sso = caller.front.state.sso
+        sso.setting = {"sso_issuer": ISSUER, "sso_access_minutes": 5}.get
+        self.admin = self.add("jordan", "owner")
+        self.front = self.add("panel", "front")
+        self.page = self.add("landing", "pages")
+        self.add("kitchen", "kitchen")
+        self.pat = self.add("pat", "plain", password=True)
+        self.add("sam", "careful", password=True)
+        self.add("lee", "owner", password=True)  # not in a group the app allows
+        made = caller.post("/owg/sso/apps/kitchen", headers=self.admin, json={
+            "title": "Kitchen", "redirects": [BACK], "logout_redirects": ["https://kitchen.example/"],
+            "groups": ["plain", "careful"], "trusted": True, "models": True, **app})
+        assert made.status_code == 201, made.text
+        self.app = made.json()
+
+    def add(self, name, group, password=False):
+        made = self.caller.post("/loadcoach/users", json={"name": name, "group": group}, headers=getattr(self, "admin", {}))
+        assert made.status_code == 201, made.text
+        key = bearer(made.json()["key"])
+        if password:
+            assert self.caller.post(f"/loadcoach/users/{name}", json={"password": "correct horse"}, headers=key).status_code == 200
+        return key
+
+    def params(self, **more):
+        return {"client_id": self.app["client_id"], "redirect_uri": BACK, "response_type": "code",
+                "scope": "openid profile groups owg-models", "state": "s1", "nonce": "n1",
+                "code_challenge": CHALLENGE, "code_challenge_method": "S256", **more}
+
+    def authorize(self, session=None, flow="browser-1", **more):
+        return self.caller.post("/owg/sso/authorize", headers=self.front,
+                                json={"params": self.params(**more), "session": session, "flow": flow})
+
+    def sign_in(self, challenge, name="pat", password="correct horse", **more):
+        return self.caller.post(f"/owg/sso/challenges/{challenge}/sign-in", headers=self.page,
+                                json={"name": name, "password": password, **more})
+
+    def through(self, name="pat", flow="browser-1", **more):
+        """Sign in from the start, as a browser does: authorize, the sign-in page, resume. Returns the resumed decision."""
+        challenge = self.authorize(flow=flow, **more).json()["challenge"]
+        assert self.sign_in(challenge, name).status_code == 200
+        return self.caller.post("/owg/sso/resume", headers=self.front, json={"challenge": challenge, "flow": flow}).json()
+
+    def exchange(self, redirect, verifier=VERIFIER):
+        code = parse_qs(urlsplit(redirect).query)["code"][0]
+        return self.caller.post("/oauth/token", headers=basic(self.app["client_id"], self.app["client_secret"]),
+                                data={"grant_type": "authorization_code", "code": code, "redirect_uri": BACK, "code_verifier": verifier})
+
+
+def claims_of(caller, id_token):
+    """Check an ID token's signature against the published keys, and return its claims."""
+    header, body, signature = id_token.split(".")
+    padded = lambda part: base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))  # noqa: E731
+    key = caller.get("/oauth/jwks").json()["keys"][0]
+    assert json.loads(padded(header))["kid"] == key["kid"]
+    public = rsa.RSAPublicNumbers(int.from_bytes(padded(key["e"]), "big"), int.from_bytes(padded(key["n"]), "big")).public_key()
+    public.verify(padded(signature), f"{header}.{body}".encode(), padding.PKCS1v15(), hashes.SHA256())
+    return json.loads(padded(body))
+
+
+def test_signing_in_on_the_sign_in_page_lets_an_app_in(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        discovered = caller.get("/.well-known/openid-configuration").json()
+        started = it.authorize().json()
+        told = caller.get(f"/owg/sso/challenges/{started['challenge']}", headers=it.page).json()
+        wrong = it.sign_in(started["challenge"], password="wrong horse")
+        right = it.sign_in(started["challenge"])
+        elsewhere = caller.post("/owg/sso/resume", headers=it.front, json={"challenge": started["challenge"], "flow": "another-browser"})
+        resumed = caller.post("/owg/sso/resume", headers=it.front, json={"challenge": started["challenge"], "flow": "browser-1"}).json()
+        tokens = it.exchange(resumed["redirect"])
+        again = it.exchange(resumed["redirect"])  # a code works once
+        logged = [(entry["what"], entry["user"]) for entry in caller.log.read(0, 200, None, "sso")]
+
+    assert discovered["issuer"] == ISSUER and discovered["code_challenge_methods_supported"] == ["S256"]
+    assert discovered["token_endpoint"] == ISSUER + "/oauth/token"
+    assert told["app"] == "Kitchen" and told["trusted"] is True and "owg-models" in told["scopes"]
+    assert wrong.status_code == 401 and wrong.json()["error"]["code"] == "wrong"
+    assert right.json()["redirect_to"].startswith(ISSUER + "/oauth/authorize/resume?challenge=")
+    assert elsewhere.status_code == 403
+    back = parse_qs(urlsplit(resumed["redirect"]).query)
+    assert resumed["redirect"].startswith(BACK) and back["state"] == ["s1"] and back["iss"] == [ISSUER] and resumed["session"]
+    assert tokens.status_code == 200 and tokens.headers["cache-control"] == "no-store"
+    said = tokens.json()
+    assert said["token_type"] == "Bearer" and said["expires_in"] == 300 and said["scope"] == "openid profile groups owg-models"
+    assert again.status_code == 400 and again.json()["error"] == "invalid_grant"
+    assert ("signed-in", "pat") in logged and ("token-refused", "pat") in logged
+
+
+def test_the_id_token_and_userinfo_say_who_it_is_and_the_access_token_reaches_only_its_scopes(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        said = it.exchange(it.through()["redirect"]).json()
+        claims = claims_of(caller, said["id_token"])
+        identity = caller.users.identity("pat")
+        info = caller.get("/oauth/userinfo", headers=bearer(said["access_token"])).json()
+        me = caller.get("/loadcoach/me", headers=bearer(said["access_token"])).json()
+        chat = caller.post("/v1/chat/completions", headers=bearer(said["access_token"]), json={"model": "small", "messages": [{"role": "user", "content": "hi"}]})
+        # A narrower refresh: the same person, without models.
+        narrow = caller.post("/oauth/token", headers=basic(it.app["client_id"], it.app["client_secret"]),
+                             data={"grant_type": "refresh_token", "refresh_token": said["refresh_token"], "scope": "openid profile"}).json()
+        refused = caller.post("/v1/chat/completions", headers=bearer(narrow["access_token"]), json={"model": "small", "messages": []})
+        still = caller.get("/oauth/userinfo", headers=bearer(narrow["access_token"])).json()
+        listed = caller.get("/loadcoach/sessions", headers=it.pat).json()["sessions"]
+        shared = caller.get("/owg/sso/sessions", headers=it.pat).json()["sessions"]
+
+    assert claims["iss"] == ISSUER and claims["aud"] == it.app["client_id"] and claims["sub"] == identity and claims["nonce"] == "n1"
+    assert (claims["preferred_username"], claims["groups"], claims["amr"]) == ("pat", ["plain"], ["pwd"])
+    assert info == {"sub": identity, "preferred_username": "pat", "name": "pat", "groups": ["plain"]}
+    assert me["name"] == "pat" and me["via"] == "kitchen" and me["can"] == ["load"]
+    assert chat.status_code == 200
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "scope_missing"
+    assert still == {"sub": identity, "preferred_username": "pat", "name": "pat"}
+    assert listed == []  # an app's short tokens are not sign-ins of their own
+    assert len(shared) == 1 and shared[0]["apps"] == ["Kitchen"] and shared[0]["via"] == "sign-in page"
+
+
+def test_a_refresh_token_used_twice_ends_the_shared_sign_in(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        resumed = it.through()
+        said = it.exchange(resumed["redirect"]).json()
+        refresh = lambda token: caller.post("/oauth/token", headers=basic(it.app["client_id"], it.app["client_secret"]),  # noqa: E731
+                                            data={"grant_type": "refresh_token", "refresh_token": token})
+        first = refresh(said["refresh_token"])
+        stolen = refresh(said["refresh_token"])
+        after = refresh(first.json()["refresh_token"])
+        info = caller.get("/oauth/userinfo", headers=bearer(first.json()["access_token"]))
+        silent = it.authorize(session=resumed["session"], prompt="none").json()
+
+    assert first.status_code == 200 and first.json()["refresh_token"] != said["refresh_token"]
+    assert stolen.status_code == 400 and stolen.json()["error"] == "invalid_grant"
+    assert after.status_code == 400 and info.status_code == 401
+    assert parse_qs(urlsplit(silent["redirect"]).query)["error"] == ["login_required"]
+
+
+def test_one_sign_in_reaches_the_next_app_without_asking_and_sign_out_ends_it(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        resumed = it.through()
+        silent = it.authorize(session=resumed["session"], prompt="none").json()
+        tokens = it.exchange(silent["redirect"]).json()
+        again = it.authorize(session=resumed["session"], prompt="login").json()  # an app may insist on a fresh sign-in
+        out = caller.post("/owg/sso/end-session", headers=it.front, json={"session": resumed["session"], "params": {
+            "id_token_hint": tokens["id_token"], "post_logout_redirect_uri": "https://kitchen.example/", "state": "bye"}}).json()
+        gone = caller.get("/oauth/userinfo", headers=bearer(tokens["access_token"]))
+        after = it.authorize(session=resumed["session"], prompt="none").json()
+
+    assert "code" in parse_qs(urlsplit(silent["redirect"]).query)
+    assert "challenge" in again
+    assert out == {"redirect": "https://kitchen.example/?state=bye"}
+    assert gone.status_code == 401
+    assert parse_qs(urlsplit(after["redirect"]).query)["error"] == ["login_required"]
+
+
+def test_who_may_use_an_app_and_what_an_app_may_ask_for(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller, trusted=False, models=False)
+        denied = it.through("lee", scope="openid")
+        too_much = it.authorize().json()  # owg-models, which this app was not allowed
+        stranger = it.authorize(redirect_uri="https://evil.example/cb")
+        no_pkce = it.authorize(code_challenge_method="plain", scope="openid").json()
+        asked = it.through(scope="openid profile")
+        consent = asked["consent"]
+        agreed = caller.post("/owg/sso/consent", headers=it.front, json={"challenge": consent["challenge"], "flow": "browser-1", "allow": True}).json()
+        silent = it.authorize(session=asked["session"], prompt="none", scope="openid profile").json()  # consent is remembered
+        wider = it.authorize(session=asked["session"], prompt="none", scope="openid profile groups").json()  # but only for what was agreed
+        wrong_verifier = it.exchange(agreed["redirect"], verifier="x" * 50)
+
+    assert parse_qs(urlsplit(denied["redirect"]).query)["error"] == ["access_denied"]
+    assert parse_qs(urlsplit(too_much["redirect"]).query)["error"] == ["invalid_scope"]
+    assert stranger.status_code == 400 and "redirect" not in stranger.json()  # never sent to an address the app did not register
+    assert parse_qs(urlsplit(no_pkce["redirect"]).query)["error"] == ["invalid_request"]
+    assert consent["app"] == "Kitchen" and [one["scope"] for one in consent["scopes"]] == ["openid", "profile"]
+    assert "code" in parse_qs(urlsplit(agreed["redirect"]).query)
+    assert "code" in parse_qs(urlsplit(silent["redirect"]).query)
+    assert parse_qs(urlsplit(wider["redirect"]).query)["error"] == ["consent_required"]
+    assert wrong_verifier.json()["error"] == "invalid_grant"
+
+
+def test_the_sign_in_page_shows_each_step_the_console_form_does(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        challenge = it.authorize().json()["challenge"]
+        setup = it.sign_in(challenge, "sam")
+        from loadcoach.users import code_at
+        import time
+        secret = setup.json()["error"]["secret"]
+        done = it.sign_in(challenge, "sam", code=code_at(secret, int(time.time() // 30)))
+        by_app_key = caller.get(f"/owg/sso/challenges/{challenge}", headers=it.pat)
+        page_as_issuer = caller.post("/owg/sso/authorize", headers=it.page, json={"params": it.params(), "flow": "x"})
+        cancelled = it.authorize().json()["challenge"]
+        gave_up = caller.post(f"/owg/sso/challenges/{cancelled}/cancel", headers=it.page).json()
+
+    assert setup.status_code == 403 and setup.json()["error"]["code"] == "second_step_setup" and "otpauth://totp/LoadCoach:sam" in setup.json()["error"]["uri"]
+    assert done.status_code == 200
+    assert by_app_key.status_code == 403 and page_as_issuer.status_code == 403
+    assert parse_qs(urlsplit(gave_up["redirect"]).query)["error"] == ["access_denied"]
+
+
+def test_the_console_form_starts_the_shared_sign_in_and_its_sign_out_ends_it(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        signed = caller.post("/loadcoach/sign-in", headers=it.front, json={"name": "pat", "password": "correct horse", "sso": True}).json()
+        adopted = caller.post("/owg/sso/adopt", headers=it.front, json={"ticket": signed["adopt"]}).json()
+        twice = caller.post("/owg/sso/adopt", headers=it.front, json={"ticket": signed["adopt"]})
+        silent = it.authorize(session=adopted["session"], prompt="none").json()
+        # Silent console sign-in in another tab: a ticket for the shared sign-in, redeemed for a console session.
+        ticket = caller.post("/owg/sso/console", headers=it.front, json={"session": adopted["session"]}).json()["ticket"]
+        console = caller.post("/owg/sso/console/redeem", headers=it.front, json={"ticket": ticket}).json()
+        nobody = caller.post("/owg/sso/console", headers=it.front, json={"session": "not-a-cookie"}).json()
+        caller.post("/loadcoach/sign-out", headers=bearer(signed["key"]))
+        other_tab = caller.get("/loadcoach/me", headers=bearer(console["key"]))
+        after = it.authorize(session=adopted["session"], prompt="none").json()
+
+    assert adopted["session"] and twice.status_code == 404
+    assert "code" in parse_qs(urlsplit(silent["redirect"]).query)
+    assert console["name"] == "pat" and nobody == {"ticket": None}
+    assert other_tab.status_code == 401
+    assert parse_qs(urlsplit(after["redirect"]).query)["error"] == ["login_required"]
+
+
+def test_registering_apps_needs_manage_users_and_secrets_are_shown_once(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        listed = caller.get("/owg/sso/apps", headers=it.admin).json()
+        by_pat = caller.post("/owg/sso/apps/kitchen", headers=it.pat, json={"title": "Mine"})
+        plain_http = caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"redirects": ["http://kitchen.example/cb"]})
+        renewed = caller.post("/owg/sso/apps/kitchen/secret", headers=it.admin).json()
+        old = it.exchange(it.through()["redirect"])
+        public = caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"kind": "public"}).json()
+        removed = caller.delete("/owg/sso/apps/kitchen", headers=it.admin)
+        unknown = it.authorize()
+
+    assert it.app["client_secret"].startswith("owgs_") and "client_secret" not in listed["apps"][0]
+    assert listed["apps"][0]["account"] == "kitchen" and listed["issuer"] == ISSUER
+    assert by_pat.status_code == 403 and plain_http.status_code == 400
+    assert renewed["client_secret"] != it.app["client_secret"] and old.status_code == 401
+    assert public["kind"] == "public" and "client_secret" not in public
+    assert removed.status_code == 200 and unknown.status_code == 400
+
+
+def test_app_sign_in_becomes_phone_sessions_only_where_it_fronted_voice():
+    from db.schemas import _account_phone_sessions, _group_phone_sessions, _retired_app_sign_in
+
+    assert _retired_app_sign_in(["app-sign-in", "load", "front-voice"]) == ["load", "front-voice", "phone-sessions"]
+    assert _retired_app_sign_in(["app-sign-in", "load"]) == ["load"]
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE groups (name TEXT PRIMARY KEY, settings TEXT NOT NULL)")
+    db.execute("CREATE TABLE users (name TEXT PRIMARY KEY, own TEXT)")
+    db.execute("INSERT INTO groups VALUES ('app', ?)", (json.dumps({"can": ["app-sign-in", "front-phone"]}),))
+    db.execute("INSERT INTO users VALUES ('voice-gateway', ?), ('chat', ?)",
+               (json.dumps({"add": ["app-sign-in", "load", "front-voice"], "max_requests": 4}), json.dumps({"add": ["app-sign-in"]})))
+    _group_phone_sessions(None, db)
+    _account_phone_sessions(None, db)
+    assert json.loads(db.execute("SELECT settings FROM groups").fetchone()[0])["can"] == ["front-phone", "phone-sessions"]
+    owns = dict(db.execute("SELECT name, own FROM users"))
+    assert json.loads(owns["voice-gateway"]) == {"add": ["load", "front-voice", "phone-sessions"], "max_requests": 4}
+    assert owns["chat"] is None
+
+
+@pytest.mark.parametrize("off", ["", None])
+def test_without_an_issuer_single_sign_on_is_off(fake_llama_server, off):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        caller.front.state.sso.setting = {"sso_issuer": off}.get
+        assert caller.get("/.well-known/openid-configuration").status_code == 503
+        assert caller.get("/oauth/jwks").status_code == 503

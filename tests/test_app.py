@@ -2395,8 +2395,8 @@ def test_an_account_can_have_more_and_less_than_its_group(fake_llama_server, tmp
     users = Users(str(tmp_path / "users.db"), LEVELS_OF)
     users.add("chat", "app")
     run = lambda *command: (user_command(users, command[0], list(command[1:])), capsys.readouterr().out)[1]  # noqa: E731
-    said = run("adjust", "chat", "remove=lock", "add=app-sign-in,drain", "max_requests=2")
-    assert "So it may: app-sign-in, drain, hosted, load" in said and users.own("chat") == {"remove": ["lock"], "add": ["app-sign-in", "drain"], "max_requests": 2}
+    said = run("adjust", "chat", "remove=lock", "add=phone-sessions,drain", "max_requests=2")
+    assert "So it may: drain, hosted, load, phone-sessions" in said and users.own("chat") == {"remove": ["lock"], "add": ["phone-sessions", "drain"], "max_requests": 2}
     run("adjust", "chat", "add=", "remove=")
     assert users.own("chat") == {"max_requests": 2} and "chat is in app." in run("show", "chat") and '{"max_requests": 2}' in run("show", "chat")
     with pytest.raises(ValueError, match="Unknown ability"):
@@ -2452,7 +2452,7 @@ def test_nobody_raises_themselves_or_hands_out_what_they_may_not_do(fake_llama_s
     readers = next(one for one in listed["groups"] if one["name"] == "readers")
     assert (readers["can"], readers["members"]) == (["load", "lock"], ["pat"]) and "manage-groups" in listed["abilities"] and hidden.status_code == 403
     # Every setting of a group is listed, the ones nobody set too, and whether the one asking may change it.
-    assert (readers["max_requests"], readers["session_hours"], readers["why_not"]) == (0, 12, None) and listed["own_key"] == ["app-sign-in", "follow-settings", "mirror-users", "sign-in"]
+    assert (readers["max_requests"], readers["session_hours"], readers["why_not"]) == (0, 12, None) and listed["own_key"] == ["follow-settings", "mirror-users", "phone-sessions", "sign-in", "sign-in-page"]
     closed = {one["name"]: one["why_not"] for one in listed["groups"] if one["why_not"]}
     assert sorted(closed) == ["admin", "app", "owner", "strong"] and "the group they are in" in closed["admin"] and "The group strong allows more than you may" in closed["strong"]
     assert in_use.status_code == 409 and "pat" in in_use.json()["error"]["message"] and emptied.status_code == 200
@@ -2637,37 +2637,19 @@ def test_settings_are_changed_from_the_site_within_what_may_be_changed(fake_llam
         settings_command(Changes(again.database), "reset", "loadcoach", "keep_text")
 
 
-def test_an_app_signs_someone_in_and_the_session_can_do_no_more_than_the_app(fake_llama_server):
+def test_an_app_key_may_no_longer_have_passwords_checked(fake_llama_server):
     with gateway(fake_llama_server, groups=LEVELS_OF) as caller:
         owner = add_user(caller, "sam", "owner")
         caller.post("/loadcoach/users/sam", json={"password": "correct horse"}, headers=owner)
-        made = caller.post("/loadcoach/users", json={"name": "chat", "group": "app", "own": {"add": ["app-sign-in"], "remove": ["lock"], "models": ["small"]}}, headers=owner)
+        # An account that once held app-sign-in: the retired ability still loads and does nothing.
+        made = caller.post("/loadcoach/users", json={"name": "chat", "group": "app", "own": {"add": ["app-sign-in"], "models": ["small"]}}, headers=owner)
         chat = {"authorization": "Bearer " + made.json()["key"]}
-        notes = add_user(caller, "notes", "app", by=owner)  # an app that was not given the ability to sign people in
-        sign_in = lambda who, password="correct horse": caller.post("/loadcoach/sign-in", json={"name": "sam", "password": password}, headers=who)  # noqa: E731
-
-        refused = [sign_in({}).status_code, sign_in(notes).status_code, sign_in(chat, "wrong horse").status_code]
-        signed = sign_in(chat)
-        session = {"authorization": "Bearer " + signed.json()["key"]}
-        me = caller.get("/loadcoach/me", headers=session).json()
-        # Sam can do everything. Through this app, only what the app itself may: no lock, no power, one model.
-        tried = [caller.post("/loadcoach/lock", json={"seconds": 5}, headers=session).status_code, caller.post("/loadcoach/drain", json={}, headers=session).status_code,
-                 caller.post("/v1/chat/completions", json={"model": "small"}, headers=session).status_code, caller.post("/v1/chat/completions", json={"model": "big"}, headers=session).status_code,
-                 sign_in(session).status_code]  # fmt: skip
-        with_own_key = caller.post("/loadcoach/drain", json={}, headers=owner).status_code  # the same person, not through the app
-        caller.post("/loadcoach/drain", json={"on": False}, headers=owner)
-        # The app is given the lock back, and the session has it at once. The app is disabled, and the session ends with it.
-        caller.post("/loadcoach/users/chat", json={"own": {"add": ["app-sign-in"]}}, headers=owner)
-        widened = caller.post("/loadcoach/lock", json={"seconds": 5}, headers=session).status_code
-        caller.post("/loadcoach/users/chat", json={"enabled": False}, headers=owner)
-        ended = caller.get("/loadcoach/me", headers=session).status_code
+        refused = caller.post("/loadcoach/sign-in", json={"name": "sam", "password": "correct horse"}, headers=chat)
         logged = [entry for entry in caller.log.read(0, 100, None, "user") if entry["what"] == "signed-in"]
 
-    assert refused == [403, 403, 401]
-    assert signed.status_code == 201 and signed.json()["can"] == ["hosted", "load"] and (me["name"], me["via"], me["models"]) == ("sam", "chat", ["small"])
-    assert tried == [403, 403, 200, 404, 403] and with_own_key == 200
-    assert (widened, ended) == (200, 401)
-    assert [(entry["user"], entry["via"]) for entry in logged] == [("sam", "chat")]
+    assert made.status_code == 201 and "app-sign-in" not in caller.users.by_name("chat").group.can
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "use_single_sign_on"
+    assert logged == []
 
 
 def test_group_settings_for_signing_in_and_an_ability_that_was_retired(tmp_path, capsys):

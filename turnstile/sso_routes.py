@@ -1,0 +1,509 @@
+"""The single sign-on addresses: OpenID Connect for apps, the challenge API for the sign-in page,
+the issuer's own calls from weightroom, app registration and one's own shared sign-ins.
+
+The decisions are turnstile/sso.py's. These handlers read requests, check who may make them, and
+write what happened to the event log.
+
+Who may call what:
+
+- `/.well-known/openid-configuration`, `/oauth/jwks`, `/oauth/token`, `/oauth/revoke`: anyone;
+  the token and revoke endpoints authenticate the app itself.
+- `/oauth/userinfo`: a single sign-on access token.
+- `/owg/sso/challenges/…`: a key with `sign-in-page` (the owner's sign-in page) or `sign-in`
+  (weightroom's fallback form). Only these keys are believed about where the person is.
+- `/owg/sso/authorize`, `resume`, `consent`, `end-session`, `adopt`, `console…`, `config`: the
+  issuer, which is weightroom, with its `sign-in` key.
+- `/owg/sso/apps…`: `manage-users`, within the caller's reach.
+- `/owg/sso/sessions…`: one's own shared sign-ins; anyone's with `manage-users`.
+- `/owg/account/…`: an access token with the `owg-account` scope.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+from urllib.parse import parse_qsl
+
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+
+from loadcoach.users import SignInRefused, check_password
+from turnstile.accounts import address, error, key_of, read_json
+from turnstile.sso import SCOPES, Refused, SingleSignOn
+
+NO_STORE = {"cache-control": "no-store", "pragma": "no-cache"}
+# The request bodies the sign-in page sends. The app-builder brief lists each, and a test holds it to these.
+SIGN_IN_FIELDS = ("name", "password", "code", "new_password")
+PASSWORD_FIELDS = ("password", "new_password")
+SECOND_STEP_FIELDS = ("action", "password", "code")
+# What the token endpoint reads. OAuth asks that anything else be ignored, not refused.
+TOKEN_FIELDS = ("grant_type", "code", "redirect_uri", "code_verifier", "client_id", "client_secret", "refresh_token", "scope")
+
+
+def oauth_error(refused: Refused) -> JSONResponse:
+    """An OAuth error body, as RFC 6749 writes it."""
+    headers = dict(NO_STORE)
+    if refused.status == 401:
+        headers["www-authenticate"] = f'Bearer error="{refused.error}"'
+    return JSONResponse({"error": refused.error, "error_description": str(refused)}, status_code=refused.status, headers=headers)
+
+
+def sign_in_refused(refused: SignInRefused, users, name: str) -> JSONResponse:
+    """A refused sign-in, with exactly the body the console's sign-in answers with."""
+    body = {"message": str(refused), "type": "loadcoach_error", "code": refused.code}
+    if refused.secret:
+        body["secret"] = refused.secret
+        body["uri"] = f"otpauth://totp/LoadCoach:{name}?secret={refused.secret}&issuer=LoadCoach"
+    if refused.code == "password_change":
+        body["password_min_length"] = users.security_setting("password_min_length")
+    return JSONResponse({"error": body}, status_code=refused.status,
+                        headers={"Retry-After": str(refused.retry_after)} if refused.status == 429 else None)
+
+
+async def read_form(request: Request) -> dict:
+    """An application/x-www-form-urlencoded body, as the token endpoint receives it. At most 16 KiB."""
+    body = await request.body()
+    if len(body) > 16 * 1024:
+        raise Refused("invalid_request", "The request body is too large.")
+    if "json" in request.headers.get("content-type", ""):
+        try:
+            asked = json.loads(body or b"{}")
+        except ValueError:
+            raise Refused("invalid_request", "The body is not valid JSON.") from None
+        return {str(key): str(value) for key, value in asked.items()} if isinstance(asked, dict) else {}
+    return dict(parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True))
+
+
+def client_credentials(request: Request, form: dict) -> tuple[str, str | None]:
+    """The client ID and secret, from HTTP Basic or the form (client_secret_basic / _post / none)."""
+    scheme, _, value = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() == "basic":
+        try:
+            client_id, _, secret = base64.b64decode(value).decode().partition(":")
+        except ValueError:
+            raise Refused("invalid_client", "Malformed Basic authorization.", 401) from None
+        from urllib.parse import unquote_plus
+        return unquote_plus(client_id), unquote_plus(secret)
+    return form.get("client_id", ""), form.get("client_secret")
+
+
+def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
+    """The single sign-on addresses. `caller(key)` is who a key belongs to, as turnstile says."""
+
+    def who(request: Request):
+        """The account a request's key belongs to, or None."""
+        return caller(key_of(request))
+
+    def where(request: Request, user) -> tuple[str, str]:
+        """The person's address and browser, as the sign-in page or weightroom reports them; else the caller's own."""
+        if user and (user.can("sign-in-page") or user.can("sign-in")):
+            return (request.headers.get("x-loadcoach-from") or address(request))[:100], request.headers.get("x-loadcoach-agent", "")[:300]
+        return address(request), request.headers.get("user-agent", "")[:300]
+
+    def issuer_only(request: Request):
+        """The 403 unless the caller is weightroom, the issuer's face."""
+        user = who(request)
+        return None if user and user.can("sign-in") else error(403, "Only the sign-in service itself may ask this.")
+
+    def decided(work) -> Response:
+        """Run one decision; a refusal becomes the error the issuer shows."""
+        try:
+            return JSONResponse(work(), headers=NO_STORE)
+        except Refused as refused:
+            return JSONResponse({"error": {"message": str(refused), "code": refused.error}}, status_code=refused.status, headers=NO_STORE)
+
+    # ---- for apps -----------------------------------------------------------------------------
+
+    async def discovery(request: Request) -> Response:
+        """The OpenID Provider configuration."""
+        try:
+            return JSONResponse(sso.discovery(), headers={"cache-control": "public, max-age=300"})
+        except Refused as refused:
+            return oauth_error(refused)
+
+    async def jwks(request: Request) -> Response:
+        """The public keys ID tokens are signed with."""
+        if not sso.issuer:
+            return oauth_error(Refused("temporarily_unavailable", "Single sign-on is not set up.", 503))
+        return JSONResponse(sso.signer.jwks(), headers={"cache-control": "public, max-age=300"})
+
+    async def token(request: Request) -> Response:
+        """Exchange a code or a refresh token for tokens."""
+        try:
+            form = {key: value for key, value in (await read_form(request)).items() if key in TOKEN_FIELDS}
+            client_id, secret = client_credentials(request, form)
+            return JSONResponse(sso.token(form, client_id, secret), headers=NO_STORE)
+        except Refused as refused:
+            return oauth_error(refused)
+
+    async def revoke(request: Request) -> Response:
+        """Revoke a refresh or access token (RFC 7009)."""
+        try:
+            form = await read_form(request)
+            client_id, secret = client_credentials(request, form)
+            sso.revoke(form.get("token", ""), sso.client(client_id, secret))
+            return Response(status_code=200, headers=NO_STORE)
+        except Refused as refused:
+            return oauth_error(refused)
+
+    async def userinfo(request: Request) -> Response:
+        """What the access token's scopes say about the person, as things are now."""
+        try:
+            return JSONResponse(sso.userinfo(key_of(request)), headers=NO_STORE)
+        except Refused as refused:
+            return oauth_error(refused)
+
+    # ---- for the sign-in page -----------------------------------------------------------------
+
+    def sign_in_page(request: Request):
+        """The 403 unless the caller is the sign-in page or weightroom's fallback form."""
+        user = who(request)
+        if user and (user.can("sign-in-page") or user.can("sign-in")):
+            return None
+        return error(403, "Only the registered sign-in page may ask this: its key needs the sign-in-page ability.")
+
+    async def challenge(request: Request) -> Response:
+        """What the sign-in page may show about a challenge."""
+        if denied := sign_in_page(request):
+            return denied
+        return decided(lambda: sso.described(request.path_params["challenge"]))
+
+    async def challenge_sign_in(request: Request) -> Response:
+        """Check what was typed on the sign-in page; on success, where to send the browser."""
+        if denied := sign_in_page(request):
+            return denied
+        asked = await read_json(request, set(SIGN_IN_FIELDS))
+        if isinstance(asked, Response):
+            return asked
+        name, password = asked.get("name"), asked.get("password")
+        if not isinstance(name, str) or not isinstance(password, str) or not all(
+                isinstance(asked.get(field), str | None) for field in ("code", "new_password")):
+            return error(400, "Give a name and a password; code and new_password are text when given.")
+        user = who(request)
+        peer, agent = where(request, user)
+        via = "sign-in page" if user.can("sign-in-page") else "fallback"
+        try:
+            return JSONResponse(await sso.challenge_sign_in(request.path_params["challenge"], name, password, asked.get("code"),
+                                                            asked.get("new_password"), via, peer, agent), headers=NO_STORE)
+        except Refused as refused:
+            return JSONResponse({"error": {"message": str(refused), "code": refused.error}}, status_code=refused.status, headers=NO_STORE)
+        except SignInRefused as refused:
+            if refused.status == 429:
+                log.add("sign-in", "throttled", name.lower(), peer, retry_after=refused.retry_after, via=via)
+            else:
+                log.add("refused", "sign-in", name.lower(), peer, why=refused.code, via=via)
+            return sign_in_refused(refused, users, name.lower())
+
+    async def challenge_cancel(request: Request) -> Response:
+        """The person chose not to sign in."""
+        if denied := sign_in_page(request):
+            return denied
+        return decided(lambda: sso.cancel(request.path_params["challenge"]))
+
+    # ---- for the issuer (weightroom) ----------------------------------------------------------
+
+    async def config(request: Request) -> Response:
+        """What the issuer needs to know: its address, the sign-in page and how to check it is up."""
+        if denied := issuer_only(request):
+            return denied
+        return JSONResponse({"issuer": sso.issuer, "sign_in_page": sso.setting("sso_sign_in_page") or "",
+                             "sign_in_page_health": sso.setting("sso_sign_in_page_health") or "",
+                             "console": (sso.setting("sso_console_address") or "").rstrip("/")})
+
+    async def issuer_call(request: Request, fields: set[str], work) -> Response:
+        """Read one of the issuer's calls and run its decision."""
+        if denied := issuer_only(request):
+            return denied
+        asked = await read_json(request, fields)
+        if isinstance(asked, Response):
+            return asked
+        return decided(lambda: work(asked))
+
+    async def authorize(request: Request) -> Response:
+        """An authorization request, with the browser's shared sign-in cookie and flow cookie."""
+        def work(asked):
+            """Pass the app's parameters to the issuer, refusing anything but a flat object."""
+            params = asked.get("params")
+            if not isinstance(params, dict):
+                raise Refused("invalid_request", "params must be an object.")
+            return sso.authorize({str(key): str(value) for key, value in params.items()}, asked.get("session"), str(asked.get("flow") or ""))
+        return await issuer_call(request, {"params", "session", "flow"}, work)
+
+    async def resume(request: Request) -> Response:
+        """Carry on after the sign-in page."""
+        return await issuer_call(request, {"challenge", "flow"}, lambda asked: sso.resume(str(asked.get("challenge")), str(asked.get("flow") or "")))
+
+    async def consent(request: Request) -> Response:
+        """The person's answer on the consent page."""
+        return await issuer_call(request, {"challenge", "flow", "allow"},
+                                 lambda asked: sso.consent(str(asked.get("challenge")), str(asked.get("flow") or ""), asked.get("allow") is True))
+
+    async def end_session(request: Request) -> Response:
+        """Sign out of the shared sign-in."""
+        def work(asked):
+            """End the shared sign-in, returning to the app's after-sign-out address if registered."""
+            params = asked.get("params") if isinstance(asked.get("params"), dict) else {}
+            return sso.end_session(asked.get("session"), {str(key): str(value) for key, value in params.items()})
+        return await issuer_call(request, {"session", "params"}, work)
+
+    async def adopt(request: Request) -> Response:
+        """The issuer takes over a shared sign-in the console's form started."""
+        return await issuer_call(request, {"ticket"}, lambda asked: sso.adopt(str(asked.get("ticket"))))
+
+    async def console(request: Request) -> Response:
+        """For the console's silent sign-in: a ticket for this browser's shared sign-in, or null."""
+        return await issuer_call(request, {"session"}, lambda asked: {"ticket": sso.console_ticket(asked.get("session"))})
+
+    async def console_redeem(request: Request) -> Response:
+        """Turn a console ticket into a console session."""
+        return await issuer_call(request, {"ticket"}, lambda asked: sso.console_session(str(asked.get("ticket"))))
+
+    # ---- registering apps ---------------------------------------------------------------------
+
+    def shown(app, secret=None) -> dict:
+        """An app's registration as the console shows it. Never the stored secret."""
+        account = users.by_identity(app.account)
+        return {"client_id": app.client_id, "account": account.name if account else None, "title": app.title, "kind": app.kind,
+                "redirects": list(app.redirects), "logout_redirects": list(app.logout_redirects), "trusted": app.trusted,
+                "sign_in_page": app.sign_in_page, "groups": list(app.groups), "models": app.models, "enabled": app.enabled,
+                **({"client_secret": secret} if secret else {})}
+
+    def manager(request: Request, name: str | None = None):
+        """The 403 unless the caller may manage users, and the account is within their reach."""
+        user = who(request)
+        if user is None:
+            return error(401, "Missing or wrong API key.")
+        if not user.can("manage-users"):
+            return error(403, "Registering apps for single sign-on needs manage-users.")
+        if name:
+            from loadcoach.groups import beyond
+            them = users.by_name(name, also_disabled=True)
+            if them is None:
+                return error(404, f"No user named {name!r}.")
+            if more := beyond(user.group, them.group):
+                return error(403, f"{name} may do more than you: {more}. Only someone who may do that too can register it.")
+        return None
+
+    async def app_list(request: Request) -> Response:
+        """Every registered app."""
+        if denied := manager(request):
+            return denied
+        return JSONResponse({"apps": [shown(app) for app in sso.apps()], "issuer": sso.issuer,
+                             "scopes": list(SCOPES)})
+
+    async def app_one(request: Request) -> Response:
+        """One account's registration, or 404."""
+        name = request.path_params["name"]
+        if denied := manager(request, name):
+            return denied
+        app = sso.app_for(users.identity(name) or "")
+        return JSONResponse(shown(app)) if app else error(404, f"{name} is not registered for single sign-on.")
+
+    async def app_put(request: Request) -> Response:
+        """Register an account as an app, or change its registration. A new secret is shown once."""
+        name = request.path_params["name"]
+        if denied := manager(request, name):
+            return denied
+        asked = await read_json(request, {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled"})
+        if isinstance(asked, Response):
+            return asked
+        existed = sso.app_for(users.identity(name) or "") is not None
+        try:
+            app, secret = sso.register(name, asked)
+        except ValueError as problem:
+            return error(400, str(problem))
+        log.add("sso", "app-changed" if existed else "app-registered", who(request).name, address(request), name=name, settings=asked)
+        return JSONResponse(shown(app, secret), status_code=200 if existed else 201, headers=NO_STORE)
+
+    async def app_secret(request: Request) -> Response:
+        """Replace a confidential app's secret; shown once."""
+        name = request.path_params["name"]
+        if denied := manager(request, name):
+            return denied
+        try:
+            secret = sso.new_secret(name)
+        except ValueError as problem:
+            return error(400, str(problem))
+        log.add("sso", "secret-regenerated", who(request).name, address(request), name=name)
+        return JSONResponse({"client_secret": secret}, headers=NO_STORE)
+
+    async def app_remove(request: Request) -> Response:
+        """Remove a registration; sign-ins through the app end."""
+        name = request.path_params["name"]
+        if denied := manager(request, name):
+            return denied
+        if not sso.unregister(name):
+            return error(404, f"{name} is not registered for single sign-on.")
+        log.add("sso", "app-removed", who(request).name, address(request), name=name)
+        return JSONResponse({"removed": name})
+
+    # ---- one's own shared sign-ins ------------------------------------------------------------
+
+    async def sessions(request: Request) -> Response:
+        """Live shared sign-ins: one's own, or another account's with manage-users."""
+        user = who(request)
+        if user is None:
+            return error(401, "Missing or wrong API key.")
+        name = request.query_params.get("name") or user.name
+        if name != user.name and (denied := manager(request, name)):
+            return denied
+        current = sso.sso_of_key(key_of(request))
+        listed = [{**one, "current": one["id"] == current} for one in sso.sessions_of(name)]
+        return JSONResponse({"sessions": listed}, headers={"cache-control": "private, no-store"})
+
+    async def session_end(request: Request) -> Response:
+        """End one shared sign-in: one's own, or another account's with manage-users. Every app it signed in to follows."""
+        user = who(request)
+        if user is None:
+            return error(401, "Missing or wrong API key.")
+        sid = request.path_params["sid"]
+        owner = next((name for (name,) in users.db.execute(
+            "SELECT u.name FROM sso_sessions s JOIN users u ON u.identity=s.account WHERE s.id=?", (sid,))), None)
+        if owner is None:
+            return error(404, "No such shared sign-in.")
+        if owner != user.name and (denied := manager(request, owner)):
+            return denied
+        sso.end(sid)
+        log.add("sso", "session-revoked", user.name, address(request), name=owner)
+        return JSONResponse({"ended": True})
+
+    # ---- self-service for the sign-in page ----------------------------------------------------
+
+    def account_token(request: Request):
+        """The person behind an owg-account access token, or the error to answer with."""
+        scope = sso.scope_of(key_of(request))
+        user = who(request)
+        if user is None or scope is None or "owg-account" not in scope.split():
+            return None, error(403, "This needs a single sign-on access token with the owg-account scope.", "scope_missing")
+        return user, None
+
+    async def own_password(request: Request) -> Response:
+        """Change one's own password, proving the current one. Other shared sign-ins end; this one stays."""
+        user, denied = account_token(request)
+        if denied:
+            return denied
+        asked = await read_json(request, set(PASSWORD_FIELDS))
+        if isinstance(asked, Response):
+            return asked
+        stored = users.password_hash(user.name)
+        if not stored or not await asyncio.to_thread(check_password, stored, str(asked.get("password", ""))):
+            return error(403, "Your current password is incorrect.", "password_wrong")
+        try:
+            users.change(user.name, password=str(asked.get("new_password", "")))
+        except ValueError as problem:
+            return error(400, str(problem), "password_policy")
+        keep = sso.sso_of_key(key_of(request))
+        users.end_sessions(user.name)
+        for one in sso.sessions_of(user.name):
+            if one["id"] != keep:
+                sso.end(one["id"])
+        log.add("user", "changed", user.name, address(request), name=user.name, password=True, via="single sign-on")
+        return JSONResponse({"changed": ["password"]})
+
+    async def own_second_step(request: Request) -> Response:
+        """Set up, confirm or remove one's own authenticator, proving the current password."""
+        user, denied = account_token(request)
+        if denied:
+            return denied
+        asked = await read_json(request, set(SECOND_STEP_FIELDS))
+        if isinstance(asked, Response):
+            return asked
+        stored = users.password_hash(user.name)
+        if not stored or not await asyncio.to_thread(check_password, stored, str(asked.get("password", ""))):
+            return error(403, "Your current password is incorrect.", "password_wrong")
+        action = asked.get("action")
+        try:
+            if action == "start":
+                secret = users.start_second_step(user.name)
+                return JSONResponse({"secret": secret, "uri": f"otpauth://totp/LoadCoach:{user.name}?secret={secret}&issuer=LoadCoach"},
+                                    headers=NO_STORE)
+            if action == "confirm":
+                users.confirm_second_step(user.name, str(asked.get("code", "")))
+            elif action == "remove":
+                users.remove_second_step(user.name)
+            else:
+                return error(400, "action is start, confirm or remove.")
+        except ValueError as problem:
+            return error(400, str(problem), "second_step")
+        log.add("user", "changed", user.name, address(request), name=user.name, second_step=action, via="single sign-on")
+        return JSONResponse({"second_step": action != "remove"})
+
+    return [
+        Route("/.well-known/openid-configuration", discovery),
+        Route("/oauth/jwks", jwks),
+        Route("/oauth/token", token, methods=["POST"]),
+        Route("/oauth/revoke", revoke, methods=["POST"]),
+        Route("/oauth/userinfo", userinfo, methods=["GET", "POST"]),
+        Route("/owg/sso/challenges/{challenge}", challenge),
+        Route("/owg/sso/challenges/{challenge}/sign-in", challenge_sign_in, methods=["POST"]),
+        Route("/owg/sso/challenges/{challenge}/cancel", challenge_cancel, methods=["POST"]),
+        Route("/owg/sso/config", config),
+        Route("/owg/sso/authorize", authorize, methods=["POST"]),
+        Route("/owg/sso/resume", resume, methods=["POST"]),
+        Route("/owg/sso/consent", consent, methods=["POST"]),
+        Route("/owg/sso/end-session", end_session, methods=["POST"]),
+        Route("/owg/sso/adopt", adopt, methods=["POST"]),
+        Route("/owg/sso/console", console, methods=["POST"]),
+        Route("/owg/sso/console/redeem", console_redeem, methods=["POST"]),
+        Route("/owg/sso/apps", app_list),
+        Route("/owg/sso/apps/{name}", app_one),
+        Route("/owg/sso/apps/{name}", app_put, methods=["POST"]),
+        Route("/owg/sso/apps/{name}", app_remove, methods=["DELETE"]),
+        Route("/owg/sso/apps/{name}/secret", app_secret, methods=["POST"]),
+        Route("/owg/sso/sessions", sessions),
+        Route("/owg/sso/sessions/{sid}", session_end, methods=["DELETE"]),
+        Route("/owg/account/password", own_password, methods=["POST"]),
+        Route("/owg/account/second-step", own_second_step, methods=["POST"]),
+    ]
+
+
+class SsoScope:
+    """ASGI middleware: a single sign-on access token reaches only what its scopes allow.
+
+    Without `owg-models` it reaches only userinfo and revocation, and with `owg-account` one's own
+    password and authenticator. With `owg-models` it reaches what any session made through the
+    app may, limited by both the person and the app's account. Every other key passes untouched.
+    """
+
+    ALWAYS = ("/oauth/userinfo", "/oauth/revoke")
+
+    def __init__(self, app, sso: SingleSignOn) -> None:
+        """Wrap the application."""
+        self.app, self.sso = app, sso
+
+    @staticmethod
+    def key(scope) -> str:
+        """The bearer key, or the key in the address, that a request or websocket came with."""
+        for name, value in scope.get("headers", []):
+            if name == b"authorization":
+                kind, _, key = value.decode("latin-1").partition(" ")
+                if kind.lower() == "bearer":
+                    return key
+        query = dict(parse_qsl(scope.get("query_string", b"").decode("latin-1")))
+        return query.get("key", "")
+
+    def allowed(self, path: str, granted: set[str]) -> bool:
+        """Whether a token with these scopes may reach this path."""
+        if path in self.ALWAYS:
+            return True
+        if path.startswith("/owg/account/"):
+            return "owg-account" in granted
+        if path.startswith("/owg/sso/"):
+            return False
+        return "owg-models" in granted
+
+    async def __call__(self, scope, receive, send):
+        """Refuse a token outside its scopes; pass everything else on."""
+        if scope["type"] in ("http", "websocket"):
+            key = self.key(scope)
+            granted = self.sso.scope_of(key) if key.startswith("lc_") else None
+            if granted is not None and not self.allowed(scope.get("path", ""), set(granted.split())):
+                if scope["type"] == "websocket":
+                    await send({"type": "websocket.close", "code": 1008})
+                    return
+                answer = error(403, "This single sign-on token was not granted the scope this needs.", "scope_missing")
+                await answer(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
