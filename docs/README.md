@@ -12,7 +12,7 @@ files also work in the repository; reference tables are generated from the curre
 | Monitoring | [Usage, requests, logs and operational health](guide/monitoring/_section.md) |
 | Administration | [Settings, nodes, accounts and services](guide/administration/_section.md) |
 | System reference | [Models, accounts, abilities and providers](guide/system/_section.md) |
-| API reference | [Authentication, compatibility, MCP and examples](guide/api/_section.md) |
+| API reference | [Authentication, compatibility, MCP and examples](guide/api/_section.md) · [App integration overview](guide/api/integration-overview.md) |
 | Data | [Stores, backups and database engines](guide/data/_section.md) |
 | Deployment and operations | [Installation, topology, settings and troubleshooting](guide/operations/_section.md) |
 | Modules | [Package guides](guide/modules/_section.md) |
