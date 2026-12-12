@@ -41,6 +41,24 @@ def address(request: Request) -> str:
     return request.client.host if request.client else "?"
 
 
+# Abilities only a program's own key holds: weightroom's, the control node's, a program following its settings.
+PROGRAM_KEY = ("sign-in", "mirror-users", "follow-settings")
+
+
+def sees_internals(user: User | None) -> bool:
+    """Whether a caller is told which exact model, build and provider answered: the site, not an app.
+
+    A person signed in at the site, the site's own program keys, a task's token (no user), a fresh
+    install on this machine and a key that may manage models (which reads every model's settings and
+    files anyway) see model IDs, fingerprints, builds, weight hashes, earlier names and hosted
+    providers. Any other API key, a session made through an app and a request turnstile makes for a
+    batch owner do not: an app is told only what it needs to use a model.
+    """
+    if user is None or user is ANONYMOUS:
+        return True
+    return bool(user.session and not user.via) or any(user.can(ability) for ability in (*PROGRAM_KEY, "manage-models"))
+
+
 def lacks(user: User, ability: str) -> Response | None:
     """The 403 for a user without `ability`, or None if they have it."""
     return None if user.can(ability) else error(403, f"Your group may not {ABILITIES[ability]}.")

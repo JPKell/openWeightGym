@@ -12,7 +12,50 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
+
+# A `"model": "…"` member of a JSON answer. A quote inside a JSON string is always escaped, so
+# text a model writes can never look like this; only a real member does.
+MODEL_MEMBER = re.compile(rb'"model"(\s*:\s*)"(?:[^"\\]|\\.)*"')
+# llama-server's `system_fingerprint`, which is its build, with the comma that joins it to the next member or to the one before.
+BUILD_MEMBER = re.compile(rb'"system_fingerprint"\s*:\s*"(?:[^"\\]|\\.)*"\s*,\s*|\s*,\s*"system_fingerprint"\s*:\s*"(?:[^"\\]|\\.)*"')
+
+
+class AsAsked:
+    """Says the model's name in an answer as the caller asked for it, whatever the engine called it.
+
+    llama-server names the model by its file path, which says where this machine keeps it; a server
+    shared by kin models says the name it was loaded as; an outside service says its own name for
+    the model. None of that is the caller's business. Every `"model"` member of a JSON or streamed
+    answer is given the asked-for name instead, and llama-server's `system_fingerprint` (its build)
+    is left out; the site reads the build from LoadCoach's own headers. Lines are rewritten whole, so a stream keeps its
+    pace: llama-server ends every event with a newline. Compressed and other answers pass untouched.
+    """
+
+    def __init__(self, name: str, content_type: str, encoded: bool):
+        """Rewrite only readable JSON and event-stream answers; `encoded` is true for compressed bytes or media."""
+        self.said = json.dumps(name).encode()
+        self.on = not encoded and ("json" in content_type or "event-stream" in content_type)
+        self.held = b""
+
+    def _named(self, text: bytes) -> bytes:
+        """Name the asked-for model in every model member of some complete lines."""
+        if b'"system_fingerprint"' in text:
+            text = BUILD_MEMBER.sub(b"", text)
+        return MODEL_MEMBER.sub(lambda found: b'"model"' + found.group(1) + self.said, text) if b'"model"' in text else text
+
+    def feed(self, piece: bytes) -> bytes:
+        """What of this piece can be passed on now: whole lines, rewritten. The rest waits for its newline."""
+        if not self.on:
+            return piece
+        whole, _, self.held = (self.held + piece).rpartition(b"\n")
+        return self._named(whole + b"\n") if _ else b""
+
+    def end(self) -> bytes:
+        """What was held back after the last newline, rewritten, when the answer ends."""
+        rest, self.held = self.held, b""
+        return self._named(rest) if rest else b""
 
 
 def text_hash(thing) -> str:

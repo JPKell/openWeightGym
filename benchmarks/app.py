@@ -38,11 +38,16 @@ def error(status, message):
 from benchmarks.eligibility import evidence_matches, compatible
 
 
-def build_app(settings: Settings, client: httpx.AsyncClient | None = None):
-    """Keep results locally and authenticate each UI request against LoadCoach."""
+def build_app(settings: Settings, client: httpx.AsyncClient | None = None, sign=None):
+    """Keep results locally and authenticate each UI request against LoadCoach.
+
+    `sign` marks each request to turnstile as the site's own, so a run records the exact model,
+    settings and build it measured whatever key started it. A handed-in client is the site's already.
+    """
     store = Benchmarks(settings.database)
     # Through turnstile, which never wakes compute for these: a benchmark waits for compute to be up, as before.
-    compute = client or httpx.AsyncClient(base_url=settings.compute, timeout=httpx.Timeout(3900, connect=5), headers={'x-turnstile-no-wake': '1'})
+    compute = client or httpx.AsyncClient(base_url=settings.compute, timeout=httpx.Timeout(3900, connect=5), headers={'x-turnstile-no-wake': '1'},
+                                          event_hooks={'request': [sign]} if sign else None)
     worker = BenchmarkWorker(store, compute)
     creating = set()
     outstanding_lock = asyncio.Lock()

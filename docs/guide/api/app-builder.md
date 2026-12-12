@@ -98,6 +98,9 @@ openWeightGym facts:
 - `unavailable_machines` lists nodes that did not answer. Their models may still be listed and
   can be requested; the server may wake an asleep node, which takes time.
 - `GET /v1/models/NAME` returns one entry, or 404 when the account may not use that name.
+- Entries carry no model IDs, settings fingerprints, engine builds, weight hashes, earlier names
+  or outside providers; extraction models and records leave them out too. An account that may
+  manage models is the exception.
 
 ## Endpoint index {#app-endpoints}
 
@@ -209,6 +212,8 @@ under [Headers](#app-headers).
 ```
 
 - Read the answer from `choices[0].message.content` and the counts from `usage`.
+- The answer's `model` (in every streamed chunk too) is the name you sent, for local and hosted
+  models alike: never a file path or an outside service's own model name.
 - `"stream": true` returns server-sent events: `data: {chunk}` lines with
   `choices[0].delta.content`, a last chunk with `finish_reason` and `usage`, then `data: [DONE]`.
 - **Tools:** send OpenAI `tools`; the app runs each function and sends back a `tool` message. It
@@ -962,7 +967,7 @@ mistaken for options.
 | `X-LoadCoach-Log: off` | Keeps no record, where the account has `unlogged`. No other value; not with trace or sensitivity headers, hosted models or offload |
 | `X-Turnstile-No-Wake: 1` | Fail fast with 503 instead of waking an asleep node |
 | `X-LoadCoach-Offload: MODEL` | A hosted model the server may use instead when the local one would wait, subject to access, sensitivity and spending policy |
-| `X-LoadCoach-Require-Model-ID`, `X-LoadCoach-Require-Fingerprint`, `X-LoadCoach-Require-Build` | Sent together (each 1–256 characters, from an earlier answer's `X-LoadCoach-Model-ID`, `X-LoadCoach-Configured-Fingerprint` and `X-LoadCoach-Build`), they pin the exact local model, settings and engine build; a mismatch returns 409 before inference |
+| `X-LoadCoach-Require-Model-ID`, `X-LoadCoach-Require-Fingerprint`, `X-LoadCoach-Require-Build` | Sent together (each 1–256 characters), they pin the exact local model, settings and engine build; a mismatch returns 409 before inference. Answers tell these values only to an account that may manage models: otherwise use the ones an administrator gives you from the model's Fingerprints record |
 | `X-LoadCoach-Require-Model-Name: NAME` | Requires this exact local model name on any node; hosted models and offload are refused |
 | `X-LoadCoach-Lock: TOKEN` | Runs on GPUs the caller reserved with `POST /loadcoach/lock` (the `lock` ability; an operator tool, not needed by apps) |
 | `X-Suite-Session-Mode` | Agent chat models only: `fresh` (default) or `persistent` |
@@ -976,14 +981,13 @@ mistaken for options.
 | `X-Request-ID` | On every response. Log it with errors |
 | `X-LoadCoach-Request-ID` | The request number administrators see under **Model requests**; absent for unlogged work |
 | `X-LoadCoach-Context-Tokens` | The context window a chat or completion answer was served with ([Context windows](#app-context)) |
-| `X-LoadCoach-Model-ID`, `X-LoadCoach-Configured-Fingerprint`, `X-LoadCoach-Fingerprint`, `X-LoadCoach-Build` | Identity of the local model that answered: its ID, the fingerprint of its settings as configured and as started, and the engine build. Send the first three back as the `Require` headers to pin them |
-| `X-LoadCoach-Answered`, `X-LoadCoach-Answered-ID`, `X-LoadCoach-Answered-Fingerprint` | The local model that answered, after any role pick: its name, ID and settings fingerprint |
+| `X-LoadCoach-Answered` | The local model that answered, after any role pick: its name |
 | `X-LoadCoach-Role`, `X-LoadCoach-Picked`, `X-LoadCoach-Because` | For a role: the role, the model it picked and why |
 | `X-LoadCoach-Node`, `X-Turnstile-Node` | The node that answered, or the node that did not |
 | `X-Turnstile` | `compute-off` or `busy` on a 503 that came from the gateway rather than the model |
 | `X-LoadCoach-Outcome` | How compute ended a request it refused or could not load |
 | `X-LoadCoach-Estimated-Wait`, `X-LoadCoach-Estimate-Basis` | Advisory queue wait in seconds (or `unknown`) and how it was estimated |
-| `X-LoadCoach-Hosted`, `X-LoadCoach-Service` | A hosted model answered: its name and provider |
+| `X-LoadCoach-Hosted` | A hosted model answered: its name |
 | `X-Suite-Allowance` | JSON list of spending allowances near their limit (`scope`, `name`, `recorded`, `allowance`, `remaining`, `reset_at`), when the administrator warns instead of blocking |
 | `X-Suite-Ignored-Parameters` | Agent chat models: the comma-separated fields that were dropped |
 | `X-Suite-Image-Temporary`, `X-Suite-Audio-Temporary` | `1` when the generated file is not kept in the library |
@@ -991,6 +995,11 @@ mistaken for options.
 | `X-Suite-Retained` | `1` when a listing was answered from the last known state because a node did not answer |
 | `X-Suite-Data-Owner` | The control node answered from its own records |
 | `X-Suite-Proof` | Signature of a worker's answer, checked by the gateway; apps can ignore it |
+
+An app is not told how the system is built. `X-LoadCoach-Model-ID`, `X-LoadCoach-Configured-Fingerprint`,
+`X-LoadCoach-Fingerprint`, `X-LoadCoach-Build`, `X-LoadCoach-Answered-ID`, `X-LoadCoach-Answered-Fingerprint`
+and `X-LoadCoach-Service` are kept for the site itself. An API key or a session made through an app
+receives them only when its account may manage models, which can read every model's settings anyway.
 | `Retry-After` | Seconds to wait, on 429 and 503 |
 | `X-Content-Type-Options`, `X-Accel-Buffering` | Standard `nosniff` and stream buffering hints |
 
@@ -998,7 +1007,7 @@ mistaken for options.
 
 These pass between openWeightGym's own services. The gateway strips or ignores them from
 clients, or they need a signature an app cannot make; sending one does nothing useful.
-`X-Suite-Statement`, `X-Suite-Client-Origin`, `X-Suite-Schedule`, `X-Suite-User-ID`,
+`X-Suite-Statement`, `X-Suite-Client-Origin`, `X-Suite-Site-Call`, `X-Suite-Schedule`, `X-Suite-User-ID`,
 `X-Suite-Instance`, `X-Suite-Model`, `X-Suite-Profile`, `X-Suite-Request-ID`, `X-Suite-Adaptor`,
 `X-Suite-Signature`, `X-Suite-Dump-Method`, `X-Suite-Image-Owner`, `X-Suite-Audio-Owner`,
 `X-LoadCoach-For`, `X-LoadCoach-Role-Context`, `X-LoadCoach-From`, `X-LoadCoach-Agent`,

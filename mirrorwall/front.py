@@ -119,6 +119,12 @@ class Front:
         headers={k:v for k,v in response.headers.items() if k.lower() not in ('content-length','content-type','content-encoding')}
         headers.update({'cache-control':'no-store','x-suite-image-owner':'front'})
         provenance={key:response.headers['x-loadcoach-'+key.replace('_','-')] for key in ('model_id','fingerprint','build','request_id') if response.headers.get('x-loadcoach-'+key.replace('_','-'))}
+        # The library keeps which exact model and build made an image; an app is told only the request it can point at.
+        from turnstile.accounts import sees_internals
+        hidden=set() if sees_internals(user) else {'model_id','fingerprint','build'}
+        def shown(event):
+            """The retained event as this caller may see it."""
+            return {k:v for k,v in event.items() if k not in hidden} if hidden else event
         async def chunks():
             """Yield upstream bytes without changing their transport boundaries."""
             if hasattr(response,'body_iterator'):
@@ -137,7 +143,7 @@ class Front:
                                 {key:value for key,value in event.items() if key not in ('b64_json','type')},
                                 remux=self.video_remux())
                             event={**event,**metadata,'b64_json':base64.b64encode(data).decode()}
-                        yield stream.encode(self.retain_event(user,{**event,**provenance} if event.get('type') in ('image_generation.completed','image_edit.completed','video_generation.completed') else event,job,line,quiet))
+                        yield stream.encode(shown(self.retain_event(user,{**event,**provenance} if event.get('type') in ('image_generation.completed','image_edit.completed','video_generation.completed') else event,job,line,quiet)))
                 except Exception as problem:
                     yield stream.encode({'type':'error','error':{'message':str(problem)}})
                 finally:
@@ -160,7 +166,7 @@ class Front:
                         {key:value for key,value in item.items() if key!='b64_json'},remux=self.video_remux())
                     item={**item,**metadata,'b64_json':base64.b64encode(data).decode()}
                 event=self.retain_event(user,{'type':'video_generation.completed' if video else 'image_generation.completed','image_index':index,**item,**provenance},job,line,quiet)
-                item.update({k:v for k,v in event.items() if k not in ('type','image_index')})
+                item.update({k:v for k,v in shown(event).items() if k not in ('type','image_index')})
                 decoded['data'][index]=item
             return JSONResponse(decoded,headers=headers,background=response.background)
         except (ValueError,KeyError,TypeError) as problem:

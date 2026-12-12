@@ -11294,3 +11294,25 @@ for the deployed RAM admission and timeout behavior, receipts and operating limi
 credential/configuration files in encrypted per-host bundles without restoring history.
 System → Backups links to its source-derived reference; raw secrets have no web endpoint.
 [Coverage, commands, limits and recovery](operations.md#identity-and-credential-portability-milestone-152).
+
+## What an app is told (2026-12-11)
+
+This supersedes "Where it appears" under fingerprints for callers outside the site.
+
+- Every answer's `model` names the model as the caller asked for it, in each streamed chunk too.
+  [`AsAsked`](../loadcoach/capture.py) rewrites it in LoadCoach and in hosted relays, so neither
+  llama-server's file path, a kin model's name nor an outside service's own model name leaves.
+  llama-server's `system_fingerprint` (its build) is dropped. Image, audio and video bytes pass untouched.
+- [`AppView`](../turnstile/app_view.py), turnstile's last middleware, gives an app (an API key, a
+  session made through an app, turnstile's own batch requests on an owner's behalf) no
+  `X-LoadCoach-Model-ID`, fingerprint, build, answered-ID/fingerprint or `X-LoadCoach-Service`
+  headers, and takes model IDs, fingerprints, builds, weight hashes, `logical_id`, earlier names,
+  providers and image qualification evidence out of `/v1/models`, `/loadcoach/me` and the
+  extraction routes. Image and video answers leave their provenance out in `mirrorwall/front.py`.
+- The site keeps all of it: `sees_internals` in [`turnstile/accounts.py`](../turnstile/accounts.py)
+  is true for a person signed in at the site, program keys (`sign-in`, `mirror-users`,
+  `follow-settings`), `manage-models` (which reads every model's settings and files anyway), task
+  tokens and turnstile's internal key. Weightroom signs its own calls through turnstile with
+  `x-suite-site-call` (`sign_site` / `site_call` in [`client_origin.py`](../loadcoach/client_origin.py),
+  checked against `auth_key_file`), so benchmarks, Collections and workflows started with any key
+  still pin and record the exact model. Control node to compute traffic is not filtered.

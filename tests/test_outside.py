@@ -43,7 +43,7 @@ def service():
             # Two ways an outside service answers 200 and gives nothing: an error inside the answer, and an answer that only says it is still at work.
             wrong = {"error": {"message": "Provider returned error", "code": 429}} if asked["model"] == "vendor/broken" else None
             if not asked.get("stream"):
-                return self.reply(200, wrong or {"model": asked["model"], "key": self.headers.get("authorization"), "path": self.path, "choices": [{"message": {"content": "hi"}}], "usage": usage})
+                return self.reply(200, wrong or {"model": asked["model"], "sent": asked["model"], "key": self.headers.get("authorization"), "path": self.path, "choices": [{"message": {"content": "hi"}}], "usage": usage})
             pieces = [wrong] if wrong else [] if asked["model"] == "vendor/silent" else [{"choices": [{"delta": {"reasoning": "thinking it over"}}]}, {"choices": [{"delta": {"content": "hi"}, "finish_reason": "stop"}]}]
             self.send_response(200)
             self.send_header("content-type", "text/event-stream")
@@ -102,8 +102,9 @@ def test_an_outside_service_is_registered_its_models_chosen_and_its_cost_kept_un
     assert added.status_code == 201 and added.json()["key"] is False and added.json()["key_file"] == str(keys / "rented.key") and keyless == 502
     assert theirs == ["vendor/big", "vendor/small"] and chosen.status_code == 200 and chosen.json()["key"] is True
     assert names == (["big", "small", "big-out", "small-out"], ["big", "small"])
-    assert (answer.json()["model"], answer.json()["key"], answer.json()["path"]) == ("vendor/big", "Bearer good-key", "/v1/chat/completions")
-    assert (answer.headers["x-loadcoach-hosted"], answer.headers["x-loadcoach-service"]) == ("big-out", "rented")
+    # The service was sent its own name for the model; the caller is answered with the name it asked for.
+    assert (answer.json()["sent"], answer.json()["model"], answer.json()["key"], answer.json()["path"]) == ("vendor/big", "big-out", "Bearer good-key", "/v1/chat/completions")
+    assert answer.headers["x-loadcoach-hosted"] == "big-out" and "x-loadcoach-service" not in answer.headers  # olga's key is an app's: no provider
     assert (priced["cost"], priced["service"], priced["prompt_tokens"]) == (0.005, "rented", 1000) and "cost" not in unpriced and reported["cost"] == 0.02
     assert (listed["name"], listed["spent"], listed["ceiling"], sorted(listed["models"])) == ("rented", 0.025, 0.02, ["big-out", "small-out"])
     assert over[0].status_code == 429 and "has cost 0.03 in the last 24 hours. Its ceiling is 0.02." in over[0].json()["error"]["message"] and over[1] == 200

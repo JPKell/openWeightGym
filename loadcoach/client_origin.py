@@ -60,3 +60,31 @@ class ClientOrigin:
             return await self.app(scope, receive, send)
         finally:
             CURRENT.reset(token)
+
+
+# The site's own calls through turnstile, signed with weightroom's key: the site acting for someone, not an app.
+SITE_HEADER = 'x-suite-site-call'
+
+
+async def sign_site(request, key: str, machine: str = 'weightroom') -> None:
+    """Prove that weightroom itself sends this request, bound to its method, URL and bearer credential."""
+    request.headers.pop(SITE_HEADER, None)
+    if key:
+        signed, _ = statement.make(key, request.method, request.url.raw_path.decode('ascii'),
+                                   request.headers.get('authorization', '').encode(), machine=machine, purpose='site-call')
+        request.headers[SITE_HEADER] = signed
+
+
+def site_call(scope, key_file: str, nonces) -> bool:
+    """Whether a request carries weightroom's sound proof that the site itself sent it."""
+    headers = dict(scope.get('headers', []))
+    signed = headers.get(SITE_HEADER.encode())
+    if not signed or not key_file:
+        return False
+    where = statement.address((scope.get('raw_path') or scope['path'].encode()).decode(), scope.get('query_string', b''))
+    try:
+        said = statement.check(statement.read_key(key_file), signed.decode(), scope.get('method', 'GET'),
+                               where, headers.get(b'authorization', b''), nonces)
+    except (OSError, ValueError, KeyError, TypeError, UnicodeError):
+        return False
+    return said.get('machine') == 'weightroom' and said.get('purpose') == 'site-call'

@@ -17,7 +17,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from loadcoach import observability as observation
-from loadcoach.capture import answer_text, said_wrong
+from loadcoach.capture import AsAsked, answer_text, said_wrong
 from loadcoach.diagnostics import Timeline
 from loadcoach.groups import LEVELS
 from loadcoach.log import public_number, token_counts
@@ -238,6 +238,7 @@ class Hosted:
         whole, complete, broke = bytearray(), False, ""
         timeline.stage("response")
         kind = upstream.headers.get("content-type", "")
+        relabel = AsAsked(name, kind, "content-encoding" in upstream.headers)  # the caller's name for the model, not the service's
 
         async def stream():
             """Forward hosted output while ensuring request accounting and upstream cleanup."""
@@ -246,7 +247,10 @@ class Hosted:
                 async for piece in upstream.aiter_raw():
                     timeline.chunk(piece, kind, "content-encoding" not in upstream.headers)
                     whole.extend(piece)
-                    yield piece
+                    if passed := relabel.feed(piece):
+                        yield passed
+                if rest := relabel.end():
+                    yield rest
                 complete = True
             except (httpx.HTTPError, httpx.StreamClosed) as problem:
                 broke = "timeout" if isinstance(problem, httpx.TimeoutException) else "error"

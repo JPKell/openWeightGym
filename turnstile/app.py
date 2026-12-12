@@ -3828,6 +3828,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     app.state.front_files = front_files
     app.state.publish_file_settings = publish_file_settings
     app.state.rotate_due_keys_once = rotate_due_keys_once
+    # Last before an app's answer leaves: the model's ID, fingerprint, build and provider stay inside the system.
+    from turnstile.app_view import AppView
+    app.add_middleware(AppView, users=users, internal_prefix=internal_token + ':', key_file=settings.auth_key_file)
     app.add_middleware(ClientAccesses, users=users, log=log, internal_prefix=internal_token + ':')
     app.add_middleware(ClientOrigin, key_file=settings.auth_key_file)
     app.add_middleware(PlatformServiceGate, policy=platform)

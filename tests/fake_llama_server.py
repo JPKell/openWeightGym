@@ -438,7 +438,9 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
 
             def send(delta, finish=None, **more):
-                self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": delta, "finish_reason": finish}], **more}).encode() + b"\n\n")
+                # llama-server names the model in every piece, by its file path unless it was given an alias.
+                said_by = {"model": os.path.abspath(flag("--model"))} if "--model" in arguments else {}
+                self.wfile.write(b"data: " + json.dumps({"choices": [{"delta": delta, "finish_reason": finish}], **said_by, **more}).encode() + b"\n\n")
                 self.wfile.flush()
 
             try:

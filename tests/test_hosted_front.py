@@ -91,7 +91,8 @@ def ask(rig, model="gpt", who="pat", **headers):
 
 def test_a_hosted_model_is_answered_from_front_with_front_s_key_and_compute_never_sees_it(rig):
     answered = ask(rig)
-    assert answered.status_code == 200 and answered.headers["x-loadcoach-hosted"] == "gpt" and answered.headers["x-loadcoach-service"] == "gpt"
+    assert answered.status_code == 200 and answered.headers["x-loadcoach-hosted"] == "gpt"
+    assert "x-loadcoach-service" not in answered.headers and answered.json().get("model") != "vendor-gpt"  # an app is not told the provider, nor its name for the model
     assert rig.service_calls == [("https://outside.example/v1/chat/completions", "Bearer sk-front-only",
                                   {"model": "vendor-gpt", "messages": [{"role": "user", "content": "hi"}]})]
     assert "/v1/chat/completions" not in rig.compute_calls  # compute was never asked

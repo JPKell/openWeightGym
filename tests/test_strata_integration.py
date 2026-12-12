@@ -232,7 +232,8 @@ def test_strata_keeps_permissions_sensitivity_usage_and_private_headers(policy_n
         facts = caller.get("/loadcoach/requests/"+response.headers["x-loadcoach-request-id"], headers=owner).json()
         assert facts["asked"]["level"] == "sensitive" and facts["ended"]["level"] == "sensitive"
         assert facts["ended"]["prompt_tokens"] == 9 and facts["ended"]["answer_tokens"] == 3
-        assert response.headers["x-loadcoach-build"] == "strata-policy-build"
+        # The build reached the control node and is kept in the log; an app's key is not told it.
+        assert "x-loadcoach-build" not in response.headers and facts["ended"]["build"] == "strata-policy-build"
     story = caller.get("/loadcoach/events", headers=owner, params={"trace": "strata-policy", "text": 1}).json()["events"]
     first = next(entry for entry in story if entry["what"] == "asked")
     assert first["text"]["messages"][0]["message"]["content"] == "policy-secret"

@@ -169,6 +169,34 @@ def test_a_streamed_answer_comes_back_as_it_was_sent(fake_llama_server):
     assert answer.content == b"data: one\n\ndata: two\n\n"
 
 
+def test_an_answer_names_the_model_as_asked_and_never_by_its_file(fake_llama_server, tmp_path):
+    # llama-server names the model by the path of its file. That says where this machine keeps it, which is nobody's business.
+    file = tmp_path / "secret-folder" / "Small-Q4_K_XL-00001-of-00002.gguf"
+    file.parent.mkdir()
+    with gateway(fake_llama_server, {"small": model(str(file))}) as caller:
+        streamed = caller.post("/v1/chat/completions", json={"model": "small", "stream": True, "messages": [{"role": "user", "content": "hello there"}]})
+        whole = caller.post("/v1/chat/completions", json={"model": "small", "reply": {
+            "model": str(file), "choices": [{"message": {"content": 'it said "model": "x"'}}]}})
+
+    pieces = [json.loads(line[5:]) for line in streamed.text.splitlines() if line.startswith("data:") and line[5:].strip() != "[DONE]"]
+    assert streamed.status_code == 200 and pieces and {piece["model"] for piece in pieces} == {"small"}
+    assert "".join(piece["choices"][0]["delta"].get("content", "") for piece in pieces).strip() == "You said: hello there"
+    assert whole.status_code == 200 and whole.json()["model"] == "small"
+    assert whole.json()["choices"][0]["message"]["content"] == 'it said "model": "x"'  # what the model wrote is left as it wrote it
+    assert "secret-folder" not in streamed.text + whole.text and ".gguf" not in streamed.text + whole.text
+
+
+@pytest.mark.parametrize("pieces", [[b'{"model":"/a/b.gguf","x":1}'], [b'data: {"model": "/a/', b'b.gguf"}\n', b"\ndata: [DONE]\n\n"]])
+def test_the_model_is_renamed_however_the_answer_is_cut(pieces):
+    from loadcoach.capture import AsAsked
+    kind = "text/event-stream" if b"data:" in pieces[0] else "application/json"
+    relabel = AsAsked('my "model"', kind, False)
+    said = b"".join(relabel.feed(piece) for piece in pieces) + relabel.end()
+    assert b"/a/b.gguf" not in said and b'"model": "my \\"model\\""' in said.replace(b'"model":"', b'"model": "')
+    assert AsAsked("m", "application/json", True).feed(b'{"model":"/a"}') == b'{"model":"/a"}'  # compressed bytes are passed as they are
+    assert AsAsked("m", "audio/wav", False).feed(b'"model":"/a"') == b'"model":"/a"'
+
+
 def test_the_models_endpoints_match_openai(fake_llama_server, tmp_path):
     file = tmp_path / "small.gguf"
     file.touch()

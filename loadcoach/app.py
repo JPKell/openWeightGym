@@ -67,7 +67,7 @@ from loadcoach.database_admin import catalogs as database_catalogs, async_summar
 from loadcoach.database_operations import DatabaseOperations
 from db.health import stores_health, async_stores_health
 from loadcoach.tasks import Tasks
-from loadcoach.capture import answer_text, request_text, said_wrong
+from loadcoach.capture import AsAsked, answer_text, request_text, said_wrong
 from loadcoach.config import NO_STORAGE, Config, checked, data_folder, read_settings
 from loadcoach.setting_catalog import changeable_for, retired_for, validate_patch
 from loadcoach.settings import CHANGEABLE, NOW, Changes, front_programs, program_name, said
@@ -1007,6 +1007,9 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         speech_stream = (request.url.path == "/v1/audio/speech" and isinstance(asked, dict)
                          and asked.get("stream_format") in ("audio", "sse"))
         media_capture = media.Capture(upstream.headers.get('content-type', ''),**({'max_event':704*2**20} if request.url.path.startswith('/v1/videos/') else {})) if media else None
+        # The caller is told the model by the name it asked for: never the engine's file path, nor a kin model's name.
+        # Images, speech and video are passed byte for byte, as they come.
+        relabel = AsAsked(name, flight.kind, 'content-encoding' in upstream.headers or media is not None)
 
         async def answer():
             # Runs chunk by chunk. If the caller hangs up, `finally` closes the upstream
@@ -1023,7 +1026,10 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
                         else:
                             flight.pieces.append(chunk)
                             flight.whole.extend(chunk)
-                    yield shown if shown is not None else chunk
+                    if passed := relabel.feed(shown if shown is not None else chunk):
+                        yield passed
+                if rest := relabel.end():
+                    yield rest
                 complete = True
             except (httpx.HTTPError, httpx.StreamClosed) as problem:  # the connection to the model server broke
                 if not flight.stopped_by:  # `stop` closed the connection under us: end quietly

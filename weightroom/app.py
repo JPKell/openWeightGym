@@ -59,7 +59,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.exceptions import ExceptionMiddleware
 from starlette.requests import Request
 from starlette.websockets import WebSocket
-from loadcoach.client_origin import ClientOrigin, forward as forward_origin
+from loadcoach.client_origin import ClientOrigin, forward as forward_origin, sign_site
 from loadcoach.request_filters import FIELDS as REQUEST_FILTER_FIELDS, parse as parse_request_filters
 from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.routing import Mount, Route, WebSocketRoute
@@ -741,9 +741,13 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     plugin_http = httpx.AsyncClient(timeout=httpx.Timeout(None, connect=2))
     plugin_controller = PluginController(plugins, plugin_http)
     # Internal ASGI calls use no socket or port. Only the worker's LoadCoach client uses HTTP.
+    async def site_call(request: httpx.Request) -> None:
+        """Tell turnstile the site itself is asking, for whoever it acts for, so it is answered as the site and not as an app."""
+        await sign_site(request, settings.key)
+
     benchmarks = build_benchmarks(
-        BenchmarkSettings(compute=settings.door + ":8442", database=database_registry.database("weightroom.benchmarks")), client  # through turnstile, like every page
-    )
+        BenchmarkSettings(compute=settings.door + ":8442", database=database_registry.database("weightroom.benchmarks")), client,  # through turnstile, like every page
+        sign=site_call)
     from turnstile.nodes import remember_aliases, rename_stored, verified_backup
     from loadcoach.log import Log as AliasLog
     alias_log = AliasLog(database_registry.database('weightroom.accounts'))
@@ -760,6 +764,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Authenticate this browser's IP across local control node HTTP hops without sharing context between users."""
         await forward_origin(request, settings.key)
 
+    loadcoach.event_hooks.setdefault('request', []).append(site_call)  # turnstile alone: never to an outside chat model address
     origin_clients = (loadcoach, tool_http, spotter, chat_inference)
     for origin_client in {id(item): item for item in origin_clients if item is not None}.values():
         origin_client.event_hooks.setdefault('request', []).append(carry_origin)
