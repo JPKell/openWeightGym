@@ -206,7 +206,7 @@ class Store:
         if record["temporary"]:
             self.temporary.pop(identifier)
             return True
-        active=self.db.execute("SELECT 1 FROM mirrorwall_job_assets j JOIN batches b ON b.id=j.job WHERE j.asset=? AND b.status IN ('in_progress','paused','cancelling') LIMIT 1",(identifier,)).fetchone()
+        active=self.db.execute("SELECT 1 FROM mirrorwall_job_assets j JOIN batches b ON b.id=j.job WHERE j.asset=? AND b.status IN ('validating','in_progress','finalizing','paused','cancelling') LIMIT 1",(identifier,)).fetchone()
         if active:
             raise ValueError("This image is used by an unfinished job; stop or finish that job first.")
         with self.db:

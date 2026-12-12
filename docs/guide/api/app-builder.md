@@ -358,6 +358,9 @@ identifier returned when it was created.
 | `GET /v1/batches/{id}` | One batch's progress and output file IDs |
 | `POST /v1/batches/{id}/cancel` | Stop a batch; finished lines are kept |
 | `GET /owg/extraction-models` | Models that can extract structured data from images |
+| `GET /owg/assets/{id}` | Read the caller's retained media file metadata |
+| `GET /owg/assets/{id}/content` | Read original media bytes or a thumbnail with HTTP ranges |
+| `DELETE /owg/assets/{id}` | Delete a retained media file |
 | `POST /owg/extraction-assets` | Upload one source image for extraction |
 | `GET /owg/extraction-assets/{id}` | Download an uploaded source |
 | `DELETE /owg/extraction-assets/{id}` | Delete an uploaded source |
@@ -1085,6 +1088,21 @@ Batches run many requests durably, in the OpenAI Batch format.
 [video fields](#app-video). Lines that do not suit the endpoint's models are refused before the batch
 starts. File size and line limits are set by the administrator; a file over the limit returns 413.
 
+## Retained media assets {#app-assets}
+
+Use the `asset_id` already returned by a media job or workflow to read the same retained file
+available in the console. `GET /owg/assets/{id}` returns `id`, `kind` (`image`, `audio` or
+`video`), `media_type`, `bytes`, `sha256`, `created` (Unix seconds), and `job` (its originating
+job ID or null). Images and videos include `width` and `height`. Audio and video include `seconds`.
+
+`GET /owg/assets/{id}/content` returns the original bytes by default. Use `variant=thumbnail`
+for the retained image thumbnail or video poster (PNG) and `Range` for partial reads.
+Unsupported variants return 400 `invalid_variant`. Missing files, temporary files, foreign
+assets, and unavailable thumbnails return 404 `asset_not_found`.
+
+`DELETE /owg/assets/{id}` returns `{"id":"…","deleted":true}`. Active job references and saved
+voice references return 409 `asset_in_use`.
+
 ## Image extraction {#app-extraction}
 
 Extraction reads text, receipts, tables or custom fields from an image with a vision model, and
@@ -1167,6 +1185,7 @@ below read these as well; an endpoint not listed takes no other query parameters
 | `GET /owg/extractions` | `cursor` | The previous page's `next_cursor` |
 | `GET /owg/extractions/{id}/export` | `format`, `revision` | `format` is an output format (default the job's); `revision=original` exports the result before corrections |
 | `GET /owg/extraction-assets/{id}` | `prepared` | `1` downloads the PNG the model was sent instead of the original upload |
+| `GET /owg/assets/{id}/content` | `variant` | `original` (default) or `thumbnail` |
 | `GET /owg/docs/catalogue` | `offset` | Paging offset, in steps of 20 (`next_offset`) |
 | `GET /owg/docs/search` | `q`, `scope`, `limit` | Query text; a section slug from the catalogue; 1–10 results |
 | `GET /owg/docs/article` | `url`, `anchor`, `offset` | An article `url` from the catalogue or a search hit; an optional section `anchor`; a character `offset` for long articles |

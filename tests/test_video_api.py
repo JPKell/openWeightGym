@@ -1,6 +1,7 @@
 """Video jobs reuse real batch storage, stable identities and authenticated control routes."""
 import asyncio
 from functools import partial
+import io
 from types import SimpleNamespace
 
 import httpx
@@ -48,14 +49,51 @@ def test_create_retrieve_content_range_and_delete_keep_owner(api):
     assert api.delete('/v1/videos/'+identifier).status_code==409
     asset=api.front.store.save(owner,b'\x1aE\xdf\xa3webm-fixture',kind='video',job=identifier,
                               metadata={'width':832,'height':480,'seconds':33/16,'job':identifier,'batch_line':0})
+    asset_url = '/owg/assets/' + asset['id']
+    assert api.get(asset_url).json()['job'] == identifier
+    assert api.delete(asset_url).status_code == 409
     api.front.batches.store.keep(identifier,0,200,'',{'data':[{'asset_id':asset['id']}]})
     api.front.batches.store.finish(identifier)
     content=api.get('/v1/videos/'+identifier+'/content',headers={'range':'bytes=0-3'})
     assert content.status_code==206 and content.content==b'\x1aE\xdf\xa3'
     assert content.headers['content-type']=='video/webm'
+    unified = api.get(asset_url+'/content', headers={'range': 'bytes=0-3'})
+    assert unified.status_code == 206 and unified.content == content.content
+    assert api.get(asset_url+'/content?variant=thumbnail').status_code == 404
     assert api.get('/v1/videos/'+identifier+'/content',headers={'range':'bytes=999-'}).status_code==416
     assert api.delete('/v1/videos/'+identifier).json()['deleted']
     assert api.get('/v1/videos/'+identifier).status_code==404
+    assert api.get(asset_url).status_code == 404
+
+
+def test_unified_assets_use_the_owner_library_and_real_media_type(api, monkeypatch):
+    from PIL import Image
+
+    owner = api.users.identity('jordan')
+    png = io.BytesIO()
+    Image.new('RGB', (4, 5)).save(png, 'PNG')
+    image = api.front.store.save(owner, png.getvalue(), filename='mislabelled.jpg')
+    image_url = '/owg/assets/' + image['id']
+    record = api.get(image_url).json()
+    assert (record['kind'], record['media_type'], record['width'], record['height']) == ('image', 'image/png', 4, 5)
+    assert api.get(image_url+'/content?variant=thumbnail').headers['content-type'] == 'image/png'
+    assert api.get(image_url+'/content?variant=bad').status_code == 400
+    assert api.get(image_url+'/content', headers={'Range': 'bytes=999-'}).status_code == 416
+
+    monkeypatch.setattr('soundroom.store.probe', lambda content: (1, 16000, 1))
+    audio = api.wire.front.state.soundroom.store
+    clip = audio.save(owner, b'fLaCfixture')
+    audio.share(owner, clip['id'], ['plain'], set(api.users.groups))
+    audio_url = '/owg/assets/' + clip['id']
+    assert api.get(audio_url).json()['seconds'] == 1
+    assert api.get(audio_url+'/content').headers['content-type'] == 'audio/flac'
+    foreign = {'authorization': 'Bearer ' + api.users.new_key('pat')}
+    for url in (image_url, audio_url):
+        assert api.get(url, headers=foreign).status_code == 404
+        assert api.get(url+'/content', headers=foreign).status_code == 404
+        assert api.delete(url, headers=foreign).status_code == 404
+        assert api.delete(url).json()['deleted']
+        assert api.get(url).status_code == 404
 
 
 def test_unsupported_inputs_foreign_assets_and_platform_switch_fail_before_queueing(api):
