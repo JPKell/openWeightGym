@@ -1,7 +1,9 @@
 # Single sign-on plan
 
 Drafted **2026-12-11**; decisions settled with the owner on 2026-12-11 (see
-[Decisions](#decisions)). Status: not started.
+[Decisions](#decisions)). Status: **phase 1 complete**: implemented, deployed 2026-12-11
+(`378f13fa`, `ddcf6b0a`, `c8085afe`) and live-verified by the owner on 2026-12-12 at
+`https://auth.jpk.sh`. Phases 2 and 3 not started.
 
 ## Goal
 
@@ -334,6 +336,12 @@ Each phase ends with:
 - the live verification listed for it.
 
 ### Phase 1: the provider, the console, the landing page, no more password passing
+
+**Complete, 2026-12-12.** The owner signed in through the landing page to the console and an
+app, and signing out of one ended the other. The telephone test call did not apply: the control
+node has no telephone gateway account, so `phone-sessions` is covered by the migration tests
+only. The sign-in page's walk-through is [sign-in-page.md](guide/api/sign-in-page.md), beside
+the brief's exact reference.
 
 1. Migrations: `sso_sessions`, `sso_apps`, `sso_consents`, `sso_codes`, `sso_challenges`,
    `sso_refresh`, `keys.sso`, `keys.scope`, `users.email`.
