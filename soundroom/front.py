@@ -435,6 +435,14 @@ class Front:
             if not selected or selected.get("capabilities", {}).get("audio") not in OUTPUT_KIND:
                 raise ValueError("Choose an available music, sound or speech model you may use.")
             profile = selected.get("audio_profile", {})
+            if app_context is not None and profile.get('family'):
+                from soundroom.requests import checked_generation, checked_script
+                sent = {field: value for field, value in asked['request'].items() if field != 'node'}
+                settings = {'audiocpp': profile}
+                if 'script' in sent:
+                    checked_script(sent, settings)
+                else:
+                    checked_generation(sent, settings)
             body = lines[0]["body"]
             lyrics = body.get("lyrics", "")
             if profile.get("lyrics_required") and (body.get("instrumental") or not isinstance(lyrics, str) or not lyrics.strip()):

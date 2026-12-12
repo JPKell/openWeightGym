@@ -197,10 +197,11 @@ def test_background_media_submission_keeps_the_apps_authority(api, monkeypatch):
     from PIL import Image
 
     async def image_model(user, kind):
-        return [{'id': 'studio', 'model_id': 'stable-image', 'image_workflow': {}}]
+        return [{'id': 'studio', 'model_id': 'stable-image', 'image_workflow': {'family': 'sdxl', 'limits': {'max_width': 1024}}}]
 
     async def audio_model(user, name):
-        return {'id': name, 'model_id': 'stable-audio', 'capabilities': {'audio': 'music'}}
+        return {'id': name, 'model_id': 'stable-audio', 'capabilities': {'audio': 'music'},
+                'audio_profile': {'family': 'stable_audio', 'kind': 'music', 'limits': {'max_seconds': 10}}}
 
     monkeypatch.setattr(api.front, 'media_catalogue', image_model)
     monkeypatch.setattr(api.wire.front.state.soundroom, 'model_of', audio_model)
@@ -215,6 +216,11 @@ def test_background_media_submission_keeps_the_apps_authority(api, monkeypatch):
                                             'background': True, 'project': 'test', 'operation': 'image'}, headers=headers)
     music = api.post('/v1/audio/generations', json={'model': 'music', 'prompt': 'Rain', 'background': True}, headers=headers)
     assert image.status_code == music.status_code == 202, (image.text, music.text)
+    large = api.post('/v1/images/generations', json={'model': 'studio', 'prompt': 'Paint', 'width': 1040,
+                                                     'background': True}, headers=headers)
+    long = api.post('/v1/audio/generations', json={'model': 'music', 'prompt': 'Rain', 'duration': 11,
+                                                  'background': True}, headers=headers)
+    assert large.status_code == long.status_code == 400
     assert api.delete('/owg/assets/'+asset['id']).status_code == 409
     assert api.front.batches.store.get(image.json()['id'])['endpoint'] == '/v1/images/edits'
     assert api.front.batches.store.get(music.json()['id'])['endpoint'] == '/v1/audio/generations'

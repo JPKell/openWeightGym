@@ -1181,7 +1181,8 @@ Set `"background": true` in JSON requests to `/v1/images/generations`, `/v1/imag
 or `/v1/audio/generations` to enqueue a retained job. The HTTP 202 reply contains `id`,
 `object: "media.job"`, `status: "queued"` and `model`. Background work requires logging
 and uses the current permissions of both the account and its registered app. Poll the job ID
-or connect to its events endpoint. Published image workflows have their own request contract and run live.
+or connect to its events endpoint. Background admission checks published model bounds before
+queueing. Published image workflows have their own request contract and run live.
 
 Direct, streamed and background submissions accept `project`, `conversation` and `operation` with the same
 syntax as Responses. `operation` sets the request trace and must match

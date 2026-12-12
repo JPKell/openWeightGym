@@ -244,7 +244,7 @@ class Front:
                     sent[key]=decoded if key in ('reference_images','control_video') else decoded[0]
                 check_video(sent)
             else:
-                checked_request(sent)
+                checked_request({key: value for key, value in sent.items() if key != 'node'})
         except ValueError as problem:
             return httpx.Response(400,json={'error':{'message':str(problem)}})
         sent['stream']=True
@@ -380,6 +380,7 @@ class Front:
             raise ValueError('Unsupported sweep field.')
         if any(not isinstance(values,list) or not values or len(values)>32 or len(set(map(str,values)))!=len(values) for values in sweep.values()):
             raise ValueError('Each sweep requires 1–32 different values.')
+        destination = body.pop('node', '')
         checked_request(body)
         count=body.pop('n',1)
         total=count*math.prod(len(values) for values in sweep.values())
@@ -394,12 +395,28 @@ class Front:
                 seed=selected.get('seed',-1)
                 values={**selected,'n':1,'stream':True,'seed':(seed+repeat)%(2**31) if seed>=0 else -1}
                 checked_request(values)
+                if destination:
+                    values['node'] = destination
                 if references:
                     values['reference_asset_ids']=references
                 if mask:
                     values['mask_asset_id']=mask
                 rows.append({'custom_id':'image-'+str(len(rows)+1),'body':values})
         return rows
+
+    @staticmethod
+    def check_app_profile(selected, sent):
+        """Validate an app submission using the same profile facts as compute admission."""
+        workflow = selected.get('image_workflow') or {}
+        if not workflow.get('family'):
+            return  # an older compute node provides no usable profile
+        settings = {'alone': workflow.get('exclusive', False), 'sdcpp': {
+            'family': workflow['family'], 'defaults': workflow.get('defaults', {}),
+            'limits': workflow.get('limits', {}), 'loras': workflow.get('loras', {}),
+            'reference_megapixels': workflow.get('reference_megapixels', 1),
+            'upscaler': workflow.get('upscaling'), 'components': {'control_net': workflow.get('control')},
+        }}
+        checked_request({name: value for name, value in sent.items() if name != 'node'}, settings)
 
     def fits(self,selected,asked,user):
         """Refuse before queueing what the model would refuse later: too many references, or small ones it cannot enlarge."""
@@ -468,6 +485,8 @@ class Front:
                 if not self.store.asset(user.identity,identifier):
                     raise ValueError('There is no such reference image of yours.')
             if not video:
+                if app_context is not None:
+                    self.check_app_profile(selected, asked['request'])
                 self.fits(selected,asked,user)
             temporary=asked.get('temporary',False)
             if type(temporary) is not bool:
