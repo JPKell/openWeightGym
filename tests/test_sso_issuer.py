@@ -62,6 +62,24 @@ def test_a_browser_signs_in_on_the_sign_in_page_and_comes_back_to_the_app(issuer
     assert "code=" in again.headers["location"]
     assert discovered["issuer"] == ISSUER and discovered["authorization_endpoint"] == ISSUER + "/oauth/authorize"
     assert console_here.status_code == 404 and issuer_elsewhere.status_code == 404
+    assert ISSUER in issuer_elsewhere.text  # says where single sign-on answers
+
+
+def test_while_single_sign_on_is_off_its_addresses_say_so(issuer):
+    browser, _, landing, _, _, told = issuer
+    told["sso_issuer"] = ""
+    browser.app.state.issuer.told = (0.0, {})
+    discovery = browser.get(ISSUER + "/.well-known/openid-configuration")
+    relayed = browser.get(ISSUER + "/owg/sso/challenges/x", headers=landing)
+    page = browser.get(ISSUER + "/oauth/authorize?client_id=x")
+    browser.app.state.issuer.told = (1e18, {})  # turnstile not answering
+    silent = browser.get(ISSUER + "/.well-known/openid-configuration")
+
+    assert discovery.status_code == 503 and "Settings → Security" in discovery.json()["error_description"]
+    assert discovery.json()["error"] == "temporarily_unavailable"
+    assert relayed.status_code == 503 and "not set up" in relayed.json()["error"]["message"]
+    assert page.status_code == 503 and "not set up" in page.text and page.headers["x-frame-options"] == "DENY"
+    assert silent.status_code == 503 and "not answering" in silent.json()["error_description"]
 
 
 def test_without_the_sign_in_page_the_issuer_shows_its_own_form(issuer):

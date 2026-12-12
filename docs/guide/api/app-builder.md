@@ -80,7 +80,8 @@ Single sign-on**, and give you:
 - which **groups** may sign in to the app, and whether it may use models for people (`owg-models`).
 
 Use an OpenID Connect client library and configure it from
-`ISSUER/.well-known/openid-configuration`. All of the following are on the issuer's address:
+`ISSUER/.well-known/openid-configuration`. All of the following are on the issuer's address; while
+single sign-on is switched off they answer 503 `temporarily_unavailable`, so retry later:
 
 | Endpoint | Purpose |
 |---|---|
@@ -213,6 +214,7 @@ Refusals use the error object in [Errors](#app-errors). Branch on `code` and sho
 | 403 `password_change` | The password was set by an administrator. Ask for a new one of at least `password_min_length` characters (in the body), twice, and send it as `new_password` with the name and password |
 | 429 `throttled` | Too many failures from this address or for this name. Wait `Retry-After` seconds |
 | 404 | The challenge ran out; go back to the app |
+| 503 | Single sign-on is switched off or not answering; `message` says which. Show your own "try again later" |
 
 To let the person give up, `POST ISSUER/owg/sso/challenges/{ID}/cancel` and send the browser to
 the `redirect` in the answer: the app is told `access_denied`.

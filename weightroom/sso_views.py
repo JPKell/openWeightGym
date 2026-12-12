@@ -13,7 +13,7 @@ Turnstile decides everything (turnstile/sso.py). Weightroom is the face a browse
 - `/sso/adopt` takes over a shared sign-in the console's form started, and `/sso/console` hands
   this browser's shared sign-in to the console for its silent sign-in.
 
-On any other host these addresses answer 404, and on the issuer's host nothing else answers.
+On any other host these addresses say why they do not answer (404 elsewhere, 503 while off), and on the issuer's host nothing else answers.
 """
 
 from __future__ import annotations
@@ -97,6 +97,24 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
         told = await issuer.config()
         return told if told.get("issuer") and request.headers.get("host") == issuer.host(told) else None
 
+    async def elsewhere(request: Request, for_apps: bool = False) -> Response:
+        """Why an issuer address does not answer here: switched off, turnstile silent, or another host.
+
+        Apps get the OAuth error body they can read; browsers get the issuer's error page.
+        """
+        told = await issuer.config()
+        if told.get("issuer"):
+            error, message, status = "invalid_request", f"Single sign-on answers at {told['issuer']}.", 404
+        elif "issuer" in told:
+            error, message, status = "temporarily_unavailable", "Single sign-on is not set up: set its issuer address in Settings → Security.", 503
+        else:
+            error, message, status = "temporarily_unavailable", "The sign-in service is not answering. Try again in a minute.", 503
+        if for_apps and request.url.path.startswith("/owg/"):
+            return JSONResponse({"error": {"message": message, "type": "loadcoach_error", "code": None}}, status_code=status)
+        if for_apps:
+            return JSONResponse({"error": error, "error_description": message}, status_code=status, headers={"cache-control": "no-store"})
+        return shown_error(request, message, status)
+
     def secure(told: dict) -> bool:
         """Cookies travel over HTTPS only, unless the issuer is plain HTTP for local development."""
         return told["issuer"].startswith("https://")
@@ -152,7 +170,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def authorize(request: Request) -> Response:
         """An app's authorization request."""
         if not (told := await here(request)):
-            return Response(status_code=404)
+            return await elsewhere(request)
         flow = request.cookies.get(FLOW_COOKIE) or secrets.token_urlsafe(24)
         decision = await issuer.call("POST", "/owg/sso/authorize", json={
             "params": dict(request.query_params), "session": request.cookies.get(SESSION_COOKIE), "flow": flow})
@@ -161,7 +179,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def resume(request: Request) -> Response:
         """Back from the sign-in page: carry on with the app's request."""
         if not (told := await here(request)):
-            return Response(status_code=404)
+            return await elsewhere(request)
         decision = await issuer.call("POST", "/owg/sso/resume", json={
             "challenge": request.query_params.get("challenge", ""), "flow": request.cookies.get(FLOW_COOKIE, "")})
         return await decide(request, told, decision)
@@ -169,7 +187,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def consent(request: Request) -> Response:
         """The person's answer on the consent page."""
         if not (told := await here(request)):
-            return Response(status_code=404)
+            return await elsewhere(request)
         if not ours(request):
             return shown_error(request, "This form was not sent from the sign-in page itself.", 403)
         form = await typed(request)
@@ -180,7 +198,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def sign_in(request: Request) -> Response:
         """The issuer's own sign-in form, used when the sign-in page is not answering."""
         if not await here(request):
-            return Response(status_code=404)
+            return await elsewhere(request)
         if not ours(request):
             return shown_error(request, "This form was not sent from the sign-in page itself.", 403)
         form = await typed(request)
@@ -210,7 +228,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def cancel(request: Request) -> Response:
         """The person chose not to sign in: the app is told so."""
         if not await here(request):
-            return Response(status_code=404)
+            return await elsewhere(request)
         decision = await issuer.call("POST", f"/owg/sso/challenges/{quote(request.query_params.get('challenge', ''), safe='')}/cancel")
         said = decision.json()
         return go(said["redirect"]) if decision.status_code == 200 and "redirect" in said else shown_error(
@@ -219,7 +237,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def end_session(request: Request) -> Response:
         """Sign out of the shared sign-in, and of every app it reached."""
         if not (told := await here(request)):
-            return Response(status_code=404)
+            return await elsewhere(request)
         params = dict(request.query_params)
         if request.method == "POST":
             if not ours(request):
@@ -240,7 +258,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def adopt(request: Request) -> Response:
         """The console's form started a shared sign-in: keep it here, then go back to the console."""
         if not (told := await here(request)):
-            return Response(status_code=404)
+            return await elsewhere(request)
         decision = await issuer.call("POST", "/owg/sso/adopt", json={"ticket": request.query_params.get("ticket", "")})
         answer = go(back_to_console(told, request.query_params.get("next", "")))
         if decision.status_code == 200:
@@ -251,7 +269,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def console(request: Request) -> Response:
         """The console's silent sign-in: hand it this browser's shared sign-in, or say there is none."""
         if not (told := await here(request)) or not told.get("console"):
-            return Response(status_code=404)
+            return await elsewhere(request)
         next_path = request.query_params.get("next", "/")
         next_path = next_path if next_path.startswith("/") and not next_path.startswith("//") else "/"
         decision = await issuer.call("POST", "/owg/sso/console", json={"session": request.cookies.get(SESSION_COOKIE)})
@@ -265,7 +283,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
     async def relayed(request: Request) -> Response:
         """Discovery, keys, tokens and userinfo: the app's own request, to turnstile, without weightroom's key."""
         if not await here(request):
-            return Response(status_code=404)
+            return await elsewhere(request, for_apps=True)
         # Turnstile believes where the person is only from the sign-in page's own key.
         headers = {name: value for name, value in request.headers.items() if name in PASSED_HEADERS}
         try:
