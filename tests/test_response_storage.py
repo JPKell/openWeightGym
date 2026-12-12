@@ -2,6 +2,7 @@
 
 from contextlib import asynccontextmanager
 import json
+import time
 from types import SimpleNamespace
 
 import httpx
@@ -9,6 +10,8 @@ import pytest
 from starlette.applications import Starlette
 from starlette.testclient import TestClient
 
+from db import Database, migrate
+from db.schemas import RESPONSES
 from loadcoach.groups import Group
 from loadcoach.users import Users
 from turnstile.responses import routes
@@ -102,6 +105,54 @@ def test_create_default_get_input_paging_delete(stored):
     assert client.get(path).status_code == client.delete(path).status_code == 404
 
 
+@pytest.mark.parametrize('stream', [False, True])
+def test_application_attribution_prefers_the_key_over_a_declared_label(stored, stream):
+    client, store, users, _, _ = stored
+    app_key = users.new_key('alice', via='bob', hours=1)
+    for key, label, expected in (
+        (app_key, 'pretend-app', ('bob', 0)),
+        (None, 'app.v2:test_one', ('app.v2:test_one', 1)),
+        (None, 'invalid label', (None, 0)),
+        (None, 'a' * 129, (None, 0)),
+        (None, '', (None, 0)),
+    ):
+        headers = {'X-Suite-Application': label}
+        if key:
+            headers['Authorization'] = 'Bearer ' + key
+        sent = client.post('/v1/responses', headers=headers, json={'model': 'test', 'input': 'Hi', 'stream': stream})
+        assert sent.status_code == 200, sent.text
+        result = events(sent.text)[-1]['response'] if stream else sent.json()
+        record = store.one(users.by_name('alice'), result['id'])
+        assert (record['application'], record['application_declared']) == expected
+
+
+def test_response_migrations_preserve_existing_records_and_clear_default_expiry(tmp_path):
+    source = Database.sqlite(tmp_path/'accounts.db')
+    now = time.time()
+    with source.connection() as connection:
+        migrate(source, connection, 'turnstile.responses', RESPONSES[:1])
+        with connection:
+            connection.execute('INSERT INTO responses VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                ('resp_old', 'owner', 'alice', 'normal', now, now+3600, 'completed', 'test', None, None,
+                 '{"input":[]}', '{"id":"resp_old"}', 'Hello', 30))
+    store = Responses(source, keep_days=lambda: 30)
+    owner = SimpleNamespace(name='alice', identity='owner', group=Group())
+    record = store.one(owner, 'resp_old')
+    assert record['response'] == {'id': 'resp_old'} and record['preview'] == 'Hello'
+    store.prune()
+    assert store.one(owner, 'resp_old')['expires'] == now+3600
+    assert (record['application'], record['application_declared']) == (None, 0)
+    assert store.db.execute('SELECT project,conversation,operation FROM responses').fetchone() == (None, None, None)
+    store.db.close()
+    store = Responses(source)
+    with store.db:
+        store.db.execute('UPDATE responses SET expires=1')
+    assert store.one(owner, 'resp_old')['response'] == record['response']
+    store.prune()
+    assert store.one(owner, 'resp_old')['expires'] is None
+    store.db.close()
+
+
 def test_visibility_and_delete_use_independent_abilities_and_clearance(stored):
     client, _, users, keys, _ = stored
     ordinary = create(client)
@@ -164,6 +215,7 @@ def test_failed_nonstreaming_requests_are_retained(stored):
 
 def test_expiry_account_cleanup_and_quotas(stored, monkeypatch):
     client, store, users, _, calls = stored
+    store.keep_days = lambda: 30
     result = create(client)
     with store.db:
         store.db.execute('UPDATE responses SET expires=1')
@@ -202,7 +254,6 @@ def test_chain_depth_is_bounded(stored):
 def test_retention_setting_prunes_old_created_records(stored):
     client, store, _, _, _ = stored
     create(client)
-    import time
     with store.db:
         store.db.execute('UPDATE responses SET created=?', (time.time()-86400*2,))
     store.keep_days = lambda: 1
@@ -214,27 +265,29 @@ from test_weightroom import desk, sign_in  # noqa: E402, F401
 from turnstile.responses import response_body  # noqa: E402
 
 
-def seed_response(browser, users, owner='pat', text='<script>private & escaped</script>', **settings):
+def seed_response(browser, users, owner='pat', text='<script>private & escaped</script>', *, application_label='', **settings):
     request = {'model': 'sample', 'input': [{'id': 'msg_test', 'type': 'message', 'role': 'user', 'content': text}], **settings}
     response = response_body({'choices': [{'message': {'content': 'Answer', 'reasoning_content': 'Reasoning'}, 'finish_reason': 'stop'}],
         'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}}, request)
-    browser.app.state.responses.save(users.by_name(owner), request, response, 'normal', 42)
+    browser.app.state.responses.save(users.by_name(owner), request, response, 'normal', 42, application_label=application_label)
     return response
 
 
 def test_console_scoping_filters_export_escape_and_confirmation(desk):
     browser, _, users = desk
-    first = seed_response(browser, users)
+    first = seed_response(browser, users, application_label='sample-app')
     seed_response(browser, users, 'jordan', text='other input')
     sign_in(browser, 'pat')
     listing = browser.get('/responses').text
     assert first['id'] in listing and '&lt;script&gt;' in listing and 'other input' not in listing
+    assert '<i title="Self-declared application label">sample-app</i>' in listing
     assert 'All accessible responses' not in listing
     assert 'No stored responses match' in browser.get('/responses?status=failed').text
     detail = browser.get('/responses/'+first['id'])
     assert detail.status_code == 200 and 'data-confirm-two' in detail.text
     assert '<script>private' not in detail.text and 'Reasoning' in detail.text
     assert '/requests/42' in detail.text
+    assert '<i title="Self-declared application label">sample-app</i>' in detail.text
     assert browser.get('/responses/'+first['id']+'?format=json').json() == first
     sign_in(browser, 'jordan')
     assert 'other input' in browser.get('/responses').text

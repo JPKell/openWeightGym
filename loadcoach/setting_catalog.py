@@ -473,7 +473,7 @@ _add('turnstile', 'keep_console_settings_on_front', 'bool', tier='file', scope='
 _add('turnstile', 'toollocker_url', 'text', tier='file', scope='front', page='machine', section='Additional settings', label='Toollocker url')
 _add('turnstile', 'response_max_tool_calls', 'int', tier='now', scope='front', page='tools', section='Tools', label='Tool calls per turn', control='number', min=1, max=10000)
 _add('turnstile', 'response_max_tool_seconds', 'float', tier='now', scope='front', page='tools', section='Tools', label='Tool turn time limit', unit='s', control='number', min=0, max=86400, exclusive_min=True)
-_add('turnstile', 'response_keep_days', 'float', tier='now', scope='front', page='retention', section='Logs and retention', label='Stored Responses retention', unit='days', control='number', min=0, max=3650, exclusive_min=True)
+_add('turnstile', 'response_keep_days', 'float', tier='now', scope='front', page='retention', section='Logs and retention', label='Stored Responses retention', unit='days', control='number', min=0, max=3650, default=0, help='Zero keeps responses until deleted. Changes apply to retained records.')
 _add('turnstile', 'wait', 'float', tier='now', scope='front', page='requests', section='Requests and queue', label='Wait for a node', unit='s', control='number', min=0, exclusive_min=True)
 _add('turnstile', 'allow_caller_to_specify_destination', 'bool', tier='now', scope='front', page='requests', section='Requests and queue', label='Allow callers to choose the node', control='switch')
 _add('turnstile', 'preferred_voice_node', 'text', tier='now', scope='front', page='voice', section='Speech', label='Preferred voice node', control='text', choices_from='voice_nodes')
@@ -756,12 +756,13 @@ for name, default, ceiling, unit, label, minimum in (
     ('extraction_max_mib', 5, 32, 'MiB', 'Extraction image upload', 1),
     ('audio_upload_mib', 32, 256, 'MiB', 'Audio upload', 1),
     ('image_max_megapixels', 32, 128, 'Mi pixels', 'Image pixels', 1),
-    ('responses_max_records', 10000, 1000000, 'records', 'Stored Responses per account', 1),
-    ('responses_max_mib', 256, 8192, 'MiB', 'Stored Responses per account size', 1),
+    ('responses_max_records', 0, 1000000, 'records', 'Stored Responses per account', 0),
+    ('responses_max_mib', 0, 8192, 'MiB', 'Stored Responses per account size', 0),
 ):
     _add('weightroom', name, 'int', tier=NOW, scope='front', page='limits', section='Uploads and content limits',
          label=label, unit=unit, control='number', min=minimum, ceiling=ceiling, default=default,
-         help=f'Applies to new work immediately. Groups may override this value; blank inherits. Ceiling: {ceiling} {unit}, except for superuser groups.')
+         help=(('Zero disables this limit. ' if name.startswith('responses_max_') else '') +
+               f'Applies to new work immediately. Groups may override this value; blank inherits. Ceiling: {ceiling} {unit}, except for superuser groups.'))
 
 
 _add('turnstile', 'allowance_mode', 'choice', tier=NOW, scope='front', page='allowances', section='Spending policy',

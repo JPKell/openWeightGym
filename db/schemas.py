@@ -46,7 +46,26 @@ RESPONSES = (Migration(1, 'front-owned Responses lifecycle and input items', '''
         stored_size INTEGER NOT NULL);
     CREATE INDEX responses_owner_created ON responses(owner,created);
     CREATE INDEX responses_created ON responses(created);
-'''),)
+'''), Migration(2, 'Responses application attribution and context', '''
+    ALTER TABLE responses ADD COLUMN application TEXT;
+    ALTER TABLE responses ADD COLUMN application_declared INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE responses ADD COLUMN project TEXT;
+    ALTER TABLE responses ADD COLUMN conversation TEXT;
+    ALTER TABLE responses ADD COLUMN operation TEXT;
+    CREATE INDEX responses_application_created ON responses(application,created) WHERE application IS NOT NULL;
+    CREATE INDEX responses_project_created ON responses(project,created) WHERE project IS NOT NULL;
+    CREATE INDEX responses_conversation_created ON responses(conversation,created) WHERE conversation IS NOT NULL;
+    CREATE INDEX responses_operation_created ON responses(operation,created) WHERE operation IS NOT NULL;
+'''), Migration(3, 'allow permanent stored Responses', '''
+    ALTER TABLE responses RENAME COLUMN expires TO previous_expires;
+    ALTER TABLE responses ADD COLUMN expires DOUBLE PRECISION;
+    UPDATE responses SET expires=previous_expires;
+    ALTER TABLE responses DROP COLUMN previous_expires;
+    CREATE INDEX responses_expires ON responses(expires) WHERE expires IS NOT NULL;
+''', '''
+    ALTER TABLE responses ALTER COLUMN expires DROP NOT NULL;
+    CREATE INDEX responses_expires ON responses(expires) WHERE expires IS NOT NULL;
+'''))
 
 
 EXTRACTIONS = (Migration(1, 'private extraction sources, jobs and correction revisions', '''
@@ -977,6 +996,23 @@ STREAMS.update({'peer_nodes.' + owner: PEER_NODE_REFERENCES for owner in
                 ('weightroom.accounts', 'weightroom.roles', 'weightroom.benchmarks', 'loadcoach.core')})
 
 
+SSO_OFFLINE = """
+    ALTER TABLE sso_apps ADD COLUMN offline INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE sso_offline_grants (
+        id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES users(identity) ON DELETE CASCADE DEFERRABLE,
+        client_id TEXT NOT NULL REFERENCES sso_apps(client_id) ON DELETE CASCADE DEFERRABLE,
+        created DOUBLE PRECISION NOT NULL, expires DOUBLE PRECISION NOT NULL,
+        auth_time DOUBLE PRECISION NOT NULL, amr TEXT NOT NULL,
+        UNIQUE(account,client_id));
+    CREATE INDEX sso_offline_grants_client ON sso_offline_grants(client_id);
+    CREATE INDEX sso_offline_grants_expires ON sso_offline_grants(expires);
+    ALTER TABLE sso_refresh ADD COLUMN offline TEXT REFERENCES sso_offline_grants(id) ON DELETE CASCADE DEFERRABLE;
+    CREATE INDEX sso_refresh_offline ON sso_refresh(offline) WHERE offline IS NOT NULL;
+    ALTER TABLE keys ADD COLUMN offline TEXT REFERENCES sso_offline_grants(id) ON DELETE CASCADE DEFERRABLE;
+    CREATE INDEX keys_offline ON keys(offline) WHERE offline IS NOT NULL;
+"""
+
+
 SSO = (Migration(1, 'single sign-on apps, shared sign-ins, challenges, codes, refresh tokens, consents and hand-overs', """
     CREATE TABLE sso_apps (
         client_id TEXT PRIMARY KEY, account TEXT NOT NULL UNIQUE REFERENCES users(identity) ON DELETE CASCADE,
@@ -1007,4 +1043,11 @@ SSO = (Migration(1, 'single sign-on apps, shared sign-ins, challenges, codes, re
         created DOUBLE PRECISION NOT NULL, PRIMARY KEY(account, client_id));
     CREATE TABLE sso_tickets (
         hash TEXT PRIMARY KEY, purpose TEXT NOT NULL, session TEXT NOT NULL, expires DOUBLE PRECISION NOT NULL);
-"""),)
+"""), Migration(2, 'offline single sign-on refresh grants', SSO_OFFLINE, SSO_OFFLINE + """
+    ALTER TABLE sso_apps ALTER CONSTRAINT sso_apps_account_fkey DEFERRABLE;
+    ALTER TABLE sso_sessions ALTER CONSTRAINT sso_sessions_account_fkey DEFERRABLE;
+    ALTER TABLE sso_consents ALTER CONSTRAINT sso_consents_account_fkey DEFERRABLE;
+    ALTER TABLE sso_consents ALTER CONSTRAINT sso_consents_client_id_fkey DEFERRABLE;
+"""))
+
+STREAMS["turnstile.sso"] = SSO

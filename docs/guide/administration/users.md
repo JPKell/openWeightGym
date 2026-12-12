@@ -18,6 +18,8 @@ Use [account-management access](/docs/system/abilities#ability-manage-users); ad
 2. Copy the values under **Copy now: shown once** privately. The account's panels expose **Sign-in & group**, **API keys**, **Permissions** and **Limits & tools**.
 3. Review changes and use the account's save action. **Rename** preserves identity; **Move** changes its group.
 
+Use **Single sign-on → Copy sign-in ID** to [link this account to a user's existing site account](/docs/api/link-existing-site).
+
 ## Limits and troubleshooting
 
 **Make a temporary password** and **Forget their authenticator** are explicit recovery actions. **Disable**, key removal and account removal have different scopes; read the confirmation. Recreating a removed name does not inherit the former account's private work. App sessions can do no more than the intersection of app and person access.

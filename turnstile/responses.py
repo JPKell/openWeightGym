@@ -568,7 +568,8 @@ def routes(caller, service, chat_fallback=None):
                         raise Problem('Caller authorization changed.', 403, 'authorization_changed')
                     actual = service.tool_level(current, headers.get('x-loadcoach-trace')) if hasattr(service, 'tool_level') and headers.get('x-loadcoach-trace') else level
                     stored_level = max(level, actual if actual in LEVELS else level, key=LEVELS.index)
-                    store.save(user, saved, result, stored_level, response_headers.get('x-loadcoach-request-id'))
+                    store.save(user, saved, result, stored_level, response_headers.get('x-loadcoach-request-id'),
+                               application_label=request.headers.get('x-suite-application', ''))
             attempted = True
             if tool_context:
                 from turnstile.response_tools import respond as tool_response

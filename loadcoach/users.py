@@ -25,6 +25,7 @@ import math
 import secrets
 import struct
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -379,11 +380,13 @@ class Users:
         if name in self.used:
             self.used[new] = self.used.pop(name)
 
-    def new_key(self, name: str, label: str = "", hours: float | None = None, via: str | None = None, *, days: int | None = None) -> str:
+    def new_key(self, name: str, label: str = "", hours: float | None = None, via: str | None = None, *,
+                days: int | None = None, connection=None) -> str:
         """Make a key for a user and return it. This is the only time it can be seen.
 
         With `hours` it is a session key, and stops working that long from now. `via` names the
-        app it was made through, which it can then do no more than.
+        app it was made through, which it can then do no more than. An explicit connection
+        leaves the commit to the caller that is also binding the key to an SSO grant.
         """
         kind = 'session' if hours is not None else 'api'
         expires = None
@@ -401,13 +404,13 @@ class Users:
             if days:
                 expires = time.time()+days*86400
         key = "lc_" + secrets.token_urlsafe(32)
-        with self.db:
-            self.db.execute(
+        with nullcontext(connection) if connection is not None else self.db as db:
+            db.execute(
                 "INSERT INTO keys (hash, user, label, created, expires, via, kind) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (hash_key(key), name, label, datetime.now().isoformat(timespec="seconds"), expires, via, kind),
             )
             if kind == 'session':
-                self.db.execute('INSERT INTO session_details(key_hash,agent,peer,last_seen) VALUES(?,?,?,?)',
+                db.execute('INSERT INTO session_details(key_hash,agent,peer,last_seen) VALUES(?,?,?,?)',
                                 (hash_key(key), '', '', time.time()))
         return key
 
@@ -421,7 +424,7 @@ class Users:
         """Only this owner's unexpired sign-ins, with opaque revocation identifiers."""
         rows = self.db.execute('SELECT k.hash,k.created,k.expires,k.via,d.agent,d.peer,d.last_seen '
                                'FROM keys k LEFT JOIN session_details d ON d.key_hash=k.hash '
-                               "WHERE k.user=? AND k.kind='session' AND k.expires>? AND NOT (k.sso IS NOT NULL AND k.via IS NOT NULL) "
+                               "WHERE k.user=? AND k.kind='session' AND k.expires>? AND k.scope IS NULL "
                                "ORDER BY k.created DESC", (name, time.time()))
         return [dict(id=key_identity(verifier), created=created, expires=expires, via=via,
                      agent=agent or '', peer=peer or '', last_seen=seen,
@@ -620,6 +623,10 @@ class Users:
                 self.db.execute(
                     "UPDATE users SET password = ?, must_change = ? WHERE name = ?", (hash_password(password), must_change, name)
                 )
+            if (password is not None or enabled is False) and "sso_offline_grants" in self.db.database.tables(self.db):
+                identity = self.identity(name)
+                self.db.execute("DELETE FROM sso_offline_grants WHERE account=? OR client_id IN "
+                                "(SELECT client_id FROM sso_apps WHERE account=?)", (identity, identity))
             if second_step is False:
                 self.db.execute("UPDATE users SET totp = NULL WHERE name = ?", (name,))
 
@@ -643,7 +650,7 @@ class Users:
         sessions: dict[str, int] = {}
         for user, key_hash, label, created, expires, kind in self.db.execute(
             "SELECT user, hash, label, created, expires, kind FROM keys WHERE (expires IS NULL OR expires > ?)"
-            " AND NOT (sso IS NOT NULL AND via IS NOT NULL)", (time.time(),)  # an app's single sign-on tokens are listed with their shared sign-in
+            " AND scope IS NULL", (time.time(),)  # app tokens are listed with their sign-in or grant
         ):
             if kind == 'session':
                 sessions[user] = sessions.get(user, 0) + 1  # sign-ins are counted, not listed one by one

@@ -31,7 +31,7 @@ Each app signs in through its own account.
 1. In **Users**, add an account for the app and limit its group, models and tools as you would for a key: a sign-in through the app can do no more than both the app and the person.
 2. In the account's **Single sign-on** card, fill in the name people see, the **Kind** (**Keeps a secret on its server**, or **Public** for a browser, mobile or desktop app, which must use PKCE), the exact redirect addresses and any after-sign-out addresses.
 3. Tick the **Groups that may sign in to it**. Mark it **Trusted** only for your own apps; others ask each person to agree once.
-4. Tick **May use models on a person’s behalf** to let its access tokens call `/v1`.
+4. Tick **May use models on a person’s behalf** to let its access tokens call `/v1`. Tick **Allows offline access** when it needs to refresh after shared sign-out, subject to the [group’s offline grant policy](/docs/administration/groups).
 5. Select **Register as an app** and copy the client secret shown once (a public app has none). Give the app the client ID, any secret and the issuer address; it reads everything else from the issuer's `/.well-known/openid-configuration`.
 
 ## Use your own sign-in page
@@ -40,7 +40,7 @@ Register the sign-in page as an app as above, tick **This is the sign-in page**,
 
 ## Limits and troubleshooting
 
-The **Single sign-on** card on a person's account lists where they are signed in, and **End** signs them out of that app. Disabling an account or changing its password ends its sign-ins; access already handed to apps stops within the access-token minutes. Everyone can see and end their own sign-ins in **My account**. Sign-ins, refusals and ended sessions are kept in the Event log.
+The **Single sign-on** card on a person's account lists shared sign-ins and offline grants. Use **End** to sign out of every app reached by that shared sign-in. Use **Revoke** to separately end an app's offline grant and its access tokens. Disabling an account or changing its password ends offline access. Everyone can see and revoke their own grants in **My account**. Sign-in and grant activity appear in the Event log.
 
 An app shown `access_denied` is not open to the person's group, or the person declined. `invalid_request` usually means the redirect address differs from the registered one in any character.
 

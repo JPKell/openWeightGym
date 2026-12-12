@@ -1,7 +1,7 @@
 {% extends 'account_base.html' %}
 {% from 'parts.html' import card, alert, confirm_two %}
 {% from 'account_parts.html' import password_form %}
-{% from 'user_parts.html' import phone_numbers_section %}
+{% from 'user_parts.html' import phone_numbers_section, offline_grant_list %}
 {% set account_title = 'Account' %}
 {% set account_hint = 'Review your sign-ins here. Application credentials have their own API keys page.' %}
 {% block account_body %}
@@ -14,8 +14,13 @@
 {% for session in sessions %}<div class="account-session"><div><strong class="d-block">{{ session.device }}</strong><span class="text-secondary small">{% if session.current %}This browser{% elif session.via %}Via {{ session.via }}{% else %}Other sign-in{% endif %}{% if session.peer %} · {{ session.peer }}{% endif %}</span><div class="small text-secondary">{% if session.last_seen %}Last active {{ session.last_seen|timestamp }}{% else %}Started {{ session.created|timestamp }}{% endif %} · Ends {{ session.expires|timestamp }}</div></div>{% if session.current %}<span class="badge bg-green-lt">Current</span>{% else %}<form method="post" action="/account/sessions/{{ session.id }}/remove" class="m-0"><button class="btn btn-outline-danger btn-sm" {{ confirm_two('End this sign-in?') }}>Sign out…</button></form>{% endif %}</div>{% else %}{% if not sessions_error %}<p class="text-secondary mb-0">No active browser sign-ins.</p>{% endif %}{% endfor %}
 {% endcall %}
 {% if shared_sessions %}
-{% call card('Single sign-on', hint='Signed in once, here or on the sign-in page, and every app listed follows. Signing out ends all of them.') %}
+{% call card('Single sign-on', hint='Ending a shared sign-in signs you out of the apps it reached.') %}
 {% for session in shared_sessions %}<div class="account-session"><div><strong class="d-block">{{ session.device }}</strong><span class="text-secondary small">{{ session.apps|join(', ') or 'No app yet' }}{% if session.peer %} · {{ session.peer }}{% endif %}</span><div class="small text-secondary">Signed in on the {{ session.via }}{% if session.second_step %} with your authenticator{% endif %} · Ends {{ session.expires|timestamp }}</div></div>{% if session.current %}<span class="badge bg-green-lt">Current</span>{% else %}<form method="post" action="/account/shared-sign-ins/{{ session.id }}/remove" class="m-0"><button class="btn btn-outline-danger btn-sm" {{ confirm_two('Sign out of every app this sign-in reached?') }}>Sign out…</button></form>{% endif %}</div>{% endfor %}
+{% endcall %}
+{% endif %}
+{% if offline_grants %}
+{% call card('Offline grants', hint='These apps can act on your behalf after you sign out.') %}
+{{ offline_grant_list(offline_grants) }}
 {% endcall %}
 {% endif %}
 {% if phone_numbers %}{{ phone_numbers_section(phone_numbers.numbers, own=true, registration=phone_numbers) }}{% endif %}

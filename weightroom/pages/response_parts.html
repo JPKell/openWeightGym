@@ -1,10 +1,18 @@
 {# Stored Responses reuse request facts, identities and security presentation. #}
 {% from 'parts.html' import more %}
 {% from 'request_parts.html' import security_badge, status_badge %}
+{% macro response_application(record) %}
+{%- if record.application_declared -%}
+<i title="Self-declared application label">{{ record.application }}</i>
+{%- else -%}
+{{ record.application or '—' }}
+{%- endif -%}
+{% endmacro %}
+
 {% macro response_row(record) %}
 <tr>
 <td><a href="/responses/{{ record.id|urlencode }}">{{ record.created|timestamp }}</a></td>
-<td>{{ record.owner_name }}</td><td class="text-break">{{ record.model }}</td>
+<td>{{ record.owner_name }}</td><td class="text-break">{{ response_application(record) }}</td><td class="text-break">{{ record.model }}</td>
 <td>{{ status_badge(record.status, error=record.status == 'failed') }}</td><td>{{ security_badge(record.level) }}</td>
 <td>{{ record.response.usage.input_tokens|count }} / {{ record.response.usage.output_tokens|count }}</td>
 <td class="text-break">{{ record.preview|truncate(120) }}</td><td>{{ 'Yes' if record.previous else '—' }}</td>

@@ -223,7 +223,7 @@ def group_command(users: Users, action: str, arguments: list[str], log: Log | No
     groups = users.groups
     expects = {"list": "", "show": "NAME", "export": "", "add": "NAME [KEY=VALUE ...]", "set": "NAME KEY=VALUE [KEY=VALUE ...]", "remove": "NAME"}
     usage = "The group commands are:\n" + "\n".join(f"  weightroom group {name} {needs}".rstrip() for name, needs in expects.items())
-    usage += "\nKEY is one of can, models, priority, max_lock, max_hold, max_requests, max_sensitivity, max_hosted_spend, session_hours, second_step."
+    usage += "\nKEY is one of can, models, priority, max_lock, max_hold, max_requests, max_sensitivity, max_hosted_spend, session_hours, offline_days, second_step."
 
     if action == "list" and not arguments:
         return table([["NAME", "MEMBERS", "MAY"]] + [[name, str(len(users.members(name))), ", ".join(groups.stored(name).get("can", [])) or "-"] for name in groups])
@@ -771,7 +771,7 @@ def user_adjust(
 
 
 GroupName = Annotated[str, typer.Argument(metavar="NAME", help="The group's name.")]
-GroupSettings = Annotated[list[str], typer.Argument(metavar="KEY=VALUE...", help="KEY is can, models, tools, priority, max_lock, max_hold, max_requests, max_sensitivity, max_hosted_spend, session_hours or second_step. A list is written a,b,c. An empty VALUE takes the setting away.")]
+GroupSettings = Annotated[list[str], typer.Argument(metavar="KEY=VALUE...", help="KEY is can, models, tools, priority, max_lock, max_hold, max_requests, max_sensitivity, max_hosted_spend, session_hours, offline_days or second_step. A list is written a,b,c. An empty VALUE takes the setting away.")]
 
 
 def for_group(ctx: typer.Context, action: str, *arguments: str) -> None:

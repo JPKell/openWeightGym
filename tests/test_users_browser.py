@@ -27,7 +27,7 @@ def choose(page, name):
 
 
 def test_directory_fits_every_width_and_filters_accounts(console):
-    page, _ = console
+    page, users = console
     page.goto('http://console.test/users/cleo')
     for width in (1440, 1024, 768, 390):
         page.set_viewport_size({'width': width, 'height': 1000})
@@ -42,6 +42,10 @@ def test_directory_fits_every_width_and_filters_accounts(console):
             .map(el => el.getBoundingClientRect()).filter(box => box.width && box.height);
             return boxes.every((a, i) => boxes.slice(i + 1).every(b => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }'''), width
     page.set_viewport_size({'width': 1440, 'height': 1000})
+    expect(page.locator('#account-sign-in-id')).to_have_text(users.identity('cleo'))
+    page.evaluate("document.execCommand = () => { window.copied = document.activeElement.value; return true; }")
+    page.get_by_role('button', name='Copy sign-in ID').click()
+    assert page.evaluate('window.copied') == users.identity('cleo')
     page.locator('#user-search').fill('car')
     expect(page.locator('[data-user-choice]:visible')).to_have_count(1)
     expect(page.locator('[data-user-count]')).to_have_text('1')

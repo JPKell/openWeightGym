@@ -499,11 +499,11 @@ def test_the_groups_page_adds_a_group_and_its_own_page_changes_it(desk):
 
     # Every setting is saved as one thing.
     form = {"do": "save", "can": ["load", "lock"], "model": ["small", "big"], "priority": "low", "max_sensitivity": "sensitive", "max_requests": "2", "max_lock": "60",
-            "max_hosted_spend": "1.5", "session_hours": "8", "second_step": "on"}  # fmt: skip
+            "max_hosted_spend": "1.5", "session_hours": "8", "offline_days": "0", "second_step": "on"}  # fmt: skip
     saved = browser.post("/groups/readers", data=form)
     assert "Saved." in saved.text and users.groups.stored("readers") == {
         "can": ["load", "lock"], "models": ["small", "big"], "priority": "low", "max_sensitivity": "sensitive", "max_requests": 2, "max_lock": 60,
-        "max_hosted_spend": 1.5, "session_hours": 8, "second_step": True}  # fmt: skip
+        "max_hosted_spend": 1.5, "session_hours": 8, "offline_days": 0, "second_step": True}  # fmt: skip
     assert 'name="max_hosted_spend" type="number" min="0" step="any" class="form-control form-control-sm" value="1.5"' in saved.text and 'value="big" type="checkbox" class="form-check-input" checked' in saved.text
     page = browser.get("/groups/readers").text
     assert '<summary class="card-header fw-semibold">' not in page
@@ -531,7 +531,7 @@ def test_the_groups_page_adds_a_group_and_its_own_page_changes_it(desk):
                                                        "max_requests": "4", "max_hosted_spend": "2", "session_hours": "6"})
     assert "Saved." in limits.text and users.groups.stored("readers") == {
         "can": ["load", "lock"], "models": ["small", "big"], "priority": "high", "max_sensitivity": "normal", "max_requests": 4,
-        "max_lock": 30, "max_hold": 90, "max_hosted_spend": 2, "session_hours": 6, "second_step": False}  # fmt: skip
+        "max_lock": 30, "max_hold": 90, "max_hosted_spend": 2, "session_hours": 6, "offline_days": 0, "second_step": False}  # fmt: skip
     abilities = browser.post("/groups/readers", data={"do": "abilities", "can": ["load"], "every": "on"})
     assert "Saved." in abilities.text and users.groups.stored("readers")["models"] == "*" and users.groups.stored("readers")["max_requests"] == 4
     # What LoadCoach refuses is said in its words, and what was typed stays in the form.

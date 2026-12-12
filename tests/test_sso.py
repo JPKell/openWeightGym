@@ -87,6 +87,10 @@ class Setup:
         return self.caller.post("/oauth/token", headers=basic(self.app["client_id"], self.app["client_secret"]),
                                 data={"grant_type": "authorization_code", "code": code, "redirect_uri": BACK, "code_verifier": verifier})
 
+    def refresh(self, token, **fields):
+        return self.caller.post("/oauth/token", headers=basic(self.app["client_id"], self.app["client_secret"]),
+                                data={"grant_type": "refresh_token", "refresh_token": token, **fields})
+
 
 def claims_of(caller, id_token):
     """Check an ID token's signature against the published keys, and return its claims."""
@@ -192,6 +196,97 @@ def test_one_sign_in_reaches_the_next_app_without_asking_and_sign_out_ends_it(fa
     assert out == {"redirect": "https://kitchen.example/?state=bye"}
     assert gone.status_code == 401
     assert parse_qs(urlsplit(after["redirect"]).query)["error"] == ["login_required"]
+
+
+OFFLINE_SCOPE = "openid profile owg-models offline_access"
+
+
+def test_offline_refresh_outlives_shared_sign_out_without_extending_the_grant(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller, offline=True)
+        resumed = it.through(scope=OFFLINE_SCOPE)
+        offline = it.exchange(resumed["redirect"]).json()
+        shared = it.exchange(it.authorize(session=resumed["session"], scope="openid").json()["redirect"]).json()
+        assert caller.post("/owg/sso/end-session", headers=it.front, json={"session": resumed["session"]}).status_code == 200
+        assert it.refresh(shared["refresh_token"]).json()["error"] == "invalid_grant"
+        assert caller.get("/loadcoach/me", headers=bearer(offline["access_token"])).json()["via"] == "kitchen"
+        listed = caller.get("/owg/sso/sessions", headers=it.pat).json()
+        grant, = listed["offline_grants"]
+        assert listed["sessions"] == [] and grant["expires"] - grant["created"] == 90 * 86400
+        renewed = it.refresh(offline["refresh_token"], scope="openid profile")
+        assert renewed.status_code == 200, renewed.text
+        token = renewed.json()
+        assert token["refresh_token"] != offline["refresh_token"] and token["scope"] == "openid profile"
+        headers = bearer(token["access_token"])
+        assert caller.get("/oauth/userinfo", headers=headers).json()["sub"] == caller.users.identity("pat")
+        assert caller.get("/v1/models", headers=headers).json()["error"]["code"] == "scope_missing"
+        assert caller.get("/loadcoach/sessions", headers=it.pat).json()["sessions"] == []
+        assert caller.get("/owg/sso/sessions", headers=it.pat).json()["offline_grants"] == [grant]
+        assert it.refresh(offline["refresh_token"]).json()["error"] == "invalid_grant"
+        assert it.refresh(token["refresh_token"]).json()["error"] == "invalid_grant"
+        assert caller.get("/oauth/userinfo", headers=headers).status_code == 401
+
+
+@pytest.mark.parametrize("end_by", ["owner", "administrator", "disable", "password", "expiry", "registration", "remove", "revoke", "renew"])
+def test_offline_grant_end_rules(fake_llama_server, end_by):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller, offline=True)
+        tokens = it.exchange(it.through(scope=OFFLINE_SCOPE)["redirect"]).json()
+        grant, = caller.get("/owg/sso/sessions", headers=it.pat).json()["offline_grants"]
+        if end_by in ("owner", "administrator"):
+            route = "/owg/sso/sessions/" + grant["id"]
+            assert caller.delete(route, headers=it.add("other", "plain")).status_code == 403
+            assert caller.delete(route, headers=it.pat if end_by == "owner" else it.admin).status_code == 200
+        elif end_by == "disable":
+            for enabled in (False, True):
+                assert caller.post("/loadcoach/users/pat", headers=it.admin, json={"enabled": enabled}).status_code == 200
+        elif end_by == "password":
+            assert caller.post("/loadcoach/users/pat", headers=it.admin, json={"temporary_password": True}).status_code == 200
+        elif end_by == "expiry":
+            sso = caller.front.state.sso
+            with sso.db:
+                sso.db.execute("UPDATE sso_offline_grants SET expires=0")
+            assert it.refresh(tokens["refresh_token"]).json()["error"] == "invalid_grant"
+            sso.forget()
+        elif end_by == "registration":
+            for allowed in (False, True):
+                assert caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"offline": allowed}).status_code == 200
+        elif end_by == "remove":
+            assert caller.delete("/owg/sso/apps/kitchen", headers=it.admin).status_code == 200
+        elif end_by == "revoke":
+            auth = basic(it.app["client_id"], it.app["client_secret"])
+            assert caller.post("/oauth/revoke", headers=auth, data={"token": tokens["refresh_token"]}).status_code == 200
+        else:
+            new = it.exchange(it.through(scope=OFFLINE_SCOPE)["redirect"]).json()
+            assert it.refresh(new["refresh_token"]).status_code == 200
+
+        remaining = caller.get("/owg/sso/sessions", headers=it.pat).json()["offline_grants"]
+        assert len(remaining) == (1 if end_by == "renew" else 0)
+        assert grant not in remaining
+        assert it.refresh(tokens["refresh_token"]).json()["error"] == ("invalid_client" if end_by == "remove" else "invalid_grant")
+        assert caller.get("/oauth/userinfo", headers=bearer(tokens["access_token"])).status_code == 401
+
+
+def test_offline_grants_require_app_permission_group_policy_and_consent(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller, trusted=False)
+        denied = it.authorize(scope=OFFLINE_SCOPE).json()["redirect"]
+        assert parse_qs(urlsplit(denied).query)["error"] == ["invalid_scope"]
+        assert caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"offline": True}).status_code == 200
+        asked = it.through(scope=OFFLINE_SCOPE)
+        assert "offline_access" in {item["scope"] for item in asked["consent"]["scopes"]}
+        assert caller.get("/owg/sso/sessions", headers=it.pat).json()["offline_grants"] == []
+        agreed = caller.post("/owg/sso/consent", headers=it.front, json={
+            "challenge": asked["consent"]["challenge"], "flow": "browser-1", "allow": True}).json()
+        assert it.exchange(agreed["redirect"]).status_code == 200
+        assert "offline_access" in caller.get("/.well-known/openid-configuration").json()["scopes_supported"]
+        grant, = caller.get("/owg/sso/sessions", headers=it.pat).json()["offline_grants"]
+        assert caller.delete("/owg/sso/sessions/" + grant["id"], headers=it.pat).status_code == 200
+        silent = it.authorize(session=asked["session"], scope=OFFLINE_SCOPE, prompt="none").json()["redirect"]
+        assert parse_qs(urlsplit(silent).query)["error"] == ["consent_required"]
+        assert caller.patch("/loadcoach/groups/plain", headers=it.admin, json={"offline_days": 0}).status_code == 200
+        denied = it.authorize(session=asked["session"], scope=OFFLINE_SCOPE).json()["redirect"]
+        assert parse_qs(urlsplit(denied).query)["error"] == ["access_denied"]
 
 
 def test_who_may_use_an_app_and_what_an_app_may_ask_for(fake_llama_server):

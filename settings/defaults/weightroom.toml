@@ -162,6 +162,7 @@ trusted_proxies = []
 #   max_hosted_spend  the most one of them may spend on hosted answers in any 24 hours, in
 #                 dollars; 0 (the default) is no limit
 #   session_hours how long a sign-in with a password lasts; 12 unless said. API keys do not end.
+#   offline_days  how long a registered app can refresh after signing in; 90 unless said, 0 disables.
 #   second_step   true if signing in also needs a code from an authenticator app; false unless said
 #
 # Abilities:
@@ -253,11 +254,11 @@ audio_upload_mib = 32
 # Image pixels; Mi pixels. Applies to new work immediately. Groups may override this value; blank inherits. Ceiling: 128 Mi pixels, except for superuser groups.
 image_max_megapixels = 32
 
-# Stored Responses per account; records. Applies to new work immediately. Groups may override this value; blank inherits. Ceiling: 1000000 records, except for superuser groups.
-responses_max_records = 10000
+# Stored Responses per account; 0 disables the record limit. Groups may override it; blank inherits. Ceiling: 1000000 records, except for superuser groups.
+responses_max_records = 0
 
-# Stored Responses per account size; MiB. Applies to new work immediately. Groups may override this value; blank inherits. Ceiling: 8192 MiB, except for superuser groups.
-responses_max_mib = 256
+# Stored Responses per account size; 0 disables the MiB limit. Groups may override it; blank inherits. Ceiling: 8192 MiB, except for superuser groups.
+responses_max_mib = 0
 
 
 # Shared header and page-title name; does not rename services, stores or accounts.
@@ -346,8 +347,8 @@ allowance_period = "rolling_24h"
 # Limits shared by server-run Responses tools and each Tool chat model turn. Changes apply immediately.
 response_max_tool_calls = 25
 response_max_tool_seconds = 900
-# Days stored Responses are kept. Changes apply immediately; above 0, at most 3650.
-response_keep_days = 30
+# Days stored Responses are kept, at most 3650. Zero keeps them until deleted.
+response_keep_days = 0
 
 # Seconds to wait for a compute node to wake. Changes apply to new waits immediately.
 wait = 180

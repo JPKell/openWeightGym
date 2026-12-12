@@ -114,7 +114,8 @@ def check_schema(connection, streams):
             objects = [("index", name) for name, in connection.execute(
                 "SELECT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_index i ON i.indexrelid=c.oid "
                 "JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' "
-                "AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint co WHERE co.conindid=c.oid) ORDER BY c.relname")]
+                "AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint co WHERE co.conindid=c.oid "
+                "AND co.contype IN ('p','u','x')) ORDER BY c.relname")]
             objects += [("custom", name) for name, in connection.execute(
                 "SELECT tgname FROM pg_catalog.pg_trigger WHERE NOT tgisinternal UNION ALL "
                 "SELECT table_name FROM information_schema.views WHERE table_schema='public'")]

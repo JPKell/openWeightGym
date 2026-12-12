@@ -115,7 +115,7 @@ class Settings:
     machines_poll_seconds: float = 10  # how often each machine is asked about itself, and how long a fact stays "ready" (three times this)
     response_max_tool_calls: int = 25  # maximum tool calls per Responses/Tool chat model turn
     response_max_tool_seconds: float = 900  # elapsed seconds allowed per tool-enabled model turn
-    response_keep_days: float = 30  # days stored Responses are retained; adjustable in General settings
+    response_keep_days: float = default_for("turnstile", "response_keep_days")
     keep_days: float = 90  # days the event log is kept here. 0 keeps everything
     role_tries: int = default_for("turnstile","role_tries")
     role_loaded_bonus: float = default_for("turnstile","role_loaded_bonus")

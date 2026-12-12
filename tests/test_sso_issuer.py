@@ -63,6 +63,9 @@ def test_a_browser_signs_in_on_the_sign_in_page_and_comes_back_to_the_app(issuer
     assert discovered["issuer"] == ISSUER and discovered["authorization_endpoint"] == ISSUER + "/oauth/authorize"
     assert console_here.status_code == 404 and issuer_elsewhere.status_code == 404
     assert ISSUER in issuer_elsewhere.text  # says where single sign-on answers
+    from test_weightroom import sign_in
+    sign_in(browser, 'jordan')
+    assert f'id="account-sign-in-id" class="text-break">{info["sub"]}</code>' in browser.get('/users/pat').text
 
 
 def test_while_single_sign_on_is_off_its_addresses_say_so(issuer):
@@ -132,7 +135,7 @@ def test_an_administrator_registers_an_app_and_ends_a_shared_sign_in_from_the_us
     browser.post(f"{ISSUER}/owg/sso/challenges/{challenge}/sign-in", headers=landing, json={"name": "pat", "password": "correct horse"})
     sign_in(browser, "jordan")
     users.add("recipes", "kitchen")
-    registered = browser.post("/users/recipes", data={"do": "sso-save", "sso_title": "Recipes", "sso_kind": "confidential",
+    registered = browser.post("/users/recipes", data={"do": "sso-save", "sso_title": "Recipes", "sso_kind": "confidential", "offline": "on",
                                                       "sso_redirects": "https://recipes.example/cb\n", "sso_group": ["plain"], "trusted": "on"})
     shown = browser.get("/users/recipes")
     emailed = browser.post("/users/pat", data={"do": "email", "email": "pat@example.com"}, follow_redirects=False)
@@ -146,6 +149,7 @@ def test_an_administrator_registers_an_app_and_ends_a_shared_sign_in_from_the_us
 
     assert registered.status_code == 200 and "Client secret" in registered.text and "owgs_" in registered.text
     assert "Recipes" in shown.text and "Save registration" in shown.text and "owgs_" not in shown.text
+    assert 'name="offline" type="checkbox" class="form-check-input" checked' in shown.text
     assert emailed.status_code == 303 and users.email("pat") == "pat@example.com"
     assert "none yet" in pats.text and "sign-in page" in pats.text  # signed in, not yet back at any app
     assert ended.status_code == 303 and left == 0
@@ -164,6 +168,29 @@ def test_my_account_lists_shared_sign_ins_and_ends_one(issuer):
     del other
     ended = browser.post(f"/account/shared-sign-ins/{sid}/remove", follow_redirects=False)
     assert ended.status_code == 303 and users.db.execute("SELECT COUNT(*) FROM sso_sessions").fetchone()[0] == 0
+
+
+def test_offline_grant_can_be_revoked_in_my_account_and_users(issuer):
+    from test_weightroom import sign_in
+
+    browser, users, _, app, _, _ = issuer
+    account = users.identity("pat")
+    sign_in(browser, "pat")
+    for administrator in (False, True):
+        if administrator:
+            sign_in(browser, "jordan")
+        with users.db:
+            users.db.execute("INSERT INTO sso_offline_grants VALUES (?,?,?,?,?,?,?)",
+                             ("offline_console", account, app.client_id, 1, 2e9, 1, '["pwd"]'))
+        page = browser.get("/users/pat" if administrator else "/account")
+        assert "Offline grants" in page.text and "Kitchen" in page.text and ">Revoke</button>" in page.text
+        if administrator:
+            answer = browser.post("/users/pat", data={"do": "sso-end", "session": "offline_console"}, follow_redirects=False)
+        else:
+            answer = browser.post("/account/shared-sign-ins/offline_console/remove", follow_redirects=False)
+            assert "Offline%20access%20revoked" in answer.headers["location"]
+        assert answer.status_code == 303
+        assert users.db.execute("SELECT 1 FROM sso_offline_grants WHERE id='offline_console'").fetchone() is None
 
 
 def test_a_polling_fragment_never_starts_a_silent_sign_in(issuer):

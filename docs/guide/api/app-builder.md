@@ -118,9 +118,9 @@ yours and that `iss` equals the issuer. On failure it comes back with `error`,
 
 | `error` | Meaning |
 |---|---|
-| `access_denied` | The person's group may not use this app, or they declined or cancelled |
+| `access_denied` | The person's group may not use this app or issue offline grants, or they declined or cancelled |
 | `login_required` | `prompt=none`, and nobody is signed in |
-| `consent_required` | `prompt=none`, and the person has not yet agreed to these scopes |
+| `consent_required` | `prompt=none`, and the issuer needs consent for the requested scopes or offline grant |
 | `invalid_scope` | A scope that does not exist or that this app may not ask for |
 | `invalid_request` | PKCE missing or not `S256`, or another malformed parameter |
 | `unsupported_response_type` | `response_type` was not `code` |
@@ -138,6 +138,7 @@ issuer shows the error on its own page.
 | `groups` | `groups`: a list with the account's openWeightGym group |
 | `owg-models` | The access token also works as an API key on the model API, if the app is allowed it |
 | `owg-account` | The registered sign-in page only: change the person's own password and authenticator |
+| `offline_access` | Keep refreshing after shared sign-out. Requires **Allows offline access** on the app registration and a group that allows offline grants |
 
 People are asked to agree to an app's scopes the first time, unless the administrator marked the
 app as trusted.
@@ -154,9 +155,9 @@ sends `client_id` only. The answer, with `Cache-Control: no-store`:
 ```
 
 - A **code** works once, within 60 seconds. Using one twice ends the sign-in it came from.
-- **Refresh tokens rotate**: each refresh returns a new one; keep it and discard the old. Using a
-  spent refresh token ends the person's whole shared sign-in, in every app, because one of the
-  two holders must have stolen it. Treat `invalid_grant` on refresh as "signed out".
+- **Refresh tokens rotate**. Keep the new token and discard the old one. Serialize refreshes for
+  the same sign-in. Using a spent refresh token revokes its offline grant or ends the entire
+  shared sign-in for a session-bound token. On `invalid_grant`, sign the person in again.
 - The **ID token** lasts five minutes. Check its signature against `/oauth/jwks` (by `kid`), and
   that `iss` is the issuer, `aud` is your client ID and `nonce` is yours. Its claims are as things
   stood when it was issued; refresh, or call userinfo, for the current ones.
@@ -166,6 +167,15 @@ sends `client_id` only. The answer, with `Cache-Control: no-store`:
 - With **`owg-models`**, use the access token as the `Authorization: Bearer` key for everything
   else in this brief. It may do only what both the person and the app's own account may.
   Without that scope, the model API answers 403 with the code `scope_missing`.
+
+**Offline access.** Include `offline_access` in the authorization request when the app needs to
+refresh while the person is away. Untrusted apps ask for consent before issuing a new offline
+grant after revocation or expiry. Trusted apps skip the consent screen. The group sets the
+grant's lifetime from sign-in (90 days by default, 0 disables access). Refreshing does not extend
+it. A new sign-in with `offline_access` replaces the previous grant for that person and app.
+The grant ends on expiry, revocation in My account or Users, account disable or password change,
+or when the registration is removed, disabled, or its offline option cleared. Use `/oauth/revoke`
+with the app's refresh token to end the grant and its access tokens explicitly.
 
 Token errors are OAuth-shaped, for example `{"error": "invalid_grant", "error_description": "…"}`:
 `invalid_client` (401: unknown or disabled client, wrong secret), `invalid_grant` (a bad, used or
@@ -178,8 +188,8 @@ page.
 
 **Signing out.** Send the browser to
 `ISSUER/oauth/end-session?id_token_hint=ID_TOKEN&post_logout_redirect_uri=ADDRESS&state=STATE`.
-It ends the shared sign-in: the person is signed out of every app, their access tokens stop
-working at once, and every app's next refresh fails. The browser returns to
+It ends the shared sign-in and immediately revokes its session-bound access and refresh tokens.
+Offline grants persist through shared sign-out. The browser returns to
 `post_logout_redirect_uri` with `state` if that address is registered for the app named by
 `id_token_hint` or `client_id`; otherwise the issuer shows that the person is signed out. Other
 apps are not told directly. They find out when their access token stops working or their refresh
@@ -422,6 +432,8 @@ controls and text, JSON or schema formatting.
   `message` item's `output_text` content.
 - `store: false` keeps no record. Otherwise the response is stored for its owner, and
   `previous_response_id` continues it. New `instructions` replace earlier ones.
+- Stored Responses are kept until deleted by default. The administrator can set expiry or
+  per-account record and byte limits. A configured storage limit returns 409 `storage_limit`.
 - `"stream": true` returns Responses events. Treat `response.completed`, `response.failed` and
   `response.incomplete` as the end.
 - Server-run tools: declare `{"type": "mcp", "server_label": "toollocker", "server_url": "/mcp/docs"}`
@@ -1147,7 +1159,7 @@ mistaken for options.
 
 | Header | Effect |
 |---|---|
-| `X-Suite-Application: my-app` | Labels the app's requests in usage and logs (letters, digits, `.` `_` `:` `-`, up to 128). Invalid labels are not recorded; it grants nothing |
+| `X-Suite-Application: my-app` | Declares a label in usage and logs (1–128 ASCII letters, digits, `.` `_` `:` `-`). The console's stored Responses ledger shows it in italics when the key has no app attribution. A key issued through an app records that app's account in the ledger regardless of this header. Invalid labels are ignored. The header grants no permissions |
 | `X-Suite-Node: NAME` | The compute node to use, as `?node=NAME` does |
 | `X-LoadCoach-Trace: job-42` | Groups related calls as one piece of work (1–128 letters, digits, `.` `-` `_` `:`). A trace keeps its highest sensitivity |
 | `X-LoadCoach-Priority: high` | `high`, `normal` or `low` admission order; high needs the `high` ability |

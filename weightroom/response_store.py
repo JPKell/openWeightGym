@@ -1,4 +1,4 @@
-"""Control-node-owned Responses records, current-clearance access and bounded history."""
+"""Control-node-owned Responses records, current-clearance access and optional retention."""
 
 import copy
 import json
@@ -6,15 +6,16 @@ import secrets
 import time
 
 from db import database, migrate
-from loadcoach.content_limits import ContentLimits, value as limit_value
+from loadcoach.content_limits import ContentLimits
 from db.schemas import RESPONSES
 from loadcoach.groups import LEVELS
+from loadcoach.observability import LABEL
+from loadcoach.setting_catalog import default_for
 from weightroom.extraction import Problem
 from weightroom.extraction_store import encoded
 
-MAX_RECORDS = limit_value(None, "responses_max_records")
-MAX_BYTES = limit_value(None, "responses_max_mib") * 1024 * 1024
-COLUMNS = 'id,owner,owner_name,level,created,expires,status,model,previous,request_id,request,response,preview,stored_size'
+COLUMNS = ('id,owner,owner_name,level,created,expires,status,model,previous,request_id,'
+           'request,response,preview,stored_size,application,application_declared')
 
 
 def owner_of(user):
@@ -46,7 +47,7 @@ def input_preview(items):
 
 class Responses:
     """Store lifecycle data beside control node accounts, included in existing backups and transfers."""
-    def __init__(self, source, keep_days=lambda: 30, content_limits=None):
+    def __init__(self, source, keep_days=lambda: default_for('turnstile', 'response_keep_days'), content_limits=None):
         """Open the shared accounts database and migrate the owning Turnstile stream."""
         source = database(source)
         self.db = source.connect(check_same_thread=False)
@@ -55,35 +56,60 @@ class Responses:
         self.limits = content_limits or ContentLimits()
 
     def prune(self):
-        """Remove expired records and apply a newly shortened retention setting."""
-        now = time.time()
+        """Apply current retention, clearing earlier deadlines when retention is unlimited."""
+        condition, values = self.retained()
         with self.db:
-            self.db.execute('DELETE FROM responses WHERE expires<=? OR created<=?', (now, now - self.keep_days()*86400))
+            if values:
+                self.db.execute('DELETE FROM responses WHERE NOT (' + condition + ')', values)
+            else:
+                self.db.execute('UPDATE responses SET expires=NULL WHERE expires IS NOT NULL')
+
+    def retained(self):
+        """Use the same retention policy to read, count and prune records."""
+        days = self.keep_days()
+        if not days:
+            return '1=1', ()
+        now = time.time()
+        return '(expires IS NULL OR expires>?) AND created>?', (now, now - days*86400)
 
     def capacity(self, owner, extra=0, user=None):
         """Refuse new stored state before inference when the per-account quota is full."""
-        count, size = self.db.execute('SELECT COUNT(*),COALESCE(SUM(stored_size),0) FROM responses WHERE owner=? AND expires>?',
-                                      (owner, time.time())).fetchone()
         limits = self.limits.for_user(user)
-        if count >= limits["responses_max_records"] or size + extra > limits["responses_max_mib"] * 2**20:
-            raise Problem(f'Stored Responses limit reached ({limits["responses_max_records"]:,} records or {limits["responses_max_mib"]} MiB). Delete older responses or send store:false.', 409, 'storage_limit')
+        record_limit, mib_limit = limits["responses_max_records"], limits["responses_max_mib"]
+        if not (record_limit or mib_limit):
+            return
+        condition, values = self.retained()
+        count, size = self.db.execute('SELECT COUNT(*),COALESCE(SUM(stored_size),0) FROM responses WHERE owner=? AND ' + condition,
+                                      (owner, *values)).fetchone()
+        if record_limit and count >= record_limit:
+            limit = f'{record_limit:,} records'
+        elif mib_limit and size + extra > mib_limit * 2**20:
+            limit = f'{mib_limit:,} MiB'
+        else:
+            return
+        raise Problem(f'Stored Responses limit reached ({limit}). Delete older responses or send store:false.', 409, 'storage_limit')
 
-    def save(self, user, request, response, level, request_id=None):
-        """Save only completed attempts, including failed or incomplete final objects."""
+    def save(self, user, request, response, level, request_id=None, *, application_label=''):
+        """Save final objects, preferring the authenticated key's app to a caller-supplied label."""
         asked, result = encoded(request), encoded(response)
         size = len(asked.encode()) + len(result.encode())
         now = time.time()
+        days = self.keep_days()
+        via = getattr(user, 'via', None)
+        declared = not via and bool(LABEL.fullmatch(application_label))
+        application = application_label if declared else via
         with self.db:
             self.capacity(owner_of(user), size, user)
-            self.db.execute('INSERT INTO responses (' + COLUMNS + ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                (response['id'], owner_of(user), user.name, level, now, now + self.keep_days()*86400,
+            self.db.execute('INSERT INTO responses (' + COLUMNS + ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                (response['id'], owner_of(user), user.name, level, now, now + days*86400 if days else None,
                  response['status'], response['model'], request.get('previous_response_id'), str(request_id) if request_id else None,
-                 asked, result, input_preview(request['input']), size))
+                 asked, result, input_preview(request['input']), size, application, int(declared)))
 
     def one(self, user, identifier, *, delete=False, own=False):
         """Return the same 404 for absent, foreign, expired or above-clearance records."""
-        row = self.db.execute('SELECT ' + COLUMNS + ' FROM responses WHERE id=? AND expires>? AND created>?',
-                              (identifier, time.time(), time.time()-self.keep_days()*86400)).fetchone()
+        condition, values = self.retained()
+        row = self.db.execute('SELECT ' + COLUMNS + ' FROM responses WHERE id=? AND ' + condition,
+                              (identifier, *values)).fetchone()
         found = dict(zip(COLUMNS.split(','), row)) if row else None
         ability = 'manage-users' if delete else 'see-log'
         if (not found or LEVELS.index(found['level']) > LEVELS.index(user.group.max_sensitivity)
@@ -164,8 +190,9 @@ class Responses:
     def listing(self, user, filters, *, limit=25, offset=0):
         """Page scoped previews in SQL, sharing the exact predicate with the total count."""
         levels = LEVELS[:LEVELS.index(user.group.max_sensitivity)+1]
-        where = ['expires>?', 'created>?', 'level IN (' + ','.join('?' for _ in levels) + ')']
-        values = [time.time(), time.time()-self.keep_days()*86400, *levels]
+        condition, retained = self.retained()
+        where = [condition, 'level IN (' + ','.join('?' for _ in levels) + ')']
+        values = [*retained, *levels]
         if 'see-log' not in user.group.can or filters.get('scope', 'own') != 'all':
             where.append('owner=?'); values.append(owner_of(user))
         for key in ('model', 'status'):

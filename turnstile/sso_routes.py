@@ -268,6 +268,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         return {"client_id": app.client_id, "account": account.name if account else None, "title": app.title, "kind": app.kind,
                 "redirects": list(app.redirects), "logout_redirects": list(app.logout_redirects), "trusted": app.trusted,
                 "sign_in_page": app.sign_in_page, "groups": list(app.groups), "models": app.models, "enabled": app.enabled,
+                "offline": app.offline,
                 **({"client_secret": secret} if secret else {})}
 
     def manager(request: Request, name: str | None = None):
@@ -306,7 +307,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         name = request.path_params["name"]
         if denied := manager(request, name):
             return denied
-        asked = await read_json(request, {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled"})
+        asked = await read_json(request, {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline"})
         if isinstance(asked, Response):
             return asked
         existed = sso.app_for(users.identity(name) or "") is not None
@@ -342,7 +343,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
     # ---- one's own shared sign-ins ------------------------------------------------------------
 
     async def sessions(request: Request) -> Response:
-        """Live shared sign-ins: one's own, or another account's with manage-users."""
+        """Live shared sign-ins and offline grants: one's own, or another account's with manage-users."""
         user = who(request)
         if user is None:
             return error(401, "Missing or wrong API key.")
@@ -351,23 +352,29 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
             return denied
         current = sso.sso_of_key(key_of(request))
         listed = [{**one, "current": one["id"] == current} for one in sso.sessions_of(name)]
-        return JSONResponse({"sessions": listed}, headers={"cache-control": "private, no-store"})
+        return JSONResponse({"sessions": listed, "offline_grants": sso.offline_grants(name)},
+                            headers={"cache-control": "private, no-store"})
 
     async def session_end(request: Request) -> Response:
-        """End one shared sign-in: one's own, or another account's with manage-users. Every app it signed in to follows."""
+        """End a shared sign-in or revoke an offline grant with the same ownership checks."""
         user = who(request)
         if user is None:
             return error(401, "Missing or wrong API key.")
         sid = request.path_params["sid"]
-        owner = next((name for (name,) in users.db.execute(
-            "SELECT u.name FROM sso_sessions s JOIN users u ON u.identity=s.account WHERE s.id=?", (sid,))), None)
-        if owner is None:
-            return error(404, "No such shared sign-in.")
+        row = users.db.execute("SELECT u.name,0 FROM sso_sessions s JOIN users u ON u.identity=s.account WHERE s.id=? "
+                               "UNION ALL SELECT u.name,1 FROM sso_offline_grants g "
+                               "JOIN users u ON u.identity=g.account WHERE g.id=?", (sid, sid)).fetchone()
+        if row is None:
+            return error(404, "No such shared sign-in or offline grant.")
+        owner, offline = row
         if owner != user.name and (denied := manager(request, owner)):
             return denied
-        sso.end(sid)
-        log.add("sso", "session-revoked", user.name, address(request), name=owner)
-        return JSONResponse({"ended": True})
+        if offline:
+            sso.end_offline(sid)
+        else:
+            sso.end(sid)
+        log.add("sso", "offline-revoked" if offline else "session-revoked", user.name, address(request), name=owner)
+        return JSONResponse({"ended": True, **({"offline": True} if offline else {})})
 
     # ---- self-service for the sign-in page ----------------------------------------------------
 

@@ -732,7 +732,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     from loadcoach.content_limits import ContentLimits, contracts as content_contracts
     content_limits = ContentLimits(lambda name: getattr(settings, name))
     response_store = Responses(database_registry.database('weightroom.accounts'),
-        lambda: response_settings.of('turnstile').get('response_keep_days', response_defaults.get('response_keep_days', 30)))
+        lambda: response_settings.of('turnstile').get('response_keep_days',
+            response_defaults.get('response_keep_days', default_for('turnstile', 'response_keep_days'))))
     plugins = PluginRegistry(
         Path(settings.plugins_dir) if settings.plugins_dir else data.parent / "plugins",
         data,
@@ -1642,7 +1643,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         for session in rows:
             session['device'] = device_name(session['agent'])
         shared = await ask('GET', '/owg/sso/sessions', person.key)  # single sign-on: the apps each shared sign-in reached
-        shared_rows = shared.json().get('sessions', []) if shared.is_success else []
+        shared_sign_ins = shared.json() if shared.is_success else {}
+        shared_rows = shared_sign_ins.get('sessions', [])
         for session in shared_rows:
             session['device'] = device_name(session['agent'])
         is_keys = opened == 'keys' or bool(new_key)
@@ -1653,6 +1655,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 'reason': 'Phone numbers are unavailable. Try again later.'}
         return page(request, 'account_keys.html' if is_keys else 'account.html', person,
                     status=400 if failed else 200, me=me, sessions=rows, shared_sessions=shared_rows,
+                    offline_grants=shared_sign_ins.get('offline_grants', []),
                     sessions_error=not sessions.is_success, said=said or asked.get("said", ""),
                     new_key=new_key, failed=failed or asked.get('failed') == '1',
                     phone_numbers=phone_numbers,
@@ -4992,9 +4995,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         told = await issuer.config()
         app, sessions = await asyncio.gather(ask("GET", f"/owg/sso/apps/{quote(name, safe='')}", person.key),
                                              ask("GET", "/owg/sso/sessions", person.key, params={"name": name}))
+        listed = sessions.json() if sessions.is_success else {}
         return {"on": bool(told.get("issuer")), "issuer": told.get("issuer", ""),
                 "app": app.json() if app.status_code == 200 else None,
-                "sessions": sessions.json().get("sessions", []) if sessions.status_code == 200 else []}
+                "sessions": listed.get("sessions", []), "offline_grants": listed.get("offline_grants", [])}
 
     def lines_of(value: str) -> list[str]:
         """The non-empty lines of a text area, trimmed."""
@@ -5027,7 +5031,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}", person.key, json={
                 "title": one("sso_title") or name, "kind": one("sso_kind") or "confidential",
                 "redirects": lines_of(one("sso_redirects")), "logout_redirects": lines_of(one("sso_logout")),
-                "groups": form.get("sso_group", []), **{field: field in form for field in ("trusted", "sign_in_page", "models")},
+                "groups": form.get("sso_group", []), **{field: field in form for field in ("trusted", "sign_in_page", "models", "offline")},
                 "enabled": "sso_off" not in form})
         elif do == "sso-secret":
             answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}/secret", person.key)
@@ -5152,7 +5156,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if answer.status_code == 200:
             known = answer.json()
             do = one("do")
-            limits = ("priority", "max_sensitivity", "max_hold", "max_lock", "max_requests", "max_hosted_spend", "session_hours")
+            limits = ("priority", "max_sensitivity", "max_hold", "max_lock", "max_requests", "max_hosted_spend", "session_hours", "offline_days")
             if do == "abilities":
                 can = set(form.get("can", []))
                 made = {

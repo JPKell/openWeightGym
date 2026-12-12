@@ -68,6 +68,57 @@ def test_postgresql_responses_clearance_retention_backup_and_transfer(postgres, 
     copied.db.close()
 
 
+def test_postgresql_offline_grant_survives_transfer_and_is_revoked_with_its_keys(postgres, tmp_path):
+    from db.schemas import SSO
+    from db.transfer import copy_store
+    from test_sso import BACK, CHALLENGE, ISSUER, VERIFIER
+    from turnstile.sso import SingleSignOn
+    from urllib.parse import parse_qs, urlsplit
+
+    users = Users(postgres, {'members': read_group('members', {'offline_days': 3})})
+    users.add('person', 'members')
+    users.add('app', 'members')
+    migrate(postgres, users.db, 'turnstile.sso', SSO[:1])
+    with users.db:
+        users.db.execute("INSERT INTO sso_apps (client_id,account,title,kind,redirects,logout_redirects,trusted,groups,created) "
+                         "VALUES (?,?,?,?,?,?,?,?,?)",
+                         ('client', users.identity('app'), 'App', 'public', json.dumps([BACK]), '[]', 1, '["members"]', time.time()))
+    log = Log(postgres)
+    setting = {'sso_issuer': ISSUER}.get
+    sso = SingleSignOn(users, log, tmp_path/'keys', setting)
+    assert not sso.app('client').offline
+    sso.register('app', {'offline': True})
+    sid = sso.start('person', users.groups.get('members'), False, 'console', '', '')
+    redirect = sso.authorize({'client_id': 'client', 'redirect_uri': BACK, 'scope': 'openid offline_access',
+                              'response_type': 'code', 'code_challenge': CHALLENGE, 'code_challenge_method': 'S256'},
+                             sso.cookie_for(sid), 'flow')['redirect']
+    code = parse_qs(urlsplit(redirect).query)['code'][0]
+    tokens = sso.token({'grant_type': 'authorization_code', 'redirect_uri': BACK, 'code': code,
+                        'code_verifier': VERIFIER}, 'client', None)
+    sso.end(sid)
+    users.db.close()
+    log.db.close()
+
+    target = Database.sqlite(tmp_path/'moved.db')
+    assert copy_store(postgres, target)['state'] == 'verified'
+    with postgres.transaction() as connection:
+        connection.execute("DROP SCHEMA public CASCADE")
+        connection.execute("CREATE SCHEMA public")
+    assert copy_store(target, postgres)['state'] == 'verified'
+    copied = Users(postgres, {})
+    log = Log(postgres)
+    issuer = SingleSignOn(copied, log, tmp_path/'keys', setting)
+    refreshed = issuer.token({'grant_type': 'refresh_token', 'refresh_token': tokens['refresh_token']}, 'client', None)
+    assert issuer.userinfo(refreshed['access_token'])['sub'] == copied.identity('person')
+    grant, = issuer.offline_grants('person')
+    assert grant['expires'] - grant['created'] == 3 * 86400
+    assert issuer.end_offline(grant['id'])
+    assert copied.by_key(refreshed['access_token']) is None
+    assert copied.db.execute('SELECT COUNT(*) FROM sso_refresh').fetchone()[0] == 0
+    copied.db.close()
+    log.db.close()
+
+
 def test_postgresql_mixed_response_batch_lines_and_transfer(postgres, tmp_path):
     from loadcoach.batches import lines_of
     from db.transfer import copy_store

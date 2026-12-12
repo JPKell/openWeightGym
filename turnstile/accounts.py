@@ -348,6 +348,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         usage = {"usage": [{"days": span, **log.usage(name, span * 86400)} for span in (1, 7, days)], "keep_days": log.keep_days}
         why_not = ONES_OWN if user.name == name and "own" in own_closed(user) else too_far(user, name)
         return JSONResponse({**found[0], **usage, "why_not": why_not,
+            **({"sign_in_id": users.identity(name)} if user.can("manage-users") else {}),
             **({'phone_numbers': phone_numbers(users.identity(name))} if user.can('manage-settings') else {})})
 
     async def user_add(request: Request, user: User) -> Response:
@@ -496,7 +497,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
 
     # ---- groups -----------------------------------------------------------------------------
 
-    GROUP_SETTINGS = {"can", "models", "tools", "priority", "max_hold", "max_lock", "max_requests", "max_sensitivity", "max_hosted_spend", "session_hours", "second_step", "limits"}
+    GROUP_SETTINGS = {"can", "models", "tools", "priority", "max_hold", "max_lock", "max_requests", "max_sensitivity", "max_hosted_spend", "session_hours", "offline_days", "second_step", "limits"}
 
     async def group_list(request: Request, user: User) -> Response:
         """Every group with all its settings and its members, and every ability there is with what it allows.

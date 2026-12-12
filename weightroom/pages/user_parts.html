@@ -1,5 +1,5 @@
 {% from 'navigation_parts.html' import pill_link %}
-{% from 'parts.html' import card, empty_row, confirm_two, alert %}
+{% from 'parts.html' import card, empty_row, confirm_two, alert, swaps %}
 {# The Users directory and its account page (users.html), the Groups directory (groups.html), and the sample proposals (users_designs.html), share these pieces.
    An account here is a row of LoadCoach's /loadcoach/users with what account_facts in app.py adds: kind, state, attention, custom.
    A group is a row of /loadcoach/groups with what group_facts adds: kind ("group"), state, superuser, filters. #}
@@ -14,6 +14,22 @@
 ] %}
 
 {% set account_states = {'active': 'Active', 'invited': 'Invited', 'disabled': 'Disabled', 'editable': 'Editable', 'read-only': 'Read only'} %}
+
+{% macro offline_grant_list(grants, admin_action='') %}
+<ul class="list-group list-group-flush mb-0">
+{% for grant in grants %}
+  <li class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 px-0">
+    <div><strong>{{ grant.app }}</strong><div class="small text-secondary">Ends {{ grant.expires|timestamp }}</div></div>
+    {% set action = admin_action or '/account/shared-sign-ins/' ~ (grant.id|urlencode) ~ '/remove' %}
+    <form method="post" action="{{ action }}" class="m-0" {% if admin_action %}{{ swaps() }}{% endif %}>
+      {% if admin_action %}<input type="hidden" name="session" value="{{ grant.id }}">{% endif %}
+      <button class="btn btn-outline-danger btn-sm" {% if admin_action %}name="do" value="sso-end"{% endif %}
+        {{ confirm_two('End this app’s offline access?') }}>Revoke</button>
+    </form>
+  </li>
+{% endfor %}
+</ul>
+{% endmacro %}
 
 {# Initials. A person is round; a program, which has keys and no password, is square and monospaced; a group is a rounded square. #}
 {% macro account_avatar(account=None, class_='') -%}

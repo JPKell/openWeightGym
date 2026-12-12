@@ -160,6 +160,10 @@
             <label for="session_hours" class="form-label">Signed-in session <small class="text-secondary">hours</small></label>
             <input id="session_hours" name="session_hours" type="number" min="0" max="8760" step="any" class="form-control form-control-sm" value="{{ showing.session_hours }}">
           </div>
+          <div class="col-sm-6">
+            <label for="offline_days" class="form-label">Offline grants <small class="text-secondary">days, 0 disables</small></label>
+            <input id="offline_days" name="offline_days" type="number" min="0" max="36500" class="form-control form-control-sm" value="{{ showing.offline_days }}">
+          </div>
           <div class="col-sm-6 d-flex align-items-end">
             <div class="form-check form-switch mb-1">
               <input id="second_step" name="second_step" type="checkbox" class="form-check-input" {{ "checked" if showing.second_step }}>

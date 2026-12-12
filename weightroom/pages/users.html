@@ -2,7 +2,7 @@
 {% from "parts.html" import form_actions, card, said_box, swaps, page_header, section_title, more, alert, empty_row, confirm_loss, confirm_two %}
 {% from "navigation_parts.html" import pills %}
 {% from "deferred.html" import loading %}
-{% from "user_parts.html" import account_choice, account_avatar, account_status, ability_categories, phone_numbers_section %}
+{% from "user_parts.html" import account_choice, account_avatar, account_status, ability_categories, phone_numbers_section, offline_grant_list %}
 {% from 'kpi_parts.html' import kpi_row, kpi %}
 {% block title %}{{ user.name }} · Users · openWeightGym{% endblock %}
 {% block scripts %}<link rel="stylesheet" href="/static/usage.css?v=2"><link rel="stylesheet" href="/static/users.css?v=5"><script src="/static/users.js?v=3" defer></script>{% endblock %}
@@ -201,6 +201,14 @@
     {% if sso %}
     {% set app = sso.app %}
     {% call card('Single sign-on', id='account-sso', class_='account-panel', attrs={'data-panel': 'sso'}, hint='Where this account is signed in through single sign-on, and, for an app’s own account, its registration.' if sso.on else 'Single sign-on is off: set its issuer address in Settings → Security.') %}
+      {% if user.sign_in_id %}
+      <dl class="account-facts">
+        <div><dt>Sign-in ID</dt><dd class="d-flex flex-wrap align-items-center gap-2">
+          <code id="account-sign-in-id" class="text-break">{{ user.sign_in_id }}</code>
+          <button class="btn btn-outline-secondary btn-sm" type="button" data-copy-target="account-sign-in-id">Copy sign-in ID</button>
+        </dd></div>
+      </dl>
+      {% endif %}
       {{ section_title("Shared sign-ins", level=3) }}
       <div class="table-responsive">
       <table class="table table-sm align-middle">
@@ -221,6 +229,11 @@
       </table>
       </div>
 
+      {% if sso.offline_grants %}
+      {{ section_title("Offline grants", level=3) }}
+      {{ offline_grant_list(sso.offline_grants, admin_action=here) }}
+      {% endif %}
+
       {{ section_title("As an app", level=3) }}
       <p class="form-hint">An app’s own account caps what its sign-ins may do. {% if app %}Apps use client ID <code>{{ app.client_id }}</code>{% if sso.issuer %} and the issuer <code>{{ sso.issuer }}</code>{% endif %}.{% else %}Register this account to let an app sign people in with single sign-on.{% endif %}</p>
       <fieldset {{ "disabled" if user.why_not }}>
@@ -239,6 +252,7 @@
         <div class="col-12">
           <div class="form-check form-switch"><input id="sso-trusted" name="trusted" type="checkbox" class="form-check-input" {{ "checked" if app and app.trusted }}><label for="sso-trusted" class="form-check-label">Trusted: one of yours, so people are not asked to agree</label></div>
           <div class="form-check form-switch"><input id="sso-models" name="models" type="checkbox" class="form-check-input" {{ "checked" if app and app.models }}><label for="sso-models" class="form-check-label">May use models on a person’s behalf (<code>owg-models</code>)</label></div>
+          <div class="form-check form-switch"><input id="sso-offline" name="offline" type="checkbox" class="form-check-input" {{ "checked" if app and app.offline }}><label for="sso-offline" class="form-check-label">Allows offline access (<code>offline_access</code>)</label></div>
           <div class="form-check form-switch"><input id="sso-page" name="sign_in_page" type="checkbox" class="form-check-input" {{ "checked" if app and app.sign_in_page }}><label for="sso-page" class="form-check-label">This is the sign-in page (<code>owg-account</code>; there is one)</label></div>
           {% if app %}<div class="form-check form-switch"><input id="sso-off" name="sso_off" type="checkbox" class="form-check-input" {{ "checked" if not app.enabled }}><label for="sso-off" class="form-check-label">Turned off: nobody signs in to it for now</label></div>{% endif %}
         </div>

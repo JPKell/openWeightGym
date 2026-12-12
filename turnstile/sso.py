@@ -18,8 +18,7 @@ How the pieces fit (the plan is docs/single-sign-on-plan.md):
 - The app exchanges a single-use code, with PKCE, for an access token, an ID token and a refresh
   token. The access token is an ordinary session key made through the app's own account, so
   every check keys already have applies to it, and `scope` limits what it may reach.
-- Refresh tokens rotate. Using a spent one ends the whole shared sign-in, since one of the two
-  holders must be a thief.
+- Refresh tokens rotate. Using a spent one revokes its offline grant or ends its shared sign-in.
 
 All state lives in the control node accounts store, beside the accounts it refers to.
 """
@@ -49,6 +48,7 @@ SCOPES = {
     "groups": "See which group you are in",
     "owg-models": "Use the models you may use, on your behalf",
     "owg-account": "Change your password and authenticator",
+    "offline_access": "Let this app act on your behalf after you sign out",
 }
 CHALLENGE_SECONDS = 600  # time to sign in on the sign-in page
 CODE_SECONDS = 60  # an authorization code must be exchanged at once
@@ -102,6 +102,7 @@ class App:
     groups: tuple[str, ...]
     models: bool
     enabled: bool
+    offline: bool
 
     def allows(self, scope: str) -> bool:
         """Whether this app may ever be given a scope."""
@@ -109,17 +110,19 @@ class App:
             return self.models
         if scope == "owg-account":
             return self.sign_in_page
+        if scope == "offline_access":
+            return self.offline
         return scope in SCOPES
 
 
-APP_COLUMNS = "client_id,account,title,kind,secret,redirects,logout_redirects,trusted,sign_in_page,groups,models,enabled"
+APP_COLUMNS = "client_id,account,title,kind,secret,redirects,logout_redirects,trusted,sign_in_page,groups,models,enabled,offline"
 
 
 def app_of(row) -> App:
     """An App from one `sso_apps` row."""
-    client_id, account, title, kind, secret, redirects, logout, trusted, page, groups, models, enabled = row
+    client_id, account, title, kind, secret, redirects, logout, trusted, page, groups, models, enabled, offline = row
     return App(client_id, account, title, kind, secret, tuple(json.loads(redirects)), tuple(json.loads(logout)),
-               bool(trusted), bool(page), tuple(json.loads(groups)), bool(models), bool(enabled))
+               bool(trusted), bool(page), tuple(json.loads(groups)), bool(models), bool(enabled), bool(offline))
 
 
 def check_address(value: str, what: str) -> str:
@@ -241,29 +244,29 @@ class SingleSignOn:
         """Register an account as an app, or change its registration. Returns it and a new secret, shown once.
 
         `settings` may set title, kind, redirects, logout_redirects, trusted, sign_in_page, groups,
-        models and enabled. A confidential app gets a secret when it is registered; changing kind
+        models, enabled and offline. A confidential app gets a secret when it is registered; changing kind
         from public to confidential makes one too.
         """
         account = self.users.identity(account_name)
         if account is None:
             raise ValueError(f"No user named {account_name!r}.")
-        known = {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled"}
+        known = {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline"}
         if extra := settings.keys() - known:
             raise ValueError(f"An app's registration may set {sorted(known)}, nothing else; not {sorted(extra)}.")
         current = self.app_for(account)
         merged = {"title": account_name, "kind": "confidential", "redirects": [], "logout_redirects": [], "trusted": False,
-                  "sign_in_page": False, "groups": [], "models": False, "enabled": True}
+                  "sign_in_page": False, "groups": [], "models": False, "enabled": True, "offline": False}
         if current:
             merged.update(title=current.title, kind=current.kind, redirects=list(current.redirects),
                           logout_redirects=list(current.logout_redirects), trusted=current.trusted, sign_in_page=current.sign_in_page,
-                          groups=list(current.groups), models=current.models, enabled=current.enabled)
+                          groups=list(current.groups), models=current.models, enabled=current.enabled, offline=current.offline)
         merged.update(settings)
         title = merged["title"]
         if not isinstance(title, str) or not title.strip() or len(title) > 80:
             raise ValueError("Give the app a name of at most 80 characters.")
         if merged["kind"] not in ("confidential", "public"):
             raise ValueError("kind is confidential (the app keeps a secret on its server) or public (PKCE only).")
-        for field in ("trusted", "sign_in_page", "models", "enabled"):
+        for field in ("trusted", "sign_in_page", "models", "enabled", "offline"):
             if not isinstance(merged[field], bool):
                 raise ValueError(f"{field} is true or false.")
         for field in ("redirects", "logout_redirects", "groups"):
@@ -284,13 +287,16 @@ class SingleSignOn:
             if merged["sign_in_page"]:  # there is one sign-in page
                 self.db.execute("UPDATE sso_apps SET sign_in_page = 0 WHERE account <> ?", (account,))
             values = (title.strip(), merged["kind"], stored, json.dumps(redirects), json.dumps(logout), merged["trusted"],
-                      merged["sign_in_page"], json.dumps(list(dict.fromkeys(merged["groups"]))), merged["models"], merged["enabled"])
+                      merged["sign_in_page"], json.dumps(list(dict.fromkeys(merged["groups"]))), merged["models"], merged["enabled"],
+                      merged["offline"])
             if current:
                 self.db.execute("UPDATE sso_apps SET title=?,kind=?,secret=?,redirects=?,logout_redirects=?,trusted=?,sign_in_page=?,"
-                                "groups=?,models=?,enabled=? WHERE account=?", (*values, account))
+                                "groups=?,models=?,enabled=?,offline=? WHERE account=?", (*values, account))
+                if not merged["offline"] or not merged["enabled"]:
+                    self.db.execute("DELETE FROM sso_offline_grants WHERE client_id=?", (current.client_id,))
             else:
                 self.db.execute("INSERT INTO sso_apps (client_id,account,title,kind,secret,redirects,logout_redirects,trusted,"
-                                "sign_in_page,groups,models,enabled,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                "sign_in_page,groups,models,enabled,offline,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                 ("owg_" + secrets.token_urlsafe(16), account, *values, time.time()))
         return self.app_for(account), secret
 
@@ -363,7 +369,7 @@ class SingleSignOn:
         """End a shared sign-in, and with it everything made from it: app tokens and the console's session."""
         with self.db:
             self.db.execute("DELETE FROM keys WHERE sso = ?", (sid,))
-            self.db.execute("DELETE FROM sso_refresh WHERE session = ?", (sid,))
+            self.db.execute("DELETE FROM sso_refresh WHERE session = ? AND offline IS NULL", (sid,))
             self.db.execute("DELETE FROM sso_codes WHERE session = ?", (sid,))
             return self.db.execute("DELETE FROM sso_sessions WHERE id = ?", (sid,)).rowcount > 0
 
@@ -380,12 +386,20 @@ class SingleSignOn:
         listed = []
         for sid, created, expires, peer, agent, seen, via, amr in rows:
             apps = sorted({title for (title,) in self.db.execute(
-                "SELECT a.title FROM sso_refresh r JOIN sso_apps a ON a.client_id=r.client_id WHERE r.session=?", (sid,))})
+                "SELECT a.title FROM sso_refresh r JOIN sso_apps a ON a.client_id=r.client_id "
+                "WHERE r.session=? AND r.offline IS NULL", (sid,))})
             if self.db.execute("SELECT 1 FROM keys WHERE sso=? AND via IS NULL LIMIT 1", (sid,)).fetchone():
                 apps.insert(0, "Console")
             listed.append({"id": sid, "created": created, "expires": expires, "peer": peer, "agent": agent, "last_seen": seen,
                            "via": via, "second_step": "otp" in json.loads(amr), "apps": apps})
         return listed
+
+    def offline_grants(self, name: str) -> list[dict]:
+        """Active offline grants for one account, without token material."""
+        rows = self.db.execute("SELECT g.id,a.title,g.created,g.expires FROM sso_offline_grants g "
+                               "JOIN sso_apps a ON a.client_id=g.client_id WHERE g.account=? AND g.expires>? "
+                               "ORDER BY g.created DESC", (self.users.identity(name) or "", time.time()))
+        return [dict(zip(("id", "app", "created", "expires"), row)) for row in rows]
 
     def forget(self) -> None:
         """Remove what has ended. None of it works either way; this only tidies."""
@@ -393,6 +407,7 @@ class SingleSignOn:
         for (sid,) in self.db.execute("SELECT id FROM sso_sessions WHERE expires <= ?", (now,)).fetchall():
             self.end(sid)
         with self.db:
+            self.db.execute("DELETE FROM sso_offline_grants WHERE expires <= ?", (now,))
             self.db.execute("DELETE FROM sso_challenges WHERE expires <= ?", (now,))
             self.db.execute("DELETE FROM sso_codes WHERE expires <= ?", (now - 3600,))  # kept a while, so that reuse is noticed
             self.db.execute("DELETE FROM sso_tickets WHERE expires <= ?", (now,))
@@ -482,9 +497,16 @@ class SingleSignOn:
         if person is None or person.group_name not in app.groups:
             self.log.add("sso", "refused", session["name"], app=app.title, why="group")
             return self.back(asked, error="access_denied", error_description="Your account may not use this app.")
+        scopes = set(asked["scope"].split())
+        offline = "offline_access" in scopes
+        if offline and not person.group.offline_days:
+            return self.back(asked, error="access_denied", error_description="Your group does not allow offline grants.")
         if not app.trusted:
             agreed = self.db.execute("SELECT scope FROM sso_consents WHERE account=? AND client_id=?", (session["account"], app.client_id)).fetchone()
-            if "consent" in asked["prompt"] or not agreed or set(asked["scope"].split()) - set(agreed[0].split()):
+            needs_grant = offline and not self.db.execute(
+                "SELECT 1 FROM sso_offline_grants WHERE account=? AND client_id=? AND expires>?",
+                (session["account"], app.client_id, time.time())).fetchone()
+            if "consent" in asked["prompt"] or needs_grant or not agreed or scopes - set(agreed[0].split()):
                 if "none" in asked["prompt"]:
                     return self.back(asked, error="consent_required")
                 challenge = self.challenge(asked, flow, "consent", session["id"])
@@ -607,63 +629,115 @@ class SingleSignOn:
 
     def exchange(self, app: App, form: dict) -> dict:
         """Exchange an authorization code. A code used twice ends the sign-in it came from."""
+        code_hash = digest(str(form.get("code", "")))
         row = self.db.execute("SELECT client_id,session,redirect,scope,nonce,pkce,expires,used,family FROM sso_codes WHERE hash=?",
-                              (digest(str(form.get("code", ""))),)).fetchone()
+                              (code_hash,)).fetchone()
         if row is None:
             raise Refused("invalid_grant", "Unknown or expired code.")
         client_id, sid, redirect, scope, nonce, pkce, expires, used, family = row
-        if used:
-            session = self.session_by_id(sid)
-            self.end(sid)
-            self.log.add("sso", "token-refused", session["name"] if session else "", app=app.title, why="code reused; the sign-in was ended")
-            raise Refused("invalid_grant", "This code was already used.")
-        with self.db:
-            self.db.execute("UPDATE sso_codes SET used=1 WHERE hash=?", (digest(str(form.get("code", ""))),))
         verifier = str(form.get("code_verifier", ""))
         if client_id != app.client_id or expires <= time.time() or form.get("redirect_uri") != redirect:
             raise Refused("invalid_grant", "The code was not issued to this app, for this address, or it has expired.")
         if not 43 <= len(verifier) <= 128 or not secrets.compare_digest(b64(hashlib.sha256(verifier.encode()).digest()), pkce):
             self.log.add("sso", "token-refused", "", app=app.title, why="PKCE verifier did not match")
             raise Refused("invalid_grant", "The code_verifier does not match the code_challenge.")
-        return self.issue(app, sid, scope, family, nonce)
+        offline = "offline_" + family if "offline_access" in scope.split() else None
+        result = None
+        with self.db.lock, self.db:
+            if not used and self.db.execute("UPDATE sso_codes SET used=1 WHERE hash=? AND used=0",
+                                            (code_hash,)).rowcount:
+                session = self.session_by_id(sid)
+                if offline:
+                    person = self.person_for(app, session)
+                    if not app.offline or not person.group.offline_days:
+                        raise Refused("invalid_grant", "This account may no longer use offline access.")
+                    now = time.time()
+                    self.db.execute("DELETE FROM sso_offline_grants WHERE account=? AND client_id=?",
+                                    (person.identity, app.client_id))
+                    expires = now + person.group.offline_days * 86400
+                    self.db.execute("INSERT INTO sso_offline_grants (id,account,client_id,created,expires,auth_time,amr) "
+                                    "VALUES (?,?,?,?,?,?,?)",
+                                    (offline, person.identity, app.client_id, now, expires, session["auth_time"], session["amr"]))
+                    session = {**session, "expires": expires}
+                result = self.issue(app, sid, session, scope, family, nonce, offline)
+        if result is None:
+            session = self.session_by_id(sid)
+            if offline:
+                self.end_offline(offline)
+            self.end(sid)
+            self.log.add("sso", "token-refused", session["name"] if session else "", app=app.title, why="code reused; the sign-in was ended")
+            raise Refused("invalid_grant", "This code was already used.")
+        if offline:
+            self.log.add("sso", "offline-granted", session["name"], app=app.title)
+        return result
 
     def refresh(self, app: App, form: dict) -> dict:
-        """Rotate a refresh token. One used twice ends the whole shared sign-in."""
-        given = str(form.get("refresh_token", ""))
-        row = self.db.execute("SELECT family,client_id,session,scope,used FROM sso_refresh WHERE hash=?", (digest(given),)).fetchone()
-        if row is None or row[1] != app.client_id:
+        """Rotate a refresh token, keeping the original sign-in or offline expiry."""
+        token_hash = digest(str(form.get("refresh_token", "")))
+        row = self.db.execute("SELECT family,session,scope,used,offline FROM sso_refresh WHERE hash=? AND client_id=?",
+                              (token_hash, app.client_id)).fetchone()
+        if row is None:
             raise Refused("invalid_grant", "Unknown refresh token, or the sign-in it belongs to has ended.")
-        family, _, sid, scope, used = row
-        if used:
-            session = self.session_by_id(sid)
-            self.end(sid)
-            self.log.add("sso", "token-refused", session["name"] if session else "", app=app.title, why="refresh token reused; the sign-in was ended")
-            raise Refused("invalid_grant", "This refresh token was already used. The sign-in has ended; sign in again.")
-        if wanted := str(form.get("scope", "")).split():
-            if set(wanted) - set(scope.split()):
-                raise Refused("invalid_scope", "A refresh may only narrow the scopes first granted.")
-            scope = " ".join(dict.fromkeys(wanted))
-        with self.db:
-            self.db.execute("UPDATE sso_refresh SET used=1 WHERE hash=?", (digest(given),))
-        return self.issue(app, sid, scope, family, None)
+        family, sid, scope, used, offline = row
+        with self.db.lock, self.db:
+            if not used and self.db.execute("UPDATE sso_refresh SET used=1 WHERE hash=? AND used=0",
+                                            (token_hash,)).rowcount:
+                if wanted := str(form.get("scope", "")).split():
+                    if set(wanted) - set(scope.split()):
+                        raise Refused("invalid_scope", "A refresh may only narrow the scopes first granted.")
+                    scope = " ".join(dict.fromkeys(wanted))
+                session = self.offline_session(offline) if offline else self.session_by_id(sid)
+                return self.issue(app, sid, session, scope, family, None, offline)
+        session = self.offline_session(offline) if offline else self.session_by_id(sid)
+        if offline:
+            ended = self.end_offline(offline)
+        else:
+            ended = self.end(sid)
+        if ended:
+            self.log.add("sso", "token-refused", session["name"] if session else "", app=app.title,
+                         why="refresh token reused; the offline grant was ended" if offline else "refresh token reused; the sign-in was ended")
+        raise Refused("invalid_grant", "This refresh token was already used or revoked. Sign in again.")
 
-    def issue(self, app: App, sid: str, scope: str, family: str, nonce: str | None) -> dict:
-        """Make the access, ID and refresh tokens for one app and shared sign-in, as things stand now."""
-        session = self.session_by_id(sid)
+    def offline_session(self, identifier: str) -> dict | None:
+        """The identity and authentication facts retained until an offline grant expires."""
+        row = self.db.execute("SELECT g.account,g.auth_time,g.amr,g.expires,u.name FROM sso_offline_grants g "
+                              "JOIN users u ON u.identity=g.account WHERE g.id=? AND g.expires>? AND u.enabled<>0",
+                              (identifier, time.time())).fetchone()
+        return dict(zip(("account", "auth_time", "amr", "expires", "name"), row)) if row else None
+
+    def end_offline(self, identifier: str) -> bool:
+        """Revoke the grant, its whole refresh family, and its live access keys."""
+        with self.db:
+            return self.db.execute("DELETE FROM sso_offline_grants WHERE id=?", (identifier,)).rowcount > 0
+
+    def person_for(self, app: App, session: dict | None):
+        """Require the currently enabled person and the app's current group permission."""
         person = session and self.users.by_identity(session["account"])
-        account = self.users.by_identity(app.account)
-        if session is None or person is None:
+        if person is None:
             raise Refused("invalid_grant", "The sign-in has ended. Sign in again.")
-        if account is None or person.group_name not in app.groups:
+        if person.group_name not in app.groups:
             raise Refused("invalid_grant", "This account may no longer use this app.")
+        return person
+
+    def issue(self, app: App, sid: str, session: dict | None, scope: str, family: str, nonce: str | None,
+              offline: str | None) -> dict:
+        """Write the token pair and bind its access key within the code or refresh transaction."""
+        person = self.person_for(app, session)
+        account = self.users.by_identity(app.account)
+        if account is None or any(not app.allows(one) for one in scope.split()):
+            raise Refused("invalid_grant", "This account may no longer use this app with these scopes.")
+        if offline and (not app.offline or not person.group.offline_days):
+            raise Refused("invalid_grant", "This account may no longer use offline access.")
         seconds = min(self.access_seconds(), max(1, int(session["expires"] - time.time())))
-        access = self.users.new_key(person.name, f"single sign-on: {app.title}", seconds / 3600, via=account.name)
+        access = self.users.new_key(person.name, f"single sign-on: {app.title}", seconds / 3600, via=account.name,
+                                    connection=self.db)
         refresh = "owgr_" + secrets.token_urlsafe(32)
         now = time.time()
-        with self.db:
-            self.db.execute("UPDATE keys SET sso=?, scope=? WHERE hash=?", (sid, scope, digest(access)))
-            self.db.execute("INSERT INTO sso_refresh (hash,family,client_id,session,scope,used,created) VALUES (?,?,?,?,?,0,?)",
-                            (digest(refresh), family, app.client_id, sid, scope, now))
+        self.db.execute("UPDATE keys SET sso=?, scope=?, offline=? WHERE hash=?",
+                        (None if offline else sid, scope, offline, digest(access)))
+        self.db.execute("INSERT INTO sso_refresh (hash,family,client_id,session,scope,used,created,offline) "
+                        "VALUES (?,?,?,?,?,0,?,?)", (digest(refresh), family, app.client_id, sid, scope, now, offline))
+        if not offline:
             self.db.execute("UPDATE sso_sessions SET last_seen=? WHERE id=?", (now, sid))
         claims = {"iss": self.issuer, "sub": person.identity, "aud": app.client_id, "azp": app.client_id, "iat": int(now),
                   "exp": int(now) + ID_TOKEN_SECONDS, "auth_time": int(session["auth_time"]), "sid": sid, "amr": json.loads(session["amr"]),
@@ -685,7 +759,7 @@ class SingleSignOn:
 
     def userinfo(self, key: str) -> dict:
         """What an access token's scopes say about the person it was made for, as things are now."""
-        row = self.db.execute("SELECT scope FROM keys WHERE hash=? AND sso IS NOT NULL", (digest(key or ""),)).fetchone()
+        row = self.db.execute("SELECT scope FROM keys WHERE hash=? AND scope IS NOT NULL", (digest(key or ""),)).fetchone()
         person = row and self.users.by_key(key)
         if not person:
             raise Refused("invalid_token", "Missing, expired or revoked access token.", 401)
@@ -693,17 +767,20 @@ class SingleSignOn:
 
     def revoke(self, token: str, app: App) -> None:
         """Revoke a refresh token (its whole family) or an access token, as RFC 7009 asks: quietly if unknown."""
-        row = self.db.execute("SELECT family FROM sso_refresh WHERE hash=? AND client_id=?", (digest(token), app.client_id)).fetchone()
+        row = self.db.execute("SELECT family,offline FROM sso_refresh WHERE hash=? AND client_id=?", (digest(token), app.client_id)).fetchone()
         with self.db:
-            if row:
+            if row and row[1]:
+                self.db.execute("DELETE FROM sso_offline_grants WHERE id=?", (row[1],))
+            elif row:
                 self.db.execute("DELETE FROM sso_refresh WHERE family=?", (row[0],))
-            self.db.execute("DELETE FROM keys WHERE hash=? AND sso IS NOT NULL", (digest(token),))
+            self.db.execute("DELETE FROM keys WHERE hash=? AND scope IS NOT NULL AND via=(SELECT name FROM users WHERE identity=?)",
+                            (digest(token), app.account))
 
     def scope_of(self, key: str) -> str | None:
         """The scopes of a single sign-on access token, or None for any other key."""
         if not key:
             return None
-        row = self.db.execute("SELECT scope FROM keys WHERE hash=? AND sso IS NOT NULL", (digest(key),)).fetchone()
+        row = self.db.execute("SELECT scope FROM keys WHERE hash=?", (digest(key),)).fetchone()
         return row[0] if row else None
 
     # ---- the console --------------------------------------------------------------------------

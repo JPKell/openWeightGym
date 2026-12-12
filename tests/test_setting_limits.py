@@ -169,6 +169,9 @@ def test_responses_limits_refuse_before_inference_and_apply_next_request(stored)
     values['responses_max_mib']=3
     create(client)
     assert store.db.execute('SELECT COUNT(*) FROM responses').fetchone()[0] == 3
+    values.update(responses_max_records=0, responses_max_mib=0)
+    create(client)
+    assert store.db.execute('SELECT COUNT(*) FROM responses').fetchone()[0] == 4
 
 
 def test_image_and_extraction_size_policies_are_live(tmp_path):

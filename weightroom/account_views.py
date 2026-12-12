@@ -136,9 +136,12 @@ def routes(for_people, page, ask, typed, go, platform, workflows, *, notificatio
         return go('/account?' + ('failed=1&' if not answer.is_success else '') + 'said=' + quote(message))
 
     async def end_shared(request, person):
-        """End one of the caller's shared sign-ins; every app it reached follows."""
+        """End one of the caller's shared sign-ins or revoke an offline grant."""
         answer = await ask('DELETE', '/owg/sso/sessions/' + quote(request.path_params['identifier'], safe=''), person.key)
-        message = 'Signed out of every app that sign-in reached.' if answer.is_success else answer.json()['error']['message']
+        if answer.is_success:
+            message = 'Offline access revoked.' if answer.json().get('offline') else 'Signed out of every app that sign-in reached.'
+        else:
+            message = answer.json()['error']['message']
         return go('/account?' + ('failed=1&' if not answer.is_success else '') + 'said=' + quote(message))
 
     async def feed(request, person):
