@@ -39,4 +39,11 @@ MIRRORWALL = (Migration(1,"private image assets and versioned workflow presets",
         id TEXT NOT NULL, version INTEGER NOT NULL, name TEXT NOT NULL, slug TEXT NOT NULL,
         author TEXT NOT NULL, document TEXT NOT NULL, updated DOUBLE PRECISION NOT NULL,
         published DOUBLE PRECISION, PRIMARY KEY(id,version));
+"""),Migration(5,'application context for retained media assets',"""
+    ALTER TABLE mirrorwall_assets ADD COLUMN application TEXT;
+    ALTER TABLE mirrorwall_assets ADD COLUMN application_declared INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE mirrorwall_assets ADD COLUMN project TEXT;
+    ALTER TABLE mirrorwall_assets ADD COLUMN conversation TEXT;
+    ALTER TABLE mirrorwall_assets ADD COLUMN operation TEXT;
+    CREATE INDEX mirrorwall_job_assets_asset ON mirrorwall_job_assets(asset,role);
 """))

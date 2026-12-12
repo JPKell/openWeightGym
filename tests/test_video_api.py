@@ -75,7 +75,7 @@ def test_unified_assets_use_the_owner_library_and_real_media_type(api, monkeypat
     image = api.front.store.save(owner, png.getvalue(), filename='mislabelled.jpg')
     image_url = '/owg/assets/' + image['id']
     record = api.get(image_url).json()
-    assert (record['kind'], record['media_type'], record['width'], record['height']) == ('image', 'image/png', 4, 5)
+    assert (record['kind'], record['media_type'], record['width'], record['height']) == ('upload', 'image/png', 4, 5)
     assert api.get(image_url+'/content?variant=thumbnail').headers['content-type'] == 'image/png'
     assert api.get(image_url+'/content?variant=bad').status_code == 400
     assert api.get(image_url+'/content', headers={'Range': 'bytes=999-'}).status_code == 416
@@ -94,6 +94,32 @@ def test_unified_assets_use_the_owner_library_and_real_media_type(api, monkeypat
         assert api.delete(url, headers=foreign).status_code == 404
         assert api.delete(url).json()['deleted']
         assert api.get(url).status_code == 404
+
+
+def test_asset_upload_context_and_owner_scoped_cursor(api):
+    from PIL import Image
+
+    png = io.BytesIO()
+    Image.new('RGB', (4, 5)).save(png, 'PNG')
+    file = {'file': ('reference.png', png.getvalue(), 'image/png')}
+    spoofed = {'x-suite-application': 'declared-app'}
+    first = api.post('/owg/assets', headers=spoofed, files=file, data={'project': 'deck:one'})
+    assert first.status_code == 201, first.text
+    uid = first.json()['id']
+    assert first.json()['application'] == 'declared-app' and first.json()['application_declared'] == 1
+    app_key = api.users.new_key('jordan', via='pat', hours=1)
+    second = api.post('/owg/assets', headers={**spoofed, 'authorization': 'Bearer '+app_key},
+                      files=file, data={'project': 'deck:one', 'operation': 'illustrate'})
+    assert second.status_code == 201, second.text
+    assert second.json()['application'] == 'pat' and second.json()['application_declared'] == 0
+    page = api.get('/owg/assets?limit=1&project=deck:one&kind=upload').json()
+    assert page['has_more'] and page['last_id'] == second.json()['id']
+    next_page = api.get('/owg/assets', params={'project': 'deck:one', 'after': page['last_id']}).json()
+    assert not next_page['has_more'] and next_page['first_id'] == uid
+    foreign = {'authorization': 'Bearer '+api.users.new_key('pat')}
+    assert api.get('/owg/assets', headers=foreign).json()['data'] == []
+    assert api.get('/owg/assets', headers=foreign, params={'after': uid}).status_code == 404
+    assert api.post('/owg/assets', files=file, data={'project': 'bad space'}).status_code == 400
 
 
 def test_unsupported_inputs_foreign_assets_and_platform_switch_fail_before_queueing(api):

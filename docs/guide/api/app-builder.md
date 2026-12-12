@@ -358,6 +358,8 @@ identifier returned when it was created.
 | `GET /v1/batches/{id}` | One batch's progress and output file IDs |
 | `POST /v1/batches/{id}/cancel` | Stop a batch; finished lines are kept |
 | `GET /owg/extraction-models` | Models that can extract structured data from images |
+| `GET /owg/assets` | List the caller's retained media files |
+| `POST /owg/assets` | Upload an owned image or audio input |
 | `GET /owg/assets/{id}` | Read the caller's retained media file metadata |
 | `GET /owg/assets/{id}/content` | Read original media bytes or a thumbnail with HTTP ranges |
 | `DELETE /owg/assets/{id}` | Delete a retained media file |
@@ -1091,9 +1093,21 @@ starts. File size and line limits are set by the administrator; a file over the 
 ## Retained media assets {#app-assets}
 
 Use the `asset_id` already returned by a media job or workflow to read the same retained file
-available in the console. `GET /owg/assets/{id}` returns `id`, `kind` (`image`, `audio` or
-`video`), `media_type`, `bytes`, `sha256`, `created` (Unix seconds), and `job` (its originating
-job ID or null). Images and videos include `width` and `height`. Audio and video include `seconds`.
+available in the console. `GET /owg/assets/{id}` returns `id`, `kind` (`image`, `audio`, `video`
+or `upload` for references, masks and recordings), `media_type`, `bytes`, `sha256`, `created`
+(Unix seconds), `job` (its originating job ID or null), `application`, `application_declared`,
+`project`, `conversation` and `operation`. Unknown attribution and context are null.
+Images and videos include `width` and `height`. Audio and video include `seconds`.
+
+`POST /owg/assets` accepts multipart form data with exactly one `file`, plus optional
+`project`, `conversation` and `operation` fields with the same syntax as Responses.
+PNG, JPEG and WebP uploads are limited to 20 MiB and the account's pixel limit. WAV, FLAC, Ogg
+and MP3 uploads use the account's audio upload limit (32 MiB by default). The API returns 201
+with the asset facts and records the key's app or the self-declared `X-Suite-Application` label.
+Unsupported formats return 415 `unsupported_media`. Oversize files return 413.
+
+`GET /owg/assets` returns `object: "list"`, `data`, `first_id`, `last_id` and `has_more`.
+Use `last_id` as the next `after` cursor. The list includes only the caller's retained assets.
 
 `GET /owg/assets/{id}/content` returns the original bytes by default. Use `variant=thumbnail`
 for the retained image thumbnail or video poster (PNG) and `Range` for partial reads.
@@ -1186,6 +1200,7 @@ below read these as well; an endpoint not listed takes no other query parameters
 | `GET /owg/extractions/{id}/export` | `format`, `revision` | `format` is an output format (default the job's); `revision=original` exports the result before corrections |
 | `GET /owg/extraction-assets/{id}` | `prepared` | `1` downloads the PNG the model was sent instead of the original upload |
 | `GET /owg/assets/{id}/content` | `variant` | `original` (default) or `thumbnail` |
+| `GET /owg/assets` | `kind`, `project`, `conversation`, `operation`, `application`, `job`, `since`, `until`, `after`, `limit`, `order` | Exact-match filters plus inclusive ISO 8601 creation times with UTC offsets. Use `last_id` as `after`. Limit 1–100 (default 20), order `asc` or `desc` (default) |
 | `GET /owg/docs/catalogue` | `offset` | Paging offset, in steps of 20 (`next_offset`) |
 | `GET /owg/docs/search` | `q`, `scope`, `limit` | Query text; a section slug from the catalogue; 1–10 results |
 | `GET /owg/docs/article` | `url`, `anchor`, `offset` | An article `url` from the catalogue or a search hit; an optional section `anchor`; a character `offset` for long articles |

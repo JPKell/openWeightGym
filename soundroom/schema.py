@@ -26,4 +26,11 @@ SOUNDROOM = (Migration(1, "private audio assets, voices, group shares and job bi
         owner_id TEXT PRIMARY KEY, settings TEXT NOT NULL);
 """), Migration(2, "saved voices keep a preferred model, a consent record and app metadata", """
     ALTER TABLE soundroom_voices ADD COLUMN details TEXT NOT NULL DEFAULT '{}';
-"""),)
+"""), Migration(3, "application context for retained media assets", """
+    ALTER TABLE soundroom_assets ADD COLUMN application TEXT;
+    ALTER TABLE soundroom_assets ADD COLUMN application_declared INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE soundroom_assets ADD COLUMN project TEXT;
+    ALTER TABLE soundroom_assets ADD COLUMN conversation TEXT;
+    ALTER TABLE soundroom_assets ADD COLUMN operation TEXT;
+    CREATE INDEX soundroom_job_assets_asset ON soundroom_job_assets(asset,role);
+"""))

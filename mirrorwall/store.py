@@ -69,7 +69,7 @@ class Store:
         for key in [key for key,value in self.temporary.items() if value["until"]<now]:
             self.temporary.pop(key)
 
-    def save(self,owner,content,*,kind="reference",filename="image.png",metadata=None,temporary=False,job=None,limits=None):
+    def save(self,owner,content,*,kind="reference",filename="image.png",metadata=None,temporary=False,job=None,limits=None,context=None):
         """Atomically retain one validated asset, or hold it only in bounded temporary memory."""
         if not owner or kind not in ("reference","output","mask","video"):
             raise ValueError("Invalid image owner/kind.")
@@ -126,7 +126,12 @@ class Store:
                     used+=sum(row['record']['bytes'] for row in self.temporary.values() if row['owner']==owner and row['record']['kind']=='video')
                     if used+len(content)>limit_value(limits,'video_quota_gib')*2**30:
                         raise ValueError('Your video quota is full. Delete clips or ask an administrator to raise your quota.')
-                self.db.execute("INSERT INTO mirrorwall_assets VALUES (?,?,?,?,?,?,?,?,?,?)",(identifier,owner,kind,filename,record["sha256"],width,height,len(content),record["created"],json.dumps(metadata or {})))
+                context = context or {}
+                self.db.execute("INSERT INTO mirrorwall_assets (id,owner_id,kind,filename,sha256,width,height,bytes,created,metadata,"
+                                "application,application_declared,project,conversation,operation) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                (identifier,owner,kind,filename,record["sha256"],width,height,len(content),record["created"],json.dumps(metadata),
+                                 context.get('application'), int(bool(context.get('application_declared'))),
+                                 context.get('project'), context.get('conversation'), context.get('operation')))
                 if job:
                     self.db.execute("INSERT INTO mirrorwall_job_assets VALUES (?,?,?)",(job,identifier,"output"))
         except BaseException:
