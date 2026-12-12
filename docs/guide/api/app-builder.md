@@ -363,6 +363,8 @@ identifier returned when it was created.
 | `GET /owg/assets/{id}` | Read the caller's retained media file metadata |
 | `GET /owg/assets/{id}/content` | Read original media bytes or a thumbnail with HTTP ranges |
 | `DELETE /owg/assets/{id}` | Delete a retained media file |
+| `GET /owg/jobs` | List the caller's retained image, video and audio jobs |
+| `GET /owg/jobs/{id}` | Read the job's batch status, progress and retained outputs |
 | `POST /owg/extraction-assets` | Upload one source image for extraction |
 | `GET /owg/extraction-assets/{id}` | Download an uploaded source |
 | `DELETE /owg/extraction-assets/{id}` | Delete an uploaded source |
@@ -1123,6 +1125,19 @@ assets, and unavailable thumbnails return 404 `asset_not_found`.
 `DELETE /owg/assets/{id}` returns `{"id":"…","deleted":true}`. Active job references and saved
 voice references return 409 `asset_in_use`.
 
+## Retained media jobs {#app-media-jobs}
+
+`GET /owg/jobs/{id}` reads an owned image, video or audio job from the same records used
+by the console. It returns `id`, `object: "media.job"`, `kind`, `model`, `status`, `created`,
+`completed`, `outputs` and `progress`. Timestamps use Unix seconds; `completed` is null
+until the batch ends. Outputs contain `asset_id` and any recorded `seed`, `output` or `step`.
+`progress` contains `done` (successful and failed lines), `total`, `failed` and the current
+`queue_position` if known. Status is the batch status. A completed batch can contain failed lines.
+Missing and foreign jobs return 404 `job_not_found`.
+
+`GET /owg/jobs` returns `object: "list"`, `data`, `first_id`, `last_id` and `has_more`.
+Use the previous page's `last_id` as `after`.
+
 ## Image extraction {#app-extraction}
 
 Extraction reads text, receipts, tables or custom fields from an image with a vision model, and
@@ -1207,6 +1222,7 @@ below read these as well; an endpoint not listed takes no other query parameters
 | `GET /owg/extraction-assets/{id}` | `prepared` | `1` downloads the PNG the model was sent instead of the original upload |
 | `GET /owg/assets/{id}/content` | `variant` | `original` (default) or `thumbnail` |
 | `GET /owg/assets` | `kind`, `project`, `conversation`, `operation`, `application`, `job`, `since`, `until`, `after`, `limit`, `order` | Exact-match filters plus inclusive ISO 8601 creation times with UTC offsets. Use `last_id` as `after`. Limit 1–100 (default 20), order `asc` or `desc` (default) |
+| `GET /owg/jobs` | `kind`, `status`, `since`, `until`, `after`, `limit`, `order` | Media kinds `image`, `video`, `audio` and exact batch status. Date and paging parameters match the assets list |
 | `GET /owg/docs/catalogue` | `offset` | Paging offset, in steps of 20 (`next_offset`) |
 | `GET /owg/docs/search` | `q`, `scope`, `limit` | Query text; a section slug from the catalogue; 1–10 results |
 | `GET /owg/docs/article` | `url`, `anchor`, `offset` | An article `url` from the catalogue or a search hit; an optional section `anchor`; a character `offset` for long articles |

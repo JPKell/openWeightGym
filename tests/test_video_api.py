@@ -47,6 +47,12 @@ def test_create_retrieve_content_range_and_delete_keep_owner(api):
     owner=api.front.store.owner(identifier)
     assert owner==api.users.by_name('jordan').identity
     assert api.get('/v1/videos').json()['data'][0]['id']==identifier
+    job_url = '/owg/jobs/' + identifier
+    queued = api.get(job_url).json()
+    assert queued['kind'] == 'video' and queued['model'] == 'wan' and queued['progress']['total'] == 1
+    foreign = {'authorization': 'Bearer '+api.users.new_key('pat')}
+    assert api.get(job_url, headers=foreign).status_code == 404
+    assert api.get('/owg/jobs', headers=foreign, params={'after': identifier}).status_code == 404
     assert api.get('/v1/videos/'+identifier+'/content').status_code==409
     assert api.delete('/v1/videos/'+identifier).status_code==409
     asset=api.front.store.save(owner,b'\x1aE\xdf\xa3webm-fixture',kind='video',job=identifier,
@@ -56,6 +62,10 @@ def test_create_retrieve_content_range_and_delete_keep_owner(api):
     assert api.delete(asset_url).status_code == 409
     api.front.batches.store.keep(identifier,0,200,'',{'data':[{'asset_id':asset['id']}]})
     api.front.batches.store.finish(identifier)
+    listed = api.get('/owg/jobs?kind=video&status=completed').json()['data']
+    assert [row['id'] for row in listed] == [identifier]
+    assert listed[0]['outputs'] == [{'asset_id': asset['id']}]
+    assert listed[0]['progress']['done'] == 1
     content=api.get('/v1/videos/'+identifier+'/content',headers={'range':'bytes=0-3'})
     assert content.status_code==206 and content.content==b'\x1aE\xdf\xa3'
     assert content.headers['content-type']=='video/webm'
