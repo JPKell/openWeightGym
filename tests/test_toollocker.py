@@ -584,3 +584,82 @@ def test_tool_host_ids_cover_errors_and_journals_exclude_query_credentials(tmp_p
         _, journal = server.communicate(timeout=5)
     assert "secret-query-canary" not in journal and "client-chosen" not in journal
     assert all(value in journal for value in ids)
+
+
+def test_web_tools_require_live_configuration_and_ability(tmp_path, monkeypatch):
+    from toollocker.web import WebTools
+
+    async def search(self, arguments):
+        assert arguments == {'query': 'forests', 'limit': 2}
+        return {'results': [{'title': 'Forest', 'url': 'https://example.org/forest', 'snippet': 'Trees'}]}
+
+    monkeypatch.setitem(GROUPS, 'researcher', Group(can=frozenset({'web-research'})))
+    monkeypatch.setattr(WebTools, 'search', search)
+    researcher = key_for(tmp_path, 'researcher', 'researcher')
+    plain = key_for(tmp_path, 'plain', 'plain')
+    with door(tmp_path, web_search_provider='searxng', web_searxng_url='http://search.local') as caller:
+        listed = ask(caller, 'tools/list', headers=researcher, path='/mcp/web')['tools']
+        assert {one['name'] for one in listed} == {'web_search', 'web_fetch'}
+        assert {one['annotations']['network'] for one in listed} == {'internet'}
+        assert ask(caller, 'tools/list', headers=plain, path='/mcp/web')['tools'] == []
+        arguments = {'name': 'web_search', 'arguments': {'query': 'forests', 'limit': 2}}
+        assert 'error' in ask(caller, 'tools/call', arguments, headers=plain, path='/mcp/web')
+        answer = ask(caller, 'tools/call', arguments, headers=researcher, path='/mcp/web')
+        assert answer['structuredContent']['results'][0]['title'] == 'Forest'
+    events = [row for row in entries(tmp_path, user='researcher') if row.get('tool') == 'web_search']
+    assert {row['what'] for row in events} == {'called', 'returned'}
+    assert len({row['trace'] for row in events if row['trace']}) == 1
+
+
+def test_web_providers_and_fetch_use_bound_destinations(tmp_path, monkeypatch):
+    import asyncio
+    from functools import partial
+    from toollocker.web import WebTools
+
+    calls = []
+    policy = ['searxng', 'http://search.local/base']
+
+    def reply(request):
+        calls.append(request)
+        if request.url.host == 'search.local':
+            return httpx.Response(200, json={'results': [{'title': 'One', 'url': 'https://public.test/page', 'content': 'Text'}]})
+        if request.url.host == 'api.search.brave.com':
+            return httpx.Response(200, json={'web': {'results': [{'title': 'Two', 'url': 'https://public.test/page', 'description': 'Text'}]}})
+        assert request.url.host == '8.8.8.8'
+        assert request.headers['host'] == 'public.test'
+        assert request.extensions['sni_hostname'] == 'public.test'
+        if request.url.path == '/redirect':
+            return httpx.Response(302, headers={'location': 'http://private.test/hidden'})
+        if request.url.path == '/large':
+            return httpx.Response(200, headers={'content-type': 'text/plain'}, content=b'.' * (1024 * 1024 + 1))
+        return httpx.Response(200, headers={'content-type': 'text/html'},
+                              content=b'<title>Example</title><p>Readable</p><script>sensitive</script>')
+
+    async def check():
+        async def resolve(host, port, **kwargs):
+            address = '127.0.0.1' if host == 'private.test' else '8.8.8.8'
+            return [(2, 1, 6, '', (address, port))]
+
+        monkeypatch.setattr(asyncio.get_running_loop(), 'getaddrinfo', resolve)
+        web = WebTools(lambda: policy, tmp_path / 'web.key',
+                       client=partial(httpx.AsyncClient, transport=httpx.MockTransport(reply)))
+        one = await web.call('web_search', {'query': 'tree', 'limit': 1}, 4)
+        assert one['structuredContent']['results'][0]['title'] == 'One'
+        assert calls[-1].url.path == '/base/search' and calls[-1].url.params['format'] == 'json'
+        web.change_key('save', 'test-key')
+        policy[0] = 'hosted'
+        two = await web.call('web_search', {'query': 'tree', 'limit': 1}, 4)
+        assert two['structuredContent']['results'][0]['title'] == 'Two'
+        assert calls[-1].headers['X-Subscription-Token'] == 'test-key'
+        page = (await web.call('web_fetch', {'url': 'https://public.test/page'}, 4))['structuredContent']
+        assert (page['title'], page['text'], page['url']) == ('Example', 'Readable', 'https://public.test/page')
+        assert 'fetched_at' in page and 'X-Subscription-Token' not in calls[-1].headers
+        for url, why in [('http://private.test', 'public address'), ('http://public.test/redirect', 'public address'),
+                         ('https://public.test/large', 'exceeds 1 MiB')]:
+            with pytest.raises(ToolProblem, match=why):
+                await web.call('web_fetch', {'url': url}, 4)
+        assert not any(request.url.path == '/hidden' for request in calls)
+        web.change_key('remove', '')
+        assert not web.ready()
+
+    asyncio.run(check())

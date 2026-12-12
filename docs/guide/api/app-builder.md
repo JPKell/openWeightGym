@@ -316,6 +316,13 @@ openWeightGym facts:
 MCP `tools/list` returns `annotations.network` on each tool. Remote tools and tools that
 declare outside access are `internet`. Other locally run tools are `local`.
 
+When configured and permitted, the MCP set `/mcp/web` contains `web_search` (`query`, optional
+`limit` from 1–20) and `web_fetch` (`url`). Add it to a Responses request as an MCP tool with
+`server_url: "/mcp/web"`. The caller needs `web-research` and the usual tool permissions.
+Search returns result titles, URLs and snippets. Fetch returns the final `url`, `title`,
+`text`, and UTC `fetched_at` for citation. It accepts public HTTP(S) HTML and plain text,
+checks every redirect, and caps the body at 1 MiB, text at 48,000 characters and work at 12 seconds.
+
 ## Endpoint index {#app-endpoints}
 
 All paths are on the model API listener unless the table says otherwise. `{id}` is the resource
@@ -1374,7 +1381,8 @@ clients, or they need a signature an app cannot make; sending one does nothing u
 `X-SoundRoom-Job`, `X-SoundRoom-Line`, `X-Hermes-Session-Key`, `X-Twilio-Signature`,
 `X-Weightroom-Form-Return`, `X-Turnstile-Report-Cache`, `X-Forwarded-For`, and `X-Forwarded-Host` and
 `X-Forwarded-Proto` (set by a reverse proxy; the realtime `ws_url` follows them). Roles are chosen
-with the `model` field, never a header.
+with the `model` field, never a header. ToolLocker sends `X-Subscription-Token` only to the
+configured hosted search provider.
 
 [Headers](/docs/api/headers) explains each in more depth.
 

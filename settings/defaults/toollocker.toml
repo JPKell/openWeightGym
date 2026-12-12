@@ -31,3 +31,7 @@ tool_levels = {}
 # Private bearer keys are write-only owner-only files beside the machine key.
 # Public servers require HTTPS. Changes are live; active calls finish.
 remote_servers = {}
+
+# Web research stays off until a search provider is configured.
+web_search_provider = "off"
+web_searxng_url = ""

@@ -2,7 +2,7 @@
 {% from 'remote_server_parts.html' import workspace as remote_workspace %}
 {% extends "frame.html" %}
 {% from "parts.html" import card, said_box, section_title, empty_row %}
-{% from "parts.html" import page_header, form_section, more %}
+{% from "parts.html" import page_header, form_section, more, credential_forms %}
 {% block title %}Tools · openWeightGym{% endblock %}
 {% block scripts %}<script src="/static/tool-controls.js?v=3" defer></script><script src="/static/tools.js?v=2" defer></script>{% endblock %}
 {% block main %}
@@ -21,6 +21,7 @@
 <a class="btn btn-outline-secondary btn-sm mt-3" href="/settings/machine?machine=front">Tool service settings</a>
 {% endcall %}
 {% if remote_admin|default(false) %}{{ remote_workspace(remote_status, remote_fields, remote_credential, remote_contract) }}{% endif %}
+{% if remote_admin|default(false) %}{{ credential_forms(web_credentials, web_key_status, '/tools/credentials', 'toollocker', title='Web search credentials', available=not web_key_status.web_search_key.unavailable|default(false), key='tools:web-credentials') }}{% endif %}
 {% with settings_readonly=false, settings_empty=false %}{% include 'settings_sections.html' %}{% endwith %}
 {% set servers = tool_config.get('servers', {}) %}
 {% set levels = tool_config.get('tool_levels', {}) %}

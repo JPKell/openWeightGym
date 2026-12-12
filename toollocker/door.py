@@ -73,6 +73,8 @@ class Config:
     port: int = 8443
     call_timeout: float = 120  # seconds one tool call may take
     extraction_url: str = ''  # the control node's model API for caller-bound built-in extraction tools; empty disables them
+    web_search_provider: str = 'off'
+    web_searxng_url: str = ''
     docs_url: str = ''  # console URL for caller-bound read-only documentation tools
     path: str = ""  # the settings file itself
     file: dict = field(default_factory=dict)  # what that file says, before anything changed on the site is laid over it
@@ -241,9 +243,13 @@ def build_app(config: Config) -> Starlette:
 
     changed_signal = asyncio.Event()
     key_folder = Path(config.machine_key_file).resolve().parent if config.machine_key_file else folder.parent/'keys'
+    from toollocker.web import WebTools
+    builtin_web = 'web' not in config.servers
+    web = WebTools(lambda: (config.web_search_provider, config.web_searxng_url), key_folder / 'web-search.key')
+
     def file_names():
         """Reserve configured and automatic built-in server names from remote replacements."""
-        return {*config.servers, *({'extraction','classifier'} if config.extraction_url else set()), *({'docs'} if builtin_docs else set())}
+        return {*config.servers, *({'extraction','classifier'} if config.extraction_url else set()), *({'docs'} if builtin_docs else set()), *({'web'} if builtin_web else set())}
     remote_settings = RemoteSettings(identity, RemoteKeys(key_folder),
         config.file.get('remote_servers', config.remote_servers), file_names, log, changed_signal)
     remote_servers, remote_signatures = {}, {}
@@ -319,7 +325,7 @@ def build_app(config: Config) -> Starlette:
         # The level of this call is the tool's own, raised by what the caller says and by what
         # its piece of work has already been. It sticks to the piece of work, as at LoadCoach.
         asked = request.headers.get("x-loadcoach-sensitivity", "normal")
-        trace = request.headers.get("x-loadcoach-trace") or request.headers.get("mcp-session-id")
+        trace = request.headers.get("x-loadcoach-trace") or request.headers.get("mcp-session-id") or observation.event_context().get("trace_id")
         if asked not in LEVELS or (trace and not TRACE.fullmatch(trace)):
             return failed("X-LoadCoach-Sensitivity or X-LoadCoach-Trace is not in a form that is understood.")
         level = max(level_of(name, server), asked, (trace and log.trace_level(user.name, trace)) or "normal", key=LEVELS.index)
@@ -358,6 +364,46 @@ def build_app(config: Config) -> Starlette:
             return failed(f"This call is marked {level} and its result could not be recorded, so it is withheld.")
         return result
 
+    def sync_web():
+        """Expose built-in descriptions only while a search provider is configured."""
+        changed = False
+        for spec in web.tools:
+            name = spec['name']
+            if builtin_web and web.ready():
+                changed |= name not in tools
+                tools[name] = (web, spec)
+            elif name in tools and tools[name][0] is web:
+                changed = True
+                tools.pop(name)
+        if changed:
+            note_changes(tools, log)
+
+    async def web_credential(request: Request) -> Response:
+        """Inspect or change the hosted search key through a signed superuser request."""
+        signed = getattr(request.state, 'said', None)
+        user = user_of(signed['caller']) if signed and signed.get('caller') else None
+        if not user or not user.can('superuser'):
+            return JSONResponse({'error': {'message': 'Search credential management requires superuser.'}}, 403)
+        if request.method == 'GET':
+            return JSONResponse(web.key_status(), headers={'cache-control': 'no-store'})
+        try:
+            raw = bytearray()
+            async for chunk in request.stream():
+                if len(raw) + len(chunk) > 8192:
+                    raise ValueError('Search credential requests may contain at most 8 KiB.')
+                raw.extend(chunk)
+            body = json.loads(raw)
+            if not isinstance(body, dict) or body.keys() - {'operation', 'credential'}:
+                raise ValueError('Send a credential operation and an optional credential.')
+            web.change_key(body.get('operation'), body.get('credential', ''))
+            log.add('settings', 'web-credential', user.name, program='toollocker', operation=body['operation'])
+            sync_web()
+            return JSONResponse(web.key_status(), headers={'cache-control': 'no-store'})
+        except (ValueError, TypeError):
+            return JSONResponse({'error': {'message': 'The search credential operation was invalid.'}}, 400)
+        except OSError:
+            return JSONResponse({'error': {'message': 'The search credential could not be changed.'}}, 503)
+
     async def mcp(request: Request) -> Response:
         """The one address. Each POST carries one MCP message and gets its answer back as JSON."""
         # Turnstile has checked the caller's key, and says who they are in a signed statement.
@@ -366,7 +412,13 @@ def build_app(config: Config) -> Starlette:
             log.add("refused", "401", "", request.client.host if request.client else "?", path=request.url.path, why="Not sent through turnstile.")
             return JSONResponse({"error": "Ask through turnstile, on the control node. It checks your key and says here who you are."}, status_code=401)
         user = user_of(said["caller"])
+        sync_web()
         toolsets = {**({'docs': {'tools': ['docs__*']}} if config.docs_url else {}), **config.toolsets}
+        if builtin_web:
+            if web.ready():
+                toolsets['web'] = {'tools': [spec['name'] for spec in web.tools]}
+            else:
+                toolsets.pop('web', None)
         toolset = request.path_params.get("toolset")
         # A harness may also choose tool sets by header, on any address: "code,email" offers the tools of either.
         chosen = [one.strip() for one in request.headers.get("x-toollocker-sets", "").split(",") if one.strip()]
@@ -406,6 +458,7 @@ def build_app(config: Config) -> Starlette:
             if LEVELS.index(level_of(name, tool[0])) <= LEVELS.index(user.group.max_sensitivity)
             and user.group.may_see_tool(name)
             and (not name.startswith('docs__') or user.can('use-tools'))
+            and (tool[0] is not web or user.can('web-research'))
             and (toolset is None or in_set(name, toolset))
             and (not chosen or any(in_set(name, one) for one in chosen))
         }
@@ -451,6 +504,7 @@ def build_app(config: Config) -> Starlette:
                 changed=remote_settings.changes.of('toollocker')
                 config,refused=apply_live('toollocker',config,changed)
                 await sync_remotes()
+                sync_web()
                 running={**config.file, **{entry.name:getattr(config,entry.name) for entry in catalog_entries('toollocker')
                                           if hasattr(config,entry.name)}}
                 from loadcoach.settings import dataclass_defaults
@@ -499,7 +553,7 @@ def build_app(config: Config) -> Starlette:
 
     app = Starlette(
         lifespan=lifespan,
-        routes=[Route("/", test_page), Route("/remote-servers", remote_settings.handle, methods=["GET", "POST"]), Route("/mcp", mcp, methods=["POST"]), Route("/mcp/{toolset}", mcp, methods=["POST"])],
+        routes=[Route("/", test_page), Route("/remote-servers", remote_settings.handle, methods=["GET", "POST"]), Route("/web-search-credential", web_credential, methods=["GET", "POST"]), Route("/mcp", mcp, methods=["POST"]), Route("/mcp/{toolset}", mcp, methods=["POST"])],
     )
     app.state.databases = databases
     app.state.remote_settings = remote_settings

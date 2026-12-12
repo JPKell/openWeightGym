@@ -230,6 +230,14 @@ def _http_url(value):
         raise ValueError('Use an HTTP or HTTPS URL without embedded credentials or a fragment.') from None
 
 
+def _searxng_address(value):
+    """Require a configured SearXNG base URL that can take the search endpoint."""
+    _http_url(value)
+    from urllib.parse import urlsplit
+    if urlsplit(value).query:
+        raise ValueError('Use the SearXNG base address without a query.')
+
+
 def _hermes_tools(value):
     """Validate the hermes tools setting before saving it."""
     import re
@@ -920,6 +928,16 @@ def _remote_servers(value):
         if server.get('public',False) and not server['url'].startswith('https://'):
             raise ValueError('Public MCP servers require HTTPS.')
 
+
+_add('toollocker', 'web_search_provider', 'choice', tier=NOW, scope='front', page='tools', section='Web research',
+     label='Search provider', choices=('off', 'searxng', 'hosted'), default='off',
+     help='Search with a configured SearXNG instance or Brave Search. Off disables the web tools.')
+_add('toollocker', 'web_searxng_url', 'text', tier=NOW, scope='front', page='tools', section='Web research',
+     label='SearXNG address', control='plain-text', rule=_searxng_address, default='',
+     help='Base address of a SearXNG instance with JSON search enabled.')
+_add('toollocker', 'web_search_key', 'secret', tier=NOW, scope='front', page='tools', section='Web research',
+     label='Brave Search API key', default='', rule=_bearer_secret, permission='superuser',
+     help='Write-only credential for the hosted search provider. Blank keeps it and explicit removal clears it.')
 
 _add('toollocker', 'remote_servers', 'table', tier=NOW, scope='front', page='tools', section='Tools',
      label='Remote MCP servers', default={}, rule=_remote_servers, permission='superuser',

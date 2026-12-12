@@ -185,6 +185,7 @@ def live_examples(entry):
         'disabled_gpus': ([], ['unavailable-test-card']),
         'disks': (['/'], ['/tmp']),
         'hermes.toolsets': (['search'], []),
+        'web_searxng_url': ('', 'http://127.0.0.1:8888'),
         'hermes.search_url': ('', 'http://127.0.0.1:8888'),
         'wake_mac': ('', '00:11:22:33:44:55'),
         'wake_address': ('255.255.255.255', '192.0.2.255'),

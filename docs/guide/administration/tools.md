@@ -27,3 +27,12 @@ A tool set only narrows what an account can already see. Sensitivity, tool patte
 [Shared form controls and confirmations](/docs/getting-started/navigation#forms-and-confirmations)
 
 The MCP catalogue marks remote tools and tools that declare outside access as `annotations.network: internet`. Locally run tools without an outside-access mark appear as `local`.
+
+
+## Web research
+
+Choose **SearXNG** in **Web research** and enter the instance base address with JSON search enabled, or choose **Hosted** and save a Brave Search API key in **Web search credentials**. A superuser can change or remove the saved key. Choose **Off** to disable the built-in set.
+
+Grant `web-research` to the groups that should use the set. Existing tool patterns and sensitivity still apply. In **Try a tool**, connect to the `web` set to call `web_search` and `web_fetch`. The Event log records the caller, trace and outcome. The two tools send queries and fetch requests outside OWG.
+
+[SearXNG search API](https://docs.searxng.org/dev/search_api.html) · [Brave Search API](https://api-dashboard.search.brave.com/api-reference/web/search/get)
