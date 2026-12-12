@@ -102,10 +102,11 @@ def recorded_request(body):
 class DirectGeneration:
     """Bind one admitted live generation to the same job and asset records as queued work."""
 
-    def __init__(self, front, user, path, body, context, references, response):
+    def __init__(self, front, user, path, body, context, references, request_id=""):
         """Create a single non-resumable batch line and an owned media binding."""
         self.store = front.batches.store
-        self.request_id = response.headers.get('x-loadcoach-request-id', '')
+        self.request_id = request_id
+        self.stage_requests = []
         model = body['model']
         audio = path.startswith('/v1/audio/')
         video = path.startswith('/v1/videos/')
@@ -134,6 +135,11 @@ class DirectGeneration:
         self.assets = []
         self.finished = False
 
+    def stage(self, request_id):
+        """Remember each compute request used by a published workflow."""
+        if request_id and request_id not in self.stage_requests:
+            self.stage_requests.append(request_id)
+
     def captured(self, event):
         """Remember retained outputs without collecting previews or bytes."""
         if event.get('asset_id') and event['asset_id'] not in self.assets:
@@ -147,7 +153,7 @@ class DirectGeneration:
         self.finished = True
         if status == 200 and not self.assets:
             status = 502
-        result = {'data': [{'asset_id': identifier} for identifier in self.assets]}
+        result = {'data': [{'asset_id': identifier} for identifier in self.assets], 'request_ids': self.stage_requests}
         if status != 200:
             result['error'] = {'code': 'media_interrupted', 'message': 'Generation ended before its normal completion.'}
         self.store.keep(self.identifier, 0, status, self.request_id, result)
@@ -194,6 +200,12 @@ def routes(caller, log, images, audio):
             settings = {field: stored[field] for field in ('seed', 'width', 'height', 'seconds', 'fps', 'frames',
                                                            'sampler', 'scheduler', 'steps', 'guidance', 'cfg_scale',
                                                            'workflow_version') if field in stored}
+            if isinstance(stored.get('settings'), dict):
+                settings = {**without_identity(recorded_request(stored['settings'])), **settings}
+            if isinstance(stored.get('workflow'), dict):
+                settings['workflow_version'] = stored['workflow'].get('version')
+            if isinstance(stored.get('stages'), dict):
+                settings['stages'] = without_identity(stored['stages'])
             if kind == 'audio':
                 settings.setdefault('seconds', first)
             else:
@@ -207,8 +219,10 @@ def routes(caller, log, images, audio):
         failure = None
         for (raw,) in db.execute('SELECT result FROM batch_lines WHERE batch=? AND result IS NOT NULL ORDER BY line', (identifier,)):
             line = json.loads(raw)
-            if line.get('request_id') and line['request_id'] not in request_ids:
-                request_ids.append(line['request_id'])
+            stage_requests = line['body'].get('request_ids', []) if isinstance(line.get('body'), dict) else []
+            for number in (line.get('request_id'), *stage_requests):
+                if number and number not in request_ids:
+                    request_ids.append(number)
             if failure is None and line.get('status_code', 200) >= 400:
                 error = line.get('body', {}).get('error', {}) if isinstance(line.get('body'), dict) else {}
                 code = error.get('code') if isinstance(error, dict) else None

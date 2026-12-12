@@ -37,7 +37,7 @@ def site(desk, monkeypatch):
                'width': 64, 'height': 64, 'node': 'atlas'}
     monkeypatch.setattr(Front, 'media_catalogue', catalogue)
     monkeypatch.setattr(Front, 'graph_upscalers', upscalers)
-    monkeypatch.setattr(Front, 'stage_sender', lambda self, user, headers: send)
+    monkeypatch.setattr(Front, 'stage_sender', lambda self, user, headers, **kwargs: send)
     return server
 
 

@@ -1658,7 +1658,13 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                 # A published image workflow, called like a model; each of its steps comes back here as an ordinary image request.
                 if user is None:
                     return error(401, "Missing or wrong API key.")
-                return await image_work.workflow_api(request,user,parsed)
+                try:
+                    if parsed.get('background') is False:
+                        parsed.pop('background')
+                    context = media_app_context(request, user, parsed, users, sso, background=False)
+                except Problem as problem:
+                    return problem_response(problem)
+                return await image_work.workflow_api(request, user, parsed, context, media_references)
             headers=MutableHeaders(scope=request.scope)
             headers['content-type']='application/json'
             headers['content-length']=str(len(body))
@@ -1940,7 +1946,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     and not any(request.headers.get(name) for name in ('x-mirrorwall-job', 'x-soundroom-job', 'x-mirrorwall-intermediate'))):
                 front = audio_work if path.startswith('/v1/audio/') else image_work
                 retained = [identifier for identifier in media_references if front.store.asset(user.identity, identifier)]
-                request.state.direct_generation = DirectGeneration(front, user, path, payload, direct, retained, response)
+                request.state.direct_generation = DirectGeneration(front, user, path, payload, direct, retained, response.headers.get('x-loadcoach-request-id', ''))
                 response.headers['x-suite-media-job'] = request.state.direct_generation.identifier
             if path == '/v1/audio/generations':
                 return await audio_work.capture(request, user, response, json.loads(body))

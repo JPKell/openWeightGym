@@ -174,7 +174,7 @@ def api(desk, monkeypatch):
     engine = Engine()
     monkeypatch.setattr(Front, 'graph_models', models)
     monkeypatch.setattr(Front, 'graph_upscalers', upscalers)
-    monkeypatch.setattr(Front, 'stage_sender', lambda self, user, headers: engine.send)
+    monkeypatch.setattr(Front, 'stage_sender', lambda self, user, headers, **kwargs: engine.send)
     sign_in(site, 'jordan')
     document = sample('Quick draft')
     saved = site.post('/mirrorwall-api/graphs', json={'document': document}).json()
@@ -189,13 +189,20 @@ def test_workflow_api_runs_lists_and_follows_model_access(api):
     listed = client.get('/v1/workflows', headers=key).json()['data']
     assert [one['id'] for one in listed] == ['workflow:quick-draft'] and listed[0]['overrides'][0]['name'] == 'base.steps'
     answer = client.post('/v1/images/generations', headers=key, json={'model': 'workflow:quick-draft', 'prompt': 'A fox', 'n': 2,
-                                                                       'workflow_inputs': {'base.steps': 5}})
+                                                                       'workflow_inputs': {'base.steps': 5},
+                                                                       'project': 'workflow-project'})
     assert answer.status_code == 200, answer.text
     body = answer.json()
     assert body['workflow'] == {'id': saved['id'], 'api_name': 'quick-draft', 'version': 1}
     assert [(one['output'], one['item']) for one in body['data']] == [('Final', 0), ('Final', 1)]
     assert all(one['asset_id'].startswith('image_') and one['b64_json'] for one in body['data'])
     assert engine.sent[0][1]['prompt'] == 'A fox' and engine.sent[0][1]['steps'] == 5
+    job_id = answer.headers['x-suite-media-job']
+    job = client.get('/owg/jobs/' + job_id, headers=key).json()
+    assert job['project'] == 'workflow-project' and job['request']['workflow_version'] == 1
+    assert len(job['effective']['outputs']) == 2 and job['effective']['outputs'][0]['workflow_version'] == 1
+    assert job['effective']['outputs'][0]['stages']['base']['steps'] == 5
+    assert client.get('/owg/assets/' + body['data'][0]['asset_id'], headers=key).json()['job'] == job_id
     library = site.get('/mirrorwall-api/assets').json()
     saved_asset = next(one for one in library['assets'] if one['id'] == body['data'][0]['asset_id'])
     assert saved_asset['metadata']['workflow']['api_name'] == 'quick-draft' and saved_asset['metadata']['stages']['base']['steps'] == 5

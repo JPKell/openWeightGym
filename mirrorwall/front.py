@@ -689,7 +689,7 @@ class Front:
         """The caller's image models with their families, for workflow checks and access."""
         return [{'id':m['id'],'family':(m.get('image_workflow') or {}).get('family'),'control':bool((m.get('image_workflow') or {}).get('control')),
                  'exclusive':bool((m.get('image_workflow') or {}).get('exclusive',True))}
-                for m in await self.media_catalogue(user,'image')]
+                for m in await self.media_catalogue(user,'image') if user.group.may_use(m['id'])]
 
     async def graph_upscalers(self,user):
         """Installed upscaler files for a workflow manager, or None when the inventory cannot be read (checks are then skipped)."""
@@ -793,13 +793,15 @@ class Front:
             return error(409,'This workflow changed elsewhere. Reload and review it before removing it.')
         return JSONResponse({'removed':identifier},headers={'cache-control':'no-store'})
 
-    def stage_sender(self,user,request_headers):
+    def stage_sender(self,user,request_headers,*,authorization=None,request_id=None):
         """Send one workflow step through the caller's own image API access; its image is not saved."""
         passed={key:value for key,value in request_headers.items() if key in ('x-loadcoach-log','x-loadcoach-trace','x-loadcoach-sensitivity','x-loadcoach-priority')}
         async def send(path,body):
             """Stream one intermediate image request back through turnstile as the run's owner, tagging finished images with their node."""
-            headers={**passed,'authorization':'Bearer '+self.batches.internal_key(user.name),'x-mirrorwall-intermediate':'1'}
+            headers={**passed,'authorization':'Bearer '+(authorization or self.batches.internal_key(user.name)),'x-mirrorwall-intermediate':'1'}
             async with self.batches.door.stream('POST',path,json=body,headers=headers,timeout=None) as response:
+                if request_id:
+                    request_id(response.headers.get('x-loadcoach-request-id'))
                 if response.status_code>=400:
                     await response.aread()
                     try:
@@ -827,7 +829,7 @@ class Front:
         return JSONResponse({'object':'list','data':[{**one,'id':'workflow:'+one['api_name'],'object':'workflow','workflow_id':one['id']} for one in found]},
                             headers={'cache-control':'no-store'})
 
-    async def execute_workflow(self,user,document,asked,*,headers,quiet,identity,image_of=None):
+    async def execute_workflow(self,user,document,asked,*,headers,quiet,identity,image_of=None,direct=None):
         """Yield a prepared run's events; Output images are saved to the caller's library with the workflow and step settings."""
         models=await self.graph_models(user)
         failing=[one['text'] for one in graph.problems(document,models) if one['level']=='error']
@@ -835,14 +837,19 @@ class Front:
             raise graph_run.RunError('This workflow cannot run: '+' '.join(failing))
         prepared,count,images=graph_run.prepare(document,asked)
         upscalers=await self.graph_upscalers(user) if user.can('manage-models') or user.can('manage-workflows') else None
-        async for event in graph_run.run(prepared,count,images,models=models,upscalers=upscalers,
-                                         send=self.stage_sender(user,headers),image_of=image_of):
+        authority = self.batches.media_authority(direct.identifier) if direct else None
+        send = self.stage_sender(user, headers, authorization=authority['key'] if authority else None,
+                                 request_id=direct.stage if direct else None)
+        async for event in graph_run.run(prepared,count,images,models=models,upscalers=upscalers,send=send,image_of=image_of):
             if event['type']=='workflow.output':
-                saved=self.retain_event(user,{**event,'type':'image_generation.completed','workflow':identity},quiet=quiet)
+                saved=self.retain_event(user,{**event,'type':'image_generation.completed','workflow':identity},
+                                        job=direct.identifier if direct else None,line=0 if direct else None,quiet=quiet)
+                if direct:
+                    direct.captured(saved)
                 event={**event,'asset_id':saved['asset_id'],'asset_url':saved['asset_url']}
             yield event
 
-    async def workflow_api(self,request,user,asked):
+    async def workflow_api(self,request,user,asked,context,references):
         """`model="workflow:<name>[@version]"` on the image endpoints: run a published workflow as the caller."""
         try:
             name,version=graph_run.parse_model(asked.get('model'))
@@ -854,33 +861,61 @@ class Front:
             if quiet and not await self.batches.can_unlogged(user):
                 return error(403,'Your account or the current compute policy does not permit no-log generation.')
             identity={'id':found['id'],'api_name':found['api_name'],'version':found['version']}
-            graph_run.prepare(found['document'],asked)  # refuse bad inputs before anything starts
+            _, _, images = graph_run.prepare(found['document'],asked)  # refuse bad inputs before anything starts
         except graph_run.RunError as problem:
             return error(400,str(problem))
         except ValueError as problem:
             return error(503,str(problem))
-        sequence=self.execute_workflow(user,found['document'],asked,headers=request.headers,quiet=quiet,identity=identity,image_of=None)
+        headers = dict(request.headers)
+        if context.get('trace'):
+            headers['x-loadcoach-trace'] = context['trace']
+        direct = None
+        response_headers = {'cache-control': 'no-store'}
+        if not quiet and user.identity:
+            from turnstile.media_jobs import DirectGeneration
+            saved = {**asked, 'workflow_version': identity['version']}
+            if isinstance(saved.get('workflow_inputs'), dict):
+                saved['workflow_inputs'] = {name: value for name, value in saved['workflow_inputs'].items()
+                                            if value not in images.values()}
+            retained = [identifier for identifier in references if self.store.asset(user.identity, identifier)]
+            direct = DirectGeneration(self, user, request.url.path, saved, context, retained)
+            response_headers['x-suite-media-job'] = direct.identifier
+        sequence=self.execute_workflow(user,found['document'],asked,headers=headers,quiet=quiet,identity=identity,direct=direct)
         kind='image_edit' if request.url.path.endswith('/edits') else 'image_generation'
         if asked.get('stream'):
             async def events():
                 """Encode the workflow's events for the API stream, naming outputs by the request kind and ending with completion or an error."""
+                status = 499
                 try:
                     async for event in sequence:
                         if event['type']=='workflow.output':
                             event={**event,'type':kind+'.completed'}
                         yield stream.encode(event)
+                    status = 200
                     yield stream.encode({'type':'workflow.completed','workflow':identity})
                 except graph_run.RunError as problem:
+                    status = 502
                     yield stream.encode({'type':'error','error':{'message':str(problem)}})
-            return StreamingResponse(events(),media_type='text/event-stream',headers={'cache-control':'no-store'})
+                finally:
+                    if direct:
+                        direct.finish(status)
+            return StreamingResponse(events(),media_type='text/event-stream',headers=response_headers)
         data=[]
+        status = 499
         try:
             async for event in sequence:
                 if event['type']=='workflow.output':
                     data.append({key:value for key,value in event.items() if key!='type'})
+            status = 200
         except graph_run.RunError as problem:
-            return error(502 if data else 400,str(problem))
-        return JSONResponse({'created':int(time.time()),'data':data,'workflow':identity},headers={'cache-control':'no-store'})
+            status = 502 if data else 400
+            response = error(status,str(problem))
+            response.headers.update(response_headers)
+            return response
+        finally:
+            if direct:
+                direct.finish(status)
+        return JSONResponse({'created':int(time.time()),'data':data,'workflow':identity},headers=response_headers)
 
     async def graph_run(self,request,user):
         """Start a manager's test run of a saved version or the unsaved draft; the page polls its state. Outputs go to the library."""

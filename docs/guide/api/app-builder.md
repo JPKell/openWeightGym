@@ -1181,14 +1181,15 @@ Set `"background": true` in JSON requests to `/v1/images/generations`, `/v1/imag
 or `/v1/audio/generations` to enqueue a retained job. The HTTP 202 reply contains `id`,
 `object: "media.job"`, `status: "queued"` and `model`. Background work requires logging
 and uses the current permissions of both the account and its registered app. Poll the job ID
-or connect to its events endpoint. Published image workflows have their own contract.
+or connect to its events endpoint. Published image workflows have their own request contract and run live.
 
 Direct, streamed and background submissions accept `project`, `conversation` and `operation` with the same
 syntax as Responses. `operation` sets the request trace and must match
 `X-LoadCoach-Trace` when both are supplied. App attribution comes from the key's app,
 with `X-Suite-Application` used as a self-declared label for other keys.
 An admitted direct or streamed generation with logging enabled returns `X-Suite-Media-Job`.
-Its job record is available through the same read endpoints. Close the client connection
+Published workflow calls also return the job header and retain the exact workflow version and stage settings.
+The job record is available through the same read endpoints. Close the client connection
 to stop live generation. A control-node restart ends unfinished live generations.
 
 `GET /owg/jobs/{id}` reads an owned image, video or audio job from the same records used
