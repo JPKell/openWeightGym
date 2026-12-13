@@ -145,9 +145,10 @@ wrap private paragraphs in `<!-- audience: admin -->` / `<!-- /audience -->`. An
 anchor (`## Heading {#old-anchor}`) preserves existing bookmarks.
 
 Update existing files in place. Add a plan/handoff/evidence document only when requested or required
-by an explicit acceptance/recovery contract. Preserve the owner's walkthrough findings. Keep root
-Markdown limited to `README.md` (the project's front page: what it is and the install command),
-`app-walkthrough.md` and the owner-provided `makeBetter.md`; their relative links start from the repository root.
+by an explicit acceptance/recovery contract. Work not yet done, from any plan, finding or proposal,
+goes in the [backlog](backlog.md); remove a plan once it ships and its open items are there. Keep root
+Markdown limited to `README.md` (the project's front page: what it is and the install command); its
+relative links start from the repository root.
 
 | Reference | Read/update for |
 |---|---|
@@ -162,8 +163,8 @@ Markdown limited to `README.md` (the project's front page: what it is and the in
 | [Plugin guide](../plugins/README.md), [specification](plugins/SPEC.md), [Hermes](../plugins/hermes/README.md) | Adapter runtime, permissions, authoring and delivery. |
 | [Tool authoring](../toollocker/README.md) | Tool folders and remote hosts; shipped with each host. |
 | [Developer tools](../developer_tools/README.md) | Code/docs MCP tools, automatic source graph, docstring vectors and extension checks. |
-| [Application sweep](application-sweep-2026-10-20.md), [observability](observability-work-plan.md) | Retained delivery/acceptance evidence and observation limits. |
-| [Application walkthrough](../app-walkthrough.md), [agent walkthrough](agent-walkthrough.md) | Page-by-page automated testing methods, live boundaries and links to the owner's findings. |
+| [Application sweep](application-sweep-2026-10-20.md) | Retained delivery/acceptance evidence, including the clean-install acceptance contract. |
+| [Backlog](backlog.md) | Every open plan item, QA proposal and maintenance candidate, and where retired plans went. |
 | [Arithmetic audit](benchmarks/arithmetic-audit.md), [case contract](benchmarks/arithmetic-v3.md), [qualification](benchmarks/qualification-2026-10-15.md) | Versioned benchmark evidence; status remains in the ledger. |
 
 Installation/deployment interfaces must change with their contracts:
@@ -177,7 +178,7 @@ Installation/deployment interfaces must change with their contracts:
 - [Pairing](../weightroom/pairing.py) of GPU nodes with one-time codes, [tests](../tests/test_pairing.py).
 - Optional image runtime: [installer](../scripts/install-sdcpp.sh), [implementation](../scripts/install-sdcpp.py); operating instructions in the [operations log](operations.md#optional-image-generation-runtime).
 - Mirror Wall: [native installer implementation](../mirrorwall/install.py); image engine, workflows, storage and UI live in the root `mirrorwall/` package.
-- SoundRoom: [optional audio runtime installer](../scripts/install-audiocpp.sh), [implementation](../soundroom/install.py); audio engine, packages, storage and UI live in the root `soundroom/` package ([plan](soundroom-plan.md)).
+- SoundRoom: [optional audio runtime installer](../scripts/install-audiocpp.sh), [implementation](../soundroom/install.py); audio engine, packages, storage and UI live in the root `soundroom/` package.
 - [Remote tool installer](../scripts/install-tool-host.sh), [tests](../tests/test_tool_host_installer.py).
 - Speech recognition and classifier tooling: [whisper installer](../scripts/install-whispercpp.sh), [native installer](../engines/whisper_cpp/install.py), [classifier converter installer](../scripts/install-classifier-tools.py); [audio target checks](../tests/test_audio_install_targets.py), [audio install browser checks](../tests/test_audio_model_install_browser.py), [image targets](../tests/test_image_install_targets.py) and [image runtime installer checks](../tests/test_image_install_docker.py).
 - Retained model installation progress: [owning store](../turnstile/installation_store.py), [checks](../tests/test_install_progress.py); browser installation guide in [Installation](guide/operations/installation.md).

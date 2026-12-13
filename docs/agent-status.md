@@ -7,7 +7,7 @@ Earlier milestone descriptions/protocols may be superseded by later entries.
 
 ## Milestones
 
-Preserve identifiers; the next new milestone is **167**. These are historical approved increments,
+Preserve identifiers; the next new milestone is **168**. These are historical approved increments,
 not a queue to execute again. Detailed interview narratives are recoverable from Git.
 
 | ID | Scope | Recorded state / evidence |
@@ -162,10 +162,10 @@ not a queue to execute again. Detailed interview narratives are recoverable from
 | 148 | Background model-file maintenance | deployed 2026-10-19 from an immutable release after an empty benchmark-queue check; control node and all three LoadCoach nodes active and source/route checked |
 | 149 | Application sweep/source Docs | deployed and live-verified on all three computers 2026-10-20; [sectioned changes, checks and delivery](application-sweep-2026-10-20.md) |
 | 150 | Request filters and client access | deployed and live-verified on all three computers 2026-10-20; [request filters and access contract](loadcoach.md#request-filters-and-client-access-milestone-150) |
-| 151 | Observability and traceability | implemented, deployed and live-verified 2026-10-20; [changes and acceptance](observability-work-plan.md#implemented-changes-by-code-section) |
+| 151 | Observability and traceability | implemented, deployed and live-verified 2026-10-20; changes and acceptance in the retired observability plan (see [backlog](backlog.md#retired-documents)) |
 | 152 | Encrypted identity portability | installed on all three computers and the control node guidance live-verified 2026-10-20; [coverage and commands](operations.md#identity-and-credential-portability-milestone-152) |
 | 153 | Model catalogue, verified node installation and per-node settings | deployed 2026-10-26; live file inventories/pickers verified on three nodes; [deployment and limits](operations.md#runtime-source-overrides) |
-| 154 | File-based audio models and Kokoro | deployed 2026-10-26; runtime family/file selection and CPU speech live-verified; [coverage](soundroom-plan.md#execution-status) |
+| 154 | File-based audio models and Kokoro | deployed 2026-10-26; runtime family/file selection and CPU speech live-verified; coverage in the retired SoundRoom plan (see [backlog](backlog.md#retired-documents)) |
 | 155 | Cloud API key management | deployed 2026-10-26; field/key-presence live-verified; private writes covered by API/browser fixtures; [contract](loadcoach.md#34-cloud-apis-registered-from-the-site) |
 | 156 | Benchmark pages, model-type node measurements including embedders, and language-only score/run lists | deployed and live Chromium-verified 2026-10-26; [page contract](../benchmarks/README.md#pages-scores-and-result-identity) |
 | 157 | API compatibility and request-header reference in Docs | deployed and live Chromium-verified 2026-10-26; [release and recovery](operations.md#runtime-source-overrides) |
@@ -175,8 +175,8 @@ not a queue to execute again. Detailed interview narratives are recoverable from
 | 161 | Console model/settings polish (M0–M5) | deployed 2026-10-30 on the control node and all workers; [release, live checks and rollback](operations.md#console-polish-release-2026-10-30) |
 | 162 | llama.cpp runtime refresh | active and endpoint-verified on compute/front_cpu/remote_cpu 2026-10-30 at `344846b4f`; [installation and recovery](installation.md); no GPU inference qualification |
 | 163 | Shared console components and UI consistency (U0–U7) | deployed 2026-10-30 on the control node WeightRoom/Voice gateway; [release, live checks and rollback](operations.md#ui-consistency-release-2026-10-30) |
-| 164 | Console usability (V1–V16) | implemented and deployed; [qualification and walkthrough limits](../makeBetter.md#execution) |
-| 165 | Public realtime voice API and audio fixes ([plan](realtime-voice-plan.md)) | R1 (admission: unlisted card memory attributed at load; quiet-node refusal with reason and `Retry-After`) and R2 (streamed `/v1/audio/speech`, reasoning guidance) deployed (`aba526e`) 2026-12-01; live on jpk-main: transcribe → clone → qwen chat answered twice (21–29 s, the qwen reload), streamed cloned speech first chunk 95–98 ms warm (5.4 s cold). R3 `/v1/voices` (`d5e0f41`), R4 `/v1/holds` (`f42a4ec`), R5 transcription jobs (`daee13b`), R6 realtime protocol v1 and R7 guides implemented with fake-model tests 2026-12-01. **Deviation:** realtime sessions run in turnstile and call the model API over loopback with the caller's key, not through the compute voice service (not installed here; its audio calls use the service key) — see the plan's decisions. Deployed `c073fcc` 2026-12-01 with two deployment-path fixes: `owg update` now installs newly declared core dependencies such as `websockets`, and turnstile relays `stream_format` speech instead of buffering it. Qualified live through the front door (results in the [plan](realtime-voice-plan.md), Live qualification): hands-free with a saved cloned voice p50 907 ms / p95 929 ms (client-owned); barge-in clear 202 ms; hold-to-talk p50 333 ms; streamed speech first chunk 141 ms; saved voices create, use and delete; 30.6-minute two-speaker background job in 32 s with SRT/VTT. Full server-owned session with `qwen3.6-35b-a3b-tight` after the owner lowered the audio budgets: hands-free p50 1,302 ms, hold-to-talk p50 665 ms, barge-in 202 ms, client and ToolLocker tools answered. Follow-up fixes: a barge-in no longer unloads the speech model (the abandoned line finishes unheard), set holds step a large member's context down so the others fit in any load order, a session ends with fatal `model_unavailable` after three model failures in a row, speech during an unanswered turn gets one answer to both, and cut-off replies reach the model inside the caller's next message so it no longer answers in fragments (the cause of the missed `playback.clear`). Re-qualified through the front door after the fixes: hands-free p50 1,228 ms, hold-to-talk p50 638 ms, 8 of 8 barge-ins cleared at 202–204 ms with no speech-engine reload, tools and saved voices working |
+| 164 | Console usability (V1–V16) | implemented and deployed; qualification in the retired `makeBetter.md` (see [backlog](backlog.md#retired-documents)) |
+| 165 | Public realtime voice API and audio fixes (retired plan: see [backlog](backlog.md#retired-documents)) | R1 (admission: unlisted card memory attributed at load; quiet-node refusal with reason and `Retry-After`) and R2 (streamed `/v1/audio/speech`, reasoning guidance) deployed (`aba526e`) 2026-12-01; live on jpk-main: transcribe → clone → qwen chat answered twice (21–29 s, the qwen reload), streamed cloned speech first chunk 95–98 ms warm (5.4 s cold). R3 `/v1/voices` (`d5e0f41`), R4 `/v1/holds` (`f42a4ec`), R5 transcription jobs (`daee13b`), R6 realtime protocol v1 and R7 guides implemented with fake-model tests 2026-12-01. **Deviation:** realtime sessions run in turnstile and call the model API over loopback with the caller's key, not through the compute voice service (not installed here; its audio calls use the service key) — see the plan's decisions. Deployed `c073fcc` 2026-12-01 with two deployment-path fixes: `owg update` now installs newly declared core dependencies such as `websockets`, and turnstile relays `stream_format` speech instead of buffering it. Qualified live through the front door (results in the retired plan's Live qualification: `git show 177d12a5:docs/realtime-voice-plan.md`): hands-free with a saved cloned voice p50 907 ms / p95 929 ms (client-owned); barge-in clear 202 ms; hold-to-talk p50 333 ms; streamed speech first chunk 141 ms; saved voices create, use and delete; 30.6-minute two-speaker background job in 32 s with SRT/VTT. Full server-owned session with `qwen3.6-35b-a3b-tight` after the owner lowered the audio budgets: hands-free p50 1,302 ms, hold-to-talk p50 665 ms, barge-in 202 ms, client and ToolLocker tools answered. Follow-up fixes: a barge-in no longer unloads the speech model (the abandoned line finishes unheard), set holds step a large member's context down so the others fit in any load order, a session ends with fatal `model_unavailable` after three model failures in a row, speech during an unanswered turn gets one answer to both, and cut-off replies reach the model inside the caller's next message so it no longer answers in fragments (the cause of the missed `playback.clear`). Re-qualified through the front door after the fixes: hands-free p50 1,228 ms, hold-to-talk p50 638 ms, 8 of 8 barge-ins cleared at 202–204 ms with no speech-engine reload, tools and saved voices working |
 | 166 | Single sign-on: OWG as the OpenID Connect provider ([plan](single-sign-on-plan.md)) | phase 1 deployed 2026-12-11 (`378f13fa`, `ddcf6b0a`, `c8085afe`) on the control node; live-verified by the owner 2026-12-12 through the landing page at `https://auth.jpk.sh` (sign-in to the console and an app, single sign-out). `app-sign-in` retired; `phone-sessions` covered by migration tests only (no telephone gateway on this control node). Phases 2–3 not started |
 | 167 | App integration ([plan](app-integration-plan.md), [app overview](guide/api/integration-overview.md)) | Implementation deployed to the control node and local compute at `8b661ed2` on 2026-12-12. Live checks passed for browser PKCE sign-in without model access, offline refresh after sign-out and revocation, stored Chat and detached Responses in the API and console, SDXL and music background recovery with asset downloads, media bounds, advisory wait estimates, OpenAPI, and Responses research with search, fetch and citation. Previous search settings restored. Lantern’s linked account retained its legacy settings and likes. The overnight probe is scheduled for 2026-12-13 06:00 Pacific. The Chat agent handoff is pending its destination. |
 
@@ -199,76 +199,14 @@ Owner authorized V1–V10; physical acceptance is owner confirmation, separate f
 
 ## Open delivery and qualification
 
-- **Video generation (2026-11-15):** [implementation and local evidence](video-generation-plan.md#delivery-record--2026-11-15) complete; 01 Canvas on both pages, WAN smoke accepted, seven absent-weight targets marked not runnable; no deployment performed.
-
-- **Mirror Wall image generation:** [combined deployment and validation](image-generation-plan.md#combined-deployment-2026-10-24) complete; [owner visual quality review and native klein 4B qualification](image-generation-plan.md#execution-status) remain; SDXL qualification is recorded under milestone 158.
-- **SoundRoom audio:** [deployment and qualification](soundroom-plan.md#execution-status) complete through the 2026-10-25 repeated-clone fix; 21 qualified profiles live; required voice-service permissions restored ([call settings](../voice/README.md#browser-call-settings)). Open: spoken chat untried by a person.
-- **Installer acceptance:** owner plans a clean reinstall near application completion (roughly
-  95%). Follow the [acceptance contract](application-sweep-2026-10-20.md#clean-install-acceptance)
-  when separately scheduled; this is not authorization to uninstall now.
-- No gate remains from the earlier work-plan loop: cleared-gate receipt `data/qualification/gates-2026-10-16/final-cleared-gate-acceptance-audit-20261018.json` (absent from this checkout).
-- Bounded qualifications do not establish full-catalogue performance, a second physical GPU host,
-  a live PostgreSQL cutover or unlimited voice capacity. Retain the owning guide's limits.
+Open items, proposals and maintenance candidates are in the [backlog](backlog.md). Record new
+approvals there before execution; retain existing P/C/Part numbers and never reuse completed
+identifiers. Current contracts and recovery stay in their owning guides; detailed logs and
+row-level evidence stay in machine-readable artifacts.
 
 ## Proposals
 
-Unapproved candidates: reproduce a current need, select a bounded increment and obtain scope
-before implementation. Remove completed work instead of maintaining a second completion log.
-Historical research remains in Git (`05c0a779:competitor.md`); it is not replacement qualification.
-
-| ID | Candidate / condition |
-|---|---|
-| C11 | Qualify a second physical GPU host after the owner supplies/authorizes it: network loss, ownership, recovery, resources, streaming/cancellation/auth/accounting. Rental spend needs separate scope. |
-| C12 | Organization identity/deployment only for a concrete need: OIDC group mapping, API-key/recovery-admin access, upgrade/restore/rollback and offline install; preserve SQLite-only operation. |
-
-### Conditional maintenance candidates
-
-| Area | Candidate, only if reproduced/selected |
-|---|---|
-| Scheduling/admission | Per-card controls, fairness, compatible spare capacity, bounded stuck work/drains and fresher memory sampling; preserve active work/holds. |
-| Request observation | Expand bounded live peek/retained output only when current limits obstruct diagnosis. |
-| Audit/capture | Independent chain anchoring; bounded sensitive buffering; agreed encryption/retention; deduplication and failed-final-write handling without claiming delivery was undone. |
-| Keys/sessions | Last-use/expiry, durable guessing/replay limits, session revocation/lifetime, password rules, authenticator QR/recovery codes. |
-| Store concurrency | Offload measured DB/password stalls and detect concurrent model-edit conflicts. |
-| Tool access/discovery | Schema-change approval, private environment references, permission-scoped find/call discovery when catalog size warrants it. Shell execution needs an isolation contract; web tools use approved external packages. |
-| Tool execution | Safe concurrency, bounded streaming, client batch compatibility, cancellation and known-outcome retries; visible startup state and bounded authenticated web-chat calls. |
-| Model files | Recursive/orphan discovery, cancellable atomic cross-drive moves, multipart/projector association, descriptions/manual overrides and reload-now; trash requires revisiting permanent deletion. |
-| Downloads | Pagination/branches, collision-safe paths, shared-drive reservations, cancellable hashing, failure/rate reporting and optional model creation. |
-| Measurements/fingerprints | Unlike-device measurements, CLI calibration, explicit calibration progress, optional pre-admission hashing and agreed same-size/same-date detection costs. |
-| Image/audio benchmarks | Very low priority by owner decision 2026-10-26; consider task-specific evaluations only if selected later. |
-| Adapters/projectors | Manual association when metadata fails, clearer shared-server ownership, consistent missing-projector errors; qualify concurrency/CUDA-graphs changes. External training requires scope. |
-| Batches | Interrupted-state clarity, bounded parallelism/window, effect-aware retries, blocked-work wake policy and optional P5 completion notices. |
-| Providers | Required native formats, endpoint/key preflight, hosted benchmark provenance, CLI management, pricing and hard reservations. |
-| Roles | Explicit hosted capabilities, two-role comparison, CLI management; explainable capability/context-first auto choice and bounded busy-role policies without another scheduler. |
-| Console | Partial outage results, accessible chart equivalents and fuller retained reasoning/output when justified. |
-| Accounts/groups | Rename/copy groups, model-reference validation and clearer effective abilities; page-access audit requires a privacy/retention decision. |
-| Diagnostics | Configurable failure retention, better service/time context, prompt limits, GPU failure snapshots and journal-wide search. |
-| Chat | Office/OCR, folders/tags/export, syntax/formulas/diagrams, branching and hosted reasoning controls; preserve selection/streaming and bound temporary resources/readiness. |
-| Settings | Field-level safety, control node restart controls, reset propagation/follower delay and unavailable/prior values. |
-| Spotter/power | Activity/burst detection, drain/action accuracy, service/polkit recovery, peaks/other GPUs and private HTTPS; physical transitions require renewed authorization. |
-| Turnstile | Service-down waits, cancellation during wake waits, private HTTPS and interruption-aware deployment. |
-| No-log | Visible safe controls; anonymous usage requires explicit policy change and must preserve no retained evidence. |
-| App sessions | App-specific concurrency/priority/budget without bypassing user restrictions or guessing limits. |
-| Plugin portability | Native Windows/macOS installers only if needed; qualify reasoning events only where the adapter exposes them. |
-| C04 case imports | Label standard-task subsets; keep imports data-only and historical versions immutable. |
-| C05 model setup | Additional coexistence/eviction cost controls require measured avoidable reloads; never override admission, active work or holds. |
-| C07 allowances | Hard ceilings require defined retry/cancellation/missing-usage/reservation/app-budget policies; current allowances remain soft. |
-| C08 collections | Sharing, OCR, embedder prefixes and larger vector stores need selected scope; preserve caller-authenticated inference. |
-| C10 workflows | General editing, external research/tool effects, shared prompts and model rebinding need selected scope; keep native-agent sessions independent. |
-
-### Optional voice extensions
-
-- **C06:** recognition alternatives, speech chunking or stricter latency against the
-  [accepted baseline](voice.md#h1-owner-latency-acceptance--2026-10-16); retain generated/device checks.
-- Approval UI before broader Hermes tools; approval-required runs currently stop.
-- Optional telephone mode selection. In-session changes must cancel the old owner, clear playback,
-  close its history and start/announce a new permitted session; never silently mix modes/history.
-- WebRTC network transport only for a concrete need; existing local echo cancellation is not
-  network transport. Preserve bounded queues, ordering, cancellation and signed/authenticated ingress.
-
-Record new approvals here before execution; retain existing P/C/Part numbers and never reuse
-completed identifiers. Current contracts and recovery stay in their owning guides; detailed logs
-and row-level evidence stay in machine-readable artifacts.
+Moved to the [backlog](backlog.md). Historical research remains in Git (`05c0a779:competitor.md`).
 
 ## Documentation library (2026-11-14)
 

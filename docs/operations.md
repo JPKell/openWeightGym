@@ -361,7 +361,7 @@ An unavailable binary/toolkit is reported as unavailable optional image support.
 ### Optional audio runtime (SoundRoom)
 
 The initial installer asks compute/all installations whether to install **audio.cpp** for
-music, sounds, speech and transcription ([plan](soundroom-plan.md)). Fresh installs default to
+music, sounds, speech and transcription. Fresh installs default to
 keeping it absent. Unattended installation uses `--audiocpp install|skip|keep`; omission and
 `--yes` alone preserve an existing runtime without downloading one. `--audiocpp-backend
 cuda|vulkan|cpu` chooses the backend explicitly; CUDA is the default and a missing toolkit never
@@ -637,7 +637,7 @@ Activation drained control node chats and checked an empty benchmark queue; the 
 pause state was restored. Private unit preimages/activation records are retained under
 `~/.local/share/ai-suite/recovery/usability-5d294199/`; the earlier usability cutovers retain
 matching `usability-cd4b3969/` and `usability-63b2f597/` recovery sets. Qualification/status
-is recorded in [the usability execution record](../makeBetter.md#execution).
+is recorded in the retired usability record: `git show 177d12a5:makeBetter.md`.
 
 For rollback, drain affected work, preserve the benchmark pause state and remove only the
 new `zzzzzzzzzzzzzzzzz-usability-5d294199.conf` override to return to the previous usability
@@ -658,7 +658,7 @@ imports and installed dependencies passed. No dependency, database or settings m
 Activation checked an empty benchmark queue, no active control node chat and no active/starting voice
 calls. The benchmark worker's previous pause state was restored. Unit preimages and activation
 records are private under `~/.local/share/ai-suite/recovery/ui-consistency-7b968d01/` on the control node.
-Local regression evidence remains in [the execution record](../makeBetter.md#execution);
+Local regression evidence remains in the retired execution record (`git show 177d12a5:makeBetter.md`);
 live verification is recorded in `data/qualification/ui-consistency/deployment.json`.
 All 57 authenticated pages and 342 responsive/theme cases passed at 1440/390 in Slate light/dark
 and Forest light, without layout failures, JavaScript errors or HTTP 5xx responses. Served console

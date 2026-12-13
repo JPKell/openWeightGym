@@ -19,5 +19,5 @@ files also work in the repository; reference tables are generated from the curre
 | Code references | [Allowlisted source documentation](guide/code/_section.md) |
 
 The [project README](../README.md) is the installation entry point.
-For development, follow [agents.md](agents.md) and [agent-status.md](agent-status.md).
+For development, follow [agents.md](agents.md) and [agent-status.md](agent-status.md); work not yet done is in the [backlog](backlog.md).
 [Design previews](guide/operations/design-previews.md) render sample workspaces locally.

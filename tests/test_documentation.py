@@ -33,7 +33,7 @@ def test_documentation_index_covers_maintained_readmes_and_status_files():
         "data",
         "__pycache__",
     }
-    expected = {"docs/README.md", "docs/agents.md", "docs/agent-status.md", "app-walkthrough.md"}
+    expected = {"docs/README.md", "docs/agents.md", "docs/agent-status.md", "docs/backlog.md"}
     for path in ROOT.rglob("*"):
         if not path.is_file() or excluded_parts.intersection(path.relative_to(ROOT).parts):
             continue
@@ -57,11 +57,11 @@ def test_agent_and_project_entry_points_link_to_documentation_contract():
     assert (ROOT / "docs/agent-status.md").resolve() in set(local_link_targets(ENTRY_POINTS[1]))
     assert "## Milestones" not in ENTRY_POINTS[0].read_text()
     assert "## Milestones" in (ROOT / "docs/agent-status.md").read_text()
-    assert {path.name for path in ROOT.glob("*.md")} == {"AGENTS.md", "CLAUDE.md", "README.md", "app-walkthrough.md", "makeBetter.md"}
+    assert {path.name for path in ROOT.glob("*.md")} == {"AGENTS.md", "CLAUDE.md", "README.md"}
 
 
 def test_consolidated_document_links_and_package_readme_exist():
-    paths = (*ENTRY_POINTS, ROOT / "docs/agent-status.md", ROOT / "app-walkthrough.md", ROOT / "docs/agent-walkthrough.md")
+    paths = (*ENTRY_POINTS, ROOT / "docs/agent-status.md", ROOT / "docs/backlog.md")
     for path in paths:
         for target in local_link_targets(path):
             assert target.exists(), f"{path.relative_to(ROOT)}: {target}"

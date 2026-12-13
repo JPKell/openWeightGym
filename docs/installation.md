@@ -736,4 +736,4 @@ TinyJev references run inside the tools environment, and converted outputs retai
 
 Enable or disable Classifiers in General settings → Platform services. The page and APIs
 use existing user/group model permissions; no new ability is needed. See
-[Classifier usage and delivery](decision-model-plan.md#using-classifier).
+the [Classifier guide](guide/web-app/classifier.md).

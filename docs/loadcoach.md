@@ -6956,7 +6956,7 @@ server frees it in the plan and a plan made before the model loads again reserve
 A concurrent load on the same card makes the growth ambiguous, and then nothing is attributed.
 Two pool engines growing on one card at once may credit both growths to the first looked at;
 the card's total stays right, and each model's peak is corrected on a later load (problem 1 of
-[the realtime voice plan](realtime-voice-plan.md)).
+the realtime voice plan, retired: `git show 177d12a5:docs/realtime-voice-plan.md`).
 
 **A model takes what it measured.** `takes(server, card)` is that figure, or the whole card
 for three kinds of model:
@@ -10289,7 +10289,7 @@ the [sweep report](application-sweep-2026-10-20.md#requests-follow-up-milestone-
 
 ### Observability and traceability (milestone 151)
 
-The sectioned implementation change list is in the [work plan](observability-work-plan.md#implemented-changes-by-code-section).
+The sectioned implementation change list is in the retired work plan: `git show 177d12a5:docs/observability-work-plan.md`.
 
 Callers should save `X-Request-Id` and, when present, `X-LoadCoach-Request-Id` with their own
 application logs. `traceparent` supports caller-side correlation; the ingress ID is newly
@@ -10361,7 +10361,7 @@ Expired/sampled source detail limits historical rebuilding.
 Qualification uses `scripts/qualify-observability.py` for alternating enabled/control fixtures
 at concurrency 1/8/32, with real CPU-model and deployed-source checks recorded separately in
 [the qualification receipt](../data/qualification/observability-20261020.json). The
-[work plan](observability-work-plan.md) retains acceptance and recovery requirements. Matched-load
+retired work plan (`git show 177d12a5:docs/observability-work-plan.md`) retains acceptance and recovery requirements. Matched-load
 qualification covers an actual warmed Qwen3 CPU embedder at six offered calls/second and
 concurrency limits 1/8/32, plus fifteen isolated API/CPU-handler/SSE/tool/rejection comparisons.
 Closed-loop saturation keeps median throughput loss within five percent; its p95 tails exceed
