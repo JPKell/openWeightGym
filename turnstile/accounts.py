@@ -108,7 +108,8 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
     # 1. Nobody changes their own account: its group, what it has of its own, whether it is enabled.
     #    Someone who can do everything has nothing to raise themselves to, so their group and what
     #    they have of their own are theirs to change. Disabling or removing oneself stays closed to all.
-    # 2. Nobody changes the group they are in.
+    # 2. Nobody changes the group they are in, unless they can do everything; even then they keep
+    #    superuser in it, which they could not give back to themselves from here.
     # 3. Nobody hands out what they may not do themselves, to a group or to an account. And so
     #    nobody changes an account that may do more than they may: a new password for it would
     #    be a way to become it.
@@ -116,6 +117,11 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
     # The `weightroom user` and `weightroom group` commands are not held to these. Whoever can run them owns the file.
     ONES_OWN = "Nobody changes their own group, their own abilities or whether they are enabled from here. That is done on the control node, with the weightroom command."
     ONES_GROUP = "Nobody changes the group they are in from here. That is done on the control node, with the weightroom command."
+    KEEP_SUPERUSER = "Your own group keeps superuser: without it you could not change it back from here. That is done on the control node, with the weightroom command."
+
+    def own_group_closed(user: User, name: str) -> bool:
+        """Whether rule 2 keeps this user from changing the group `name`."""
+        return name == user.group_name and not user.can("superuser")
 
     def own_closed(user: User) -> set[str]:
         """What of their own account this user may not change: rule 1."""
@@ -515,7 +521,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
             if not user.can("manage-groups"):
                 return f"Your group may not {ABILITIES['manage-groups']}."
             more = beyond(user.group, group)
-            return ONES_GROUP if name == user.group_name else f"The group {name} allows more than you may: {more}." if more else None
+            return ONES_GROUP if own_group_closed(user, name) else f"The group {name} allows more than you may: {more}." if more else None
 
         listed = []
         for name in users.groups:
@@ -536,7 +542,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
             return error(409, f"There is already a group named {name!r}.")
         if existing is None and (request.method == "PATCH" or "replace" in request.query_params):
             return error(404, f"No group named {name!r}.")  # ?replace never adds one: a stale page must not bring back a removed group
-        if name == user.group_name:
+        if own_group_closed(user, name):
             return error(403, ONES_GROUP)  # rule 2
         kept = {**users.groups.stored(name), **asked} if existing and request.method == "PATCH" else asked
         hours = asked.get("session_hours")
@@ -550,6 +556,8 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
             return error(403, f"The group {name} allows more than you may: {more}. Only someone who may do that too can change it.")
         if denied := too_much(user, wanted, f"the group {name}"):  # rule 3
             return denied
+        if name == user.group_name and "superuser" not in wanted.can:
+            return error(403, KEEP_SUPERUSER)  # rule 2, for someone who can do everything
         try:
             users.groups.put(name, kept)
         except ValueError as problem:

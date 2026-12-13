@@ -359,6 +359,9 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         name = request.path_params["name"]
         if denied := manager(request, name):
             return denied
+        caller = who(request)
+        if request.method == "POST" and caller.name == name and not caller.can("superuser"):
+            return error(403, "Nobody changes their own apps from here. That is done by someone else who manages users.")
         try:
             if request.method == "GET":
                 return JSONResponse({"apps": sso.account_access(name)})
@@ -388,6 +391,8 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         from loadcoach.groups import beyond
         if request.method == "POST" and (more := beyond(user.group, group)):
             return error(403, f"{name} may do more than you: {more}. Only someone who may do that too can change it.")
+        if request.method == "POST" and name == user.group_name and not user.can("superuser"):
+            return error(403, "Nobody changes the group they are in from here. That is done on the control node, with the weightroom command.")
         try:
             if request.method == "GET":
                 return JSONResponse({"apps": sso.group_access(name)})

@@ -20,6 +20,7 @@ PEOPLE = {
     "kitchen": Group(can=frozenset({"load"})),  # what the kitchen app's own account may do caps its sessions
     "pages": Group(can=frozenset({"sign-in-page"})),  # the owner's sign-in page
     "careful": Group(can=frozenset({"load"}), second_step=True),
+    "keepers": Group(can=frozenset({"load", "manage-users", "manage-groups"})),  # manage people, without superuser
 }
 VERIFIER = "a-long-random-pkce-verifier-of-at-least-forty-three-characters"
 CHALLENGE = b64(hashlib.sha256(VERIFIER.encode()).digest())
@@ -556,6 +557,11 @@ def test_the_console_is_listed_by_group_and_account_and_apps_carry_an_icon_and_d
         lee = [app["title"] for app in mine(lee4)], [app["title"] for app in mine(lee3)]
         pat_row = [row for row in caller.get("/owg/sso/access/accounts/pat", headers=it.admin).json()["apps"] if row["client_id"] == "console"]
         console_oauth = it.authorize(client_id="console")  # an entry in lists, never an OAuth client
+        keeper = it.add("keeper", "keepers")
+        own_rules = [caller.post("/owg/sso/access/groups/keepers", headers=keeper, json={"apps": ["console"]}),
+                     caller.post("/owg/sso/access/accounts/keeper", headers=keeper, json={"apps": ["console"]}),
+                     caller.post("/owg/sso/access/groups/owner", headers=it.admin, json={"apps": ["console"]}),
+                     caller.post("/owg/sso/access/accounts/jordan", headers=it.admin, json={"apps": []})]
         long_description = caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"description": "x" * 201})
         bad_icon = caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"icon": "http://kitchen.example/icon.png"})
         registration = caller.get("/owg/sso/apps/kitchen", headers=it.admin).json()
@@ -570,6 +576,7 @@ def test_the_console_is_listed_by_group_and_account_and_apps_carry_an_icon_and_d
     assert pat_row == [{"client_id": "console", "title": "Gym", "group": True, "allowed": False, "enabled": True}]
     assert given.status_code == 200 and lee == ([], ["Gym"])
     assert "code=" not in console_oauth.text
+    assert [answer.status_code for answer in own_rules] == [403, 403, 200, 200]  # only someone who can do everything changes their own
     assert long_description.status_code == 400 and bad_icon.status_code == 400
     assert registration["icon"] == "https://kitchen.example/icon.png" and registration["description"] == "Recipes and shopping lists"
 

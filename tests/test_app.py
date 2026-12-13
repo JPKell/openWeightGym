@@ -2421,8 +2421,10 @@ def test_nobody_raises_themselves_or_hands_out_what_they_may_not_do(fake_llama_s
                caller.delete("/loadcoach/users/jordan", headers=admin), change(owner, "sam", enabled=False), caller.delete("/loadcoach/users/sam", headers=owner)]  # fmt: skip
         # Someone who can do everything has nothing to raise themselves to: their group and what they have of their own are theirs to change.
         own_owner = [change(owner, "sam", own={"priority": "high"}), change(owner, "sam", group="owner"), caller.get("/loadcoach/users/sam", headers=owner).json()["own"]]
-        # 2. Nobody changes the group they are in.
+        # 2. Nobody changes the group they are in, except someone who can do everything, who keeps superuser in it.
         own_group = [group(admin, "admin", can=["superuser"]), group(owner, "owner", can=["load"]), caller.delete("/loadcoach/groups/admin", headers=admin)]
+        owner_listing = {one["name"]: one["why_not"] for one in caller.get("/loadcoach/groups", headers=owner).json()["groups"]}
+        own_group_owner = group(owner, "owner", can=["superuser"], max_requests=7)
         # 3. Nobody hands out what they may not do themselves: not to a group, not to an account.
         too_much = [group(admin, "mighty", can=["load", "power"]), group(admin, "plain", can=["load", "drain"]), group(admin, "careful", can=["load"], max_sensitivity="sensitive"),
                     caller.post("/loadcoach/users", json={"name": "x", "group": "strong"}, headers=admin),
@@ -2449,7 +2451,8 @@ def test_nobody_raises_themselves_or_hands_out_what_they_may_not_do(fake_llama_s
 
     assert [answer.status_code for answer in own_owner[:2]] == [200, 200] and own_owner[2] == {"priority": "high"}
     assert [answer.status_code for answer in own] == [403] * 6 and "on the control node, with the weightroom command" in own[0].json()["error"]["message"]
-    assert [answer.status_code for answer in own_group] == [403, 403, 409]
+    assert [answer.status_code for answer in own_group] == [403, 403, 409] and "keeps superuser" in own_group[1].text
+    assert owner_listing["owner"] is None and own_group_owner.status_code == 200, own_group_owner.text
     assert [answer.status_code for answer in too_much] == [403] * 8
     assert "the ability power, which you may not do yourself" in too_much[0].json()["error"]["message"] and "work at the sensitive level" in too_much[2].json()["error"]["message"]
     assert [answer.status_code for answer in out_of_reach] == [403] * 7 and "sam may do more than you" in out_of_reach[0].json()["error"]["message"]
@@ -2462,7 +2465,7 @@ def test_nobody_raises_themselves_or_hands_out_what_they_may_not_do(fake_llama_s
     assert sorted(closed) == ["admin", "app", "owner", "strong"] and "the group they are in" in closed["admin"] and "The group strong allows more than you may" in closed["strong"]
     assert in_use.status_code == 409 and "pat" in in_use.json()["error"]["message"] and emptied.status_code == 200
     assert [answer.status_code for answer in by_owner] == [201, 201, 200, 200]
-    assert kept == [("taken-over", "", None), ("added", "jordan", "readers"), ("changed", "jordan", "readers"), ("removed", "jordan", "readers"), ("added", "sam", "front"), ("changed", "sam", "admin")]
+    assert kept == [("taken-over", "", None), ("changed", "sam", "owner"), ("added", "jordan", "readers"), ("changed", "jordan", "readers"), ("removed", "jordan", "readers"), ("added", "sam", "front"), ("changed", "sam", "admin")]
 
 
 def test_every_member_of_a_group_can_be_moved_together(fake_llama_server):
