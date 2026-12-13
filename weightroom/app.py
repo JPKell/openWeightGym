@@ -5038,6 +5038,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 "redirects": lines_of(one("sso_redirects")), "logout_redirects": lines_of(one("sso_logout")),
                 "groups": form.get("sso_group", []), **{field: field in form for field in ("trusted", "sign_in_page", "models", "offline")},
                 "home": one("sso_home"),
+                "icon": one("sso_icon"), "description": one("sso_description"),
                 "enabled": "sso_off" not in form})
         elif do == "sso-secret":
             answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}/secret", person.key)

@@ -46,7 +46,8 @@
           {%- if marks and app.group %} <span class="badge text-bg-secondary">group</span>{% endif %}
           {%- if diff == 'taken' %} <span class="badge text-bg-danger">taken away</span>{% endif %}
           {%- if diff == 'given' %} <span class="badge text-bg-success">given</span>{% endif %}
-          {%- if not app.enabled %} <span class="badge text-bg-warning">turned off</span>{% endif %}</label>
+          {%- if not app.enabled %} <span class="badge text-bg-warning">turned off</span>{% endif %}
+          {%- if app.client_id == 'console' %} <span class="badge text-bg-light" title="Only whether app lists show it: anyone with an account may still sign in to the console">list only</span>{% endif %}</label>
       </div>
     </div>
   {% else %}

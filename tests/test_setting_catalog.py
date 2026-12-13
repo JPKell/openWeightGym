@@ -178,6 +178,8 @@ def live_examples(entry):
         'sso_sign_in_page': ('', 'https://example.test/sign-in'),
         'sso_sign_in_page_health': ('', 'https://example.test/health'),
         'sso_console_address': ('', 'https://owg.example.test'),
+        'sso_console_home': ('', 'https://owg.example.test/chat'),
+        'sso_console_icon': ('', 'https://owg.example.test/icon.png'),
         'notify_smtp_from': ('', 'sender@example.test'),
         'notify_smtp_to': ('', 'receiver@example.test'),
         'notify_email': ('', 'receiver@example.test'),

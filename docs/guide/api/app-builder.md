@@ -79,7 +79,8 @@ Single sign-on**, and give you:
   HTTPS is required, except `http://localhost` while developing;
 - which **groups** may sign in to the app (an administrator can also give or take it away from
   single accounts), and whether it may use models for people (`owg-models`);
-- optionally, the app's **home address**, where a launcher of the person's apps opens it.
+- optionally, what a launcher of the person's apps shows for it: a **home address** where it opens, an
+  **icon address** (a picture, HTTPS) and a one-line **description** of at most 200 characters.
 
 Use an OpenID Connect client library and configure it from
 `ISSUER/.well-known/openid-configuration`. All of the following are on the issuer's address; while
@@ -203,12 +204,19 @@ needed), or the person's own API key, as `Authorization: Bearer`. It reflects th
 settings: their group's apps, with those given to or taken from them alone.
 
 ```json
-{"apps": [{"client_id": "owg_…", "title": "Kitchen", "home": "https://kitchen.example.com/", "sign_in_page": false}]}
+{"apps": [
+  {"client_id": "console", "title": "openWeightGym", "home": "https://owg.example.com/",
+   "icon": "https://owg.example.com/icon.png", "description": "Models, chat and images", "sign_in_page": false},
+  {"client_id": "owg_…", "title": "Kitchen", "home": "https://kitchen.example.com/",
+   "icon": null, "description": null, "sign_in_page": false}
+]}
 ```
 
-The list is ordered by `title` and leaves out turned-off apps. `home` is `null` for an app
-without a home address; `sign_in_page` marks the sign-in page itself, which a launcher on it
-would leave out. 401 without a valid key or token.
+The list is ordered by `title` and leaves out turned-off apps. `home`, `icon` (a picture's
+address) and `description` (one line, at most 200 characters) are each `null` when the
+administrator has not set them. `sign_in_page` marks the sign-in page itself, which a launcher on
+it would leave out. The entry with `client_id` `"console"` is the OWG console, listed when the
+administrator shows it to the person; it is not an OAuth client. 401 without a valid key or token.
 
 ### Building the sign-in page {#app-sso-page}
 
@@ -442,7 +450,7 @@ request types, cross-field constraints, examples, and response bodies.
 | `POST /owg/extractions/{id}/cancel` | Cancel pending extraction work |
 | `GET /owg/extractions/{id}/export` | Download a result revision |
 | `PATCH /owg/extractions/{id}/review` | Save corrections to a result |
-| `GET /owg/sso/my-apps` | The apps the signed-in person may use, with their home addresses ([Single sign-on](#app-sso)) |
+| `GET /owg/sso/my-apps` | The apps the signed-in person may use, and the console if they are shown it, for a launcher ([Single sign-on](#app-sso)) |
 | `GET /owg/sso/challenges/{id}` | Sign-in page: what a pending sign-in is for ([Single sign-on](#app-sso)) |
 | `POST /owg/sso/challenges/{id}/sign-in` | Sign-in page: check what the person typed |
 | `POST /owg/sso/challenges/{id}/cancel` | Sign-in page: the person chose not to sign in |
@@ -1425,6 +1433,7 @@ registered MCP tool calls; client requests to OWG must omit it.
 | Date | App contract change |
 |---|---|
 | 2026-12-12 | Added offline grants, retained Responses and media records, model discovery, OpenAPI, web research and caller assertions for registered MCP apps. |
+| 2026-12-12 | Added `GET /owg/sso/my-apps`, listing each person's apps, and the console when shown, with home, icon and description. |
 
 ## Related
 

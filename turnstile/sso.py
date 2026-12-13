@@ -106,6 +106,8 @@ class App:
     home: str = ""  # where a launcher opens the app; empty when it has none
     added: tuple[str, ...] = ()  # identities of accounts that may use it although their group may not
     removed: tuple[str, ...] = ()  # identities of accounts that may not, although their group may
+    icon: str = ""  # a picture's address for launchers; empty when it has none
+    description: str = ""  # a line about the app for launchers
 
     def admits(self, person) -> bool:
         """Whether a person may sign in to this app: their group may, unless taken away from them; or given to them alone."""
@@ -128,15 +130,26 @@ class App:
 
 
 APP_COLUMNS = ("client_id,account,title,kind,secret,redirects,logout_redirects,trusted,sign_in_page,groups,models,enabled,offline,"
-               "home,accounts_added,accounts_removed")
+               "home,accounts_added,accounts_removed,icon,description")
+# The console's entry in app lists. It is not an OAuth client: it only answers which apps a person is shown.
+CONSOLE = "console"
+DESCRIPTION_MAX = 200
 
 
 def app_of(row) -> App:
     """An App from one `sso_apps` row."""
-    client_id, account, title, kind, secret, redirects, logout, trusted, page, groups, models, enabled, offline, home, added, removed = row
+    (client_id, account, title, kind, secret, redirects, logout, trusted, page, groups, models, enabled, offline, home, added, removed,
+     icon, description) = row
     return App(client_id, account, title, kind, secret, tuple(json.loads(redirects)), tuple(json.loads(logout)),
                bool(trusted), bool(page), tuple(json.loads(groups)), bool(models), bool(enabled), bool(offline),
-               home or "", tuple(json.loads(added or "[]")), tuple(json.loads(removed or "[]")))
+               home or "", tuple(json.loads(added or "[]")), tuple(json.loads(removed or "[]")), icon or "", description or "")
+
+
+def check_description(value) -> str:
+    """A launcher's line about an app: plain text on one line, at most DESCRIPTION_MAX characters."""
+    if not isinstance(value, str) or len(value.strip()) > DESCRIPTION_MAX or any(ord(char) < 32 for char in value):
+        raise ValueError(f"Description: one line of at most {DESCRIPTION_MAX} characters.")
+    return value.strip()
 
 
 def check_address(value: str, what: str) -> str:
@@ -254,9 +267,32 @@ class SingleSignOn:
         """Every registered app, by title."""
         return [app_of(row) for row in self.db.execute(f"SELECT {APP_COLUMNS} FROM sso_apps ORDER BY title")]
 
+    def console_entry(self) -> App:
+        """The console as app lists show it: its title, home, icon and description from Settings, and who is shown it."""
+        row = self.db.execute("SELECT groups,accounts_added,accounts_removed FROM sso_console WHERE id = 1").fetchone()
+        groups, added, removed = (json.loads(one) for one in (row or ("[]", "[]", "[]")))
+        text = lambda name: (self.setting(name) or "").strip()  # noqa: E731
+        return App(CONSOLE, "", text("sso_console_title") or "openWeightGym", "console", None, (), (), True, False,
+                   tuple(groups), True, True, False, text("sso_console_home") or text("sso_console_address"),
+                   tuple(added), tuple(removed), text("sso_console_icon"), text("sso_console_description"))
+
+    def listed(self) -> list[App]:
+        """Every registered app and the console, by title: what a person's app list chooses from."""
+        return sorted([*self.apps(), self.console_entry()], key=lambda app: app.title.casefold())
+
     def apps_for(self, person) -> list[App]:
-        """The enabled apps a person may sign in to, by title. An app whose own account is gone is left out."""
-        return [app for app in self.apps() if app.enabled and app.admits(person) and self.users.by_identity(app.account)]
+        """The enabled apps, the console among them, that a person is shown, by title. An app whose own account is gone is left out."""
+        return [app for app in self.listed() if app.enabled and app.admits(person)
+                and (app.client_id == CONSOLE or self.users.by_identity(app.account))]
+
+    def _store_access(self, app: App, groups=None, added=None, removed=None) -> None:
+        """Save who may use an app, or who is shown the console."""
+        values = {"groups": groups, "accounts_added": added, "accounts_removed": removed}
+        names = [name for name, value in values.items() if value is not None]
+        where, key = ("id = ?", 1) if app.client_id == CONSOLE else ("client_id = ?", app.client_id)
+        table = "sso_console" if app.client_id == CONSOLE else "sso_apps"
+        self.db.execute(f"UPDATE {table} SET {', '.join(name + '=?' for name in names)} WHERE {where}",
+                        (*(json.dumps(values[name]) for name in names), key))
 
     def account_access(self, name: str) -> list[dict]:
         """For an account's page: each app, whether its group may use it, and whether the account may."""
@@ -264,7 +300,7 @@ class SingleSignOn:
         if person is None:
             raise ValueError(f"No user named {name!r}.")
         return [{"client_id": app.client_id, "title": app.title, "group": person.group_name in app.groups,
-                 "allowed": app.admits(person), "enabled": app.enabled} for app in self.apps()]
+                 "allowed": app.admits(person), "enabled": app.enabled} for app in self.listed()]
 
     def set_account_access(self, name: str, client_ids: list[str]) -> list[dict]:
         """Let an account use exactly these apps: what differs from its group is kept as its own, given or taken away."""
@@ -272,10 +308,10 @@ class SingleSignOn:
         if person is None:
             raise ValueError(f"No user named {name!r}.")
         wanted = set(client_ids)
-        if unknown := wanted - {app.client_id for app in self.apps()}:
+        if unknown := wanted - {app.client_id for app in self.listed()}:
             raise ValueError(f"No registered app {', '.join(sorted(unknown))}.")
         with self.db:
-            for app in self.apps():
+            for app in self.listed():
                 added, removed = [one for one in app.added if one != person.identity], [one for one in app.removed if one != person.identity]
                 by_group = person.group_name in app.groups
                 if app.client_id in wanted and not by_group:
@@ -283,8 +319,7 @@ class SingleSignOn:
                 elif app.client_id not in wanted and by_group:
                     removed.append(person.identity)
                 if (tuple(added), tuple(removed)) != (app.added, app.removed):
-                    self.db.execute("UPDATE sso_apps SET accounts_added=?, accounts_removed=? WHERE client_id=?",
-                                    (json.dumps(added), json.dumps(removed), app.client_id))
+                    self._store_access(app, added=added, removed=removed)
         return self.account_access(name)
 
     def group_access(self, group: str) -> list[dict]:
@@ -292,43 +327,44 @@ class SingleSignOn:
         if group not in self.users.groups:
             raise ValueError(f"No group named {group!r}.")
         return [{"client_id": app.client_id, "title": app.title, "allowed": group in app.groups, "enabled": app.enabled}
-                for app in self.apps()]
+                for app in self.listed()]
 
     def set_group_access(self, group: str, client_ids: list[str]) -> list[dict]:
         """Let a group's members use exactly these apps, each member's own exceptions kept."""
         if group not in self.users.groups:
             raise ValueError(f"No group named {group!r}.")
         wanted = set(client_ids)
-        if unknown := wanted - {app.client_id for app in self.apps()}:
+        if unknown := wanted - {app.client_id for app in self.listed()}:
             raise ValueError(f"No registered app {', '.join(sorted(unknown))}.")
         with self.db:
-            for app in self.apps():
+            for app in self.listed():
                 groups = [one for one in app.groups if one != group] + ([group] if app.client_id in wanted else [])
                 if set(groups) != set(app.groups):
-                    self.db.execute("UPDATE sso_apps SET groups=? WHERE client_id=?", (json.dumps(groups), app.client_id))
+                    self._store_access(app, groups=groups)
         return self.group_access(group)
 
     def register(self, account_name: str, settings: dict) -> tuple[App, str | None]:
         """Register an account as an app, or change its registration. Returns it and a new secret, shown once.
 
         `settings` may set title, kind, redirects, logout_redirects, trusted, sign_in_page, groups,
-        models, enabled, offline and home (where a launcher opens it). A confidential app gets a secret when it is registered; changing kind
+        models, enabled, offline, and for launchers home (where it opens), icon (a picture's address) and description. A confidential app gets a secret when it is registered; changing kind
         from public to confidential makes one too.
         """
         account = self.users.identity(account_name)
         if account is None:
             raise ValueError(f"No user named {account_name!r}.")
-        known = {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline", "home"}
+        known = {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline", "home", "icon", "description"}
         if extra := settings.keys() - known:
             raise ValueError(f"An app's registration may set {sorted(known)}, nothing else; not {sorted(extra)}.")
         current = self.app_for(account)
         merged = {"title": account_name, "kind": "confidential", "redirects": [], "logout_redirects": [], "trusted": False,
-                  "sign_in_page": False, "groups": [], "models": False, "enabled": True, "offline": False, "home": ""}
+                  "sign_in_page": False, "groups": [], "models": False, "enabled": True, "offline": False, "home": "",
+                  "icon": "", "description": ""}
         if current:
             merged.update(title=current.title, kind=current.kind, redirects=list(current.redirects),
                           logout_redirects=list(current.logout_redirects), trusted=current.trusted, sign_in_page=current.sign_in_page,
                           groups=list(current.groups), models=current.models, enabled=current.enabled, offline=current.offline,
-                          home=current.home)
+                          home=current.home, icon=current.icon, description=current.description)
         merged.update(settings)
         title = merged["title"]
         if not isinstance(title, str) or not title.strip() or len(title) > 80:
@@ -346,6 +382,10 @@ class SingleSignOn:
         if not isinstance(merged["home"], str):
             raise ValueError("home is the app's address, or empty.")
         home = check_address(merged["home"].strip(), "Home address") if merged["home"].strip() else ""
+        if not isinstance(merged["icon"], str):
+            raise ValueError("icon is a picture's address, or empty.")
+        icon = check_address(merged["icon"].strip(), "Icon address") if merged["icon"].strip() else ""
+        description = check_description(merged["description"])
         if unknown := [group for group in merged["groups"] if group not in self.users.groups]:
             raise ValueError(f"No group named {', '.join(unknown)}.")
         secret = None
@@ -360,15 +400,15 @@ class SingleSignOn:
                 self.db.execute("UPDATE sso_apps SET sign_in_page = 0 WHERE account <> ?", (account,))
             values = (title.strip(), merged["kind"], stored, json.dumps(redirects), json.dumps(logout), merged["trusted"],
                       merged["sign_in_page"], json.dumps(list(dict.fromkeys(merged["groups"]))), merged["models"], merged["enabled"],
-                      merged["offline"], home)
+                      merged["offline"], home, icon, description)
             if current:
                 self.db.execute("UPDATE sso_apps SET title=?,kind=?,secret=?,redirects=?,logout_redirects=?,trusted=?,sign_in_page=?,"
-                                "groups=?,models=?,enabled=?,offline=?,home=? WHERE account=?", (*values, account))
+                                "groups=?,models=?,enabled=?,offline=?,home=?,icon=?,description=? WHERE account=?", (*values, account))
                 if not merged["offline"] or not merged["enabled"]:
                     self.db.execute("DELETE FROM sso_offline_grants WHERE client_id=?", (current.client_id,))
             else:
                 self.db.execute("INSERT INTO sso_apps (client_id,account,title,kind,secret,redirects,logout_redirects,trusted,"
-                                "sign_in_page,groups,models,enabled,offline,home,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                                "sign_in_page,groups,models,enabled,offline,home,icon,description,created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                                 ("owg_" + secrets.token_urlsafe(16), account, *values, time.time()))
         return self.app_for(account), secret
 

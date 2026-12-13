@@ -14,7 +14,7 @@ Who may call what:
 - `/owg/sso/authorize`, `resume`, `consent`, `end-session`, `adopt`, `console…`, `config`: the
   issuer, which is weightroom, with its `sign-in` key.
 - `/owg/sso/apps…`: `manage-users`, within the caller's reach.
-- `/owg/sso/my-apps`: any key or access token of a person: the apps they may sign in to.
+- `/owg/sso/my-apps`: any key or access token of a person: the apps they may sign in to, and the console if they are shown it.
 - `/owg/sso/access/accounts/…`: `manage-users`, within reach; `/owg/sso/access/groups/…`: `manage-groups`.
 - `/owg/sso/sessions…`: one's own shared sign-ins; anyone's with `manage-users`.
 - `/owg/account/…`: an access token with the `owg-account` scope.
@@ -270,7 +270,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         return {"client_id": app.client_id, "account": account.name if account else None, "title": app.title, "kind": app.kind,
                 "redirects": list(app.redirects), "logout_redirects": list(app.logout_redirects), "trusted": app.trusted,
                 "sign_in_page": app.sign_in_page, "groups": list(app.groups), "models": app.models, "enabled": app.enabled,
-                "offline": app.offline, "home": app.home,
+                "offline": app.offline, "home": app.home, "icon": app.icon, "description": app.description,
                 **({"client_secret": secret} if secret else {})}
 
     def manager(request: Request, name: str | None = None):
@@ -309,7 +309,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         name = request.path_params["name"]
         if denied := manager(request, name):
             return denied
-        asked = await read_json(request, {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline", "home"})
+        asked = await read_json(request, {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline", "home", "icon", "description"})
         if isinstance(asked, Response):
             return asked
         existed = sso.app_for(users.identity(name) or "") is not None
@@ -345,11 +345,12 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
     # ---- who may use which app ----------------------------------------------------------------
 
     async def my_apps(request: Request) -> Response:
-        """The apps the caller may sign in to, by title, with where to open each. Any key or access token of the person."""
+        """The apps the caller may sign in to, and the console if they are shown it, by title. Any key or access token of the person."""
         user = who(request)
         if user is None:
             return error(401, "Missing or wrong API key.")
         return JSONResponse({"apps": [{"client_id": app.client_id, "title": app.title, "home": app.home or None,
+                                       "icon": app.icon or None, "description": app.description or None,
                                        "sign_in_page": app.sign_in_page} for app in sso.apps_for(user)]},
                             headers={"cache-control": "no-store"})
 

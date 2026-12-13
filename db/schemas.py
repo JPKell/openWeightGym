@@ -1055,6 +1055,13 @@ SSO = (Migration(1, 'single sign-on apps, shared sign-ins, challenges, codes, re
     ALTER TABLE sso_apps ADD COLUMN home TEXT NOT NULL DEFAULT '';
     ALTER TABLE sso_apps ADD COLUMN accounts_added TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE sso_apps ADD COLUMN accounts_removed TEXT NOT NULL DEFAULT '[]';
+"""), Migration(4, 'single sign-on app icons and descriptions, and who sees the console in app lists', """
+    ALTER TABLE sso_apps ADD COLUMN icon TEXT NOT NULL DEFAULT '';
+    ALTER TABLE sso_apps ADD COLUMN description TEXT NOT NULL DEFAULT '';
+    CREATE TABLE sso_console (
+        id INTEGER PRIMARY KEY CHECK (id = 1), groups TEXT NOT NULL DEFAULT '[]',
+        accounts_added TEXT NOT NULL DEFAULT '[]', accounts_removed TEXT NOT NULL DEFAULT '[]');
+    INSERT INTO sso_console (id) VALUES (1);
 """))
 
 STREAMS["turnstile.sso"] = SSO

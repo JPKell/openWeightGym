@@ -87,7 +87,7 @@ To let people change their own password and authenticator on your page, register
 
 ## Show the person's apps
 
-Once someone is signed in through the page, `GET ISSUER/owg/sso/my-apps` with their access token lists the apps they may use, each with its title and home address, for a launcher. Leave out the entry marked `sign_in_page`, which is your page itself. The [brief](/docs/api/app-builder#app-sso) has the exact answer.
+Once someone is signed in through the page, `GET ISSUER/owg/sso/my-apps` with their access token lists the apps they may use, each with its title, home address, icon and description, for a launcher. Leave out the entry marked `sign_in_page`, which is your page itself. The console appears as the entry whose `client_id` is `console` when the administrator shows it to the person. The [brief](/docs/api/app-builder#app-sso) has the exact answer.
 
 ## Limits and troubleshooting
 

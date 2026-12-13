@@ -29,7 +29,7 @@ In **Settings → Security → Single sign-on**:
 Each app signs in through its own account.
 
 1. In **Users**, add an account for the app and limit its group, models and tools as you would for a key: a sign-in through the app can do no more than both the app and the person.
-2. In the account's **Single sign-on** card, fill in the name people see, the **Kind** (**Keeps a secret on its server**, or **Public** for a browser, mobile or desktop app, which must use PKCE), the exact redirect addresses, any after-sign-out addresses and, optionally, a **Home address** where a launcher of the person's apps opens it.
+2. In the account's **Single sign-on** card, fill in the name people see, the **Kind** (**Keeps a secret on its server**, or **Public** for a browser, mobile or desktop app, which must use PKCE), the exact redirect addresses, any after-sign-out addresses and, optionally, what a launcher of the person's apps shows: a **Home address** where it opens the app, an **Icon address** for its picture and a one-line **Description**.
 3. Tick the **Groups that may sign in to it**. Mark it **Trusted** only for your own apps; others ask each person to agree once.
 4. Tick **May use models on a person’s behalf** to let its access tokens call `/v1`. Tick **Allows offline access** when it needs to refresh after shared sign-out, subject to the [group’s offline grant policy](/docs/administration/groups).
 5. Select **Register as an app** and copy the client secret shown once (a public app has none). Give the app the client ID, any secret and the issuer address; it reads everything else from the issuer's `/.well-known/openid-configuration`.
@@ -41,6 +41,12 @@ An app is open to the groups ticked in its registration. The same choice is on e
 To make an exception for one person, open their account in **Users**: **Permissions → Single sign-on apps** ticks the apps they may use. **group** marks the apps their group may; tick one their group may not to give it to them alone, or untick one to take it away from them. Exceptions stay with the account when its group changes, as given or taken abilities do. They apply at once: a person taken off an app cannot sign in to it again, and its refresh fails within the access-token lifetime.
 
 Apps can show each person their own list through [`GET /owg/sso/my-apps`](/docs/api/app-builder#app-sso), for example as a launcher on your sign-in page.
+
+### List the console
+
+The console can appear in that list as well, with `console` as its client ID. It is chosen the same way: tick **openWeightGym** (marked **list only**) on a group's page or a person's. It starts ticked for no one. Its title, home, icon and description are in **Settings → Security → Single sign-on**: **Console title in app lists**, **Console home in app lists** (empty uses **Console address**), **Console icon in app lists** and **Console description in app lists**.
+
+The ticks only decide whether the list shows the console. They do not stop anyone signing in to it: every account may still sign in to the console with its password.
 
 ## Use your own sign-in page
 

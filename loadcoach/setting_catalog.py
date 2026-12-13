@@ -828,6 +828,12 @@ def _site_name(value):
         raise ValueError('Use a site name from 1 to 80 characters on one line.')
 
 
+def _launcher_description(value):
+    """Validate a line about an app that launchers show."""
+    if len(value) > 200 or any(ord(char) < 32 for char in value):
+        raise ValueError('Use one line of at most 200 characters, or leave it empty.')
+
+
 def _chat_default(value):
     """Validate the chat default setting before saving it."""
     if len(value) > 160 or any(ord(char) < 32 for char in value):
@@ -976,6 +982,18 @@ for name, label, help_text in (
 ):
     _add('turnstile', name, 'text', tier=NOW, scope='front', page='security', section='Single sign-on',
          default='', label=label, rule=_notification_url, help=help_text)
+_add('turnstile', 'sso_console_title', 'text', tier=NOW, scope='front', page='security', section='Single sign-on',
+     default='openWeightGym', label='Console title in app lists', control='plain-text', rule=_site_name,
+     help="The console's name where apps list the apps a person may open, such as a launcher on your sign-in page. Who sees it is chosen on the Users and Groups pages.")
+for name, label, help_text in (
+    ('sso_console_home', 'Console home in app lists', 'The address app lists open for the console. Empty uses Console address.'),
+    ('sso_console_icon', 'Console icon in app lists', "A picture's address that app lists show for the console. Empty shows none."),
+):
+    _add('turnstile', name, 'text', tier=NOW, scope='front', page='security', section='Single sign-on',
+         default='', label=label, rule=_notification_url, help=help_text)
+_add('turnstile', 'sso_console_description', 'text', tier=NOW, scope='front', page='security', section='Single sign-on',
+     default='', label='Console description in app lists', control='plain-text', rule=_launcher_description,
+     help='One line about the console that app lists show beside its title. Empty shows none.')
 _add('turnstile', 'sso_access_minutes', 'int', tier=NOW, scope='front', page='security', section='Single sign-on',
      default=5, min=1, max=60, label='Access token lifetime', unit='min', control='number',
      help='How long an app\'s access token lasts. Permission changes and revoked sign-ins reach each app within this time.')

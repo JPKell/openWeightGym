@@ -523,15 +523,55 @@ def test_a_person_lists_the_apps_they_may_use_and_each_account_can_differ_from_i
         nobody = caller.get("/owg/sso/my-apps")
         logged = [entry["what"] for entry in caller.log.read(0, 300, None, "sso")]
 
-    assert listed == {"apps": [{"client_id": it.app["client_id"], "title": "Kitchen", "home": "https://kitchen.example/", "sign_in_page": False}]}
+    assert listed == {"apps": [{"client_id": it.app["client_id"], "title": "Kitchen", "home": "https://kitchen.example/",
+                                "icon": None, "description": None, "sign_in_page": False}]}
     assert with_token.status_code == 200 and [app["title"] for app in with_token.json()["apps"]] == ["Kitchen"]
     assert before == (["Kitchen"], ["Pantry"])
     assert set_pat.status_code == 200 and after == ["Pantry"]
     assert sam_still == ["Kitchen"] and group_set.status_code == 200 and sam_after == []
-    assert {(app["title"], app["group"], app["allowed"]) for app in shown} == {("Kitchen", True, False), ("Pantry", False, True)}
+    assert {(app["title"], app["group"], app["allowed"]) for app in shown} == {
+        ("Kitchen", True, False), ("Pantry", False, True), ("openWeightGym", False, False)}
     assert by_plain.status_code == 403 and unknown.status_code == 400
     assert bad_home.status_code == 400 and nobody.status_code == 401
     assert logged.count("access-changed") == 2
+
+
+def test_the_console_is_listed_by_group_and_account_and_apps_carry_an_icon_and_description(fake_llama_server):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller, icon="https://kitchen.example/icon.png", description="Recipes and shopping lists")
+        sso = caller.front.state.sso
+        told = {"sso_issuer": ISSUER, "sso_console_title": "Gym", "sso_console_address": "https://owg.example/",
+                "sso_console_icon": "https://owg.example/gym.png", "sso_console_description": "Models and chat"}
+        sso.setting = told.get
+        mine = lambda key: caller.get("/owg/sso/my-apps", headers=key).json()["apps"]  # noqa: E731
+        hidden = mine(it.pat)
+        set_group = caller.post("/owg/sso/access/groups/plain", headers=it.admin, json={"apps": [it.app["client_id"], "console"]})
+        shown = mine(it.pat)
+        told["sso_console_home"] = "https://owg.example/chat"
+        moved = mine(it.pat)[0]["home"]
+        taken = caller.post("/owg/sso/access/accounts/pat", headers=it.admin, json={"apps": [it.app["client_id"]]})
+        after = [app["title"] for app in mine(it.pat)]
+        lee3, lee4 = it.add("lee3", "owner"), it.add("lee4", "owner")
+        given = caller.post("/owg/sso/access/accounts/lee3", headers=it.admin, json={"apps": ["console"]})
+        lee = [app["title"] for app in mine(lee4)], [app["title"] for app in mine(lee3)]
+        pat_row = [row for row in caller.get("/owg/sso/access/accounts/pat", headers=it.admin).json()["apps"] if row["client_id"] == "console"]
+        console_oauth = it.authorize(client_id="console")  # an entry in lists, never an OAuth client
+        long_description = caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"description": "x" * 201})
+        bad_icon = caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"icon": "http://kitchen.example/icon.png"})
+        registration = caller.get("/owg/sso/apps/kitchen", headers=it.admin).json()
+
+    assert hidden == [{"client_id": it.app["client_id"], "title": "Kitchen", "home": None, "icon": "https://kitchen.example/icon.png",
+                       "description": "Recipes and shopping lists", "sign_in_page": False}]
+    assert set_group.status_code == 200
+    assert shown[0] == {"client_id": "console", "title": "Gym", "home": "https://owg.example/", "icon": "https://owg.example/gym.png",
+                        "description": "Models and chat", "sign_in_page": False}
+    assert [app["title"] for app in shown] == ["Gym", "Kitchen"] and moved == "https://owg.example/chat"
+    assert taken.status_code == 200 and after == ["Kitchen"]
+    assert pat_row == [{"client_id": "console", "title": "Gym", "group": True, "allowed": False, "enabled": True}]
+    assert given.status_code == 200 and lee == ([], ["Gym"])
+    assert "code=" not in console_oauth.text
+    assert long_description.status_code == 400 and bad_icon.status_code == 400
+    assert registration["icon"] == "https://kitchen.example/icon.png" and registration["description"] == "Recipes and shopping lists"
 
 
 def test_an_account_taken_off_an_app_cannot_sign_in_to_it_or_keep_its_tokens(fake_llama_server):
