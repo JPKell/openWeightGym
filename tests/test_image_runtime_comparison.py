@@ -145,8 +145,7 @@ def test_prepared_references_keep_their_geometry_and_return_the_real_image(tmp_p
             if request.method == "POST":
                 payload = json.loads(request.content)
                 assert payload["ref_images"] == [encoded]
-                assert payload["image_preprocess"] == "target=ref,mode=none"
-                assert payload["ref_image_args"] == "resize_before_vae=false"
+                assert "image_preprocess" not in payload and "ref_image_args" not in payload  # refused without a DGL script
                 return httpx.Response(202, json={"id": "fixture"})
             return httpx.Response(200, json={"status": "completed", "started": 1000, "completed": 2500,
                 "result": {"images": [{"b64_json": encoded}]}})

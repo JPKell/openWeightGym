@@ -638,8 +638,8 @@ async def workflow(job,asked,native,cache=None,owner=None,upscaler_path=None):
                 if options["family"]=="sdxl":
                     payload.update(init_image=prepared[0],strength=resolved["strength"])
                 else:
-                    payload.update(ref_images=prepared,ref_image_args="resize_before_vae=false")
-                    rules.append("target=ref,mode=none")
+                    # The runtime sizes references itself; image_preprocess and ref_image_args now require a DGL script.
+                    payload.update(ref_images=prepared)
             if "control" in resolved:
                 # The runtime fits the control image to the output (centre crop, then resize) and, for edges, finds them itself.
                 payload.update(control_image=resolved["control"]["image"],control_strength=resolved["control"]["strength"])

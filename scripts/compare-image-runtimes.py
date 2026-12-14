@@ -398,8 +398,6 @@ async def native_image(client, request, args):
                "batch_count": 1, "sample_params": {"sample_steps": args.steps, "sample_method": "euler",
                    "scheduler": "flux2", "guidance": {"txt_cfg": 1.0}}, "output_format": "png",
                "ref_images": [base64.b64encode(Path(path).read_bytes()).decode() for path in request["refs"]]}
-    if request["refs"]:
-        payload.update(image_preprocess="target=ref,mode=none", ref_image_args="resize_before_vae=false")
     response = await client.post("/sdcpp/v1/img_gen", json=payload)
     response.raise_for_status()
     number = response.json()["id"]
