@@ -179,7 +179,7 @@ def native_extensions(resolved):
 
 
 def checked_control(asked,result,settings=None):
-    """A ControlNet control image: base64 image, strength 0–2 and whether the runtime finds its edges first."""
+    """A ControlNet control image: base64 image, strength 0–2 and whether its edges are found first."""
     value=asked["control"]
     if not isinstance(value,dict) or value.keys()-{"image","strength","edges"} or "image" not in value:
         raise ValueError("control takes image, strength and edges.")

@@ -93,7 +93,7 @@ node has is also a problem to fix before publishing.
 
 A **Control image** step guides a Sampler's composition with the ControlNet its model loads. Feed
 it an image and link its output to the Sampler's **Control image** input. **Edges** finds the edges
-in any photo or drawing; the runtime detects them. **Depth** and **Pose** use the image as given,
+in any photo or drawing and sends the ControlNet white lines on black. **Depth** and **Pose** use the image as given,
 so supply a ready-made depth map or pose skeleton: this app does not estimate depth or pose. Match
 the kind to the ControlNet, for example **Edges** with a canny ControlNet. **Control strength**
 (0.6–0.8 is a good start) sets how closely the result follows the structure. The control image is

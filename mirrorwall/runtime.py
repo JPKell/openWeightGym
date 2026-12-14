@@ -28,6 +28,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import httpx
 import anyio
 from PIL import Image,ImageOps
+from mirrorwall.control_image import prepare as prepare_control
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse,StreamingResponse
@@ -623,6 +624,12 @@ async def workflow(job,asked,native,cache=None,owner=None,upscaler_path=None):
                 if 'A' in uploaded.getbands():
                     from PIL import ImageChops
                     edit_mask=ImageChops.lighter(edit_mask,ImageOps.invert(uploaded.getchannel('A')))
+        control=None
+        if "control" in resolved:
+            # Fitted to the output (centre crop, then Lanczos) and, for edges, reduced to them here: the runtime does neither.
+            yield {"type":"image_generation.progress","stage":"preparing"}
+            control=base64.b64encode(png_bytes(await asyncio.to_thread(prepare_control,decode_image(resolved["control"]["image"]),
+                resolved["width"],resolved["height"],resolved["control"]["edges"]))).decode()
         for index in range(resolved["n"]):
             yield {"type":"image_generation.progress","stage":"loading","image_index":index}
             payload={"prompt":resolved["prompt"],"negative_prompt":resolved.get("negative_prompt",""),
@@ -633,19 +640,14 @@ async def workflow(job,asked,native,cache=None,owner=None,upscaler_path=None):
                 "sample_params":{"sample_steps":resolved["steps"],"sample_method":resolved["sampler"],"scheduler":resolved["scheduler"],
                     **extra_sample,"guidance":{"txt_cfg":resolved["cfg_scale"],"distilled_guidance":resolved["guidance"],**extra_guidance}},
                 **extra_top}
-            rules=[]
             if prepared:
                 if options["family"]=="sdxl":
                     payload.update(init_image=prepared[0],strength=resolved["strength"])
                 else:
                     # The runtime sizes references itself; image_preprocess and ref_image_args now require a DGL script.
                     payload.update(ref_images=prepared)
-            if "control" in resolved:
-                # The runtime fits the control image to the output (centre crop, then resize) and, for edges, finds them itself.
-                payload.update(control_image=resolved["control"]["image"],control_strength=resolved["control"]["strength"])
-                rules.append("target=control,mode=crop-resize,filter=lanczos"+(",canny=true" if resolved["control"]["edges"] else ""))
-            if rules:
-                payload["image_preprocess"]=rules[0] if len(rules)==1 else rules
+            if control is not None:
+                payload.update(control_image=control,control_strength=resolved["control"]["strength"])
             payload["lora"]=[{"path":entry["file"],"multiplier":resolved.get("loras",{}).get(name,entry.get("scale",1))}
                               for name,entry in options.get("loras",{}).items() if resolved.get("loras",{}).get(name,entry.get("scale",1))!=0]
             yield {"type":"image_generation.progress","stage":"generating","image_index":index}

@@ -2,6 +2,7 @@
 
 import base64
 import copy
+import io
 import json
 import struct
 from pathlib import Path
@@ -112,14 +113,17 @@ def test_the_control_image_reaches_the_native_request_and_its_bytes_stay_out_of_
             'model': 'sdxl-control', 'prompt': 'A house', 'size': '512x512', 'steps': 4, 'control': {'image': encoded(80, 60), 'strength': .6, 'edges': True}})
         assert answer.status_code == 200, answer.text
         payload = native.payloads[0]
-        assert payload['control_strength'] == .6 and base64.b64decode(payload['control_image'])
-        assert payload['image_preprocess'] == 'target=control,mode=crop-resize,filter=lanczos,canny=true'
+        assert payload['control_strength'] == .6 and 'image_preprocess' not in payload  # refused without a DGL script
+        with Image.open(io.BytesIO(base64.b64decode(payload['control_image']))) as sent:  # fitted to the output, then edges only
+            assert sent.size == (512, 512) and not any(sent.convert('L').histogram()[1:255])
         assert answer.json()['data'][0]['settings']['control'] == {'strength': .6, 'edges': True}
         # A start image and a depth map given as is: both prepared, with no edge detection.
         client.post('/v1/images/edits', headers=headers, json={
             'model': 'sdxl-control', 'prompt': 'A house', 'size': '512x512', 'steps': 4, 'image': encoded(512, 512),
             'reference_megapixels': .262144, 'control': {'image': encoded(512, 512), 'edges': False}})
-        assert native.payloads[1]['init_image'] and native.payloads[1]['image_preprocess'] == 'target=control,mode=crop-resize,filter=lanczos'
+        assert native.payloads[1]['init_image'] and 'image_preprocess' not in native.payloads[1]
+        with Image.open(io.BytesIO(base64.b64decode(native.payloads[1]['control_image']))) as sent:
+            assert sent.size == (512, 512)
     assert unsupported_by_runtime({'control_image': 'x'}, {'features': {'controlnet': False}}) == 'a ControlNet control image'
     assert unsupported_by_runtime({'control_image': 'x'}, {'features': {'controlnet': True}}) is None
 
@@ -212,3 +216,23 @@ def test_tiled_detail_of_a_loaded_image_saves_the_seed_its_tiles_used():
     events, engine = run(document, {'image': encoded(256, 256)}, models=MODELS)
     assert {body['seed'] for _, body in engine.sent} == {20261120}
     assert next(event for event in events if event['type'] == 'workflow.output')['seed'] == 20261120
+
+
+def test_control_images_are_fitted_to_the_output_and_edges_are_thin_lines():
+    from PIL import ImageDraw
+    from mirrorwall.control_image import edges, fit, prepare
+    # Centre crop, then resize: a 300×100 image with a red middle third fills a square output in red.
+    wide = Image.new('RGB', (300, 100), 'blue')
+    wide.paste('red', (100, 0, 200, 100))
+    assert fit(wide, 64, 64).size == (64, 64) and fit(wide, 64, 64).getpixel((32, 32))[0] > 200
+    # A filled square gives a one-pixel outline: edge pixels along its border, none inside or far outside.
+    square = Image.new('RGB', (96, 96), 'black')
+    ImageDraw.Draw(square).rectangle((24, 24, 71, 71), fill='white')
+    found = edges(square).convert('L')
+    assert not any(found.histogram()[1:255])
+    assert found.getpixel((48, 48)) == 0 and found.getpixel((5, 5)) == 0
+    assert any(found.getpixel((x, 48)) for x in range(21, 27)) and any(found.getpixel((48, y)) for y in range(69, 75))
+    assert sum(1 for x in range(96) if found.getpixel((x, 48))) <= 4  # thin: a crossing row meets each side once or twice
+    # A flat image has no edges, and a depth map passes through fitted but unchanged in kind.
+    assert edges(Image.new('RGB', (40, 40), 'grey')).getextrema() == ((0, 0),) * 3
+    assert prepare(Image.new('RGB', (50, 30), 'grey'), 32, 32, False).getpixel((16, 16)) == (128, 128, 128)
