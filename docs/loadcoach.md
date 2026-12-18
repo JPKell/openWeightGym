@@ -4964,7 +4964,7 @@ away, and have three limits made tighter. That is its `own`:
 | `remove` | Abilities its group has that the account has not |
 | `models` | The only models it may use. Of these, only the ones its group allows |
 | `max_requests` | Fewer requests at once than its group allows. A higher number changes nothing |
-| `max_sensitivity` | A lower level than its group's. A higher one changes nothing |
+| `max_sensitivity` | Its own level, higher or lower than its group's. It raises or lowers which tools it sees and what it may ask for. Through an app, a session still has no more than both the person and the app's account |
 | `priority` | The priority of its requests that do not ask for one: `high`, `normal` or `low`, whatever its group's is |
 | `add_tools` | ToolLocker tools, by name or pattern, it is shown as well as its group's. A group shown every tool has none to add |
 | `remove_tools` | ToolLocker tools, by name or pattern, hidden from it whatever its group is shown |

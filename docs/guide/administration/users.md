@@ -26,7 +26,7 @@ Use **Single sign-on → Copy sign-in ID** to [link this account to a user's exi
 
 ## Limits and troubleshooting
 
-**Make a temporary password** and **Forget their authenticator** are explicit recovery actions. **Disable**, key removal and account removal have different scopes; read the confirmation. Recreating a removed name does not inherit the former account's private work. App sessions can do no more than the intersection of app and person access.
+**Make a temporary password** and **Forget their authenticator** are explicit recovery actions. **Disable**, key removal and account removal have different scopes; read the confirmation. Recreating a removed name does not inherit the former account's private work. An account's **Highest level of work** may be above or below its group's; the other limits only narrow it. App sessions can do no more than the intersection of app and person access.
 
 ## Related
 

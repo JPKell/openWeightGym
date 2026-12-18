@@ -229,7 +229,7 @@ def check_own(own: dict) -> None:
 
 
 def adjusted(group: Group, own: dict) -> Group:
-    """A group as it is for one account: with what the account was given, without what was taken away, as tight as the tighter of the two, and at its own priority."""
+    """A group as it is for one account: with what the account was given, without what was taken away, as tight as the tighter of the two, and at its own priority and level of work."""
     if not own:
         return group
     can = set(group.can) | (set(own.get("add", ())) - RETIRED)
@@ -240,9 +240,10 @@ def adjusted(group: Group, own: dict) -> Group:
     models = group.models
     if "models" in own:  # the account's list, and of that only what its group allows
         models = tuple(model for model in own["models"] if group.may_use(model))
-    # Being given everything includes the most sensitive work. Otherwise the group's level, or a lower one of the account's own.
+    # The account's own level of work, higher or lower than its group's, like an ability it is given or has taken away.
+    # Without one: being given everything includes the most sensitive work, else the group's level.
     level = LEVELS[-1] if "superuser" in own.get("add", ()) else group.max_sensitivity
-    level = min(level, own.get("max_sensitivity", level), key=LEVELS.index)
+    level = own.get("max_sensitivity", level)
     most = min(filter(None, (group.max_requests, own.get("max_requests", 0))), default=0)  # 0 is no limit, so it is left out
     # Tools shown to it: its group's and those added for it, less those taken away. A group shown every tool has none to add.
     tools = None if group.tools is None else tuple(dict.fromkeys([*group.tools, *own.get("add_tools", ())]))

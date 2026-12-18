@@ -2346,7 +2346,11 @@ def test_an_account_can_have_more_and_less_than_its_group(fake_llama_server, tmp
     assert adjusted(group, own) == Group(can=frozenset({"load", "drain"}), models=("small",), max_requests=2, max_sensitivity="normal")
     assert adjusted(group, {}) is group
     # A limit can be made tighter, never looser: the group's holds where it is the tighter.
-    assert adjusted(group, {"max_requests": 9, "max_sensitivity": "restricted"}) == group
+    assert adjusted(group, {"max_requests": 9}) == group
+    # The level of work is the account's own either way, like an ability: above its group's, or below.
+    assert adjusted(group, {"max_sensitivity": "restricted"}).max_sensitivity == "restricted"
+    assert adjusted(LEVELS_OF["owner"], {"max_sensitivity": "sensitive"}).max_sensitivity == "sensitive"
+    assert adjusted(group, {"add": ["superuser"], "max_sensitivity": "normal"}).max_sensitivity == "normal"  # a level that is set still holds
     assert adjusted(Group(), {"max_requests": 3}).max_requests == 3  # no limit in the group: the account's own is the limit
     # Given everything. And with one thing taken away it is no longer everything, so the word goes too.
     everything = adjusted(group, {"add": ["superuser"]})
