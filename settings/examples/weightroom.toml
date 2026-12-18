@@ -306,6 +306,13 @@ allowance_period = "rolling_24h"
 
 host = "0.0.0.0"
 ports = [8442, 8443, 8444]
+# HTTPS beside plain HTTP, for suite apps calling https://turnstile.suite.internal (needs a restart).
+# plain_hosts replaces host for plain HTTP; tls_host must not be one of them, nor may host be 0.0.0.0 then.
+# plain_hosts = ["127.0.0.1", "10.77.10.42"]
+# tls_host = "10.88.0.1"
+# tls_cert_dir = "/srv/suite/turnstile/certs"   # cert.pem, key.pem, ca.pem; renewals load without a restart
+# tls_client_names = []                          # e.g. ["jot.suite.internal"]; empty: any suite certificate
+# tls_require_client_certificate = false
 # The control node stores and serves the settings of its own programs (weightroom, turnstile, voice-gateway)
 # and the authenticated MCP gateway, even while compute is unavailable. (Formerly front_settings.)
 # Deprecated compatibility switch: ignored; console settings always belong to the control node.

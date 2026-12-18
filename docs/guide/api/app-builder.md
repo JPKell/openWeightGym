@@ -44,6 +44,17 @@ every declared route.
 `CONTROL_NODE` is the control node's host name or address, printed by the installer and by
 `owg status`. Compute nodes' own ports are private: always call the control node.
 
+Where the operator has turned on TLS (`tls_host`), the same listeners also answer over HTTPS on
+that address: a suite app on the control node uses `https://turnstile.suite.internal:8442/v1` and
+`https://turnstile.suite.internal:8443/mcp`. Trust only the suite certificate authority's root
+for it, and present the app's own suite certificate if the operator requires one
+(`tls_require_client_certificate`). Paths, keys and answers are the same as over HTTP.
+
+`GET /health` (`{"status": "ok"}`) and `GET /health/ready` need no key and never wake a compute
+node. Readiness answers in the suite's health shape: `status` is `ok`, `degraded` or `down`
+(HTTP 503 only for `down`), with `checks.database` and `checks.models`; a sleeping compute node is
+`degraded` with `detail: "compute_asleep"`, and requests still wake it as usual.
+
 Send `Authorization: Bearer API_KEY` on every request. A key is created under
 **My account → API keys** and carries its account's model access, abilities, spending limits and
 sensitivity ceiling. Keep it in the app's configuration or secret store, never in source or logs.

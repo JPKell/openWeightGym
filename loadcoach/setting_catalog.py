@@ -477,6 +477,16 @@ _add('voice', 'observability_export_url', 'text', tier='file', scope='node', pag
 # turnstile
 _add('turnstile', 'host', 'text', tier='file', scope='front', page='machine', section='Additional settings', label='Host')
 _add('turnstile', 'ports', 'list', tier='file', scope='front', page='machine', section='Additional settings', label='Ports')
+_add('turnstile', 'plain_hosts', 'list', tier='file', scope='front', page='security', section='Connection security', label='Plain HTTP addresses', default=[],
+     help='Addresses Turnstile serves plain HTTP on, at every port. Empty uses Host alone. Needed beside a TLS address, which plain HTTP must not also take.')
+_add('turnstile', 'tls_host', 'text', tier='file', scope='front', page='security', section='Connection security', label='TLS address', default='',
+     help='Address Turnstile also serves HTTPS on, at the same ports, for suite apps calling turnstile.suite.internal. Empty: no TLS listeners.')
+_add('turnstile', 'tls_cert_dir', 'text', tier='file', scope='front', page='security', section='Connection security', label='TLS certificate folder', default='',
+     help='Folder with cert.pem, key.pem and ca.pem from the suite certificate authority. A renewed certificate is loaded within a minute without a restart.')
+_add('turnstile', 'tls_client_names', 'list', tier='file', scope='front', page='security', section='Connection security', label='Allowed client certificates', default=[],
+     help='Certificate names allowed to connect over TLS, such as jot.suite.internal. Empty allows any certificate from the suite authority.')
+_add('turnstile', 'tls_require_client_certificate', 'bool', tier='file', scope='front', page='security', section='Connection security', label='Require client certificates', default=False,
+     help='Turn away TLS clients that present no suite certificate. Bearer keys are checked either way.')
 _add('turnstile', 'keep_console_settings_on_front', 'bool', tier='file', scope='front', page='machine', section='Additional settings', label='Keep console settings on control node', rule=_console_owner, deprecated=True)
 _add('turnstile', 'toollocker_url', 'text', tier='file', scope='front', page='machine', section='Additional settings', label='Toollocker url')
 _add('turnstile', 'response_max_tool_calls', 'int', tier='now', scope='front', page='tools', section='Tools', label='Tool calls per turn', control='number', min=1, max=10000)

@@ -67,6 +67,8 @@ from plugins._registry import Registry
 from plugins._sdk import AdapterError
 from plugins._turnstile import Router as PluginRouter
 from turnstile import accounts, events, roles, allowances, nodes
+from turnstile import listeners
+from turnstile.listeners import listening
 from loadcoach.outside import Services
 from loadcoach.batches import Batches
 from turnstile.batches import FrontBatches
@@ -105,6 +107,11 @@ class Settings:
     data: str = "."  # the folder the accounts are kept in, unless [databases] says otherwise
     host: str = "127.0.0.1"
     ports: tuple[int, ...] = (8442, 8443, 8444)  # LoadCoach's, the ToolLocker's and spotter's
+    plain_hosts: tuple[str, ...] = ()  # the addresses plain HTTP listens on; empty: `host` alone
+    tls_host: str = ""  # the suite address the TLS listeners take, on the same ports (10.88.0.1 on the suite's front machine); empty: none
+    tls_cert_dir: str = ""  # cert.pem, key.pem and ca.pem from the suite's ops/step-ca/issue-cert.sh, renewed in place
+    tls_client_names: tuple[str, ...] = ()  # client certificate names let in, such as jot.suite.internal; empty: any suite certificate
+    tls_require_client_certificate: bool = False  # turn away TLS clients that present no certificate
     wake_mac: str = ""  # with the old top-level `compute`: that node's network card. Each [machines.NAME] has its own
     wake_address: str = "255.255.255.255"  # where the waking packet is sent: everyone on the home network
     wait: float = 180  # seconds to wait for compute to wake before giving up
@@ -193,6 +200,9 @@ def load_settings(path: Path) -> Settings:
     for mine in ([laid_over(file, changed, "turnstile")] if changed else []) + [file]:  # with the changes, and failing that as the file has it
         try:
             ports = tuple(mine.get("ports", (8442, 8443, 8444)))
+            addresses = {name: tuple(mine[name]) for name in ("plain_hosts", "tls_client_names") if isinstance(mine.get(name), list)}
+            if mine.get("tls_cert_dir"):
+                addresses["tls_cert_dir"] = str((path.parent / mine["tls_cert_dir"]).resolve())
             # A port in compute's URL other than LoadCoach's first one moves every port by the same amount:
             # compute = "http://127.0.0.1:9442" lets turnstile keep 8442-8444 on a machine that also runs LoadCoach.
             old = urlsplit(told["compute"]) if told.get("compute") else None
@@ -213,7 +223,7 @@ def load_settings(path: Path) -> Settings:
                 wake_mac=told.get("wake_mac", ""),
                 wake_address=told.get("wake_address", "255.255.255.255"),
                 **{name: told.get(name, True) for name in SERVICE_SETTINGS},
-                **{**mine, "ports": ports,
+                **{**mine, "ports": ports, **addresses,
                    # This live policy reads the control node's current saved override, including resets.
                    "image_adult_previews": file.get("image_adult_previews", False),
                    "plugins_dir": str((path.parent / mine.get("plugins_dir", told.get("plugins_dir", "../plugins"))).resolve()),
@@ -224,6 +234,10 @@ def load_settings(path: Path) -> Settings:
             validate_values('turnstile', vars(settings))
             if 'keep_console_settings_on_front' in file:
                 print('turnstile: keep_console_settings_on_front is ignored; console settings always live on the control node.', flush=True)
+            if settings.tls_host and not settings.tls_cert_dir:
+                raise TypeError("tls_host needs tls_cert_dir: the folder with cert.pem, key.pem and ca.pem")
+            if settings.tls_host in listeners.plain_addresses(settings.host, settings.plain_hosts) or (settings.tls_host and "0.0.0.0" in listeners.plain_addresses(settings.host, settings.plain_hosts)):
+                raise TypeError("tls_host must be an address plain HTTP does not take: set plain_hosts to the other addresses")
             if not isinstance(settings.toollocker_url, str):
                 raise TypeError("toollocker_url must be a service base URL")
             if settings.toollocker_url:
@@ -3950,7 +3964,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
 
     from turnstile.responses import problem_response, routes as response_routes
     from turnstile.classifier import routes as classifier_routes
-    app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
+    from turnstile import health
+    app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
                             Route("/v1/openapi.json", signed_in(caller, log, public_openapi)),
                             Route("/turnstile/tool-app-assertion", tool_app_assertion, methods=["POST"]),
@@ -4051,19 +4066,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     return app
 
 
-def listening(host: str, port: int) -> socket.socket:
-    """A socket bound to one address and port, for the server to listen on.
-
-    It is made as a TCP socket by name. Python only switches off the short wait before sending a
-    small piece on sockets made that way, and with the wait left on, every short answer through
-    here took 40 thousandths of a second longer. Measured: 42 ms before, under 1 ms after.
-    """
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # so that a restart need not wait for the port
-    sock.bind((host, port))
-    return sock
-
-
 cli = typer.Typer(**CLI)
 
 
@@ -4086,8 +4088,14 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
     if not Path(settings.machine_key_file).is_file():
         raise SystemExit(f"{settings.machine_key_file} is missing: turnstile signs what it sends on with it. See docs/installation.md.")
     say_what_runs(config, settings)
-    # One server listening on several ports. Each request says which port it came in on.
-    uvicorn.Server(uvicorn.Config(build_app(settings), access_log=False)).run(sockets=[listening(settings.host, port) for port in settings.ports])
+    certificate = listeners.Certificate(Path(settings.tls_cert_dir), settings.tls_require_client_certificate) if settings.tls_host else None
+    # One app on several ports and addresses. Each request says which port it came in on.
+    plain = [listening(host, port) for host in listeners.plain_addresses(settings.host, settings.plain_hosts) for port in settings.ports]
+    secure = [listening(settings.tls_host, port) for port in settings.ports] if settings.tls_host else []
+    app = build_app(settings)
+    # The event loop uvicorn would choose itself (uvloop when installed), as Server.run did.
+    asyncio.run(listeners.serve(app, plain, secure, certificate, settings.tls_client_names, settings.tls_require_client_certificate),
+                loop_factory=uvicorn.Config(app).get_loop_factory())
 
 
 def main() -> None:
