@@ -639,9 +639,32 @@ def serve(file: Path, emergency: bool = False) -> None:
         config = replace(config, host="127.0.0.1", machine_key_file="", front="")
         print(f"loadcoach: EMERGENCY. http://127.0.0.1:{config.port} answers anyone on this machine, and keeps no log. Stop it with ctrl-C.", flush=True)
         return uvicorn.run(build_app(config, emergency=True), host=config.host, port=config.port)
-    if config.host not in LOOPBACK and not config.machine_key_file:
+    if any(host not in LOOPBACK for host in (*(config.plain_hosts or (config.host,)), *((config.tls_host,) if config.tls_host else ()))) and not config.machine_key_file:
         raise SystemExit(f"host {config.host} is reachable from other machines, so set machine_key_file in {file}: then only what turnstile signs is answered. See docs/installation.md.")
-    uvicorn.run(build_app(config), host=config.host, port=config.port)
+    if not config.plain_hosts and not config.tls_host:
+        return uvicorn.run(build_app(config), host=config.host, port=config.port)
+    serve_with_tls(config)
+
+
+def serve_with_tls(config) -> None:
+    """Plain HTTP on `plain_hosts`, TLS for the control node on `tls_host`, and this node's certificate kept valid."""
+    import asyncio
+    from pathlib import Path as _Path
+
+    from loadcoach import tls
+    from loadcoach.node_certificate import NodeCertificate
+
+    tasks = []
+    if config.tls_host and config.front and config.machine_key_file:
+        renewal = NodeCertificate(config.tls_cert_dir, config.front, config.machine_key_file, config.machine_name, config.front_tls_name)
+        tasks.append(renewal.keep_valid())
+    # Until the first certificate arrives the listener shows a throwaway one, which the control node does not trust.
+    certificate = tls.Certificate(_Path(config.tls_cert_dir), required=True, placeholder=True) if config.tls_host else None
+    plain = [tls.listening(host, config.port) for host in (config.plain_hosts or (config.host,))]
+    secure = [tls.listening(config.tls_host, config.port)] if config.tls_host else []
+    app = build_app(config)
+    asyncio.run(tls.serve(app, plain, secure, certificate, config.tls_client_names, True, tasks=tasks, program="loadcoach"),
+                loop_factory=uvicorn.Config(app).get_loop_factory())
 
 
 def for_user(ctx: typer.Context, action: str, *arguments: str) -> None:

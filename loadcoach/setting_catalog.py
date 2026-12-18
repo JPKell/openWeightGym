@@ -348,6 +348,20 @@ _add('loadcoach', 'data', 'text', tier='file', scope='node', page='machine', sec
 _add('loadcoach', 'machine_key_file', 'text', tier='file', scope='node', page='machine', section='Additional settings', label='Machine key file', help="The key this machine shares with the control node, counted from this file. Turnstile signs what it sends on with it, and LoadCoach, the ToolLocker, spotter and voice believe nothing else about who is asking. Readable by you alone, and the same on both machines: python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > ../keys/machine.key && chmod 600 ../keys/machine.key Left out, nobody but this machine itself may ask, as anyone: only for a host of 127.0.0.1.")
 _add('loadcoach', 'machine_name', 'text', tier='file', scope='node', page='machine', section='Additional settings', label='Machine name', help='This instance\'s stable name in the control node\'s [machines.NAME] registry. The installer names a node after its host; a second instance on the same host might be "rig". Give every instance its own key, data folder and port.')
 _add('loadcoach', 'front', 'text', tier='file', scope='node', page='machine', section='Additional settings', label='Control node URL', help="Turnstile's address on the control node. Compute asks it for the accounts, for work done later in someone's name: a batch, a benchmark task, a recurring schedule, and for the reports.")
+
+for program, owner in (('loadcoach', 'LoadCoach'), ('spotter', 'Spotter')):
+    _add(program, 'plain_hosts', 'list', tier='file', scope='node', page='machine', section='Additional settings', label='Plain HTTP addresses', default=[],
+         help=f'Addresses {owner} serves plain HTTP on. Empty uses Host alone. With TLS on the LAN address, keep 127.0.0.1 here for programs on this machine.')
+    _add(program, 'tls_host', 'text', tier='file', scope='node', page='machine', section='Additional settings', label='TLS address', default='',
+         help=f'Address {owner} also serves HTTPS on, for the control node, which must show its own suite certificate. Empty: no TLS.')
+    _add(program, 'tls_client_names', 'list', tier='file', scope='node', page='machine', section='Additional settings', label='Allowed client certificates',
+         default=['turnstile.suite.internal'], help='Certificate names let in over TLS: the control node\'s Turnstile.')
+_add('loadcoach', 'tls_cert_dir', 'text', tier='file', scope='node', page='machine', section='Additional settings', label='TLS certificate folder', default='',
+     help='This node\'s key (made here), its certificate (issued by the control node and renewed by LoadCoach) and ca.pem, the suite root, put here once.')
+_add('spotter', 'tls_cert_dir', 'text', tier='file', scope='node', page='machine', section='Additional settings', label='TLS certificate folder', default='',
+     help='Empty uses LoadCoach\'s, which LoadCoach keeps renewed.')
+_add('loadcoach', 'front_tls_name', 'text', tier='file', scope='node', page='machine', section='Additional settings', label='Control node certificate name',
+     default='turnstile.suite.internal', help='The name the control node\'s certificate must carry when the control node URL is https.')
 _add('loadcoach', 'llama_server', 'text', tier='restart', scope='node', page='machine', section='Additional settings', label='Llama server', help="Compatibility path for llama.cpp. A service does not always have your shell's PATH. Prefer [engines.llama_cpp] below for new configuration; if both paths exist they must match.", deprecated=True)
 _add('loadcoach', 'models_folder', 'text', tier='restart', scope='node', page='general', section='Model files', label='Model storage', control='text', help='The root of every model file this node keeps. LoadCoach uses its `llm`, `adapters`, `projectors`, `image`, `audio`, `encoders` and `classifier` subfolders instead of [places]; downloads go there and models load from there. It can be changed in Settings and takes effect after restart.', rule=_absolute)
 _add('loadcoach', 'storage_mount', 'text', tier='restart', scope='node', page='general', section='Model files', label='Model storage mounted here', control='text', help="Optional. Where this node mounts the Storage machine's model storage, such as a NAS share mounted on both. Copies from Storage to this node are read from here instead of being sent over the network; each is still checked by its SHA-256. Empty sends every copy.", rule=_absolute)
@@ -489,6 +503,14 @@ _add('turnstile', 'tls_require_client_certificate', 'bool', tier='file', scope='
      help='Turn away TLS clients that present no suite certificate. Bearer keys are checked either way.')
 _add('turnstile', 'tls_proxy_names', 'list', tier='file', scope='front', page='security', section='Connection security', label='Trusted reverse proxies', default=[],
      help='Certificate names of reverse proxies, such as api-proxy.suite.internal, that may say where their client is (X-Real-IP). Their requests reach /v1 and /owg only, with bad-key lockout and the change limit below.')
+_add('turnstile', 'tls_hosts', 'list', tier='file', scope='front', page='security', section='Connection security', label='TLS addresses', default=[],
+     help='More than one TLS address, such as the suite address and the LAN address compute nodes use. Replaces TLS address when given.')
+_add('turnstile', 'node_ca_password_file', 'text', tier='file', scope='front', page='security', section='Connection security', label='Node certificate provisioner password file', default='',
+     help='Password file of the owg-nodes provisioner, readable only by Turnstile. With it, compute nodes get their certificates from this control node. Empty: no node certificates.')
+_add('turnstile', 'node_ca_provisioner', 'text', tier='file', scope='front', page='security', section='Connection security', label='Node certificate provisioner', default='owg-nodes',
+     help='The step-ca provisioner that signs compute-node certificates; its policy allows only *.node.suite.internal names.')
+_add('turnstile', 'node_ca_url', 'text', tier='file', scope='front', page='security', section='Connection security', label='Certificate authority', default='https://ca.suite.internal:9000',
+     help='The suite certificate authority, on the host-only address.')
 _add('turnstile', 'proxy_unsafe_per_minute', 'int', tier='file', scope='front', page='security', section='Connection security', label='Changes per key per minute through a proxy', default=60, min=0, max=100000,
      help='POST, PUT, PATCH and DELETE requests one key may make each minute through a trusted reverse proxy. 0 turns the ceiling off.')
 _add('turnstile', 'keep_console_settings_on_front', 'bool', tier='file', scope='front', page='machine', section='Additional settings', label='Keep console settings on control node', rule=_console_owner, deprecated=True)

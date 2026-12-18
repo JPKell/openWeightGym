@@ -27,6 +27,13 @@ machine_name = "compute"
 # Turnstile's address on the control node. Compute asks it for the accounts, for work done later
 # in someone's name: a batch, a benchmark task, a recurring schedule, and for the reports.
 front = "http://front.lan:8442"
+# TLS with the control node (docs: Compute nodes → TLS). Put the suite root in tls_cert_dir/ca.pem first;
+# LoadCoach makes its key there and asks the control node for its certificate. Then use an https front.
+# plain_hosts = ["127.0.0.1"]
+# tls_host = "192.168.1.20"            # this node's LAN address; plain HTTP must not take it
+# tls_cert_dir = "../keys/tls"
+# front = "https://192.168.1.10:8442"  # the control node's LAN address; its certificate names front_tls_name
+# front_tls_name = "turnstile.suite.internal"
 
 # Set to true once ToolLocker runs on the control node. This node then refuses ToolLocker settings and
 # tool reports, and stops managing toollocker.service. (Formerly front_toollocker.)

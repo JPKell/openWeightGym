@@ -67,7 +67,7 @@ from plugins._registry import Registry
 from plugins._sdk import AdapterError
 from plugins._turnstile import Router as PluginRouter
 from turnstile import accounts, events, roles, allowances, nodes
-from turnstile import listeners
+from turnstile import listeners, node_certificates
 from turnstile.listeners import listening
 from loadcoach.outside import Services
 from loadcoach.batches import Batches
@@ -109,10 +109,14 @@ class Settings:
     ports: tuple[int, ...] = (8442, 8443, 8444)  # LoadCoach's, the ToolLocker's and spotter's
     plain_hosts: tuple[str, ...] = ()  # the addresses plain HTTP listens on; empty: `host` alone
     tls_host: str = ""  # the suite address the TLS listeners take, on the same ports (10.88.0.1 on the suite's front machine); empty: none
+    tls_hosts: tuple[str, ...] = ()  # more than one TLS address (the LAN address too, for compute nodes); replaces tls_host when given
     tls_cert_dir: str = ""  # cert.pem, key.pem and ca.pem from the suite's ops/step-ca/issue-cert.sh, renewed in place
     tls_client_names: tuple[str, ...] = ()  # client certificate names let in, such as jot.suite.internal; empty: any suite certificate
     tls_require_client_certificate: bool = False  # turn away TLS clients that present no certificate
     tls_proxy_names: tuple[str, ...] = ()  # certificate names of reverse proxies (api-proxy.suite.internal) whose X-Real-IP is believed; their requests reach /v1 and /owg only
+    node_ca_password_file: str = ""  # the owg-nodes provisioner's password: lets this control node issue compute-node certificates. Empty: it does not
+    node_ca_provisioner: str = "owg-nodes"  # the step-ca provisioner that may sign only *.node.suite.internal names
+    node_ca_url: str = "https://ca.suite.internal:9000"  # the suite certificate authority, on the host-only address
     proxy_unsafe_per_minute: int = 60  # changes (POST, PUT, PATCH, DELETE) one key may make each minute through such a proxy. 0: no ceiling
     wake_mac: str = ""  # with the old top-level `compute`: that node's network card. Each [machines.NAME] has its own
     wake_address: str = "255.255.255.255"  # where the waking packet is sent: everyone on the home network
@@ -202,7 +206,9 @@ def load_settings(path: Path) -> Settings:
     for mine in ([laid_over(file, changed, "turnstile")] if changed else []) + [file]:  # with the changes, and failing that as the file has it
         try:
             ports = tuple(mine.get("ports", (8442, 8443, 8444)))
-            addresses = {name: tuple(mine[name]) for name in ("plain_hosts", "tls_client_names", "tls_proxy_names") if isinstance(mine.get(name), list)}
+            addresses = {name: tuple(mine[name]) for name in ("plain_hosts", "tls_hosts", "tls_client_names", "tls_proxy_names") if isinstance(mine.get(name), list)}
+            if mine.get("node_ca_password_file"):
+                addresses["node_ca_password_file"] = str((path.parent / mine["node_ca_password_file"]).resolve())
             if mine.get("tls_cert_dir"):
                 addresses["tls_cert_dir"] = str((path.parent / mine["tls_cert_dir"]).resolve())
             # A port in compute's URL other than LoadCoach's first one moves every port by the same amount:
@@ -236,10 +242,13 @@ def load_settings(path: Path) -> Settings:
             validate_values('turnstile', vars(settings))
             if 'keep_console_settings_on_front' in file:
                 print('turnstile: keep_console_settings_on_front is ignored; console settings always live on the control node.', flush=True)
-            if settings.tls_host and not settings.tls_cert_dir:
+            plain_taken = listeners.plain_addresses(settings.host, settings.plain_hosts)
+            if tls_addresses(settings) and not settings.tls_cert_dir:
                 raise TypeError("tls_host needs tls_cert_dir: the folder with cert.pem, key.pem and ca.pem")
-            if settings.tls_host in listeners.plain_addresses(settings.host, settings.plain_hosts) or (settings.tls_host and "0.0.0.0" in listeners.plain_addresses(settings.host, settings.plain_hosts)):
+            if any(one in plain_taken for one in tls_addresses(settings)) or (tls_addresses(settings) and "0.0.0.0" in plain_taken):
                 raise TypeError("tls_host must be an address plain HTTP does not take: set plain_hosts to the other addresses")
+            if any(url.startswith("https:") for url in node_urls(settings)) and not settings.tls_cert_dir:
+                raise TypeError("an https node URL needs tls_cert_dir: Turnstile presents its own certificate to the node")
             if not isinstance(settings.toollocker_url, str):
                 raise TypeError("toollocker_url must be a service base URL")
             if settings.toollocker_url:
@@ -299,6 +308,37 @@ def wake(mac: str, address: str = "255.255.255.255", port: int = 9) -> None:
         out.sendto(packet, (address, port))
 
 
+def tls_addresses(settings: Settings) -> tuple[str, ...]:
+    """Where the TLS listeners are: `tls_hosts`, or the one `tls_host`."""
+    return tuple(settings.tls_hosts) or ((settings.tls_host,) if settings.tls_host else ())
+
+
+def node_urls(settings: Settings) -> dict[str, str]:
+    """{URL: certificate name} for every port of every node, such as https://10.77.10.84:8442 → jpk-main.node.suite.internal."""
+    found = {}
+    for name, entry in settings.machines.items():
+        for port in settings.ports:
+            try:
+                found[str(nodes.base(entry, port, settings.ports))] = f"{name}.{node_certificates.DOMAIN}"
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
+    return found
+
+
+def node_transport(settings: Settings, limits: httpx.Limits) -> httpx.AsyncBaseTransport | None:
+    """For nodes reached over https: present Turnstile's own certificate and check each node's suite name.
+
+    A node at https://10.77.10.84:8442 named jpk-main must show jpk-main.node.suite.internal. None
+    while every node is still reached over plain HTTP.
+    """
+    urls = node_urls(settings)
+    if not any(url.startswith("https:") for url in urls):
+        return None
+    by_host = {urlsplit(url).hostname: name for url, name in urls.items()}
+    identity = listeners.ClientIdentity(Path(settings.tls_cert_dir))
+    return listeners.NamedTransport(by_host.get, identity, limits=limits)
+
+
 def compute_client(settings: Settings) -> httpx.AsyncClient:
     """How requests reach compute. There is no read timeout: a model can think for minutes before its first token.
 
@@ -306,8 +346,9 @@ def compute_client(settings: Settings) -> httpx.AsyncClient:
     `max_in_flight` is turned away at once, so that it is never held here, where LoadCoach's
     priorities cannot reach it.
     """
-    return httpx.AsyncClient(timeout=httpx.Timeout(None, connect=2, pool=0),
-                             limits=httpx.Limits(max_connections=settings.max_in_flight, max_keepalive_connections=min(20, settings.max_in_flight)))
+    limits = httpx.Limits(max_connections=settings.max_in_flight, max_keepalive_connections=min(20, settings.max_in_flight))
+    transport = node_transport(settings, limits)
+    return httpx.AsyncClient(timeout=httpx.Timeout(None, connect=2, pool=0), **({"transport": transport} if transport else {"limits": limits}))
 
 
 def with_power_state(hosts: list[dict], seen: dict[str, dict], notice: dict) -> list[dict]:
@@ -337,7 +378,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             raise ValueError("Each compute machine must have a distinct machine key")
     compute = client or compute_client(settings)
     # What turnstile asks of compute for itself (the log, facts, the plugin model list) has a pool of its own, so that a full house of callers cannot starve it.
-    internal = client or httpx.AsyncClient(timeout=httpx.Timeout(30, connect=2), limits=httpx.Limits(max_connections=20))
+    internal_limits = httpx.Limits(max_connections=20)
+    internal_transport = None if client else node_transport(settings, internal_limits)
+    internal = client or httpx.AsyncClient(timeout=httpx.Timeout(30, connect=2), **({"transport": internal_transport} if internal_transport else {"limits": internal_limits}))
     gate = Gate(settings.path)
     notice = {"action": None, "at": 0.0, "machine": ""}
     ready_cache = {}
@@ -3967,8 +4010,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     from turnstile.responses import problem_response, routes as response_routes
     from turnstile.classifier import routes as classifier_routes
     from turnstile import health
+    node_signer = node_certificates.Signer(settings.node_ca_password_file, settings.node_ca_provisioner, settings.node_ca_url,
+                                           root=str(Path(settings.tls_cert_dir) / "ca.pem") if settings.tls_cert_dir else "")
     app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
+                            *node_certificates.routes(node_signer, from_compute, to_compute, log, error),
                             Route("/v1/openapi.json", signed_in(caller, log, public_openapi)),
                             Route("/turnstile/tool-app-assertion", tool_app_assertion, methods=["POST"]),
                             Route("/turnstile/accounts", accounts_list),
@@ -4071,6 +4117,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                        lockout_minutes=lambda: runtime_setting('sign_in_lockout_minutes'),
                        per_minute=lambda: settings.proxy_unsafe_per_minute)
     app.add_middleware(TrustedProxy, names=settings.tls_proxy_names)
+    app.add_middleware(listeners.RequireClientCertificate, required=lambda: settings.tls_require_client_certificate,
+                       exempt=(node_certificates.PATH,))  # a node renewing an expired certificate signs with its machine key instead
     observation.instrument(app, "turnstile", log)
     return app
 
@@ -4097,13 +4145,14 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
     if not Path(settings.machine_key_file).is_file():
         raise SystemExit(f"{settings.machine_key_file} is missing: turnstile signs what it sends on with it. See docs/installation.md.")
     say_what_runs(config, settings)
-    certificate = listeners.Certificate(Path(settings.tls_cert_dir), settings.tls_require_client_certificate) if settings.tls_host else None
+    # The handshake only checks a certificate that is shown; whether one must be shown is checked per request (RequireClientCertificate).
+    certificate = listeners.Certificate(Path(settings.tls_cert_dir)) if tls_addresses(settings) else None
     # One app on several ports and addresses. Each request says which port it came in on.
     plain = [listening(host, port) for host in listeners.plain_addresses(settings.host, settings.plain_hosts) for port in settings.ports]
-    secure = [listening(settings.tls_host, port) for port in settings.ports] if settings.tls_host else []
+    secure = [listening(host, port) for host in tls_addresses(settings) for port in settings.ports]
     app = build_app(settings)
     # The event loop uvicorn would choose itself (uvloop when installed), as Server.run did.
-    asyncio.run(listeners.serve(app, plain, secure, certificate, settings.tls_client_names, settings.tls_require_client_certificate),
+    asyncio.run(listeners.serve(app, plain, secure, certificate, settings.tls_client_names, False),
                 loop_factory=uvicorn.Config(app).get_loop_factory())
 
 

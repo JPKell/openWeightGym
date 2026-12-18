@@ -18,6 +18,26 @@ Inspect and configure the exact node that owns a model or service.
 
 A permitted superuser can use **+ Add compute node → Make a pairing code**. Follow the command shown by the existing installation workflow; [Installation](/docs/operations/installation) is its maintained operating guide. When the console listens only on 127.0.0.1 behind its HTTPS proxy, the command joins at the HTTPS address you opened this page at, and the node is told to reach the gateway at the console's network address on port 8442.
 
+### TLS between the control node and its nodes
+
+The control node and each node can talk over TLS with certificates from the suite's own authority.
+
+| Where | Setting | Meaning |
+|---|---|---|
+| Control node, `[turnstile]` | `node_ca_password_file` | The `owg-nodes` provisioner's password: this control node issues node certificates. |
+| Control node, `[turnstile]` | `tls_hosts` | Add the LAN address, so nodes reach Turnstile over TLS. |
+| Control node, `[machines.NAME]` | `compute`, `spotter` | `https://` URLs: Turnstile shows its own certificate and checks that the node's carries `NAME.node.suite.internal`. |
+| Node, `loadcoach.toml` | `tls_cert_dir` | This node's key (made here, never sent), its certificate and `ca.pem`, the suite root, put here once. |
+| Node, `loadcoach.toml`, `spotter.toml` | `tls_host`, `plain_hosts` | TLS on the LAN address for the control node; plain HTTP on `127.0.0.1` for programs on the node. |
+| Node, `loadcoach.toml` | `front` | `https://` URL of Turnstile; its certificate must carry `front_tls_name` (`turnstile.suite.internal`). |
+
+LoadCoach asks the control node for a certificate on start, when under 16 hours remain and right
+after the machine wakes, signing the request with the machine key; Spotter shows the same
+certificate. Until the first one arrives the node's TLS listener shows a throwaway certificate
+that the control node does not trust, so the node cannot be reached: check LoadCoach's journal for
+`new certificate for NAME.node.suite.internal`, and Turnstile's Event log for `node certificate-issued`
+or `certificate-refused`.
+
 ## Limits and troubleshooting
 
 A node being listed does not establish that it is answering or accepting work. Wake overrides are owned on the control node; connection listeners and key paths are read-only evidence. Retired nodes remain distinguishable from configured active nodes.

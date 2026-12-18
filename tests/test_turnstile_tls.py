@@ -45,10 +45,10 @@ def authority(name="Suite root"):
     return cert, key
 
 
-def issued(ca, name, client=False):
+def issued(ca, name, client=False, address=True):
     ca_cert, ca_key = ca
     key = ec.generate_private_key(ec.SECP256R1())
-    names = [x509.DNSName(name)] + ([] if client else [x509.IPAddress(ipaddress.ip_address("127.0.0.1"))])
+    names = [x509.DNSName(name)] + ([] if client or not address else [x509.IPAddress(ipaddress.ip_address("127.0.0.1"))])
     usage = x509.oid.ExtendedKeyUsageOID.CLIENT_AUTH if client else x509.oid.ExtendedKeyUsageOID.SERVER_AUTH
     cert = (x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
             .issuer_name(ca_cert.subject).public_key(key.public_key()).serial_number(x509.random_serial_number())

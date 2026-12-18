@@ -63,6 +63,11 @@ class Config:
     unlogged: bool = False  # True lets those with the ability "unlogged" send a request that leaves nothing behind
     host: str = "127.0.0.1"
     port: int = 8442
+    plain_hosts: tuple[str, ...] = ()  # the addresses plain HTTP listens on; empty: `host` alone
+    tls_host: str = ""  # the address LoadCoach also serves TLS on, at `port`, for the control node (this node's LAN address); empty: none
+    tls_cert_dir: str = ""  # this node's cert.pem, key.pem (made here) and ca.pem (the suite root, put here once); the control node issues cert.pem
+    tls_client_names: tuple[str, ...] = ("turnstile.suite.internal",)  # certificate names let in over TLS: the control node's Turnstile
+    front_tls_name: str = "turnstile.suite.internal"  # the name the control node's certificate must carry when `front` is https
     llama_server: str = "llama-server"  # compatibility alias for engines.llama_cpp.executable
     engines: dict = field(default_factory=dict)  # per-node engine enablement and executable paths
     nvidia_smi: str = "nvidia-smi"  # the program that says what each card holds and what each process uses of it
@@ -217,6 +222,8 @@ def config_from(path: Path, data: dict, file: dict) -> Config:
                 "hub_token_file": str(Path(path).parent / data["hub_token_file"]) if data.get("hub_token_file") else "",  # counted from the settings file
                 "civitai_token_file": str(Path(path).parent / data["civitai_token_file"]) if data.get("civitai_token_file") else "",
                 "machine_key_file": str(Path(path).parent / data["machine_key_file"]) if data.get("machine_key_file") else "",  # counted from the settings file
+                "tls_cert_dir": str((Path(path).parent / data["tls_cert_dir"]).resolve()) if data.get("tls_cert_dir") else "",
+                **{name: tuple(data[name]) for name in ("plain_hosts", "tls_client_names") if isinstance(data.get(name), list)},
                 "database": kept_by_loadcoach(path)[1],  # in the data folder, unless the file names another place
                 "token_file": kept_by_loadcoach(path)[2],
                 "path": str(path),
@@ -286,6 +293,13 @@ def checked(config: Config, path) -> Config:
             raise ValueError("llama_server conflicts with engines.llama_cpp.executable")
     except ValueError as problem:
         raise SystemExit(f"{path}: {problem}") from None
+    plain_taken = config.plain_hosts or (config.host,)
+    if config.tls_host and not config.tls_cert_dir:
+        raise SystemExit(f"{path}: tls_host needs tls_cert_dir, the folder for this node's certificate (the control node issues it)")
+    if config.tls_host and (config.tls_host in plain_taken or "0.0.0.0" in plain_taken):
+        raise SystemExit(f"{path}: tls_host must be an address plain HTTP does not take: set plain_hosts, such as [\"127.0.0.1\"]")
+    if config.front.startswith("https:") and not (config.tls_cert_dir and config.machine_key_file):
+        raise SystemExit(f"{path}: an https front needs tls_cert_dir (with the suite root, ca.pem) and machine_key_file")
     if type(config.toollocker_runs_on_front) is not bool or config.toollocker_runs_on_front and not config.front:
         raise SystemExit(f"{path}: toollocker_runs_on_front is a boolean and requires a control node address")
     try:

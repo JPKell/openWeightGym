@@ -93,6 +93,10 @@ class Settings:
     databases: dict = field(default_factory=dict)  # optional named identity/history store bindings
     host: str = "127.0.0.1"
     port: int = 8444
+    plain_hosts: tuple[str, ...] = ()  # the addresses plain HTTP listens on; empty: `host` alone
+    tls_host: str = ""  # the address spotter also serves TLS on, at `port`, for the control node; empty: none
+    tls_cert_dir: str = ""  # this node's certificate; empty: LoadCoach's tls_cert_dir, which LoadCoach keeps renewed
+    tls_client_names: tuple[str, ...] = ("turnstile.suite.internal",)  # certificate names let in over TLS
     sample_every: float = 30  # seconds between the readings that are kept
     keep_days: float = 28  # how long they are kept
     data: str = "."  # the folder spotter keeps its readings in, counted from the settings file
@@ -130,6 +134,10 @@ def settings_from(path: Path, told: dict, file: dict | None = None) -> Settings:
     main, database, token_file = kept_by_loadcoach(path.parent / told.pop("loadcoach", "loadcoach.toml"))
     main = laid_over(main, changed_for("loadcoach", database), "loadcoach")
     here = main.get("host", "127.0.0.1")
+    # LoadCoach on this machine: a loopback plain address when it has one (its LAN address may serve TLS only).
+    plain = list(main.get("plain_hosts") or [here])
+    here = next((one for one in plain if one in ("127.0.0.1", "::1")), plain[0])
+    shared_certs = str((path.parent / main["tls_cert_dir"]).resolve()) if main.get("tls_cert_dir") else ""
     try:
         validate_values('spotter', told)
         settings = Settings(
@@ -145,6 +153,9 @@ def settings_from(path: Path, told: dict, file: dict | None = None) -> Settings:
                 "database": database,
                 "history": str(data_folder(path, told) / f"{path.stem}.db"),  # in the data folder: spotter.toml gives spotter.db
                 "disks": tuple(told.get("disks", ("/",))),
+                "plain_hosts": tuple(told.get("plain_hosts", ())),
+                "tls_client_names": tuple(told.get("tls_client_names", ("turnstile.suite.internal",))),
+                "tls_cert_dir": str((path.parent / told["tls_cert_dir"]).resolve()) if told.get("tls_cert_dir") else shared_certs,
                 "path": str(path),
                 "file": told if file is None else file,
                 "says": said_in(path),
@@ -156,6 +167,9 @@ def settings_from(path: Path, told: dict, file: dict | None = None) -> Settings:
     for name, unit in [*settings.services.items(), *settings.system_services.items()]:
         if not isinstance(unit, str) or not unit.endswith(".service") or "/" in unit or " " in unit:
             raise SystemExit(f"{path}: service {name!r} must name a unit, such as loadcoach.service")
+    plain_taken = settings.plain_hosts or (settings.host,)
+    if settings.tls_host and (not settings.tls_cert_dir or settings.tls_host in plain_taken or "0.0.0.0" in plain_taken):
+        raise SystemExit(f"{path}: tls_host needs a certificate folder (LoadCoach's tls_cert_dir) and an address plain HTTP does not take (set plain_hosts)")
     if both := settings.services.keys() & settings.system_services.keys():
         raise SystemExit(f"{path}: {sorted(both)[0]!r} is named under both [services] and [system_services]")
     if KERNEL in settings.services.keys() | settings.system_services.keys():
@@ -841,7 +855,17 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
     Every setting is explained in settings/examples/spotter.toml and settings/defaults/spotter.toml.
     """
     settings = load_settings(config)
-    uvicorn.run(build_app(settings), host=settings.host, port=settings.port, access_log=False)
+    if not settings.plain_hosts and not settings.tls_host:
+        return uvicorn.run(build_app(settings), host=settings.host, port=settings.port, access_log=False)
+    import asyncio
+    from loadcoach import tls
+    # LoadCoach renews the certificate these listeners show; until the first one arrives a throwaway one stands in.
+    certificate = tls.Certificate(Path(settings.tls_cert_dir), required=True, placeholder=True) if settings.tls_host else None
+    plain = [tls.listening(host, settings.port) for host in (settings.plain_hosts or (settings.host,))]
+    secure = [tls.listening(settings.tls_host, settings.port)] if settings.tls_host else []
+    app = build_app(settings)
+    asyncio.run(tls.serve(app, plain, secure, certificate, settings.tls_client_names, True, program="spotter"),
+                loop_factory=uvicorn.Config(app).get_loop_factory())
 
 
 def main() -> None:

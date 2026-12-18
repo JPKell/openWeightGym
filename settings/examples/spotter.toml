@@ -8,6 +8,9 @@
 # Address and port spotter listens on. It is asked by the control node, so give compute's own address.
 host = "127.0.0.1"
 port = 8444
+# TLS for the control node, with LoadCoach's certificate (LoadCoach keeps it renewed):
+# plain_hosts = ["127.0.0.1"]
+# tls_host = "192.168.1.20"
 
 # The folder spotter keeps its readings in, counted from this file: spotter.toml gives
 # spotter.db there. Left out, beside this file.

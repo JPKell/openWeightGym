@@ -46,6 +46,8 @@ restart:
 | `tls_client_names` | Client certificate names let in, such as `jot.suite.internal`. Empty: any certificate from the suite authority. |
 | `tls_require_client_certificate` | Turn away HTTPS clients without a suite certificate. API keys are checked either way. |
 | `tls_proxy_names` | Certificate names of reverse proxies (the suite's `api-proxy.suite.internal`) whose `X-Real-IP` is believed. Their requests reach `/v1` and `/owg` only; an address that sends four times **Sign-in failures before lockout** wrong keys within the sign-in window is refused for the sign-in lockout time. |
+| `tls_hosts` | More than one TLS address (the suite address and the LAN address compute nodes use); replaces `tls_host`. |
+| `node_ca_password_file`, `node_ca_provisioner`, `node_ca_url` | Let this control node issue compute-node certificates with the `owg-nodes` provisioner (see [Compute nodes](/docs/administration/compute-nodes)). |
 | `proxy_unsafe_per_minute` | Changes (POST, PUT, PATCH, DELETE) one key may make each minute through such a proxy; 0 turns the ceiling off. |
 
 Turnstile notes in its journal, once each, which certificate a new HTTPS client came with

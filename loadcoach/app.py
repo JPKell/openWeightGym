@@ -231,6 +231,11 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     runner = Runner(config, client, log.add, library)
     loadouts = Loadouts(library, runner)
     # The accounts are the control node's. These are fetched from it only for work done later in someone's name: see front.py.
+    if front is None and config.front.startswith("https:"):
+        # The control node over TLS: its certificate checked against the suite root, and this node's own one shown.
+        from loadcoach import tls
+        front = httpx.AsyncClient(timeout=httpx.Timeout(5, connect=2), transport=tls.NamedTransport(
+            lambda host: config.front_tls_name, tls.ClientIdentity(Path(config.tls_cert_dir))))
     users = Accounts(config.front, config.machine_key_file, front, machine_name=config.machine_name)
     schedule_grants = ScheduleGrants(core.connect(check_same_thread=False), users)
 
