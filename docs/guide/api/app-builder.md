@@ -50,6 +50,13 @@ that address: a suite app on the control node uses `https://turnstile.suite.inte
 for it, and present the app's own suite certificate if the operator requires one
 (`tls_require_client_certificate`). Paths, keys and answers are the same as over HTTP.
 
+An operator may also publish the model API through a reverse proxy at a public HTTPS address (for
+the suite, `https://api.jpk.sh/v1`). There only `/v1/…` and `/owg/…` answer; anything else is 404.
+Repeated wrong keys from one address lock that address out for a while, and one key may make at
+most `proxy_unsafe_per_minute` changes (POST, PUT, PATCH, DELETE) a minute: both answer 429
+`rate_limited` with `Retry-After`. Use this address from devices and scripts; suite apps on the
+control node keep using `turnstile.suite.internal`.
+
 `GET /health` (`{"status": "ok"}`) and `GET /health/ready` need no key and never wake a compute
 node. Readiness answers in the suite's health shape: `status` is `ok`, `degraded` or `down`
 (HTTP 503 only for `down`), with `checks.database` and `checks.models`; a sleeping compute node is
@@ -1318,6 +1325,7 @@ Show `message` to the user. Branch on the status and `code`, not on the message 
 | 409 | A required model identity changed, every node holding the model is disabled for new work, or the request conflicts with current state | Read `message` before retrying |
 | 413 | The body is too large | Send less |
 | 429, 503 | Busy, out of allowance, or the model's node is unavailable | Wait for `Retry-After` when present; a spent allowance does not recover by retrying |
+| 429 `rate_limited` | Through the operator's public address only: too many changes with this key in a minute, or too many wrong keys from this address | Wait for `Retry-After`; fix the key before retrying |
 | 503 `Not admitted: …` | The node is quiet but the model cannot fit: other programs use the memory, or held models are in the way | Answered within seconds instead of waiting. `message` names what is in the way; `Retry-After` is when a hold in the way ends, unless renewed |
 | 502, 504 | The model engine failed or timed out | Retry later, once |
 
@@ -1431,7 +1439,7 @@ clients, or they need a signature an app cannot make; sending one does nothing u
 `X-LoadCoach-Proxy-Seen`, `X-LoadCoach-Task`, `X-LoadCoach-Probe-ID`, `X-LoadCoach-Image-Owner`,
 `X-LoadCoach-Upscaler-Path`, `X-MirrorWall-Job`, `X-MirrorWall-Line`, `X-MirrorWall-Intermediate`,
 `X-SoundRoom-Job`, `X-SoundRoom-Line`, `X-Hermes-Session-Key`, `X-Twilio-Signature`,
-`X-Weightroom-Form-Return`, `X-Turnstile-Report-Cache`, `X-Forwarded-For`, and `X-Forwarded-Host` and
+`X-Weightroom-Form-Return`, `X-Turnstile-Report-Cache`, `X-Forwarded-For`, `X-Real-IP` (believed only from the operator's own reverse proxy), and `X-Forwarded-Host` and
 `X-Forwarded-Proto` (set by a reverse proxy; the realtime `ws_url` follows them). Roles are chosen
 with the `model` field, never a header. ToolLocker sends `X-Subscription-Token` only to the
 configured hosted search provider. `X-OWG-On-Behalf-Of` is issued by OWG for outbound

@@ -112,6 +112,8 @@ class Settings:
     tls_cert_dir: str = ""  # cert.pem, key.pem and ca.pem from the suite's ops/step-ca/issue-cert.sh, renewed in place
     tls_client_names: tuple[str, ...] = ()  # client certificate names let in, such as jot.suite.internal; empty: any suite certificate
     tls_require_client_certificate: bool = False  # turn away TLS clients that present no certificate
+    tls_proxy_names: tuple[str, ...] = ()  # certificate names of reverse proxies (api-proxy.suite.internal) whose X-Real-IP is believed; their requests reach /v1 and /owg only
+    proxy_unsafe_per_minute: int = 60  # changes (POST, PUT, PATCH, DELETE) one key may make each minute through such a proxy. 0: no ceiling
     wake_mac: str = ""  # with the old top-level `compute`: that node's network card. Each [machines.NAME] has its own
     wake_address: str = "255.255.255.255"  # where the waking packet is sent: everyone on the home network
     wait: float = 180  # seconds to wait for compute to wake before giving up
@@ -200,7 +202,7 @@ def load_settings(path: Path) -> Settings:
     for mine in ([laid_over(file, changed, "turnstile")] if changed else []) + [file]:  # with the changes, and failing that as the file has it
         try:
             ports = tuple(mine.get("ports", (8442, 8443, 8444)))
-            addresses = {name: tuple(mine[name]) for name in ("plain_hosts", "tls_client_names") if isinstance(mine.get(name), list)}
+            addresses = {name: tuple(mine[name]) for name in ("plain_hosts", "tls_client_names", "tls_proxy_names") if isinstance(mine.get(name), list)}
             if mine.get("tls_cert_dir"):
                 addresses["tls_cert_dir"] = str((path.parent / mine["tls_cert_dir"]).resolve())
             # A port in compute's URL other than LoadCoach's first one moves every port by the same amount:
@@ -4062,6 +4064,13 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     app.add_middleware(Barrier, gate=gate)
     from loadcoach.rerank import RerankAlias
     app.add_middleware(RerankAlias)
+    # Outermost: a proxied request's real client is known before anything above reads or counts it.
+    from turnstile.proxy import ProxyLimits, TrustedProxy
+    app.add_middleware(ProxyLimits, failures=lambda: runtime_setting('sign_in_max_failures'),
+                       window_minutes=lambda: runtime_setting('sign_in_window_minutes'),
+                       lockout_minutes=lambda: runtime_setting('sign_in_lockout_minutes'),
+                       per_minute=lambda: settings.proxy_unsafe_per_minute)
+    app.add_middleware(TrustedProxy, names=settings.tls_proxy_names)
     observation.instrument(app, "turnstile", log)
     return app
 

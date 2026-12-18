@@ -487,6 +487,10 @@ _add('turnstile', 'tls_client_names', 'list', tier='file', scope='front', page='
      help='Certificate names allowed to connect over TLS, such as jot.suite.internal. Empty allows any certificate from the suite authority.')
 _add('turnstile', 'tls_require_client_certificate', 'bool', tier='file', scope='front', page='security', section='Connection security', label='Require client certificates', default=False,
      help='Turn away TLS clients that present no suite certificate. Bearer keys are checked either way.')
+_add('turnstile', 'tls_proxy_names', 'list', tier='file', scope='front', page='security', section='Connection security', label='Trusted reverse proxies', default=[],
+     help='Certificate names of reverse proxies, such as api-proxy.suite.internal, that may say where their client is (X-Real-IP). Their requests reach /v1 and /owg only, with bad-key lockout and the change limit below.')
+_add('turnstile', 'proxy_unsafe_per_minute', 'int', tier='file', scope='front', page='security', section='Connection security', label='Changes per key per minute through a proxy', default=60, min=0, max=100000,
+     help='POST, PUT, PATCH and DELETE requests one key may make each minute through a trusted reverse proxy. 0 turns the ceiling off.')
 _add('turnstile', 'keep_console_settings_on_front', 'bool', tier='file', scope='front', page='machine', section='Additional settings', label='Keep console settings on control node', rule=_console_owner, deprecated=True)
 _add('turnstile', 'toollocker_url', 'text', tier='file', scope='front', page='machine', section='Additional settings', label='Toollocker url')
 _add('turnstile', 'response_max_tool_calls', 'int', tier='now', scope='front', page='tools', section='Tools', label='Tool calls per turn', control='number', min=1, max=10000)

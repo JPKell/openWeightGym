@@ -259,3 +259,117 @@ def test_readiness_is_down_when_the_accounts_store_fails(front):  # noqa: F811
         users.db = real
     assert answer.status_code == 503 and answer.json()["status"] == "down"
     assert answer.json()["checks"]["database"]["detail"] == "database_unavailable" and "secret" not in answer.text
+
+
+# ---- the public reverse proxy (api.jpk.sh) ------------------------------------------------------
+
+PROXY = "api-proxy.suite.internal"
+NGINX = ("10.88.0.1", 40000)  # nginx's side of its TLS connection to Turnstile
+TLS_SERVER = ("10.88.0.1", 8442)
+
+
+@pytest.fixture
+def behind_proxy(tmp_path, monkeypatch):
+    """Turnstile trusting PROXY, with a client for nginx's connection and one for anyone else's."""
+    import httpx as _httpx
+    from starlette.testclient import TestClient
+
+    from front_helpers import machine_key, with_node
+    from loadcoach.groups import Group
+    from loadcoach.users import Users
+    from test_turnstile import Compute
+    from turnstile.app import Settings, build_app
+
+    users = Users(str(tmp_path / "accounts.db"), {"plain": Group(can=frozenset({"load"}))})
+    users.add("pat", "plain")
+    good = {"authorization": "Bearer " + users.new_key("pat")}
+    compute = Compute(machine_key(tmp_path))
+    settings = Settings(compute="compute", data=str(tmp_path), wait=0.5, machine_key_file=str(tmp_path / "machine.key"),
+                        tls_proxy_names=(PROXY,), proxy_unsafe_per_minute=3, sign_in_max_failures=1)
+    app = with_node(build_app(settings, _httpx.AsyncClient(transport=compute), lambda *sent: None, users=users), "compute")
+    monkeypatch.setitem(listeners.PEERS, (*NGINX, *TLS_SERVER), frozenset({PROXY}))
+    monkeypatch.setitem(listeners.PEERS, ("10.89.19.7", 40001, *TLS_SERVER), frozenset({"jot.suite.internal"}))
+    with TestClient(app, base_url="https://10.88.0.1:8442", client=NGINX) as nginx:
+        app_client = TestClient(app, base_url="https://10.88.0.1:8442", client=("10.89.19.7", 40001))
+        try:
+            yield nginx, app_client, users, good
+        finally:
+            app_client.close()
+
+
+def addresses(users) -> set[str]:
+    return {row["ip"] for row in users.client_accesses()["rows"]}
+
+
+def test_only_the_trusted_proxy_may_say_where_its_client_is(behind_proxy):
+    nginx, app_client, users, good = behind_proxy
+    assert nginx.get("/v1/models", headers={**good, "x-real-ip": "203.0.113.9"}).status_code != 401
+    assert "203.0.113.9" in addresses(users) and "10.88.0.1" not in addresses(users)
+    app_client.get("/v1/models", headers={**good, "x-real-ip": "198.51.100.1"})  # an app cannot forge it
+    assert "198.51.100.1" not in addresses(users) and "10.89.19.7" in addresses(users)
+
+
+def test_through_the_proxy_only_v1_and_owg_are_published(behind_proxy):
+    nginx, app_client, _, good = behind_proxy
+    for path in ("/turnstile/accounts", "/loadcoach/status", "/health/ready", "/", "/v1x"):
+        answer = nginx.get(path, headers={**good, "x-real-ip": "203.0.113.9"})
+        assert answer.status_code == 404 and answer.json()["error"]["code"] == "not_found", path
+    assert app_client.get("/health/ready").status_code == 200  # the suite's apps are untouched
+
+
+def test_repeated_bad_keys_lock_the_address_out_and_no_other(behind_proxy):
+    nginx, _, _, good = behind_proxy
+    there = {"x-real-ip": "203.0.113.9"}
+    for _ in range(4):  # four times the per-account limit of one failure
+        assert nginx.get("/v1/models", headers={**there, "authorization": "Bearer wrong"}).status_code == 401
+    locked = nginx.get("/v1/models", headers={**good, **there})
+    assert locked.status_code == 429 and int(locked.headers["retry-after"]) > 0 and locked.json()["error"]["code"] == "rate_limited"
+    assert nginx.get("/v1/models", headers={**good, "x-real-ip": "203.0.113.10"}).status_code != 429
+
+
+def test_changes_per_key_are_limited_through_the_proxy_only(behind_proxy):
+    nginx, app_client, _, good = behind_proxy
+    there = {**good, "x-real-ip": "203.0.113.9"}
+    for _ in range(3):
+        assert nginx.post("/v1/embeddings", headers=there, json={}).status_code != 429
+    assert nginx.post("/v1/embeddings", headers=there, json={}).status_code == 429
+    assert nginx.get("/v1/models", headers=there).status_code != 429  # reading is not a change
+    assert app_client.post("/v1/embeddings", headers=good, json={}).status_code != 429
+
+
+def test_the_proxy_names_are_learned_from_the_real_tls_handshake(suite, tmp_path):
+    from starlette.applications import Starlette as _Starlette
+    from turnstile.proxy import TrustedProxy
+
+    ca, server, clients, _ = suite
+    proxy_certs = write(tmp_path / "proxy", issued(ca, PROXY, client=True))
+
+    async def where(request):
+        return JSONResponse({"client": request.client.host if request.client else None})
+
+    app = TrustedProxy(_Starlette(routes=[Route("/v1/where", where)]), names=(PROXY,))
+    certificate = listeners.Certificate(server)
+    plain, tls = free_port(), free_port()
+    loop, servers = asyncio.new_event_loop(), []
+    task = loop.create_task(listeners.serve(app, [listeners.listening("127.0.0.1", plain)],
+                                            [listeners.listening("127.0.0.1", tls)], certificate, (), False, servers))
+    thread = threading.Thread(target=lambda: (asyncio.set_event_loop(loop), loop.run_until_complete(task)), daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            try:
+                with socket.create_connection(("127.0.0.1", tls), timeout=0.5):
+                    break
+            except OSError:
+                time.sleep(0.05)
+        said = lambda context: ask(tls, context, "/v1/where").json()["client"]  # noqa: E731
+        header = {"x-real-ip": "203.0.113.9"}
+        with httpx.Client(verify=trusting(server, proxy_certs), timeout=5) as nginx:
+            assert nginx.get(f"https://127.0.0.1:{tls}/v1/where", headers=header).json()["client"] == "203.0.113.9"
+        with httpx.Client(verify=trusting(server, clients["jot"]), timeout=5) as jot:
+            assert jot.get(f"https://127.0.0.1:{tls}/v1/where", headers=header).json()["client"] == "127.0.0.1"
+        assert said(trusting(server)) == "127.0.0.1"
+    finally:
+        servers[-1].should_exit = True
+        thread.join(10)

@@ -24,6 +24,29 @@ import uvicorn
 CERT, KEY, CA = "cert.pem", "key.pem", "ca.pem"  # the names ops/step-ca/issue-cert.sh writes
 RELOAD_EVERY = 60.0  # seconds between looks at the certificate files
 
+# Open TLS connections and the certificate names their clients showed, by (client host, client port,
+# server host, server port): what a request's scope carries. Plain connections are never here.
+PEERS: dict[tuple, frozenset[str]] = {}
+SEEN_LIMIT = 1000  # distinct (names, client host) pairs said once in the journal
+_seen: set[tuple] = set()
+
+
+def connection_key(client, server) -> tuple | None:
+    """The PEERS key for a scope's `client` and `server`, or None without both."""
+    if not client or not server:
+        return None
+    return (client[0], client[1], server[0], server[1])
+
+
+def say_first_sight(names: frozenset[str], host: str) -> None:
+    """Note in the journal, once, which certificate a TLS client came with, so a move to client certificates can be checked."""
+    which = (tuple(sorted(names)), host)
+    if which in _seen or len(_seen) >= SEEN_LIMIT:
+        return
+    _seen.add(which)
+    shown = ", ".join(which[0]) or "no client certificate"
+    print(f"turnstile: TLS client {shown} from {host}", flush=True)
+
 
 def listening(host: str, port: int) -> socket.socket:
     """A socket bound to one address and port, for the server to listen on.
@@ -118,10 +141,22 @@ def checked(protocol: type, allowed: frozenset[str], required: bool) -> type:
         """The same protocol, refusing a connection whose certificate is not admitted."""
 
         def connection_made(self, transport) -> None:  # noqa: ANN001 - asyncio's transport
-            """Start as usual, then close at once if the peer is not let in."""
+            """Start as usual, then close at once if the peer is not let in; otherwise remember its names."""
             super().connection_made(transport)
-            if not admitted(transport.get_extra_info("peercert"), allowed, required):
+            peer = transport.get_extra_info("peercert")
+            if not admitted(peer, allowed, required):
                 transport.close()
+                return
+            client, server = transport.get_extra_info("peername"), transport.get_extra_info("sockname")
+            self.peer_key = connection_key(client, server)
+            if self.peer_key:
+                PEERS[self.peer_key] = frozenset(peer_names(peer))
+                say_first_sight(PEERS[self.peer_key], str(client[0]))
+
+        def connection_lost(self, exc) -> None:  # noqa: ANN001 - asyncio's exception or None
+            """Forget the connection's names with the connection."""
+            PEERS.pop(getattr(self, "peer_key", None), None)
+            super().connection_lost(exc)
 
     Checked.__name__ = f"Checked{protocol.__name__}"
     return Checked
