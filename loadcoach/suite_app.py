@@ -1,0 +1,99 @@
+"""Each service's FastAPI app, wired with the suite's shared foundation (galaxy-standards phase 7).
+
+`create` gives a FastAPI app that carries today's Starlette routes unchanged, and the suite's error
+handlers (`suite_common.errors`: one error shape for a refusal FastAPI or Starlette raises, an unknown
+path or an unhandled failure). `finish` adds the outer layers once the service has added its own:
+the suite's security headers and body limit (`suite_common.middleware`), then OWG's observation
+middleware, outermost, which gives every request its id, `x-request-id` and one `http.request` line.
+
+Logging, health and request ids stay OWG's own (`suite_log`, `suite_health`, `observability`): they
+already answer in the suite's shapes, and `suite_common.create_app` would configure logging from
+`SuiteSettings`, whose fixed variable names OWG's settings files do not use. The handlers' and the
+body limit's `request_id` comes from OWG's observation, through `RequestIds`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from fastapi import FastAPI
+from starlette.routing import BaseRoute
+from starlette.types import ASGIApp, Receive, Scope, Send
+from suite_common import context
+from suite_common.errors import install_error_handlers
+from suite_common.middleware import BodyLimitMiddleware, SecurityHeadersMiddleware, build_csp
+
+from loadcoach import observability
+
+BODY_LIMIT = 1_048_576  # bytes: the suite's default (SECURITY-005); a route that takes files is listed in `unlimited`
+
+
+def create(routes: Sequence[BaseRoute], lifespan: Callable[[Any], Any] | None = None) -> FastAPI:
+    """A FastAPI app with these routes, as they are, and the suite's error handlers.
+
+    No OpenAPI document or docs page: these routes describe no models yet, and Turnstile's public
+    document is generated separately (`docs/api/openapi.json`)."""
+    app = FastAPI(routes=list(routes), lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+    install_error_handlers(app)
+    return app
+
+
+class RequestIds:
+    """Hands OWG's request and trace ids to `suite_common.context`, so the suite's error bodies name them."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        """Wrap `app`."""
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Run the request with the suite's context variables set from OWG's observation."""
+        current = observability.CURRENT.get()
+        if scope["type"] != "http" or current is None:
+            await self.app(scope, receive, send)
+            return
+        tokens = (context.request_id.set(current.root.request_id), context.trace_id.set(current.root.trace_id))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            context.request_id.reset(tokens[0])
+            context.trace_id.reset(tokens[1])
+
+
+class BodyLimit:
+    """The suite's body limit, except under the path prefixes in `unlimited`, which take whole files
+    and check their own sizes."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int = BODY_LIMIT, unlimited: tuple[str, ...] = ()) -> None:
+        """Wrap `app`; `max_bytes` is the limit, `unlimited` the path prefixes it skips."""
+        self.app = app
+        self.limited = BodyLimitMiddleware(app, max_bytes=max_bytes)
+        self.unlimited = unlimited
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Pass a request under an unlimited prefix straight through; limit the rest."""
+        if scope["type"] == "http" and self.unlimited and str(scope.get("path", "")).startswith(self.unlimited):
+            await self.app(scope, receive, send)
+            return
+        await self.limited(scope, receive, send)
+
+
+def finish(
+    app: FastAPI,
+    service: str,
+    *,
+    log: Any = None,
+    machine: str = "front",
+    max_body_bytes: int = BODY_LIMIT,
+    unlimited: tuple[str, ...] = (),
+    csp_extra: dict[str, str] | None = None,
+) -> Any:
+    """Add the outer layers after the service's own middleware; returns `observability.instrument`'s sink.
+
+    Order, outermost first: observation (ids and the request line), `RequestIds`, security headers,
+    the body limit, then the service's own middleware and routes. HSTS stays off: these listeners
+    are reached by address on the suite's own networks, and the public name's proxy sends it."""
+    app.add_middleware(BodyLimit, max_bytes=max_body_bytes, unlimited=unlimited)
+    app.add_middleware(SecurityHeadersMiddleware, csp=build_csp(csp_extra), hsts=False)
+    app.add_middleware(RequestIds)
+    return observability.instrument(app, service, log, machine)

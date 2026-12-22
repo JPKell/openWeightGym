@@ -57,6 +57,8 @@ machine on the LAN; a caller trying to make a tool or model do more than its own
 
 Do not trust this table over `owg status` and `ss -ltn`: the listeners are settings (`plain_hosts`, `tls_host`, `ports`).
 
+Programs on FastAPI (Spotter so far; the others follow in phase 7) send the suite's security headers on every answer (a `default-src 'self'` Content-Security-Policy, `nosniff`, a closed Permissions-Policy, same-origin opener and resource policies; no HSTS, which the public proxy sends) and refuse a body over 1 MiB with 413, except model-file uploads, which check their own size (`loadcoach/suite_app.py`).
+
 ## Secrets
 
 Two kinds (owner's decision 2026-12-21, [ADR 0003](docs/adr/0003-app-managed-secrets.md)). Settings name a secret's

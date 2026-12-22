@@ -9,7 +9,7 @@ description = "A self-hosted gym for open-weight models, chat, media, voice and 
 readme = "docs/README.md"
 requires-python = ">=3.13"
 # tzdata: time zones for zoneinfo where the system has no /usr/share/zoneinfo (minimal Debian and Ubuntu).
-dependencies = ["starlette==1.10.0", "httpx==0.28.1", "uvicorn==0.54.0", "jinja2==3.1.6", "typer==0.29.2", "markdown-it-py==4.3.0", "Pillow==13.0.0", "jsonschema==4.26.0", "cryptography==50.0.2", "tzdata==2026.6", "websockets==16.1.1"]
+dependencies = ["starlette==1.10.0", "fastapi==0.168.4", "suite-backend-common==0.2.0", "httpx==0.28.1", "uvicorn==0.54.0", "jinja2==3.1.6", "typer==0.29.2", "markdown-it-py==4.3.0", "Pillow==13.0.0", "jsonschema==4.26.0", "cryptography==50.0.2", "tzdata==2026.6", "websockets==16.1.1"]
 
 [project.optional-dependencies]
 knowledge = ["pypdf==6.21.4"]
@@ -55,6 +55,10 @@ voice = ["static/*", "prompts/*", "models.json"]
 plugins = ["README.md"]
 "plugins.hermes" = ["manifest.json", "schema.json", "README.md"]
 
+# The suite's shared FastAPI foundation, from the public release repository (galaxy-standards publishes it).
+[tool.uv.sources]
+suite-backend-common = { git = "https://github.com/JPKell/suite-packages", tag = "backend-common-v0.2.0", subdirectory = "packages/backend-common/python" }
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
@@ -89,5 +93,5 @@ warn_unused_configs = true
 # New modules are listed below with strict checking and must stay at zero.
 
 [[tool.mypy.overrides]]
-module = ["loadcoach.suite_log", "loadcoach.suite_health", "loadcoach.suite_errors", "loadcoach.data_fingerprint", "loadcoach.suite_settings", "loadcoach.suite_crypto", "turnstile.asgi_stream", "turnstile.node_backups"]
+module = ["loadcoach.suite_log", "loadcoach.suite_health", "loadcoach.suite_errors", "loadcoach.data_fingerprint", "loadcoach.suite_settings", "loadcoach.suite_crypto", "turnstile.asgi_stream", "turnstile.node_backups", "loadcoach.suite_app"]
 strict = true

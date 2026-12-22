@@ -52,7 +52,7 @@ from loadcoach.files import SPARE, publish
 from loadcoach.file_index import NODE_INDEX, FileIndex
 from loadcoach.log import LEGACY
 from loadcoach.log import Log
-from loadcoach import statement, observability as observation, suite_health, suite_log
+from loadcoach import statement, suite_app, suite_health, suite_log
 from loadcoach.groups import ABILITIES
 from loadcoach.statement import Statements, user_of
 from loadcoach.setting_catalog import validate_values
@@ -818,7 +818,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
         """Register the handler behind the service authentication wrapper."""
         return Route(path, signed_in(handler), methods=[method])
 
-    app = Starlette(
+    app = suite_app.create(
         lifespan=lifespan,
         routes=[
             route("/spotter/now", now),
@@ -834,7 +834,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
     app.state.databases = databases
     app.add_middleware(Barrier, gate=gate)
     app.add_middleware(Statements, key_file=settings.machine_key_file)  # who each caller is, as turnstile signed it
-    observation.instrument(app, 'spotter')  # IDs only; retained telemetry keeps its existing authority.
+    # IDs only; retained telemetry keeps its existing authority. A file upload checks its own size.
+    suite_app.finish(app, "spotter", unlimited=("/spotter/files/",))
     app.router.routes[:0] = suite_health.routes("spotter", {"database": (lambda: log.db.execute("SELECT 1").fetchone(), True)})
     return app
 

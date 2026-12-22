@@ -122,10 +122,15 @@ def test_the_repository_lock_reads_as_uv_exports_it(extras):
         if line and not line.startswith(("#", " ")):
             requirement, _, marker = line.partition(" ; ")
             if not marker or module.marker_type()(marker).evaluate():
+                if " @ git+" in requirement:  # a package from a git repository carries its commit, not a version
+                    exported[module.normal(requirement.split(" @ ")[0])] = "git"
+                    continue
                 name, version = requirement.split("==")
                 exported[module.normal(name)] = version
-    found = module.locked(tomllib.loads((ROOT / "uv.lock").read_text()), list(extras))
-    assert found == exported
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    found = module.locked(lock, list(extras))
+    from_git = {module.normal(one["name"]) for one in lock["package"] if "git" in one.get("source", {})}
+    assert {name: "git" if name in from_git else version for name, version in found.items()} == exported
     assert not {"pytest", "ruff", "mypy", "pip-audit"} & set(found)
 
 
@@ -184,3 +189,20 @@ def test_a_failed_install_stops_before_the_checkout_is_registered(tmp_path):
     with pytest.raises(subprocess.CalledProcessError):
         helper().refresh(root, fail, {}.get)
     assert not (root / ".venv/.owg-project-metadata").exists()  # owg restart runs this again first, and stops if it fails
+
+
+def test_a_package_the_lock_takes_from_git_installs_that_exact_commit(tmp_path, monkeypatch):
+    """The suite's shared packages are not on PyPI: pip is given the locked repository, commit and folder."""
+    monkeypatch.setenv("PATH", str(tmp_path / "no-uv-here"))
+    root = checkout(tmp_path)
+    lock = tomllib.loads((root / "uv.lock").read_text())
+    shared = next(one for one in lock["package"] if one["name"] == "suite-backend-common")
+    commit = shared["source"]["git"].split("#", 1)[1]
+    wanted = helper().locked(lock, [])
+    installed = {name: version for name, version in wanted.items() if name != "suite-backend-common"}
+    calls = []
+    helper().refresh(root, lambda command, **options: calls.append(command), installed.get, uv=None)
+    assert (
+        f"suite-backend-common @ git+https://github.com/JPKell/suite-packages@{commit}#subdirectory=packages/backend-common/python"
+    ) in calls[0]
+    assert re.fullmatch(r"[0-9a-f]{40}", commit)

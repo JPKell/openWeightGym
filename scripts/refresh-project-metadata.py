@@ -159,6 +159,25 @@ def find_uv(root: Path, given: str | None = None) -> str | None:
     return None
 
 
+def requirement(lock: dict, name: str, version: str) -> str:
+    """What pip installs for one locked package: `name==version` from the index, or for a package the
+    lock takes from a git repository (the suite's shared packages), that exact commit."""
+    package = next((one for one in lock.get("package", []) if normal(one["name"]) == name), {})
+    git = package.get("source", {}).get("git")
+    if not git:
+        return f"{name}=={version}"
+    from urllib.parse import parse_qs, urlsplit
+
+    url, commit = git.split("#", 1) if "#" in git else (git, "")
+    parts = urlsplit(url)
+    query = parse_qs(parts.query)
+    if not commit:
+        raise ValueError(f"uv.lock names no commit for {name}")
+    base = parts._replace(query="", fragment="").geturl()
+    subdirectory = query.get("subdirectory", [""])[0]
+    return f"{name} @ git+{base}@{commit}" + (f"#subdirectory={subdirectory}" if subdirectory else "")
+
+
 def sync_locked(root: Path, extras, run=subprocess.run, installed_version=None, uv=None, dry_run=False, say=print):
     """Install the locked version of each package that differs here, without their dependencies (the lock names them all)."""
     lock = tomllib.loads((root / "uv.lock").read_text())
@@ -172,7 +191,7 @@ def sync_locked(root: Path, extras, run=subprocess.run, installed_version=None, 
     if dry_run:
         say(f"{len(moves)} package(s) would change to match uv.lock ({named}).")
         return moves
-    specs = [f"{name}=={version}" for name, (_, version) in moves.items()]
+    specs = [requirement(lock, name, version) for name, (_, version) in moves.items()]
     python = str(root / ".venv/bin/python")
     command = [uv, "pip", "install", "--python", python] if uv else [python, "-m", "pip", "install"]
     run([*command, "--no-deps", *specs], cwd=root, check=True, timeout=1200)
