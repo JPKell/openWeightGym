@@ -412,9 +412,9 @@ toollocker_url = "http://127.0.0.1:9443"
 # lan_ip = "10.77.10.42"
 # port = 42010
 # sensitivity = "S2"
-# [apps.looking-room]
-# title = "Looking Room"
-# url = "https://look.jpk.sh"
+# [apps.dark-room]
+# title = "Dark Room"
+# url = "https://darkroom.jpk.sh"
 # machine = "k-srv"
 # lan_ip = "10.77.10.42"
 # port = 42011
