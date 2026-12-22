@@ -12,3 +12,6 @@ MemoryMax=24G
 MemorySwapMax=0
 
 # This test instance is started manually and is not enabled at login.
+# Nothing it starts may gain privileges, and /usr, /boot and /etc are read-only (migration plan phase 13).
+NoNewPrivileges=yes
+ProtectSystem=full

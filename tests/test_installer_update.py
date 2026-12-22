@@ -228,10 +228,14 @@ def source_helper():
     return module
 
 
+HARDENED = 'NoNewPrivileges=yes\nProtectSystem=full\n'
+
+
 def installed_unit(tmp_path, root, program='weightroom'):
+    """Write an installed unit, already hardened, and its empty drop-in folder."""
     units = tmp_path / 'config/systemd/user'
     units.mkdir(parents=True, exist_ok=True)
-    (units / f'{program}.service').write_text(f'[Service]\nExecStart="{root}/.venv/bin/{program}" --config settings.toml\n')
+    (units / f'{program}.service').write_text(f'[Service]\nExecStart="{root}/.venv/bin/{program}" --config settings.toml\n{HARDENED}')
     dropins = units / f'{program}.service.d'
     dropins.mkdir(exist_ok=True)
     return units, dropins
@@ -259,6 +263,39 @@ def test_source_update_preserves_custom_libraries_other_policies_and_rollback(tm
     saved = manifest.parent / json.loads(manifest.read_text())[str(pin)]
     assert saved.read_text() == original and saved.stat().st_mode & 0o777 == 0o600
     assert helper.plan(root, units, ['weightroom']) == {}
+
+
+def test_update_hardens_every_installed_unit_once_and_keeps_its_own_choices(tmp_path, monkeypatch):
+    """Phase 13: an older unit gains NoNewPrivileges and ProtectSystem; one that sets either keeps it."""
+    root = tmp_path / 'installed suite'
+    units, _ = installed_unit(tmp_path, root, 'spotter')
+    unit = units / 'spotter.service'
+    old = f'[Service]\nExecStart="{root}/.venv/bin/spotter"\nProtectSystem=strict\n\n[Install]\nWantedBy=default.target\n'
+    unit.write_text(old)
+    helper = source_helper()
+    monkeypatch.setattr(helper.subprocess, 'run', lambda *a, **k: None)
+    helper.apply(helper.plan(root, units, ['spotter']), tmp_path / 'recovery')
+    text = unit.read_text()
+    service = text.split('[Install]')[0]
+    assert 'NoNewPrivileges=yes\n' in service and 'ProtectSystem=strict\n' in service
+    assert 'ProtectSystem=full' not in text and text.endswith('[Install]\nWantedBy=default.target\n')
+    assert helper.plan(root, units, ['spotter']) == {}
+
+
+def test_hardening_reaches_only_the_service_section():
+    """Directives go at the end of [Service], never into [Unit] or [Install], even without a final newline."""
+    helper = source_helper()
+    text = '[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true'
+    assert helper.hardening(text) == '[Unit]\nDescription=x\n[Service]\nExecStart=/bin/true\n' + HARDENED
+    assert helper.hardening('[Unit]\nDescription=x\n') == '[Unit]\nDescription=x\n'
+    assert helper.hardening(helper.hardening(text)) == helper.hardening(text)
+
+
+def test_shipped_units_carry_the_hardening():
+    """Fresh installs get the same two directives as upgraded ones."""
+    for unit in sorted((ROOT / 'services').glob('*.service')):
+        service = unit.read_text().split('[Service]', 1)[1].split('\n[', 1)[0]
+        assert 'NoNewPrivileges=yes\n' in service and 'ProtectSystem=full\n' in service, unit.name
 
 
 @pytest.mark.parametrize('delegate', ['', 'Delegate=no\n', 'Delegate=cpu pids\n', 'Delegate=yes\n'])

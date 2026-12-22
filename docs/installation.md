@@ -537,7 +537,8 @@ service memory budget. Native systemd installations need systemd 254+ and
 `Delegate=memory` with `DelegateSubgroup=supervisor`; these are included in new service units.
 On existing installations, `owg update` followed by `owg restart loadcoach` applies the
 delegation settings while retaining memory ceilings, custom controllers and other service
-policies. The worker must have a finite `MemoryMax` and `MemorySwapMax=0`.
+policies. Every unit also sets `NoNewPrivileges=yes` and `ProtectSystem=full` (see `SECURITY.md`); `owg update`
+adds them to older units and keeps any value a unit already sets. The worker must have a finite `MemoryMax` and `MemorySwapMax=0`.
 Where that delegation is present, every other engine process also runs in its own cgroup under
 LoadCoach's service, without a cap of its own. When the service's memory runs short, the kernel's
 OOM killer or systemd-oomd then ends that engine, whole, instead of LoadCoach with it. Without the

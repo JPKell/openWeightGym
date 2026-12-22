@@ -10,6 +10,9 @@ RestartSec=3
 MemoryMax=4G
 TimeoutStopSec=30
 Environment=OMP_NUM_THREADS=2
+# Nothing it starts may gain privileges, and /usr, /boot and /etc are read-only (migration plan phase 13).
+NoNewPrivileges=yes
+ProtectSystem=full
 
 [Install]
 WantedBy=default.target

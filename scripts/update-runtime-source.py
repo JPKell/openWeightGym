@@ -1,4 +1,4 @@
-"""Select installed service source and enable bounded engines without changing memory ceilings."""
+"""Select installed service source, enable bounded engines and harden the units, without changing memory ceilings."""
 
 import argparse
 import json
@@ -118,6 +118,40 @@ def worker_memory(text, *, defaults=False):
     return ''.join(result)
 
 
+HARDENING = (('NoNewPrivileges', 'yes'), ('ProtectSystem', 'full'))
+
+
+def hardening(text):
+    """Add the suite's service hardening (migration plan phase 13) where the unit does not set it itself.
+
+    NoNewPrivileges: nothing these programs start may gain privileges (Spotter's root actions go through
+    polkit, and Weight Room's restarts through systemd-run, which neither needs). ProtectSystem=full:
+    /usr, /boot and /etc are read-only. Not `strict`: in a user unit it leaves the home folder, where the
+    installation lives, writable anyway, and it would make /tmp and model libraries elsewhere read-only.
+    A value the unit already has, the owner's or a drop-in's, is kept."""
+    result, section, seen = [], '', set()
+
+    def missing():
+        """Add the absent directives at the end of the service section."""
+        if section == '[Service]':
+            for key, value in HARDENING:
+                if key not in seen:
+                    if result and not result[-1].endswith('\n'):
+                        result.append('\n')
+                    result.append(f'{key}={value}\n')
+                    seen.add(key)
+    for raw, line in logical_lines(text):
+        if line.startswith('['):
+            missing()
+            section = line
+        key, separator, _ = line.partition('=')
+        if section == '[Service]' and separator and key.strip() in dict(HARDENING):
+            seen.add(key.strip().lstrip('#; '))
+        result.append(raw)
+    missing()
+    return ''.join(result)
+
+
 def expanded(value):
     """Expand supported home and percent service specifiers."""
     return value.replace('%h', str(Path.home())).replace('%%', '%')
@@ -160,6 +194,8 @@ def plan(root, unit_dir, programs):
             updated = rewrite(text, root)
             if program == 'loadcoach':
                 updated = worker_memory(updated, defaults=path == unit)
+            if path == unit:
+                updated = hardening(updated)
             if text != updated:
                 changes[path.resolve()] = text, updated
     return changes

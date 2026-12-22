@@ -7,6 +7,9 @@ WorkingDirectory=%h/ai/openWeightGym
 ExecStart=%h/ai/openWeightGym/.venv/bin/turnstile --config %h/ai/openWeightGym/settings/weightroom.toml
 Restart=on-failure
 RestartSec=3
+# Nothing it starts may gain privileges, and /usr, /boot and /etc are read-only (migration plan phase 13).
+NoNewPrivileges=yes
+ProtectSystem=full
 
 [Install]
 WantedBy=default.target
