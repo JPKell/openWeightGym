@@ -147,3 +147,21 @@ def pytest_collection_modifyitems(config, items):
     if left_out:
         config.hook.pytest_deselected(items=left_out)
         items[:] = [item for item in items if not item.get_closest_marker("browser")]
+
+
+def skip_unless_media_plays(page, selector):
+    """Skip a browser test when this machine's headless Chromium never advances a media element (no audio output).
+
+    Some machines start `play()` but leave `currentTime` at 0, so a playback test would fail for the machine,
+    not the page. Leaves the element paused at its start.
+    """
+    started = page.locator(selector).evaluate("""async audio => {
+        try { await audio.play(); } catch (problem) { return false; }
+        const until = performance.now() + 3000;
+        while (audio.currentTime === 0 && performance.now() < until) await new Promise(done => setTimeout(done, 50));
+        const moved = audio.currentTime > 0;
+        audio.pause(); audio.currentTime = 0;
+        return moved;
+    }""")
+    if not started:
+        pytest.skip("headless Chromium does not play media on this machine")

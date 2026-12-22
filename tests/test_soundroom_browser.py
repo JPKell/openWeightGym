@@ -5,6 +5,7 @@ from urllib.parse import parse_qs
 
 import pytest
 
+from conftest import skip_unless_media_plays
 from test_console_browser import browser_context, playwright
 from test_soundroom import wav_bytes
 from test_weightroom import desk as audio_desk
@@ -216,6 +217,7 @@ def test_speech_loops_whole_recordings_and_regions_that_reach_the_end(desk):
         page.goto('http://console.test/chat/speech')
         page.locator('#sr-list button').click()
         page.wait_for_function('Number.isFinite(document.querySelector("#sr-audio").duration)')
+        skip_unless_media_plays(page, '#sr-audio')
         page.get_by_label('Loop region', exact=True).check()
         assert page.locator('#sr-audio').evaluate('audio => audio.loop')
         page.locator('#sr-audio').evaluate('''async audio => {

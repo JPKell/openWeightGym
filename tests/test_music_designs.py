@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from conftest import skip_unless_media_plays
+
 playwright = pytest.importorskip('playwright.sync_api')
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -74,6 +76,7 @@ def test_models_keep_drafts_and_enforce_lyrics_and_modes(preview):
 def test_playback_waveform_regions_reuse_and_download(preview, tmp_path):
     page = preview
     page.wait_for_function('document.querySelector("#sr-audio").duration === 16')
+    skip_unless_media_plays(page, '#sr-audio')
     page.locator('#sr-audio').evaluate('audio => audio.play()')
     page.wait_for_function('document.querySelector("#sr-audio").currentTime > .1')
     page.locator('#sr-audio').evaluate('audio => audio.pause()')

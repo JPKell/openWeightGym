@@ -30,7 +30,7 @@ from mirrorwall.requests import checked_request
 CONTRACT_CODE = (video.defaults, video.limits, video.frame_count, video.native_payload, model.defaults, model.limits,
                  telemetry.envelope, telemetry.Meter, runtime.native_command, runtime.Native.start, runtime.Native.prepare_loras,
                  runtime.Native.prepare_video_catalog, runtime.Native.load_video_recipe, engine.SDCpp.launch, engine.SDCpp.host_ram_budget)
-CONTRACT_PINS = {1: '29e8da804598e73e707b337fe9090f9189893b339204a0ce276f8b793030ed7c'}
+CONTRACT_PINS = {2: 'a9744270e2f9a1577320bcc7197bbbb2eb1186674a2d342a865fa0ef0c27a1cd'}  # 2: payload changes for Flux references and ControlNet (2026-12)
 
 
 def contract_code_digest():

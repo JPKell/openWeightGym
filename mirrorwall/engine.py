@@ -24,7 +24,7 @@ from loadcoach.devices import cuda_environment, identity
 # limit, the qualifying envelope, or how peaks are metered. Every model then re-qualifies, by
 # itself when its node is idle. tests/test_qualification.py pins the code this covers and fails
 # until this is bumped or the pin is renewed for a change that alters none of those.
-WORKFLOW_CONTRACT = 1
+WORKFLOW_CONTRACT = 2
 
 
 @lru_cache(maxsize=16)

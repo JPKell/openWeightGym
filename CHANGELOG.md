@@ -6,6 +6,7 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 - Event log retention now defaults to 365 days (was 90); an existing saved value is kept. Settings → Retention and privacy has **Prune the event log**: keep only the last N days, once.
 - Apps → Status: read-only readiness, address, machine and port of each suite app, from the `[apps.*]` tables in `settings/weightroom.toml`.
+- Image workflow contract 2: the Flux reference and ControlNet payload changes were not recorded, so image models re-qualify (by themselves, when their node is idle).
 - The conversation retention sweep ran into missing imports and stopped at its first line; fixed. It still does nothing while `chat_keep_days` is 0 (the default).
 
 - Every program writes JSON log lines with the suite's fields and a redaction filter; one `http.request` line per

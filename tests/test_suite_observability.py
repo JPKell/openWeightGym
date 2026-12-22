@@ -247,6 +247,9 @@ def test_voice_answers_both_paths_without_a_key(voice):  # noqa: F811
     client = voice[0]
     assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/health/ready").json()["service"] == "voice"
+    # Request ids: one is made and returned, and a caller's own is never taken as ours.
+    assert client.get("/health").headers["x-request-id"]
+    assert client.get("/health", headers={"x-request-id": "caller-7"}).headers["x-request-id"] != "caller-7"
 
 
 def test_loadcoach_answers_both_paths_without_a_key(tmp_path):
@@ -278,6 +281,7 @@ def test_the_voice_gateway_answers_both_paths_without_a_key(tmp_path):
     with TestClient(app) as client:
         assert client.get("/health").json() == {"status": "ok"}
         assert client.get("/health/ready").json()["service"] == "voice-gateway"
+        assert client.get("/health").headers["x-request-id"]
 
 
 def test_the_standard_error_body_names_the_request():
