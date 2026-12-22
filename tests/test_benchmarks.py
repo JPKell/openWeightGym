@@ -764,3 +764,27 @@ def test_runs_of_removed_imported_case_sets_are_cancelled_and_hidden(tmp_path):
     assert not any(bench['id'].startswith('custom_') for bench in store.definitions())
     with pytest.raises(ValueError, match='Unknown benchmark'):
         store.create('owner', 'model-a', 'custom_my-checks')
+
+
+@pytest.mark.parametrize('impossible', [True, False])
+def test_an_automatic_split_probe_without_room_waits_or_records_a_failed_fit(impossible):
+    """muse-glimmer-1.5-30b-q4 at 262,144 on jpk-main (2026-12-21): the planner found no room 0.16 s after the
+    previous probe's llama-server ran out of memory, and the probe failed the whole run."""
+    from types import SimpleNamespace
+    from engines.llama_cpp.probes import Probes as LlamaProbes
+    from loadcoach.runner import Refusal
+
+    layouts = [{'gpus': 1}, {'gpus': 2}]
+    runner = SimpleNamespace(layouts=lambda settings: layouts,
+                             impossible_layout=lambda model, layout: impossible or layout['gpus'] == 1)
+    probes = LlamaProbes.__new__(LlamaProbes)
+    probes.runner = runner
+    task = {'model': 'muse'}
+    if impossible:
+        answer = probes.no_room(task, {'gpus': 'any'}, 262144)
+        assert answer['values']['success'] is False and answer['values']['context_tokens'] == 262144
+        assert 'cannot fit on the enabled cards at 262,144' in answer['values']['error']
+    else:
+        with pytest.raises(Refusal) as waiting:
+            probes.no_room(task, {'gpus': 'any'}, 262144)
+        assert waiting.value.status == 503 and waiting.value.retry_after

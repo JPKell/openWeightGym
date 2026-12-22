@@ -11,6 +11,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from loadcoach.suite_settings import moved_out, overlay, read_file
+
 RENAMED = {
     "front_settings": "keep_console_settings_on_front",
     "front_toollocker": "toollocker_runs_on_front",
@@ -120,7 +122,10 @@ def node_name_for(hostname: str) -> str:
 
 
 def _write(path: Path, text: str, original: str) -> None:
-    """Replace `path` with `text`, keeping its mode, after copying `original` beside it once."""
+    """Replace `path` with `text`, keeping its mode, after copying `original` beside it once.
+
+    Once the file has its `.env`, plain keys in `text` go there instead (loadcoach/suite_settings.py)."""
+    text = moved_out(path, text)
     backup = path.with_name(path.name + NODE_BACKUP_SUFFIX)
     if not backup.exists():
         backup.write_text(original, encoding="utf-8")
@@ -200,7 +205,7 @@ def move_default_node(path: Path, hostname: str, say=_say) -> str:
     """
     import tomllib
     original = path.read_text(encoding="utf-8")
-    told = tomllib.loads(original)
+    told = overlay(path, tomllib.loads(original))  # with its .env: machine_name and ports may live there
     if not isinstance(told.get("compute"), str) or not told["compute"]:
         return ""
     from urllib.parse import urlsplit
@@ -247,7 +252,7 @@ def rename_node(path: Path, hostname: str, say=_say) -> str:
     """Node: change `machine_name = "compute"` (or no machine_name) to the name from `hostname`. Gives it, or "" if unchanged."""
     import tomllib
     original = path.read_text(encoding="utf-8")
-    told = tomllib.loads(original)
+    told = overlay(path, tomllib.loads(original))  # with its .env: machine_name and ports may live there
     if told.get("machine_name", LEGACY_NODE) != LEGACY_NODE:
         return ""
     name = node_name_for(hostname)
@@ -284,7 +289,7 @@ def rename_installation(settings_folder: Path, say=_say) -> None:
     hostname = socket.gethostname()
     # Validate every pending node rename before writing any settings file.
     if front.is_file():
-        told = tomllib.loads(front.read_text(encoding="utf-8"))
+        told = read_file(front)
         old = urlsplit(told.get('compute', ''))
         if old.hostname and not (old.hostname in LOOPBACK and not node.is_file()):
             source = hostname if old.hostname in LOOPBACK and node.is_file() else default_node_hostname(settings_folder, told)
@@ -292,7 +297,7 @@ def rename_installation(settings_folder: Path, say=_say) -> None:
             if not proposed or proposed in told.get('machines', {}):
                 raise NodeNameProblem(f"{front}: cannot rename the default node from hostname {source!r}; the name is invalid, unknown or already configured. No settings were changed.")
     if node.is_file():
-        told_node = tomllib.loads(node.read_text(encoding='utf-8'))
+        told_node = read_file(node)
         if told_node.get('machine_name', LEGACY_NODE) == LEGACY_NODE and not node_name_for(hostname):
             raise NodeNameProblem(f"{node}: hostname {hostname!r} is not a valid node name. No settings were changed.")
     for name, table in FILES.items():
@@ -304,7 +309,7 @@ def rename_installation(settings_folder: Path, say=_say) -> None:
     import tomllib
     front, node = settings_folder / "weightroom.toml", settings_folder / "loadcoach.toml"
     if front.is_file():
-        told = tomllib.loads(front.read_text(encoding="utf-8"))
+        told = read_file(front)
         if told.get("compute"):
             here = (urlsplit(told["compute"]).hostname or "") in LOOPBACK and node.is_file()
             move_default_node(front, hostname if here else default_node_hostname(settings_folder, told), say)

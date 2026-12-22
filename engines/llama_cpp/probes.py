@@ -14,6 +14,7 @@ import secrets
 import shutil
 import time
 from pathlib import Path
+from typing import Any
 
 import httpx
 from jsonschema import Draft202012Validator
@@ -330,7 +331,7 @@ class Probes:
                     kept = None
                 placed = self.runner.fit(task["model"], {**settings, "min_context": context}, set())
                 if placed is None:
-                    raise ValueError("This model cannot fit on the enabled cards.")
+                    return self.no_room(task, {**settings, "min_context": context}, context)
                 settings, cards, _ = placed
         indexes = {int(re.search(r'\d+$', card)[0]) for card in cards}
         if not cpu and not kept and (outside := self.outside_processes(indexes)):
@@ -873,6 +874,21 @@ class Probes:
         response.raise_for_status()
         return prompt, {'prompt': response.json()['content'], 'prompt_tokens_sha256': hashlib.sha256(json.dumps(prompt).encode()).hexdigest(),
                         'fixed_fragment_token_offsets': positions, 'chat_template': True, 'thinking': 'as served'}
+
+    def no_room(self, task: dict[str, Any], settings: dict[str, Any], context: int) -> dict[str, Any]:
+        """No placement for an automatic-split probe: a failed fit when no layout could hold this context even
+        on empty cards, otherwise a wait. Right after a probe that ran out of memory, its llama-server may
+        still hold the cards for a moment, and the planner then finds no room for a context it has measured
+        (muse-glimmer-1.5-30b-q4 at 262,144 on jpk-main, 2026-12-21, which failed the run)."""
+        layouts = self.runner.layouts(settings)
+        if layouts and all(self.runner.impossible_layout(task["model"], layout) for layout in layouts):
+            reason = f"{task['model']} cannot fit on the enabled cards at {context:,} context tokens."
+            return {"values": {"context_tokens": context, "success": False, "device": "gpu", "cards": [],
+                               "peak_gpu_mib": None, "capacity_basis": "placement", "error": reason},
+                    "output": "", "log": "",
+                    "evidence": {"admission": {"basis": "no layout fits on empty cards", "native_attempted": False}}}
+        raise Refusal(503, "Waiting for the cards to have room for this probe; the previous one may still be "
+                      "releasing its memory.", 5)
 
     @classmethod
     def failed_to_load(cls, error: Refusal, outside: Refusal | None, output: str) -> bool:

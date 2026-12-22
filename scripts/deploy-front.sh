@@ -111,7 +111,7 @@ ssh "$FRONT" "set -e
       systemctl --user enable -q voice-gateway.service
       systemctl --user restart voice-gateway.service
       # A process can briefly be active before configuration fails; check an actual route.
-      .venv/bin/python -c 'import time,httpx,tomllib; s=tomllib.load(open(\"settings/voice-gateway.toml\", \"rb\")); url=\"http://127.0.0.1:\"+str(s.get(\"port\",8446))+\"/browser/config\"; time.sleep(2); r=httpx.get(url,timeout=5); r.raise_for_status()'
+      .venv/bin/python -c 'import time,httpx; from pathlib import Path; from loadcoach.suite_settings import read_file; s=read_file(Path(\"settings/voice-gateway.toml\")); url=\"http://127.0.0.1:\"+str(s.get(\"port\",8446))+\"/browser/config\"; time.sleep(2); r=httpx.get(url,timeout=5); r.raise_for_status()'
       echo 'voice-gateway is active'
     fi
   else

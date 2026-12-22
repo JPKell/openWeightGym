@@ -91,25 +91,21 @@ case "$PROTOCOL" in 2*) echo "HTTPS answers over HTTP/2";;
   *) echo "HTTPS answers over HTTP/$PROTOCOL: this curl may lack HTTP/2; check a browser's protocol column";; esac
 
 if [ "${KEEP_HTTP:-0}" != 1 ]; then
-  ssh "$FRONT" "python3 - $WHERE/settings/weightroom.toml" <<'EOF'
-# Only the top-level host and secure change: the result is checked against the file as it was.
-import pathlib, re, shutil, subprocess, sys, tomllib
+  ssh "$FRONT" "$WHERE/.venv/bin/python - $WHERE/settings/weightroom.toml" <<'EOF'
+# Only host and secure change, wherever they live (the TOML or its .env); checked against the settings as they were.
+import pathlib, subprocess, sys
 path = pathlib.Path(sys.argv[1])
-text = path.read_text()
-top, sep, rest = text.partition("\n[")   # the top-level keys end where the first table starts
-top = re.sub(r'(?m)^host\s*=.*$', 'host = "127.0.0.1"', top)
-if re.search(r'(?m)^secure\s*=', top):
-    top = re.sub(r'(?m)^secure\s*=.*$', 'secure = true', top)
-else:
-    top = top.rstrip("\n") + "\nsecure = true\n"
-new = top + sep + rest
-if tomllib.loads(new) != {**tomllib.loads(text), "host": "127.0.0.1", "secure": True}:
-    sys.exit(f"{path} is not shaped as expected; set host = \"127.0.0.1\" and secure = true in it by hand")
-if new != text:
-    shutil.copy(path, path.with_name(path.name + ".before-https"))
-    path.write_text(new)
+sys.path.insert(0, str(path.resolve().parent.parent))
+from loadcoach.suite_settings import read_file
+from weightroom.settings_file import save_settings, set_toml_value
+before = read_file(path)
+text = set_toml_value(set_toml_value(path.read_text(), "host", "127.0.0.1"), "secure", True)
+if before.get("host") != "127.0.0.1" or before.get("secure") is not True:
+    save_settings(path, text, "https")
+    if read_file(path) != {**before, "host": "127.0.0.1", "secure": True}:
+        sys.exit(f"{path} is not shaped as expected; its backup is beside it. Set host = \"127.0.0.1\" and secure = true by hand")
     subprocess.run(["systemctl", "--user", "restart", "weightroom.service"], check=True)
-    print("Console now listens on 127.0.0.1 only and keeps its cookie to HTTPS; the old settings are in", path.name + ".before-https")
+    print("Console now listens on 127.0.0.1 only and keeps its cookie to HTTPS; the old settings are beside", path.name, "as .before-https-*")
 EOF
 fi
 

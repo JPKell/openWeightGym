@@ -31,7 +31,7 @@ WHERE="${WHERE:-weightroom}"       # its folder there, under the home folder
 case "$WHERE" in *[!a-zA-Z0-9_/-]*|/*|*..*) echo 'WHERE must be a simple relative folder'; exit 2;; esac
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-COMPUTE="$(.venv/bin/python -c 'import tomllib; print(tomllib.load(open("settings/loadcoach.toml", "rb")).get("host", "127.0.0.1"))')"  # where LoadCoach listens
+COMPUTE="$(.venv/bin/python -c 'from pathlib import Path; from loadcoach.suite_settings import read_file; print(read_file(Path("settings/loadcoach.toml")).get("host", "127.0.0.1"))')"  # where LoadCoach listens
 COPY="/tmp/compute-data-$$.db"
 REMOTE="/tmp/compute-data.db"
 trap 'rm -f "$COPY"' EXIT

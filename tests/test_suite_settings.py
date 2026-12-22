@@ -233,3 +233,28 @@ def test_owg_settings_export_env_dry_run_changes_nothing(tmp_path, capsys):
     assert path.read_text() == original and not suite_settings.env_path(path).exists()
     assert suite_settings.main(["--root", str(tmp_path), "export-env"]) == 0
     assert suite_settings.env_path(path).exists()
+
+
+def test_the_peer_node_migration_sees_a_machine_name_moved_to_the_env(tmp_path, monkeypatch):
+    """On jpk-main, 2026-12-22: machine_name had moved to loadcoach.env, the migration read only the TOML,
+    took the node for the legacy `compute` and added former_machine_name = "compute"."""
+    from loadcoach import setting_names
+
+    node = settings(tmp_path, "loadcoach.toml", 'host = "0.0.0.0"\nmachine_name = "gpu-one"\n\n[engines]\nllama = "auto"\n')
+    suite_settings.export(node)
+    text = node.read_text()
+    assert setting_names.rename_node(node, "gpu-one.lan", say=lambda line: None) == ""
+    setting_names.rename_installation(node.parent, say=lambda line: None)
+    assert node.read_text() == text and "former_machine_name" not in read_settings(node)
+
+
+def test_a_legacy_node_renamed_after_export_has_its_new_name_in_the_env(tmp_path):
+    from loadcoach import setting_names
+
+    node = settings(tmp_path, "loadcoach.toml", 'host = "0.0.0.0"\nmachine_name = "compute"\n')
+    suite_settings.export(node)
+    assert setting_names.rename_node(node, "gpu-two.lan", say=lambda line: None) == "gpu-two"
+    told = read_settings(node)
+    assert told["machine_name"] == "gpu-two" and told["former_machine_name"] == "compute"
+    assert "machine_name" not in tomllib.loads(node.read_text())
+    assert setting_names.rename_node(node, "gpu-two.lan", say=lambda line: None) == ""  # once only
