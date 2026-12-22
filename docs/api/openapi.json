@@ -1,0 +1,2621 @@
+{
+ "components": {
+  "schemas": {
+   "Agent.chat": {
+    "additionalProperties": false,
+    "properties": {
+     "messages": {},
+     "model": {},
+     "n": {},
+     "reasoning_effort": {},
+     "stream": {}
+    },
+    "type": "object"
+   },
+   "Batch": {
+    "additionalProperties": false,
+    "properties": {
+     "completion_window": {},
+     "endpoint": {},
+     "input_file_id": {},
+     "metadata": {}
+    },
+    "type": "object"
+   },
+   "Classifier": {
+    "additionalProperties": false,
+    "properties": {
+     "files": {},
+     "images": {},
+     "messages": {},
+     "model": {},
+     "node": {},
+     "questions": {},
+     "state": {}
+    },
+    "type": "object"
+   },
+   "Classifier.chat": {
+    "additionalProperties": false,
+    "properties": {
+     "logprobs": {},
+     "messages": {},
+     "model": {},
+     "node": {},
+     "response_format": {},
+     "stream": {},
+     "top_logprobs": {}
+    },
+    "type": "object"
+   },
+   "Classifier.noul.criteria": {
+    "additionalProperties": false,
+    "properties": {
+     "false": {},
+     "true": {}
+    },
+    "type": "object"
+   },
+   "Classifier.property": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {},
+     "enum": {},
+     "maximum": {},
+     "minimum": {},
+     "title": {},
+     "type": {},
+     "x-levels": {}
+    },
+    "type": "object"
+   },
+   "Classifier.question": {
+    "additionalProperties": false,
+    "properties": {
+     "criteria": {},
+     "instructions": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Classifier.schema": {
+    "additionalProperties": false,
+    "properties": {
+     "additionalProperties": {},
+     "description": {},
+     "properties": {},
+     "required": {},
+     "title": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Extraction": {
+    "additionalProperties": false,
+    "properties": {
+     "asset_id": {},
+     "detail": {},
+     "instructions": {},
+     "keep_breaks": {},
+     "mark_unclear": {},
+     "model": {},
+     "node": {},
+     "output_format": {},
+     "retry_of": {},
+     "schema": {},
+     "task": {},
+     "temporary": {}
+    },
+    "type": "object"
+   },
+   "Extraction.preset": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {},
+     "spec": {}
+    },
+    "type": "object"
+   },
+   "Extraction.review": {
+    "additionalProperties": false,
+    "properties": {
+     "data": {},
+     "reviewed": {},
+     "revision": {}
+    },
+    "type": "object"
+   },
+   "File.upload.form": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {},
+     "purpose": {}
+    },
+    "type": "object"
+   },
+   "Hold": {
+    "additionalProperties": false,
+    "properties": {
+     "models": {},
+     "node": {},
+     "seconds": {}
+    },
+    "type": "object"
+   },
+   "Image": {
+    "additionalProperties": false,
+    "properties": {
+     "advanced": {},
+     "background": {},
+     "cfg_scale": {},
+     "control": {},
+     "conversation": {},
+     "detail_resize": {},
+     "guidance": {},
+     "height": {},
+     "image": {},
+     "live_previews": {},
+     "loras": {},
+     "mask": {},
+     "metadata": {},
+     "model": {},
+     "moderation": {},
+     "n": {},
+     "negative_prompt": {},
+     "operation": {},
+     "output_format": {},
+     "partial_images": {},
+     "project": {},
+     "prompt": {},
+     "quality": {},
+     "reference_megapixels": {},
+     "references": {},
+     "response_format": {},
+     "sampler": {},
+     "scheduler": {},
+     "seed": {},
+     "size": {},
+     "steps": {},
+     "stream": {},
+     "strength": {},
+     "upscale": {},
+     "upscale_with": {},
+     "user": {},
+     "width": {}
+    },
+    "type": "object"
+   },
+   "Image.advanced": {
+    "additionalProperties": false,
+    "properties": {
+     "cache_mode": {},
+     "cache_option": {},
+     "clip_skip": {},
+     "custom_sigmas": {},
+     "eta": {},
+     "flow_shift": {},
+     "hires": {},
+     "img_cfg": {},
+     "shifted_timestep": {},
+     "slg": {},
+     "vae_tiling": {}
+    },
+    "type": "object"
+   },
+   "Image.control": {
+    "additionalProperties": false,
+    "properties": {
+     "edges": {},
+     "image": {},
+     "strength": {}
+    },
+    "type": "object"
+   },
+   "Image.hires": {
+    "additionalProperties": false,
+    "properties": {
+     "denoising_strength": {},
+     "scale": {},
+     "steps": {},
+     "upscaler": {}
+    },
+    "type": "object"
+   },
+   "Image.slg": {
+    "additionalProperties": false,
+    "properties": {
+     "layer_end": {},
+     "layer_start": {},
+     "layers": {},
+     "scale": {}
+    },
+    "type": "object"
+   },
+   "Image.upscale.with": {
+    "additionalProperties": false,
+    "properties": {
+     "factor": {},
+     "tile": {},
+     "upscaler": {}
+    },
+    "type": "object"
+   },
+   "JSON.Schema.keywords": {
+    "additionalProperties": false,
+    "properties": {
+     "additionalProperties": {},
+     "description": {},
+     "enum": {},
+     "items": {},
+     "maxItems": {},
+     "maxLength": {},
+     "maximum": {},
+     "minItems": {},
+     "minLength": {},
+     "minimum": {},
+     "pattern": {},
+     "properties": {},
+     "required": {},
+     "title": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Music.and.sound": {
+    "additionalProperties": false,
+    "properties": {
+     "audio": {},
+     "background": {},
+     "conversation": {},
+     "duration": {},
+     "instrumental": {},
+     "loop": {},
+     "lyrics": {},
+     "mode": {},
+     "model": {},
+     "n": {},
+     "operation": {},
+     "options": {},
+     "project": {},
+     "prompt": {},
+     "repaint_end": {},
+     "repaint_start": {},
+     "seed": {},
+     "stream": {},
+     "user": {}
+    },
+    "type": "object"
+   },
+   "Own.authenticator": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {},
+     "code": {},
+     "password": {}
+    },
+    "type": "object"
+   },
+   "Own.password": {
+    "additionalProperties": false,
+    "properties": {
+     "new_password": {},
+     "password": {}
+    },
+    "type": "object"
+   },
+   "Realtime.conversation": {
+    "additionalProperties": false,
+    "properties": {
+     "history": {},
+     "instructions": {},
+     "max_output_tokens": {},
+     "model": {},
+     "owner": {},
+     "reasoning_effort": {},
+     "temperature": {}
+    },
+    "type": "object"
+   },
+   "Realtime.function.tool": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {},
+     "filler": {},
+     "name": {},
+     "parameters": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Realtime.input": {
+    "additionalProperties": false,
+    "properties": {
+     "sample_rate": {}
+    },
+    "type": "object"
+   },
+   "Realtime.output": {
+    "additionalProperties": false,
+    "properties": {
+     "audio": {},
+     "text": {}
+    },
+    "type": "object"
+   },
+   "Realtime.session": {
+    "additionalProperties": false,
+    "properties": {
+     "conversation": {},
+     "input": {},
+     "output": {},
+     "speech": {},
+     "tool_choice": {},
+     "tool_settings": {},
+     "tools": {},
+     "transcription": {},
+     "turn_detection": {}
+    },
+    "type": "object"
+   },
+   "Realtime.speech": {
+    "additionalProperties": false,
+    "properties": {
+     "chunking": {},
+     "model": {},
+     "speed": {},
+     "voice": {}
+    },
+    "type": "object"
+   },
+   "Realtime.tool.settings": {
+    "additionalProperties": false,
+    "properties": {
+     "filler": {},
+     "filler_after_ms": {},
+     "parallel": {},
+     "timeout_ms": {}
+    },
+    "type": "object"
+   },
+   "Realtime.transcription": {
+    "additionalProperties": false,
+    "properties": {
+     "language": {},
+     "model": {},
+     "partial_every_ms": {},
+     "partials": {}
+    },
+    "type": "object"
+   },
+   "Realtime.turn.detection": {
+    "additionalProperties": false,
+    "properties": {
+     "create_response": {},
+     "interrupt_response": {},
+     "min_speech_ms": {},
+     "prefix_padding_ms": {},
+     "silence_ms": {},
+     "threshold": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Rerank": {
+    "additionalProperties": false,
+    "properties": {
+     "documents": {},
+     "model": {},
+     "query": {},
+     "return_documents": {},
+     "top_n": {}
+    },
+    "type": "object"
+   },
+   "Responses": {
+    "additionalProperties": false,
+    "properties": {
+     "background": {},
+     "conversation": {},
+     "input": {},
+     "instructions": {},
+     "max_output_tokens": {},
+     "model": {},
+     "operation": {},
+     "parallel_tool_calls": {},
+     "previous_response_id": {},
+     "project": {},
+     "store": {},
+     "stream": {},
+     "temperature": {},
+     "text": {},
+     "tool_choice": {},
+     "tools": {},
+     "top_p": {},
+     "truncation": {}
+    },
+    "type": "object"
+   },
+   "Responses.MCP.tool": {
+    "additionalProperties": false,
+    "properties": {
+     "allowed_tools": {},
+     "require_approval": {},
+     "server_label": {},
+     "server_url": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Responses.function.call.item": {
+    "additionalProperties": false,
+    "properties": {
+     "arguments": {},
+     "call_id": {},
+     "id": {},
+     "name": {},
+     "status": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Responses.function.call.output.item": {
+    "additionalProperties": false,
+    "properties": {
+     "call_id": {},
+     "id": {},
+     "output": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Responses.function.tool": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {},
+     "name": {},
+     "parameters": {},
+     "strict": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Responses.image.part": {
+    "additionalProperties": false,
+    "properties": {
+     "detail": {},
+     "image_url": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Responses.mcp.approval.response.item": {
+    "additionalProperties": false,
+    "properties": {
+     "approval_request_id": {},
+     "approve": {},
+     "id": {},
+     "reason": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Responses.message.item": {
+    "additionalProperties": false,
+    "properties": {
+     "content": {},
+     "id": {},
+     "role": {},
+     "status": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Responses.text.format": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {},
+     "name": {},
+     "schema": {},
+     "strict": {},
+     "type": {}
+    },
+    "type": "object"
+   },
+   "Script": {
+    "additionalProperties": false,
+    "properties": {
+     "background": {},
+     "conversation": {},
+     "gap": {},
+     "model": {},
+     "operation": {},
+     "options": {},
+     "project": {},
+     "script": {},
+     "seed": {},
+     "stream": {},
+     "user": {}
+    },
+    "type": "object"
+   },
+   "Script.line": {
+    "additionalProperties": false,
+    "properties": {
+     "instructions": {},
+     "text": {},
+     "voice": {},
+     "voice_audio": {},
+     "voice_text": {}
+    },
+    "type": "object"
+   },
+   "Sign.in.page.sign.in": {
+    "additionalProperties": false,
+    "properties": {
+     "code": {},
+     "name": {},
+     "new_password": {},
+     "password": {}
+    },
+    "type": "object"
+   },
+   "Speech": {
+    "additionalProperties": false,
+    "properties": {
+     "input": {},
+     "instructions": {},
+     "model": {},
+     "options": {},
+     "response_format": {},
+     "seed": {},
+     "speed": {},
+     "stream_format": {},
+     "user": {},
+     "voice": {},
+     "voice_audio": {},
+     "voice_id": {},
+     "voice_text": {}
+    },
+    "type": "object"
+   },
+   "Strata.chat": {
+    "additionalProperties": false,
+    "properties": {
+     "max_completion_tokens": {},
+     "max_tokens": {},
+     "messages": {},
+     "min_p": {},
+     "model": {},
+     "reasoning_effort": {},
+     "seed": {},
+     "stop": {},
+     "stream": {},
+     "stream_options": {},
+     "temperature": {},
+     "top_k": {},
+     "top_p": {}
+    },
+    "type": "object"
+   },
+   "Token.request": {
+    "additionalProperties": false,
+    "properties": {
+     "client_id": {},
+     "client_secret": {},
+     "code": {},
+     "code_verifier": {},
+     "grant_type": {},
+     "redirect_uri": {},
+     "refresh_token": {},
+     "scope": {}
+    },
+    "type": "object"
+   },
+   "Transcription": {
+    "additionalProperties": false,
+    "properties": {
+     "file": {},
+     "language": {},
+     "model": {},
+     "prompt": {},
+     "response_format": {},
+     "temperature": {},
+     "timestamp_granularities": {},
+     "user": {}
+    },
+    "type": "object"
+   },
+   "Transcription.job": {
+    "additionalProperties": false,
+    "properties": {
+     "async": {},
+     "chunk_seconds": {},
+     "diarization_model": {},
+     "file": {},
+     "language": {},
+     "model": {},
+     "prompt": {},
+     "response_format": {},
+     "temperature": {},
+     "user": {}
+    },
+    "type": "object"
+   },
+   "Video": {
+    "additionalProperties": false,
+    "properties": {
+     "control_video": {},
+     "end_image": {},
+     "flow_shift": {},
+     "fps": {},
+     "frames": {},
+     "guidance": {},
+     "height": {},
+     "high_noise_guidance": {},
+     "high_noise_steps": {},
+     "hires": {},
+     "init_image": {},
+     "input_reference": {},
+     "live_previews": {},
+     "loras": {},
+     "metadata": {},
+     "model": {},
+     "moe_boundary": {},
+     "negative_prompt": {},
+     "output_format": {},
+     "prompt": {},
+     "reference_images": {},
+     "sampler": {},
+     "scheduler": {},
+     "seconds": {},
+     "seed": {},
+     "size": {},
+     "soundtrack": {},
+     "steps": {},
+     "stream": {},
+     "temporal_tiling": {},
+     "vace_strength": {},
+     "vae_tiling": {},
+     "width": {}
+    },
+    "type": "object"
+   },
+   "Video.poster": {
+    "additionalProperties": false,
+    "properties": {
+     "b64_json": {}
+    },
+    "type": "object"
+   },
+   "Voice": {
+    "additionalProperties": false,
+    "properties": {
+     "asset": {},
+     "consent": {},
+     "description": {},
+     "metadata": {},
+     "model": {},
+     "name": {},
+     "reference_audio": {},
+     "reference_text": {},
+     "transcription_model": {}
+    },
+    "type": "object"
+   },
+   "Voice.consent": {
+    "additionalProperties": false,
+    "properties": {
+     "evidence_audio": {},
+     "method": {},
+     "recorded_at": {},
+     "speaker_name": {},
+     "statement": {}
+    },
+    "type": "object"
+   },
+   "Workflow.call": {
+    "additionalProperties": false,
+    "properties": {
+     "background": {},
+     "image": {},
+     "model": {},
+     "moderation": {},
+     "n": {},
+     "negative_prompt": {},
+     "output_format": {},
+     "prompt": {},
+     "quality": {},
+     "response_format": {},
+     "seed": {},
+     "size": {},
+     "stream": {},
+     "user": {},
+     "workflow_inputs": {}
+    },
+    "type": "object"
+   }
+  },
+  "securitySchemes": {
+   "bearer": {
+    "scheme": "bearer",
+    "type": "http"
+   }
+  }
+ },
+ "info": {
+  "description": "Endpoint and request field inventory.",
+  "title": "openWeightGym app API",
+  "version": "1"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/owg/account/password": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Own.password"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Change one's own password, proving the current one. Other shared sign-ins end; this one stays."
+   }
+  },
+  "/owg/account/second-step": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Own.authenticator"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Set up, confirm or remove one's own authenticator, proving the current password."
+   }
+  },
+  "/owg/assets": {
+   "get": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "application",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "conversation",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "job",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "operation",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "order",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "project",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "since",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "until",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "List retained assets across media stores with owner-scoped cursor pagination."
+   },
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Retain one validated multipart image or audio reference with app context."
+   }
+  },
+  "/owg/assets/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read retained asset facts or delete it through the owning store."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read retained asset facts or delete it through the owning store."
+   }
+  },
+  "/owg/assets/{id}/content": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "variant",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Serve a private file or thumbnail using the file responder's HTTP ranges."
+   }
+  },
+  "/owg/docs/article": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Return caller-scoped documentation records; admin references remain private and bounded."
+   }
+  },
+  "/owg/docs/catalogue": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Return caller-scoped documentation records; admin references remain private and bounded."
+   }
+  },
+  "/owg/docs/search": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Return caller-scoped documentation records; admin references remain private and bounded."
+   }
+  },
+  "/owg/extraction-assets": {
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Validate one bounded image upload and persist its owned source."
+   }
+  },
+  "/owg/extraction-assets/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "prepared",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Download or delete an owned source under reference restrictions."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "prepared",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Download or delete an owned source under reference restrictions."
+   }
+  },
+  "/owg/extraction-models": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Return the authorized vision and schema model catalogue."
+   }
+  },
+  "/owg/extraction-presets": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "List, create or remove caller-owned extraction presets."
+   },
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "List, create or remove caller-owned extraction presets."
+   }
+  },
+  "/owg/extraction-presets/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "List, create or remove caller-owned extraction presets."
+   }
+  },
+  "/owg/extractions": {
+   "get": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Submit a job or page through the caller's retained results."
+   },
+   "post": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "cursor",
+      "schema": {}
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Extraction"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Submit a job or page through the caller's retained results."
+   }
+  },
+  "/owg/extractions/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Inspect or remove one caller-owned extraction."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Inspect or remove one caller-owned extraction."
+   }
+  },
+  "/owg/extractions/{id}/cancel": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Cancel pending work and await release of its inference connection."
+   }
+  },
+  "/owg/extractions/{id}/export": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "format",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "revision",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Render the selected current or original revision as a safe download."
+   }
+  },
+  "/owg/extractions/{id}/review": {
+   "patch": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Validate corrections and save them against the expected revision."
+   }
+  },
+  "/owg/jobs": {
+   "get": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "application",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "conversation",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "operation",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "order",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "project",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "since",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "until",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Page across the image, video and audio job stores of this owner."
+   }
+  },
+  "/owg/jobs/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read a retained job or remove its media record while keeping its files."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read a retained job or remove its media record while keeping its files."
+   }
+  },
+  "/owg/jobs/{id}/cancel": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Cancel an owned image, audio or video batch and preserve completed files."
+   }
+  },
+  "/owg/jobs/{id}/events": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Follow current progress and previews, starting with a fresh snapshot on every attachment."
+   }
+  },
+  "/owg/sso/challenges/{id}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "What the sign-in page may show about a challenge."
+   }
+  },
+  "/owg/sso/challenges/{id}/cancel": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "The person chose not to sign in."
+   }
+  },
+  "/owg/sso/challenges/{id}/sign-in": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Check what was typed on the sign-in page; on success, where to send the browser."
+   }
+  },
+  "/owg/sso/my-apps": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "The apps the caller may sign in to, and the console if they are shown it, by title. Any key or access token of the person."
+   }
+  },
+  "/v1/audio/diarizations": {
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Transcription or diarization, for listening profiles."
+   }
+  },
+  "/v1/audio/generations": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Music.and.sound"
+         },
+         {
+          "$ref": "#/components/schemas/Script"
+         }
+        ]
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Music, sound or spoken-script takes, streamed or whole."
+   }
+  },
+  "/v1/audio/speech": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Speech"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "OpenAI-shaped speech, for speech, clone and design profiles."
+   }
+  },
+  "/v1/audio/transcriptions": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Transcription"
+       }
+      },
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Transcription"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Transcription or diarization, for listening profiles."
+   }
+  },
+  "/v1/audio/transcriptions/jobs": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "POST starts a job (JSON or the multipart form transcriptions take); GET lists the caller's jobs."
+   },
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Transcription.job"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "POST starts a job (JSON or the multipart form transcriptions take); GET lists the caller's jobs."
+   }
+  },
+  "/v1/audio/transcriptions/jobs/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "response_format",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET a job (with its transcript once completed), its content in a format, cancel it or delete it."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "response_format",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET a job (with its transcript once completed), its content in a format, cancel it or delete it."
+   }
+  },
+  "/v1/audio/transcriptions/jobs/{id}/cancel": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "response_format",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET a job (with its transcript once completed), its content in a format, cancel it or delete it."
+   }
+  },
+  "/v1/audio/transcriptions/jobs/{id}/content": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "response_format",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET a job (with its transcript once completed), its content in a format, cancel it or delete it."
+   }
+  },
+  "/v1/audio/translations": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Transcription"
+       }
+      },
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Transcription"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  },
+  "/v1/batches": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "The batches kept here, and with them what compute keeps of external tasks, as one list."
+   },
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Batch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Create a durable batch, kept on the control node, through the existing scoped APIs."
+   }
+  },
+  "/v1/batches/{id}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "A batch of a program's is kept here. Any other number is an external task's, which compute keeps: it answers."
+   }
+  },
+  "/v1/batches/{id}/cancel": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "A batch of a program's is kept here. Any other number is an external task's, which compute keeps: it answers."
+   }
+  },
+  "/v1/chat/completions": {
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Run docs-help chat through Responses, leaving ordinary model chat on its existing route."
+   }
+  },
+  "/v1/classifier": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Classifier"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  },
+  "/v1/completions": {
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  },
+  "/v1/embeddings": {
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  },
+  "/v1/files": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "List batch input uploads belonging to the caller."
+   },
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Validate and retain one purpose=batch input file."
+   }
+  },
+  "/v1/files/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read or delete an upload only after owner and active-use checks."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read or delete an upload only after owner and active-use checks."
+   }
+  },
+  "/v1/files/{id}/content": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read or delete an upload only after owner and active-use checks."
+   }
+  },
+  "/v1/holds": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   },
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Hold"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  },
+  "/v1/holds/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   },
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Hold"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  },
+  "/v1/images/edits": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Image"
+       }
+      },
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Image"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Validate a bounded image request and enforce one admitted job."
+   }
+  },
+  "/v1/images/generations": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/Image"
+         },
+         {
+          "$ref": "#/components/schemas/Workflow.call"
+         }
+        ]
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Validate a bounded image request and enforce one admitted job."
+   }
+  },
+  "/v1/models": {
+   "get": {
+    "parameters": [
+     {
+      "in": "header",
+      "name": "X-Suite-Instance",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "List underlying entries and their labels for control-node-side alias management."
+   }
+  },
+  "/v1/models/{id}": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET /v1/models/NAME, as OpenAI has it: that one model, or a 404."
+   }
+  },
+  "/v1/openapi.json": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET /v1/openapi.json gives a caller the app endpoint and request field inventory."
+   }
+  },
+  "/v1/realtime/sessions": {
+   "post": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "key",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "POST /v1/realtime/sessions: check, hold the models and hand back a short-lived single-use secret."
+   }
+  },
+  "/v1/rerank": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Rerank"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  },
+  "/v1/responses": {
+   "get": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "application",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "conversation",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "model",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "operation",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "order",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "project",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "since",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "until",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Page the caller's own stored Responses under their current clearance."
+   },
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Responses"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Execute creation and persist final state through the normal chat admission path."
+   }
+  },
+  "/v1/responses/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "order",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "starting_after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "stream",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read, delete or page normalized inputs with current identity and clearance."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "order",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "starting_after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "stream",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read, delete or page normalized inputs with current identity and clearance."
+   }
+  },
+  "/v1/responses/{id}/cancel": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Stop an owned background response and retain its current output."
+   }
+  },
+  "/v1/responses/{id}/input_items": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "order",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "starting_after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "stream",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Read, delete or page normalized inputs with current identity and clearance."
+   }
+  },
+  "/v1/systemone": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Classifier"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  },
+  "/v1/videos": {
+   "get": {
+    "parameters": [
+     {
+      "in": "query",
+      "name": "after",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "schema": {}
+     },
+     {
+      "in": "query",
+      "name": "order",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET /v1/videos: list only the caller's retained and temporary video jobs."
+   },
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Video"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "POST /v1/videos: queue one local clip on the existing batch executor."
+   }
+  },
+  "/v1/videos/generations": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Video"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Validate a bounded image request and enforce one admitted job."
+   }
+  },
+  "/v1/videos/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET/DELETE /v1/videos/{id}: inspect or delete an owned completed clip and job."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET/DELETE /v1/videos/{id}: inspect or delete an owned completed clip and job."
+   }
+  },
+  "/v1/videos/{id}/cancel": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Cancel an owned video job and await native cleanup before GPU capacity is reused."
+   }
+  },
+  "/v1/videos/{id}/content": {
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "variant",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET /v1/videos/{id}/content: return private WebM or its poster derivative."
+   }
+  },
+  "/v1/videos/{id}/poster": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Video.poster"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Attach an owner-supplied browser-captured poster when optional ffmpeg is unavailable."
+   }
+  },
+  "/v1/voices": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET lists, POST saves a voice from a reference recording with the speaker's consent on record."
+   },
+   "post": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET lists, POST saves a voice from a reference recording with the speaker's consent on record."
+   }
+  },
+  "/v1/voices/{id}": {
+   "delete": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET reads one visible voice; DELETE removes one of the caller's voices with its reference and evidence audio."
+   },
+   "get": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "GET reads one visible voice; DELETE removes one of the caller's voices with its reference and evidence audio."
+   }
+  },
+  "/v1/workflows": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    }
+   }
+  }
+ },
+ "security": [
+  {
+   "bearer": []
+  }
+ ],
+ "x-batch-endpoints": [
+  "/v1/audio/generations",
+  "/v1/chat/completions",
+  "/v1/completions",
+  "/v1/embeddings",
+  "/v1/images/edits",
+  "/v1/images/generations",
+  "/v1/rerank",
+  "/v1/responses",
+  "/v1/videos/generations"
+ ],
+ "x-websocket-paths": {
+  "/v1/realtime": {
+   "parameters": [
+    {
+     "in": "query",
+     "name": "session_id",
+     "schema": {}
+    }
+   ],
+   "responses": {
+    "default": {
+     "description": "See the app-builder brief for response shapes and errors."
+    }
+   },
+   "summary": "WS /v1/realtime?session_id=…: authorized by the caller's key header or the session's client secret."
+  }
+ }
+}

@@ -19,7 +19,7 @@ on its way through here.
 
 from __future__ import annotations
 
-from loadcoach import observability as observation
+from loadcoach import observability as observation, suite_app
 from loadcoach import suite_log
 from turnstile import observations
 
@@ -4054,7 +4054,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     from turnstile import health
     node_signer = node_certificates.Signer(settings.node_ca_password_file, settings.node_ca_provisioner, settings.node_ca_url,
                                            root=str(Path(settings.tls_cert_dir) / "ca.pem") if settings.tls_cert_dir else "")
-    app = Starlette(lifespan=lifespan, routes=[Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
+    app = suite_app.create(lifespan=lifespan, routes=[Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
                             *node_certificates.routes(node_signer, from_compute, to_compute, log, error),
                             Route("/v1/openapi.json", signed_in(caller, log, public_openapi)),
@@ -4162,7 +4162,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     app.add_middleware(TrustedProxy, names=settings.tls_proxy_names)
     app.add_middleware(listeners.RequireClientCertificate, required=lambda: settings.tls_require_client_certificate,
                        exempt=(node_certificates.PATH,))  # a node renewing an expired certificate signs with its machine key instead
-    observation.instrument(app, "turnstile", log)
+    # No body limit across Turnstile: each route bounds what it reads (images 60 MiB, audio 96 MiB, batch
+    # files batch_max_mib, CSRs 16 KiB...), and what it relays meets the destination's own limit or the
+    # destination streams it (model files to Spotter). A blanket one would refuse /v1 requests accepted today.
+    suite_app.finish(app, "turnstile", log=log, max_body_bytes=None)
     return app
 
 

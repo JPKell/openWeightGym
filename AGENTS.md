@@ -44,6 +44,8 @@ Run `rtk proxy .venv/bin/pytest tests/test_api_guide.py`: it fails when the endp
 lists, query parameters, header names or examples drift from the code. Add an internal route to
 its `NOT_FOR_APPS` with a reason rather than to the brief; name an inter-service `x-…` header in
 the brief's "must not send" list, and a browser-only request header in `NOT_APP_HEADERS`.
+Then run `.venv/bin/python scripts/openapi.py`: `docs/api/openapi.json` is the committed copy of
+`GET /v1/openapi.json`, and `tests/test_openapi_document.py` fails when it drifts (API-002).
 
 ### Template index
 

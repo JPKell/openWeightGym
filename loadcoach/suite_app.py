@@ -84,7 +84,7 @@ def finish(
     *,
     log: Any = None,
     machine: str = "front",
-    max_body_bytes: int = BODY_LIMIT,
+    max_body_bytes: int | None = BODY_LIMIT,
     unlimited: tuple[str, ...] = (),
     csp_extra: dict[str, str] | None = None,
     permissions: dict[str, str] | None = None,
@@ -98,7 +98,8 @@ def finish(
     `permissions` opens browser features a page uses, such as {"microphone": "(self)"}.
     `observation_settings` makes the service's own optional observation store, as voice does
     (`observability.configured`), in place of `log`."""
-    app.add_middleware(BodyLimit, max_bytes=max_body_bytes, unlimited=unlimited)
+    if max_body_bytes is not None:  # None: every route bounds its own body (Turnstile)
+        app.add_middleware(BodyLimit, max_bytes=max_body_bytes, unlimited=unlimited)
     app.add_middleware(SecurityHeadersMiddleware, csp=build_csp(csp_extra), permissions=permissions, hsts=False)
     app.add_middleware(RequestIds)
     if observation_settings is not None:

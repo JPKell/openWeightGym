@@ -51,7 +51,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `page /chat/music` | Interact → Audio: `/chat/music` | weightroom | test_account_settings, test_platform_services, test_setting_display +4 | React page (11) |  |  |  |
 | `page /chat/sounds` | Interact → Audio: `/chat/sounds` | weightroom | test_platform_services, test_setting_display, test_soundroom +3 | React page (11) |  |  |  |
 | `page /voice/desktop` | Interact → Desktop apps: `/voice/desktop` | weightroom | test_benchmark_pages, test_platform_services, test_ui_consistency +2 | React page (11) |  |  |  |
-| `page /models` | Models → Catalogue: `/models` | weightroom | fake_hub, fake_llama_server, test_account_settings +156 | React page (11) |  |  |  |
+| `page /models` | Models → Catalogue: `/models` | weightroom | fake_hub, fake_llama_server, test_account_settings +157 | React page (11) |  |  |  |
 | `page /models/images` | Models → Catalogue: `/models/images` | weightroom | test_gpu_inventory, test_image_install_docker, test_image_studio +5 | React page (11) |  |  |  |
 | `page /models/video` | Models → Catalogue: `/models/video` | weightroom | test_alert_guidance, test_ui_consistency, test_video_pages | React page (11) |  |  |  |
 | `page /models/audio` | Models → Catalogue: `/models/audio` | weightroom | test_audio_model_install_browser, test_audio_models_browser, test_console_polish +9 | React page (11) |  |  |  |
@@ -75,7 +75,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `page /reliability` | Logs → Overview: `/reliability` | weightroom | test_alert_guidance, test_console_pages, test_database_consolidation +7 | React page (11) |  |  |  |
 | `page /requests` | Logs → Model activity: `/requests` | weightroom | test_alert_guidance, test_allowances, test_app +26 | React page (11) |  |  |  |
 | `page /batches` | Logs → Model activity: `/batches` | weightroom | test_batch_designs, test_batch_history, test_batches +14 | React page (11) |  |  |  |
-| `page /responses` | Logs → Model activity: `/responses` | weightroom | test_api_guide, test_database_operations, test_docs_help +11 | React page (11) |  |  |  |
+| `page /responses` | Logs → Model activity: `/responses` | weightroom | test_api_guide, test_database_operations, test_docs_help +12 | React page (11) |  |  |  |
 | `page /log` | Logs → Diagnostics: `/log` | weightroom | test_alert_guidance, test_app, test_batch_history +27 | React page (11) |  |  |  |
 | `page /plugins/activity` | Logs → Diagnostics: `/plugins/activity` | weightroom | test_console_pages, test_plugin_activity, test_plugin_front +2 | React page (11) |  |  |  |
 | `page /output` | Logs → Diagnostics: `/output` | weightroom | plugin_helpers, test_alert_guidance, test_app +41 | React page (11) |  |  |  |
@@ -203,7 +203,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `loadcoach GET /loadcoach/video-conversions` | `GET /loadcoach/video-conversions` (JSON; needs manage-models) | loadcoach/app.py:2294 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `loadcoach GET /v1/batches` | `GET /v1/batches` (JSON; needs see-all) | loadcoach/app.py:2843 | test_batches, test_front_tasks, test_hosted_front +3 | FastAPI router, same path (7) |  |  |  |
 | `loadcoach GET /v1/batches/{number}` | `GET /v1/batches/{number}` (JSON; needs stop) | loadcoach/app.py:2849 | test_batches, test_hosted_front, test_parity_characterisation +1 | FastAPI router, same path (7) |  |  |  |
-| `loadcoach GET /v1/models` | `GET /v1/models` (JSON) | loadcoach/app.py:460 | fake_llama_server, test_api_guide, test_app +45 | FastAPI router, same path (7) |  |  |  |
+| `loadcoach GET /v1/models` | `GET /v1/models` (JSON) | loadcoach/app.py:460 | fake_llama_server, test_api_guide, test_app +46 | FastAPI router, same path (7) |  |  |  |
 | `loadcoach GET /v1/models/{name:path}` | `GET /v1/models/{name:path}` (JSON) | loadcoach/app.py:601 | test_api_guide, test_app, test_app_view +4 | FastAPI router, same path (7) |  |  |  |
 | `loadcoach POST /loadcoach/audio/packages` | `POST /loadcoach/audio/packages` (JSON; needs manage-models) | soundroom/packages.py:242 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `loadcoach POST /loadcoach/backups` | `POST /loadcoach/backups` (JSON; needs manage-settings) | loadcoach/app.py:3202 | test_backups, test_schedule_wake | FastAPI router, same path (7) |  |  |  |
@@ -264,10 +264,10 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `plugin-worker GET /adapter/v1/observations` | `GET /adapter/v1/observations` (JSON) | plugins/_runtime.py:336 | test_plugins | FastAPI router, same path (7) |  |  |  |
 | `plugin-worker GET /adapter/v1/runs/{id}` | `GET /adapter/v1/runs/{id}` (JSON) | plugins/_runtime.py:327 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `plugin-worker GET /adapter/v1/settings` | `GET /adapter/v1/settings` (JSON) | plugins/_runtime.py:304 | test_plugin_runtime | FastAPI router, same path (7) |  |  |  |
-| `plugin-worker GET /v1/models` | `GET /v1/models` (JSON) | plugins/_runtime.py:298 | fake_llama_server, test_api_guide, test_app +45 | FastAPI router, same path (7) |  |  |  |
+| `plugin-worker GET /v1/models` | `GET /v1/models` (JSON) | plugins/_runtime.py:298 | fake_llama_server, test_api_guide, test_app +46 | FastAPI router, same path (7) |  |  |  |
 | `plugin-worker POST /adapter/v1/control` | `POST /adapter/v1/control` (JSON) | plugins/_runtime.py:315 | test_plugin_runtime | FastAPI router, same path (7) |  |  |  |
 | `plugin-worker POST /adapter/v1/observations` | `POST /adapter/v1/observations` (JSON) | plugins/_runtime.py:336 | test_plugins | FastAPI router, same path (7) |  |  |  |
-| `plugin-worker POST /v1/chat/completions` | `POST /v1/chat/completions` (JSON, stream) | plugins/_runtime.py:360 | fake_llama_server, test_allowances, test_api_guide +66 | FastAPI router, same path (7) |  |  |  |
+| `plugin-worker POST /v1/chat/completions` | `POST /v1/chat/completions` (JSON, stream) | plugins/_runtime.py:360 | fake_llama_server, test_allowances, test_api_guide +67 | FastAPI router, same path (7) |  |  |  |
 | `plugin-worker PUT /adapter/v1/settings` | `PUT /adapter/v1/settings` (JSON) | plugins/_runtime.py:304 | test_plugin_runtime | FastAPI router, same path (7) |  |  |  |
 
 ## Routes: spotter
@@ -287,12 +287,12 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `toollocker GET /remote-servers` | `GET /remote-servers` (other; needs superuser) | toollocker/door.py:568 | test_setting_remote_mcp | FastAPI router, same path (7) |  |  |  |
-| `toollocker GET /web-search-credential` | `GET /web-search-credential` (JSON; needs superuser) | toollocker/door.py:389 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `toollocker POST /mcp` | `POST /mcp` (JSON; needs use-tools, web-research) | toollocker/door.py:415 | test_console_pages, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
-| `toollocker POST /mcp/{toolset}` | `POST /mcp/{toolset}` (JSON; needs use-tools, web-research) | toollocker/door.py:415 | test_console_pages, test_docs_tools, test_response_mcp +3 | FastAPI router, same path (7) |  |  |  |
-| `toollocker POST /remote-servers` | `POST /remote-servers` (other; needs superuser) | toollocker/door.py:568 | test_setting_remote_mcp | FastAPI router, same path (7) |  |  |  |
-| `toollocker POST /web-search-credential` | `POST /web-search-credential` (JSON; needs superuser) | toollocker/door.py:389 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `toollocker GET /remote-servers` | `GET /remote-servers` (other; needs superuser) | toollocker/door.py:569 | test_setting_remote_mcp | FastAPI router, same path (7) |  |  |  |
+| `toollocker GET /web-search-credential` | `GET /web-search-credential` (JSON; needs superuser) | toollocker/door.py:390 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `toollocker POST /mcp` | `POST /mcp` (JSON; needs use-tools, web-research) | toollocker/door.py:416 | test_console_pages, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
+| `toollocker POST /mcp/{toolset}` | `POST /mcp/{toolset}` (JSON; needs use-tools, web-research) | toollocker/door.py:416 | test_console_pages, test_docs_tools, test_response_mcp +3 | FastAPI router, same path (7) |  |  |  |
+| `toollocker POST /remote-servers` | `POST /remote-servers` (other; needs superuser) | toollocker/door.py:569 | test_setting_remote_mcp | FastAPI router, same path (7) |  |  |  |
+| `toollocker POST /web-search-credential` | `POST /web-search-credential` (JSON; needs superuser) | toollocker/door.py:390 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 
 ## Routes: turnstile
 
@@ -430,7 +430,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile GET /v1/holds` | `GET /v1/holds` (JSON) | turnstile/api_contract.py | test_model_residency, test_realtime | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/holds/{id}` | `GET /v1/holds/{id}` (JSON) | turnstile/api_contract.py | test_model_residency | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/openapi.json` | `GET /v1/openapi.json` (JSON) | turnstile/app.py:2105 | test_api_guide | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/responses` | `GET /v1/responses` (JSON) | turnstile/responses.py:878 | test_api_guide, test_docs_help, test_docs_tools +9 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/responses` | `GET /v1/responses` (JSON) | turnstile/responses.py:878 | test_api_guide, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/responses/{identifier}` | `GET /v1/responses/{identifier}` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/responses/{identifier}/input_items` | `GET /v1/responses/{identifier}/input_items` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/videos` | `GET /v1/videos` (JSON) | mirrorwall/video_api.py:143 | test_qualification, test_video_api | FastAPI router, same path (7) |  |  |  |
@@ -535,7 +535,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile POST /v1/audio/translations` | `POST /v1/audio/translations` (JSON) | turnstile/api_contract.py | test_audio_translations | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/batches` | `POST /v1/batches` (other) | turnstile/app.py:3106 | test_batches, test_front_tasks, test_hosted_front +3 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/batches/{number}/cancel` | `POST /v1/batches/{number}/cancel` (other) | turnstile/app.py:3110 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/chat/completions` | `POST /v1/chat/completions` (JSON, stream) | turnstile/docs_help.py:129 | fake_llama_server, test_allowances, test_api_guide +66 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/chat/completions` | `POST /v1/chat/completions` (JSON, stream) | turnstile/docs_help.py:129 | fake_llama_server, test_allowances, test_api_guide +67 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/classifier` | `POST /v1/classifier` (JSON) | turnstile/api_contract.py | test_classifiers | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/completions` | `POST /v1/completions` (JSON) | turnstile/api_contract.py | test_model_tools, test_strata_integration | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/embeddings` | `POST /v1/embeddings` (JSON) | turnstile/api_contract.py | fake_llama_server, test_api_guide, test_batches +9 | FastAPI router, same path (7) |  |  |  |
@@ -544,7 +544,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile POST /v1/holds/{id}` | `POST /v1/holds/{id}` (JSON) | turnstile/api_contract.py | test_model_residency | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/realtime/sessions` | `POST /v1/realtime/sessions` (JSON; needs unlogged) | turnstile/realtime.py:467 | test_realtime | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/rerank` | `POST /v1/rerank` (JSON) | turnstile/api_contract.py | test_api_guide, test_rerank | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/responses` | `POST /v1/responses` (JSON) | turnstile/responses.py:620 | test_api_guide, test_docs_help, test_docs_tools +9 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/responses` | `POST /v1/responses` (JSON) | turnstile/responses.py:620 | test_api_guide, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/responses/{identifier}/cancel` | `POST /v1/responses/{identifier}/cancel` (JSON) | turnstile/responses.py:848 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/systemone` | `POST /v1/systemone` (JSON) | turnstile/api_contract.py | fake_llama_server, test_classifier_benchmarks, test_classifiers | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/videos` | `POST /v1/videos` (JSON) | mirrorwall/video_api.py:135 | test_qualification, test_video_api | FastAPI router, same path (7) |  |  |  |
@@ -596,7 +596,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom DELETE /mirrorwall-api/{action:path}` | `DELETE /mirrorwall-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:144 | test_generation_canvas, test_image_compare, test_image_studio +8 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /soundroom-api/{action:path}` | `DELETE /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:123 | test_account_settings, test_audio_translations, test_audio_translations_browser +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /video-api/{action:path}` | `DELETE /video-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:91 | test_video_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /` | `GET /` (redirect) | weightroom/app.py:1383 | api_shapes, benchmark_clients, chat_clients +383 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /` | `GET /` (redirect) | weightroom/app.py:1383 | api_shapes, benchmark_clients, chat_clients +384 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | weightroom/sso_views.py:283 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /account` | `GET /account` (page; needs front-phone) | weightroom/app.py:1645 | test_account_designs, test_account_settings, test_console_browser +24 | React page (11) |  |  |  |
 | `weightroom GET /account/appearance` | `GET /account/appearance` (page) | weightroom/app.py:1697 | test_account_settings, test_console_browser, test_console_pages +9 | React page (11) |  |  |  |
@@ -632,7 +632,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /chat/tools/{ref}` | `GET /chat/tools/{ref}` (page) | weightroom/app.py:4299 | test_parity_characterisation, test_tool_chat_browser | React page (11) |  |  |  |
 | `weightroom GET /chat/transcribe` | `GET /chat/transcribe` (page) | soundroom/ui.py:36 | test_audio_translations_browser, test_platform_services, test_setting_display +4 | React page (11) |  |  |  |
 | `weightroom GET /chat/video` | `GET /chat/video` (page) | mirrorwall/ui.py:87 | test_ui_consistency, test_video_pages | React page (11) |  |  |  |
-| `weightroom GET /chat/{ref}` | `GET /chat/{ref}` (fragment, page) | weightroom/app.py:4337 | fake_llama_server, test_account_settings, test_allowances +90 | React page (11) |  |  |  |
+| `weightroom GET /chat/{ref}` | `GET /chat/{ref}` (fragment, page) | weightroom/app.py:4337 | fake_llama_server, test_account_settings, test_allowances +91 | React page (11) |  |  |  |
 | `weightroom GET /chat/{ref}/stream` | `GET /chat/{ref}/stream` (stream) | weightroom/app.py:4607 | test_chat_scroll_browser, test_weightroom | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /civitai` | `GET /civitai` (page; needs manage-models) | mirrorwall/ui.py:277 | test_front_artifacts, test_mirrorwall, test_model_discovery +5 | React page (11) |  |  |  |
 | `weightroom GET /cloud-apis` | `GET /cloud-apis` (page) | weightroom/app.py:2874 | test_alert_guidance, test_bookmarkable_views, test_cloud_apis_browser +5 | React page (11) |  |  |  |
@@ -649,8 +649,8 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /docs` | `GET /docs` (page) | weightroom/app.py:5806 | test_baseline_capture, test_console_pages, test_doc_markdown +11 | React page (11) |  |  |  |
 | `weightroom GET /docs/ask` | `GET /docs/ask` (page, JSON, stream; needs use-tools) | weightroom/docs_help.py:97 | test_docs_browser, test_docs_help | React page (11) |  |  |  |
 | `weightroom GET /docs/gaps` | `GET /docs/gaps` (page; needs manage-settings) | weightroom/docs_help.py:180 | test_docs_browser, test_docs_help, test_parity_characterisation | React page (11) |  |  |  |
-| `weightroom GET /docs/{section}` | `GET /docs/{section}` (page) | weightroom/app.py:5806 | api_shapes, fake_llama_server, test_api_guide +20 | React page (11) |  |  |  |
-| `weightroom GET /docs/{section}/{topic}` | `GET /docs/{section}/{topic}` (page) | weightroom/app.py:5806 | api_shapes, fake_llama_server, test_api_guide +16 | React page (11) |  |  |  |
+| `weightroom GET /docs/{section}` | `GET /docs/{section}` (page) | weightroom/app.py:5806 | api_shapes, fake_llama_server, test_api_guide +21 | React page (11) |  |  |  |
+| `weightroom GET /docs/{section}/{topic}` | `GET /docs/{section}/{topic}` (page) | weightroom/app.py:5806 | api_shapes, fake_llama_server, test_api_guide +17 | React page (11) |  |  |  |
 | `weightroom GET /downloads` | `GET /downloads` (page) | weightroom/app.py:5633 | fake_hub, test_app, test_classifier_browser +10 | React page (11) |  |  |  |
 | `weightroom GET /dry-fit` | `GET /dry-fit` (fragment, page) | weightroom/app.py:2296 | test_fit_browser, test_fit_page, test_loadouts_browser +4 | React page (11) |  |  |  |
 | `weightroom GET /file` | `GET /file` (page, JSON) | weightroom/app.py:5493 | fake_hub, test_app, test_audio_translations +55 | React page (11) |  |  |  |
@@ -682,7 +682,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /mirrorwall-models` | `GET /mirrorwall-models` (JSON; needs manage-models) | mirrorwall/ui.py:189 | test_gpu_inventory, test_image_install_docker, test_image_install_targets +4 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /mirrorwall-static/{path}` | `GET /mirrorwall-static/{path}` (file) | StaticFiles | test_mirrorwall | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /model-files` | `GET /model-files` (JSON; needs manage-models) | weightroom/app.py:2289 | test_audio_models_browser, test_console_polish, test_file_index +6 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /models` | `GET /models` (fragment, page; needs manage-models) | weightroom/app.py:2154 | fake_hub, fake_llama_server, test_account_settings +156 | React page (11) |  |  |  |
+| `weightroom GET /models` | `GET /models` (fragment, page; needs manage-models) | weightroom/app.py:2154 | fake_hub, fake_llama_server, test_account_settings +157 | React page (11) |  |  |  |
 | `weightroom GET /models/audio` | `GET /models/audio` (page; needs manage-models) | soundroom/ui.py:113 | test_audio_model_install_browser, test_audio_models_browser, test_console_polish +9 | React page (11) |  |  |  |
 | `weightroom GET /models/image-workflows` | `GET /models/image-workflows` (page; needs manage-workflows) | mirrorwall/ui.py:62 | test_image_workflow_page | React page (11) |  |  |  |
 | `weightroom GET /models/images` | `GET /models/images` (page; needs manage-models, manage-workflows) | mirrorwall/ui.py:76 | test_gpu_inventory, test_image_install_docker, test_image_studio +5 | React page (11) |  |  |  |
@@ -717,7 +717,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /reliability` | `GET /reliability` (page, file) | weightroom/app.py:4778 | test_alert_guidance, test_console_pages, test_database_consolidation +7 | React page (11) |  |  |  |
 | `weightroom GET /requests` | `GET /requests` (fragment, page, file) | weightroom/app.py:1503 | test_alert_guidance, test_allowances, test_app +26 | React page (11) |  |  |  |
 | `weightroom GET /requests/{number:int}` | `GET /requests/{number:int}` (fragment, page, JSON, file) | weightroom/app.py:1580 | test_app, test_collection_pages, test_collection_status_browser +17 | React page (11) |  |  |  |
-| `weightroom GET /responses` | `GET /responses` (page) | weightroom/response_views.py:23 | test_api_guide, test_database_operations, test_docs_help +11 | React page (11) |  |  |  |
+| `weightroom GET /responses` | `GET /responses` (page) | weightroom/response_views.py:23 | test_api_guide, test_database_operations, test_docs_help +12 | React page (11) |  |  |  |
 | `weightroom GET /responses/{identifier}` | `GET /responses/{identifier}` (page, JSON, redirect, file) | weightroom/response_views.py:59 | test_parity_characterisation, test_responses, test_ui_consistency | React page (11) |  |  |  |
 | `weightroom GET /roles` | `GET /roles` (page) | weightroom/app.py:2957 | test_backups, test_database_consolidation, test_database_migration +14 | React page (11) |  |  |  |
 | `weightroom GET /schedules` | `GET /schedules` (fragment, page; needs manage-settings) | weightroom/app.py:5931 | test_bookmarkable_views, test_front_tasks, test_installer +7 | React page (11) |  |  |  |
@@ -784,7 +784,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /chat/extraction/api/{path:path}` | `POST /chat/extraction/api/{path:path}` (JSON) | weightroom/extraction_views.py:21 | test_qa_followthrough | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /chat/tools/api/{operation:path}` | `POST /chat/tools/api/{operation:path}` (JSON) | weightroom/app.py:4316 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /chat/tools/{ref}` | `POST /chat/tools/{ref}` (JSON) | weightroom/app.py:4329 | test_parity_characterisation, test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /chat/{ref}` | `POST /chat/{ref}` (page, JSON, redirect, file) | weightroom/app.py:4574 | fake_llama_server, test_account_settings, test_allowances +90 | React page (11) |  |  |  |
+| `weightroom POST /chat/{ref}` | `POST /chat/{ref}` (page, JSON, redirect, file) | weightroom/app.py:4574 | fake_llama_server, test_account_settings, test_allowances +91 | React page (11) |  |  |  |
 | `weightroom POST /cloud-apis` | `POST /cloud-apis` (page, redirect) | weightroom/app.py:2891 | test_alert_guidance, test_bookmarkable_views, test_cloud_apis_browser +5 | React page (11) |  |  |  |
 | `weightroom POST /collections` | `POST /collections` (page, JSON, redirect) | weightroom/app.py:4399 | test_chat_controls, test_chat_migration, test_collection_pages +6 | React page (11) |  |  |  |
 | `weightroom POST /collections/{collection}` | `POST /collections/{collection}` (page, JSON, redirect) | weightroom/app.py:4399 | test_collection_status_browser, test_parity_characterisation, test_soundroom +1 | React page (11) |  |  |  |
@@ -835,7 +835,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /mirrorwall-models/check` | `POST /mirrorwall-models/check` (JSON; needs manage-models) | mirrorwall/ui.py:260 | test_image_library_check, test_image_studio, test_model_install_browser +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /mirrorwall-models/rename` | `POST /mirrorwall-models/rename` (JSON; needs manage-models) | mirrorwall/ui.py:245 | test_image_inventory, test_image_studio | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /model-installations/{number}/retry` | `POST /model-installations/{number}/retry` (page, redirect; needs manage-models) | weightroom/app.py:1848 | test_parity_characterisation | React page (11) |  |  |  |
-| `weightroom POST /models` | `POST /models` (page, redirect) | weightroom/app.py:2386 | fake_hub, fake_llama_server, test_account_settings +156 | React page (11) |  |  |  |
+| `weightroom POST /models` | `POST /models` (page, redirect) | weightroom/app.py:2386 | fake_hub, fake_llama_server, test_account_settings +157 | React page (11) |  |  |  |
 | `weightroom POST /models/{name:path}` | `POST /models/{name:path}` (page, JSON, redirect) | weightroom/app.py:2637 | fake_hub, test_alert_guidance, test_api_guide +71 | React page (11) |  |  |  |
 | `weightroom POST /oauth/consent` | `POST /oauth/consent` (other) | weightroom/sso_views.py:187 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /oauth/end-session` | `POST /oauth/end-session` (page, redirect) | weightroom/sso_views.py:237 | test_parity_characterisation | React page (11) |  |  |  |
@@ -940,7 +940,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting loadcoach.max_wait` | `loadcoach.max_wait`: Queue wait limit | loadcoach/setting_catalog.py (requests) | test_app, test_cards, test_context +7 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.model_defaults` | `loadcoach.model_defaults`: Inherited loading flags | loadcoach/setting_catalog.py (nodes) | test_app, test_compute_nodes_browser, test_model_order +4 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.model_idle_minutes` | `loadcoach.model_idle_minutes`: GPU model idle timeout | loadcoach/setting_catalog.py (nodes) | test_app, test_cards, test_context +5 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.models` | `loadcoach.models`: Models | loadcoach/setting_catalog.py (machine) | fake_hub, fake_llama_server, front_helpers +219 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.models` | `loadcoach.models`: Models | loadcoach/setting_catalog.py (machine) | fake_hub, fake_llama_server, front_helpers +220 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.models_folder` | `loadcoach.models_folder`: Model storage | loadcoach/setting_catalog.py (general) | test_app, test_audio_model_install_browser, test_compute_nodes_browser +8 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.models_storage_folder` | `loadcoach.models_storage_folder`: Former second model folder | loadcoach/setting_catalog.py (general) | test_app, test_audio_model_install_browser, test_compute_nodes_browser +7 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.nvidia_smi` | `loadcoach.nvidia_smi`: Nvidia smi | loadcoach/setting_catalog.py (machine) | conftest, front_helpers, test_alerts +29 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1311,14 +1311,14 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:848 | fake_nvidia_smi, test_app, test_batch_history +16 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:854 | test_alert_designs, test_app, test_app_view +29 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:860 | conftest, test_abstention, test_account_settings +142 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:866 | api_shapes, conftest, fake_hub +163 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:866 | api_shapes, conftest, fake_hub +164 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:872 | test_account_settings, test_allowances, test_api_guide +49 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach import` | `loadcoach import` | loadcoach/cli.py:878 | api_shapes, benchmark_clients, chat_clients +383 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach import` | `loadcoach import` | loadcoach/cli.py:878 | api_shapes, benchmark_clients, chat_clients +384 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:900 | api_shapes, conftest, fake_hub +133 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:906 | fake_nvidia_smi, test_app, test_batch_history +16 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:912 | test_alert_designs, test_app, test_app_view +29 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:918 | conftest, test_abstention, test_account_settings +142 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:924 | api_shapes, conftest, fake_hub +163 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:924 | api_shapes, conftest, fake_hub +164 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach order` | `loadcoach order` | loadcoach/cli.py:930 | test_app, test_audio_models_browser, test_batches +35 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach rename` | `loadcoach rename` | loadcoach/cli.py:936 | test_allowances, test_app, test_chat_controls +27 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach forget-measure` | `loadcoach forget-measure` | loadcoach/cli.py:942 | test_app, test_weightroom | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1345,7 +1345,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach fingerprints` | `loadcoach fingerprints` | loadcoach/cli.py:1149 | test_app, test_benchmark_pages, test_bookmarkable_views +12 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command spotter serve` | `spotter serve` | spotter/app.py:847 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command toollocker serve` | `toollocker serve` | toollocker/door.py:587 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command turnstile serve` | `turnstile serve` | turnstile/app.py:4173 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command turnstile serve` | `turnstile serve` | turnstile/app.py:4176 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1293 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice serve` | `voice serve` | voice/service.py:833 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command weightroom pair` | `weightroom pair` | weightroom/app.py:6464 | test_benchmark_results, test_database_consolidation, test_model_image_settings +6 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1383,19 +1383,19 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `job turnstile tidy` | turnstile: `tidy`, daily: sessions, SSO, event-log and observation pruning, reliability | turnstile/app.py | test_app, test_event_log_prune, test_setting_retention +1 | same program (7) |  |  |  |
 | `job turnstile rotate_due_keys` | turnstile: `rotate_due_keys`, scheduled machine-key rotation | turnstile/app.py | test_machine_key | same program (7) |  |  |  |
 | `job turnstile checkpoint_installations` | turnstile: `checkpoint_installations`, model installation progress | turnstile/app.py | test_parity_jobs | same program (7) |  |  |  |
-| `job turnstile Machines.run` | turnstile: `Machines.run`, polls every node | turnstile/machines.py | chat_clients, conftest, front_helpers +168 | same program (7) |  |  |  |
+| `job turnstile Machines.run` | turnstile: `Machines.run`, polls every node | turnstile/machines.py | chat_clients, conftest, front_helpers +169 | same program (7) |  |  |  |
 | `job turnstile renew` | turnstile: `renew`, realtime session renewal | turnstile/realtime.py | test_loadouts, test_media_loadouts, test_node_tls +2 | same program (7) |  |  |  |
 | `job turnstile snapshots` | turnstile: `snapshots`, media job progress | turnstile/media_jobs.py | test_backups, test_sdcpp, test_soundroom | same program (7) |  |  |  |
 | `job turnstile mirror` | turnstile: `mirror`, plugin catalogue mirror | plugins/_turnstile.py | test_app, test_plugin_front, test_setting_notifications +2 | same program (7) |  |  |  |
-| `job turnstile Controller.run` | turnstile: `Controller.run`, plugin workers | plugins/_controller.py | chat_clients, conftest, front_helpers +168 | same program (7) |  |  |  |
+| `job turnstile Controller.run` | turnstile: `Controller.run`, plugin workers | plugins/_controller.py | chat_clients, conftest, front_helpers +169 | same program (7) |  |  |  |
 | `job loadcoach forget_old_entries` | loadcoach: `forget_old_entries`, log and batch retention | loadcoach/app.py | test_app, test_event_log_prune, test_observability +3 | same program (7) |  |  |  |
 | `job loadcoach send_log` | loadcoach: `send_log`, forwards event entries to the control node | loadcoach/front.py | test_log_front | same program (7) |  |  |  |
 | `job loadcoach keep_valid` | loadcoach: `keep_valid`, node certificate renewal | loadcoach/node_certificate.py | test_node_tls | same program (7) |  |  |  |
 | `job loadcoach keep_fresh` | loadcoach: `keep_fresh`, TLS listener certificate reload | loadcoach/tls.py | test_parity_jobs | same program (7) |  |  |  |
-| `job loadcoach Qualification.run` | loadcoach: `Qualification.run`, idle image-model qualification | loadcoach/qualification.py | chat_clients, conftest, front_helpers +168 | same program (7) |  |  |  |
+| `job loadcoach Qualification.run` | loadcoach: `Qualification.run`, idle image-model qualification | loadcoach/qualification.py | chat_clients, conftest, front_helpers +169 | same program (7) |  |  |  |
 | `job loadcoach component_versions.watch` | loadcoach: `component_versions.watch`, installed component versions | loadcoach/component_versions.py | test_benchmark_pages, test_benchmark_server_cleanup, test_component_versions +3 | same program (7) |  |  |  |
 | `job loadcoach settings.follow` | loadcoach: `settings.follow`, follows settings changes from the control node | loadcoach/settings.py | test_app, test_audio_translations_browser, test_console_pages +10 | same program (7) |  |  |  |
-| `job loadcoach ObservationStore.run` | loadcoach: `ObservationStore.run`, observation span writer | loadcoach/observation_store.py | chat_clients, conftest, front_helpers +168 | same program (7) |  |  |  |
+| `job loadcoach ObservationStore.run` | loadcoach: `ObservationStore.run`, observation span writer | loadcoach/observation_store.py | chat_clients, conftest, front_helpers +169 | same program (7) |  |  |  |
 | `job loadcoach Packages.follow` | loadcoach: `Packages.follow`, audio package installs | soundroom/packages.py | test_app, test_audio_translations_browser, test_console_pages +10 | same program (7) |  |  |  |
 | `job spotter keep_watch` | spotter: `keep_watch`, telemetry readings | spotter/app.py | test_spotter | same program (7) |  |  |  |
 | `job spotter keep_files` | spotter: `keep_files`, model-file index | spotter/app.py | test_file_index, test_image_library_check, test_mirrorwall_components | same program (7) |  |  |  |
