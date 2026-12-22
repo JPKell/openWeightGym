@@ -288,3 +288,57 @@ def test_official_sdk_parses_stream_when_installed():
                 data = [event async for event in stream]
                 assert data[-1].response.output[0].content[0].text == 'Hi'
     asyncio.run(run())
+
+
+def test_responses_streams_reasoning_while_its_chat_completion_is_still_open():
+    """Through Turnstile's in-process door, thinking reaches the caller before the answer is written."""
+    from starlette.responses import StreamingResponse
+    from starlette.routing import Route
+    from turnstile.asgi_stream import StreamingASGITransport
+
+    async def run():
+        release = asyncio.Event()
+
+        async def chat_stream(_request):
+            async def body():
+                yield frame({'reasoning_content': 'Step 1. '}).encode()
+                await release.wait()
+                yield frame({'content': 'Done.'}).encode()
+                yield frame(finish='stop').encode()
+                yield b'data: [DONE]\n\n'
+            return StreamingResponse(body(), media_type='text/event-stream')
+
+        upstream = Starlette(routes=[Route('/v1/chat/completions', chat_stream, methods=['POST'])])
+        async with httpx.AsyncClient(transport=StreamingASGITransport(upstream), base_url='http://gateway') as door:
+            app = Starlette(routes=routes(
+                lambda key: SimpleNamespace(name='alice', identity='alice', group=Group(max_sensitivity='restricted')) if key == 'key' else None,
+                SimpleNamespace(door=door, responses=None),
+            ))
+            async with httpx.AsyncClient(transport=StreamingASGITransport(app), base_url='http://test') as client:
+                async with client.stream('POST', '/v1/responses', json={'model': 'test', 'input': 'Hi', 'store': False, 'stream': True},
+                                         headers={'authorization': 'Bearer key'}) as answer:
+                    assert answer.status_code == 200
+                    seen = []
+                    async for line in answer.aiter_lines():
+                        if line.startswith('data: '):
+                            event = json.loads(line[6:])
+                            seen.append(event['type'])
+                            if event['type'] == 'response.reasoning_summary_text.delta':
+                                assert event['delta'] == 'Step 1. ' and not release.is_set()
+                                release.set()
+        assert 'response.output_text.delta' in seen and seen[-1] == 'response.completed'
+
+    # A buffering door would wait for `release` forever; fail instead of hanging.
+    asyncio.run(asyncio.wait_for(run(), 10))
+
+
+def test_hosted_models_reasoning_field_is_read_like_reasoning_content():
+    """OpenRouter and other hosted providers call the thinking `reasoning`, streamed or not."""
+    answer, _ = request_stream(Source([frame({'reasoning': 'Hosted thought'}), frame({'content': 'Answer'}), frame(finish='stop'), 'data: [DONE]\n\n']))
+    data = events(answer.text)
+    assert [e['delta'] for e in data if e['type'] == 'response.reasoning_summary_text.delta'] == ['Hosted thought']
+    result = data[-1]['response']
+    assert result['output'][0]['summary'][0]['text'] == 'Hosted thought'
+    assert result['output'][1]['content'][0]['text'] == 'Answer'
+    ordinary = response_body({'choices': [{'message': {'reasoning': 'Hosted thought', 'content': 'Answer'}, 'finish_reason': 'stop'}]}, {'model': 'test'})
+    assert ordinary['output'][0]['summary'][0]['text'] == 'Hosted thought'

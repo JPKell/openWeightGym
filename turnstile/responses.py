@@ -212,7 +212,7 @@ def response_body(chat, request):
             raise Problem('Upstream returned an invalid chat message.', 502, 'invalid_upstream_response')
         status, incomplete = completion_status(choice.get('finish_reason'))
         output = []
-        reasoning = message.get('reasoning_content')
+        reasoning = message.get('reasoning_content') if message.get('reasoning_content') is not None else message.get('reasoning')
         if reasoning:
             if not isinstance(reasoning, str):
                 raise Problem('Upstream returned invalid reasoning.', 502, 'invalid_upstream_response')
@@ -382,9 +382,11 @@ class ResponseStream:
                 delta = choice.get('delta') or {}
                 if delta.get('function_call'):
                     raise Problem('Upstream returned a legacy function call without an ID.', 502, 'unsupported_output')
-                for kind in ('reasoning_content', 'content', 'refusal'):
-                    if delta.get(kind) is not None and (delta[kind] or kind != 'reasoning_content'):
-                        events += self.delta(kind, delta[kind])
+                # Hosted providers (OpenRouter and others) name the thinking `reasoning`.
+                thought = delta.get('reasoning_content') if delta.get('reasoning_content') is not None else delta.get('reasoning')
+                for kind, text in (('reasoning_content', thought or None), ('content', delta.get('content')), ('refusal', delta.get('refusal'))):
+                    if text is not None:
+                        events += self.delta(kind, text)
                 for call in delta.get('tool_calls') or []:
                     events += self.function_delta(call)
                 if choice.get('finish_reason'):

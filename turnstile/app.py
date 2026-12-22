@@ -48,6 +48,7 @@ from starlette.applications import Starlette
 from starlette.requests import Request
 from loadcoach.client_origin import ClientOrigin
 from turnstile.accesses import ClientAccesses
+from turnstile.asgi_stream import StreamingASGITransport
 from turnstile import sso_routes
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
@@ -3959,7 +3960,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     async def lifespan(app):
         """Keep the plugin synchronization and the daily tidying with turnstile, independent of the weightroom page process."""
         own = Path(settings.auth_key_file) if settings.auth_key_file else None
-        batch_work.door = httpx.AsyncClient(transport=httpx.ASGITransport(app=observation.internal(app), client=("127.0.0.1", 1)), base_url=f"http://turnstile.internal:{settings.ports[0]}")
+        # Responses reads its own chat completions through this door, so it must stream.
+        batch_work.door = httpx.AsyncClient(transport=StreamingASGITransport(app=observation.internal(app), client=("127.0.0.1", 1)), base_url=f"http://turnstile.internal:{settings.ports[0]}")
         extractions.door = batch_work.door
         extractions.store.interrupted()
         extractions.store.prune()
