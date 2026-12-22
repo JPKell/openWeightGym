@@ -14,8 +14,7 @@ REAL_BUILD_ENVIRONMENT = build.build_environment
 
 
 @pytest.mark.parametrize("label", ["Strata", "stable-diffusion.cpp", "audio.cpp"])
-@pytest.mark.parametrize("manager,package", [("apt-get", "nvidia-cuda-toolkit"), ("pacman", "cuda"),
-                                            ("dnf", "cuda-toolkit"), ("zypper", "cuda-toolkit")])
+@pytest.mark.parametrize("manager,package", [("apt-get", "nvidia-cuda-toolkit"), ("pacman", "cuda")])
 def test_optional_builders_install_cuda_once_and_keep_it(engine_installer, supply_build_packages, label, manager, package):
     run, _, commands, calls = engine_installer
     supply_build_packages(manager)

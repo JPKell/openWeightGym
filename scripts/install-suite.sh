@@ -637,7 +637,6 @@ as_postgres() { (cd / && sudo -n -u postgres "$@"); }
 postgresql_packages() {
   case "$PKG_MANAGER" in
     apt) echo postgresql postgresql-client ;;
-    dnf|zypper) echo postgresql-server postgresql ;;
     pacman) echo postgresql ;;
   esac
 }
@@ -678,18 +677,13 @@ start_postgresql() {
   local data='' version='' initdb='' initdb_options=(--auth-local=peer --auth-host=scram-sha-256 --encoding=UTF8)
   case "$PKG_MANAGER" in
     pacman) data=/var/lib/postgres/data ;;
-    dnf|zypper) data=/var/lib/pgsql/data ;;
   esac
   if [[ -n $data ]] && ! sudo -n test -f "$data/PG_VERSION" </dev/null; then
-    if [[ $PKG_MANAGER == dnf ]] && command -v postgresql-setup >/dev/null; then
-      try_step 'Creating the PostgreSQL database cluster' \
-        sudo -n env "PGSETUP_INITDB_OPTIONS=${initdb_options[*]}" postgresql-setup --initdb
-    else
-      initdb=$(initdb_program) || die "PostgreSQL is installed, but its initdb program is not to be found." \
-        "Install the server package: $(pkg_command "$(postgresql_packages)")" "${PG_INSTEAD[@]}"
-      try_step 'Creating the PostgreSQL database cluster' as_postgres "$initdb" -D "$data" "${initdb_options[@]}" --locale=C.UTF-8
-    fi || die "PostgreSQL's database cluster could not be created in $data." \
-      "Create it yourself: sudo -u postgres ${initdb:-initdb} -D $data ${initdb_options[*]}" "${PG_INSTEAD[@]}"
+    initdb=$(initdb_program) || die "PostgreSQL is installed, but its initdb program is not to be found." \
+      "Install the server package: $(pkg_command "$(postgresql_packages)")" "${PG_INSTEAD[@]}"
+    try_step 'Creating the PostgreSQL database cluster' as_postgres "$initdb" -D "$data" "${initdb_options[@]}" --locale=C.UTF-8 ||
+      die "PostgreSQL's database cluster could not be created in $data." \
+        "Create it yourself: sudo -u postgres ${initdb:-initdb} -D $data ${initdb_options[*]}" "${PG_INSTEAD[@]}"
   fi
   # Debian and Ubuntu make a cluster when the package is installed, unless that is turned off.
   if [[ $PKG_MANAGER == apt ]] && command -v pg_lsclusters >/dev/null && [[ -z $(pg_lsclusters -h 2>/dev/null) ]]; then
@@ -727,8 +721,6 @@ install_pgvector_package() {
       else
         package=$(apt-cache pkgnames 2>/dev/null | grep -E '^postgresql-[0-9]+-pgvector$' | sort -V | tail -1 || true)
       fi ;;
-    dnf) package=pgvector ;;
-    zypper) package=postgresql${major}-pgvector ;;
     pacman) package=pgvector ;;
   esac
   local skip="pgvector is optional: run this again without --pgvector to go on without it"

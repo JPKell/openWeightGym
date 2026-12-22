@@ -54,8 +54,6 @@ def fake_programs(tmp_path, *names, script="#!/bin/sh\nexit 0\n") -> str:
 @pytest.mark.parametrize("family,tool,expected,typed", [
     ("arch", "pacman", "pacman -S --needed --noconfirm", "sudo pacman -S --needed postgresql"),
     ("debian", "apt-get", "/usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y", "sudo apt-get install postgresql"),
-    ("fedora", "dnf", "dnf install -y", "sudo dnf install postgresql"),
-    ("suse", "zypper", "zypper --non-interactive install", "sudo zypper install postgresql"),
 ])
 def test_package_managers_are_told_never_to_ask(tmp_path, family, tool, expected, typed):
     answer = bash(tmp_path, f'OS_FAMILY={family}\ndetect_package_manager\n'
@@ -65,13 +63,26 @@ def test_package_managers_are_told_never_to_ask(tmp_path, family, tool, expected
     assert answer.stdout.splitlines() == [expected, typed]
 
 
-def test_os_release_names_opensuse_as_its_own_family(tmp_path):
-    release = tmp_path / "os-release"
-    release.write_text('NAME="openSUSE Leap"\nID="opensuse-leap"\nID_LIKE="suse opensuse"\nVERSION_ID="16.0"\n')
-    script = one_function("scripts/lib/detect.sh", "detect_os").replace("/etc/os-release", str(release))
+@pytest.mark.parametrize("release,family", [
+    ('NAME="Ubuntu"\nID=ubuntu\nID_LIKE=debian\n', "debian"),
+    ('NAME="EndeavourOS"\nID=endeavouros\nID_LIKE=arch\n', "arch"),
+    ('NAME="openSUSE Leap"\nID="opensuse-leap"\nID_LIKE="suse opensuse"\n', "other"),  # retired 2026-12-21: not supported
+    ('NAME="Fedora Linux"\nID=fedora\n', "other"),
+])
+def test_os_release_names_the_supported_families(tmp_path, release, family):
+    path = tmp_path / "os-release"
+    path.write_text(release)
+    script = one_function("scripts/lib/detect.sh", "detect_os").replace("/etc/os-release", str(path))
     answer = bash(tmp_path, script + '\ndetect_os\necho "$OS_FAMILY"')
     assert answer.returncode == 0, answer.stderr
-    assert answer.stdout.strip() == "suse"
+    assert answer.stdout.strip() == family
+
+
+def test_dnf_zypper_and_yum_are_never_used_even_when_present(tmp_path):
+    answer = bash(tmp_path, 'OS_FAMILY=other\ndetect_package_manager\nprintf "[%s]" "$PKG_MANAGER"',
+                  env={"PATH": fake_programs(tmp_path, "dnf", "zypper", "yum")})
+    assert answer.returncode == 0, answer.stderr
+    assert answer.stdout in ("[]", "[apt]", "[pacman]")  # only apt or pacman, when the machine running the checks has one
 
 
 def test_a_stop_is_loud_with_the_log_and_numbered_next_steps(tmp_path):
@@ -164,8 +175,7 @@ sudo() {
 
 def postgresql_fixture(manager: str) -> str:
     """install-suite.sh's own PostgreSQL functions, for one package manager and a stand-in sudo."""
-    install = {"pacman": "pacman -S --needed --noconfirm", "apt": "env DEBIAN_FRONTEND=noninteractive apt-get install -y",
-               "dnf": "dnf install -y", "zypper": "zypper --non-interactive install"}[manager]
+    install = {"pacman": "pacman -S --needed --noconfirm", "apt": "env DEBIAN_FRONTEND=noninteractive apt-get install -y"}[manager]
     return (f"PKG_MANAGER={manager}\nPKG_INSTALL=({install})\nOS_NAME=Fixture\nOWG_RETRY_COMMAND=install.sh\n"
             "INSTALL_POSTGRESQL=1 PROVISION_POSTGRESQL=1 DRY_RUN=0\nui_sudo() { :; }\ndie() { ui_die \"$@\"; }\n"
             + pg_instead() + "\n" + POSTGRES_SUDO + "\n".join(
@@ -178,8 +188,8 @@ systemd_here = pytest.mark.skipif(not Path("/run/systemd/system").is_dir(), reas
 
 
 @systemd_here
-@pytest.mark.parametrize("manager,data", [("pacman", "/var/lib/postgres/data"), ("zypper", "/var/lib/pgsql/data")])
-def test_arch_and_opensuse_get_a_cluster_with_password_logins_over_tcp(tmp_path, manager, data):
+@pytest.mark.parametrize("manager,data", [("pacman", "/var/lib/postgres/data")])
+def test_arch_gets_a_cluster_with_password_logins_over_tcp(tmp_path, manager, data):
     calls = tmp_path / "calls"
     answer = bash(tmp_path, postgresql_fixture(manager) + "\ninstall_postgresql_packages",
                   env={"CALLS": str(calls), "PATH": fake_programs(tmp_path, "initdb")}, stdin="y\ny\ny\n")
@@ -190,18 +200,6 @@ def test_arch_and_opensuse_get_a_cluster_with_password_logins_over_tcp(tmp_path,
     assert "sudo systemctl enable --now postgresql.service" in made
     if manager == "pacman":
         assert "sudo pacman -S --needed --noconfirm postgresql\n" in made
-
-
-@systemd_here
-def test_fedora_and_rhel_create_their_cluster_with_postgresql_setup(tmp_path):
-    calls = tmp_path / "calls"
-    answer = bash(tmp_path, postgresql_fixture("dnf") + "\ninstall_postgresql_packages",
-                  env={"CALLS": str(calls), "PATH": fake_programs(tmp_path, "postgresql-setup")})
-    assert answer.returncode == 0, answer.stdout + answer.stderr
-    made = calls.read_text()
-    assert "sudo dnf install -y postgresql-server postgresql\n" in made
-    assert ("sudo env PGSETUP_INITDB_OPTIONS=--auth-local=peer --auth-host=scram-sha-256 --encoding=UTF8 "
-            "postgresql-setup --initdb") in made
 
 
 @systemd_here
@@ -410,14 +408,14 @@ def test_an_unexpected_failure_keeps_its_exit_status_and_says_where(tmp_path, sc
 def test_awk_is_installed_before_anything_needs_it(tmp_path):
     calls = tmp_path / "calls"
     answer = bash(tmp_path, r'''
-PKG_MANAGER=zypper PKG_INSTALL=(zypper --non-interactive install)
+PKG_MANAGER=pacman PKG_INSTALL=(pacman -S --needed --noconfirm)
 ui_sudo() { :; }
 command() { [[ $1 == -v && $2 == awk ]] && return 1; builtin command "$@"; }
 sudo() { [[ $1 == -n ]] && shift; printf '%s\n' "$*" >>"$CALLS"; }
 ''' + one_function("install.sh", "install_packages") + "\n" + one_function("install.sh", "core_tools") + "\ncore_tools",
                   env={"CALLS": str(calls)})
     assert answer.returncode == 0, answer.stderr
-    assert calls.read_text() == "zypper --non-interactive install gawk\n"
+    assert calls.read_text() == "pacman -S --needed --noconfirm gawk\n"
 
 
 def test_time_zones_work_without_the_system_database():
@@ -455,7 +453,7 @@ def test_an_unexpected_failure_in_the_piped_installer_names_install_sh(tmp_path)
 @pytest.mark.parametrize("manager,os_id,log,why,step", [
     ("apt", "ubuntu", "ERROR: Could not install packages due to an OSError: [Errno 28] No space left on device",
      "The disk is full", "df -h"),
-    ("dnf", "fedora", "bash: line 1: 4242 Killed                  cmake --build build", "ran out of memory", "dmesg"),
+    ("pacman", "arch", "bash: line 1: 4242 Killed                  cmake --build build", "ran out of memory", "dmesg"),
     ("apt", "debian", "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 812 (unattended-upgr)",
      "Another program is installing", "sudo dpkg --configure -a"),
     ("pacman", "arch", "error: failed to init transaction (unable to lock database)", "Another program is installing",
@@ -467,19 +465,19 @@ def test_an_unexpected_failure_in_the_piped_installer_names_install_sh(tmp_path)
     ("apt", "ubuntu", "  ╰─▶ dns error: failed to lookup address information: Temporary failure in name resolution\n"
      "      error sending request for url (https://files.pythonhosted.org/packages/numpy.whl)",
      "could not reach files.pythonhosted.org", "curl -sSI https://files.pythonhosted.org"),
-    ("zypper", "opensuse-tumbleweed", "curl: (60) SSL certificate problem: unable to get local issuer certificate",
-     "certificate could not be checked", "sudo zypper install ca-certificates"),
-    ("dnf", "rocky", "No match for argument: pgvector", "not found in this system's software sources", "sudo crb enable"),
+    ("apt", "ubuntu", "curl: (60) SSL certificate problem: unable to get local issuer certificate",
+     "certificate could not be checked", "sudo apt-get install ca-certificates"),
+    ("apt", "ubuntu", "E: Unable to locate package pgvector", "not found in this system's software sources", "add-apt-repository universe"),
     ("apt", "ubuntu", "error: command 'gcc' failed: No such file or directory", "C and C++ compiler",
      "sudo apt-get install git cmake build-essential"),
-    ("zypper", "opensuse-leap", "bash: line 1: cmake: command not found", "cmake is not installed", "sudo zypper install cmake"),
+    ("pacman", "arch", "bash: line 1: cmake: command not found", "cmake is not installed", "sudo pacman -S --needed cmake"),
     ("apt", "ubuntu", "[Errno 98] error while attempting to bind on address ('0.0.0.0', 8440): address already in use",
      "(8440) is taken", 'sport = :8440'),
     ("apt", "debian", "ERROR:    [Errno 98] error while attempting to bind on address ('0.0.0.0', 8440): [errno 98] address already in use",
      "(8440) is taken", 'sport = :8440'),
-    ("zypper", "opensuse-microos", "mkdir: cannot create directory '/usr/lib/x': Read-only file system", "read-only",
-     "transactional-update"),
-    ("dnf", "fedora", "sudo: a password is required", "could not ask for your password", "sudo -v"),
+    ("pacman", "steamos", "mkdir: cannot create directory '/usr/lib/x': Read-only file system", "read-only",
+     "findmnt -O ro"),
+    ("apt", "ubuntu", "sudo: a password is required", "could not ask for your password", "sudo -v"),
 ])
 def test_a_failed_steps_own_words_name_the_cause_and_the_fix_for_this_system(tmp_path, manager, os_id, log, why, step):
     answer = bash(tmp_path, f'PKG_MANAGER={manager} OS_ID={os_id} OS_NAME={os_id} PKG_INSTALL=({manager})\n'

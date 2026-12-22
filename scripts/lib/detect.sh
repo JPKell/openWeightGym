@@ -6,9 +6,9 @@
 [[ -n ${OWG_DETECT_LOADED:-} ]] && return 0
 OWG_DETECT_LOADED=1
 
-# OS_NAME (for people), OS_ID, OS_FAMILY (arch, debian, fedora, suse or other), OS_ARCH, OS_WSL (0/1).
+# OS_NAME (for people), OS_ID, OS_FAMILY (arch, debian or other), OS_ARCH. Other systems are not supported.
 detect_os() {
-  OS_NAME=$(uname -s) OS_ID=unknown OS_FAMILY=other OS_ARCH=$(uname -m) OS_WSL=0
+  OS_NAME=$(uname -s) OS_ID=unknown OS_FAMILY=other OS_ARCH=$(uname -m)
   if [[ -r /etc/os-release ]]; then
     local ID='' ID_LIKE='' PRETTY_NAME=''
     # shellcheck disable=SC1091
@@ -17,35 +17,27 @@ detect_os() {
     case " ${ID:-} ${ID_LIKE:-} " in
       *' arch '*|*' archarm '*|*' manjaro '*|*' endeavouros '*|*' cachyos '*) OS_FAMILY=arch ;;
       *' debian '*|*' ubuntu '*) OS_FAMILY=debian ;;
-      *' fedora '*|*' rhel '*|*' centos '*|*' rocky '*|*' almalinux '*) OS_FAMILY=fedora ;;
-      *' suse '*|*' opensuse '*|*' sles '*|*' opensuse-'*) OS_FAMILY=suse ;;
     esac
   fi
-  grep -qi microsoft /proc/version 2>/dev/null && OS_WSL=1
   return 0
 }
 
-# PKG_MANAGER (apt, dnf, zypper or pacman; empty when unknown) and PKG_INSTALL: the command, as an
+# PKG_MANAGER (apt or pacman; empty when unknown) and PKG_INSTALL: the command, as an
 # array, that installs packages with sudo and asks nothing. The family's own manager comes first,
 # so a stray copy of another one is never used.
 detect_package_manager() {
   PKG_INSTALL=() PKG_MANAGER=''
   local candidate
-  local -a order=(apt-get dnf zypper pacman yum)
+  local -a order=(apt-get pacman)
   case "${OS_FAMILY:-other}" in
     arch) order=(pacman "${order[@]}") ;;
     debian) order=(apt-get "${order[@]}") ;;
-    fedora) order=(dnf yum "${order[@]}") ;;
-    suse) order=(zypper "${order[@]}") ;;
   esac
   for candidate in "${order[@]}"; do
     command -v "$candidate" >/dev/null || continue
     case "$candidate" in
       pacman) PKG_MANAGER=pacman PKG_INSTALL=(pacman -S --needed --noconfirm) ;;
       apt-get) PKG_MANAGER=apt PKG_INSTALL=(/usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y) ;;
-      dnf) PKG_MANAGER=dnf PKG_INSTALL=(dnf install -y) ;;
-      yum) PKG_MANAGER=dnf PKG_INSTALL=(yum install -y) ;;
-      zypper) PKG_MANAGER=zypper PKG_INSTALL=(zypper --non-interactive install) ;;
     esac
     break
   done
@@ -56,8 +48,6 @@ detect_package_manager() {
 pkg_command() {
   case "$PKG_MANAGER" in
     apt) printf 'sudo apt-get install %s' "$*" ;;
-    dnf) printf 'sudo %s install %s' "${PKG_INSTALL[0]:-dnf}" "$*" ;;
-    zypper) printf 'sudo zypper install %s' "$*" ;;
     pacman) printf 'sudo pacman -S --needed %s' "$*" ;;
     *) printf "install with your distribution's package manager: %s" "$*" ;;
   esac
@@ -67,8 +57,6 @@ pkg_command() {
 pkg_refresh_hint() {
   case "$PKG_MANAGER" in
     apt) printf 'Refresh the package lists: sudo apt-get update' ;;
-    dnf) printf 'Refresh the package lists: sudo %s makecache --refresh' "${PKG_INSTALL[0]:-dnf}" ;;
-    zypper) printf 'Refresh the repositories: sudo zypper refresh' ;;
     pacman) printf 'Bring the system up to date (Arch installs only against current package lists): sudo pacman -Syu' ;;
     *) printf 'Check that your package manager can install packages' ;;
   esac
@@ -89,22 +77,14 @@ build_dependency_packages() {  # build_dependency_packages tools|openssl|cuda|vu
     *:tools) build_packages ;;
     apt:openssl) echo pkg-config libssl-dev ;;
     pacman:openssl) echo pkgconf openssl ;;
-    dnf:openssl) echo pkgconf-pkg-config openssl-devel ;;
-    zypper:openssl) echo pkg-config libopenssl-devel ;;
-    apt:espeak|zypper:espeak) echo libespeak-ng1 ;;
-    dnf:espeak) echo espeak-ng-libs ;;
+    apt:espeak) echo libespeak-ng1 ;;
     pacman:espeak) echo espeak-ng ;;
     apt:cuda) echo nvidia-cuda-toolkit ;;
     pacman:cuda) echo cuda ;;
-    dnf:cuda|zypper:cuda) echo cuda-toolkit ;;
     apt:vulkan) echo libvulkan-dev glslc spirv-headers ;;
     pacman:vulkan) echo vulkan-headers vulkan-icd-loader shaderc spirv-headers ;;
-    dnf:vulkan) echo vulkan-loader-devel glslc spirv-headers-devel ;;
-    zypper:vulkan) echo vulkan-devel shaderc spirv-headers-devel ;;
     apt:rocm) echo hipcc libhipblas-dev librocblas-dev ;;
     pacman:rocm) echo hip-runtime-amd hipblas rocblas ;;
-    dnf:rocm) echo rocm-hip-devel hipblas-devel rocblas-devel ;;
-    zypper:rocm) echo hip-devel hipblas-devel rocblas-devel ;;
     *) return 1 ;;
   esac
 }
@@ -124,20 +104,12 @@ package_for() {  # package_for git|libgomp.so.1|libvulkan.so.1|libssl.so.3 ...
     apt:polkit) echo polkitd ;;
     *:polkit) echo polkit ;;
     apt:libgomp.so.1) echo libgomp1 ;;
-    dnf:libgomp.so.1) echo libgomp ;;
-    zypper:libgomp.so.1) echo libgomp1 ;;
     pacman:libgomp.so.1) echo gcc-libs ;;
     apt:libvulkan.so.1) echo libvulkan1 ;;
-    dnf:libvulkan.so.1) echo vulkan-loader ;;
-    zypper:libvulkan.so.1) echo libvulkan1 ;;
     pacman:libvulkan.so.1) echo vulkan-icd-loader ;;
     apt:libssl.so.3|apt:libcrypto.so.3) echo libssl3 ;;
-    dnf:libssl.so.3|dnf:libcrypto.so.3) echo openssl-libs ;;
-    zypper:libssl.so.3|zypper:libcrypto.so.3) echo libopenssl3 ;;
     pacman:libssl.so.3|pacman:libcrypto.so.3) echo openssl ;;
     apt:libstdc++.so.6) echo libstdc++6 ;;
-    dnf:libstdc++.so.6) echo libstdc++ ;;
-    zypper:libstdc++.so.6) echo libstdc++6 ;;
     pacman:libstdc++.so.6) echo gcc-libs ;;
     *) return 1 ;;
   esac
@@ -441,13 +413,13 @@ diagnose_log() {
       'Close what uses a lot of memory (a running model, a browser), then carry on' \
       'See what was stopped: sudo dmesg | grep -i "out of memory"'
   fi
-  if diagnose__has 'Could not get lock|Unable to acquire the dpkg frontend lock|unable to lock database|System management is locked|Waiting for process with pid|holding the yum lock|Failed to obtain the transaction lock'; then
+  if diagnose__has 'Could not get lock|Unable to acquire the dpkg frontend lock|unable to lock database|System management is locked|Waiting for process with pid'; then
     case "$PKG_MANAGER" in
       apt) stale='If nothing else is installing, finish the update that was cut short: sudo dpkg --configure -a' ;;
       pacman) stale='If nothing else is installing, the lock was left by an update that stopped: sudo rm /var/lib/pacman/db.lck' ;;
     esac
     diagnose__cause 'Another program is installing or updating software at the same time.' \
-      'Let it finish (often an automatic update or the software centre); this shows it: ps -ef | grep -E "apt|dpkg|dnf|yum|zypper|pacman|packagekit" | grep -v grep' \
+      'Let it finish (often an automatic update or the software centre); this shows it: ps -ef | grep -E "apt|dpkg|pacman|packagekit" | grep -v grep' \
       "$stale"
   fi
   if diagnose__has 'dpkg was interrupted'; then
@@ -455,7 +427,7 @@ diagnose_log() {
   fi
   if diagnose__has 'Read-only file system|\bEROFS\b'; then
     diagnose__cause 'A folder it had to change is on a read-only file system.' \
-      'On an image-based system (Fedora Silverblue or Kinoite, openSUSE Aeon or MicroOS, SteamOS) system packages are added another way: rpm-ostree install PACKAGE, or sudo transactional-update pkg install PACKAGE, then restart' \
+      'On an image-based system (SteamOS, for one) system packages cannot be added this way: add them as that system describes, then restart' \
       'Otherwise, see which drives are read-only: findmnt -O ro'
   fi
   if diagnose__has 'is not in the sudoers file|may not run sudo|is not allowed to execute'; then
@@ -468,8 +440,6 @@ diagnose_log() {
     case "$PKG_MANAGER" in
       pacman) keys='Renew the signing keys, then bring the system up to date: sudo pacman -Sy archlinux-keyring && sudo pacman -Syu' ;;
       apt) keys='A software source in /etc/apt/sources.list.d has a missing or expired key (NO_PUBKEY or EXPKEYSIG above): renew its key or remove that source, then: sudo apt-get update' ;;
-      dnf) keys="Bring the system up to date, which renews the keys: sudo ${PKG_INSTALL[0]:-dnf} upgrade --refresh" ;;
-      zypper) keys='Refresh the repositories and accept their new keys: sudo zypper refresh' ;;
       *) keys="Renew your package manager's signing keys" ;;
     esac
     diagnose__cause "The package manager could not check a package's signature: its signing keys are missing or out of date." "$keys"
@@ -498,9 +468,8 @@ diagnose_log() {
   if diagnose__has 'HTTP (Error )?429|429 Too Many Requests|rate limit exceeded'; then
     diagnose__cause 'A server is limiting how often this machine may download from it.' 'Wait a few minutes: the limit lifts by itself'
   fi
-  if diagnose__has 'Unable to locate package|has no installation candidate|No match for argument|error: target not found|No provider of|nothing provides|Unable to find a match'; then
+  if diagnose__has 'Unable to locate package|has no installation candidate|error: target not found'; then
     case "$OS_ID" in
-      rocky|almalinux|rhel|centos|ol) extra="On $OS_NAME some packages come from EPEL and CRB: sudo dnf install epel-release && sudo crb enable" ;;
       ubuntu) extra='On Ubuntu some come from the universe component: sudo add-apt-repository universe' ;;
     esac
     diagnose__cause "A package was not found in this system's software sources." "$(pkg_refresh_hint)" "$extra"

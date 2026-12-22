@@ -307,7 +307,7 @@ def test_piped_bootstrap_install_repair_uninstall_and_reinstall_preserves_data(t
         (commands / command).write_text("#!/usr/bin/env bash\nexit 91\n")
     server = request.getfixturevalue("local_postgres") if engine == "postgresql" else None
     if server:
-        for manager in ('apt-get', 'pacman', 'dnf', 'yum', 'zypper'):
+        for manager in ('apt-get', 'pacman'):
             (commands / manager).write_text("#!/usr/bin/env bash\nexit 0\n")
         (commands / "sudo").write_text('''#!/usr/bin/env bash
 set -euo pipefail
@@ -317,7 +317,7 @@ if [[ ${1:-} == -u && ${2:-} == postgres ]]; then shift 2; exec "$@"; fi
 if [[ ${1:-} == systemctl && ${2:-} == enable ]]; then exit 0; fi
 if [[ ${1:-} == test && ${2:-} == -f && ${3:-} == */PG_VERSION ]]; then exit 0; fi
 if [[ ${1:-} == env ]]; then shift; while [[ ${1:-} == *=* ]]; do shift; done; fi
-case "${1:-}" in apt-get|pacman|dnf|yum|zypper) exec "$@";; esac
+case "${1:-}" in apt-get|pacman) exec "$@";; esac
 exit 91
 ''')
     (commands / "loginctl").write_text('#!/usr/bin/env bash\n[[ $1 == show-user ]] && { echo no; exit 0; }; exit 91\n')

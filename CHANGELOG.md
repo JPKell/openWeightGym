@@ -4,6 +4,7 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased: suite standards, phases 4 and 5
 
+- Installer: Fedora/RHEL (dnf, yum), openSUSE (zypper) and WSL2 are no longer supported; apt (Debian, Ubuntu) and pacman (Arch) remain. Another system gets a warning and installs what it needs by hand. Every other installer path stays (phase 5 piece B, owner's choice).
 - Context benchmark: a context too large to load (llama-server runs out of GPU memory allocating the KV cache, as Qwen4 and Muse Glimmer do at their trained 1,048,576 tokens) now counts as "does not fit" and the search steps down. It was retried three times as a crash and failed the run.
 - `owg update` (and the installer, `owg repair` and `owg restart`, through the same helper) installs `uv.lock`'s version of every package the machine's services need, extras included, and only those that differ; without uv it uses pip. Until now updates added only missing core dependencies, so extras drifted: the front kept pypdf 6.20.1 after the lock moved to 6.21.4.
 - `owg data-fingerprint`: row counts and SHA-256 per table, file counts per folder and settings hashes, read-only; `--compare` flags anything that shrank or disappeared. Documented under Backups and restore.

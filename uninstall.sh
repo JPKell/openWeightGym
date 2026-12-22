@@ -101,7 +101,7 @@ load_ui() {
     done
   else
     command -v curl >/dev/null || boot_failed "The uninstaller needs curl, and it is not installed." \
-      "Install it: sudo apt-get install curl, sudo dnf install curl, sudo zypper install curl or sudo pacman -S curl"
+      "Install it: sudo apt-get install curl (Debian, Ubuntu) or sudo pacman -S curl (Arch)"
     base=$(mktemp -d)
     for part in ui detect receipt nas; do
       curl -fsSL --retry 2 "$OWG_RAW/$OWG_REF/scripts/lib/$part.sh" -o "$base/$part.sh" ||

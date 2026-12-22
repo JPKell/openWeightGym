@@ -331,7 +331,6 @@ def test_main_installer_does_not_configure_an_engine_that_was_not_installed(engi
 
 @pytest.mark.parametrize("manager,toolkit", [
     ("pacman", "cuda"), ("apt-get", "nvidia-cuda-toolkit"),
-    ("dnf", "cuda-toolkit"), ("zypper", "cuda-toolkit"),
 ])
 def test_source_build_installs_missing_cuda_toolkit(engine_installer, supply_build_packages, manager, toolkit):
     run, prefix, commands, calls = engine_installer

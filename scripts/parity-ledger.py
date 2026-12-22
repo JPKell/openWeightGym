@@ -75,6 +75,128 @@ WORK = {
 }
 
 
+# Installer paths (phase 5 piece B). Who uses each, from the two installations' receipts and shell
+# history on 2026-12-21: k-srv (front, Ubuntu 26.04, user mode) and jpk-main (compute, Arch, user mode).
+# A flag set through the interactive prompts counts as used. Flags not listed here: used by neither.
+INSTALLER_USED = {
+    "install.sh --dir": "both (owg passes it)",
+    "install.sh --topology": "both (prompt: front, compute)",
+    "install.sh --yes": "both (owg --yes)",
+    "install.sh --express": "both (alias of --yes)",
+    "install.sh --admin": "k-srv (prompt)",
+    "install.sh --front-url": "jpk-main (from --join)",
+    "install.sh --join": "jpk-main",
+    "install.sh --code": "jpk-main",
+    "install.sh --llama": "both (auto)",
+    "install.sh --database": "both (sqlite)",
+    "install.sh --platform-services": "both (default)",
+    "install.sh --wake-mac": "jpk-main (prompt)",
+    "install.sh --wake-address": "jpk-main (prompt)",
+    "install.sh --behind-proxy": "k-srv (prompt)",
+    "install.sh --plain": "both",
+    "install.sh --update": "both (owg update)",
+    "install.sh --components": "jpk-main (owg install)",
+    "install.sh --uninstall": "both (owg uninstall, before reinstalls)",
+    "install.sh --strata": "both (keep)",
+    "install.sh --strata-host-ram-mib": "both (default)",
+    "install.sh --sdcpp": "jpk-main (install)",
+    "install.sh --sdcpp-backend": "jpk-main (cuda)",
+    "install.sh --audiocpp": "jpk-main (install)",
+    "install.sh --audiocpp-backend": "jpk-main (cuda)",
+    "install.sh --whispercpp": "jpk-main (install)",
+    "install.sh --whispercpp-backend": "jpk-main (cuda)",
+    "install.sh --classifier-tools": "jpk-main (install)",
+    "install.sh --help": "both",
+    "install.sh -h": "both",
+    "install-suite.sh --install-postgresql": "neither (install.sh passes it only for PostgreSQL)",
+    "install-suite.sh --provision-postgresql": "neither (install.sh passes it only for PostgreSQL)",
+    "install-suite.sh --compute-url": "neither (install.sh passes it only for a front with a fixed compute)",
+    "uninstall.sh --dir": "both (owg uninstall)",
+    "uninstall.sh --plain": "both",
+    "uninstall.sh --yes": "both (owg uninstall --yes)",
+    "uninstall.sh --for-reinstall": "both (install.sh over an old installation)",
+    "uninstall.sh --help": "both",
+    "uninstall.sh -h": "both",
+    "mode user": "both",
+    "mode system (/opt/openweightgym, /etc/openweightgym, service account)": "neither",
+    "first install, interactive (curl piped to bash, prompts)": "k-srv (7 times), jpk-main (once)",
+    "first install, pairing (curl piped to bash with --join URL --code CODE)": "jpk-main (5 times)",
+    "topology all (front and compute on one machine)": "neither",
+    "topology front": "k-srv",
+    "topology compute": "jpk-main",
+    "distro apt (Debian, Ubuntu)": "k-srv (Ubuntu 26.04)",
+    "distro pacman (Arch)": "jpk-main (Omarchy)",
+    "distro dnf / yum (Fedora, RHEL)": "neither",
+    "distro zypper (openSUSE)": "neither",
+    "WSL2 notes and checks": "neither",
+    "database sqlite": "both",
+    "database postgresql (install, provision, pgvector, DSNs)": "neither",
+    "NAS model storage (owg nas, --nas*)": "neither",
+    "voice services (--voice)": "neither",
+    "power rule (--power-control)": "neither",
+    "linger (services run without a login)": "jpk-main (enabled), k-srv (wanted, not enabled)",
+}
+# The owner's piece B choice (2026-12-21): only these went; every other path stays.
+RETIRED = {
+    "distro dnf / yum (Fedora, RHEL)": "retired 2026-12-21 (phase 5 piece B)",
+    "distro zypper (openSUSE)": "retired 2026-12-21 (phase 5 piece B)",
+    "WSL2 notes and checks": "retired 2026-12-21 (phase 5 piece B)",
+}
+# Paths that are not flags: (id, where).
+INSTALLER_PATHS = [
+    ("mode user", "install.sh"),
+    ("mode system (/opt/openweightgym, /etc/openweightgym, service account)", "install.sh, uninstall.sh, scripts/lib/receipt.sh"),
+    ("first install, interactive (curl piped to bash, prompts)", "install.sh"),
+    ("first install, pairing (curl piped to bash with --join URL --code CODE)", "install.sh"),
+    ("topology all (front and compute on one machine)", "install.sh, scripts/install-suite.sh"),
+    ("topology front", "install.sh"),
+    ("topology compute", "install.sh"),
+    ("distro apt (Debian, Ubuntu)", "scripts/lib/detect.sh"),
+    ("distro pacman (Arch)", "scripts/lib/detect.sh"),
+    ("distro dnf / yum (Fedora, RHEL)", "scripts/lib/detect.sh, scripts/install-suite.sh"),
+    ("distro zypper (openSUSE)", "scripts/lib/detect.sh, scripts/install-suite.sh"),
+    ("WSL2 notes and checks", "install.sh, scripts/lib/detect.sh"),
+    ("database sqlite", "scripts/install-suite.sh"),
+    ("database postgresql (install, provision, pgvector, DSNs)", "scripts/install-suite.sh, uninstall.sh"),
+    ("NAS model storage (owg nas, --nas*)", "install.sh, scripts/lib/nas.sh, scripts/owg"),
+    ("voice services (--voice)", "install.sh, scripts/install-suite.sh"),
+    ("power rule (--power-control)", "install.sh"),
+    ("linger (services run without a login)", "install.sh"),
+]
+INSTALLER_TESTS = {
+    "mode system": r"--system|mode=system|SYSTEM=1",
+    "distro dnf": r"\bdnf\b|fedora",
+    "distro zypper": r"zypper|suse",
+    "distro apt": r"apt-get|ubuntu",
+    "distro pacman": r"pacman|\barch\b",
+    "WSL2": r"wsl|WSL",
+    "database postgresql": r"--database postgresql|provision-postgresql",
+    "NAS model": r"--nas|nas_share",
+    "voice services": r"'--voice'|--voice\b",
+    "power rule": r"power-control|power_rule",
+    "topology all": r"--topology all|'all'",
+    "first install, pairing": r"--join",
+    "first install, interactive": r"ask_yes_no|interactive",
+    "linger": r"linger",
+    "mode user": r"mode=user",
+    "database sqlite": r"--database sqlite",
+    "topology front": r"--topology front|'front'",
+    "topology compute": r"--topology compute|'compute'",
+}
+
+
+def installer_flags() -> list[tuple[str, str]]:
+    """Every option the installer scripts parse: (\"script --flag\", file)."""
+    found = []
+    for script in ("install.sh", "scripts/install-suite.sh", "uninstall.sh"):
+        text = (ROOT / script).read_text(encoding="utf-8")
+        for match in re.finditer(r"^\s+((?:--?[a-z][a-z0-9-]*\|?)+)\)", text, re.M):
+            for flag in match.group(1).split("|"):
+                if flag:
+                    found.append((f"{Path(script).name} {flag}", script))
+    return list(dict.fromkeys(found))
+
+
 def test_corpus() -> dict[str, str]:
     """Every test file's text, by name."""
     return {path.name: path.read_text(encoding="utf-8", errors="ignore") for path in sorted((ROOT / "tests").glob("*.py"))}
@@ -258,6 +380,24 @@ def rows(corpus: dict[str, str]) -> list[dict]:
                 "today": where,
                 "tests": covering(pattern, corpus),
                 "home": new_home("job", program, []),
+            }
+        )
+    passed = set(re.findall(r"--[a-z][a-z0-9-]*", " ".join(re.findall(r"options(?:\+?=)\(([^)]*)\)", (ROOT / "install.sh").read_text()))))
+    for name, where in installer_flags() + INSTALLER_PATHS:
+        used = INSTALLER_USED.get(name, "")
+        if not used and name.startswith("install-suite.sh "):
+            used = "both, through install.sh" if name.split()[1] in passed else "neither (direct runs of install-suite.sh only)"
+        flag = name.split()[-1] if name.split()[-1].startswith("-") else ""
+        key = next((key for key in INSTALLER_TESTS if name.startswith(key)), None)
+        pattern = re.compile(INSTALLER_TESTS[key]) if key else re.compile(r"""['"\s]""" + re.escape(flag) + r"""(?![\w-])""")
+        found.append(
+            {
+                "id": f"installer {name}",
+                "section": "Installer paths",
+                "feature": f"{name}: used by {used or 'neither'}",
+                "today": where,
+                "tests": covering(pattern, corpus),
+                "home": RETIRED.get(name, "kept (owner, 2026-12-21)"),
             }
         )
     return found

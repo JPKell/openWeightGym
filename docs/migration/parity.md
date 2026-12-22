@@ -12,7 +12,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
   "Ported" with the commit, "Verified live" with the date checked on k-srv or the node, and a bug
   that is not fixed during the move as "known, unchanged" in Notes (rule 1).
 
-1290 features; 0 without a test that names them.
+1404 features; 17 without a test that names them.
 
 ## Summary
 
@@ -33,6 +33,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | Abilities | 38 | 0 |
 | Commands | 77 | 0 |
 | Background jobs | 27 | 0 |
+| Installer paths | 114 | 17 |
 
 ## Pages
 
@@ -1398,3 +1399,122 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `job voice maintain` | voice: `maintain`, voice sessions | voice/service.py | test_parity_jobs | same program (7) |  |  |  |
 | `job voice-gateway reap` | voice-gateway: `reap`, ends idle calls | voice/gateway.py | test_voice_gateway | same program (7) |  |  |  |
 | `job voice-gateway refresh_prompts` | voice-gateway: `refresh_prompts`, saved voice prompts | voice/gateway.py | test_voice_admin, test_voice_prompt_recordings | same program (7) |  |  |  |
+
+## Installer paths
+
+| Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
+|---|---|---|---|---|---|---|---|
+| `installer install.sh --dir` | install.sh --dir: used by both (owg passes it) | install.sh | test_discard_install, test_engine_upgrades, test_install_components +7 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --system` | install.sh --system: used by neither | install.sh | test_engine_build_tools, test_installer_distros | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --topology` | install.sh --topology: used by both (prompt: front, compute) | install.sh | test_engine_build_tools, test_install_components, test_installer +4 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --yes` | install.sh --yes: used by both (owg --yes) | install.sh | test_discard_install, test_engine_build_tools, test_engine_upgrades +8 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --express` | install.sh --express: used by both (alias of --yes) | install.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --admin` | install.sh --admin: used by k-srv (prompt) | install.sh | test_installer, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --front-url` | install.sh --front-url: used by jpk-main (from --join) | install.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --machine-key-file` | install.sh --machine-key-file: used by neither | install.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --compute-url` | install.sh --compute-url: used by neither | install.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --join` | install.sh --join: used by jpk-main | install.sh | test_compute_nodes_browser, test_pairing, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --code` | install.sh --code: used by jpk-main | install.sh | test_compute_nodes_browser, test_node_designs, test_pairing +2 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --llama` | install.sh --llama: used by both (auto) | install.sh | test_install_components, test_installer, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --database` | install.sh --database: used by both (sqlite) | install.sh | test_install_components, test_installer, test_installer_distros | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --voice` | install.sh --voice: used by neither | install.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --platform-services` | install.sh --platform-services: used by both (default) | install.sh | test_platform_services | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --voice-key-file` | install.sh --voice-key-file: used by neither | install.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --power-control` | install.sh --power-control: used by neither | install.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --wake-mac` | install.sh --wake-mac: used by jpk-main (prompt) | install.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --wake-address` | install.sh --wake-address: used by jpk-main (prompt) | install.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --nas` | install.sh --nas: used by neither | install.sh | test_nas_mount | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --nas-user` | install.sh --nas-user: used by neither | install.sh | test_nas_mount | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --nas-at` | install.sh --nas-at: used by neither | install.sh | test_nas_mount | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --nas-storage` | install.sh --nas-storage: used by neither | install.sh | test_nas_mount | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --behind-proxy` | install.sh --behind-proxy: used by k-srv (prompt) | install.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --no-model` | install.sh --no-model: used by neither | install.sh | test_installer, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --no-linger` | install.sh --no-linger: used by neither | install.sh | test_installer | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --no-browser` | install.sh --no-browser: used by neither | install.sh | test_installer, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --ref` | install.sh --ref: used by neither | install.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --plain` | install.sh --plain: used by both | install.sh | test_nas_mount, test_settings_restart | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --update` | install.sh --update: used by both (owg update) | install.sh | test_installer_update | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --repair` | install.sh --repair: used by neither | install.sh | test_installer, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --components` | install.sh --components: used by jpk-main (owg install) | install.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --discard-install` | install.sh --discard-install: used by neither | install.sh | test_discard_install | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --services` | install.sh --services: used by neither | install.sh | test_install_components, test_installer, test_installer_distros +3 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --strata` | install.sh --strata: used by both (keep) | install.sh | test_engine_build_tools, test_install_components, test_installer_update | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --strata-host-ram-mib` | install.sh --strata-host-ram-mib: used by both (default) | install.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --sdcpp` | install.sh --sdcpp: used by jpk-main (install) | install.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --sdcpp-backend` | install.sh --sdcpp-backend: used by jpk-main (cuda) | install.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --audiocpp` | install.sh --audiocpp: used by jpk-main (install) | install.sh | test_engine_build_tools, test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --whispercpp` | install.sh --whispercpp: used by jpk-main (install) | install.sh | test_whispercpp | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --audiocpp-backend` | install.sh --audiocpp-backend: used by jpk-main (cuda) | install.sh | test_engine_build_tools, test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --whispercpp-backend` | install.sh --whispercpp-backend: used by jpk-main (cuda) | install.sh | test_whispercpp | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --classifier-tools` | install.sh --classifier-tools: used by jpk-main (install) | install.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --uninstall` | install.sh --uninstall: used by both (owg uninstall, before reinstalls) | install.sh | test_installer, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --everything` | install.sh --everything: used by neither | install.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --no-backup` | install.sh --no-backup: used by neither | install.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh -h` | install.sh -h: used by both | install.sh | fake_llama_server, test_app, test_installer +1 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install.sh --help` | install.sh --help: used by both | install.sh | fake_llama_server, test_app, test_identity_bundle +5 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --check` | install-suite.sh --check: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_engine_upgrades, test_installer, test_llamacpp_setup +1 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --dry-run` | install-suite.sh --dry-run: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_install_components, test_installer, test_sdcpp +1 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --services` | install-suite.sh --services: used by both, through install.sh | scripts/install-suite.sh | test_install_components, test_installer, test_installer_distros +3 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --preset` | install-suite.sh --preset: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_installer | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --database` | install-suite.sh --database: used by both, through install.sh | scripts/install-suite.sh | test_install_components, test_installer, test_installer_distros | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --dsn` | install-suite.sh --dsn: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_installer | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --install-postgresql` | install-suite.sh --install-postgresql: used by neither (install.sh passes it only for PostgreSQL) | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --provision-postgresql` | install-suite.sh --provision-postgresql: used by neither (install.sh passes it only for PostgreSQL) | scripts/install-suite.sh | test_installer | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --pgvector` | install-suite.sh --pgvector: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --strata` | install-suite.sh --strata: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_engine_build_tools, test_install_components, test_installer_update | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --strata-host-ram-mib` | install-suite.sh --strata-host-ram-mib: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --sdcpp` | install-suite.sh --sdcpp: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --sdcpp-backend` | install-suite.sh --sdcpp-backend: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --audiocpp` | install-suite.sh --audiocpp: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_engine_build_tools, test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --whispercpp` | install-suite.sh --whispercpp: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_whispercpp | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --audiocpp-backend` | install-suite.sh --audiocpp-backend: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_engine_build_tools, test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --whispercpp-backend` | install-suite.sh --whispercpp-backend: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_whispercpp | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --classifier-tools` | install-suite.sh --classifier-tools: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --no-start` | install-suite.sh --no-start: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --topology` | install-suite.sh --topology: used by both, through install.sh | scripts/install-suite.sh | test_engine_build_tools, test_install_components, test_installer +4 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --address` | install-suite.sh --address: used by both, through install.sh | scripts/install-suite.sh | test_setting_security, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --front-url` | install-suite.sh --front-url: used by both, through install.sh | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --compute-url` | install-suite.sh --compute-url: used by neither (install.sh passes it only for a front with a fixed compute) | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --llama-server` | install-suite.sh --llama-server: used by both, through install.sh | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --machine-name` | install-suite.sh --machine-name: used by both, through install.sh | scripts/install-suite.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --wake-mac` | install-suite.sh --wake-mac: used by both, through install.sh | scripts/install-suite.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --wake-address` | install-suite.sh --wake-address: used by both, through install.sh | scripts/install-suite.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --behind-proxy` | install-suite.sh --behind-proxy: used by both, through install.sh | scripts/install-suite.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --voice-model` | install-suite.sh --voice-model: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --platform-services` | install-suite.sh --platform-services: used by both, through install.sh | scripts/install-suite.sh | test_platform_services | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --start-new` | install-suite.sh --start-new: used by both, through install.sh | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --keep-existing-units` | install-suite.sh --keep-existing-units: used by both, through install.sh | scripts/install-suite.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --uv` | install-suite.sh --uv: used by both, through install.sh | scripts/install-suite.sh | test_locked_requirements | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --embedded` | install-suite.sh --embedded: used by both, through install.sh | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --non-interactive` | install-suite.sh --non-interactive: used by both, through install.sh | scripts/install-suite.sh | test_install_components, test_installer | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --yes` | install-suite.sh --yes: used by both, through install.sh | scripts/install-suite.sh | test_discard_install, test_engine_build_tools, test_engine_upgrades +8 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --root` | install-suite.sh --root: used by both, through install.sh | scripts/install-suite.sh | test_component_versions, test_data_fingerprint, test_engine_build_tools +7 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh -h` | install-suite.sh -h: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | fake_llama_server, test_app, test_installer +1 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --help` | install-suite.sh --help: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | fake_llama_server, test_app, test_identity_bundle +5 | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh --dir` | uninstall.sh --dir: used by both (owg uninstall) | uninstall.sh | test_discard_install, test_engine_upgrades, test_install_components +7 | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh --yes` | uninstall.sh --yes: used by both (owg uninstall --yes) | uninstall.sh | test_discard_install, test_engine_build_tools, test_engine_upgrades +8 | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh --everything` | uninstall.sh --everything: used by neither | uninstall.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh --purge` | uninstall.sh --purge: used by neither | uninstall.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh --no-backup` | uninstall.sh --no-backup: used by neither | uninstall.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh --for-reinstall` | uninstall.sh --for-reinstall: used by both (install.sh over an old installation) | uninstall.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh --plain` | uninstall.sh --plain: used by both | uninstall.sh | test_nas_mount, test_settings_restart | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh -h` | uninstall.sh -h: used by both | uninstall.sh | fake_llama_server, test_app, test_installer +1 | kept (owner, 2026-12-21) |  |  |  |
+| `installer uninstall.sh --help` | uninstall.sh --help: used by both | uninstall.sh | fake_llama_server, test_app, test_identity_bundle +5 | kept (owner, 2026-12-21) |  |  |  |
+| `installer mode user` | mode user: used by both | install.sh | test_components, test_discard_install, test_install_components +4 | kept (owner, 2026-12-21) |  |  |  |
+| `installer mode system (/opt/openweightgym, /etc/openweightgym, service account)` | mode system (/opt/openweightgym, /etc/openweightgym, service account): used by neither | install.sh, uninstall.sh, scripts/lib/receipt.sh | test_discard_install, test_engine_build_tools, test_installer_distros +1 | kept (owner, 2026-12-21) |  |  |  |
+| `installer first install, interactive (curl piped to bash, prompts)` | first install, interactive (curl piped to bash, prompts): used by k-srv (7 times), jpk-main (once) | install.sh | test_console_pages, test_install_components, test_installer +2 | kept (owner, 2026-12-21) |  |  |  |
+| `installer first install, pairing (curl piped to bash with --join URL --code CODE)` | first install, pairing (curl piped to bash with --join URL --code CODE): used by jpk-main (5 times) | install.sh | test_compute_nodes_browser, test_pairing, test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
+| `installer topology all (front and compute on one machine)` | topology all (front and compute on one machine): used by neither | install.sh, scripts/install-suite.sh | test_alert_designs, test_benchmark_run_designs, test_bookmarkable_views +30 | kept (owner, 2026-12-21) |  |  |  |
+| `installer topology front` | topology front: used by k-srv | install.sh | test_account_settings, test_alert_guidance, test_alerts +49 | kept (owner, 2026-12-21) |  |  |  |
+| `installer topology compute` | topology compute: used by jpk-main | install.sh | test_account_settings, test_alert_guidance, test_audio_install_targets +71 | kept (owner, 2026-12-21) |  |  |  |
+| `installer distro apt (Debian, Ubuntu)` | distro apt (Debian, Ubuntu): used by k-srv (Ubuntu 26.04) | scripts/lib/detect.sh | test_engine_build_tools, test_installer, test_installer_distros +2 | kept (owner, 2026-12-21) |  |  |  |
+| `installer distro pacman (Arch)` | distro pacman (Arch): used by jpk-main (Omarchy) | scripts/lib/detect.sh | test_engine_build_tools, test_installer, test_installer_distros +1 | kept (owner, 2026-12-21) |  |  |  |
+| `installer distro dnf / yum (Fedora, RHEL)` | distro dnf / yum (Fedora, RHEL): used by neither | scripts/lib/detect.sh, scripts/install-suite.sh | test_installer_distros | retired 2026-12-21 (phase 5 piece B) |  |  |  |
+| `installer distro zypper (openSUSE)` | distro zypper (openSUSE): used by neither | scripts/lib/detect.sh, scripts/install-suite.sh | test_installer_distros | retired 2026-12-21 (phase 5 piece B) |  |  |  |
+| `installer WSL2 notes and checks` | WSL2 notes and checks: used by neither | install.sh, scripts/lib/detect.sh | **none** | retired 2026-12-21 (phase 5 piece B) |  |  |  |
+| `installer database sqlite` | database sqlite: used by both | scripts/install-suite.sh | test_installer_distros | kept (owner, 2026-12-21) |  |  |  |
+| `installer database postgresql (install, provision, pgvector, DSNs)` | database postgresql (install, provision, pgvector, DSNs): used by neither | scripts/install-suite.sh, uninstall.sh | test_installer | kept (owner, 2026-12-21) |  |  |  |
+| `installer NAS model storage (owg nas, --nas*)` | NAS model storage (owg nas, --nas*): used by neither | install.sh, scripts/lib/nas.sh, scripts/owg | test_nas_mount | kept (owner, 2026-12-21) |  |  |  |
+| `installer voice services (--voice)` | voice services (--voice): used by neither | install.sh, scripts/install-suite.sh | test_install_components | kept (owner, 2026-12-21) |  |  |  |
+| `installer power rule (--power-control)` | power rule (--power-control): used by neither | install.sh | test_installer_distros | kept (owner, 2026-12-21) |  |  |  |
+| `installer linger (services run without a login)` | linger (services run without a login): used by jpk-main (enabled), k-srv (wanted, not enabled) | install.sh | test_installer, test_installer_distros | kept (owner, 2026-12-21) |  |  |  |

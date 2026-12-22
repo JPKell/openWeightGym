@@ -342,7 +342,7 @@ load_ui() {
     done
   else
     command -v curl >/dev/null || boot_failed "The installer needs curl, and it is not installed." \
-      "Install it: sudo apt-get install curl, sudo dnf install curl, sudo zypper install curl or sudo pacman -S curl"
+      "Install it: sudo apt-get install curl (Debian, Ubuntu) or sudo pacman -S curl (Arch)"
     BOOT=$(mktemp -d)
     for part in ui detect receipt nas; do
       curl -fsSL --retry 2 "$OWG_RAW/$OWG_REF/scripts/lib/$part.sh" -o "$BOOT/$part.sh" ||
@@ -459,12 +459,15 @@ warm_up() {
   detect_address
   detect_disk "$DIR"
 
-  [[ $(uname -s) == Linux ]] || ui_die "openWeightGym runs on Linux." "On Windows, use WSL2 with systemd turned on; macOS is not supported yet."
+  [[ $(uname -s) == Linux ]] || ui_die "openWeightGym runs on Linux: Debian or Ubuntu, or Arch and its derivatives." "Windows and macOS are not supported."
   case "$OS_ARCH" in
     x86_64|aarch64|arm64) ;;
     *) ui_die "This processor ($OS_ARCH) is not supported." "openWeightGym needs a 64-bit x86 or ARM machine." ;;
   esac
-  ui_ok "$OS_NAME" "$OS_ARCH$( ((OS_WSL)) && printf ' · WSL')"
+  ui_ok "$OS_NAME" "$OS_ARCH"
+  if [[ $OS_FAMILY == other ]]; then
+    ui_warn "$OS_NAME is not a supported system" "the installer knows Debian, Ubuntu and Arch (and their derivatives); install what it asks for by hand"
+  fi
 
   if ((EUID == 0 && !SYSTEM)); then
     ui_warn "Running as root" "the services will run as root; --system runs them as their own account instead"
@@ -483,19 +486,10 @@ warm_up() {
     if ((LINGER)); then ui_ok "systemd user services" "kept running after you log out"
     else ui_ok "systemd user services"; fi
   else
-    if ((OS_WSL)); then
-      ui_attention "systemd is not running in this WSL system, so the services will be set up but not started." \
-        "Switch it on: add these two lines to /etc/wsl.conf
-[boot]
-systemd=true" \
-        "Restart WSL: run wsl --shutdown in Windows, then open this system again" \
-        "Then start the services: owg start"
-    else
-      ui_attention "systemd user services are not running for this account, so the services will be set up but not started." \
-        "Log in as $(id -un) directly, or over SSH, rather than switching to it with su or sudo -i: systemd starts then" \
-        "Or keep them running without a log-in: sudo loginctl enable-linger $(id -un)" \
-        "Then start the services: owg start"
-    fi
+    ui_attention "systemd user services are not running for this account, so the services will be set up but not started." \
+      "Log in as $(id -un) directly, or over SSH, rather than switching to it with su or sudo -i: systemd starts then" \
+      "Or keep them running without a log-in: sudo loginctl enable-linger $(id -un)" \
+      "Then start the services: owg start"
   fi
 
   case "$GPU_KIND" in

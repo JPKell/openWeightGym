@@ -1109,7 +1109,7 @@ scripts/install-suite.sh --non-interactive --yes \
   --install-postgresql --provision-postgresql --pgvector
 ```
 
-The package installer supports apt, dnf, and pacman. PostgreSQL provisioning also requires a
+The package installer supports apt and pacman. PostgreSQL provisioning also requires a
 working local PostgreSQL service and `sudo` access. Selected units are rendered for the checkout
 path rather than retaining the repository's example paths. By default, existing configured
 services are enabled and restarted; `--no-start` only installs and enables them.

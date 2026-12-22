@@ -61,7 +61,7 @@ install_build_requirements() {
   ((${#missing[@]})) || return 0
   detect_package_manager
   ((${#PKG_INSTALL[@]})) || ui_die "Building $label needs: ${missing[*]}, and no supported package manager was found." \
-    "Use a system with apt, dnf, zypper or pacman, then retry the installation."
+    "Use Debian, Ubuntu or Arch (apt or pacman), or install them by hand, then retry the installation."
   local -A seen=()
   for group in "${missing[@]}"; do
     [[ $group != cuda ]] || hints+=("CUDA package sources: https://docs.nvidia.com/cuda/cuda-installation-guide-linux/")
