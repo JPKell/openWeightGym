@@ -89,5 +89,5 @@ warn_unused_configs = true
 # New modules are listed below with strict checking and must stay at zero.
 
 [[tool.mypy.overrides]]
-module = ["loadcoach.suite_log", "loadcoach.suite_health", "loadcoach.suite_errors", "loadcoach.data_fingerprint"]
+module = ["loadcoach.suite_log", "loadcoach.suite_health", "loadcoach.suite_errors", "loadcoach.data_fingerprint", "loadcoach.suite_settings"]
 strict = true

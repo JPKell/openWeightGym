@@ -4,6 +4,9 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased: suite standards, phases 4 and 5
 
+- Settings from the environment (phase 6 step 1): a variable named for a settings file and key, such as `OWG_WEIGHTROOM__PORT` or `OWG_WEIGHTROOM__TURNSTILE__PORTS`, overrides the file and its defaults. Tables stay in the files; secrets come only through `*_FILE` paths. Each program logs once which keys it still reads from TOML. Without variables nothing changes. See Settings, data and privacy.
+- Start-up: a program migrating a store that another holds (Turnstile's start-up tidy keeps the shared store busy for about five seconds) now waits up to two minutes for it. ToolLocker and Weight Room failed their start-up with "database is locked" and came back only when systemd restarted them.
+- `owg repair` knows every migration stream; it warned "unknown migration stream 'components.versions'" because it kept its own, incomplete list.
 - Installer: Fedora/RHEL (dnf, yum), openSUSE (zypper) and WSL2 are no longer supported; apt (Debian, Ubuntu) and pacman (Arch) remain. Another system gets a warning and installs what it needs by hand. Every other installer path stays (phase 5 piece B, owner's choice).
 - Context benchmark: a context too large to load (llama-server runs out of GPU memory allocating the KV cache, as Qwen4 and Muse Glimmer do at their trained 1,048,576 tokens) now counts as "does not fit" and the search steps down. It was retried three times as a crash and failed the run.
 - `owg update` (and the installer, `owg repair` and `owg restart`, through the same helper) installs `uv.lock`'s version of every package the machine's services need, extras included, and only those that differ; without uv it uses pip. Until now updates added only missing core dependencies, so extras drifted: the front kept pypdf 6.20.1 after the lock moved to 6.21.4.

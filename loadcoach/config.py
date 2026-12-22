@@ -112,13 +112,16 @@ def read_settings(path: Path) -> dict:
     defaults are in a folder `defaults` beside it, in a file of the same name. They hold the
     starting value of everything that can be changed from the site, and for LoadCoach the
     first groups and models. A setting in both is the settings file's. A table in both has
-    its keys put together, the settings file's winning.
+    its keys put together, the settings file's winning. Environment variables named for the file
+    are laid over both (loadcoach/suite_settings.py, suite-standards phase 6).
     """
+    from loadcoach import suite_settings
     from loadcoach.settings import program_name
     defaults, told = path.parent / "defaults" / (program_name(path.stem) + path.suffix), read_toml(path)
     first = read_toml(defaults) if defaults.is_file() else {}
     both = {name: {**first[name], **told[name]} for name in first.keys() & told.keys() if isinstance(first[name], dict) and isinstance(told[name], dict)}
-    return {**first, **told, **both}
+    suite_settings.say_still_in_file(path, told)
+    return suite_settings.overlay(path, {**first, **told, **both})
 
 
 def said_in(path: Path) -> dict:
