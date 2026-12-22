@@ -26,7 +26,7 @@ from pathlib import Path
 
 from db import DatabaseRegistry, migrate
 from db.schemas import GROUPS, OUTSIDE_SERVICES, SETTINGS, USERS
-from loadcoach.suite_settings import env_path, overlay, parse_env
+from loadcoach.suite_settings import env_path, from_sops, overlay, parse_env
 
 MAGIC = b"SUITE-IDENTITY\x00\x01"
 MAX_BYTES = 32 * 1024 * 1024
@@ -349,6 +349,8 @@ def collect(
         # Configured paths routinely contain ../keys; canonicalize this trusted local input,
         # but reject any symlink component before resolving it.
         absolute = Path(os.path.abspath(path))
+        if from_sops(absolute):
+            continue  # a deployed suite secret: restored from sops (suite-secrets deploy.sh), not from bundles
         add(absolute, "credential")
     for path in includes:
         add(Path(os.path.abspath(path)), "explicit")

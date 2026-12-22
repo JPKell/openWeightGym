@@ -59,6 +59,10 @@ HEADER = (
     "# The process environment wins over this file, and this file over {name}.\n"
 )
 
+# Deploy-time secrets come from sops (suite-secrets), written here by its deploy.sh, one file per name
+# (owner root, group: the service's, 0440). App-managed credentials stay in OWG_KEYS_DIR.
+SECRETS_DIR = Path(os.environ.get("SUITE_SECRETS_DIR", "/srv/suite/secrets")) / "openweightgym"
+
 _told: set[str] = set()
 _log = logging.getLogger("owg.settings")
 _VARIABLE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
@@ -69,6 +73,22 @@ _TABLE = re.compile(r"^\s*\[([^\[\]]+)\]\s*(?:#.*)?$")
 def file_prefix(path: Path) -> str:
     """The variable prefix for one settings file: `OWG_VOICE_GATEWAY__` for voice-gateway.toml."""
     return PREFIX + re.sub(r"[^A-Z0-9]", "_", path.stem.upper()) + LEVEL
+
+
+def keys_dir(settings: Path) -> Path:
+    """The owner-only folder of credentials the app makes and keeps itself (notification, telephone and
+    download keys, machine keys): OWG_KEYS_DIR, or `keys/` beside the settings folder. Deploy-time secrets
+    from sops are elsewhere (SECRETS_DIR), so a key file's own folder is never taken for this one."""
+    told = os.environ.get("OWG_KEYS_DIR")
+    return Path(told).expanduser().resolve() if told else (settings.parent.parent / "keys").resolve()
+
+
+def from_sops(path: Path) -> bool:
+    """Whether a file is a deployed suite secret: restored from sops, never copied by the app's own tools."""
+    try:
+        return Path(path).resolve().is_relative_to(SECRETS_DIR.parent.resolve())
+    except OSError:
+        return False
 
 
 def env_path(path: Path) -> Path:

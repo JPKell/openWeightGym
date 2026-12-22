@@ -1073,7 +1073,26 @@ if [[ ! -f $ROOT/keys/machine.key ]] && (has_service turnstile || has_service lo
     ui_note "Control node and compute must hold the same one: copy this file to the other machine's keys/ (replacing the one its installer made), readable by its owner only."
   fi
 fi
-if [[ ! -f $ROOT/keys/weightroom.key ]] && (has_service weightroom || has_service turnstile); then
+# Weight Room's key is the file its settings name (key_file); on the front it may be a suite secret from sops.
+WEIGHTROOM_KEY=$ROOT/keys/weightroom.key
+if [[ -f $ROOT/settings/weightroom.toml ]]; then
+  WEIGHTROOM_KEY=$("$PY" - "$ROOT/settings/weightroom.toml" <<'PY'
+from pathlib import Path
+import sys
+path = Path(sys.argv[1])
+sys.path.insert(0, str(path.resolve().parent.parent))
+from loadcoach.suite_settings import read_file
+print((path.parent / read_file(path).get("key_file", "../keys/weightroom.key")).resolve())
+PY
+) || WEIGHTROOM_KEY=$ROOT/keys/weightroom.key
+fi
+if [[ ! -f $WEIGHTROOM_KEY && $(realpath -m -- "$WEIGHTROOM_KEY") != "$(realpath -m -- "$ROOT/keys/weightroom.key")" ]] &&
+   (has_service weightroom || has_service turnstile); then
+  die "settings/weightroom.toml names $WEIGHTROOM_KEY as Weight Room's key, and that file is missing." \
+    "If it is a suite secret, deploy it on this machine: cd ~/repos/suite-secrets && sudo scripts/deploy.sh openweightgym" \
+    "Or point key_file back at ../keys/weightroom.key"
+fi
+if [[ ! -f $WEIGHTROOM_KEY ]] && (has_service weightroom || has_service turnstile); then
   if ((DRY_RUN)); then
     ui_note "DRY RUN: add the weightroom account and write keys/weightroom.key"
   else

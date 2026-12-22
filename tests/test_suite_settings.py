@@ -258,3 +258,17 @@ def test_a_legacy_node_renamed_after_export_has_its_new_name_in_the_env(tmp_path
     assert told["machine_name"] == "gpu-two" and told["former_machine_name"] == "compute"
     assert "machine_name" not in tomllib.loads(node.read_text())
     assert setting_names.rename_node(node, "gpu-two.lan", say=lambda line: None) == ""  # once only
+
+
+def test_app_managed_credentials_stay_in_the_keys_folder_whatever_folder_a_key_file_is_in(tmp_path, monkeypatch):
+    path = settings(tmp_path, "weightroom.toml", 'key_file = "/srv/suite/secrets/openweightgym/weightroom_key"\n')
+    monkeypatch.delenv("OWG_KEYS_DIR", raising=False)
+    assert suite_settings.keys_dir(path) == (tmp_path / "keys").resolve()
+    monkeypatch.setenv("OWG_KEYS_DIR", str(tmp_path / "elsewhere"))
+    assert suite_settings.keys_dir(path) == (tmp_path / "elsewhere").resolve()
+
+
+def test_deployed_suite_secrets_are_known_as_such(tmp_path, monkeypatch):
+    monkeypatch.setattr(suite_settings, "SECRETS_DIR", tmp_path / "secrets" / "openweightgym")
+    assert suite_settings.from_sops(tmp_path / "secrets" / "openweightgym" / "weightroom_key")
+    assert not suite_settings.from_sops(tmp_path / "keys" / "weightroom.key")

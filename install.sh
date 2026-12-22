@@ -1870,7 +1870,7 @@ spotting() {
           "See why: owg logs weightroom" "Put that right, then: owg restart weightroom"
       fi
       if [[ $TOPOLOGY == all ]] && running turnstile; then
-        key=$(as_owner cat "$DIR/keys/weightroom.key")
+        key=$(as_owner cat "$(as_owner "$DIR/.venv/bin/python" -c 'import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); from loadcoach.suite_settings import read_file; p = Path(sys.argv[1]) / "settings/weightroom.toml"; print((p.parent / read_file(p).get("key_file", "../keys/weightroom.key")).resolve())' "$DIR")")
         if ! ui_step "The API answers through the gateway" -- wait_http http://127.0.0.1:8442/v1/models 60 -H "Authorization: Bearer $key"; then
           ui_attention "The API gateway is running but does not answer on http://127.0.0.1:8442" \
             "See why: owg logs turnstile; owg logs loadcoach" "Put that right, then: owg restart turnstile loadcoach"

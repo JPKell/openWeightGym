@@ -792,8 +792,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     conversations.state.knowledge.maintenance = gate
     conversations.state.maintenance = gate
     alerts = Alerts(database_registry.database("weightroom.alerts"))
-    notification_folder = ((Path(settings.path).parent / settings.file.get('key_file','../keys/weightroom.key')).resolve().parent
-                           if settings.path else Path(settings.data).parent/'keys')
+    from loadcoach.suite_settings import keys_dir
+    # App-managed credentials, OWG_KEYS_DIR: no longer the key file's folder, which may be a sops secret's.
+    notification_folder = keys_dir(Path(settings.path)) if settings.path else Path(settings.data).parent/'keys'
     notifications = Notifications(alerts,lambda:settings,NotificationKeys(notification_folder))
     notification_targets = None
 

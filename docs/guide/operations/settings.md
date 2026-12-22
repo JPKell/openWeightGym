@@ -14,6 +14,15 @@ Committed `settings/defaults/NAME.toml` is the base, host-local `settings/NAME.t
 
 Use [General settings](/docs/administration/settings) for search, changes, restart notices, history and override transfer. [Settings policies and restarts](/docs/operations/settings-policy) owns live/restart behavior, credential controls, sign-in and notification contracts. [Compute nodes](/docs/administration/compute-nodes) owns node administration.
 
+## Secrets and keys
+
+A setting never holds a secret; a `…_file` setting names the file that does. There are two kinds:
+
+- **Deploy-time secrets** (Weight Room's own key, the node CA provisioner password): kept encrypted with sops in the suite's `suite-secrets` repository and written on the front by `sudo scripts/deploy.sh openweightgym` to `/srv/suite/secrets/openweightgym/` (owner root, group of the service account, mode 0440). Point the setting at the file there, for example `OWG_WEIGHTROOM__KEY_FILE=/srv/suite/secrets/openweightgym/weightroom_key` in `settings/weightroom.env`. To rotate one: `sudo scripts/set.sh openweightgym NAME`, commit and push, deploy, `owg restart`. Backups and identity bundles leave these files out: sops is their copy.
+- **Credentials the app makes and keeps** (machine and node keys, node TLS, the SSO signing key, and the cloud, notification, telephone and download keys entered in the console): in the owner-only `keys/` folder, or the folder `OWG_KEYS_DIR` names. Backups encrypt them.
+
+If the installer finds `key_file` pointing at a missing file outside `keys/`, it stops and says to deploy the secrets rather than minting a second key.
+
 ## Data and privacy
 
 Host settings, `keys/` and runtime `data/` are private. Accounts/application history belong to the control node; model files/runtime state belong to their compute nodes. [Stores and ownership](/docs/data/stores) and [Backups](/docs/data/backups) describe recovery boundaries.
