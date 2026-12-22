@@ -17,7 +17,7 @@ turns. Chats live in data/chat.db and are answered over HTTP with the caller's o
 
 from __future__ import annotations
 
-from loadcoach import observability as observation
+from loadcoach import observability as observation, suite_app
 from loadcoach import suite_health, suite_log
 
 import asyncio
@@ -6198,7 +6198,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Set the console's own sign-in cookie, as welcome() does."""
         response.set_cookie(COOKIE, key, max_age=max(1, int(seconds)), httponly=True, samesite="lax", secure=settings.secure)
 
-    app = Starlette(
+    app = suite_app.create(
         lifespan=lifespan,
         exception_handlers={HTTPException: http_error, 500: server_error},
         routes=[
@@ -6405,7 +6405,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     applied_observation_policy = apply_observation_policy(observation_log.db, settings)
     # Handle console failures before observation's generic JSON fallback, retaining its request ID.
     app.add_middleware(ExceptionMiddleware, handlers={Exception: server_error})
-    observation.instrument(app, "weightroom", observation_log)
+    # Pages keep their inline scripts until the React console (phase 11), so no Content-Security-Policy yet;
+    # Voice chat, Transcribe and voice recording use the microphone. Uploads are bounded by each route.
+    suite_app.finish(app, "weightroom", log=observation_log, max_body_bytes=None, policy=False,
+                     permissions={"microphone": "(self)"})
     # Liveness and readiness in the suite's shape, ahead of every other route. No key: they name nothing.
     app.router.routes[:0] = suite_health.routes("weightroom", {"database": (lambda: observation_log.db.execute("SELECT 1").fetchone(), True)})
     return app

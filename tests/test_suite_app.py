@@ -79,3 +79,21 @@ def test_bodies_over_the_limit_are_refused_except_where_files_arrive():
 def test_a_service_may_raise_its_limit():
     with client(max_body_bytes=4) as c:
         assert c.post("/small", content=b"12345").status_code == 413
+
+
+def test_without_the_policy_the_other_headers_still_go_and_a_page_keeps_its_own():
+    """Weight Room until phase 11: no suite Content-Security-Policy, every other header, the microphone allowed."""
+    app = suite_app.create(
+        [
+            Route("/page", lambda request: PlainTextResponse("page")),
+            Route("/framed", lambda request: PlainTextResponse("sign-in", headers={"content-security-policy": "frame-ancestors 'none'"})),
+        ]
+    )
+    suite_app.finish(app, "example", max_body_bytes=None, policy=False, permissions={"microphone": "(self)"})
+    with TestClient(app) as c:
+        page, framed = c.get("/page"), c.get("/framed")
+        big = c.post("/page", content=b"x" * (suite_app.BODY_LIMIT + 1))
+    assert "content-security-policy" not in page.headers
+    assert page.headers["x-content-type-options"] == "nosniff" and "microphone=(self)" in page.headers["permissions-policy"]
+    assert framed.headers["content-security-policy"] == "frame-ancestors 'none'"
+    assert big.status_code == 405  # no body limit: the route answers for itself

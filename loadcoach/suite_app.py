@@ -29,14 +29,38 @@ from loadcoach import observability
 BODY_LIMIT = 1_048_576  # bytes: the suite's default (SECURITY-005); a route that takes files is listed in `unlimited`
 
 
-def create(routes: Sequence[BaseRoute], lifespan: Callable[[Any], Any] | None = None) -> FastAPI:
+def create(
+    routes: Sequence[BaseRoute],
+    lifespan: Callable[[Any], Any] | None = None,
+    exception_handlers: dict[Any, Callable[..., Any]] | None = None,
+) -> FastAPI:
     """A FastAPI app with these routes, as they are, and the suite's error handlers.
 
-    No OpenAPI document or docs page: these routes describe no models yet, and Turnstile's public
-    document is generated separately (`docs/api/openapi.json`)."""
-    app = FastAPI(routes=list(routes), lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
-    install_error_handlers(app)
+    `exception_handlers` replaces the suite's with the service's own: Weight Room answers a missing
+    page or a refusal with a console page, not JSON. No OpenAPI document or docs page: these routes
+    describe no models yet, and Turnstile's public document is generated separately
+    (`docs/api/openapi.json`)."""
+    app = FastAPI(
+        routes=list(routes),
+        lifespan=lifespan,
+        exception_handlers=exception_handlers,
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
+    )
+    if exception_handlers is None:
+        install_error_handlers(app)
     return app
+
+
+def headers_without_policy(app: ASGIApp, permissions: dict[str, str] | None = None) -> ASGIApp:
+    """The suite's security headers except Content-Security-Policy, for pages not yet ready for it.
+
+    A policy the app sets itself (the sign-in pages' `frame-ancestors`) still goes out."""
+    layer = SecurityHeadersMiddleware(app, permissions=permissions, hsts=False)
+    layer.headers = [header for header in layer.headers if header[0] != b"content-security-policy"]
+    wrapped: ASGIApp = layer
+    return wrapped
 
 
 class RequestIds:
@@ -87,6 +111,7 @@ def finish(
     max_body_bytes: int | None = BODY_LIMIT,
     unlimited: tuple[str, ...] = (),
     csp_extra: dict[str, str] | None = None,
+    policy: bool = True,
     permissions: dict[str, str] | None = None,
     observation_settings: dict[str, Any] | None = None,
 ) -> Any:
@@ -95,12 +120,16 @@ def finish(
     Order, outermost first: observation (ids and the request line), `RequestIds`, security headers,
     the body limit, then the service's own middleware and routes. HSTS stays off: these listeners
     are reached by address on the suite's own networks, and the public name's proxy sends it.
+    `policy=False` leaves out Content-Security-Policy and keeps the other headers.
     `permissions` opens browser features a page uses, such as {"microphone": "(self)"}.
     `observation_settings` makes the service's own optional observation store, as voice does
     (`observability.configured`), in place of `log`."""
     if max_body_bytes is not None:  # None: every route bounds its own body (Turnstile)
         app.add_middleware(BodyLimit, max_bytes=max_body_bytes, unlimited=unlimited)
-    app.add_middleware(SecurityHeadersMiddleware, csp=build_csp(csp_extra), permissions=permissions, hsts=False)
+    if policy:
+        app.add_middleware(SecurityHeadersMiddleware, csp=build_csp(csp_extra), permissions=permissions, hsts=False)
+    else:  # Weight Room until its pages carry a nonce (phase 11): every other header still applies
+        app.add_middleware(headers_without_policy, permissions=permissions)
     app.add_middleware(RequestIds)
     if observation_settings is not None:
         return observability.configured(app, service, observation_settings)
