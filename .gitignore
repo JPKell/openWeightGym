@@ -27,11 +27,16 @@ __pycache__/
 /*.gguf
 # Each machine's own settings. What is committed is settings/examples and settings/defaults.
 /settings/*.toml
-/settings/*.toml.before-*
+/settings/*.toml.*
+# Their plain keys, moved out by `owg settings export-env` (owner-only, never a secret).
+/settings/*.env
 # What the programs keep: databases, the token, copies of what was changed on the site.
 /data
-# Key files.
+# Key files, and the suite's deployed secrets if ever copied here (suite-standards CFG-004).
 /keys
+secrets/
+*.key
+*.pem
 # Front-owned plugin configuration; deployments preserve it beside each plugin's code.
 /plugins/*/settings.json
 /plugins/*/.settings.lock

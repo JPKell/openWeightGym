@@ -1,0 +1,35 @@
+# Nothing private goes into an image (suite-standards CFG-004): settings, secrets, keys, data, models.
+.git
+.env
+.env.*
+!.env.example
+settings/*.toml
+settings/*.toml.*
+settings/*.env
+secrets/
+keys/
+*.key
+*.pem
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+data/
+models/
+runtimes/
+.tools/
+.python/
+*.gguf
+# Local tools and build output.
+.venv/
+.venv-ci/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+qa/
+test-results/
+playwright-report/

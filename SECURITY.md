@@ -1,6 +1,6 @@
 # Security: openWeightGym
 
-Last reviewed: 2026-12-21 · Standards 0.1.9 · See `suite-standards/docs/security.md`
+Last reviewed: 2026-12-22 · Standards 0.1.9 · See `suite-standards/docs/security.md`
 
 ## Levels
 
@@ -12,7 +12,9 @@ Last reviewed: 2026-12-21 · Standards 0.1.9 · See `suite-standards/docs/securi
 | Data | Level | Where | Encrypted at rest |
 |---|---|---|---|
 | Accounts, groups, password hashes, API keys (hashed), sessions | S3 | control node, accounts store (`data/`) | host disk; backups age-encrypted where encryption is switched on |
-| Machine keys, node keys, issuer and service keys | S3 | `keys/` on each machine, owner-only files | host disk; never in backups' plain text, never in settings |
+| Authenticator (TOTP) seeds | S3 | accounts store, `users.totp` | AES-256-GCM per value under the deployed `totp_key` (DATA-004, `loadcoach/suite_crypto.py`); plain where no key is deployed |
+| Deploy-time secrets (see Secrets) | S3 | sops in `suite-secrets`; deployed to `/srv/suite/secrets/openweightgym/` on the front (root, group of the service account, 0440) | age (sops); host disk once deployed |
+| Machine keys, node keys, issuer and service keys | S3 | `keys/` (or `OWG_KEYS_DIR`) on each machine, owner-only files | host disk; never in backups' plain text, never in settings |
 | Cloud API credentials, notification credentials, phone and mail credentials | S3 | write-only fields, owner-only key files beside the settings | host disk |
 | Conversations, collections, workflows, stored responses, extractions | S2 | control node stores | host disk |
 | Model request records (no prompt or answer text) and the hash-chained event log | S2 | control node | host disk; event log kept 1 year by the standard (see below) |
@@ -57,16 +59,35 @@ Do not trust this table over `owg status` and `ss -ltn`: the listeners are setti
 
 ## Secrets
 
+Two kinds (owner's decision 2026-12-21, [ADR 0003](docs/adr/0003-app-managed-secrets.md)). Settings name a secret's
+file (`*_FILE`, CFG-003); `.env.example` lists every variable and holds none.
+
+**Deploy-time secrets**, in `suite-secrets` (`apps/openweightgym.sops.yaml`), written by `sudo scripts/deploy.sh openweightgym`.
+To rotate one: `sudo scripts/set.sh openweightgym NAME` in `suite-secrets`, commit and push, `sudo scripts/deploy.sh openweightgym`,
+then `owg restart`. Yearly, and at once on suspected exposure or when someone with access leaves.
+
+| Secret (sops name) | Setting that names it | Rotation |
+|---|---|---|
+| Weight Room's own key (`weightroom_key`) | `key_file` in `weightroom.toml` (Turnstile reads the same file as `auth_key_file`) | as above; Weight Room and Turnstile take the new one at the same restart |
+| Node CA provisioner password (`node_ca_password`) | `[turnstile] node_ca_password_file` | change the `owg-nodes` provisioner's password in step-ca first, then as above |
+| Authenticator seed key (`totp_key`, `totp_key_previous`) | `OWG_TOTP_KEY_FILE` (default: `totp_key` in the folder above) | set the current value as `totp_key_previous` and a new `totp_key`, deploy, restart (each seed is sealed again; `weightroom user seeds` shows it), then remove `totp_key_previous`. A lost key costs only the seeds: people set up their authenticator again |
+
+**Credentials the app makes and keeps**, in the owner-only `keys/` folder (or `OWG_KEYS_DIR`), a standards exception
+(ADR 0003): the app creates and rotates them while it runs, which sops cannot do.
+
 | Secret | File | Rotation |
 |---|---|---|
-| Weight Room's own key | `keys/weightroom.key` | on leak |
 | Machine key (control node ↔ node) | `keys/machine.key`, and each node's | the Compute nodes page (or `loadcoach --replace-key`); the old key counts for 10 minutes |
 | Node certificates | issued by step-ca, pushed by the control node, 24 h | automatic, hourly and at every wake |
 | Issuer signing keys | `keys/` | on leak |
-| Cloud API, notification, telephone and mail credentials | write-only fields; owner-only key files | on leak, or as the provider requires |
-| Database connection string (optional PostgreSQL) | `*_dsn_file` | yearly, or on leak |
+| Cloud API, notification, telephone, mail and download credentials | write-only console fields; owner-only key files | on leak, or as the provider requires; encrypted at rest when they move to PostgreSQL (phase 8) |
+| Database connection string (optional PostgreSQL) | `*_dsn_file` | yearly, or on leak; moves to sops with the suite database (phase 8) |
 
-Secrets are never printed, put in settings or logs, or committed. Phase 6 of the migration moves them to `*_FILE` and sops.
+A cloud account may still name an environment variable holding its key (`key_env`, an older form, unused on the front
+and jpk-main); new accounts keep the key in a write-only field instead.
+
+Secrets are never printed, put in settings, `.env` files or logs, or committed (`.gitignore` and `.dockerignore`
+exclude `.env`, `settings/*.env`, `keys/`, `secrets/`, `*.key`, `*.pem` and `*.db`).
 
 ## Service credentials
 
@@ -79,6 +100,7 @@ Secrets are never printed, put in settings or logs, or committed. Phase 6 of the
 
 ## Not backed up
 
+Deploy-time secrets in `/srv/suite/secrets/openweightgym/` (their copy is sops in `suite-secrets`: deploy them again).
 `keys/` (restored from the owner's own copy, not from a backup), model files (downloaded again), engine builds,
 `/tmp` and `.venv`.
 

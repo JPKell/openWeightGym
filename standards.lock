@@ -7,3 +7,4 @@ checked = "2026-12-21"
 [exceptions]
 "DOCKER-001" = "compute nodes run as systemd services next to the GPUs (ADR 0002); the front moves into Docker in phase 9"
 "DATA-001" = "compute nodes keep node-local SQLite (ADR 0002); the front moves to suite PostgreSQL in phase 8"
+# Not a conformance check: app-managed credentials stay in keys/ (OWG_KEYS_DIR), not sops (ADR 0003).
