@@ -40,6 +40,35 @@ def test_sqlite_migration_lock_and_upsert_are_driver_operations(tmp_path):
         assert connection.execute("SELECT value FROM values_by_name WHERE name = ?", ("one",)).fetchone() == (2,)
 
 
+def test_a_migration_waits_for_another_programs_write_lock(tmp_path, monkeypatch):
+    """Programs sharing a store start together; one holding it past the busy timeout must not
+    make another fail its start-up migration (k-srv, 2026-12-21)."""
+    import threading
+    import time
+
+    database = Database.sqlite(tmp_path / "shared.db")
+    holder = sqlite3.connect(tmp_path / "shared.db", check_same_thread=False)
+    holder.execute("BEGIN IMMEDIATE")
+    released = threading.Timer(0.6, holder.rollback)
+    released.start()
+    started = time.monotonic()
+    with database.connection(timeout=0.05, isolation_level=None) as connection:
+        migrate(database, connection, "shared.waiting", [Migration(1, "create", "CREATE TABLE waited (id INTEGER)")])
+        assert connection.execute("SELECT count(*) FROM waited").fetchone() == (0,)
+    assert time.monotonic() - started >= 0.5
+    released.join()
+
+    monkeypatch.setattr(type(database.driver), "MIGRATION_WAIT", 0.2)
+    holder.execute("BEGIN IMMEDIATE")
+    try:
+        with database.connection(timeout=0.05, isolation_level=None) as connection:
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                migrate(database, connection, "shared.gives_up", [Migration(1, "create", "CREATE TABLE never (id INTEGER)")])
+    finally:
+        holder.rollback()
+        holder.close()
+
+
 def test_registry_binds_independent_services_to_independent_stores(tmp_path):
     registry = DatabaseRegistry.from_config(
         {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import json
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -13,6 +14,7 @@ class SQLiteDriver:
 
     engine = "sqlite"
     placeholder = "?"
+    MIGRATION_WAIT = 120.0  # seconds a migration waits for another program's write lock
 
     @staticmethod
     def is_error(problem: BaseException) -> bool:
@@ -52,9 +54,21 @@ class SQLiteDriver:
 
     @contextmanager
     def migration_lock(self, connection, name: str):
-        """Serialize migrations with SQLite's immediate write transaction."""
+        """Serialize migrations with SQLite's immediate write transaction.
+
+        Programs that share a store start together, and one may hold it for longer than the
+        connection's busy timeout (Turnstile's start-up tidy, for one). Waiting for the lock up to
+        MIGRATION_WAIT seconds keeps the others from failing their start-up."""
         del name
-        connection.execute("BEGIN IMMEDIATE")
+        deadline = time.monotonic() + self.MIGRATION_WAIT
+        while True:
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                break
+            except sqlite3.OperationalError as problem:
+                if "locked" not in str(problem) and "busy" not in str(problem) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.25)
         try:
             yield
             connection.commit()

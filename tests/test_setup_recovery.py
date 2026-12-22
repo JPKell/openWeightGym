@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import importlib.util
 import hashlib
 import json
@@ -1397,3 +1398,17 @@ printf 'proxy=%s' "$BEHIND_PROXY"
 ''')
     assert answer.returncode == 0, answer.stderr
     assert answer.stdout.splitlines()[-2:] == ['default=y', 'proxy=0']
+
+
+def test_repair_knows_every_migration_stream_the_programs_record(tmp_path):
+    """`owg repair` read a hand-kept stream list and warned about streams it lacked."""
+    from db import schemas
+
+    support = support_module()
+    assert set(support.known_migrations()) == set(schemas.STREAMS)
+    connection = sqlite3.connect(tmp_path / "store.db")
+    connection.execute("CREATE TABLE suite_schema_migrations (stream TEXT, version INTEGER, name TEXT, applied REAL)")
+    migration = schemas.COMPONENT_VERSIONS[0]
+    connection.execute("INSERT INTO suite_schema_migrations VALUES (?, ?, ?, 0)",
+                       ("components.versions", migration.version, migration.name))
+    assert support.migration_findings(connection, "store.db") == []

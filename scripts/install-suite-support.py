@@ -189,33 +189,6 @@ def repair_postgresql(root: Path) -> int:
     print(f"Verified local PostgreSQL credentials for {len(entries)} retained store(s).")
     return 0
 
-SCHEMAS = {
-    "loadcoach.retirement": "COMPUTE_RETIREMENT",
-    "loadcoach.settings": "SETTINGS",
-    "loadcoach.groups": "GROUPS",
-    "loadcoach.outside": "OUTSIDE_SERVICES",
-    "loadcoach.users": "USERS",
-    "loadcoach.log": "LOG",
-    "loadcoach.models": "MODELS",
-    "loadcoach.roles": "ROLES",
-    "loadcoach.reliability": "RELIABILITY",
-    "loadcoach.role_evidence": "ROLE_EVIDENCE",
-    "loadcoach.batches": "BATCHES",
-    "loadcoach.tasks": "TASKS",
-    "turnstile.benchmark_tasks": "TASK_RECORDS",
-    "mirrorwall.front": "MIRRORWALL",
-    "soundroom.front": "SOUNDROOM",
-    "weightroom.chat": "CHAT",
-    "weightroom.benchmarks": "BENCHMARKS",
-    "weightroom.plugins": "PLUGINS",
-    "weightroom.alerts": "ALERTS",
-    "weightroom.schedules": "SCHEDULES",
-    "loadcoach.schedules": "SCHEDULE_GRANTS",
-    "plugins.runtime": "PLUGIN_RUNTIME",
-    "spotter.history": "SPOTTER",
-    "toollocker.tools": "TOOL_SCHEMAS",
-}
-
 
 @dataclass
 class Finding:
@@ -230,16 +203,8 @@ def known_migrations() -> dict[str, dict[int, str]]:
     from db import schemas
 
     result: dict[str, dict[int, str]] = {}
-    for stream, constant in SCHEMAS.items():
-        if stream=='mirrorwall.front':
-            from mirrorwall import schema as owner
-        elif stream == 'soundroom.front':
-            from soundroom import schema as owner
-        else:
-            owner=schemas
-        result[stream] = {
-            migration.version: migration.name for migration in getattr(owner, constant)
-        }
+    for stream, migrations in schemas.STREAMS.items():
+        result[stream] = {migration.version: migration.name for migration in migrations}
     return result
 
 
