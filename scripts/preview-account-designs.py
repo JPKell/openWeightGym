@@ -6,6 +6,8 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from weightroom import app as console, display
+
 ROOT = Path(__file__).resolve().parents[1]
 SECTIONS = [
     ('account', 'Account', 'Identity, password & sign-ins', '01'),
@@ -21,6 +23,8 @@ SECTIONS = [
 def render():
     """Render portable account proposals from shared templates and prepared sample data."""
     pages = Environment(loader=FileSystemLoader(ROOT / 'weightroom/pages'), autoescape=select_autoescape())
+    pages.filters['timestamp'] = display.timestamp  # the shared grant list formats its end time
+    pages.filters['disk_size'] = console.disk_size  # and the account facts their sizes
     static = ROOT / 'weightroom/static'
     return pages.get_template('account_designs.html').render(
         sections=SECTIONS,

@@ -44,7 +44,7 @@ def test_output_cap_quota_and_retention_preserve_existing_files(tmp_path,clip):
     with pytest.raises(ValueError,match='output limit'):
         store.save('owner',clip,kind='video',metadata=metadata,limits={'video_output_max_mib':0})
     with pytest.raises(ValueError,match='quota'):
-        store.save('owner',clip,kind='video',metadata=metadata,limits={'video_quota_gib':0})
+        store.save('owner',clip,kind='video',metadata=metadata,limits={'video_quota_gib':1e-9})
     assert store.path(record['id']).is_file()
     with store.db:
         store.db.execute('UPDATE mirrorwall_assets SET created=0 WHERE id=?',(record['id'],))
@@ -86,6 +86,6 @@ def test_pcm_soundtrack_is_remuxed_to_opus_and_can_be_removed(tmp_path):
 def test_temporary_videos_obey_the_account_quota(tmp_path,clip):
     store=Store(Batches(str(tmp_path/'accounts.db')).db,tmp_path)
     with pytest.raises(ValueError,match='quota'):
-        store.save('owner',clip,kind='video',temporary=True,limits={'video_quota_gib':0},
+        store.save('owner',clip,kind='video',temporary=True,limits={'video_quota_gib':1e-9},
                    metadata={'width':256,'height':256,'seconds':5/16})
     assert not store.temporary and not list(store.root.rglob('*.image'))
