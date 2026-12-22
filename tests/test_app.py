@@ -15,7 +15,9 @@ import subprocess
 import sys
 import threading
 import time
+import shutil
 import tempfile
+import weakref
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -109,7 +111,11 @@ def gateway(fake_llama_server, models=None, groups=GROUPS, web=None, **config):
     # Turnstile in the control node, with the accounts, as on the two machines. `web` is how it reaches Hugging Face: a stand-in, where a test needs one.
     # The accounts last as long as LoadCoach's own database does: a test that starts it again with the same `database` finds them again.
     accounts = Users(str(Path(config["database"]).with_name("accounts.db")) if "database" in config else ":memory:", groups)
-    return front_of(lambda front: build_app(settings, web, front), accounts, folder, node="compute", **outside)
+    started = front_of(lambda front: build_app(settings, web, front), accounts, folder, node="compute", **outside)
+    if "database" not in config:
+        # A temporary folder goes when the app does, or when the test process ends (full runs left thousands in /tmp).
+        weakref.finalize(started.app, shutil.rmtree, folder, True)
+    return started
 
 
 def add_user(caller, name, group, by=None):
