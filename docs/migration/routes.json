@@ -1501,7 +1501,7 @@
    "method": "GET",
    "path": "/spotter/alert-evidence",
    "handler": "alert_evidence",
-   "source": "spotter/app.py:506",
+   "source": "spotter/app.py:507",
    "abilities": [
     "manage-settings",
     "mirror-users"
@@ -1515,7 +1515,7 @@
    "method": "GET",
    "path": "/spotter/history",
    "handler": "history",
-   "source": "spotter/app.py:579",
+   "source": "spotter/app.py:580",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1526,7 +1526,7 @@
    "method": "GET",
    "path": "/spotter/now",
    "handler": "now",
-   "source": "spotter/app.py:558",
+   "source": "spotter/app.py:559",
    "abilities": [
     "power",
     "restart-services"
@@ -1540,7 +1540,7 @@
    "method": "GET",
    "path": "/spotter/services/{name}/journal",
    "handler": "journal",
-   "source": "spotter/app.py:520",
+   "source": "spotter/app.py:521",
    "abilities": [],
    "returns": [
     "other"
@@ -1551,7 +1551,7 @@
    "method": "POST",
    "path": "/spotter/files/prepare",
    "handler": "prepare_file",
-   "source": "spotter/app.py:716",
+   "source": "spotter/app.py:725",
    "abilities": [
     "manage-models"
    ],
@@ -1564,7 +1564,7 @@
    "method": "POST",
    "path": "/spotter/power/{action}",
    "handler": "power",
-   "source": "spotter/app.py:689",
+   "source": "spotter/app.py:696",
    "abilities": [
     "power"
    ],
@@ -1577,7 +1577,7 @@
    "method": "POST",
    "path": "/spotter/services/{name}/{action}",
    "handler": "act",
-   "source": "spotter/app.py:598",
+   "source": "spotter/app.py:604",
    "abilities": [
     "restart-services"
    ],
@@ -1590,7 +1590,7 @@
    "method": "PUT",
    "path": "/spotter/files/{token}",
    "handler": "receive_file",
-   "source": "spotter/app.py:765",
+   "source": "spotter/app.py:779",
    "abilities": [],
    "returns": [
     "JSON"

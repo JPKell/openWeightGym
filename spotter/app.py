@@ -41,10 +41,10 @@ from db.schemas import SPOTTER
 import httpx
 import typer
 import uvicorn
+from fastapi import APIRouter
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
-from starlette.routing import Route
 
 from loadcoach.config import CLI, data_folder, kept_by_loadcoach, model_places, read_settings, said_in
 from loadcoach.component_versions import interval_seconds
@@ -58,6 +58,7 @@ from loadcoach.statement import Statements, user_of
 from loadcoach.setting_catalog import validate_values
 from loadcoach.settings import Changes, changed_for, laid_over, said, taken
 from loadcoach.users import User
+from spotter import api
 from spotter.screen import at_the_screen
 
 ACTIONS = ("start", "stop", "restart")  # everything spotter can do to a service
@@ -581,11 +582,16 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
 
         `end` is seconds since 1970 and is now unless said. `seconds` is how far back from it.
         """
-        asked = request.query_params
+        values = dict(request.query_params)
+        if not values.get("end"):
+            values.pop("end", None)  # empty means now, as it always has
+        asked = api.parsed(api.HistoryQuery, values)
         try:
-            end = float(asked.get("end") or time.time())
-            seconds = min(max(float(asked.get("seconds", 3600)), 60), settings.keep_days * 86400)
-            points = min(max(int(asked.get("points", 240)), 2), 1000)
+            if not isinstance(asked, api.HistoryQuery):
+                raise ValueError
+            end = time.time() if asked.end is None else asked.end
+            seconds = min(max(asked.seconds, 60), settings.keep_days * 86400)
+            points = min(max(asked.points, 2), 1000)
             # No step shorter than two readings apart. A finer one would have steps with nothing in
             # them, and the line would break where nothing was wrong.
             points = max(min(points, int(seconds / (2 * settings.sample_every))), 2)
@@ -619,26 +625,27 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
         """
         if not user.can("restart-services"):
             return error(403, f"Your group may not {ABILITIES['restart-services']}.")
-        name, asked = request.path_params["name"], request.query_params
+        name = request.path_params["name"]
         if name != KERNEL and name not in units:
             return error(404, f"spotter knows the services {', '.join(units)}, and {KERNEL}.")
-        try:
-            lines = min(max(int(asked.get("lines", 100)), 1), 5000)
-            # journalctl reads @ and a number as seconds since 1970, which is how every moment is kept here.
-            span = [f"--{edge}=@{float(asked[edge]):.0f}" for edge in ("since", "until") if edge in asked]
-        except ValueError:
+        query = api.parsed(api.JournalQuery, dict(request.query_params))
+        if not isinstance(query, api.JournalQuery):
             return error(400, "lines is a whole number, and since and until are moments in seconds.")
+        count = min(max(query.lines, 1), 5000)
+        # journalctl reads @ and a number as seconds since 1970, which is how every moment is kept here.
+        span = [f"--{edge}=@{moment:.0f}" for edge, moment in (("since", query.since), ("until", query.until)) if moment is not None]
         if name == KERNEL:
             which = KERNEL_LINES
         else:
             unit, own = units[name]
             which = ("--user", "-u", unit) if own else ("-u", unit)
-        command = ['journalctl', *which, *span, '-n', str(lines), '--no-pager', '-o', 'short-iso']
-        asked = await asyncio.create_subprocess_exec(*command, stdout=PIPE, stderr=STDOUT)
-        printed, _ = await asyncio.wait_for(asked.communicate(), 30)
+        command = ['journalctl', *which, *span, '-n', str(count), '--no-pager', '-o', 'short-iso']
+        reader = await asyncio.create_subprocess_exec(*command, stdout=PIPE, stderr=STDOUT)
+        printed, _ = await asyncio.wait_for(reader.communicate(), 30)
         lines = printed.decode(errors="replace").splitlines()
         # Asked to pick lines out with -g, journalctl gives the newest first. Everything else is oldest first, so these are turned round.
-        return JSONResponse({"name": name, "lines": lines[::-1] if name == KERNEL else lines, 'command': shlex.join(command)})
+        shown = api.Lines(name=name, lines=lines[::-1] if name == KERNEL else lines, command=shlex.join(command))
+        return JSONResponse(shown.model_dump())
 
     def begin(action: str, by: str, caller: str, force: bool, unasked: bool = False) -> None:
         """Set a sleep, restart or switching off on its way. `go` carries it out, and can be called off until it has."""
@@ -700,18 +707,20 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
             log.add("power", "called-off", user.name, address(request), action=pending["action"])
             going[0].cancel()
             await asyncio.wait(going)
-            return JSONResponse({"pending": None})
+            return JSONResponse(api.Power(pending=None).model_dump())
         if action not in POWER:
             return error(404, f"spotter can do these to the machine: {', '.join(POWER)}.")
         try:
-            asked = json.loads(await request.body() or b"{}")
-            force = asked.get("force") is True
-        except (ValueError, AttributeError):
+            body = api.parsed(api.PowerBody, json.loads(await request.body() or b"{}"))
+        except ValueError:
+            body = None
+        if not isinstance(body, api.PowerBody):
             return error(400, "The body must be a JSON object.")
+        force = body.force is True
         if pending:
             return error(409, f"The machine is already going to {pending['action']}, asked by {pending['by']}. Call that off first.")
         begin(action, user.name, address(request), force)
-        return JSONResponse({"pending": dict(pending)}, status_code=202)
+        return JSONResponse(api.Power(pending=dict(pending)).model_dump(), status_code=202)
 
     async def prepare_file(request: Request, user: User) -> Response:
         """Authorize one bounded model-file upload into a configured LoadCoach place."""
@@ -719,17 +728,22 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
             return error(403, f"Your group may not {ABILITIES['manage-models']}.")
         try:
             asked = json.loads(await request.body())
-            place, relative, size, digest = asked["place"], asked["relative"], asked["size"], asked["sha256"]
-        except (ValueError, TypeError, KeyError):
+        except ValueError:
+            asked = None
+        if api.missing(api.PrepareFile, asked):
             return error(400, "place, relative, size and sha256 are required.")
-        parts = Path(relative).parts if isinstance(relative, str) else ()
+        wrong = api.invalid(api.PrepareFile, asked)
+        place, relative, size, digest = asked["place"], asked["relative"], asked["size"], asked["sha256"]
+        if wrong & {"place", "relative"}:
+            return error(400, "The destination must be a supported model file inside a configured place.")
+        parts = Path(relative).parts
         from mirrorwall.assets import supported
         from loadcoach.files import NESTED_DEPTH, NESTED_PLACES
         depth = NESTED_DEPTH if place in settings.places and Path(settings.places[place]).name in NESTED_PLACES else 2
         if (place not in settings.places or not 1 <= len(parts) <= depth or Path(relative).is_absolute()
                 or any(part in ("", ".", "..") for part in parts) or not supported(str(Path(settings.places.get(place, "/")) / relative))):
             return error(400, "The destination must be a supported model file inside a configured place.")
-        if type(size) is not int or size < 1 or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        if wrong or size < 1 or not re.fullmatch(r"[0-9a-f]{64}", digest):
             return error(400, "size must be positive and sha256 must be a lowercase SHA-256 digest.")
         root = Path(settings.places[place]).resolve()
         if not root.is_dir():
@@ -751,7 +765,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
             if (not transfer.get('receiving') and transfer.get('owner') == (user.identity or user.name)
                     and transfer['size'] == size and transfer['sha256'] == digest):
                 transfer['until']=now+900
-                return JSONResponse({'upload':f'/spotter/files/{token}'},status_code=201)
+                return JSONResponse(api.Upload(upload=f'/spotter/files/{token}').model_dump(), status_code=201)
             return error(409, "That file is already being received.")
         reserved = sum(transfer["size"] for transfer in uploads.values()
                        if transfer.get("filesystem") == os.stat(root).st_dev)
@@ -760,7 +774,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
         token = secrets.token_urlsafe(32)
         uploads[token] = {"target": target, "size": size, "sha256": digest, "by": user.name,'owner':user.identity or user.name,
                           "caller": address(request), "until": now + 900, "filesystem": os.stat(root).st_dev}
-        return JSONResponse({"upload": f"/spotter/files/{token}"}, status_code=201)
+        return JSONResponse(api.Upload(upload=f"/spotter/files/{token}").model_dump(), status_code=201)
 
     async def receive_file(request: Request) -> Response:
         """Receive one prepared file, verify its exact size and hash, then expose it atomically."""
@@ -792,7 +806,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
                     sha256=transfer["sha256"])
             if settings.file_index:
                 await asyncio.to_thread(FileIndex(settings.file_index).update, [target], settings.places)
-            return JSONResponse({"path": str(target), "size": received, "sha256": transfer["sha256"]}, status_code=201)
+            done = api.Received(path=str(target), size=received, sha256=transfer["sha256"])
+            return JSONResponse(done.model_dump(), status_code=201)
         except (OSError, ValueError) as problem:
             part.unlink(missing_ok=True)
             log.add("file", "receive-failed", transfer["by"], transfer["caller"], path=str(target), why=str(problem))
@@ -814,23 +829,25 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
         await loadcoach.aclose()
         log.add("spotter", "stopped")
 
-    def route(path: str, handler, method: str = "GET") -> Route:
-        """Register the handler behind the service authentication wrapper."""
-        return Route(path, signed_in(handler), methods=[method])
+    router = APIRouter()
 
-    app = suite_app.create(
-        lifespan=lifespan,
-        routes=[
-            route("/spotter/now", now),
-            route("/spotter/history", history),
-            route("/spotter/services/{name}/journal", journal),
-            route("/spotter/alert-evidence", alert_evidence),
-            route("/spotter/services/{name}/{action}", act, "POST"),
-            route("/spotter/power/{action}", power, "POST"),
-            route("/spotter/files/prepare", prepare_file, "POST"),
-            Route("/spotter/files/{token}", receive_file, methods=["PUT"]),
-        ],
-    )
+    def route(path: str, handler, method: str = "GET", answer: type[api.Answer] | None = None, signed: bool = True) -> None:
+        """Register the handler (behind the signed-caller check unless `signed` is false) with its answer's shape.
+
+        A GET also answers HEAD, as Starlette's routes did.
+        """
+        methods = [method, "HEAD"] if method == "GET" else [method]
+        router.add_api_route(path, signed_in(handler) if signed else handler, methods=methods, response_model=answer)
+
+    route("/spotter/now", now)
+    route("/spotter/history", history)
+    route("/spotter/services/{name}/journal", journal, answer=api.Lines)
+    route("/spotter/alert-evidence", alert_evidence)
+    route("/spotter/services/{name}/{action}", act, "POST")
+    route("/spotter/power/{action}", power, "POST", answer=api.Power)
+    route("/spotter/files/prepare", prepare_file, "POST", answer=api.Upload)
+    route("/spotter/files/{token}", receive_file, "PUT", answer=api.Received, signed=False)
+    app = suite_app.create(lifespan=lifespan, routes=router.routes)
     app.state.databases = databases
     app.add_middleware(Barrier, gate=gate)
     app.add_middleware(Statements, key_file=settings.machine_key_file)  # who each caller is, as turnstile signed it

@@ -439,3 +439,51 @@ def test_spotter_refreshes_versions_in_its_background_worker(tmp_path, monkeypat
         own = lambda: [row for row in refreshed if row[0] == str(tmp_path / "loadcoach.db")]
         wait_until(own)
         assert own() == [(str(tmp_path / "loadcoach.db"), 300, {"settings": None})]
+
+
+def test_typed_requests_accept_and_refuse_exactly_what_the_handlers_did(tmp_path, monkeypatch):
+    """Phase 7 step 2: the Pydantic models read numbers with Python's own int() and float() and keep every 400 message."""
+    models = tmp_path / "models"
+    models.mkdir()
+    with made_up(tmp_path, monkeypatch, places={"models": str(models)}) as (caller, keys, _, _, _):
+        def history(query):
+            return caller.get("/spotter/history?" + query, headers=keys["pat"])
+
+        assert history("seconds=60&points=%EF%BC%96").status_code == 200  # full-width six: int() reads it, so must the model
+        assert history("seconds=60&end=").status_code == 200  # an empty end is now
+        for refused in ("points=1.0", "seconds=", "end=soon", "seconds=nan"):
+            answer = history(refused)
+            assert answer.status_code == 400 and answer.json()["error"]["message"] == "end, seconds and points must be numbers.", refused
+        lines = caller.get("/spotter/services/loadcoach/journal?lines=x", headers=keys["jordan"])
+        assert lines.status_code == 400 and lines.json()["error"]["type"] == "spotter_error"
+        told = caller.get("/spotter/services/loadcoach/journal?lines=2&since=100.4", headers=keys["jordan"]).json()
+        assert set(told) == {"name", "lines", "command"} and "--since=@100" in told["command"]
+        for body in (b"[]", b"null", b"nope"):
+            answer = caller.post("/spotter/power/sleep", headers=keys["jordan"], content=body)
+            assert answer.status_code == 400 and answer.json()["error"]["message"] == "The body must be a JSON object."
+
+        def prepare(**body):
+            return caller.post("/spotter/files/prepare", headers=keys["jordan"], json=body).json()["error"]["message"]
+
+        good = {"place": "models", "relative": "a.gguf", "size": 5, "sha256": "a" * 64}
+        assert prepare(place="models") == "place, relative, size and sha256 are required."
+        # A list as the place was a 500 before (it cannot be looked up); now the same 400 as any other wrong place.
+        assert prepare(**{**good, "place": ["models"]}) == prepare(**{**good, "relative": 7}) == prepare(**{**good, "place": "elsewhere"})
+        for wrong in ({"size": True}, {"size": 5.0}, {"size": "5"}, {"size": 0}, {"sha256": 5}, {"sha256": "A" * 64}):
+            assert prepare(**{**good, **wrong}) == "size must be positive and sha256 must be a lowercase SHA-256 digest.", wrong
+
+
+def test_every_route_declares_its_methods_and_answer_shape(tmp_path):
+    """GET routes still answer HEAD, and routes with a fixed answer name its model."""
+    from fastapi.routing import APIRoute
+
+    from spotter import api
+
+    settings = Settings(services={"loadcoach": "loadcoach.service"}, database=str(tmp_path / "loadcoach.db"),
+                        history=str(tmp_path / "spotter.db"), machine_key_file=str(tmp_path / "machine.key"))
+    app = build_app(settings, httpx.AsyncClient())
+    routes = {route.path: route for route in app.routes if isinstance(route, APIRoute)}
+    assert routes["/spotter/now"].methods == {"GET", "HEAD"}
+    assert routes["/spotter/files/prepare"].response_model is api.Upload
+    assert routes["/spotter/files/{token}"].response_model is api.Received
+    assert routes["/spotter/power/{action}"].response_model is api.Power

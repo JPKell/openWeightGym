@@ -189,7 +189,7 @@
  "soundroom/stream.py": 14,
  "soundroom/ui.py": 26,
  "soundroom/voice.py": 21,
- "spotter/app.py": 55,
+ "spotter/app.py": 53,
  "spotter/screen.py": 3,
  "toollocker/classifier.py": 5,
  "toollocker/door.py": 79,
