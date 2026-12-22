@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from db import database, migrate
+from loadcoach.suite_settings import read_file
 from db.schemas import COMPONENT_VERSIONS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +43,7 @@ def git_version(root: Path) -> str:
 
 def engine_config(path: Path, source=None):
     """Read only engine settings, including database overrides, without starting LoadCoach."""
-    told = tomllib.loads(path.read_text())
+    told = read_file(path)
     if source is not None:
         from loadcoach.settings import laid_over
         target = database(source)

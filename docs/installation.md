@@ -363,6 +363,7 @@ the `pg_hba.conf` lines to add.
 | `owg pair [--minutes N]` | makes a pairing code for a GPU node (on a console), good for N minutes |
 | `owg nas [--remove]` | mounts an SMB share for model storage, from every boot, or removes that mount; see [Network model storage](#network-model-storage-a-nas) |
 | `owg uninstall [--yes] [--everything] [--no-backup] [--plain]` | removes openWeightGym, choosing what to keep; `--yes` keeps settings, keys, data and models without asking, `--everything` removes them too after a backup, which `--no-backup` skips |
+| `owg settings export-env [--dry-run]` | moves each settings file's plain keys (not its tables, secrets or legacy names) into `settings/NAME.env` beside it, owner-only, with their comments; the TOML is backed up first and the programs read the same values, so nothing needs restarting. From then on the installer, pairing and `owg nas` write those keys there. See [Settings, data and privacy](guide/operations/settings.md) |
 | `owg version`, `owg help` | the installed version and commit; every command and option |
 
 Before any command, `--plain` turns off colour and animation and `--yes` takes every default

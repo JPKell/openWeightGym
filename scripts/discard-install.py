@@ -34,7 +34,14 @@ def partial_builds(root, receipt):
             import tomllib
         except ImportError:
             raise ValueError("Use Python 3.11 or newer to read existing engine settings safely") from None
-        settings = tomllib.loads(config.read_text())
+        import sys
+        if str(root) not in sys.path:
+            sys.path.insert(0, str(root))
+        try:
+            from loadcoach.suite_settings import read_file  # with the .env and the environment laid over it
+        except ImportError:  # a checkout from before settings moved to .env files
+            read_file = None
+        settings = read_file(config) if read_file else tomllib.loads(config.read_text())
     protected = []
     if settings.get("llama_server"):
         value = Path(settings["llama_server"]).expanduser()

@@ -26,6 +26,9 @@
 #   owg data-fingerprint [--output FILE] [--content] | --compare BEFORE AFTER
 #                          read-only row counts and SHA-256 of every table and data folder, to show a
 #                          deploy lost nothing; --compare reports what changed (exit 1 if anything shrank)
+#   owg settings export-env [--dry-run]
+#                          move each settings file's plain keys (not its tables) into settings/NAME.env,
+#                          where the programs read them first; the TOML is backed up beside it
 #   owg version
 #   owg help
 #
@@ -87,7 +90,7 @@ main() {
   local owner
   owner=$(receipt_get service_user)
   if [[ -n $owner && $owner != "$(id -un)" ]] && ((EUID != 0)); then
-    case "$command" in ''|status|start|stop|restart|logs|log|doctor|pair) ui_sudo "looking after the $owner service account" ;; esac
+    case "$command" in ''|status|start|stop|restart|logs|log|doctor|pair|settings) ui_sudo "looking after the $owner service account" ;; esac
   fi
   case "$command" in
     '') menu ;;
@@ -103,6 +106,7 @@ main() {
     pair) pair "$@" ;;
     nas) nas "$@" ;;
     data-fingerprint) exec "$ROOT/.venv/bin/python" -m loadcoach.data_fingerprint --root "$ROOT" "$@" ;;
+    settings) as_owner "$ROOT/.venv/bin/python" -m loadcoach.suite_settings --root "$ROOT" "$@" ;;
     uninstall) exec "$ROOT/uninstall.sh" --dir "$ROOT" "$@" ;;
     version|--version|-V) printf 'openWeightGym %s (%s)\n' "$(version)" "$(commit)" ;;
     help|-h|--help) usage ;;
@@ -128,9 +132,12 @@ programs() {
 # A setting from one of this machine's files: setting FILE KEY [TABLE]
 setting() {
   "$ROOT/.venv/bin/python" - "$ROOT/settings/$1.toml" "$2" "${3:-}" 2>/dev/null <<'PY' || true
-import sys, tomllib
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).resolve().parent.parent))
+from loadcoach.suite_settings import read_file  # the TOML with its .env and the environment laid over it
 try:
-    told = tomllib.load(open(sys.argv[1], "rb"))
+    told = read_file(Path(sys.argv[1]))
 except OSError:
     raise SystemExit
 for part in filter(None, sys.argv[3].split(".")):

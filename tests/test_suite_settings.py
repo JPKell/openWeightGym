@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -107,3 +108,128 @@ def test_laying_variables_over_leaves_the_callers_tables_alone():
     told = {"turnstile": {"ports": [1]}}
     laid = suite_settings.overlay(Path("weightroom.toml"), told, {"OWG_WEIGHTROOM__TURNSTILE__PORTS": "[2]"})
     assert laid["turnstile"]["ports"] == [2] and told["turnstile"]["ports"] == [1]
+
+
+FRONT = '''# Where the console listens.
+host = "0.0.0.0"
+port = 8440
+front_settings = true
+auth_key = "inline, flagged by the backups"
+banner = """two
+lines"""
+origins = [
+  "https://a.example",
+  "https://b.example",
+]
+
+[turnstile]
+# Gateway ports.
+ports = [8442, 8443]
+
+[machines.gpu]
+compute = "https://10.0.0.2:8442"
+'''
+
+
+def front(tmp_path: Path) -> Path:
+    path = settings(tmp_path, "weightroom.toml", FRONT)
+    path.chmod(0o640)
+    return path
+
+
+def test_export_moves_plain_keys_and_their_comments_and_reads_back_the_same(tmp_path, monkeypatch):
+    path = front(tmp_path)
+    before = read_settings(path)
+    moved = suite_settings.export(path)
+    assert moved == ["host", "port", "origins", "turnstile.ports"]
+    assert read_settings(path) == before
+    env = suite_settings.env_path(path)
+    assert env.stat().st_mode & 0o777 == 0o600 and path.stat().st_mode & 0o777 == 0o640
+    text = env.read_text()
+    assert "# Where the console listens.\nOWG_WEIGHTROOM__HOST=0.0.0.0\nOWG_WEIGHTROOM__PORT=8440" in text
+    assert "# Gateway ports.\nOWG_WEIGHTROOM__TURNSTILE__PORTS=[8442, 8443]" in text
+    left = tomllib.loads(path.read_text())
+    assert set(left) == {"front_settings", "auth_key", "banner", "turnstile", "machines"}  # legacy, secret, multi-line, tables
+    assert left["turnstile"] == {} and left["machines"]["gpu"]["compute"] == "https://10.0.0.2:8442"
+    assert [one.name for one in path.parent.glob("weightroom.toml.before-export-env-*")]
+    assert suite_settings.export(path) == []  # a second time moves nothing
+    assert read_settings(path) == before
+
+
+def test_once_exported_a_written_plain_key_goes_to_the_env_and_a_table_to_the_toml(tmp_path):
+    from weightroom.settings_file import save_settings, set_toml_value
+
+    path = front(tmp_path)
+    suite_settings.export(path)
+    text = set_toml_value(path.read_text(), "turnstile.ports", [8442, 8443, 8445])
+    text = set_toml_value(text, "storage_mount", "/mnt/nas")
+    text = set_toml_value(text, "machines.gpu.wake_mac", "aa:bb:cc:dd:ee:ff")
+    assert save_settings(path, text, "test")
+    told = read_settings(path)
+    assert told["turnstile"]["ports"] == [8442, 8443, 8445] and told["storage_mount"] == "/mnt/nas"
+    assert "ports" not in tomllib.loads(path.read_text())["turnstile"]
+    assert "OWG_WEIGHTROOM__TURNSTILE__PORTS=[8442, 8443, 8445]" in suite_settings.env_path(path).read_text()
+    assert tomllib.loads(path.read_text())["machines"]["gpu"]["wake_mac"] == "aa:bb:cc:dd:ee:ff"
+    # Only the .env changes: still a change.
+    assert save_settings(path, set_toml_value(path.read_text(), "port", 9440), "test")
+    assert read_settings(path)["port"] == 9440
+    assert not save_settings(path, set_toml_value(path.read_text(), "port", 9440), "test")
+
+
+@pytest.mark.parametrize(
+    "value", ["plain", "true", "123", "#hash", " padded", '"quoted"', "[a]", "", "a=b", 1.5, 7, False, ["x", "y"], [1, 2]]
+)
+def test_an_env_value_reads_back_as_written(value):
+    text = suite_settings.written(value)
+    assert suite_settings.typed("X", text, value) == value
+    assert suite_settings.typed("X", text, None) == value
+
+
+def test_without_an_env_file_writes_stay_in_the_toml(tmp_path):
+    from weightroom.settings_file import save_settings, set_toml_value
+
+    path = front(tmp_path)
+    assert save_settings(path, set_toml_value(path.read_text(), "port", 9440), "test")
+    assert tomllib.loads(path.read_text())["port"] == 9440 and not suite_settings.env_path(path).exists()
+
+
+def test_backups_take_the_env_beside_each_settings_file_only(tmp_path):
+    from loadcoach.backups import _inline_secret, settings_files
+
+    path = front(tmp_path)
+    suite_settings.export(path)
+    (path.parent / "other.env").write_text("SECRET_TOKEN=x\n")
+    names = [one.archive for one in settings_files(str(path))]
+    assert names == ["settings/weightroom.env", "settings/weightroom.toml"]
+    assert _inline_secret(suite_settings.env_path(path)) is None
+    (path.parent / "loadcoach.env").write_text("OWG_LOADCOACH__API_TOKEN=x\n")
+    assert _inline_secret(path.parent / "loadcoach.env") == "api_token"
+
+
+def test_the_installer_sets_a_setting_where_it_lives(tmp_path):
+    import subprocess
+    import sys
+
+    path = front(tmp_path)
+    script = Path(__file__).resolve().parent.parent / "scripts/install-suite-support.py"
+    for exported in (False, True):
+        if exported:
+            suite_settings.export(path)
+        done = subprocess.run(
+            [sys.executable, str(script), "set-setting", "--config", str(path), "--key", "storage_mount", "--value", f"/mnt/{exported}"],
+            capture_output=True,
+            text=True,
+        )
+        assert done.returncode == 0, done.stderr
+        assert read_settings(path)["storage_mount"] == f"/mnt/{exported}"
+    assert "storage_mount" not in tomllib.loads(path.read_text())
+
+
+def test_owg_settings_export_env_dry_run_changes_nothing(tmp_path, capsys):
+    path = front(tmp_path)
+    original = path.read_text()
+    assert suite_settings.main(["--root", str(tmp_path), "export-env", "--dry-run"]) == 0
+    assert "weightroom.toml: would move 4 setting(s) to weightroom.env: host, port, origins, turnstile.ports" in capsys.readouterr().out
+    assert path.read_text() == original and not suite_settings.env_path(path).exists()
+    assert suite_settings.main(["--root", str(tmp_path), "export-env"]) == 0
+    assert suite_settings.env_path(path).exists()

@@ -47,8 +47,12 @@ SET_ASIDE = ".reinstall-"
 
 def settings(root):
     """The model runner's settings, or nothing on a machine without one."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from loadcoach.suite_settings import read_file  # with the .env and the environment laid over it
+
     try:
-        return tomllib.loads((root / "settings/loadcoach.toml").read_text())
+        return read_file(root / "settings/loadcoach.toml")
     except FileNotFoundError:
         return {}
 

@@ -1,7 +1,8 @@
 """Changing one value in a TOML settings file while keeping every comment and line around it.
 
 Used by the installer, which fills in a machine's settings from the examples, and by pairing,
-which records a GPU node that joined. Standard library only: the installer may run this before
+which records a GPU node that joined. Every write of a settings file goes through `save_settings`.
+Standard library only: the installer may run this before
 openWeightGym's own Python environment exists.
 """
 
@@ -18,11 +19,21 @@ from pathlib import Path
 
 
 def save_settings(path: Path, text: str, reason: str) -> bool:
-    """Validate and atomically replace changed settings, retaining their mode and a private backup."""
+    """Validate and atomically replace changed settings, retaining their mode and a private backup.
+
+    Once the file's `.env` exists (`owg settings export-env`), its plain keys are written there instead,
+    so a value set here is the one the programs read (loadcoach/suite_settings.py)."""
+    from loadcoach import suite_settings
+
     original = path.read_text()
     if text == original:
         return False
     tomllib.loads(text)
+    env = suite_settings.env_path(path)
+    before = env.read_bytes() if env.is_file() else None
+    text = suite_settings.moved_out(path, text)
+    if text == original:
+        return before != (env.read_bytes() if env.is_file() else None)
     backup = path.with_name(path.name + f".before-{reason}-{time.time_ns()}")
     with os.fdopen(os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as output:
         output.write(path.read_bytes())

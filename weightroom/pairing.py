@@ -28,6 +28,7 @@ from urllib.parse import urlsplit
 
 from loadcoach.log import LEGACY
 from loadcoach.setting_names import comment_out
+from loadcoach.suite_settings import read_file
 from weightroom.settings_file import save_settings, set_toml_value
 
 ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0 and O, no 1, I and L
@@ -138,7 +139,7 @@ def join(settings_path: Path, address: str, wanted: str = "", voice: bool = Fals
     wake = wake_values(wake_mac, wake_address)
     folder = settings_path.parent
     original = settings_path.read_text()
-    told = tomllib.loads(original)
+    told = read_file(settings_path)  # the TOML with its .env laid over: turnstile.ports may live there
     text = original
     host = url_host(address)
     compute = urlsplit(told.get("compute", "")).hostname or ""

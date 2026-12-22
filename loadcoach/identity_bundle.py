@@ -26,6 +26,7 @@ from pathlib import Path
 
 from db import DatabaseRegistry, migrate
 from db.schemas import GROUPS, OUTSIDE_SERVICES, SETTINGS, USERS
+from loadcoach.suite_settings import env_path, overlay, parse_env
 
 MAGIC = b"SUITE-IDENTITY\x00\x01"
 MAX_BYTES = 32 * 1024 * 1024
@@ -151,7 +152,7 @@ def _open(content: bytes, passphrase: str) -> dict:
 
 def _accounts(config: Path):
     """Resolve the configured control node account authority without loading keys or starting services."""
-    told = tomllib.loads(_read(config).decode())
+    told = overlay(config, tomllib.loads(_read(config).decode()))
     data = config.parent / told.get("data", ".")
     return DatabaseRegistry.from_config(
         told.get("databases", {}),
@@ -301,7 +302,9 @@ def collect(
     if config.exists():
         config = _safe_path(config.absolute())
         configs.append(config)
-        told = tomllib.loads(_read(config).decode())
+        if env_path(config).is_file():  # its moved settings (loadcoach/suite_settings.py)
+            configs.append(env_path(config))
+        told = overlay(config, tomllib.loads(_read(config).decode()))
         if told.get("plugins_dir"):
             configs.extend(
                 sorted((config.parent / told["plugins_dir"]).glob("*/settings.json"))
@@ -338,7 +341,9 @@ def collect(
                 continue  # installer-owned compatibility alias; canonical file is selected above
         add(config, "configuration")
         raw = _read(config).decode()
-        value = json.loads(raw) if config.suffix == ".json" else tomllib.loads(raw)
+        if config.suffix == ".env":
+            continue  # its values were laid over its TOML file's, read here too
+        value = json.loads(raw) if config.suffix == ".json" else overlay(config, tomllib.loads(raw))
         references.update(config.parent / ref for ref in _references(value))
     for path in sorted(references):
         # Configured paths routinely contain ../keys; canonicalize this trusted local input,
@@ -466,7 +471,9 @@ def _config_from_payload(payload: dict) -> dict | None:
         return None
     path = payload["identity"]["config"]
     item = next(item for item in payload["files"] if item["path"] == path)
-    return tomllib.loads(base64.b64decode(item["content"]).decode())
+    env = next((one for one in payload["files"] if one["path"] == str(env_path(Path(path)))), None)
+    moved = parse_env(base64.b64decode(env["content"]).decode()) if env else {}
+    return overlay(Path(path), tomllib.loads(base64.b64decode(item["content"]).decode()), env_file=moved)
 
 
 def target_store(payload: dict):

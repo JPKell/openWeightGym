@@ -12,7 +12,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
   "Ported" with the commit, "Verified live" with the date checked on k-srv or the node, and a bug
   that is not fixed during the move as "known, unchanged" in Notes (rule 1).
 
-1404 features; 17 without a test that names them.
+1405 features; 17 without a test that names them.
 
 ## Summary
 
@@ -31,7 +31,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | Routes: weightroom | 306 | 0 |
 | Settings | 344 | 0 |
 | Abilities | 38 | 0 |
-| Commands | 77 | 0 |
+| Commands | 78 | 0 |
 | Background jobs | 27 | 0 |
 | Installer paths | 114 | 17 |
 
@@ -722,7 +722,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /schedules` | `GET /schedules` (fragment, page; needs manage-settings) | weightroom/app.py:5930 | test_bookmarkable_views, test_front_tasks, test_installer +7 | React page (11) |  |  |  |
 | `weightroom GET /settings` | `GET /settings` (page; needs manage-settings) | weightroom/app.py:3747 | plugin_helpers, test_alerts, test_app +122 | React page (11) |  |  |  |
 | `weightroom GET /settings/image` | `GET /settings/image` (page, redirect; needs manage-settings) | weightroom/app.py:3838 | test_front_artifacts, test_model_image_settings, test_model_image_settings_browser +3 | React page (11) |  |  |  |
-| `weightroom GET /settings/{section}` | `GET /settings/{section}` (page; needs manage-settings) | weightroom/app.py:3747 | test_alerts, test_app, test_backups +72 | React page (11) |  |  |  |
+| `weightroom GET /settings/{section}` | `GET /settings/{section}` (page; needs manage-settings) | weightroom/app.py:3747 | test_alerts, test_app, test_backups +73 | React page (11) |  |  |  |
 | `weightroom GET /sign-in` | `GET /sign-in` (page) | weightroom/app.py:1313 | test_app, test_app_view, test_collection_status_browser +17 | React page (11) |  |  |  |
 | `weightroom GET /soundroom-api/{action:path}` | `GET /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:123 | test_account_settings, test_audio_translations, test_audio_translations_browser +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /soundroom-installations` | `GET /soundroom-installations` (JSON; needs manage-models) | soundroom/ui.py:185 | test_audio_install_targets, test_audio_models_browser, test_model_install_browser | console API on FastAPI (7) |  |  |  |
@@ -867,7 +867,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /settings/machine-key` | `POST /settings/machine-key` (page, redirect) | weightroom/app.py:4075 | test_parity_characterisation | React page (11) |  |  |  |
 | `weightroom POST /settings/model-files` | `POST /settings/model-files` (page, redirect) | weightroom/app.py:3858 | test_file_index, test_file_library, test_front_artifacts +2 | React page (11) |  |  |  |
 | `weightroom POST /settings/retention/prune-log` | `POST /settings/retention/prune-log` (page, redirect; needs manage-settings) | weightroom/app.py:3172 | test_event_log_prune | React page (11) |  |  |  |
-| `weightroom POST /settings/{program}` | `POST /settings/{program}` (page, redirect) | weightroom/app.py:4203 | test_alerts, test_app, test_backups +72 | React page (11) |  |  |  |
+| `weightroom POST /settings/{program}` | `POST /settings/{program}` (page, redirect) | weightroom/app.py:4203 | test_alerts, test_app, test_backups +73 | React page (11) |  |  |  |
 | `weightroom POST /sign-in` | `POST /sign-in` (page) | weightroom/app.py:1323 | test_app, test_app_view, test_collection_status_browser +17 | React page (11) |  |  |  |
 | `weightroom POST /sign-out` | `POST /sign-out` (redirect) | weightroom/app.py:1367 | test_app, test_batch_history, test_benchmark_run_browser +12 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /soundroom-api/{action:path}` | `POST /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:123 | test_account_settings, test_audio_translations, test_audio_translations_browser +3 | console API on FastAPI (7) |  |  |  |
@@ -919,7 +919,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting loadcoach.engine_gpus` | `loadcoach.engine_gpus`: Engine gpus | loadcoach/setting_catalog.py (machine) | test_gpu_inventory, test_integrated_gpus, test_setting_catalog | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.engines` | `loadcoach.engines`: Engines | loadcoach/setting_catalog.py (machine) | test_api_guide, test_audio_model_install_browser, test_audio_models_browser +49 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.former_machine_name` | `loadcoach.former_machine_name`: Former machine name | loadcoach/setting_catalog.py (machine) | test_node_choice | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.front` | `loadcoach.front`: Control node URL | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_account_settings +157 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.front` | `loadcoach.front`: Control node URL | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_account_settings +158 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.front_tls_name` | `loadcoach.front_tls_name`: Control node certificate name | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.gpus` | `loadcoach.gpus`: Gpus | loadcoach/setting_catalog.py (machine) | test_account_settings, test_alerts, test_app +76 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.host` | `loadcoach.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +78 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -946,14 +946,14 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting loadcoach.places` | `loadcoach.places`: Places | loadcoach/setting_catalog.py (machine) | test_app, test_audio_model_install_browser, test_cpu_admission +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.plain_hosts` | `loadcoach.plain_hosts`: Plain HTTP addresses | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.port` | `loadcoach.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +46 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.storage_mount` | `loadcoach.storage_mount`: Model storage mounted here | loadcoach/setting_catalog.py (general) | test_app, test_file_library, test_nas_mount | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.storage_mount` | `loadcoach.storage_mount`: Model storage mounted here | loadcoach/setting_catalog.py (general) | test_app, test_file_library, test_nas_mount +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.tls_cert_dir` | `loadcoach.tls_cert_dir`: TLS certificate folder | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.tls_client_names` | `loadcoach.tls_client_names`: Allowed client certificates | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.tls_host` | `loadcoach.tls_host`: TLS address | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.toollocker_runs_on_front` | `loadcoach.toollocker_runs_on_front`: ToolLocker runs on control node | loadcoach/setting_catalog.py (machine) | test_front_toollocker, test_node_choice | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.unlogged` | `loadcoach.unlogged`: Allow requests without logs | loadcoach/setting_catalog.py (security) | test_app, test_chat_controls, test_console_browser +12 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting machines.wake_address` | `machines.wake_address`: Wake broadcast address | loadcoach/setting_catalog.py (nodes) | test_machines, test_pairing, test_schedule_wake +8 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting machines.wake_mac` | `machines.wake_mac`: Wake MAC address | loadcoach/setting_catalog.py (nodes) | test_front_toollocker, test_host_settings, test_machines +13 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting machines.wake_mac` | `machines.wake_mac`: Wake MAC address | loadcoach/setting_catalog.py (nodes) | test_front_toollocker, test_host_settings, test_machines +14 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.busy_gpu` | `spotter.busy_gpu`: GPU activity threshold | loadcoach/setting_catalog.py (nodes) | test_spotter | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.busy_processor` | `spotter.busy_processor`: CPU activity threshold | loadcoach/setting_catalog.py (nodes) | test_spotter | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.component_versions_every` | `spotter.component_versions_every`: Component version check interval | loadcoach/setting_catalog.py (alerts) | test_component_versions, test_settings, test_spotter | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -982,7 +982,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting toollocker.databases` | `toollocker.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alerts, test_audio_model_install_browser, test_backups +19 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.docs_url` | `toollocker.docs_url`: Documentation console URL | loadcoach/setting_catalog.py (machine) | test_docs_tools | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.extraction_url` | `toollocker.extraction_url`: Extraction url | loadcoach/setting_catalog.py (machine) | test_setting_remote_mcp | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting toollocker.front` | `toollocker.front`: Front | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_account_settings +157 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting toollocker.front` | `toollocker.front`: Front | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_account_settings +158 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.host` | `toollocker.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +78 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.loadcoach` | `toollocker.loadcoach`: Loadcoach | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, conftest +254 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.machine_key_file` | `toollocker.machine_key_file`: Machine key file | loadcoach/setting_catalog.py (machine) | front_helpers, test_app, test_audio_model_install_browser +43 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1070,7 +1070,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting turnstile.voice_port` | `turnstile.voice_port`: Voice port | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.wait` | `turnstile.wait`: Wait for a node | loadcoach/setting_catalog.py (requests) | fake_tool_server, front_helpers, test_app +68 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.wake_address` | `turnstile.wake_address`: Wake address | loadcoach/setting_catalog.py (machine) | test_machines, test_pairing, test_schedule_wake +8 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting turnstile.wake_mac` | `turnstile.wake_mac`: Wake mac | loadcoach/setting_catalog.py (machine) | test_front_toollocker, test_host_settings, test_machines +13 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting turnstile.wake_mac` | `turnstile.wake_mac`: Wake mac | loadcoach/setting_catalog.py (machine) | test_front_toollocker, test_host_settings, test_machines +14 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.compute` | `voice.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +156 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.data` | `voice.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +237 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.greetings` | `voice.greetings`: Greetings | loadcoach/setting_catalog.py (machine) | test_setting_catalog, test_voice_admin, test_voice_admin_workspace +2 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1241,7 +1241,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting weightroom.video_soundtrack_remux` | `weightroom.video_soundtrack_remux`: Opus soundtracks | loadcoach/setting_catalog.py (video) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.voice_gateway` | `weightroom.voice_gateway`: Voice gateway | loadcoach/setting_catalog.py (machine) | test_voice_admin | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.wake_address` | `weightroom.wake_address`: Wake address | loadcoach/setting_catalog.py (machine) | test_machines, test_pairing, test_schedule_wake +8 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.wake_mac` | `weightroom.wake_mac`: Wake mac | loadcoach/setting_catalog.py (machine) | test_front_toollocker, test_host_settings, test_machines +13 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.wake_mac` | `weightroom.wake_mac`: Wake mac | loadcoach/setting_catalog.py (machine) | test_front_toollocker, test_host_settings, test_machines +14 | settings store; secrets as `*_FILE` (6) |  |  |  |
 
 ## Abilities
 
@@ -1307,14 +1307,14 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach adjust` | `loadcoach adjust` | loadcoach/cli.py:780 | test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:819 | api_shapes, conftest, fake_hub +133 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:825 | fake_nvidia_smi, test_app, test_batch_history +16 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:831 | test_alert_designs, test_app, test_app_view +28 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:831 | test_alert_designs, test_app, test_app_view +29 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:837 | conftest, test_abstention, test_account_settings +141 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:843 | api_shapes, conftest, fake_hub +160 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:849 | test_account_settings, test_allowances, test_api_guide +49 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach import` | `loadcoach import` | loadcoach/cli.py:855 | api_shapes, benchmark_clients, chat_clients +377 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:877 | api_shapes, conftest, fake_hub +133 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:883 | fake_nvidia_smi, test_app, test_batch_history +16 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:889 | test_alert_designs, test_app, test_app_view +28 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:889 | test_alert_designs, test_app, test_app_view +29 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:895 | conftest, test_abstention, test_account_settings +141 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:901 | api_shapes, conftest, fake_hub +160 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach order` | `loadcoach order` | loadcoach/cli.py:907 | test_app, test_audio_models_browser, test_batches +35 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1366,6 +1366,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command owg pair` | `owg pair` | scripts/owg | test_paired_json, test_pairing | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg nas` | `owg nas` | scripts/owg | test_app, test_file_library, test_nas_mount +3 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg data-fingerprint` | `owg data-fingerprint` | scripts/owg | test_data_fingerprint | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command owg settings` | `owg settings` | scripts/owg | plugin_helpers, test_alerts, test_app +110 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg uninstall` | `owg uninstall` | scripts/owg | test_installer, test_setup_recovery | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 
 ## Background jobs
@@ -1380,19 +1381,19 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `job turnstile tidy` | turnstile: `tidy`, daily: sessions, SSO, event-log and observation pruning, reliability | turnstile/app.py | test_app, test_event_log_prune, test_setting_retention +1 | same program (7) |  |  |  |
 | `job turnstile rotate_due_keys` | turnstile: `rotate_due_keys`, scheduled machine-key rotation | turnstile/app.py | test_machine_key | same program (7) |  |  |  |
 | `job turnstile checkpoint_installations` | turnstile: `checkpoint_installations`, model installation progress | turnstile/app.py | test_parity_jobs | same program (7) |  |  |  |
-| `job turnstile Machines.run` | turnstile: `Machines.run`, polls every node | turnstile/machines.py | chat_clients, conftest, front_helpers +162 | same program (7) |  |  |  |
+| `job turnstile Machines.run` | turnstile: `Machines.run`, polls every node | turnstile/machines.py | chat_clients, conftest, front_helpers +163 | same program (7) |  |  |  |
 | `job turnstile renew` | turnstile: `renew`, realtime session renewal | turnstile/realtime.py | test_loadouts, test_media_loadouts, test_node_tls +2 | same program (7) |  |  |  |
 | `job turnstile snapshots` | turnstile: `snapshots`, media job progress | turnstile/media_jobs.py | test_backups, test_sdcpp, test_soundroom | same program (7) |  |  |  |
 | `job turnstile mirror` | turnstile: `mirror`, plugin catalogue mirror | plugins/_turnstile.py | test_app, test_plugin_front, test_setting_notifications +2 | same program (7) |  |  |  |
-| `job turnstile Controller.run` | turnstile: `Controller.run`, plugin workers | plugins/_controller.py | chat_clients, conftest, front_helpers +162 | same program (7) |  |  |  |
+| `job turnstile Controller.run` | turnstile: `Controller.run`, plugin workers | plugins/_controller.py | chat_clients, conftest, front_helpers +163 | same program (7) |  |  |  |
 | `job loadcoach forget_old_entries` | loadcoach: `forget_old_entries`, log and batch retention | loadcoach/app.py | test_app, test_event_log_prune, test_observability +3 | same program (7) |  |  |  |
 | `job loadcoach send_log` | loadcoach: `send_log`, forwards event entries to the control node | loadcoach/front.py | test_log_front | same program (7) |  |  |  |
 | `job loadcoach keep_valid` | loadcoach: `keep_valid`, node certificate renewal | loadcoach/node_certificate.py | test_node_tls | same program (7) |  |  |  |
 | `job loadcoach keep_fresh` | loadcoach: `keep_fresh`, TLS listener certificate reload | loadcoach/tls.py | test_parity_jobs | same program (7) |  |  |  |
-| `job loadcoach Qualification.run` | loadcoach: `Qualification.run`, idle image-model qualification | loadcoach/qualification.py | chat_clients, conftest, front_helpers +162 | same program (7) |  |  |  |
+| `job loadcoach Qualification.run` | loadcoach: `Qualification.run`, idle image-model qualification | loadcoach/qualification.py | chat_clients, conftest, front_helpers +163 | same program (7) |  |  |  |
 | `job loadcoach component_versions.watch` | loadcoach: `component_versions.watch`, installed component versions | loadcoach/component_versions.py | test_benchmark_pages, test_benchmark_server_cleanup, test_component_versions +3 | same program (7) |  |  |  |
 | `job loadcoach settings.follow` | loadcoach: `settings.follow`, follows settings changes from the control node | loadcoach/settings.py | test_app, test_audio_translations_browser, test_console_pages +10 | same program (7) |  |  |  |
-| `job loadcoach ObservationStore.run` | loadcoach: `ObservationStore.run`, observation span writer | loadcoach/observation_store.py | chat_clients, conftest, front_helpers +162 | same program (7) |  |  |  |
+| `job loadcoach ObservationStore.run` | loadcoach: `ObservationStore.run`, observation span writer | loadcoach/observation_store.py | chat_clients, conftest, front_helpers +163 | same program (7) |  |  |  |
 | `job loadcoach Packages.follow` | loadcoach: `Packages.follow`, audio package installs | soundroom/packages.py | test_app, test_audio_translations_browser, test_console_pages +10 | same program (7) |  |  |  |
 | `job spotter keep_watch` | spotter: `keep_watch`, telemetry readings | spotter/app.py | test_spotter | same program (7) |  |  |  |
 | `job spotter keep_files` | spotter: `keep_files`, model-file index | spotter/app.py | test_file_index, test_image_library_check, test_mirrorwall_components | same program (7) |  |  |  |
@@ -1453,7 +1454,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `installer install.sh -h` | install.sh -h: used by both | install.sh | fake_llama_server, test_app, test_installer +1 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install.sh --help` | install.sh --help: used by both | install.sh | fake_llama_server, test_app, test_identity_bundle +5 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --check` | install-suite.sh --check: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_engine_upgrades, test_installer, test_llamacpp_setup +1 | kept (owner, 2026-12-21) |  |  |  |
-| `installer install-suite.sh --dry-run` | install-suite.sh --dry-run: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_install_components, test_installer, test_sdcpp +1 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --dry-run` | install-suite.sh --dry-run: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_install_components, test_installer, test_sdcpp +2 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --services` | install-suite.sh --services: used by both, through install.sh | scripts/install-suite.sh | test_install_components, test_installer, test_installer_distros +3 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --preset` | install-suite.sh --preset: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_installer | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --database` | install-suite.sh --database: used by both, through install.sh | scripts/install-suite.sh | test_install_components, test_installer, test_installer_distros | kept (owner, 2026-12-21) |  |  |  |
@@ -1488,7 +1489,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `installer install-suite.sh --embedded` | install-suite.sh --embedded: used by both, through install.sh | scripts/install-suite.sh | **none** | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --non-interactive` | install-suite.sh --non-interactive: used by both, through install.sh | scripts/install-suite.sh | test_install_components, test_installer | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --yes` | install-suite.sh --yes: used by both, through install.sh | scripts/install-suite.sh | test_discard_install, test_engine_build_tools, test_engine_upgrades +8 | kept (owner, 2026-12-21) |  |  |  |
-| `installer install-suite.sh --root` | install-suite.sh --root: used by both, through install.sh | scripts/install-suite.sh | test_component_versions, test_data_fingerprint, test_engine_build_tools +7 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --root` | install-suite.sh --root: used by both, through install.sh | scripts/install-suite.sh | test_component_versions, test_data_fingerprint, test_engine_build_tools +8 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh -h` | install-suite.sh -h: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | fake_llama_server, test_app, test_installer +1 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --help` | install-suite.sh --help: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | fake_llama_server, test_app, test_identity_bundle +5 | kept (owner, 2026-12-21) |  |  |  |
 | `installer uninstall.sh --dir` | uninstall.sh --dir: used by both (owg uninstall) | uninstall.sh | test_discard_install, test_engine_upgrades, test_install_components +7 | kept (owner, 2026-12-21) |  |  |  |

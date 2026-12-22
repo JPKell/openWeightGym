@@ -678,6 +678,9 @@ def test_check_mode_preselects_an_installed_service(tmp_path):
     (install / "weightroom").mkdir()
     for filename in ("__init__.py", "settings_file.py"):  # the installer's TOML editing
         (install / "weightroom" / filename).write_text((ROOT / "weightroom" / filename).read_text())
+    (install / "loadcoach").mkdir(exist_ok=True)
+    for filename in ("__init__.py", "suite_settings.py", "setting_names.py"):  # settings with their .env laid over
+        (install / "loadcoach" / filename).write_text((ROOT / "loadcoach" / filename).read_text())
     (install / "settings" / "loadcoach.toml").write_text(
         'host = "127.0.0.1"\nport = 8442\ndata = "../data"\ngpus = 0\n'
     )
@@ -716,6 +719,9 @@ def test_installer_refuses_to_switch_a_populated_store(tmp_path):
     (install / "weightroom").mkdir()
     for filename in ("__init__.py", "settings_file.py"):  # the installer's TOML editing
         (install / "weightroom" / filename).write_text((ROOT / "weightroom" / filename).read_text())
+    (install / "loadcoach").mkdir(exist_ok=True)
+    for filename in ("__init__.py", "suite_settings.py", "setting_names.py"):  # settings with their .env laid over
+        (install / "loadcoach" / filename).write_text((ROOT / "loadcoach" / filename).read_text())
     (install / "settings" / "loadcoach.toml").write_text(
         'host = "127.0.0.1"\nport = 8442\ndata = "../data"\ngpus = 0\n'
     )

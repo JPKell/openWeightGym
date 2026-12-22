@@ -615,8 +615,9 @@ if has_service toollocker; then
     TOOLLOCKER_FRONT=$(check_python - "$ROOT/settings/toollocker.toml" <<'PY'
 from pathlib import Path
 import sys
-import tomllib
-print(int(bool(tomllib.loads(Path(sys.argv[1]).read_text()).get('front'))))
+sys.path.insert(0, str(Path(sys.argv[1]).resolve().parent.parent))
+from loadcoach.suite_settings import read_file  # with its .env laid over
+print(int(bool(read_file(Path(sys.argv[1])).get('front'))))
 PY
 )
   fi

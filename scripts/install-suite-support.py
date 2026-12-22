@@ -29,6 +29,7 @@ if str(REPOSITORY) not in sys.path:
     sys.path.insert(0, str(REPOSITORY))
 
 from weightroom.settings_file import save_settings, set_toml_value, toml_value  # noqa: E402  (re-exported for the installer's tests)
+from loadcoach.suite_settings import read_file  # noqa: E402  (a settings file with its .env and the environment laid over it)
 
 
 SERVICE_CONFIG = {
@@ -69,7 +70,7 @@ def firewall_ports(root: Path, services: list[str]) -> list[int]:
             if source != path and not source.exists():
                 continue
             with source.open('rb') as file:
-                values = tomllib.load(file)
+                values = tomllib.load(file) if source != path else read_file(path)
             for key, value in values.items():
                 settings[key] = {**settings.get(key, {}), **value} if isinstance(value, dict) else value
         if service == 'turnstile':
@@ -272,7 +273,7 @@ def toollocker_on_front_target(config: Path, told: dict) -> tuple[str, str, Path
     owner = path_from(config.parent, str(told['front']))
     defaults = owner.parent / 'defaults' / owner.name
     first = tomllib.loads(defaults.read_text()) if defaults.is_file() else {}
-    explicit = tomllib.loads(owner.read_text())
+    explicit = read_file(owner)
     merged = {name: {**first[name], **explicit[name]} for name in first.keys() & explicit.keys()
               if isinstance(first[name], dict) and isinstance(explicit[name], dict)}
     main = {**first, **explicit, **merged}
@@ -285,7 +286,7 @@ def toollocker_on_front_target(config: Path, told: dict) -> tuple[str, str, Path
 
 def configured_targets(config: Path, service: str) -> list[tuple[str, str, Path]]:
     """Return (name, engine, local path or DSN file) without reading DSN contents."""
-    told = tomllib.loads(config.read_text())
+    told = read_file(config)
     section = told.get("databases")
     if section is not None:
         if not isinstance(section, dict) or set(section) - {"stores", "bindings"}:
@@ -322,7 +323,7 @@ def configured_targets(config: Path, service: str) -> list[tuple[str, str, Path]
         if service == "toollocker" and told.get("front"):
             return [toollocker_on_front_target(config, told)]
         loadcoach = path_from(config.parent, str(told.get("loadcoach", "loadcoach.toml")))
-        main = tomllib.loads(loadcoach.read_text()) if loadcoach.exists() else {}
+        main = read_file(loadcoach) if loadcoach.exists() else {}
         main_data = path_from(loadcoach.parent, str(main.get("data", "../data")))
         identity = path_from(loadcoach.parent, str(main["database"])) if main.get("database") else main_data / "loadcoach.db"
         targets = [("identity", "sqlite", identity)]
@@ -466,7 +467,7 @@ def database_block(service: str, engine: str, config: Path, dsns: dict[str, Path
             "telemetry": ("spotter.history", "../data/spotter.db"),
         }
     elif service == "toollocker":
-        front = config.exists() and tomllib.loads(config.read_text()).get("front")
+        front = config.exists() and read_file(config).get("front")
         if front:
             # Control node's store binding is authoritative; never create a second accounts store.
             raise ValueError("Control node ToolLocker inherits WeightRoom's database; configure weightroom's store instead")
@@ -538,8 +539,8 @@ def configure(config: Path, service: str, engine: str, dsn_values: list[str]) ->
             raise SystemExit("--dsn must be NAME=PATH")
         name, raw = value.split("=", 1)
         dsns[name] = Path(raw).expanduser().resolve()
-    if service == "toollocker" and config.exists() and tomllib.loads(config.read_text()).get("front"):
-        if toollocker_on_front_target(config, tomllib.loads(config.read_text()))[1] != engine:
+    if service == "toollocker" and config.exists() and read_file(config).get("front"):
+        if toollocker_on_front_target(config, read_file(config))[1] != engine:
             raise ValueError("Configure WeightRoom's owning database before its control node ToolLocker")
         return 0
     block = database_block(service, engine, config, dsns)
@@ -674,24 +675,24 @@ def prepare_voice(root: Path, services: list[str], install_models=None) -> int:
     config = root / "settings/weightroom.toml"
     speech = root / "settings/voice.toml"
     if "weightroom" in services or "turnstile" in services:
-        told = tomllib.loads(config.read_text())
+        told = read_file(config)
         door = told.get("turnstile", {})
         voice_port = door.get("voice_port", 8445)
         ports = list(door.get("ports", [8442, 8443, 8444]))
         if voice_port not in ports:
             ports.append(voice_port)
             save_settings(config, set_toml_value(config.read_text(), "turnstile.ports", ports), "voice-install")
-        voice_key = path_from(speech.parent, tomllib.loads(speech.read_text())["key_file"]) if "voice" in services else None
+        voice_key = path_from(speech.parent, read_file(speech)["key_file"]) if "voice" in services else None
         voice_service_identity(config, key_file=voice_key)
         if "voice-gateway" in services:
             gateway = root / "settings/voice-gateway.toml"
-            gateway_settings = tomllib.loads(gateway.read_text())
+            gateway_settings = read_file(gateway)
             service_identity(config, "voice-gateway", "system", path_from(gateway.parent, gateway_settings["key_file"]),
                              ("phone-sessions", "load", "front-voice", "front-phone"))
             service_identity(config, "voice-browser", "app", path_from(gateway.parent, gateway_settings["browser_key_file"]), ("front-voice",))
     if "voice" not in services:
         return 0
-    settings = tomllib.loads(speech.read_text())
+    settings = read_file(speech)
     key_file = Path(settings["key_file"])
     if not key_file.is_absolute():
         key_file = root / "settings" / key_file
@@ -760,6 +761,10 @@ def main() -> int:
     rendering.add_argument("--behind-proxy", action="store_true")
     proxied = subparsers.add_parser("behind-proxy")
     proxied.add_argument("--config", type=Path, required=True)
+    setting = subparsers.add_parser("set-setting")  # one text setting, wherever it lives (TOML or its .env)
+    setting.add_argument("--config", type=Path, required=True)
+    setting.add_argument("--key", required=True)
+    setting.add_argument("--value", required=True)
     voice = subparsers.add_parser("voice")
     voice.add_argument("--root", type=Path, required=True)
     voice.add_argument("--services", required=True)
@@ -775,7 +780,7 @@ def main() -> int:
             parser.error("llama-server must be an executable file")
         config = args.root / "settings/loadcoach.toml"
         text = config.read_text()
-        if tomllib.loads(text).get("llama_server") != str(executable):
+        if read_file(config).get("llama_server") != str(executable):
             save_settings(config, set_toml_value(text, "llama_server", str(executable)), "llama-install")
         return 0
     if args.command == "repair-postgresql":
@@ -784,6 +789,9 @@ def main() -> int:
         except (ValueError, OSError, subprocess.TimeoutExpired) as problem:
             print(f"PostgreSQL recovery failed: {problem}", file=sys.stderr)
             return 2
+    if args.command == "set-setting":
+        save_settings(args.config, set_toml_value(args.config.read_text(), args.key, args.value), "set-setting")
+        return 0
     if args.command == "behind-proxy":
         try:
             print("changed" if behind_proxy(args.config) else "unchanged")

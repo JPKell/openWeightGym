@@ -10,6 +10,8 @@ import shutil
 import socket
 import tomllib
 from pathlib import Path
+
+from loadcoach.suite_settings import read_file
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,7 +95,7 @@ def engines_from_settings(path: Path) -> list[dict]:
     For control node, which reads the file without starting LoadCoach or opening its database.
     """
     try:
-        told = tomllib.loads(path.read_text())
+        told = read_file(path)
     except (OSError, ValueError):
         told = None
     if told is None:

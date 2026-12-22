@@ -91,8 +91,12 @@ def _snapshot(source: Path, target: Path, database: bool) -> None:
 def _inline_secret(path: Path) -> str | None:
     """Name the first inline secret field in a TOML/JSON settings file, if one exists."""
     try:
-        value = tomllib.loads(path.read_text()) if path.suffix == ".toml" else json.loads(path.read_text())
-    except (OSError, ValueError, TypeError):
+        if path.suffix == ".env":  # a settings file's variables: their names, as keys
+            from loadcoach.suite_settings import read_env_file
+            value = {name.rsplit("__", 1)[-1].lower(): text for name, text in read_env_file(path).items()}
+        else:
+            value = tomllib.loads(path.read_text()) if path.suffix == ".toml" else json.loads(path.read_text())
+    except (OSError, ValueError, TypeError, SystemExit):
         return None
 
     def visit(one, prefix: str = "") -> str | None:
@@ -483,15 +487,14 @@ def inventory(files: Iterable[BackupFile], excluded: list[dict]) -> list[dict]:
 
 
 def settings_files(path: str, prefix: str = "settings") -> list[BackupFile]:
-    """Only regular TOML configuration files. Key directories, env files and links never enter."""
+    """Regular TOML configuration files, and the `.env` beside each that holds its moved settings
+    (loadcoach/suite_settings.py; never a secret). Key directories, other env files and links never enter."""
     if not path:
         return []
     folder = Path(path).parent
-    return [
-        BackupFile(file, f"{prefix}/{file.name}", "settings")
-        for file in sorted(folder.glob("*.toml"))
-        if not file.is_symlink()
-    ]
+    tomls = [file for file in sorted(folder.glob("*.toml")) if not file.is_symlink()]
+    envs = [file.with_suffix(".env") for file in tomls if file.with_suffix(".env").is_file() and not file.with_suffix(".env").is_symlink()]
+    return [BackupFile(file, f"{prefix}/{file.name}", "settings") for file in sorted(tomls + envs)]
 
 
 def settings_aliases(path: str) -> list[dict]:

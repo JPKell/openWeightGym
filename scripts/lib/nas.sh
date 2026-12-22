@@ -114,15 +114,14 @@ nas_unmount() {
   [[ -n $quiet ]] || ui_ok "Removed the network model storage mount" "$where"
 }
 
-# nas_storage_mount FILE FOLDER: set storage_mount in a node's loadcoach.toml, before its first table.
+# nas_storage_mount FILE FOLDER: set storage_mount in a node's loadcoach.toml (or its .env, once settings moved there).
 nas_storage_mount() {
-  local file=$1 folder=$2
+  local file=$1 folder=$2 scripts python
   [[ -f $file ]] || { ui_warn "No $file here, so storage_mount was not set"; return 0; }
-  as_owner bash -c 'awk -v value="$2" '"'"'
-    !done && /^\[/ { print "storage_mount = \"" value "\""; print ""; done = 1 }
-    !done && /^#? *storage_mount *=/ { print "storage_mount = \"" value "\""; done = 1; next }
-    { print }
-    END { if (!done) print "storage_mount = \"" value "\"" }
-  '"'"' "$1" >"$1.new" && mv "$1.new" "$1"' _ "$file" "$folder"
+  scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+  python=$scripts/../.venv/bin/python
+  [[ -x $python ]] || python=python3
+  as_owner "$python" "$scripts/install-suite-support.py" set-setting --config "$file" --key storage_mount --value "$folder" ||
+    { ui_warn "storage_mount was not set in $file"; return 0; }
   ui_ok "This node reads Storage copies from $folder" 'storage_mount, in settings/loadcoach.toml; takes effect after owg restart'
 }

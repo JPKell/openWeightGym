@@ -4,6 +4,7 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased: suite standards, phases 4 and 5
 
+- Settings files can keep their plain keys in `settings/NAME.env` (phase 6 step 2). `owg settings export-env` moves them there, with their comments, after a backup of the TOML; tables stay in the TOML. Every program, `owg`, the installer, pairing, `owg nas`, backups and identity bundles read and write that file. Until a machine runs the export, nothing changes.
 - Settings from the environment (phase 6 step 1): a variable named for a settings file and key, such as `OWG_WEIGHTROOM__PORT` or `OWG_WEIGHTROOM__TURNSTILE__PORTS`, overrides the file and its defaults. Tables stay in the files; secrets come only through `*_FILE` paths. Each program logs once which keys it still reads from TOML. Without variables nothing changes. See Settings, data and privacy.
 - Start-up: a program migrating a store that another holds (Turnstile's start-up tidy keeps the shared store busy for about five seconds) now waits up to two minutes for it. ToolLocker and Weight Room failed their start-up with "database is locked" and came back only when systemd restarted them.
 - `owg repair` knows every migration stream; it warned "unknown migration stream 'components.versions'" because it kept its own, incomplete list.

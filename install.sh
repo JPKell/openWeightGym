@@ -824,13 +824,15 @@ install_components() {
     local value recovered
     recovered=$(as_owner "$DIR/.venv/bin/python" - "$DIR" <<'PYTHON'
 from pathlib import Path
-import sys, tomllib
+import sys
+sys.path.insert(0, sys.argv[1])
+from loadcoach.suite_settings import read_file  # with its .env laid over
 root = Path(sys.argv[1]) / 'settings'
 for variable, name, key in (('FRONT_URL', 'loadcoach', 'front'), ('COMPUTE_URL', 'weightroom', 'compute'),
                             ('MACHINE_NAME', 'loadcoach', 'machine_name')):
     path = root / (name + '.toml')
     if path.is_file():
-        value = tomllib.loads(path.read_text()).get(key, '')
+        value = read_file(path).get(key, '')
         if isinstance(value, str) and value and not any(c in value for c in '\n\r\t'):
             print(variable + '\t' + value)
 PYTHON

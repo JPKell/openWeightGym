@@ -190,7 +190,8 @@ def said(running: dict, file: dict, says: dict, program='', *, path=None, defaul
     if path:
         source = Path(path).resolve()
         try:
-            machine = tomllib.loads(source.read_text())
+            from loadcoach.suite_settings import read_file
+            machine = read_file(source)
             defaults_path = source.parent / 'defaults' / source.name
             default_file = tomllib.loads(defaults_path.read_text()) if defaults_path.is_file() else {}
             shipped.update(default_file)

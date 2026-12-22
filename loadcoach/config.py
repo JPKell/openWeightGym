@@ -128,8 +128,10 @@ def said_in(path: Path) -> dict:
     """The comment above each setting, from the defaults and from the settings file. The settings file's is used where it has one."""
     from loadcoach.settings import program_name
     defaults = path.parent / "defaults" / (program_name(path.stem) + path.suffix)
+    from loadcoach.suite_settings import env_comments
     first = comments(defaults.read_text()) if defaults.is_file() else {}
-    return {**first, **{name: says for name, says in comments(path.read_text()).items() if says or name not in first}}
+    own = {**comments(path.read_text()), **env_comments(path)}
+    return {**first, **{name: says for name, says in own.items() if says or name not in first}}
 
 
 def data_folder(path: Path, told: dict) -> Path:
