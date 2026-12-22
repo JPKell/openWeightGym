@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
 import hashlib
 import hmac
 import json
@@ -33,6 +34,7 @@ from pathlib import Path
 from db import DatabaseSource, database, local_path, migrate
 from db.schemas import USERS
 
+from loadcoach.suite_crypto import PREFIX, SealedWithoutKey, open_value, totp_keyring
 from loadcoach.groups import EVERYTHING, NAME, NOTHING, Group, Groups, adjusted, check_own, limited
 from loadcoach.preferences import DEFAULTS as CHOICES, validate as validate_choices
 
@@ -142,6 +144,9 @@ def keep_private(source: DatabaseSource) -> None:
             file.chmod(0o600)
 
 
+TOTP = "users.totp"  # the label sealed seeds are bound to (suite_crypto)
+
+
 class Users:
     """The users database. Every change is written at once and applies to the next request."""
 
@@ -159,6 +164,8 @@ class Users:
         self.groups = Groups(self.db, groups)
         self.used: dict[str, int] = {}  # name -> the step of the last code accepted, so none works twice
         self.policy_getter = None
+        self.keyring = totp_keyring()  # authenticator seeds are encrypted when a key is deployed (suite_crypto)
+        self.seal_seeds()
         from loadcoach.sign_in import FailureCounter
         self.failures = FailureCounter(self.db, self.security_setting)
 
@@ -491,20 +498,25 @@ class Users:
             raise wrong(401, "wrong", "Wrong name or password.")
         if remaining := self.failures.remaining(name,address,now):
             raise throttled(remaining)
-        group_name, _, must_change, secret, _ = row
+        group_name, _, must_change, stored, _ = row
         group = self.groups.get(group_name, NOTHING)
 
         if group.second_step:
-            if not secret or secret.startswith("pending:"):
+            try:
+                secret, pending = self.opened(stored)
+            except SealedWithoutKey:
+                raise SignInRefused(503, "second_step_unavailable",
+                                    "Sign-in with an authenticator is unavailable here: its key is missing.") from None
+            if not secret or pending:
                 # Not set up yet. The password was right, so hand over a secret for their app.
                 # It counts as set up the first time a code made from it comes back.
-                secret = (secret or "").removeprefix("pending:") or base64.b32encode(secrets.token_bytes(20)).decode()
-                self.db.execute("UPDATE users SET totp = ? WHERE name = ?", ("pending:" + secret, name))
+                secret = secret or base64.b32encode(secrets.token_bytes(20)).decode()
+                self.db.execute("UPDATE users SET totp = ? WHERE name = ?", (self.sealed(secret, pending=True), name))
                 self.db.commit()
                 if code is None or step_of(secret, code, now) is None:
                     message = "Add this secret to an authenticator app, then sign in again with the code it shows."
                     raise SignInRefused(403, "second_step_setup", message, secret)
-                self.db.execute("UPDATE users SET totp = ? WHERE name = ?", (secret, name))
+                self.db.execute("UPDATE users SET totp = ? WHERE name = ?", (self.sealed(secret), name))
                 self.db.commit()
             if code is None:
                 raise SignInRefused(403, "code_required", "Enter the code from your authenticator app.")
@@ -524,6 +536,38 @@ class Users:
         self.failures.succeeded(name,address)
         return group, bool(group.second_step)
 
+    def sealed(self, secret: str, pending: bool = False) -> str:
+        """An authenticator seed as it is stored: encrypted when there is a key, `pending:` before it is confirmed."""
+        value = self.keyring.seal(secret, TOTP) if self.keyring else secret
+        return "pending:" + value if pending else value
+
+    def opened(self, stored: str | None) -> tuple[str, bool]:
+        """A stored seed and whether it is still pending; SealedWithoutKey when it is encrypted and no key opens it."""
+        if not stored:
+            return "", False
+        return open_value(stored.removeprefix("pending:"), TOTP, self.keyring), stored.startswith("pending:")
+
+    def seal_seeds(self, plain: bool = False) -> int:
+        """Seal every seed not yet sealed with the current key (plain text, or a previous key's); with `plain`,
+        open them all instead, for a rollback to a version that reads plain seeds. Gives how many changed."""
+        if not self.keyring:
+            return 0
+        changed = 0
+        with self.db:
+            for name, stored in self.db.execute("SELECT name, totp FROM users WHERE totp IS NOT NULL").fetchall():
+                bare = stored.removeprefix("pending:")
+                if not plain and self.keyring.current_seal(bare) or plain and not bare.startswith(PREFIX):
+                    continue
+                try:
+                    secret, pending = self.opened(stored)
+                except SealedWithoutKey as problem:  # its key is gone: the account sets up its authenticator again
+                    logging.getLogger("owg.users").warning("authenticator seed of %s left as it is: %s", name, problem)
+                    continue
+                value = ("pending:" + secret if pending else secret) if plain else self.sealed(secret, pending)
+                changed += self.db.execute("UPDATE users SET totp = ? WHERE name = ? AND totp = ?",
+                                           (value, name, stored)).rowcount
+        return changed
+
     def start_second_step(self, name: str) -> str:
         """Begin setting up one's own authenticator: a new secret, which counts once a code made from it is confirmed."""
         secret = base64.b32encode(secrets.token_bytes(20)).decode()
@@ -531,7 +575,7 @@ class Users:
         if row and row[0] and not row[0].startswith("pending:"):
             raise ValueError("An authenticator is already set up. Remove it first to set up another.")
         with self.db:
-            self.db.execute("UPDATE users SET totp = ? WHERE name = ?", ("pending:" + secret, name))
+            self.db.execute("UPDATE users SET totp = ? WHERE name = ?", (self.sealed(secret, pending=True), name))
         return secret
 
     def confirm_second_step(self, name: str, code: str) -> None:
@@ -539,13 +583,13 @@ class Users:
         row = self.db.execute("SELECT totp FROM users WHERE name = ?", (name,)).fetchone()
         if not row or not row[0] or not row[0].startswith("pending:"):
             raise ValueError("Start setting up an authenticator first.")
-        secret = row[0].removeprefix("pending:")
+        secret, _ = self.opened(row[0])
         step = step_of(secret, code, time.time())
         if step is None:
             raise ValueError("That code is not right. Wait for the next one and try again.")
         self.used[name] = step
         with self.db:
-            self.db.execute("UPDATE users SET totp = ? WHERE name = ?", (secret, name))
+            self.db.execute("UPDATE users SET totp = ? WHERE name = ?", (self.sealed(secret), name))
 
     def remove_second_step(self, name: str) -> None:
         """Forget one's own authenticator, unless one's group requires it."""

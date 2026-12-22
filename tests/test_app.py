@@ -2267,6 +2267,13 @@ def test_a_group_can_ask_for_a_code_from_an_authenticator_app(fake_llama_server)
         assert listed()["second_step"] is False and again.json()["error"]["code"] == "second_step_setup" and again.json()["error"]["secret"] != secret
 
 
+def test_the_authenticator_flow_is_the_same_with_encrypted_seeds(fake_llama_server, tmp_path, monkeypatch):
+    from loadcoach.suite_crypto import new_key
+    (tmp_path / "totp_key").write_text(new_key())
+    monkeypatch.setenv("OWG_TOTP_KEY_FILE", str(tmp_path / "totp_key"))
+    test_a_group_can_ask_for_a_code_from_an_authenticator_app(fake_llama_server)
+
+
 def test_a_superuser_can_do_everything_a_person_can_be_allowed_to(fake_llama_server, tmp_path):
     group = read_group("superuser", {"can": ["superuser"]})
     assert group.can == frozenset(ABILITIES) - OWN_KEY and group.max_sensitivity == "restricted"

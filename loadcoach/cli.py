@@ -42,6 +42,7 @@ import httpx
 import typer
 import uvicorn
 
+from loadcoach.suite_crypto import PREFIX
 from loadcoach.app import LOOPBACK, build_app
 from loadcoach.capture import resolve
 from loadcoach.config import CLI, Config, load_config
@@ -768,6 +769,28 @@ def user_temporary(ctx: typer.Context, name: Name) -> None:
 def user_forget_code(ctx: typer.Context, name: Name) -> None:
     """Forget a user's authenticator app, for when they have lost it. They set one up again at their next sign-in."""
     for_user(ctx, "forget-code", name)
+
+
+@users_cli.command("seeds")
+def user_seeds(
+    ctx: typer.Context,
+    plain: Annotated[bool, typer.Option("--plain", help="Open every encrypted seed, for a rollback to a version before seeds were encrypted.")] = False,
+) -> None:
+    """Authenticator seeds: how many are encrypted, under which key, and seal any that are not (as a start does)."""
+    _, users, _ = opened(ctx)
+    if users is None:
+        raise ValueError("Run weightroom user seeds on the control node.")
+    if users.keyring is None:
+        typer.echo("No seed key here (totp_key from sops, or OWG_TOTP_KEY_FILE): seeds stay plain text.")
+    else:
+        changed = users.seal_seeds(plain=plain)
+        typer.echo(f"{'Opened' if plain else 'Sealed'} {changed} seed(s); the current key is {users.keyring.current}.")
+    kinds: dict[str, int] = {}
+    for (stored,) in users.db.execute("SELECT totp FROM users WHERE totp IS NOT NULL"):
+        bare = stored.removeprefix("pending:")
+        kind = "key " + bare.split(":")[1] if bare.startswith(PREFIX) else "plain text"
+        kinds[kind] = kinds.get(kind, 0) + 1
+    typer.echo("Seeds: " + (", ".join(f"{count} {kind}" for kind, count in sorted(kinds.items())) or "none"))
 
 
 @users_cli.command("show")

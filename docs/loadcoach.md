@@ -3245,8 +3245,20 @@ six digits picked out of it. This is the standard every authenticator app follow
 - A lost phone: `loadcoach user forget-code NAME`, or `{"second_step": false}` from an admin,
   and the person sets up afresh at their next sign-in.
 
-The secret is kept as it is, not as a hash, because the sum needs it. That is one more reason
-the users file is readable by its owner only.
+The secret cannot be kept as a hash, because the sum needs it. Where a seed key is deployed
+(`totp_key` from sops in `/srv/suite/secrets/openweightgym/`, or the file `OWG_TOTP_KEY_FILE` names),
+it is kept encrypted in its column (AES-256-GCM, `loadcoach/suite_crypto.py`, the suite's DATA-004),
+`enc1:` and the key's id before it; `pending:` stays in front for one not yet confirmed. Each start seals
+any plain seed, and any sealed with `totp_key_previous` during a rotation. Without a key, seeds are
+kept as plain text, as before; either way the users file is readable by its owner only.
+
+- `weightroom user seeds` says how many seeds are encrypted and under which key, and seals any
+  that are not. `weightroom user seeds --plain` opens them all again, before rolling back to a
+  version that reads plain seeds.
+- To rotate the key: keep the old one as `totp_key_previous` and set a new `totp_key` in
+  suite-secrets, deploy, `owg restart` (every seed is sealed again), then remove the previous one.
+- A seed whose key is gone refuses that account's sign-in (503) and is left as it is; forget the
+  authenticator (`forget-code`) and the person sets it up again.
 
 ### In the code
 

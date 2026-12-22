@@ -265,6 +265,7 @@ Refusals use the error object in [Errors](#app-errors). Branch on `code` and sho
 | 403 `password_change` | The password was set by an administrator. Ask for a new one of at least `password_min_length` characters (in the body), twice, and send it as `new_password` with the name and password |
 | 429 `throttled` | Too many failures from this address or for this name. Wait `Retry-After` seconds |
 | 404 | The challenge ran out; go back to the app |
+| 503 `second_step_unavailable` | The account needs an authenticator, but this server cannot read authenticator secrets now. Show `message` and "try again later" |
 | 503 | Single sign-on is switched off or not answering; `message` says which. Show your own "try again later" |
 
 To let the person give up, `POST ISSUER/owg/sso/challenges/{ID}/cancel` and send the browser to
