@@ -16,6 +16,6 @@ Regenerate `routes.json` and `parity.md` after adding or moving a route, page, s
 test (`tests/test_parity_characterisation.py`, `tests/test_parity_jobs.py`) before it is ported.
 
 `phase8-rehearsal.md` records the verified copy of k-srv's stores to PostgreSQL (timings and the bugs it found);
-`phase9-runbook.md` is the container switchover plan.
+`phase9-runbook.md` is the container switchover plan; `phase11-palette-mapping.md` is the proposed palette move (Q4).
 
 Data on a live installation is checked with `owg data-fingerprint` (see the Backups guide).
