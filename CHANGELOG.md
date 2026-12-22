@@ -1,0 +1,20 @@
+# Changelog
+
+The app's own releases. Newest first. Deployment is `owg update; owg restart`.
+
+## Unreleased: suite standards, phases 4 and 5
+
+- Event log retention now defaults to 365 days (was 90); an existing saved value is kept. Settings → Retention and privacy has **Prune the event log**: keep only the last N days, once.
+- Apps → Status: read-only readiness, address, machine and port of each suite app, from the `[apps.*]` tables in `settings/weightroom.toml`.
+- The conversation retention sweep ran into missing imports and stopped at its first line; fixed. It still does nothing while `chat_keep_days` is 0 (the default).
+
+- Every program writes JSON log lines with the suite's fields and a redaction filter; one `http.request` line per
+  request names the route template, not the address. Uvicorn's own loggers are JSON too.
+- `/health` and `/health/ready` on Weight Room, ToolLocker, LoadCoach, Spotter, voice and the voice gateway, in the
+  suite's shape. Turnstile's answers now come from the same code. Existing readiness paths are unchanged.
+- Turnstile passes `x-request-id` and `traceparent` on to compute beside the signed statement; the System logs page
+  reads the level a JSON line states.
+- `loadcoach/suite_errors.py`: the standard error body for new console JSON and new `/owg/*` routes.
+- Dependencies are pinned exactly and locked (`uv.lock`); `pypdf` 6.21.4 fixes known vulnerabilities; `nltk` stays at 3.10.3 for IFEval, an accepted finding in SECURITY.md until 2027-01-31.
+- Ruff, a mypy baseline, `make ci`, GitHub Actions (tests, scans, conformance, nightly browser tests).
+- `SECURITY.md`, `docs/adr/`, `docs/contracts.md`, `standards.lock`, and the README in the standard's order.

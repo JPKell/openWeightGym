@@ -319,7 +319,7 @@ ports = [8442, 8443, 8444]
 keep_console_settings_on_front = true
 toollocker_url = "http://127.0.0.1:9443"
 # machine_key_file = "../keys/machine.key"
-# keep_days = 90
+# keep_days = 365
 # max_in_flight = 200
 # hosted_keys = "../keys"
 # busy_retry_seconds = 5
@@ -350,3 +350,135 @@ toollocker_url = "http://127.0.0.1:9443"
 # wake_address = "192.168.1.255"
 # With voice installed, include 8445 in ports above. Readiness probes never wake compute.
 # voice_port = 8445
+
+# The Apps tab (System > Apps is read-only: edit this file and restart Weight Room). One table per app of the suite,
+# from galaxy-standards' port registry; the sensitivity levels are from its security standard. Weight Room asks
+# http://ADDRESS:PORT/health/ready, which never wakes anything. Leave out `address` for an app on this machine
+# (127.0.0.1), set `health_url` when readiness is elsewhere, and change a port for an app that has not moved yet.
+#   title, url, machine, lan_ip, address, port, sensitivity (S0 to S3), health_url, note
+# [apps.jpk-landing]
+# title = "Sign-in portal"
+# url = "https://jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42001
+# sensitivity = "S3"
+# [apps.aidebate]
+# title = "AI Debate"
+# url = "https://aidebate.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42002
+# sensitivity = "S2"
+# [apps.bb-study]
+# title = "BB-Study"
+# url = "https://bb.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42003
+# sensitivity = "S3"
+# [apps.lantern]
+# title = "Lantern"
+# url = "https://img.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42004
+# sensitivity = "S2"
+# [apps.gamebook]
+# title = "Gamebook"
+# url = "https://gamebook.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42005
+# sensitivity = "S1"
+# [apps.money-plan]
+# title = "Money Plan"
+# url = "https://money.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42006
+# sensitivity = "S3"
+# [apps.voicelab]
+# title = "VoiceLab"
+# url = "https://voice.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42007
+# sensitivity = "S3"
+# [apps.hearth]
+# title = "Hearth"
+# url = "https://chat.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42010
+# sensitivity = "S2"
+# [apps.looking-room]
+# title = "Looking Room"
+# url = "https://look.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42011
+# sensitivity = "S2"
+# [apps.knowledge-map]
+# title = "Knowledge map"
+# url = "https://map.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42012
+# sensitivity = "S2"
+# [apps.slick-slides]
+# title = "Slick Slides"
+# url = "https://slides.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42013
+# sensitivity = "S1"
+# [apps.music-lab]
+# title = "Music Lab"
+# url = "https://music.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42014
+# sensitivity = "S1"
+# [apps.podcast]
+# title = "Podcast studio"
+# url = "https://podcast.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42015
+# sensitivity = "S2"
+# [apps.babel]
+# title = "Babel"
+# url = "https://babel.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42016
+# sensitivity = "S2"
+# [apps.meeting-scribe]
+# title = "Meeting Scribe"
+# url = "https://scribe.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42017
+# sensitivity = "S3"
+# [apps.email-desk]
+# title = "Email Desk"
+# url = "https://email.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42018
+# sensitivity = "S3"
+# [apps.jot]
+# title = "Jot"
+# url = "https://jot.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42019
+# sensitivity = "S2"
+# [apps.tasky]
+# title = "Tasky"
+# url = "https://task.jpk.sh"
+# machine = "k-srv"
+# lan_ip = "10.77.10.42"
+# port = 42020
+# sensitivity = "S2"

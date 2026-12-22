@@ -1,6 +1,7 @@
 """Present journal text without losing unrecognized lines or traceback continuations."""
 
 import hashlib
+import json
 import re
 from collections import Counter
 from datetime import datetime
@@ -12,7 +13,18 @@ CONTINUATION = re.compile(r'^(?:\s|Traceback\b|Caused by:|\w*(?:Error|Exception)
 
 
 def level(text):
-    """Journal short-iso has no priority field; these labels are inferred from text."""
+    """Journal short-iso has no priority field; these labels are inferred from text.
+
+    A JSON line from the suite's logs (`{"level": "warning", ...}`) says its own level: use it.
+    """
+    start = text.find('{"time"')
+    if start >= 0:
+        try:
+            said = json.loads(text[start:]).get('level')
+        except (ValueError, AttributeError):
+            said = None
+        if said in ('debug', 'info', 'warning', 'error', 'critical'):
+            return 'error' if said == 'critical' else said
     for severity, pattern in (
         ('error', r'\b(?:EMERG|ALERT|CRIT|CRITICAL|FATAL|ERROR|ERR|Traceback)\b|\w*(?:Error|Exception):'),
         ('warning', r'\b(?:WARN|WARNING)\b'),

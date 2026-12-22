@@ -17,6 +17,7 @@ Opening / in a browser shows a test page.
 from __future__ import annotations
 
 from loadcoach import observability as observation
+from loadcoach import suite_health
 
 import asyncio
 import anyio
@@ -3555,4 +3556,5 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     from loadcoach.rerank import RerankAlias
     app.add_middleware(RerankAlias)
     observation.instrument(app, "loadcoach", log, config.machine_name)
+    app.router.routes[:0] = suite_health.routes("loadcoach", {"database": (lambda: log.db.execute("SELECT 1").fetchone(), True)})
     return app

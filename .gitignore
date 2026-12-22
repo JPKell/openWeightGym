@@ -43,3 +43,8 @@ weightroom/static/LoadCoach-Voice.zip
 /runtimes/
 /models
 ''
+.mypy_cache/
+.venv-ci/
+
+# Databases are data, kept out of the repository (settings, keys and data stay on their machine).
+*.db

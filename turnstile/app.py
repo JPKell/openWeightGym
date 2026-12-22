@@ -20,6 +20,7 @@ on its way through here.
 from __future__ import annotations
 
 from loadcoach import observability as observation
+from loadcoach import suite_log
 from turnstile import observations
 
 import asyncio
@@ -129,7 +130,7 @@ class Settings:
     response_max_tool_calls: int = 25  # maximum tool calls per Responses/Tool chat model turn
     response_max_tool_seconds: float = 900  # elapsed seconds allowed per tool-enabled model turn
     response_keep_days: float = default_for("turnstile", "response_keep_days")
-    keep_days: float = 90  # days the event log is kept here. 0 keeps everything
+    keep_days: float = 365  # days the event log is kept here. 0 keeps everything
     role_tries: int = default_for("turnstile","role_tries")
     role_loaded_bonus: float = default_for("turnstile","role_loaded_bonus")
     role_fast_loaded_bonus: float = default_for("turnstile","role_fast_loaded_bonus")
@@ -241,7 +242,7 @@ def load_settings(path: Path) -> Settings:
             )
             validate_values('turnstile', vars(settings))
             if 'keep_console_settings_on_front' in file:
-                print('turnstile: keep_console_settings_on_front is ignored; console settings always live on the control node.', flush=True)
+                suite_log.emit('settings.ignored', 'keep_console_settings_on_front is ignored; console settings always live on the control node.', 'warning')
             plain_taken = listeners.plain_addresses(settings.host, settings.plain_hosts)
             if tls_addresses(settings) and not settings.tls_cert_dir:
                 raise TypeError("tls_host needs tls_cert_dir: the folder with cert.pem, key.pem and ca.pem")
@@ -405,8 +406,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     if log.former:
         backup = nodes.verified_backup(settings.data)
         if backup is None:
-            print("turnstile: stored node names keep their old names until a verified control node backup exists; "
-                  "they are read through node_aliases meanwhile", flush=True)
+            suite_log.emit("nodes.rename_waits", "stored node names keep their old names until a verified control node backup exists; "
+                           "they are read through node_aliases meanwhile", "warning")
         nodes.rename_stored("weightroom.accounts", log.db, log.former, backup)
         nodes.rename_stored("weightroom.roles", model_locations.db, log.former, backup)
     fallthrough = Fallthrough()  # requests with no route and no node, refused with 404
@@ -523,7 +524,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
 
     def signed_headers(user: User | None, method: str, where: str, body: bytes, headers: list, origin: str = "", key_file: str = "") -> tuple[list, str]:
         """The headers to send on: without the caller's key, and with a statement of who they are and where from. Also the statement's nonce."""
-        sent = [(name, value) for name, value in headers if name not in HOP_HEADERS and name not in ("authorization", statement.HEADER)]
+        sent = [(name, value) for name, value in headers if name not in HOP_HEADERS and name not in ("authorization", statement.HEADER, "x-request-id", "traceparent")]
+        sent += observation.outgoing_headers()  # this request's own ids on to compute, in place of the caller's
         key = statement.read_key(key_file) if key_file else machine_key()
         if user is None or not key:
             return sent, ""
@@ -617,7 +619,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                     try:
                         await ask_live(user, method, where, machine=name, prime=True)
                     except Exception:
-                        print('turnstile: model metadata refresh failed; retrying on next read.', flush=True)
+                        suite_log.emit('models.metadata_refresh_failed', 'model metadata refresh failed; retrying on next read.', 'warning')
                     finally:
                         discovery_refreshes.pop(key, None)
                 discovery_refreshes[key] = asyncio.create_task(refresh(), context=contextvars.Context())
@@ -760,7 +762,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                 (machine and not request.url.path.startswith("/v1/"))):
                 return (error(503, f"Machine {name} is not answering.", {"retry-after": f"{runtime_setting("busy_retry_seconds"):g}", "x-turnstile-node": name})
                         if machine else off(name))
-            print(f"turnstile: waking {name} for a request to {request.url.path}", flush=True)
+            suite_log.emit("nodes.waking", f"waking {name} for a request to {request.url.path}", node=name)
             give_up = time.monotonic() + runtime_setting("wait")
             while got is None:
                 if not machines.enabled(name):
@@ -1552,6 +1554,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         except ReportTimeout:
             return to_compute(request, error(503, "Model timing history took too long to read."))
         return to_compute(request, JSONResponse(facts))
+
+    async def prune_log(request: Request) -> Response:
+        """Once, on request: remove event-log entries older than the given whole number of days. The retention setting is not changed."""
+        user = caller(key_of(request))
+        if user is None or not user.can("manage-settings"):
+            return error(403, "Pruning the event log requires manage-settings.")
+        try:
+            days = (await request.json())["days"]
+            if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 36500:
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            return error(400, "days must be a whole number from 1 through 36500.")
+        gone = await asyncio.to_thread(log.prune, days)
+        log.add("log", "pruned", user.name, request.client.host if request.client else "?", days=days, removed=gone)
+        return JSONResponse({"removed": gone, "days": days})
 
     async def accounts_list(request: Request) -> Response:
         """For compute: every enabled account, as a statement would carry it. For work done later in someone's name, until that work moves here."""
@@ -4068,6 +4085,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                             Route("/turnstile/pick", pick_for),
                             Route("/turnstile/log", log_from_compute, methods=["POST"]),
                             Route("/turnstile/log-facts", log_facts),
+                            Route("/turnstile/log/prune", prune_log, methods=["POST"]),
                             *events.routes(log, users, caller, ask_all, lambda: hosted.models(), request_model_choices),
                             *observations.routes(log, caller),
                             *accounts.routes(users, log, caller, ask_all, routing.roles_for, hosted.offered, batch_work,
@@ -4141,6 +4159,7 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
 
     It reads the control node's one settings file: compute, data, machine_key_file, wake_mac and wake_address, and its own part, \\[turnstile]. Each is explained in settings/examples/weightroom.toml.
     """
+    suite_log.configure("turnstile")
     settings = load_settings(config)
     if not Path(settings.machine_key_file).is_file():
         raise SystemExit(f"{settings.machine_key_file} is missing: turnstile signs what it sends on with it. See docs/installation.md.")
@@ -4153,7 +4172,7 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
     app = build_app(settings)
     # The event loop uvicorn would choose itself (uvloop when installed), as Server.run did.
     asyncio.run(listeners.serve(app, plain, secure, certificate, settings.tls_client_names, False),
-                loop_factory=uvicorn.Config(app).get_loop_factory())
+                loop_factory=uvicorn.Config(app, log_config=None).get_loop_factory())
 
 
 def main() -> None:

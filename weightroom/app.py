@@ -18,6 +18,7 @@ turns. Chats live in data/chat.db and are answered over HTTP with the caller's o
 from __future__ import annotations
 
 from loadcoach import observability as observation
+from loadcoach import suite_health, suite_log
 
 import asyncio
 import json
@@ -37,7 +38,7 @@ from dataclasses import dataclass, field, replace
 from functools import cache
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import parse_qsl, parse_qs, quote, unquote, urlencode, urlsplit, urljoin
 from zoneinfo import ZoneInfo
 
@@ -51,6 +52,7 @@ from weightroom.model_catalogue import catalogue as model_catalogue
 from weightroom.cloud_views import accounts_view, SECTIONS as CLOUD_SECTIONS
 from weightroom.account_views import routes as account_routes, device_name, chat_models
 from weightroom import batch_views
+from weightroom import suite_apps
 from weightroom import evaluation_views
 from weightroom.docs_views import documentation_page
 from starlette.applications import Starlette
@@ -251,12 +253,14 @@ class Settings:
     file: dict = field(default_factory=dict)  # what the settings file says, before anything changed on the site is laid over it
     says: dict = field(default_factory=dict)  # the comment above each setting in the file, shown beside it on the site
     path: str = ""  # the settings file itself, used by the recovery inventory
+    apps: dict[str, Any] = field(default_factory=dict)  # the [apps.NAME] tables: the suite's apps, listed read-only under Apps
 
 
 def load_settings(path: Path) -> Settings:
     """Read the TOML file. Anything wrong with it stops startup with a message naming the cause."""
     told = read_settings(path)
     told["plugins_dir"] = str((path.parent / told.get("plugins_dir", "../plugins")).resolve())
+    apps = told.pop("apps", {})  # the Apps tab's catalogue, kept on its own
     told.pop("benchmarks", None)  # retired standalone-service URL; benchmarks now runs here
     told.pop("groups", None)  # the first groups: turnstile's, taken into the accounts
     told.pop("machines", None)  # turnstile's inventory of compute machines, in this same file
@@ -278,7 +282,7 @@ def load_settings(path: Path) -> Settings:
             if some.get("timezone"):
                 ZoneInfo(some["timezone"])  # a zone that does not exist is found here, not when a page is asked for
             rest = {name: value for name, value in some.items() if name != "key_file"}
-            loaded = Settings(**{**rest, "key": key, "data": str(data), "file": told, "says": said_in(path), "path": str(path),
+            loaded = Settings(**{**rest, "key": key, "data": str(data), "file": told, "says": said_in(path), "path": str(path), "apps": apps,
                                  "toollocker_runs_on_front": bool(turnstile.get('toollocker_url'))})
             validate_values('weightroom', vars(loaded))
             selected = loaded.third_party_services
@@ -1017,7 +1021,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             except Exception:
                 # An optional monitoring failure must not kill the console or its
                 # settings follower. Never print driver exceptions or credentials.
-                print('weightroom: operational alert collection failed; retrying.', file=sys.stderr)
+                suite_log.emit('alerts.collection_failed', 'operational alert collection failed; retrying.', 'warning', stderr=True)
             await asyncio.sleep(30)
 
     # ---- who is asking ----------------------------------------------------------------------
@@ -1337,7 +1341,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                           'x-loadcoach-proxy-seen':'1' if request.headers.get('x-forwarded-for') else '0'}
             answer = await ask("POST", "/loadcoach/sign-in", settings.key, json=asked, headers=from_where)
         except ServiceUnavailable:
-            print('weightroom: sign-in unavailable; administrator: systemctl --user start turnstile', file=sys.stderr)
+            suite_log.emit('sign_in.unavailable', 'sign-in unavailable; administrator: systemctl --user start turnstile', 'warning', stderr=True)
             return again("Sign-in is unavailable right now. Try again in a minute, or tell your administrator.")
         told = answer.json()
         if answer.status_code == 201:
@@ -1423,6 +1427,16 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return page(request, 'home.html', person, **context,
                     said=asked.get('said', ''), failed='failed' in asked)
 
+    apps_watch = suite_apps.Watch()
+    app_entries, app_problems = suite_apps.catalogue(settings.apps)
+
+    async def apps_page(request: Request, person: Person) -> Response:
+        """The suite's apps and how each answers /health/ready, read-only; the catalogue is in the settings file."""
+        if 'manage-settings' not in person.can:
+            return page(request, 'refused.html', person, status=403, why='You may not see the suite\'s apps.')
+        context: dict[str, Any] = dict(apps=suite_apps.present(app_entries, await apps_watch.look(app_entries)), problems=app_problems)
+        return page(request, 'apps_status.html' if request.query_params.get('part') == 'status' else 'apps.html', person, **context)
+
     async def carry_on(method: str, path: str, key: str) -> None:
         """Ask LoadCoach for something that may take minutes, without anyone waiting for the answer."""
         try:
@@ -1442,10 +1456,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             # Ask the selected node about locks before starting its potentially long queued unload.
             seen = await ask("GET", node_path("status"), person.key)
             if seen.status_code != 200:
-                return go("/status?failed=1&said=" + quote(seen.json().get("error", {}).get("message", f"LoadCoach {machine} is not answering.")))
+                return go("/status?said=" + quote(seen.json().get("error", {}).get("message", f"LoadCoach {machine} is not answering.")))
             locked = [one["model"] for one in seen.json().get("loaded", []) if one.get("locked")] if seen.status_code == 200 else []
             if locked:
-                return go("/status?failed=1&said=" + quote(f"Locked in place: {', '.join(locked)}. Unlock first, then unload."))
+                return go("/status?said=" + quote(f"Locked in place: {', '.join(locked)}. Unlock first, then unload."))
             # Unloading waits in line like any request, so that no answer is cut off. That can take
             # minutes, so it is sent on its way and this page does not wait for it.
             task = asyncio.create_task(carry_on("POST", node_path("unload"), person.key))
@@ -1461,10 +1475,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             answer = await ask("POST", path, person.key, json={"name": model, "on": do == "lock-model"})
         else:
             if do not in ("clear", "unlock"):
-                return go("/status?failed=1&said=" + quote("That is not something LoadCoach can be asked to do."))
+                return go("/status?said=" + quote("That is not something LoadCoach can be asked to do."))
             answer = await ask("POST", node_path(do), person.key)
         if answer.status_code != 200:
-            return go("/status?failed=1&said=" + quote(answer.json().get("error", {}).get("message", "LoadCoach would not do that.")))
+            return go("/status?said=" + quote(answer.json().get("error", {}).get("message", "LoadCoach would not do that.")))
         removed, here = answer.json().get("removed", 0), answer.json().get("busy", 0)
         done = {
             "clear": f"Turned away {removed} waiting request{'' if removed == 1 else 's'}. Answers under way carry on. LoadCoach: {machine}.",
@@ -1479,7 +1493,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     async def wake_compute(request: Request, person: Person) -> Response:
         """Send compute the packet that wakes it. For those whose group may, signed in here or at compute."""
         if "front-wake" not in person.can or not settings.wake_mac:
-            return go("/status?failed=1&said=" + quote("Your group may not wake compute." if settings.wake_mac else "weightroom has not been told compute's hardware address."))
+            return go("/status?said=" + quote("Your group may not wake compute." if settings.wake_mac else "weightroom has not been told compute's hardware address."))
         wake(settings.wake_mac, settings.wake_address)
         return go("/status?said=" + quote("Asked compute to wake. From sleep it takes about twenty seconds. This page says so when it answers."))
 
@@ -1619,7 +1633,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         try:
             value = int(form.get('value', ''))
         except ValueError:
-            return go(f'/requests/{number}?failed=1&said=Choose+a+feedback+rating.')
+            return go(f'/requests/{number}?said=Choose+a+feedback+rating.')
         result = await ask('POST', f'/loadcoach/requests/{number}/feedback', person.key,
                            json={'value': value, 'explanation': form.get('explanation', '')})
         message = 'Feedback saved.' if result.status_code == 200 else result.json()['error']['message']
@@ -2097,7 +2111,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             came = urlsplit(request.headers.get('referer', '')).path  # the page the form is on: Start a run is on two of them
             if came.rstrip('/') == '/benchmarks':
                 came = '/benchmarks/runs'
-            return go((came if came.startswith('/benchmarks') else '/benchmarks/' + back) + '?failed=1&said=' + quote(answer.json()['error']['message'])
+            return go((came if came.startswith('/benchmarks') else '/benchmarks/' + back) + '?said=' + quote(answer.json()['error']['message'])
                       + ('&benchmark=' + quote(one('benchmark'), safe='') if section == 'manage' else ''))
         if section == 'runs' and one('action') == 'outstanding':
             result = answer.json()
@@ -3155,6 +3169,22 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         settings = replace(settings, backup_retention=retention)
         return go("/backups?said=" + quote("Retention saved. It is applied after each successful backup."))
 
+    async def prune_event_log(request: Request, person: Person) -> Response:
+        """Remove event-log entries older than the given number of days, once, through the control node's Turnstile."""
+        if "manage-settings" not in person.can:
+            return page(request, "refused.html", person, status=403, why="You may not manage retention.")
+        raw = (await typed(request)).get("days", "").strip()
+        try:
+            days = int(raw)
+            if not 1 <= days <= 36500:
+                raise ValueError
+        except ValueError:
+            return go("/settings/retention?said=" + quote("Days must be a whole number from 1 through 36500."))
+        answer = await ask("POST", "/turnstile/log/prune", person.key or "", json={"days": days})
+        if answer.status_code != 200:
+            return go("/settings/retention?said=" + quote("The event log was not pruned: " + answer.json().get("error", {}).get("message", "refused.")))
+        return go("/settings/retention?said=" + quote(f"Pruned the event log to the last {days} days: {answer.json()['removed']} entries removed."))
+
     async def backup_preview(request: Request, person: Person) -> Response:
         """Preview the archive only on the explicitly selected owning node."""
         if 'manage-settings' not in person.can:
@@ -4038,7 +4068,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             restarting = pairing.restart_later(("turnstile.service", "voice-gateway.service", "weightroom.service"))
         else:
             restarting = pairing.restart_later() if joined["changed"] else False
-        print(f"weightroom: GPU node {joined['name']} paired from {address}", file=sys.stderr)
+        suite_log.emit("nodes.paired", f"GPU node {joined['name']} paired from {address}", node=joined["name"], stderr=True)
         return JSONResponse({"name": joined["name"], "machine_key": joined["machine_key"], "restarting": restarting,
                              "front": f"http://{pairing.url_host(pairing.lan_address() if settings.host in pairing.LOOPBACK else request.url.hostname or pairing.lan_address())}:8442", **extra})
 
@@ -5342,7 +5372,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if action == "clear-finished":
             answer = await ask("POST", "/turnstile/artifacts/distributions/clear", person.key)
             if answer.status_code != 200:
-                return go("/files?failed=1&said=" + quote(answer.json()["error"]["message"]))
+                return go("/files?said=" + quote(answer.json()["error"]["message"]))
             return go("/files?said=" + quote("Finished tasks cleared."))
         if action in ("transfer", "clean-unused"):
             body = {"cleanup": True} if action == "clean-unused" else {"transfer": {
@@ -5350,7 +5380,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 "destination": form.get("destination", ""), "mode": form.get("operation", "copy")}}
             answer = await ask("POST", "/turnstile/artifacts/arrange", person.key, json=body, timeout=httpx.Timeout(75, connect=2))
             if answer.status_code not in (200, 202):
-                return go("/files?failed=1&said=" + quote(answer.json()["error"]["message"]))
+                return go("/files?said=" + quote(answer.json()["error"]["message"]))
             steps = answer.json().get("steps", [])
             message = ("Unused-copy cleanup started. Storage originals and in-use copies stay." if action == "clean-unused"
                        else "Transfer started. Source copies stay until destination copies succeed.") if steps else "Nothing to change. Files are already in place or protected."
@@ -6197,6 +6227,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/pair", pair_node, methods=["POST"]),
             Route("/", for_people(landing)),
             Route("/status", for_people(system_status)),
+            Route("/apps", for_people(apps_page)),  # type: ignore[no-untyped-call]
             route("/control", control, "POST"),
             route("/requests/{number:int}", request_page),
             route("/requests", requests_page),
@@ -6224,6 +6255,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/settings/image', image_settings_page),
             route('/settings/image', image_settings_page, 'POST'),
             route('/settings/history', settings_history_page, 'POST'),
+            route('/settings/retention/prune-log', prune_event_log, 'POST'),
             route('/settings/{section}', settings_page),
             Route("/guide", guide_moved),
             route("/docs", docs_page),
@@ -6373,6 +6405,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     # Handle console failures before observation's generic JSON fallback, retaining its request ID.
     app.add_middleware(ExceptionMiddleware, handlers={Exception: server_error})
     observation.instrument(app, "weightroom", observation_log)
+    # Liveness and readiness in the suite's shape, ahead of every other route. No key: they name nothing.
+    app.router.routes[:0] = suite_health.routes("weightroom", {"database": (lambda: observation_log.db.execute("SELECT 1").fetchone(), True)})
     return app
 
 
@@ -6394,11 +6428,13 @@ def root(ctx: typer.Context, config: Annotated[Path, typer.Option(metavar="FILE"
     Every setting is explained in settings/examples/weightroom.toml and settings/defaults/weightroom.toml. Its own key is in the file that key_file names, never in the settings.
     """
     if ctx.invoked_subcommand is None:
+        suite_log.configure("weightroom")
         settings = load_settings(config)
         # Long-lived browser streams must never make a routine service restart wait
-        # indefinitely. Uvicorn cancels any connection that misses this drain window.
+        # indefinitely. Uvicorn cancels any connection that misses this drain window. Its own access
+        # log is off: the one `http.request` line per request is written from the route template.
         return uvicorn.run(build_app(settings), host=settings.host, port=settings.port,
-                           timeout_graceful_shutdown=5, proxy_headers=False)
+                           timeout_graceful_shutdown=5, proxy_headers=False, access_log=False, log_config=None)
 
     @cache
     def accounts() -> tuple[None, Users, Log]:

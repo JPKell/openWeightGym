@@ -45,6 +45,7 @@ import uvicorn
 from loadcoach.app import LOOPBACK, build_app
 from loadcoach.capture import resolve
 from loadcoach.config import CLI, Config, load_config
+from loadcoach import suite_log
 from loadcoach.settings import Changes, front_programs, program_name, store_retired, written
 from loadcoach.log import Log
 from loadcoach.models import Models, check_model, check_order
@@ -633,16 +634,17 @@ def serve(file: Path, emergency: bool = False) -> None:
     LoadCoaches would each think the cards their own.
     """
     config = load_config(file)
+    suite_log.configure("loadcoach")
     if emergency:
         if subprocess.run(["systemctl", "--user", "is-active", "--quiet", "loadcoach.service"]).returncode == 0:
             raise SystemExit("loadcoach.service is running. Stop it first: systemctl --user stop loadcoach")
         config = replace(config, host="127.0.0.1", machine_key_file="", front="")
         print(f"loadcoach: EMERGENCY. http://127.0.0.1:{config.port} answers anyone on this machine, and keeps no log. Stop it with ctrl-C.", flush=True)
-        return uvicorn.run(build_app(config, emergency=True), host=config.host, port=config.port)
+        return uvicorn.run(build_app(config, emergency=True), host=config.host, port=config.port, log_config=None)
     if any(host not in LOOPBACK for host in (*(config.plain_hosts or (config.host,)), *((config.tls_host,) if config.tls_host else ()))) and not config.machine_key_file:
         raise SystemExit(f"host {config.host} is reachable from other machines, so set machine_key_file in {file}: then only what turnstile signs is answered. See docs/installation.md.")
     if not config.plain_hosts and not config.tls_host:
-        return uvicorn.run(build_app(config), host=config.host, port=config.port)
+        return uvicorn.run(build_app(config), host=config.host, port=config.port, log_config=None)
     serve_with_tls(config)
 
 
@@ -664,7 +666,7 @@ def serve_with_tls(config) -> None:
     secure = [tls.listening(config.tls_host, config.port)] if config.tls_host else []
     app = build_app(config)
     asyncio.run(tls.serve(app, plain, secure, certificate, config.tls_client_names, True, tasks=tasks, program="loadcoach"),
-                loop_factory=uvicorn.Config(app).get_loop_factory())
+                loop_factory=uvicorn.Config(app, log_config=None).get_loop_factory())
 
 
 def for_user(ctx: typer.Context, action: str, *arguments: str) -> None:

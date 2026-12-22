@@ -464,6 +464,20 @@ def remote(value, operation: str):
         CURRENT.reset(token)
 
 
+def outgoing_headers() -> list[tuple[str, str]]:
+    """`x-request-id` and `traceparent` for a call this request makes to another program.
+
+    The receiver adopts the signed statement's ids (never these headers) when it has one, so these
+    only help a hop that has no statement and anything else reading the headers. Nothing when the
+    request asked not to be logged, as `wire()` sends nothing then either.
+    """
+    current = CURRENT.get()
+    if current is None or current.root.quiet:
+        return []
+    return [("x-request-id", current.root.request_id),
+            ("traceparent", f"00-{current.root.trace_id}-{current.span_id}-01")]
+
+
 def event_context() -> dict:
     """Link existing audit events to the current operation without copying private content."""
     current = CURRENT.get()
@@ -701,6 +715,10 @@ class Observe:
                 # Caller delivery failure takes precedence over an earlier backend success.
                 context.metadata["outcome"] = outcome
                 finish(context, status, outcome)
+                from loadcoach import suite_log
+
+                suite_log.request_line(scope, status, context.began, context.metadata["route"], root.quiet,
+                                       headers.get(b"x-request-id", b"")[:128].decode("ascii", errors="ignore"))
             elif root.resolved:
                 finish(context, 101, "cancelled" if failed else "success")
             CURRENT.reset(token)

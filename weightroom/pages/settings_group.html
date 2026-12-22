@@ -1,5 +1,5 @@
 {% extends 'frame.html' %}
-{% from 'parts.html' import page_header, said_box, card, alert, settings_node_summary %}
+{% from 'parts.html' import page_header, said_box, card, alert, settings_node_summary, confirm_loss %}
 {% block title %}{{ settings_title }} · openWeightGym{% endblock %}
 {% block main %}
 <div class="settings-page">
@@ -8,6 +8,9 @@
 {% if settings_section == 'downloads' %}{% include 'settings_downloads.html' %}{% endif %}
 {% with settings_readonly=false, settings_empty=settings_section != 'downloads' %}{% include 'settings_sections.html' %}{% endwith %}
 {% if node_settings or unavailable_nodes %}{{ settings_node_summary(node_settings, unavailable_nodes) }}{% endif %}
+{% if settings_section == 'retention' %}{% set ns = namespace(days=365) %}{% for program in programs if program.program == 'turnstile' %}{% for row in program.settings if row.name == 'keep_days' %}{% set ns.days = row.value %}{% endfor %}{% endfor %}
+{% call card('Prune the event log') %}<p class="small text-secondary">Removes every event-log entry older than the number of days below, once, now. It does not change the retention setting above. This cannot be undone; recovery backups keep their own copies.</p>
+<form method="post" action="/settings/retention/prune-log" class="row g-2 align-items-end"><div class="col-sm"><label for="prune-log-days" class="form-label">Keep only the last (days)</label><input id="prune-log-days" name="days" type="number" min="1" max="36500" step="1" required value="{{ ns.days|int if ns.days else 365 }}" class="form-control"></div><div class="col-sm-auto"><button class="btn btn-outline-danger" {{ confirm_loss('Remove event-log entries older than this many days?') }}>Prune now</button></div></form>{% endcall %}{% endif %}
 {% if settings_section == 'alerts' %}{% from 'notification_parts.html' import credentials, tests, delivery_table %}
 {{ credentials(notification_credentials, notification_key_status, '/settings/alerts') }}
 {% call card('Test and delivery status', id='notification-delivery') %}<p class="small text-secondary">Send a test after saving a channel. Episodes are delivered when they open or resolve; automatic retries stop after three attempts.</p>{{ tests('/settings/alerts') }}{{ delivery_table(notification_deliveries) }}{% endcall %}

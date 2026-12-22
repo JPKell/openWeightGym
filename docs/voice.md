@@ -1013,7 +1013,7 @@ nearest-rank p50/p95 summaries. The private gateway status API supplies the last
 since gateway start, with a maximum age of 24 hours; the page shows the newest twenty.
 No new database, service, credential or collection of words/audio is introduced. The page
 window is in memory and resets on gateway restart. Numeric `voice.latency` events also use
-the existing `voice.service` and `voice-gateway.service` journals.
+the existing `voice.service` and `voice-gateway.service` journals, as suite-shaped JSON lines whose `data` holds the numbers and the call's id as `sid`.
 
 Compute records these stages with its own monotonic clock: final recognition block,
 endpoint received to recognition final, recognition final to first speakable phrase,

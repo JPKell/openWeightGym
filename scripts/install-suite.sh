@@ -913,8 +913,23 @@ has_service voice-gateway && extras+=(voice-gateway)
 extra_csv=$(join_by_comma "${extras[@]}")
 packages=$ROOT
 [[ -n $extra_csv ]] && packages="$ROOT[$extra_csv]"
+# The versions in uv.lock, with uv: the locked runtime packages for these extras (no dev tools), then this
+# checkout on top of them, editable and without looking for newer ones. Without uv or the lock, pip resolves
+# from pyproject.toml, which pins every direct dependency exactly.
+install_packages() {
+  if [[ -n $UV && -f $ROOT/uv.lock ]]; then
+    local requirements status=0 flags=() extra
+    requirements=$(mktemp) || return 1
+    for extra in "${extras[@]}"; do flags+=(--extra "$extra"); done
+    "$UV" export --frozen --no-dev --no-emit-project --no-hashes --project "$ROOT" "${flags[@]}" -o "$requirements" >/dev/null &&
+      pip_install -r "$requirements" && pip_install --no-deps -e "$ROOT" || status=$?
+    rm -f "$requirements"
+    return "$status"
+  fi
+  pip_install -e "$packages"
+}
 # shellcheck disable=SC2046  # build_packages is a list of package names
-try_step "Installing Python packages${extra_csv:+ ($extra_csv)}" pip_install -e "$packages" ||
+try_step "Installing Python packages${extra_csv:+ ($extra_csv)}" install_packages ||
   die "openWeightGym's Python packages did not install." \
     "The lines above, from the log, say why: put that right" "${PYPI_STEPS[@]}" \
     "?If the log shows a package being built, install the build tools: $(pkg_command $(build_packages))"

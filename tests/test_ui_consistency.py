@@ -957,7 +957,7 @@ def test_mobile_menu_has_both_levels_keyboard_return_and_desktop_rail(desk):
         playwright.expect(dialog.get_by_role('searchbox', name='Find a conversation')).to_be_visible()
         dialog.get_by_role('button', name='Show main menu', exact=True).click()
         dialog = page.get_by_role('dialog', name='Navigation', exact=True)
-        assert dialog.locator('summary').all_text_contents() == ['Interact','Models','Benchmark','Logs','System','Settings','Docs']
+        assert dialog.locator('summary').all_text_contents() == ['Interact','Models','Benchmark','Logs','System','Apps','Settings','Docs']
         dialog.locator('summary').filter(has_text='Settings').click()
         playwright.expect(dialog.get_by_role('link', name='General', exact=True)).to_be_visible()
         assert dialog.locator('.chat-sidebar').count() == 1

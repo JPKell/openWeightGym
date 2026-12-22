@@ -26,6 +26,14 @@ Start from the failed operation's evidence before changing configuration.
 | Tools fail | The caller-scoped test in [Tools](/docs/administration/tools), then [ToolLocker setup](/docs/modules/toollocker). |
 | Voice/media fails | Its [Web app guide](/docs/web-app) and runtime/model prerequisites. |
 
+## Logs, request ids and health
+
+Every program writes one JSON object per line (`journalctl --user -u turnstile`, and likewise `weightroom`, `toollocker`, `loadcoach`, `spotter`, `voice`, `voice-gateway`). Each line has `time`, `level`, `service`, `version`, `env`, `msg`, `event`, `request_id`, `trace_id`, `user_sub`, `route`, `method`, `status` and `duration_ms`; anything else sits under `data`. A request writes one `http.request` line, naming the route template and never the address, so a key in a query string is not kept. Passwords, keys, tokens, cookies, prompts and answers are removed before a line is written, and an e-mail address is cut to its domain. A request made without a log (`x-loadcoach-log: off`) writes none. [System logs](/docs/monitoring/system-logs) reads the level a line states.
+
+The `x-request-id` on a response is this request's id. Search for it in the logs of every program: Turnstile passes it, and the trace, to compute inside its signed statement and as headers. A caller's own `x-request-id` is kept as `data.caller_request_id` and is never taken as ours. The event log (the security audit) is separate and keeps its own retention (**Event log retention**).
+
+`GET /health` (the process can serve) and `GET /health/ready` (its stores answer, and for Turnstile, whether compute was last seen awake) need no key on Turnstile, Weight Room, ToolLocker, LoadCoach, Spotter, Voice and the voice gateway. Readiness never wakes compute, and reports `ok`, `degraded` or `down` with `503` only for `down`. Existing checks (`/turnstile/ready`, `/voice/ready`, `/loadcoach/status`, `/spotter/now`) are unchanged.
+
 ## Recovery
 
 Preserve keys, settings, databases and model files. [Installation](/docs/operations/installation) owns update, repair and uninstall instructions. Authorized updates use `owg update; owg restart`; verify the effective running source and live behavior afterward. Restarts can interrupt requests and calls; inspect scope first.

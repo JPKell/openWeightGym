@@ -52,7 +52,7 @@ from loadcoach.files import SPARE, publish
 from loadcoach.file_index import NODE_INDEX, FileIndex
 from loadcoach.log import LEGACY
 from loadcoach.log import Log
-from loadcoach import statement, observability as observation
+from loadcoach import statement, observability as observation, suite_health, suite_log
 from loadcoach.groups import ABILITIES
 from loadcoach.statement import Statements, user_of
 from loadcoach.setting_catalog import validate_values
@@ -124,7 +124,7 @@ def load_settings(path: Path) -> Settings:
     except SystemExit as problem:
         if not changed:
             raise
-        print(f"spotter: a setting changed on the site cannot be used: {problem}. Starting with the file's own settings.", file=sys.stderr, flush=True)
+        suite_log.emit("settings.unusable", f"a setting changed on the site cannot be used: {problem}. Starting with the file's own settings.", "warning", stderr=True)
         return settings_from(path, told, told)
 
 
@@ -455,7 +455,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
                     try:
                         await asyncio.to_thread(index.scan, settings.places)
                     except OSError as problem:
-                        print(f"spotter: the model files could not be looked through: {problem}", file=sys.stderr, flush=True)
+                        suite_log.emit("files.scan_failed", f"the model files could not be looked through: {problem}", "warning", stderr=True)
             await asyncio.sleep(min(every or 60, 60))  # a change to files_every is taken on within a minute
 
     def versions_every() -> float:
@@ -835,6 +835,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None) -> St
     app.add_middleware(Barrier, gate=gate)
     app.add_middleware(Statements, key_file=settings.machine_key_file)  # who each caller is, as turnstile signed it
     observation.instrument(app, 'spotter')  # IDs only; retained telemetry keeps its existing authority.
+    app.router.routes[:0] = suite_health.routes("spotter", {"database": (lambda: log.db.execute("SELECT 1").fetchone(), True)})
     return app
 
 
@@ -854,9 +855,10 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
 
     Every setting is explained in settings/examples/spotter.toml and settings/defaults/spotter.toml.
     """
+    suite_log.configure("spotter")
     settings = load_settings(config)
     if not settings.plain_hosts and not settings.tls_host:
-        return uvicorn.run(build_app(settings), host=settings.host, port=settings.port, access_log=False)
+        return uvicorn.run(build_app(settings), host=settings.host, port=settings.port, access_log=False, log_config=None)
     import asyncio
     from loadcoach import tls
     # LoadCoach renews the certificate these listeners show; until the first one arrives a throwaway one stands in.
@@ -865,7 +867,7 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
     secure = [tls.listening(settings.tls_host, settings.port)] if settings.tls_host else []
     app = build_app(settings)
     asyncio.run(tls.serve(app, plain, secure, certificate, settings.tls_client_names, True, program="spotter"),
-                loop_factory=uvicorn.Config(app).get_loop_factory())
+                loop_factory=uvicorn.Config(app, log_config=None).get_loop_factory())
 
 
 def main() -> None:

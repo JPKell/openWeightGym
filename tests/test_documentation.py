@@ -26,6 +26,9 @@ def test_documentation_index_covers_maintained_readmes_and_status_files():
         ".claude",  # local agent worktrees are separate checkouts, not maintained copies
         ".pytest_cache",
         ".venv",
+        ".venv-ci",  # the checks' own environment
+        ".mypy_cache",
+        ".ruff_cache",
         "build",
         "dist",
         "voice-test",
@@ -57,7 +60,7 @@ def test_agent_and_project_entry_points_link_to_documentation_contract():
     assert (ROOT / "docs/agent-status.md").resolve() in set(local_link_targets(ENTRY_POINTS[1]))
     assert "## Milestones" not in ENTRY_POINTS[0].read_text()
     assert "## Milestones" in (ROOT / "docs/agent-status.md").read_text()
-    assert {path.name for path in ROOT.glob("*.md")} == {"AGENTS.md", "CLAUDE.md", "README.md"}
+    assert {path.name for path in ROOT.glob("*.md")} == {"AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "README.md", "SECURITY.md"}  # CHANGELOG and SECURITY are DOC-004 of the suite standards
 
 
 def test_consolidated_document_links_and_package_readme_exist():

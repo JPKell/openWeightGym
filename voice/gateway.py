@@ -1,6 +1,7 @@
 """The control node's private browser page, which asks for no sign-in, and signed Twilio voice gateway."""
 
 from loadcoach import observability as observation
+from loadcoach import suite_health, suite_log
 
 import asyncio
 import base64
@@ -216,7 +217,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
             phone_attempts.pop(next(iter(phone_attempts)))
         if outcome == 'rejected':
             rejected('telephone', reason)
-            print(json.dumps({'event': 'voice.phone.rejected', 'reason': reason, 'caller_hash': row['caller_hash']}), flush=True)
+            suite_log.emit('voice.phone.rejected', reason=reason, caller_hash=row['caller_hash'])
         return row
 
     def refuse(number, caller, reason):
@@ -381,7 +382,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
             """Merge bounded per-turn latency observations for the active session."""
             row = latencies.update(sid, number, source, mode, values)
             if log and row:
-                print(json.dumps(dict(event="voice.latency", **row)), flush=True)
+                suite_log.emit("voice.latency", **{("sid" if name == "session" else name): value for name, value in row.items()})  # a field named session is redacted
 
         async def output(value):
             """Send ordered PCM frames to the current client's playback transport."""
@@ -701,7 +702,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                                  json={"conversation": conversation, "said": said, "answered": protocol.speakable(answered), "model": body.get("model", ""), "voice": voice_id})
                 conversation = kept.json()["id"] if kept.status_code == 201 else conversation
             except (httpx.HTTPError, ValueError, KeyError):
-                print(json.dumps({"event": "voice.conversation_not_kept", "session": sid}), flush=True)
+                suite_log.emit("voice.conversation_not_kept", sid=sid)
 
         async def keep_recordings():
             """Keep both sides of a recorded call as SoundRoom recordings, as Opus to stay small."""
@@ -717,7 +718,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                     await ask("POST", turnstile + "/soundroom/assets", key, timeout=30,
                               json={"b64_audio": base64.b64encode(encoded).decode(), "filename": name, "kind": "recording"})
                 except (OSError, httpx.HTTPError):
-                    print(json.dumps({"event": "voice.recording_not_kept", "session": sid, "side": side}), flush=True)
+                    suite_log.emit("voice.recording_not_kept", sid=sid, side=side)
 
         async def still_allowed():
             """A key that is taken away or disabled ends the call. Turnstile is asked every so often, from the accounts."""
@@ -897,7 +898,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                 stream_sid = start["streamSid"]
                 item["connected"] = True
                 claimed = True
-                print(json.dumps({"event": "voice.phone.connected", "call": call}), flush=True)
+                suite_log.emit("voice.phone.connected", call=call)
             number = item['number']
             phone_voice = number.get("voice") if number.get("mode", "direct") == "direct" else None
             key_file = number.get('key_file') or str(phone_keys.account_path(number['account']))
@@ -1275,6 +1276,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
     app.add_middleware(PublicRoutes)
     app.add_middleware(ClientOrigin)
     observation.configured(app, 'voice-gateway', settings)
+    app.router.routes[:0] = suite_health.routes("voice-gateway")
 
     app.state.browser_sessions = browser_sessions
     app.state.phone_calls = phone_calls
@@ -1290,6 +1292,7 @@ cli = typer.Typer(**CLI)
 def serve(config: Annotated[Path, typer.Option()] = Path("settings/voice-gateway.toml")):
     """Run private browser voice and the signed public telephone routes."""
     from turnstile.app import listening
+    suite_log.configure("voice-gateway")
     settings, following = with_changes("voice-gateway", config)
     sockets = [listening(settings.get("host", "127.0.0.1"), settings.get("port", 8446))]
     if settings.get("desktop_port"):
@@ -1297,7 +1300,7 @@ def serve(config: Annotated[Path, typer.Option()] = Path("settings/voice-gateway
     if settings.get("public_port"):
         sockets.append(listening(settings.get("public_host", "0.0.0.0"), settings["public_port"]))
     cache = prompt_recordings.PromptCache(data_folder(config, settings) / "voice-prompts.json")
-    uvicorn.Server(uvicorn.Config(build_app(settings, following=following, prompt_cache=cache, listeners=sockets, telephone_keys_folder=(config.parent / '../keys').resolve()), access_log=False, ws_max_size=16384, ws_max_queue=4)).run(sockets=sockets)
+    uvicorn.Server(uvicorn.Config(build_app(settings, following=following, prompt_cache=cache, listeners=sockets, telephone_keys_folder=(config.parent / '../keys').resolve()), access_log=False, log_config=None, ws_max_size=16384, ws_max_queue=4)).run(sockets=sockets)
 
 
 def main():

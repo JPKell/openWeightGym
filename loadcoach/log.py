@@ -731,9 +731,9 @@ class Log:
                 [(user, trace, text_hash, now) for text_hash in hashes],
             )
 
-    def prune(self) -> int:
-        """Remove entries older than `keep_days`. Returns how many went. 0 days keeps everything."""
-        days = self.keep_days
+    def prune(self, days: float | None = None) -> int:
+        """Remove entries older than `days` (the live `keep_days` when not given). Returns how many went. 0 days keeps everything."""
+        days = self.keep_days if days is None else days
         if self.chained and not days:
             return 0
         if self.chained:

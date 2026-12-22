@@ -8,6 +8,7 @@ import asyncio
 import json
 import time
 
+from loadcoach import suite_log
 from spotter.app import gathered, series
 
 READY, SILENT, UNKNOWN = "ready", "not answering", "unknown"
@@ -254,7 +255,7 @@ class Machines:
         outcomes = await asyncio.gather(*(one(name) for name in names), return_exceptions=True)
         for name, outcome in zip(names, outcomes):
             if isinstance(outcome, Exception):
-                print(f"turnstile: machine {name} poll failed: {outcome!r}", flush=True)
+                suite_log.emit("machines.poll_failed", f"machine {name} poll failed: {outcome!r}", "warning")
         if self.store and self.now() - self.last_pruned > 3600:
             self.store.execute("DELETE FROM machine_telemetry WHERE at < ?", (self.now() - 28 * 86400,))
             self.last_pruned = self.now()
@@ -360,7 +361,7 @@ class Machines:
             try:
                 await self.poll()
             except Exception as problem:  # one bad answer never ends the inventory
-                print(f"turnstile: machine poll failed: {problem!r}", flush=True)
+                suite_log.emit("machines.poll_failed", f"machine poll failed: {problem!r}", "warning")
             completed = time.monotonic()
             while (remaining := self.every - (time.monotonic() - completed)) > 0:
                 # A shorter live interval must not wait out the old, longer sleep.

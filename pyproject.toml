@@ -9,16 +9,16 @@ description = "A self-hosted gym for open-weight models, chat, media, voice and 
 readme = "docs/README.md"
 requires-python = ">=3.13"
 # tzdata: time zones for zoneinfo where the system has no /usr/share/zoneinfo (minimal Debian and Ubuntu).
-dependencies = ["starlette", "httpx", "uvicorn", "jinja2", "typer", "markdown-it-py", "Pillow>=10.3", "jsonschema==4.26.0", "cryptography==50.0.2", "tzdata", "websockets>=15,<17"]
+dependencies = ["starlette==1.10.0", "httpx==0.28.1", "uvicorn==0.54.0", "jinja2==3.1.6", "typer==0.29.2", "markdown-it-py==4.3.0", "Pillow==13.0.0", "jsonschema==4.26.0", "cryptography==50.0.2", "tzdata==2026.6", "websockets==16.1.1"]
 
 [project.optional-dependencies]
-knowledge = ["pypdf==6.20.1"]
+knowledge = ["pypdf==6.21.4"]
 benchmarks = ["jsonschema==4.26.0", "absl-py==2.3.1", "langdetect==1.0.9", "nltk==3.10.3", "immutabledict==4.2.2"]
-postgresql = ["psycopg[binary]>=3.2,<4"]
-dev = ["pypdf==6.20.1", "pywebrtc-audio==0.2.0", "pytest", "pytest-xdist>=3.8,<4", "numpy", "psycopg[binary]>=3.2,<4", "websockets>=15,<17", "audioop-lts; python_version >= '3.13'"]
-voice = ["sherpa-onnx==1.13.8", "numpy", "websockets>=15,<17"]
-voice-desktop = ["pywebrtc-audio==0.2.0", "sounddevice>=0.5,<0.6", "websockets>=15,<17", "audioop-lts; python_version >= '3.13'"]
-voice-gateway = ["pywebrtc-audio==0.2.0", "websockets>=15,<17", "audioop-lts; python_version >= '3.13'"]
+postgresql = ["psycopg[binary]==3.3.7"]
+dev = ["pypdf==6.21.4", "pywebrtc-audio==0.2.0", "pytest==9.2.0", "pytest-xdist==3.8.0", "playwright==1.64.1", "numpy==2.5.4", "psycopg[binary]==3.3.7", "websockets==16.1.1", "audioop-lts==0.3.1; python_version >= '3.13'"]
+voice = ["sherpa-onnx==1.13.8", "numpy==2.5.4", "websockets==16.1.1"]
+voice-desktop = ["pywebrtc-audio==0.2.0", "sounddevice==0.5.6", "websockets==16.1.1", "audioop-lts==0.3.1; python_version >= '3.13'"]
+voice-gateway = ["pywebrtc-audio==0.2.0", "websockets==16.1.1", "audioop-lts==0.3.1; python_version >= '3.13'"]
 
 [project.scripts]
 suite-identity = "loadcoach.identity_bundle:main"
@@ -66,3 +66,28 @@ addopts = "-n auto --dist worksteal"
 tmp_path_retention_policy = "failed"
 markers = ["browser: drives Chromium; left out of a plain run, included by --browser or by naming the test",
            "loadcoach_config: more LoadCoach settings for the desk fixture (tests/test_weightroom.py)"]
+
+[dependency-groups]
+lint = ["ruff==0.17.8", "mypy==2.5.0", "pip-audit==2.10.1"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py313"
+extend-exclude = ["build", "benchmarks/suites/ifeval/vendor"]
+
+[tool.ruff.lint]
+# What the code base already satisfies: syntax errors, undefined names and the other pyflakes
+# checks that point at real bugs. Wider rules (and `ruff format` on old files) wait for the
+# migration to touch each file; see scripts/lint.sh and scripts/format-baseline.txt.
+select = ["E9", "F63", "F7", "F82"]
+
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
+warn_unused_configs = true
+# Old code is held to scripts/mypy-baseline.json: no file may get more errors than it has there.
+# New modules are listed below with strict checking and must stay at zero.
+
+[[tool.mypy.overrides]]
+module = ["loadcoach.suite_log", "loadcoach.suite_health", "loadcoach.suite_errors"]
+strict = true

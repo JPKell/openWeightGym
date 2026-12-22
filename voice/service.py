@@ -10,6 +10,7 @@ socket then takes the session's own token, which the gateway was given for that 
 from __future__ import annotations
 
 from loadcoach import observability as observation
+from loadcoach import suite_health, suite_log
 
 import asyncio
 from contextlib import asynccontextmanager, suppress
@@ -224,9 +225,8 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
                 await hold(chosen)
                 session.held_models.add(chosen)
         session.prepared = True
-        print(json.dumps({"event": "voice.ready", "session": session.id, "account": session.person["name"],
-                          "mode": session.mode, "source": session.source,
-                          "startup_seconds": round(time.monotonic() - session.created, 3)}), flush=True)
+        suite_log.emit("voice.ready", sid=session.id, account=session.person["name"], mode=session.mode, source=session.source,
+                       startup_seconds=round(time.monotonic() - session.created, 3))
 
     async def cancel(session, why):
         """Invalidate a turn before awaiting anything, then clear playback and cancel work."""
@@ -241,7 +241,7 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
             measured = timing.event("interrupted") if timing else {}
             await session.send({"type": "turn.interrupted", "turn": old, "why": why, "latency": measured})
             if timing:
-                print(json.dumps(dict(event="voice.latency", session=session.id, turn=old, **measured)), flush=True)
+                suite_log.emit("voice.latency", sid=session.id, turn=old, **measured)
         session.sent_samples = session.played_samples = 0
 
     async def end(session):
@@ -259,7 +259,7 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
         if session.socket:
             with suppress(Exception):
                 await session.socket.close()
-        print(json.dumps({"event": "voice.closed", "session": session.id}), flush=True)
+        suite_log.emit("voice.closed", sid=session.id)
 
     async def maintain():
         """Expire abandoned sessions and refresh holds. A lost key is the gateway's to notice: it holds the key."""
@@ -578,9 +578,8 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
             session.sent_samples += len(frame) // 2
             await session.send(frame)
             timing.audio(time.monotonic())
-        print(json.dumps({"event": "voice.synthesis", "session": session.id, "turn": turn,
-                          "synthesis_seconds": round(synthesis_seconds, 3),
-                          "including_playback_seconds": round(time.monotonic() - began, 3), "samples": len(pcm) // 2}), flush=True)
+        suite_log.emit("voice.synthesis", sid=session.id, turn=turn, synthesis_seconds=round(synthesis_seconds, 3),
+                       including_playback_seconds=round(time.monotonic() - began, 3), samples=len(pcm) // 2)
 
     async def answer(session, turn, text):
         """Give each voice turn an independent attempt under its immutable session owner."""
@@ -632,14 +631,14 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
                     await speak(session, turn, THOUGHT_TOO_LONG if session.agent_reason == "thinking" else "Sorry, could you say that again?")
                 measured = session.timings[turn].event("completed")
                 await session.send(dict(type="turn.completed", turn=turn, latency=measured))
-                print(json.dumps(dict(event="voice.latency", session=session.id, turn=turn, **measured)), flush=True)
+                suite_log.emit("voice.latency", sid=session.id, turn=turn, **measured)
         except asyncio.CancelledError:
             raise
         except Exception as problem:
             if turn == session.turn and turn not in session.interrupted:
                 measured = session.timings[turn].event("failed")
                 await session.send(dict(type="session.error", code="turn_failed", turn=turn, latency=measured))
-                print(json.dumps(dict(event="voice.latency", session=session.id, turn=turn, **measured)), flush=True)
+                suite_log.emit("voice.latency", sid=session.id, turn=turn, **measured)
                 if isinstance(problem, TimeoutError):
                     await end(session)
 
@@ -693,8 +692,8 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
                 session.timings[turn].values.update(profile=session.profile, model=model(session), revision=revision(session))
                 last_loud = endpoint = None
                 session.timings = {n:t for n,t in session.timings.items() if n >= turn-31}
-                print(json.dumps({"event": "voice.transcript", "session": session.id, "turn": turn,
-                                  "characters": len(final), "final_block_seconds": round(time.monotonic() - began, 3)}), flush=True)
+                suite_log.emit("voice.transcript", sid=session.id, turn=turn, characters=len(final),
+                               final_block_seconds=round(time.monotonic() - began, 3))
                 session.agent = asyncio.Queue(maxsize=ANSWER_PIECES)
                 session.last_count = 0
                 session.agent_done = False
@@ -822,6 +821,7 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
         WebSocketRoute("/voice/stream", stream)])
     app.add_middleware(Statements, key_file=settings.get("machine_key_file", ""))  # who each caller is, as turnstile signed it
     observation.configured(app, 'voice', settings)
+    app.router.routes[:0] = suite_health.routes("voice")
     app.state.sessions = sessions
     return app
 
@@ -832,9 +832,10 @@ cli = typer.Typer(**CLI)
 @cli.command()
 def serve(config: Annotated[Path, typer.Option()] = Path("settings/voice.toml")):
     """Run CPU speech and voice sessions on compute."""
+    suite_log.configure("voice")
     settings, following = with_changes("voice", config)
     uvicorn.run(build_app(settings, following=following), host=settings.get("host", "127.0.0.1"), port=settings.get("port", 8445),
-                ws_max_size=16384, ws_max_queue=4, access_log=False)
+                ws_max_size=16384, ws_max_queue=4, access_log=False, log_config=None)
 
 
 def main():

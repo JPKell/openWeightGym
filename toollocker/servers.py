@@ -19,6 +19,8 @@ from pathlib import Path
 
 import httpx
 
+from loadcoach import suite_log
+
 PROTOCOL = "2025-06-18"  # the version of MCP the door speaks to the servers it starts
 LONGEST_LINE = 16 * 2**20  # bytes in one message from a server; a tool's whole result is one line
 
@@ -86,7 +88,7 @@ class Server:
         except BaseException:
             await self.stop()
             raise
-        print(f"toollocker: started {self.name} with {len(self.tools)} tools", file=sys.stderr)
+        suite_log.emit("tool.server_started", f"started {self.name} with {len(self.tools)} tools", server=self.name, tools=len(self.tools), stderr=True)
 
     async def listen(self, process: asyncio.subprocess.Process) -> None:
         """Hand each answer to whoever is waiting for it. Runs for as long as the program does."""
@@ -210,7 +212,7 @@ class Remote:
             self.headers = {}
             raise
         self.ready = True
-        print(f"toollocker: reached {self.name} with {len(self.tools)} tools", file=sys.stderr)
+        suite_log.emit("tool.server_reached", f"reached {self.name} with {len(self.tools)} tools", server=self.name, tools=len(self.tools), stderr=True)
 
     async def send(self, message: dict, extra_headers: dict | None = None) -> dict | None:
         """POST one message. Returns the answer to it, or None when the server has nothing to say back."""

@@ -32,6 +32,8 @@ from urllib.parse import urlsplit
 import httpx
 import uvicorn
 
+from loadcoach import suite_log
+
 CERT, KEY, CA = "cert.pem", "key.pem", "ca.pem"  # the names ops/step-ca/issue-cert.sh writes
 RELOAD_EVERY = 60.0  # seconds between looks at the certificate files
 
@@ -57,7 +59,7 @@ def say_first_sight(names: frozenset[str], host: str) -> None:
         return
     _seen.add(which)
     shown = ", ".join(which[0]) or "no client certificate"
-    print(f"{PROGRAM[0]}: TLS client {shown} from {host}", flush=True)
+    suite_log.emit("tls.client", f"{PROGRAM[0]}: TLS client {shown} from {host}")
 
 
 def listening(host: str, port: int) -> socket.socket:
@@ -145,7 +147,7 @@ class Certificate:
         while True:
             await asyncio.sleep(every)
             if self.reload():
-                print(f"{PROGRAM[0]}: loaded the renewed certificate from {self.folder}", flush=True)
+                suite_log.emit("tls.certificate_reloaded", f"{PROGRAM[0]}: loaded the renewed certificate from {self.folder}")
 
 
 def throwaway_pair() -> tuple[str, str]:
@@ -323,7 +325,7 @@ async def serve(app, plain: list[socket.socket], secure: list[socket.socket], ce
     are coroutines that run as long as the servers do (a node's certificate renewal).
     """
     PROGRAM[0] = program
-    main = uvicorn.Server(uvicorn.Config(app, access_log=False))
+    main = uvicorn.Server(uvicorn.Config(app, access_log=False, log_config=None))
     if servers is not None:
         servers.append(main)
     extra = [asyncio.create_task(task) for task in tasks]
@@ -334,7 +336,7 @@ async def serve(app, plain: list[socket.socket], secure: list[socket.socket], ce
             for task in extra:
                 task.cancel()
         return
-    config = uvicorn.Config(app, access_log=False, lifespan="off")
+    config = uvicorn.Config(app, access_log=False, lifespan="off", log_config=None)
     config.load()
     config.ssl = certificate.context
     config.http_protocol_class = checked(config.http_protocol_class, frozenset(name.lower() for name in allowed), required)

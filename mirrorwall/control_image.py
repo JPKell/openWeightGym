@@ -22,6 +22,7 @@ _TAN_67 = math.tan(math.radians(67.5))
 
 
 def _gaussian():
+    """The 5 × 5 Gaussian blur (sigma 1.4) that smooths the image before its edges are found."""
     sigma = 1.4
     values = [math.exp(-(x * x + y * y) / (2 * sigma * sigma)) for y in range(-2, 3) for x in range(-2, 3)]
     return ImageFilter.Kernel((5, 5), values, scale=sum(values))
@@ -37,7 +38,8 @@ def edges(image, high=HIGH, low=LOW):
     width, height = image.size
     gray = image.convert('L').filter(_gaussian()).convert('F')
 
-    def at(dx, dy):  # each pixel takes the value at (x+dx, y+dy); wrapped borders are skipped below
+    def at(dx, dy):
+        """The image shifted so each pixel takes the value at (x+dx, y+dy); wrapped borders are skipped below."""
         return ImageChops.offset(gray, -dx, -dy)
 
     g = {(dx, dy): at(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy}

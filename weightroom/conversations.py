@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
@@ -24,6 +25,7 @@ from loadcoach.capture import answer_text, stream_text
 from loadcoach.roles import STRENGTHS
 from loadcoach.users import keep_private
 from plugins._events import completed as plugin_events, streamed as stream_plugin_events
+from loadcoach import observability as observation
 from weightroom.knowledge import Knowledge
 from weightroom.workflows import Workflow
 

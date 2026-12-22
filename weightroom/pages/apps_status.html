@@ -1,0 +1,29 @@
+{% from "parts.html" import card, alert, empty_row %}
+{% from 'kpi_parts.html' import kpi_row, kpi %}
+{# The suite's apps and how each answers /health/ready. Read-only: the catalogue is the [apps.NAME] tables of settings/weightroom.toml. #}
+<div id="apps-status" hx-get="/apps?part=status" hx-trigger="every 10s" hx-swap="outerHTML">
+{% call kpi_row('Apps by state', class_='mb-3') %}
+{{ kpi('Apps', apps.total, 'In the catalogue') }}
+{{ kpi('Healthy', apps.counts.ok) }}
+{{ kpi('Degraded', apps.counts.degraded, 'Working with reduced function') }}
+{{ kpi('Down', apps.counts.down) }}
+{{ kpi('Not answering', apps.counts.unreachable) }}
+{% endcall %}
+{% for problem in problems %}{{ alert('warning', problem) }}{% endfor %}
+{% call card('Status') %}
+<div class="table-responsive"><table class="table table-sm align-middle mb-0" id="apps-table"><thead><tr><th>App</th><th>State</th><th>Where it runs</th><th>Version</th><th>Up for</th><th>Latency</th><th>Level</th></tr></thead><tbody>
+{% for row in apps.rows %}{% set app = row.entry %}
+<tr data-app="{{ app.key }}">
+<td>{% if app.url %}<a href="{{ app.url }}" rel="noopener">{{ app.title }}</a>{% else %}{{ app.title }}{% endif %}<small class="d-block text-secondary">{{ app.url|replace('https://', '')|replace('http://', '') }}{% if app.note %} · {{ app.note }}{% endif %}</small></td>
+<td>{% if row.state == 'ok' %}<span class="badge text-bg-success">Healthy</span>{% elif row.state == 'degraded' %}<span class="badge text-bg-warning">Degraded</span>{% elif row.state == 'down' %}<span class="badge text-bg-danger">Down</span>{% else %}<span class="badge text-bg-secondary">Not answering</span>{% endif %}
+<small class="d-block text-secondary">for {{ row.state_for }}{% if row.detail %} · {{ row.detail }}{% endif %}</small></td>
+<td>{{ app.machine or '—' }}<small class="d-block text-secondary">{% if app.lan_ip %}{{ app.lan_ip }} · {% endif %}{{ app.address }}{% if app.port %}:{{ app.port }}{% endif %}</small></td>
+<td>{{ row.version or '—' }}<small class="d-block text-secondary">{% if row.standards %}standards {{ row.standards }}{% endif %}</small></td>
+<td class="text-nowrap">{{ row.up_for }}</td>
+<td class="text-nowrap">{% if row.took_ms is defined %}{{ row.took_ms }} ms{% else %}—{% endif %}</td>
+<td>{{ app.sensitivity or '—' }}</td>
+</tr>
+{% else %}{% call empty_row(7) %}No apps are listed. Add an [apps.NAME] table for each one to settings/weightroom.toml and restart Weight Room; settings/examples/weightroom.toml has the suite's apps.{% endcall %}{% endfor %}
+</tbody></table></div>
+{% endcall %}
+</div>

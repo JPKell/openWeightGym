@@ -24,7 +24,7 @@ Use [settings-management access](/docs/system/abilities#ability-manage-settings)
 |---|---|
 | **General settings** | Platform service switches, presentation and site-wide defaults. |
 | **Requests and queue** | Request admission and routing policies. |
-| **Retention and privacy** | Retained data and built-in backup policy. |
+| **Retention and privacy** | Retained data and built-in backup policy. The event log is kept 365 days by default (Event log retention); **Prune the event log** removes entries older than a number of days, once, and leaves the setting as it was. |
 | **Alerts and notifications** | Operational thresholds, delivery configuration and status. |
 | **Security and sign-in** | Password, key, session and sign-in failure policy. |
 | **Uploads and limits** | Content bounds for new work. |

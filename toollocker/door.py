@@ -17,6 +17,7 @@ event store uses the shared audit-log implementation rather than a separate iden
 from __future__ import annotations
 
 from loadcoach import observability as observation
+from loadcoach import suite_health, suite_log
 
 import json
 import re
@@ -116,7 +117,7 @@ def load_config(path: Path) -> Config:
     except SystemExit as problem:
         if not changed:
             raise
-        print(f"toollocker: a setting changed on the site cannot be used: {problem}. Starting with the file's own settings.", file=sys.stderr, flush=True)
+        suite_log.emit("settings.unusable", f"a setting changed on the site cannot be used: {problem}. Starting with the file's own settings.", "warning", stderr=True)
         return config_from(path, told, told)
 
 
@@ -272,7 +273,7 @@ def build_app(config: Config) -> Starlette:
                         await server.stop()
                         await server.start()
         except ToolProblem as problem:  # the door opens without it, and says so
-            print(f"toollocker: {problem}", file=sys.stderr)
+            suite_log.emit("tool.server_failed", f"{problem}", "warning", server=server.name, stderr=True)
             log.add("tool", "server-failed", server=server.name, why=str(problem))
             return
         missing.pop(server, None)
@@ -532,7 +533,7 @@ def build_app(config: Config) -> Starlette:
             try:
                 await refresh_settings()
             except Exception:
-                print('toollocker: settings refresh failed; retrying.',file=sys.stderr)
+                suite_log.emit('settings.refresh_failed', 'settings refresh failed; retrying.', 'warning', stderr=True)
             try:
                 await asyncio.wait_for(changed_signal.wait(),10)
             except asyncio.TimeoutError:
@@ -573,6 +574,7 @@ def build_app(config: Config) -> Starlette:
     app.add_middleware(Barrier, gate=gate)
     app.add_middleware(Statements, key_file=config.machine_key_file)  # who each caller is, as turnstile signed it
     observation.instrument(app, "toollocker", log)
+    app.router.routes[:0] = suite_health.routes("toollocker", {"database": (lambda: log.db.execute("SELECT 1").fetchone(), True)})
     return app
 
 
@@ -594,7 +596,8 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
     """
     settings = load_config(config)
     # No access log: a key may be in the address, and each call is in the event log already.
-    uvicorn.run(build_app(settings), host=settings.host, port=settings.port, access_log=False)
+    suite_log.configure("toollocker")
+    uvicorn.run(build_app(settings), host=settings.host, port=settings.port, access_log=False, log_config=None)
 
 
 def main() -> None:

@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from loadcoach import tls
+from loadcoach import suite_log, tls
 from loadcoach.statement import HEADER, PROOF, make, proof, read_key
 
 PATH = "/turnstile/nodes/certificate"
@@ -109,31 +109,31 @@ class NodeCertificate:
         try:
             answer = await client.post(self.front + PATH, content=body, headers={HEADER: said, "content-type": "application/json"})
         except httpx.HTTPError as problem:
-            print(f"loadcoach: could not ask the control node for a certificate: {type(problem).__name__}: {problem}", flush=True)
+            suite_log.emit("node_certificate.request_failed", f"could not ask the control node for a certificate: {type(problem).__name__}: {problem}", "warning")
             return False
         finally:
             if client is not self.client:
                 await client.aclose()
         if not secrets.compare_digest(answer.headers.get(PROOF, ""), proof(key, nonce)):
-            print(f"loadcoach: the certificate answer ({answer.status_code}) did not come from the control node; ignored", flush=True)
+            suite_log.emit("node_certificate.answer_unproven", f"the certificate answer ({answer.status_code}) did not come from the control node; ignored", "warning")
             return False
         if answer.status_code != 200:
-            print(f"loadcoach: the control node did not issue a certificate ({answer.status_code}): {answer.text[:300]}", flush=True)
+            suite_log.emit("node_certificate.refused", f"the control node did not issue a certificate ({answer.status_code}): {answer.text[:300]}", "warning")
             return False
         given = answer.json()
         chain, root = given.get("certificate", ""), given.get("ca", "")
         leaf = x509.load_pem_x509_certificate(chain.encode())
         names = leaf.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(x509.DNSName)
         if names != [self.name] or leaf.public_key().public_numbers() != self.key().public_key().public_numbers():
-            print("loadcoach: the certificate from the control node is not for this node's name and key; ignored", flush=True)
+            suite_log.emit("node_certificate.mismatch", "the certificate from the control node is not for this node's name and key; ignored", "warning")
             return False
         ca = self.folder / tls.CA
         if root and not ca.is_file():
             write_atomically(ca, root.encode(), 0o644)
         elif root and ca.read_text().strip() != root.strip():
-            print("loadcoach: the control node sent a different suite root than ca.pem holds; kept ca.pem. Replace it by hand if the root changed.", flush=True)
+            suite_log.emit("node_certificate.root_differs", "the control node sent a different suite root than ca.pem holds; kept ca.pem. Replace it by hand if the root changed.", "warning")
         write_atomically(self.cert, chain.encode(), 0o644)
-        print(f"loadcoach: new certificate for {self.name}, valid until {leaf.not_valid_after_utc:%Y-%m-%d %H:%M}Z", flush=True)
+        suite_log.emit("node_certificate.renewed", f"new certificate for {self.name}, valid until {leaf.not_valid_after_utc:%Y-%m-%d %H:%M}Z")
         return True
 
     async def keep_valid(self, every: float = LOOK_EVERY) -> None:
@@ -144,4 +144,4 @@ class NodeCertificate:
             wall = time.time()
             await asyncio.sleep(min(every * (2 ** min(self.failures, 3)), 300) if self.failures else every)
             if time.time() - wall > every * 3:
-                print("loadcoach: the clock jumped (woke from sleep?); checking the certificate now", flush=True)
+                suite_log.emit("node_certificate.clock_jump", "the clock jumped (woke from sleep?); checking the certificate now")

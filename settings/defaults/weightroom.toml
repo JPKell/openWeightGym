@@ -387,7 +387,7 @@ files_every = 10
 component_versions_every = 60
 # Days the control node retains the suite event log, including forwarded entries and local
 # account/role changes. Changes apply immediately to pruning; 0 keeps everything.
-keep_days = 90
+keep_days = 365
 
 # Failures per account and client address before lockout; the address-wide threshold is four times
 # this value. Counts survive restarts. Changes apply immediately to new failures.

@@ -1,0 +1,66 @@
+# Tests, lint, type check, dependency and secret scans, and conformance on every push, and the
+# scans weekly even without changes (galaxy-standards docs/testing.md, docs/dependencies.md).
+# `make ci` runs the same steps locally (CI-002).
+#
+# galaxy-standards is private, and this repo's own GITHUB_TOKEN cannot read it. One repository secret
+# gives read-only access (galaxy-standards docs/ci.md; set with ops/github/set-ci-secrets.sh openWeightGym):
+#   SUITE_GIT_TOKEN  fine-grained token, Contents: read on JPKell/galaxy-standards only (conformance)
+# SUITE_NPM_TOKEN is set as well, for the suite's npm packages the console will use after phase 11.
+name: ci
+on:
+  push:
+  pull_request:
+  schedule: [{cron: "0 6 * * 1"}]
+
+permissions:
+  contents: read
+
+env:
+  UV_FROZEN: "1"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: {version: "0.13.6"}
+      - run: uv sync --extra dev --extra benchmarks --extra postgresql --extra knowledge --group lint
+      - name: Lint and format
+        run: uv run scripts/lint.sh
+      - name: mypy (no file worse than its baseline)
+        run: uv run python scripts/mypy-baseline.py
+      - name: Tests (browser tests run nightly)
+        run: uv run pytest -q
+      - name: The app-builder brief matches the code
+        run: uv run pytest -q -n 0 tests/test_api_guide.py
+      - name: Documentation coverage
+        run: uv run python scripts/docs-coverage.py
+
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0}
+      - uses: astral-sh/setup-uv@v7
+        with: {version: "0.13.6"}
+      # DEP-002: the locked runtime and extras, audited against the advisory database.
+      - name: pip-audit on the locked dependencies
+        run: scripts/audit.sh
+      - uses: gitleaks/gitleaks-action@v2
+        env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+
+  conformance:
+    # Reports where the move stands (audit/migrate-openweightgym.md). It becomes a required check in
+    # phase 14, when the last exceptions are recorded in docs/adr/.
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    env:
+      SUITE_GIT_TOKEN: ${{ secrets.SUITE_GIT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Read access to galaxy-standards
+        run: scripts/ci-git-access.sh
+      - uses: astral-sh/setup-uv@v7
+        with: {version: "0.13.6"}
+      - run: uvx --from "git+https://github.com/JPKell/galaxy-standards@conformance-v0.1.9#subdirectory=tools/conformance" suite-conformance .

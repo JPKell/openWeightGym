@@ -36,6 +36,9 @@ NAV_SECTIONS = {
         ('Automation', ('/schedules',)),
         ('Data & recovery', ('/databases', '/backups')),
     ),
+    'Apps': (
+        ('Monitoring', ('/apps',)),
+    ),
     'Settings': (
         ('Platform', ('/settings', '/settings/requests', '/settings/retention', '/settings/alerts', '/settings/limits', '/settings/downloads', '/settings/machine', '/settings/history', '/compute-nodes')),
         ('Access & spending', ('/settings/security', '/users', '/groups', '/allowances')),
@@ -89,6 +92,7 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
         {"name": "System", "links": [("Status", "/status")]},
         {"name": "Settings", "links": []},
     ]
+    apps_links: list[tuple[str, str]] = []
     if tool_chat and 'use-tools' in can:
         groups[0]['links'].append(('Tool chat', '/chat/tools'))
     if "front-voice" in can or "superuser" in can:
@@ -109,6 +113,8 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
     if "manage-settings" in can:
         groups[5]["links"].extend([("Voice", "/system/voice"), ("Audio", "/system/audio"), ("Image", "/settings/image")])
         groups[2]["links"].append(("Manage", "/benchmarks/manage"))
+    if "manage-settings" in can:
+        apps_links.append(("Status", "/apps"))
     docs = visible_docs(can)
     groups.append({"name": "Docs", "links": [('Documentation', '/docs'), *[(section["title"], section["url"]) for section in docs]]})
     if "restart-services" in can:
@@ -127,6 +133,8 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
             groups[4 if url in ('/backups', '/databases') else 5]["links"].append((label, url))
     # Everyone may open it: members see their own and their group's allowance, managers edit them.
     groups[5]["links"].append(("Spending allowances", "/allowances"))
+    settings, system = groups[5], groups[4]
+    groups.insert(5, {"name": "Apps", "links": apps_links})  # before Settings; later code names Settings, not an index
     for group in groups:
         group['links'] = [link for link in group['links'] if services.path_enabled(link[1])]
         group['links'], group['headings'] = grouped_links(group['links'], group['name'])
@@ -151,15 +159,15 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
         active = "/" + "/".join(path.strip("/").split("/")[:2])
     selected = next((group for group in groups if any(url == active for _, url in group["links"])), None)
     if root == "/plugins" and active != "/plugins/activity":
-        selected = groups[5]
+        selected = settings
     if root == '/system' and path.startswith(('/system/voice', '/system/audio')):
-        selected, active = groups[5], '/' + '/'.join(path.strip('/').split('/')[:2])
+        selected, active = settings, '/' + '/'.join(path.strip('/').split('/')[:2])
     if path == '/system/voice/status':
-        selected, active = groups[4], path
-    if root == '/settings' and any(url == path.rstrip('/') for _, url in groups[5]['links']):
-        selected, active = groups[5], path.rstrip('/')
+        selected, active = system, path
+    if root == '/settings' and any(url == path.rstrip('/') for _, url in settings['links']):
+        selected, active = settings, path.rstrip('/')
     if path.startswith('/settings/image'):
-        selected, active = groups[5], '/settings/image'
+        selected, active = settings, '/settings/image'
     children = {}
     if root == '/docs':
         selected = next((group for group in groups if group['name'] == 'Docs'), None)

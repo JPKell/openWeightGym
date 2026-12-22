@@ -108,6 +108,7 @@ the brief's "must not send" list, and a browser-only request header in `NOT_APP_
 | Standalone DB design previews (sample data) | [database_designs.html](weightroom/pages/database_designs.html), rendered with `scripts/preview-database-designs.py`; implementation and operating limits in [database-storage.md](docs/database-storage.md#db-operations-desk) |
 | Per-node backups, encryption readiness and recovery archives | [backups.html](weightroom/pages/backups.html), shared inventory in [backup_parts.html](weightroom/pages/backup_parts.html), owning-node restore preview in [backup.html](weightroom/pages/backup.html); each node backs up independently and previews retain the node query |
 | DB operations desk, database rows and nested table inventories | [databases.html](weightroom/pages/databases.html), [database_parts.html](weightroom/pages/database_parts.html), [databases.js](weightroom/static/databases.js); the sample proposals also use `database_parts.html` |
+| Live Apps status (System-style monitoring of the suite's apps, read-only) | [apps.html](weightroom/pages/apps.html), polled fragment [apps_status.html](weightroom/pages/apps_status.html) built from `page_header`, `kpi_row`/`kpi`, `card`, `alert` and `empty_row`; catalogue from the `[apps.NAME]` tables of `settings/weightroom.toml`, readiness polling with a short shared cache and state-since tracking in [suite_apps.py](weightroom/suite_apps.py); needs `manage-settings`; guide [apps.md](docs/guide/monitoring/apps.md) |
 | Live Status lanes, capacity ledger and request rows | [status.html](weightroom/pages/status.html), [status_nodes.html](weightroom/pages/status_nodes.html), [status_parts.html](weightroom/pages/status_parts.html), [current_requests.html](weightroom/pages/current_requests.html) |
 | Live Model requests and individual request Operations ledger (02 selected) | [requests_ledger.html](weightroom/pages/requests_ledger.html), [request_filters.html](weightroom/pages/request_filters.html), [request_workspace.html](weightroom/pages/request_workspace.html), shared rows, security labels and facts in [request_parts.html](weightroom/pages/request_parts.html), [request_passport.html](weightroom/pages/request_passport.html), existing evidence includes, [requests.css](weightroom/static/requests.css), [requests.js](weightroom/static/requests.js), presentation in [request_views.py](weightroom/request_views.py); Public/Secure/Restricted display the existing normal/sensitive/restricted tiers; server-side filtering, bounded page metrics, pagination, CSV/metadata exports, native diagnostics, streaming, feedback and stop permissions; evidence selection and drafts survive polling |
 | Standalone paired Model requests / individual request proposals (sample data: 01 Signal desk, 02 Operations ledger is live, 03 Trace explorer) | [request_designs.html](weightroom/pages/request_designs.html), shared row, fact, timing and span DOM templates in [request_design_parts.html](weightroom/pages/request_design_parts.html), shared `requests.css`, [request-designs.css](weightroom/static/request-designs.css), [request-designs.js](weightroom/static/request-designs.js), rendered with `scripts/preview-request-designs.py`; browser-local filters, sorting, pagination, trace inspection, exports and sample controls; light/dark, narrow, empty/stale/restricted/missing-timing states |
@@ -181,3 +182,25 @@ renderers listen for `weightroom:theme` so palette and appearance changes redraw
 
 Keep this index current when introducing or moving shared components. Record UI conventions
 here; Claude's entry point imports this file.
+
+## Suite standards
+
+This app follows suite-standards. The version it meets is in `standards.lock`; the move to the full
+stack is planned in `~/repos/galaxy-standards/audit/migrate-openweightgym.md` (phases 1 to 5 are done).
+Before changing structure, styling, auth, logging, Docker or docs, read the matching file in
+`suite-standards/docs/`. The rules above (deployment, Web UI, documentation) stay in force.
+
+To update to a new standards version:
+
+1. Read `suite-standards/CHANGELOG.md` from the locked version to the target.
+2. Apply each version's migration notes in order.
+3. Bump the shared packages to the target versions.
+4. Run the conformance check (`make check`) and fix every failure.
+5. Update `standards.lock`.
+
+Commands (`make help`): `make ci` runs lint, the mypy baseline, the tests, the API brief and a dependency
+audit with the locked dependencies (`uv.lock`) in `.venv-ci`, never in the `.venv` a service runs from.
+Pin every runtime dependency exactly in `pyproject.toml` and run `uv lock` with it; `scripts/format-baseline.txt`
+and `scripts/mypy-baseline.json` list old files and only shrink (new and touched code must be clean).
+Logs are JSON lines from `loadcoach/suite_log.py`; every program answers `/health` and `/health/ready` through
+`loadcoach/suite_health.py`; new console JSON and new `/owg/*` routes use `loadcoach/suite_errors.py`.
