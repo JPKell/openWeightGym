@@ -910,21 +910,18 @@ extras=()
 has_service weightroom && extras+=(knowledge)
 has_service voice && extras+=(voice)
 has_service voice-gateway && extras+=(voice-gateway)
-extra_csv=$(join_by_comma "${extras[@]}")
+extra_csv=$(join_by_comma "${extras[@]}")  # for the step's title; scripts/refresh-project-metadata.py decides the extras
 packages=$ROOT
 [[ -n $extra_csv ]] && packages="$ROOT[$extra_csv]"
-# The versions in uv.lock, with uv: the locked runtime packages for these extras (no dev tools), then this
-# checkout on top of them, editable and without looking for newer ones. Without uv or the lock, pip resolves
-# from pyproject.toml, which pins every direct dependency exactly.
+# With uv.lock, scripts/refresh-project-metadata.py installs the locked version of every package these
+# services need (no development tools), and registers this checkout editable: the same code owg update and
+# owg restart run, so a machine's packages are decided in one place. Without the lock, pip resolves from
+# pyproject.toml, which pins every direct dependency exactly.
 install_packages() {
-  if [[ -n $UV && -f $ROOT/uv.lock ]]; then
-    local requirements status=0 flags=() extra
-    requirements=$(mktemp) || return 1
-    for extra in "${extras[@]}"; do flags+=(--extra "$extra"); done
-    "$UV" export --frozen --no-dev --no-emit-project --no-hashes --project "$ROOT" "${flags[@]}" -o "$requirements" >/dev/null &&
-      pip_install -r "$requirements" && pip_install --no-deps -e "$ROOT" || status=$?
-    rm -f "$requirements"
-    return "$status"
+  if [[ -f $ROOT/uv.lock && -f $ROOT/scripts/refresh-project-metadata.py ]]; then
+    "$ROOT/.venv/bin/python" "$ROOT/scripts/refresh-project-metadata.py" --root "$ROOT" \
+      --services "$(join_by_comma "${SELECTED[@]}")" --postgresql "$USES_POSTGRESQL" ${UV:+--uv "$UV"}
+    return
   fi
   pip_install -e "$packages"
 }

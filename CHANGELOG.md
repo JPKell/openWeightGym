@@ -4,6 +4,9 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased: suite standards, phases 4 and 5
 
+- `owg update` (and the installer, `owg repair` and `owg restart`, through the same helper) installs `uv.lock`'s version of every package the machine's services need, extras included, and only those that differ; without uv it uses pip. Until now updates added only missing core dependencies, so extras drifted: the front kept pypdf 6.20.1 after the lock moved to 6.21.4.
+- `owg data-fingerprint`: row counts and SHA-256 per table, file counts per folder and settings hashes, read-only; `--compare` flags anything that shrank or disappeared. Documented under Backups and restore.
+- Migration safety net (phase 0): `docs/migration/routes.json` (715 routes), `docs/migration/parity.md` (every page, route, setting, ability, command and job with its tests), characterisation tests for what had none, and page screenshots and API response shapes under `tests/baseline/`.
 - Event log retention now defaults to 365 days (was 90); an existing saved value is kept. Settings → Retention and privacy has **Prune the event log**: keep only the last N days, once.
 - Apps → Status: read-only readiness, address, machine and port of each suite app, from the `[apps.*]` tables in `settings/weightroom.toml`.
 - Image workflow contract 2: the Flux reference and ControlNet payload changes were not recorded, so image models re-qualify (by themselves, when their node is idle).

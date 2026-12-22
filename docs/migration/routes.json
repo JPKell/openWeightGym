@@ -1,0 +1,8648 @@
+{
+ "about": "Every HTTP route of every openWeightGym program. Written by scripts/inventory-routes.py.",
+ "routes": [
+  {
+   "program": "audio-runtime",
+   "method": "GET",
+   "path": "/health",
+   "handler": "health",
+   "source": "soundroom/runtime.py:524",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "audio-runtime",
+   "method": "POST",
+   "path": "/v1/audio/diarizations",
+   "handler": "transcriptions",
+   "source": "soundroom/runtime.py:701",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "audio-runtime",
+   "method": "POST",
+   "path": "/v1/audio/generations",
+   "handler": "generations",
+   "source": "soundroom/runtime.py:707",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "audio-runtime",
+   "method": "POST",
+   "path": "/v1/audio/speech",
+   "handler": "speech",
+   "source": "soundroom/runtime.py:682",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "audio-runtime",
+   "method": "POST",
+   "path": "/v1/audio/transcriptions",
+   "handler": "transcriptions",
+   "source": "soundroom/runtime.py:701",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "image-runtime",
+   "method": "GET",
+   "path": "/health",
+   "handler": "health",
+   "source": "mirrorwall/runtime.py:760",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "image-runtime",
+   "method": "POST",
+   "path": "/load",
+   "handler": "load",
+   "source": "mirrorwall/runtime.py:764",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "image-runtime",
+   "method": "POST",
+   "path": "/v1/images/edits",
+   "handler": "images",
+   "source": "mirrorwall/runtime.py:781",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "image-runtime",
+   "method": "POST",
+   "path": "/v1/images/generations",
+   "handler": "images",
+   "source": "mirrorwall/runtime.py:781",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "image-runtime",
+   "method": "POST",
+   "path": "/v1/videos/generations",
+   "handler": "images",
+   "source": "mirrorwall/runtime.py:781",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "DELETE",
+   "path": "/loadcoach/hold/{name:path}",
+   "handler": "unhold",
+   "source": "loadcoach/app.py:1407",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "DELETE",
+   "path": "/loadcoach/holds/{identifier}",
+   "handler": "set_hold_one",
+   "source": "loadcoach/app.py:1375",
+   "abilities": [
+    "hold"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "DELETE",
+   "path": "/loadcoach/models/{name:path}",
+   "handler": "model_remove",
+   "source": "loadcoach/app.py:2712",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/alert-evidence",
+   "handler": "alert_evidence",
+   "source": "loadcoach/app.py:1487",
+   "abilities": [
+    "manage-settings",
+    "mirror-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/audio/families",
+   "handler": "listing",
+   "source": "soundroom/packages.py:235",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/audio/packages",
+   "handler": "listing",
+   "source": "soundroom/packages.py:235",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/backups",
+   "handler": "backups_list",
+   "source": "loadcoach/app.py:3186",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/backups/{backup_id}",
+   "handler": "backup_one",
+   "source": "loadcoach/app.py:3237",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/batches",
+   "handler": "batch_list",
+   "source": "loadcoach/app.py:2843",
+   "abilities": [
+    "see-all"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/cards",
+   "handler": "cards_list",
+   "source": "loadcoach/app.py:2998",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/classifier-conversions",
+   "handler": "classifier_operations",
+   "source": "loadcoach/app.py:2277",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/classifier-tools",
+   "handler": "classifier_operations",
+   "source": "loadcoach/app.py:2277",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/components",
+   "handler": "components_here",
+   "source": "loadcoach/app.py:2262",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/database-operations/{operation:path}",
+   "handler": "database_operation",
+   "source": "loadcoach/app.py:3411",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/databases",
+   "handler": "databases_list",
+   "source": "loadcoach/app.py:3369",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/databases/health",
+   "handler": "databases_health",
+   "source": "loadcoach/app.py:3396",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/databases/{database}/dump",
+   "handler": "database_dump",
+   "source": "loadcoach/app.py:3417",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/diagnostics/{entry:int}",
+   "handler": "request_diagnostics",
+   "source": "loadcoach/app.py:1600",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/download-credentials",
+   "handler": "download_credentials",
+   "source": "loadcoach/app.py:2049",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/downloads",
+   "handler": "download_list",
+   "source": "loadcoach/app.py:2122",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/engines",
+   "handler": "engines_list",
+   "source": "loadcoach/app.py:2252",
+   "abilities": [
+    "manage-models",
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/facts",
+   "handler": "model_facts",
+   "source": "loadcoach/app.py:497",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/file",
+   "handler": "file_facts",
+   "source": "loadcoach/app.py:2002",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/files",
+   "handler": "file_list",
+   "source": "loadcoach/app.py:1721",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/files/content",
+   "handler": "file_content",
+   "source": "loadcoach/app.py:1945",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/files/hash",
+   "handler": "file_digest",
+   "source": "loadcoach/app.py:1935",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/files/mounted",
+   "handler": "file_mounted",
+   "source": "loadcoach/app.py:1926",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/fingerprints",
+   "handler": "fingerprint_list",
+   "source": "loadcoach/app.py:2645",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/flags",
+   "handler": "flags",
+   "source": "loadcoach/app.py:2310",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/holds",
+   "handler": "set_hold_list",
+   "source": "loadcoach/app.py:1370",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/holds/{identifier}",
+   "handler": "set_hold_one",
+   "source": "loadcoach/app.py:1375",
+   "abilities": [
+    "hold"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/hub",
+   "handler": "hub_look",
+   "source": "loadcoach/app.py:2072",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/loadouts",
+   "handler": "loadout_control",
+   "source": "loadcoach/app.py:2452",
+   "abilities": [
+    "load",
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/me",
+   "handler": "me",
+   "source": "loadcoach/app.py:1186",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/model-setup",
+   "handler": "model_setup_page",
+   "source": "loadcoach/app.py:2355",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/models",
+   "handler": "model_list",
+   "source": "loadcoach/app.py:1631",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/peek/{entry:int}",
+   "handler": "peek",
+   "source": "loadcoach/app.py:1608",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/plugins/mirror",
+   "handler": "plugin_mirror",
+   "source": "loadcoach/app.py:2783",
+   "abilities": [
+    "mirror-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/probe-environment",
+   "handler": "environment",
+   "source": "loadcoach/tasks.py:126",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/probe-subject/{name:path}",
+   "handler": "subject",
+   "source": "loadcoach/tasks.py:139",
+   "abilities": [
+    "benchmark"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/retired-models",
+   "handler": "retired_models",
+   "source": "loadcoach/app.py:2658",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/settings",
+   "handler": "settings_all",
+   "source": "loadcoach/app.py:2982",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/settings/{program}/changes",
+   "handler": "settings_changes",
+   "source": "loadcoach/app.py:3084",
+   "abilities": [
+    "follow-settings",
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/status",
+   "handler": "status",
+   "source": "loadcoach/app.py:1179",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/tasks/{number}",
+   "handler": "status",
+   "source": "loadcoach/tasks.py:217",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/tools",
+   "handler": "tools_info",
+   "source": "loadcoach/app.py:2986",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/loadcoach/video-conversions",
+   "handler": "video_conversion",
+   "source": "loadcoach/app.py:2294",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/v1/batches",
+   "handler": "batch_list",
+   "source": "loadcoach/app.py:2843",
+   "abilities": [
+    "see-all"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/v1/batches/{number}",
+   "handler": "batch_one",
+   "source": "loadcoach/app.py:2849",
+   "abilities": [
+    "stop"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/v1/models",
+   "handler": "models",
+   "source": "loadcoach/app.py:460",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "GET",
+   "path": "/v1/models/{name:path}",
+   "handler": "model",
+   "source": "loadcoach/app.py:601",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/audio/packages",
+   "handler": "change",
+   "source": "soundroom/packages.py:242",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/backups",
+   "handler": "backup_create",
+   "source": "loadcoach/app.py:3202",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/cards",
+   "handler": "settings_change",
+   "source": "loadcoach/app.py:3020",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/classifier-conversions",
+   "handler": "classifier_operations",
+   "source": "loadcoach/app.py:2277",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/classifier-tools",
+   "handler": "classifier_operations",
+   "source": "loadcoach/app.py:2277",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/clear",
+   "handler": "clear",
+   "source": "loadcoach/app.py:1552",
+   "abilities": [
+    "clear-line"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/database-operations/{operation:path}",
+   "handler": "database_operation",
+   "source": "loadcoach/app.py:3411",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/download-credentials",
+   "handler": "download_credentials",
+   "source": "loadcoach/app.py:2049",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/downloads",
+   "handler": "download_start",
+   "source": "loadcoach/app.py:2145",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/downloads/discard",
+   "handler": "download_discard",
+   "source": "loadcoach/app.py:2229",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/downloads/stop",
+   "handler": "download_stop",
+   "source": "loadcoach/app.py:2215",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/drain",
+   "handler": "drain",
+   "source": "loadcoach/app.py:1456",
+   "abilities": [
+    "drain"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/files/copy",
+   "handler": "file_copy",
+   "source": "loadcoach/app.py:1805",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/files/copy-mounted",
+   "handler": "file_copy_mounted",
+   "source": "loadcoach/app.py:1872",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/files/delete",
+   "handler": "file_delete",
+   "source": "loadcoach/app.py:1979",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/files/move",
+   "handler": "file_move",
+   "source": "loadcoach/app.py:1773",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/front-probes",
+   "handler": "dispatch",
+   "source": "loadcoach/tasks.py:315",
+   "abilities": [
+    "benchmark"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/front-probes/{number}/interrupt",
+   "handler": "dispatch_interrupt",
+   "source": "loadcoach/tasks.py:375",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/hold",
+   "handler": "hold",
+   "source": "loadcoach/app.py:1232",
+   "abilities": [
+    "hold"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/holds",
+   "handler": "set_hold",
+   "source": "loadcoach/app.py:1287",
+   "abilities": [
+    "hold"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/holds/{identifier}",
+   "handler": "set_hold_one",
+   "source": "loadcoach/app.py:1375",
+   "abilities": [
+    "hold"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/images/check",
+   "handler": "image_check",
+   "source": "loadcoach/app.py:2134",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/loadouts",
+   "handler": "loadout_control",
+   "source": "loadcoach/app.py:2452",
+   "abilities": [
+    "load",
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/lock",
+   "handler": "lock",
+   "source": "loadcoach/app.py:1498",
+   "abilities": [
+    "lock"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/machine-key",
+   "handler": "machine_key",
+   "source": "loadcoach/app.py:2761",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/model-forget-measure",
+   "handler": "model_forget_measure",
+   "source": "loadcoach/app.py:2669",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/model-lock",
+   "handler": "model_lock",
+   "source": "loadcoach/app.py:1419",
+   "abilities": [
+    "unload"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/model-measure-all",
+   "handler": "model_measure_all",
+   "source": "loadcoach/app.py:2606",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/model-rename",
+   "handler": "model_rename",
+   "source": "loadcoach/app.py:2684",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/model-setup",
+   "handler": "model_setup_page",
+   "source": "loadcoach/app.py:2355",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/models/{name:path}",
+   "handler": "model_put",
+   "source": "loadcoach/app.py:2324",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/schedules",
+   "handler": "schedule_register",
+   "source": "loadcoach/app.py:3262",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/schedules/{identifier}",
+   "handler": "schedule_control",
+   "source": "loadcoach/app.py:3297",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/schedules/{identifier}/dispatch",
+   "handler": "schedule_dispatch",
+   "source": "loadcoach/app.py:3318",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/schedules/{identifier}/edit",
+   "handler": "schedule_edit",
+   "source": "loadcoach/app.py:3279",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/send-log",
+   "handler": "send_log",
+   "source": "loadcoach/app.py:1477",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/settings/{program}",
+   "handler": "settings_change",
+   "source": "loadcoach/app.py:3020",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/settings/{program}/seen",
+   "handler": "settings_seen",
+   "source": "loadcoach/app.py:3092",
+   "abilities": [
+    "follow-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/stop-unlogged",
+   "handler": "stop_unlogged",
+   "source": "loadcoach/app.py:1585",
+   "abilities": [
+    "stop"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/stop/{entry:int}",
+   "handler": "stop",
+   "source": "loadcoach/app.py:1567",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/tasks",
+   "handler": "create",
+   "source": "loadcoach/tasks.py:168",
+   "abilities": [
+    "benchmark"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/tasks/{number}/finish",
+   "handler": "finish",
+   "source": "loadcoach/tasks.py:396",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/tasks/{number}/interrupt",
+   "handler": "interrupt",
+   "source": "loadcoach/tasks.py:155",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/tasks/{number}/probe",
+   "handler": "probe",
+   "source": "loadcoach/tasks.py:231",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/unload",
+   "handler": "unload",
+   "source": "loadcoach/app.py:1442",
+   "abilities": [
+    "unload"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/unlock",
+   "handler": "unlock",
+   "source": "loadcoach/app.py:1539",
+   "abilities": [
+    "break-lock"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/users/{name}/rename",
+   "handler": "user_rename",
+   "source": "loadcoach/app.py:2735",
+   "abilities": [
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/loadcoach/video-conversions",
+   "handler": "video_conversion",
+   "source": "loadcoach/app.py:2294",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "loadcoach",
+   "method": "POST",
+   "path": "/v1/batches/{number}/cancel",
+   "handler": "batch_one",
+   "source": "loadcoach/app.py:2849",
+   "abilities": [
+    "stop"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "GET",
+   "path": "/adapter/v1/capabilities",
+   "handler": "capabilities",
+   "source": "plugins/_runtime.py:294",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "GET",
+   "path": "/adapter/v1/health",
+   "handler": "health",
+   "source": "plugins/_runtime.py:308",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "GET",
+   "path": "/adapter/v1/observations",
+   "handler": "observations",
+   "source": "plugins/_runtime.py:336",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "GET",
+   "path": "/adapter/v1/runs/{id}",
+   "handler": "status",
+   "source": "plugins/_runtime.py:327",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "GET",
+   "path": "/adapter/v1/settings",
+   "handler": "settings",
+   "source": "plugins/_runtime.py:304",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "GET",
+   "path": "/v1/models",
+   "handler": "models",
+   "source": "plugins/_runtime.py:298",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "POST",
+   "path": "/adapter/v1/control",
+   "handler": "control",
+   "source": "plugins/_runtime.py:315",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "POST",
+   "path": "/adapter/v1/observations",
+   "handler": "observations",
+   "source": "plugins/_runtime.py:336",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "POST",
+   "path": "/v1/chat/completions",
+   "handler": "chat",
+   "source": "plugins/_runtime.py:360",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "plugin-worker",
+   "method": "PUT",
+   "path": "/adapter/v1/settings",
+   "handler": "settings",
+   "source": "plugins/_runtime.py:304",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "spotter",
+   "method": "GET",
+   "path": "/spotter/alert-evidence",
+   "handler": "alert_evidence",
+   "source": "spotter/app.py:506",
+   "abilities": [
+    "manage-settings",
+    "mirror-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "spotter",
+   "method": "GET",
+   "path": "/spotter/history",
+   "handler": "history",
+   "source": "spotter/app.py:579",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "spotter",
+   "method": "GET",
+   "path": "/spotter/now",
+   "handler": "now",
+   "source": "spotter/app.py:558",
+   "abilities": [
+    "power",
+    "restart-services"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "spotter",
+   "method": "GET",
+   "path": "/spotter/services/{name}/journal",
+   "handler": "journal",
+   "source": "spotter/app.py:520",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "spotter",
+   "method": "POST",
+   "path": "/spotter/files/prepare",
+   "handler": "prepare_file",
+   "source": "spotter/app.py:716",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "spotter",
+   "method": "POST",
+   "path": "/spotter/power/{action}",
+   "handler": "power",
+   "source": "spotter/app.py:689",
+   "abilities": [
+    "power"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "spotter",
+   "method": "POST",
+   "path": "/spotter/services/{name}/{action}",
+   "handler": "act",
+   "source": "spotter/app.py:598",
+   "abilities": [
+    "restart-services"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "spotter",
+   "method": "PUT",
+   "path": "/spotter/files/{token}",
+   "handler": "receive_file",
+   "source": "spotter/app.py:765",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "toollocker",
+   "method": "GET",
+   "path": "/remote-servers",
+   "handler": "RemoteSettings.handle",
+   "source": "toollocker/door.py:568",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "toollocker",
+   "method": "GET",
+   "path": "/web-search-credential",
+   "handler": "web_credential",
+   "source": "toollocker/door.py:389",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "toollocker",
+   "method": "POST",
+   "path": "/mcp",
+   "handler": "mcp",
+   "source": "toollocker/door.py:415",
+   "abilities": [
+    "use-tools",
+    "web-research"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "toollocker",
+   "method": "POST",
+   "path": "/mcp/{toolset}",
+   "handler": "mcp",
+   "source": "toollocker/door.py:415",
+   "abilities": [
+    "use-tools",
+    "web-research"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "toollocker",
+   "method": "POST",
+   "path": "/remote-servers",
+   "handler": "RemoteSettings.handle",
+   "source": "toollocker/door.py:568",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "toollocker",
+   "method": "POST",
+   "path": "/web-search-credential",
+   "handler": "web_credential",
+   "source": "toollocker/door.py:389",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/loadcoach/groups/{name}",
+   "handler": "group_remove",
+   "source": "turnstile/accounts.py:568",
+   "abilities": [
+    "manage-groups"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/loadcoach/roles/{name}",
+   "handler": "role_remove",
+   "source": "turnstile/roles.py:582",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/loadcoach/services/{name}",
+   "handler": "Hosted.service_remove",
+   "source": "turnstile/app.py:4078",
+   "abilities": [
+    "manage-hosted"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/loadcoach/sessions/{identifier}",
+   "handler": "sessions",
+   "source": "turnstile/accounts.py:274",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/loadcoach/users/{name}",
+   "handler": "user_remove",
+   "source": "turnstile/accounts.py:485",
+   "abilities": [
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/loadcoach/users/{name}/keys/{key_id}",
+   "handler": "key_remove",
+   "source": "turnstile/accounts.py:632",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/mirrorwall/assets/{identifier}",
+   "handler": "asset",
+   "source": "mirrorwall/front.py:331",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/mirrorwall/comparisons",
+   "handler": "clear_comparisons",
+   "source": "mirrorwall/front.py:584",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/mirrorwall/graphs/{identifier}",
+   "handler": "graph_remove",
+   "source": "mirrorwall/front.py:800",
+   "abilities": [
+    "manage-workflows"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/mirrorwall/jobs/{identifier}",
+   "handler": "remove_job",
+   "source": "mirrorwall/front.py:572",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/mirrorwall/presets/{identifier}",
+   "handler": "remove_preset",
+   "source": "mirrorwall/front.py:676",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/owg/assets/{identifier}",
+   "handler": "retained_asset",
+   "source": "turnstile/assets.py:250",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/owg/extraction-assets/{asset}",
+   "handler": "source",
+   "source": "turnstile/extractions.py:288",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/owg/extraction-presets/{preset}",
+   "handler": "presets",
+   "source": "turnstile/extractions.py:351",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/owg/extractions/{job}",
+   "handler": "one",
+   "source": "turnstile/extractions.py:310",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/owg/jobs/{identifier}",
+   "handler": "media_job",
+   "source": "turnstile/media_jobs.py:265",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/owg/sso/apps/{name}",
+   "handler": "app_remove",
+   "source": "turnstile/sso_routes.py:335",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/owg/sso/sessions/{sid}",
+   "handler": "session_end",
+   "source": "turnstile/sso_routes.py:426",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/soundroom/assets/{identifier}",
+   "handler": "asset",
+   "source": "soundroom/front.py:352",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/soundroom/voices/{identifier}",
+   "handler": "voices",
+   "source": "soundroom/front.py:528",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/turnstile/machines/{name}/model-api/{operation:path}",
+   "handler": "machine_model_api",
+   "source": "turnstile/app.py:3548",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/v1/audio/transcriptions/jobs/{identifier}",
+   "handler": "transcription_job_one",
+   "source": "soundroom/front.py:604",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/v1/files/{number}",
+   "handler": "FrontBatches.upload_one",
+   "source": "turnstile/app.py:4071",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/v1/holds/{id}",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/v1/responses/{identifier}",
+   "handler": "lifecycle",
+   "source": "turnstile/responses.py:788",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/v1/videos/{identifier}",
+   "handler": "item",
+   "source": "mirrorwall/video_api.py:178",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "DELETE",
+   "path": "/v1/voices/{identifier}",
+   "handler": "public_voice_one",
+   "source": "soundroom/front.py:661",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/.well-known/openid-configuration",
+   "handler": "discovery",
+   "source": "turnstile/sso_routes.py:121",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/account-events",
+   "handler": "account_events",
+   "source": "turnstile/events.py:284",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/account-notices",
+   "handler": "personal_notices",
+   "source": "turnstile/accounts.py:288",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/alert-evidence",
+   "handler": "alert_evidence",
+   "source": "turnstile/roles.py:731",
+   "abilities": [
+    "manage-settings",
+    "mirror-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/allowances",
+   "handler": "private",
+   "source": "turnstile/allowances.py:228",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/batches",
+   "handler": "batches_listed",
+   "source": "turnstile/app.py:3107",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/event-choices",
+   "handler": "event_choices",
+   "source": "turnstile/events.py:131",
+   "abilities": [
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/events",
+   "handler": "events",
+   "source": "turnstile/events.py:60",
+   "abilities": [
+    "see-capture",
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/events/{entry:int}",
+   "handler": "event_one",
+   "source": "turnstile/events.py:143",
+   "abilities": [
+    "see-capture",
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/groups",
+   "handler": "group_list",
+   "source": "turnstile/accounts.py:510",
+   "abilities": [
+    "manage-groups",
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/me",
+   "handler": "me",
+   "source": "turnstile/accounts.py:221",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/observation-metrics",
+   "handler": "operational",
+   "source": "turnstile/observations.py:90",
+   "abilities": [
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/observations",
+   "handler": "observations",
+   "source": "turnstile/observations.py:17",
+   "abilities": [
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/pick",
+   "handler": "role_pick",
+   "source": "turnstile/roles.py:507",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/quality",
+   "handler": "quality_report",
+   "source": "turnstile/roles.py:720",
+   "abilities": [
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/reliability",
+   "handler": "reliability_report",
+   "source": "turnstile/roles.py:592",
+   "abilities": [
+    "manage-models",
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/requests",
+   "handler": "requests_list",
+   "source": "turnstile/events.py:171",
+   "abilities": [
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/requests/counts",
+   "handler": "request_counts",
+   "source": "turnstile/events.py:161",
+   "abilities": [
+    "see-all"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/requests/{entry:int}",
+   "handler": "request_facts",
+   "source": "turnstile/events.py:198",
+   "abilities": [
+    "see-capture",
+    "see-log",
+    "stop"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/requests/{entry:int}/feedback",
+   "handler": "request_feedback",
+   "source": "turnstile/roles.py:685",
+   "abilities": [
+    "rate-answers"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/roles",
+   "handler": "role_list",
+   "source": "turnstile/roles.py:527",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/services",
+   "handler": "Hosted.service_list",
+   "source": "turnstile/app.py:4078",
+   "abilities": [
+    "manage-hosted"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/services/{name}/models",
+   "handler": "Hosted.service_offers",
+   "source": "turnstile/app.py:4078",
+   "abilities": [
+    "manage-hosted"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/sessions",
+   "handler": "sessions",
+   "source": "turnstile/accounts.py:274",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/usage",
+   "handler": "usage",
+   "source": "turnstile/events.py:260",
+   "abilities": [
+    "see-summaries"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/users",
+   "handler": "user_list",
+   "source": "turnstile/accounts.py:333",
+   "abilities": [
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/loadcoach/users/{name}",
+   "handler": "user_one",
+   "source": "turnstile/accounts.py:337",
+   "abilities": [
+    "manage-settings",
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/assets",
+   "handler": "assets",
+   "source": "mirrorwall/front.py:301",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/assets/{identifier}/content",
+   "handler": "asset",
+   "source": "mirrorwall/front.py:331",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/assets/{identifier}/thumbnail",
+   "handler": "asset",
+   "source": "mirrorwall/front.py:331",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/graph-runs/{identifier}",
+   "handler": "graph_run_state",
+   "source": "mirrorwall/front.py:1017",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/graphs",
+   "handler": "graph_library",
+   "source": "mirrorwall/front.py:733",
+   "abilities": [
+    "manage-workflows"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/graphs/{identifier}",
+   "handler": "graph_detail",
+   "source": "mirrorwall/front.py:749",
+   "abilities": [
+    "manage-workflows"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/jobs/{identifier}/lines",
+   "handler": "job_lines",
+   "source": "mirrorwall/front.py:545",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/preferences",
+   "handler": "preferences",
+   "source": "mirrorwall/front.py:630",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/presets/{identifier}",
+   "handler": "preset_history",
+   "source": "mirrorwall/front.py:692",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/state",
+   "handler": "state",
+   "source": "mirrorwall/front.py:272",
+   "abilities": [
+    "manage-models",
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/mirrorwall/workflows",
+   "handler": "workflows",
+   "source": "mirrorwall/front.py:668",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/oauth/jwks",
+   "handler": "jwks",
+   "source": "turnstile/sso_routes.py:128",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/oauth/userinfo",
+   "handler": "userinfo",
+   "source": "turnstile/sso_routes.py:153",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/assets",
+   "handler": "list_assets",
+   "source": "turnstile/assets.py:148",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/assets/{identifier}",
+   "handler": "retained_asset",
+   "source": "turnstile/assets.py:250",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/assets/{identifier}/content",
+   "handler": "asset_content",
+   "source": "turnstile/assets.py:267",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/extraction-assets/{asset}",
+   "handler": "source",
+   "source": "turnstile/extractions.py:288",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/extraction-models",
+   "handler": "models",
+   "source": "turnstile/extractions.py:261",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/extraction-presets",
+   "handler": "presets",
+   "source": "turnstile/extractions.py:351",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/extractions",
+   "handler": "jobs",
+   "source": "turnstile/extractions.py:301",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/extractions/{job}",
+   "handler": "one",
+   "source": "turnstile/extractions.py:310",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/extractions/{job}/export",
+   "handler": "export",
+   "source": "turnstile/extractions.py:336",
+   "abilities": [],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/jobs",
+   "handler": "list_media_jobs",
+   "source": "turnstile/media_jobs.py:343",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/jobs/{identifier}",
+   "handler": "media_job",
+   "source": "turnstile/media_jobs.py:265",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/jobs/{identifier}/events",
+   "handler": "media_job_events",
+   "source": "turnstile/media_jobs.py:300",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream",
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/sso/access/accounts/{name}",
+   "handler": "account_access",
+   "source": "turnstile/sso_routes.py:357",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/sso/access/groups/{name}",
+   "handler": "group_access",
+   "source": "turnstile/sso_routes.py:380",
+   "abilities": [
+    "manage-groups",
+    "superuser"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/sso/apps",
+   "handler": "app_list",
+   "source": "turnstile/sso_routes.py:292",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/sso/apps/{name}",
+   "handler": "app_one",
+   "source": "turnstile/sso_routes.py:299",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/sso/challenges/{challenge}",
+   "handler": "challenge",
+   "source": "turnstile/sso_routes.py:169",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/sso/config",
+   "handler": "config",
+   "source": "turnstile/sso_routes.py:209",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/sso/my-apps",
+   "handler": "my_apps",
+   "source": "turnstile/sso_routes.py:347",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/sso/sessions",
+   "handler": "sessions",
+   "source": "turnstile/sso_routes.py:413",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/soundroom/assets/{identifier}/content",
+   "handler": "asset",
+   "source": "soundroom/front.py:352",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/soundroom/preferences",
+   "handler": "preferences",
+   "source": "soundroom/front.py:849",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/soundroom/state",
+   "handler": "state",
+   "source": "soundroom/front.py:282",
+   "abilities": [
+    "manage-models",
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/soundroom/voices",
+   "handler": "voice_list",
+   "source": "soundroom/front.py:828",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/soundroom/voices/{identifier}/reference",
+   "handler": "voice_reference",
+   "source": "soundroom/front.py:833",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/accounts",
+   "handler": "accounts_list",
+   "source": "turnstile/app.py:1573",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/artifacts/distributions",
+   "handler": "distribution_list",
+   "source": "turnstile/app.py:2932",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/artifacts/files",
+   "handler": "artifact_files",
+   "source": "turnstile/app.py:2820",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/artifacts/settings",
+   "handler": "front_file_settings",
+   "source": "turnstile/app.py:3297",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/artifacts/{suffix:path}",
+   "handler": "artifact_proxy",
+   "source": "turnstile/app.py:2750",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/components",
+   "handler": "components_list",
+   "source": "turnstile/app.py:3514",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/docs/gaps",
+   "handler": "gaps",
+   "source": "turnstile/docs_help.py:110",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/docs/status",
+   "handler": "status",
+   "source": "turnstile/docs_help.py:101",
+   "abilities": [
+    "use-tools"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/log-facts",
+   "handler": "log_facts",
+   "source": "turnstile/app.py:1548",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machine-key",
+   "handler": "rotate",
+   "source": "turnstile/app.py:1477",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines",
+   "handler": "machines_list",
+   "source": "turnstile/app.py:3140",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/cards",
+   "handler": "machine_cards",
+   "source": "turnstile/app.py:3763",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/control/loadouts",
+   "handler": "machine_control",
+   "source": "turnstile/app.py:3889",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/control/{action}",
+   "handler": "machine_control",
+   "source": "turnstile/app.py:3889",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/databases/{operation:path}",
+   "handler": "machine_databases",
+   "source": "turnstile/app.py:3779",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/download-credentials",
+   "handler": "machine_download_credentials",
+   "source": "turnstile/app.py:3370",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/engines",
+   "handler": "machine_engines",
+   "source": "turnstile/app.py:3499",
+   "abilities": [
+    "manage-models",
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/machine-key",
+   "handler": "rotate",
+   "source": "turnstile/app.py:1477",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/model-api/{operation:path}",
+   "handler": "machine_model_api",
+   "source": "turnstile/app.py:3548",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/probe-environment",
+   "handler": "machine_probe_environment",
+   "source": "turnstile/app.py:3871",
+   "abilities": [
+    "benchmark",
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/machines/{name}/settings",
+   "handler": "machine_settings",
+   "source": "turnstile/app.py:3407",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/models",
+   "handler": "logical_models",
+   "source": "turnstile/app.py:3180",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/models/files",
+   "handler": "model_files_available",
+   "source": "turnstile/app.py:2358",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/models/upscalers",
+   "handler": "image_upscalers",
+   "source": "turnstile/app.py:2367",
+   "abilities": [
+    "manage-models",
+    "manage-workflows"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/notification-feed",
+   "handler": "notification_feed",
+   "source": "turnstile/accounts.py:293",
+   "abilities": [
+    "manage-settings",
+    "mirror-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/pick",
+   "handler": "pick_for",
+   "source": "turnstile/app.py:1580",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/ready",
+   "handler": "ready",
+   "source": "turnstile/app.py:1605",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/settings/history",
+   "handler": "settings_history",
+   "source": "turnstile/events.py:113",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/turnstile/telemetry/{fingerprint}/history",
+   "handler": "telemetry_history",
+   "source": "turnstile/app.py:3917",
+   "abilities": [
+    "see-log"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/audio/transcriptions/jobs",
+   "handler": "transcription_jobs",
+   "source": "soundroom/front.py:587",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/audio/transcriptions/jobs/{identifier}",
+   "handler": "transcription_job_one",
+   "source": "soundroom/front.py:604",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/audio/transcriptions/jobs/{identifier}/content",
+   "handler": "transcription_job_one",
+   "source": "soundroom/front.py:604",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/batches",
+   "handler": "batches_listed",
+   "source": "turnstile/app.py:3107",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/batches/{number}",
+   "handler": "batch_one",
+   "source": "turnstile/app.py:3101",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/files",
+   "handler": "FrontBatches.uploads",
+   "source": "turnstile/app.py:4071",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/files/{number}",
+   "handler": "FrontBatches.upload_one",
+   "source": "turnstile/app.py:4071",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/files/{number}/content",
+   "handler": "FrontBatches.upload_one",
+   "source": "turnstile/app.py:4071",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/holds",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/holds/{id}",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/openapi.json",
+   "handler": "public_openapi",
+   "source": "turnstile/app.py:2096",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/responses",
+   "handler": "list_responses",
+   "source": "turnstile/responses.py:876",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/responses/{identifier}",
+   "handler": "lifecycle",
+   "source": "turnstile/responses.py:788",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/responses/{identifier}/input_items",
+   "handler": "lifecycle",
+   "source": "turnstile/responses.py:788",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/videos",
+   "handler": "listing",
+   "source": "mirrorwall/video_api.py:143",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/videos/{identifier}",
+   "handler": "item",
+   "source": "mirrorwall/video_api.py:178",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/videos/{identifier}/content",
+   "handler": "content",
+   "source": "mirrorwall/video_api.py:202",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/voices",
+   "handler": "public_voices",
+   "source": "soundroom/front.py:642",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/voices/{identifier}",
+   "handler": "public_voice_one",
+   "source": "soundroom/front.py:661",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/v1/workflows",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "PATCH",
+   "path": "/loadcoach/groups/{name}",
+   "handler": "group_put",
+   "source": "turnstile/accounts.py:532",
+   "abilities": [
+    "manage-groups"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "PATCH",
+   "path": "/owg/extractions/{job}/review",
+   "handler": "review",
+   "source": "turnstile/extractions.py:322",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/allowances",
+   "handler": "private",
+   "source": "turnstile/allowances.py:228",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/groups/{name}",
+   "handler": "group_put",
+   "source": "turnstile/accounts.py:532",
+   "abilities": [
+    "manage-groups"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/groups/{name}/members",
+   "handler": "group_move_members",
+   "source": "turnstile/accounts.py:584",
+   "abilities": [
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/me",
+   "handler": "choose",
+   "source": "turnstile/accounts.py:259",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/reliability",
+   "handler": "reliability_manage",
+   "source": "turnstile/roles.py:629",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/requests/{entry:int}/feedback",
+   "handler": "request_feedback",
+   "source": "turnstile/roles.py:685",
+   "abilities": [
+    "rate-answers"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/role-evidence",
+   "handler": "role_publish",
+   "source": "turnstile/roles.py:538",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/roles/{name}",
+   "handler": "role_put",
+   "source": "turnstile/roles.py:559",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/services/{name}",
+   "handler": "Hosted.service_put",
+   "source": "turnstile/app.py:4078",
+   "abilities": [
+    "manage-hosted"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/services/{name}/key",
+   "handler": "Hosted.service_key",
+   "source": "turnstile/app.py:4078",
+   "abilities": [
+    "manage-hosted"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/sessions/end-others",
+   "handler": "sessions",
+   "source": "turnstile/accounts.py:274",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/sign-in",
+   "handler": "sign_in",
+   "source": "turnstile/accounts.py:152",
+   "abilities": [
+    "sign-in"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/sign-out",
+   "handler": "sign_out",
+   "source": "turnstile/accounts.py:209",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/users",
+   "handler": "user_add",
+   "source": "turnstile/accounts.py:362",
+   "abilities": [
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/users/{name}",
+   "handler": "user_change",
+   "source": "turnstile/accounts.py:386",
+   "abilities": [
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/users/{name}/keys",
+   "handler": "key_add",
+   "source": "turnstile/accounts.py:614",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/loadcoach/users/{name}/rename",
+   "handler": "user_rename",
+   "source": "turnstile/accounts.py:448",
+   "abilities": [
+    "manage-users"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/assets",
+   "handler": "upload",
+   "source": "mirrorwall/front.py:314",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/graph-runs/{identifier}/stop",
+   "handler": "graph_run_stop",
+   "source": "mirrorwall/front.py:1024",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/graphs",
+   "handler": "graph_save",
+   "source": "mirrorwall/front.py:763",
+   "abilities": [
+    "manage-workflows"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/graphs/{identifier}/publish",
+   "handler": "graph_publish",
+   "source": "mirrorwall/front.py:777",
+   "abilities": [
+    "manage-workflows"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/graphs/{identifier}/run",
+   "handler": "graph_run",
+   "source": "mirrorwall/front.py:939",
+   "abilities": [
+    "manage-workflows"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/jobs",
+   "handler": "start",
+   "source": "mirrorwall/front.py:466",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/jobs/{identifier}",
+   "handler": "control",
+   "source": "mirrorwall/front.py:594",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/preferences",
+   "handler": "preferences",
+   "source": "mirrorwall/front.py:630",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/mirrorwall/presets",
+   "handler": "preset",
+   "source": "mirrorwall/front.py:643",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/oauth/revoke",
+   "handler": "revoke",
+   "source": "turnstile/sso_routes.py:143",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/oauth/token",
+   "handler": "token",
+   "source": "turnstile/sso_routes.py:134",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/oauth/userinfo",
+   "handler": "userinfo",
+   "source": "turnstile/sso_routes.py:153",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/account/password",
+   "handler": "own_password",
+   "source": "turnstile/sso_routes.py:457",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/account/second-step",
+   "handler": "own_second_step",
+   "source": "turnstile/sso_routes.py:480",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/assets",
+   "handler": "upload_asset",
+   "source": "turnstile/assets.py:206",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/classifier-tools/classify",
+   "handler": "classify",
+   "source": "turnstile/classifier.py:14",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/extraction-assets",
+   "handler": "assets",
+   "source": "turnstile/extractions.py:265",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/extraction-presets",
+   "handler": "presets",
+   "source": "turnstile/extractions.py:351",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/extraction-tools/{tool}",
+   "handler": "tool",
+   "source": "turnstile/extractions.py:367",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/extractions",
+   "handler": "jobs",
+   "source": "turnstile/extractions.py:301",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/extractions/{job}/cancel",
+   "handler": "cancel",
+   "source": "turnstile/extractions.py:318",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/jobs/{identifier}/cancel",
+   "handler": "cancel_media_job",
+   "source": "turnstile/media_jobs.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/access/accounts/{name}",
+   "handler": "account_access",
+   "source": "turnstile/sso_routes.py:357",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/access/groups/{name}",
+   "handler": "group_access",
+   "source": "turnstile/sso_routes.py:380",
+   "abilities": [
+    "manage-groups",
+    "superuser"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/adopt",
+   "handler": "adopt",
+   "source": "turnstile/sso_routes.py:253",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/apps/{name}",
+   "handler": "app_put",
+   "source": "turnstile/sso_routes.py:307",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/apps/{name}/secret",
+   "handler": "app_secret",
+   "source": "turnstile/sso_routes.py:323",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/authorize",
+   "handler": "authorize",
+   "source": "turnstile/sso_routes.py:226",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/challenges/{challenge}/cancel",
+   "handler": "challenge_cancel",
+   "source": "turnstile/sso_routes.py:201",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/challenges/{challenge}/sign-in",
+   "handler": "challenge_sign_in",
+   "source": "turnstile/sso_routes.py:175",
+   "abilities": [
+    "sign-in-page"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/consent",
+   "handler": "consent",
+   "source": "turnstile/sso_routes.py:240",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/console",
+   "handler": "console",
+   "source": "turnstile/sso_routes.py:257",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/console/redeem",
+   "handler": "console_redeem",
+   "source": "turnstile/sso_routes.py:261",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/end-session",
+   "handler": "end_session",
+   "source": "turnstile/sso_routes.py:245",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/resume",
+   "handler": "resume",
+   "source": "turnstile/sso_routes.py:236",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/assets",
+   "handler": "upload",
+   "source": "soundroom/front.py:332",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/assets/{identifier}",
+   "handler": "asset",
+   "source": "soundroom/front.py:352",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/jobs",
+   "handler": "start",
+   "source": "soundroom/front.py:428",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/jobs/{identifier}",
+   "handler": "control",
+   "source": "soundroom/front.py:509",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/lyrics",
+   "handler": "lyrics",
+   "source": "soundroom/front.py:900",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/preferences",
+   "handler": "preferences",
+   "source": "soundroom/front.py:849",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/transcribe",
+   "handler": "transcribe",
+   "source": "soundroom/front.py:856",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/voices",
+   "handler": "voices",
+   "source": "soundroom/front.py:528",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/soundroom/voices/{identifier}/share",
+   "handler": "share_voice",
+   "source": "soundroom/front.py:841",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/artifacts/arrange",
+   "handler": "arrange",
+   "source": "turnstile/app.py:2980",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/artifacts/distribute",
+   "handler": "distribute",
+   "source": "turnstile/app.py:2901",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/artifacts/distributions/clear",
+   "handler": "distribution_clear",
+   "source": "turnstile/app.py:2958",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/artifacts/settings",
+   "handler": "front_file_settings",
+   "source": "turnstile/app.py:3297",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/artifacts/{suffix:path}",
+   "handler": "artifact_proxy",
+   "source": "turnstile/app.py:2750",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/docs/gaps",
+   "handler": "gaps",
+   "source": "turnstile/docs_help.py:110",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/log",
+   "handler": "log_from_compute",
+   "source": "turnstile/app.py:1534",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/log/prune",
+   "handler": "prune_log",
+   "source": "turnstile/app.py:1558",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machine-key",
+   "handler": "rotate",
+   "source": "turnstile/app.py:1477",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/cards",
+   "handler": "machine_cards",
+   "source": "turnstile/app.py:3763",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/control/loadouts",
+   "handler": "machine_control",
+   "source": "turnstile/app.py:3889",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/control/{action}",
+   "handler": "machine_control",
+   "source": "turnstile/app.py:3889",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/databases/{operation:path}",
+   "handler": "machine_databases",
+   "source": "turnstile/app.py:3779",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/download-credentials",
+   "handler": "machine_download_credentials",
+   "source": "turnstile/app.py:3370",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/lifecycle",
+   "handler": "machine_lifecycle",
+   "source": "turnstile/app.py:3156",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/machine-key",
+   "handler": "rotate",
+   "source": "turnstile/app.py:1477",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/model-api/{operation:path}",
+   "handler": "machine_model_api",
+   "source": "turnstile/app.py:3548",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/model-lock",
+   "handler": "machine_model_lock",
+   "source": "turnstile/app.py:3857",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/settings/{program}",
+   "handler": "machine_settings",
+   "source": "turnstile/app.py:3407",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/machines/{name}/wake",
+   "handler": "machine_wake",
+   "source": "turnstile/app.py:3119",
+   "abilities": [
+    "front-wake",
+    "superuser"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/models/configure",
+   "handler": "configure_models",
+   "source": "turnstile/app.py:3698",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/models/image-check",
+   "handler": "image_model_check",
+   "source": "turnstile/app.py:2396",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/models/install",
+   "handler": "install_model",
+   "source": "turnstile/app.py:2563",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/models/install/{number}/retry",
+   "handler": "retry_installation",
+   "source": "turnstile/app.py:2621",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/models/location",
+   "handler": "model_location",
+   "source": "turnstile/app.py:3217",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/models/rename",
+   "handler": "rename_model",
+   "source": "turnstile/app.py:3237",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/power",
+   "handler": "power_notice",
+   "source": "turnstile/app.py:1590",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/turnstile/tool-app-assertion",
+   "handler": "tool_app_assertion",
+   "source": "turnstile/app.py:2066",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/audio/transcriptions/jobs",
+   "handler": "transcription_jobs",
+   "source": "soundroom/front.py:587",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/audio/transcriptions/jobs/{identifier}/cancel",
+   "handler": "transcription_job_one",
+   "source": "soundroom/front.py:604",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/audio/translations",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/batches",
+   "handler": "batch_start",
+   "source": "turnstile/app.py:3097",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/batches/{number}/cancel",
+   "handler": "batch_one",
+   "source": "turnstile/app.py:3101",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/chat/completions",
+   "handler": "chat",
+   "source": "turnstile/docs_help.py:129",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/classifier",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/completions",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/embeddings",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/files",
+   "handler": "FrontBatches.file_upload",
+   "source": "turnstile/app.py:4071",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/holds",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/holds/{id}",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/realtime/sessions",
+   "handler": "create",
+   "source": "turnstile/realtime.py:467",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/rerank",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/responses",
+   "handler": "create",
+   "source": "turnstile/responses.py:618",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/responses/{identifier}/cancel",
+   "handler": "cancel",
+   "source": "turnstile/responses.py:846",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/systemone",
+   "handler": "dispatched by Turnstile or LoadCoach",
+   "source": "turnstile/api_contract.py",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/videos",
+   "handler": "create",
+   "source": "mirrorwall/video_api.py:135",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/videos/{identifier}/cancel",
+   "handler": "cancel",
+   "source": "mirrorwall/video_api.py:252",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/videos/{identifier}/poster",
+   "handler": "poster",
+   "source": "mirrorwall/video_api.py:233",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/v1/voices",
+   "handler": "public_voices",
+   "source": "soundroom/front.py:642",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "WS",
+   "path": "/v1/realtime",
+   "handler": "socket",
+   "source": "turnstile/realtime.py:554",
+   "abilities": [],
+   "returns": [
+    "websocket"
+   ]
+  },
+  {
+   "program": "voice",
+   "method": "DELETE",
+   "path": "/voice/sessions/{sid}",
+   "handler": "delete",
+   "source": "voice/service.py:523",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice",
+   "method": "GET",
+   "path": "/voice/options",
+   "handler": "choices",
+   "source": "voice/service.py:407",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice",
+   "method": "GET",
+   "path": "/voice/prompts",
+   "handler": "recordings",
+   "source": "voice/service.py:316",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice",
+   "method": "GET",
+   "path": "/voice/ready",
+   "handler": "ready",
+   "source": "voice/service.py:375",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice",
+   "method": "POST",
+   "path": "/voice/preview",
+   "handler": "preview",
+   "source": "voice/service.py:348",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice",
+   "method": "POST",
+   "path": "/voice/prompts",
+   "handler": "recordings",
+   "source": "voice/service.py:316",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice",
+   "method": "POST",
+   "path": "/voice/sessions",
+   "handler": "create",
+   "source": "voice/service.py:429",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice",
+   "method": "WS",
+   "path": "/voice/stream",
+   "handler": "stream",
+   "source": "voice/service.py:710",
+   "abilities": [],
+   "returns": [
+    "websocket"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "GET",
+   "path": "/admin/{action}",
+   "handler": "admin",
+   "source": "voice/gateway.py:1080",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "GET",
+   "path": "/browser/config",
+   "handler": "browser_config",
+   "source": "voice/gateway.py:921",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "HEAD",
+   "path": "/twilio/voice",
+   "handler": "inbound",
+   "source": "voice/gateway.py:237",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "HEAD",
+   "path": "/voice/inbound",
+   "handler": "inbound",
+   "source": "voice/gateway.py:237",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "POST",
+   "path": "/admin/calls/{call_id}/end",
+   "handler": "admin",
+   "source": "voice/gateway.py:1080",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "POST",
+   "path": "/admin/{action}",
+   "handler": "admin",
+   "source": "voice/gateway.py:1080",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "POST",
+   "path": "/browser/sessions",
+   "handler": "start",
+   "source": "voice/gateway.py:170",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "POST",
+   "path": "/twilio/voice",
+   "handler": "inbound",
+   "source": "voice/gateway.py:237",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "POST",
+   "path": "/voice/inbound",
+   "handler": "inbound",
+   "source": "voice/gateway.py:237",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "WS",
+   "path": "/browser/sessions/{sid}/stream",
+   "handler": "browser",
+   "source": "voice/gateway.py:825",
+   "abilities": [],
+   "returns": [
+    "websocket"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "WS",
+   "path": "/desktop/stream",
+   "handler": "desktop",
+   "source": "voice/gateway.py:841",
+   "abilities": [],
+   "returns": [
+    "websocket"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "WS",
+   "path": "/twilio/media",
+   "handler": "telephone",
+   "source": "voice/gateway.py:866",
+   "abilities": [],
+   "returns": [
+    "websocket"
+   ]
+  },
+  {
+   "program": "voice-gateway",
+   "method": "WS",
+   "path": "/voice/stream",
+   "handler": "telephone",
+   "source": "voice/gateway.py:866",
+   "abilities": [],
+   "returns": [
+    "websocket"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "DELETE",
+   "path": "/chat/extraction/api/{path:path}",
+   "handler": "routes.<locals>.api",
+   "source": "weightroom/extraction_views.py:21",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "DELETE",
+   "path": "/loadcoach/collections/{collection}",
+   "handler": "Knowledge.collection",
+   "source": "weightroom/knowledge.py:374",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "DELETE",
+   "path": "/loadcoach/collections/{collection}/documents/{document}",
+   "handler": "Knowledge.document",
+   "source": "weightroom/knowledge.py:390",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "DELETE",
+   "path": "/loadcoach/conversations/{ref}",
+   "handler": "conversation_remove",
+   "source": "weightroom/conversations.py:547",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "DELETE",
+   "path": "/loadcoach/workflows/{workflow}",
+   "handler": "Workflow.one",
+   "source": "weightroom/workflows.py:423",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "DELETE",
+   "path": "/mirrorwall-api/{action:path}",
+   "handler": "routes.<locals>.proxy",
+   "source": "mirrorwall/ui.py:144",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "DELETE",
+   "path": "/soundroom-api/{action:path}",
+   "handler": "routes.<locals>.proxy",
+   "source": "soundroom/ui.py:123",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "DELETE",
+   "path": "/video-api/{action:path}",
+   "handler": "routes.<locals>.video_proxy",
+   "source": "mirrorwall/ui.py:91",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/",
+   "handler": "landing",
+   "source": "weightroom/app.py:1382",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/.well-known/openid-configuration",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account",
+   "handler": "account",
+   "source": "weightroom/app.py:1644",
+   "abilities": [
+    "front-phone"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account/appearance",
+   "handler": "account_appearance",
+   "source": "weightroom/app.py:1696",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account/audio",
+   "handler": "routes.<locals>.preferences",
+   "source": "soundroom/ui.py:40",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account/keys",
+   "handler": "routes.<locals>.render",
+   "source": "weightroom/account_views.py:63",
+   "abilities": [
+    "manage-models",
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account/logs",
+   "handler": "account_logs",
+   "source": "weightroom/app.py:1702",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account/notices",
+   "handler": "routes.<locals>.feed",
+   "source": "weightroom/account_views.py:147",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account/preferences.json",
+   "handler": "routes.<locals>.export",
+   "source": "weightroom/account_views.py:164",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account/privacy",
+   "handler": "routes.<locals>.render",
+   "source": "weightroom/account_views.py:63",
+   "abilities": [
+    "manage-models",
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/account/workspace",
+   "handler": "routes.<locals>.render",
+   "source": "weightroom/account_views.py:63",
+   "abilities": [
+    "manage-models",
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/alerts",
+   "handler": "alert_page",
+   "source": "weightroom/app.py:6102",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "stream",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/allowances",
+   "handler": "allowances_page",
+   "source": "weightroom/app.py:4653",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/apps",
+   "handler": "apps_page",
+   "source": "weightroom/app.py:1433",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/backups",
+   "handler": "backups_page",
+   "source": "weightroom/app.py:3075",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/backups/{backup_id}",
+   "handler": "backup_preview",
+   "source": "weightroom/app.py:3188",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/batches",
+   "handler": "batches_page",
+   "source": "weightroom/app.py:2804",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/batches/{number}",
+   "handler": "batch_file",
+   "source": "weightroom/app.py:2863",
+   "abilities": [],
+   "returns": [
+    "page",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/benchmarks",
+   "handler": "benchmark_page",
+   "source": "weightroom/app.py:1865",
+   "abilities": [
+    "benchmark",
+    "manage-settings",
+    "superuser"
+   ],
+   "returns": [
+    "fragment",
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/benchmarks/run/{number}",
+   "handler": "benchmark_page",
+   "source": "weightroom/app.py:1865",
+   "abilities": [
+    "benchmark",
+    "manage-settings",
+    "superuser"
+   ],
+   "returns": [
+    "fragment",
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/benchmarks/{section}",
+   "handler": "benchmark_page",
+   "source": "weightroom/app.py:1865",
+   "abilities": [
+    "benchmark",
+    "manage-settings",
+    "superuser"
+   ],
+   "returns": [
+    "fragment",
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/cards",
+   "handler": "cards_page",
+   "source": "weightroom/app.py:4170",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat",
+   "handler": "chat_page",
+   "source": "weightroom/app.py:4336",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/classifier",
+   "handler": "routes.<locals>.workspace",
+   "source": "weightroom/classifier_views.py:41",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/classifier/api/{action}",
+   "handler": "routes.<locals>.api",
+   "source": "weightroom/classifier_views.py:45",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/extraction",
+   "handler": "routes.<locals>.workspace",
+   "source": "weightroom/extraction_views.py:17",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/extraction/api/{path:path}",
+   "handler": "routes.<locals>.api",
+   "source": "weightroom/extraction_views.py:21",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/images",
+   "handler": "routes.<locals>.studio",
+   "source": "mirrorwall/ui.py:53",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/music",
+   "handler": "routes.<locals>.music",
+   "source": "soundroom/ui.py:24",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/sounds",
+   "handler": "routes.<locals>.sounds",
+   "source": "soundroom/ui.py:28",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/speech",
+   "handler": "routes.<locals>.speech",
+   "source": "soundroom/ui.py:32",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/tools",
+   "handler": "tool_chat_page",
+   "source": "weightroom/app.py:4298",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/tools/api/{operation:path}",
+   "handler": "tool_chat_api",
+   "source": "weightroom/app.py:4315",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/tools/{ref}",
+   "handler": "tool_chat_page",
+   "source": "weightroom/app.py:4298",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/transcribe",
+   "handler": "routes.<locals>.transcribe",
+   "source": "soundroom/ui.py:36",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/video",
+   "handler": "routes.<locals>.videos",
+   "source": "mirrorwall/ui.py:87",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/{ref}",
+   "handler": "chat_page",
+   "source": "weightroom/app.py:4336",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/chat/{ref}/stream",
+   "handler": "chat_stream",
+   "source": "weightroom/app.py:4606",
+   "abilities": [],
+   "returns": [
+    "stream"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/civitai",
+   "handler": "routes.<locals>.discovery_page",
+   "source": "mirrorwall/ui.py:277",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/cloud-apis",
+   "handler": "cloud_apis_page",
+   "source": "weightroom/app.py:2873",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/collections",
+   "handler": "collections_page",
+   "source": "weightroom/app.py:4355",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/collections/{collection}",
+   "handler": "collections_page",
+   "source": "weightroom/app.py:4355",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/collections/{collection}/documents/{document}/download",
+   "handler": "collection_download",
+   "source": "weightroom/app.py:4461",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/collections/{collection}/sources/{chunk}",
+   "handler": "collection_source",
+   "source": "weightroom/app.py:4449",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/compute-nodes",
+   "handler": "compute_nodes_page",
+   "source": "weightroom/app.py:3877",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/databases",
+   "handler": "databases_page",
+   "source": "weightroom/app.py:3266",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/databases/api/{operation:path}",
+   "handler": "database_console_api",
+   "source": "weightroom/app.py:3276",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/databases/{machine}/operation/{operation:path}",
+   "handler": "database_node_operation",
+   "source": "weightroom/app.py:3280",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/databases/{machine}/{database}/details",
+   "handler": "database_details",
+   "source": "weightroom/app.py:3302",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/databases/{machine}/{database}/dump",
+   "handler": "database_dump",
+   "source": "weightroom/app.py:3316",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/docs",
+   "handler": "docs_page",
+   "source": "weightroom/app.py:5805",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/docs/ask",
+   "handler": "routes.<locals>.ask_page",
+   "source": "weightroom/docs_help.py:97",
+   "abilities": [
+    "use-tools"
+   ],
+   "returns": [
+    "page",
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/docs/gaps",
+   "handler": "routes.<locals>.gaps_page",
+   "source": "weightroom/docs_help.py:180",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/docs/{section}",
+   "handler": "docs_page",
+   "source": "weightroom/app.py:5805",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/docs/{section}/{topic}",
+   "handler": "docs_page",
+   "source": "weightroom/app.py:5805",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/downloads",
+   "handler": "downloads_part",
+   "source": "weightroom/app.py:5632",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/dry-fit",
+   "handler": "fit_page",
+   "source": "weightroom/app.py:2295",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/file",
+   "handler": "file_page",
+   "source": "weightroom/app.py:5492",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/files",
+   "handler": "files_page",
+   "source": "weightroom/app.py:5318",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/fingerprints",
+   "handler": "fingerprints_page",
+   "source": "weightroom/app.py:3344",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/groups",
+   "handler": "groups_page",
+   "source": "weightroom/app.py:5116",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/groups/{name}",
+   "handler": "group_page",
+   "source": "weightroom/app.py:5149",
+   "abilities": [
+    "manage-groups",
+    "manage-users"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/guide",
+   "handler": "guide_moved",
+   "source": "weightroom/app.py:5809",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/health",
+   "handler": "routes.<locals>.health",
+   "source": "loadcoach/suite_health.py:71",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/health/ready",
+   "handler": "routes.<locals>.ready",
+   "source": "loadcoach/suite_health.py:75",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/hub",
+   "handler": "hub_page",
+   "source": "weightroom/app.py:5587",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/collections",
+   "handler": "Knowledge.list_create",
+   "source": "weightroom/knowledge.py:358",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/collections/{collection}",
+   "handler": "Knowledge.collection",
+   "source": "weightroom/knowledge.py:374",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/collections/{collection}/documents/{document}",
+   "handler": "Knowledge.document",
+   "source": "weightroom/knowledge.py:390",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/collections/{collection}/sources/{chunk}",
+   "handler": "Knowledge.source",
+   "source": "weightroom/knowledge.py:451",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/conversations",
+   "handler": "conversation_list",
+   "source": "weightroom/conversations.py:376",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/conversations/{ref}",
+   "handler": "conversation_one",
+   "source": "weightroom/conversations.py:455",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/conversations/{ref}/stream",
+   "handler": "conversation_stream",
+   "source": "weightroom/conversations.py:557",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/tool-conversations",
+   "handler": "ToolChat.listing",
+   "source": "weightroom/tool_chat.py:105",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/tool-conversations/tools",
+   "handler": "ToolChat.catalogue",
+   "source": "weightroom/tool_chat.py:98",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/tool-conversations/{ref}",
+   "handler": "ToolChat.one",
+   "source": "weightroom/tool_chat.py:110",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/workflows",
+   "handler": "Workflow.list_create",
+   "source": "weightroom/workflows.py:337",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/loadcoach/workflows/{workflow}",
+   "handler": "Workflow.one",
+   "source": "weightroom/workflows.py:423",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/log",
+   "handler": "log_page",
+   "source": "weightroom/app.py:4686",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page",
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/log/{number:int}",
+   "handler": "entry_page",
+   "source": "weightroom/app.py:4816",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/machines",
+   "handler": "machines_page",
+   "source": "weightroom/app.py:5795",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/mirrorwall-api/{action:path}",
+   "handler": "routes.<locals>.proxy",
+   "source": "mirrorwall/ui.py:144",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/mirrorwall-discovery",
+   "handler": "routes.<locals>.discovery",
+   "source": "mirrorwall/ui.py:284",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/mirrorwall-models",
+   "handler": "routes.<locals>.inventory",
+   "source": "mirrorwall/ui.py:189",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/mirrorwall-static/{path}",
+   "handler": "StaticFiles",
+   "source": "",
+   "abilities": [],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/model-files",
+   "handler": "model_files_picker",
+   "source": "weightroom/app.py:2288",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/models",
+   "handler": "models_page",
+   "source": "weightroom/app.py:2153",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/models/audio",
+   "handler": "routes.<locals>.models",
+   "source": "soundroom/ui.py:113",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/models/image-workflows",
+   "handler": "routes.<locals>.graphs",
+   "source": "mirrorwall/ui.py:62",
+   "abilities": [
+    "manage-workflows"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/models/images",
+   "handler": "routes.<locals>.models",
+   "source": "mirrorwall/ui.py:76",
+   "abilities": [
+    "manage-models",
+    "manage-workflows"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/models/images/samplers",
+   "handler": "routes.<locals>.samplers",
+   "source": "mirrorwall/ui.py:69",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/models/images/workflows",
+   "handler": "routes.<locals>.workflows",
+   "source": "mirrorwall/ui.py:57",
+   "abilities": [
+    "manage-models",
+    "manage-workflows"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/models/video",
+   "handler": "routes.<locals>.models",
+   "source": "mirrorwall/ui.py:76",
+   "abilities": [
+    "manage-models",
+    "manage-workflows"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/models/{name:path}",
+   "handler": "model_page",
+   "source": "weightroom/app.py:2425",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page",
+    "JSON",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/oauth/authorize",
+   "handler": "routes.<locals>.authorize",
+   "source": "weightroom/sso_views.py:170",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/oauth/authorize/resume",
+   "handler": "routes.<locals>.resume",
+   "source": "weightroom/sso_views.py:179",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/oauth/cancel",
+   "handler": "routes.<locals>.cancel",
+   "source": "weightroom/sso_views.py:228",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/oauth/end-session",
+   "handler": "routes.<locals>.end_session",
+   "source": "weightroom/sso_views.py:237",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/oauth/jwks",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/oauth/userinfo",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/output",
+   "handler": "output_page",
+   "source": "weightroom/app.py:4839",
+   "abilities": [
+    "restart-services"
+   ],
+   "returns": [
+    "page",
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/outside",
+   "handler": "outside_redirect",
+   "source": "weightroom/app.py:2945",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/docs/abilities",
+   "handler": "DocsAPI.endpoint",
+   "source": "weightroom/docs_views.py:291",
+   "abilities": [
+    "manage-settings",
+    "use-tools"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/docs/article",
+   "handler": "DocsAPI.endpoint",
+   "source": "weightroom/docs_views.py:291",
+   "abilities": [
+    "manage-settings",
+    "use-tools"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/docs/catalogue",
+   "handler": "DocsAPI.endpoint",
+   "source": "weightroom/docs_views.py:291",
+   "abilities": [
+    "manage-settings",
+    "use-tools"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/docs/endpoints",
+   "handler": "DocsAPI.endpoint",
+   "source": "weightroom/docs_views.py:291",
+   "abilities": [
+    "manage-settings",
+    "use-tools"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/docs/search",
+   "handler": "DocsAPI.endpoint",
+   "source": "weightroom/docs_views.py:291",
+   "abilities": [
+    "manage-settings",
+    "use-tools"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/docs/settings",
+   "handler": "DocsAPI.endpoint",
+   "source": "weightroom/docs_views.py:291",
+   "abilities": [
+    "manage-settings",
+    "use-tools"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/docs/source",
+   "handler": "DocsAPI.endpoint",
+   "source": "weightroom/docs_views.py:291",
+   "abilities": [
+    "manage-settings",
+    "use-tools"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/sso/challenges/{rest:path}",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/sso/my-apps",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/plugins",
+   "handler": "build_routes.<locals>.home",
+   "source": "weightroom/plugin_pages.py:37",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/plugins/activity",
+   "handler": "build_routes.<locals>.activity",
+   "source": "weightroom/plugin_pages.py:134",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON",
+    "stream",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/plugins/{plugin}",
+   "handler": "build_routes.<locals>.plugin_page",
+   "source": "weightroom/plugin_pages.py:42",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/plugins/{plugin}/instances/new",
+   "handler": "build_routes.<locals>.instance_page",
+   "source": "weightroom/plugin_pages.py:56",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/plugins/{plugin}/instances/{instance}",
+   "handler": "build_routes.<locals>.instance_page",
+   "source": "weightroom/plugin_pages.py:56",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/plugins/{plugin}/instances/{instance}/installer",
+   "handler": "build_routes.<locals>.installer",
+   "source": "weightroom/plugin_pages.py:127",
+   "abilities": [],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/pulse",
+   "handler": "pulse",
+   "source": "weightroom/app.py:5909",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/reliability",
+   "handler": "reliability_page",
+   "source": "weightroom/app.py:4777",
+   "abilities": [],
+   "returns": [
+    "page",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/requests",
+   "handler": "requests_page",
+   "source": "weightroom/app.py:1502",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/requests/{number:int}",
+   "handler": "request_page",
+   "source": "weightroom/app.py:1579",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page",
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/responses",
+   "handler": "routes.<locals>.listing",
+   "source": "weightroom/response_views.py:23",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/responses/{identifier}",
+   "handler": "routes.<locals>.detail",
+   "source": "weightroom/response_views.py:59",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON",
+    "redirect",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/roles",
+   "handler": "roles_page",
+   "source": "weightroom/app.py:2956",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/schedules",
+   "handler": "schedules_page",
+   "source": "weightroom/app.py:5930",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/settings",
+   "handler": "settings_page",
+   "source": "weightroom/app.py:3747",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/settings/image",
+   "handler": "image_settings_page",
+   "source": "weightroom/app.py:3838",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/settings/{section}",
+   "handler": "settings_page",
+   "source": "weightroom/app.py:3747",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/sign-in",
+   "handler": "sign_in_page",
+   "source": "weightroom/app.py:1313",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/soundroom-api/{action:path}",
+   "handler": "routes.<locals>.proxy",
+   "source": "soundroom/ui.py:123",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/soundroom-installations",
+   "handler": "routes.<locals>.installations",
+   "source": "soundroom/ui.py:185",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/soundroom-models",
+   "handler": "routes.<locals>.inventory",
+   "source": "soundroom/ui.py:163",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/soundroom-static/{path}",
+   "handler": "StaticFiles",
+   "source": "",
+   "abilities": [],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/sso/adopt",
+   "handler": "routes.<locals>.adopt",
+   "source": "weightroom/sso_views.py:258",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/sso/console",
+   "handler": "routes.<locals>.console",
+   "source": "weightroom/sso_views.py:269",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/sso/console/done",
+   "handler": "routes.<locals>.console_done",
+   "source": "weightroom/sso_views.py:299",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/static/{path}",
+   "handler": "StaticFiles",
+   "source": "",
+   "abilities": [],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/status",
+   "handler": "system_status",
+   "source": "weightroom/app.py:1386",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/strip",
+   "handler": "strip_piece",
+   "source": "weightroom/app.py:5648",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/strip/stream",
+   "handler": "strip_stream",
+   "source": "weightroom/app.py:5653",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/system/audio",
+   "handler": "routes.<locals>.system",
+   "source": "soundroom/ui.py:46",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/system/components",
+   "handler": "components_page",
+   "source": "weightroom/app.py:5831",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/system/voice",
+   "handler": "voice_admin_page",
+   "source": "weightroom/app.py:3519",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/system/voice/status",
+   "handler": "voice_admin_page",
+   "source": "weightroom/app.py:3519",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/system/voice/telephone",
+   "handler": "voice_telephone_page",
+   "source": "weightroom/app.py:3461",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/system/voice/{action}",
+   "handler": "voice_admin_do",
+   "source": "weightroom/app.py:3586",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/telemetry",
+   "handler": "machines_page",
+   "source": "weightroom/app.py:5795",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/telemetry/{fingerprint}",
+   "handler": "telemetry_host",
+   "source": "weightroom/app.py:5799",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/tools",
+   "handler": "tools_page",
+   "source": "weightroom/app.py:4105",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/usage",
+   "handler": "usage_page",
+   "source": "weightroom/app.py:4634",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/users",
+   "handler": "users_page",
+   "source": "weightroom/app.py:4960",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/users/{name}",
+   "handler": "user_page",
+   "source": "weightroom/app.py:4998",
+   "abilities": [],
+   "returns": [
+    "fragment",
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/video-api",
+   "handler": "routes.<locals>.video_proxy",
+   "source": "mirrorwall/ui.py:91",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/video-api/{action:path}",
+   "handler": "routes.<locals>.video_proxy",
+   "source": "mirrorwall/ui.py:91",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/video-models",
+   "handler": "routes.<locals>.inventory",
+   "source": "mirrorwall/ui.py:189",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/voice",
+   "handler": "voice_chat",
+   "source": "weightroom/app.py:3371",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/voice/browser/config",
+   "handler": "voice_config",
+   "source": "weightroom/app.py:3383",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/voice/desktop",
+   "handler": "voice_download",
+   "source": "weightroom/app.py:3377",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/voice/static/{path}",
+   "handler": "StaticFiles",
+   "source": "",
+   "abilities": [],
+   "returns": [
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/workflows",
+   "handler": "workflows_page",
+   "source": "weightroom/app.py:4468",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/workflows/{workflow}",
+   "handler": "workflows_page",
+   "source": "weightroom/app.py:4468",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "PATCH",
+   "path": "/chat/extraction/api/{path:path}",
+   "handler": "routes.<locals>.api",
+   "source": "weightroom/extraction_views.py:21",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/display",
+   "handler": "choose_display",
+   "source": "weightroom/app.py:5900",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/keys",
+   "handler": "make_key",
+   "source": "weightroom/app.py:1732",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/keys/{key_id}/remove",
+   "handler": "remove_key",
+   "source": "weightroom/app.py:1752",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/notices/read",
+   "handler": "routes.<locals>.read_notices",
+   "source": "weightroom/account_views.py:157",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/notifications/credentials/{kind}",
+   "handler": "routes.<locals>.credential",
+   "source": "weightroom/notification_views.py:38",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/notifications/test/{channel}",
+   "handler": "routes.<locals>.test",
+   "source": "weightroom/notification_views.py:66",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/password",
+   "handler": "change_password",
+   "source": "weightroom/app.py:1721",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/phone-numbers/{action}",
+   "handler": "account_phone_number",
+   "source": "weightroom/app.py:1681",
+   "abilities": [
+    "front-phone"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/preferences/images",
+   "handler": "routes.<locals>.save_images",
+   "source": "weightroom/account_views.py:117",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/preferences/{section}",
+   "handler": "routes.<locals>.save",
+   "source": "weightroom/account_views.py:91",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/sessions/end-others",
+   "handler": "routes.<locals>.end_session",
+   "source": "weightroom/account_views.py:128",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/sessions/{identifier}/remove",
+   "handler": "routes.<locals>.end_session",
+   "source": "weightroom/account_views.py:128",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/account/shared-sign-ins/{identifier}/remove",
+   "handler": "routes.<locals>.end_shared",
+   "source": "weightroom/account_views.py:138",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/alerts/{identifier}",
+   "handler": "alert_action",
+   "source": "weightroom/app.py:6119",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/allowances",
+   "handler": "allowances_page",
+   "source": "weightroom/app.py:4653",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/ask",
+   "handler": "ask_model",
+   "source": "weightroom/app.py:4917",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/backups/create",
+   "handler": "backup_create",
+   "source": "weightroom/app.py:3093",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/backups/retention",
+   "handler": "backup_retention",
+   "source": "weightroom/app.py:3154",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/batches",
+   "handler": "batch_do",
+   "source": "weightroom/app.py:2826",
+   "abilities": [
+    "stop"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/benchmarks/{section}",
+   "handler": "benchmark_do",
+   "source": "weightroom/app.py:2070",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/cards",
+   "handler": "change_cards",
+   "source": "weightroom/app.py:4177",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/chat",
+   "handler": "chat_start",
+   "source": "weightroom/app.py:4560",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/chat/classifier/api/{action}",
+   "handler": "routes.<locals>.api",
+   "source": "weightroom/classifier_views.py:45",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/chat/extraction/api/{path:path}",
+   "handler": "routes.<locals>.api",
+   "source": "weightroom/extraction_views.py:21",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/chat/tools/api/{operation:path}",
+   "handler": "tool_chat_api",
+   "source": "weightroom/app.py:4315",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/chat/tools/{ref}",
+   "handler": "tool_chat_change",
+   "source": "weightroom/app.py:4328",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/chat/{ref}",
+   "handler": "chat_do",
+   "source": "weightroom/app.py:4573",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON",
+    "redirect",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/cloud-apis",
+   "handler": "cloud_apis_do",
+   "source": "weightroom/app.py:2890",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/collections",
+   "handler": "collections_do",
+   "source": "weightroom/app.py:4398",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/collections/{collection}",
+   "handler": "collections_do",
+   "source": "weightroom/app.py:4398",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/compute-nodes/engines",
+   "handler": "change_node_engine",
+   "source": "weightroom/app.py:3977",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/compute-nodes/gpus",
+   "handler": "change_cards",
+   "source": "weightroom/app.py:4177",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/compute-nodes/lifecycle",
+   "handler": "change_node_lifecycle",
+   "source": "weightroom/app.py:3963",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/compute-nodes/machine-key",
+   "handler": "new_machine_key",
+   "source": "weightroom/app.py:4075",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/compute-nodes/machine-key/schedule",
+   "handler": "schedule_machine_key",
+   "source": "weightroom/app.py:4086",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/compute-nodes/pair",
+   "handler": "make_pairing_code",
+   "source": "weightroom/app.py:4021",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/control",
+   "handler": "control",
+   "source": "weightroom/app.py:1447",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/databases/api/{operation:path}",
+   "handler": "database_console_api",
+   "source": "weightroom/app.py:3276",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/databases/migrations/{profile}/preview",
+   "handler": "database_migration_preview",
+   "source": "weightroom/app.py:3230",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/databases/migrations/{profile}/start",
+   "handler": "database_migration_start",
+   "source": "weightroom/app.py:3245",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/databases/{machine}/operation/{operation:path}",
+   "handler": "database_node_operation",
+   "source": "weightroom/app.py:3280",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/docs/ask",
+   "handler": "routes.<locals>.ask_page",
+   "source": "weightroom/docs_help.py:97",
+   "abilities": [
+    "use-tools"
+   ],
+   "returns": [
+    "page",
+    "JSON",
+    "stream"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/docs/gaps",
+   "handler": "routes.<locals>.gaps_page",
+   "source": "weightroom/docs_help.py:180",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/downloads",
+   "handler": "downloads_do",
+   "source": "weightroom/app.py:5636",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/dry-fit",
+   "handler": "fit_do",
+   "source": "weightroom/app.py:2352",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/file",
+   "handler": "change_file",
+   "source": "weightroom/app.py:5514",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/files",
+   "handler": "files_do",
+   "source": "weightroom/app.py:5363",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/groups",
+   "handler": "add_group",
+   "source": "weightroom/app.py:5133",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/groups/{name}",
+   "handler": "change_group",
+   "source": "weightroom/app.py:5181",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/hub",
+   "handler": "hub_start",
+   "source": "weightroom/app.py:5619",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/collections",
+   "handler": "Knowledge.list_create",
+   "source": "weightroom/knowledge.py:358",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/collections/{collection}",
+   "handler": "Knowledge.collection",
+   "source": "weightroom/knowledge.py:374",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/collections/{collection}/documents",
+   "handler": "Knowledge.document",
+   "source": "weightroom/knowledge.py:390",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/collections/{collection}/documents/{document}/cancel",
+   "handler": "Knowledge.index",
+   "source": "weightroom/knowledge.py:410",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/collections/{collection}/documents/{document}/index",
+   "handler": "Knowledge.index",
+   "source": "weightroom/knowledge.py:410",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/collections/{collection}/query",
+   "handler": "Knowledge.query",
+   "source": "weightroom/knowledge.py:461",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/conversations",
+   "handler": "conversation_start",
+   "source": "weightroom/conversations.py:381",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/conversations/spoken",
+   "handler": "conversation_spoken",
+   "source": "weightroom/conversations.py:429",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/conversations/{ref}",
+   "handler": "conversation_change",
+   "source": "weightroom/conversations.py:464",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/conversations/{ref}/messages",
+   "handler": "conversation_say",
+   "source": "weightroom/conversations.py:485",
+   "abilities": [],
+   "returns": [
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/conversations/{ref}/stop",
+   "handler": "conversation_stop",
+   "source": "weightroom/conversations.py:532",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/tool-conversations",
+   "handler": "ToolChat.start",
+   "source": "weightroom/tool_chat.py:132",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/tool-conversations/{ref}",
+   "handler": "ToolChat.change",
+   "source": "weightroom/tool_chat.py:138",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/tool-conversations/{ref}/actions",
+   "handler": "ToolChat.act",
+   "source": "weightroom/tool_chat.py:190",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/workflows",
+   "handler": "Workflow.list_create",
+   "source": "weightroom/workflows.py:337",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/workflows/prompts",
+   "handler": "Workflow.prompts",
+   "source": "weightroom/workflows.py:407",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/loadcoach/workflows/{workflow}",
+   "handler": "Workflow.one",
+   "source": "weightroom/workflows.py:423",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/log/reliability",
+   "handler": "reliability_do",
+   "source": "weightroom/app.py:4803",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/machine/power/{action}",
+   "handler": "power_action",
+   "source": "weightroom/app.py:5876",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/machine/services/{name}/{action}",
+   "handler": "act_on_service",
+   "source": "weightroom/app.py:5845",
+   "abilities": [
+    "restart-services"
+   ],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/measure-models",
+   "handler": "measure_models",
+   "source": "weightroom/app.py:2276",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/mirrorwall-api/{action:path}",
+   "handler": "routes.<locals>.proxy",
+   "source": "mirrorwall/ui.py:144",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/mirrorwall-discovery",
+   "handler": "routes.<locals>.discovery",
+   "source": "mirrorwall/ui.py:284",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/mirrorwall-models",
+   "handler": "routes.<locals>.model_save",
+   "source": "mirrorwall/ui.py:219",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/mirrorwall-models/check",
+   "handler": "routes.<locals>.model_check",
+   "source": "mirrorwall/ui.py:260",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/mirrorwall-models/rename",
+   "handler": "routes.<locals>.model_rename",
+   "source": "mirrorwall/ui.py:245",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/model-installations/{number}/retry",
+   "handler": "retry_model_install",
+   "source": "weightroom/app.py:1847",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/models",
+   "handler": "add_model",
+   "source": "weightroom/app.py:2385",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/models/{name:path}",
+   "handler": "change_model",
+   "source": "weightroom/app.py:2636",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/oauth/consent",
+   "handler": "routes.<locals>.consent",
+   "source": "weightroom/sso_views.py:187",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/oauth/end-session",
+   "handler": "routes.<locals>.end_session",
+   "source": "weightroom/sso_views.py:237",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/oauth/revoke",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/oauth/sign-in",
+   "handler": "routes.<locals>.sign_in",
+   "source": "weightroom/sso_views.py:198",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/oauth/token",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/oauth/userinfo",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/outside",
+   "handler": "cloud_apis_do",
+   "source": "weightroom/app.py:2890",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/owg/account/{rest:path}",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/owg/sso/challenges/{rest:path}",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:283",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/pair",
+   "handler": "pair_node",
+   "source": "weightroom/app.py:4034",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/plugins/{plugin}",
+   "handler": "build_routes.<locals>.plugin_do",
+   "source": "weightroom/plugin_pages.py:49",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/plugins/{plugin}/instances/new",
+   "handler": "build_routes.<locals>.instance_do",
+   "source": "weightroom/plugin_pages.py:69",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/plugins/{plugin}/instances/{instance}",
+   "handler": "build_routes.<locals>.instance_do",
+   "source": "weightroom/plugin_pages.py:69",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/reliability",
+   "handler": "reliability_do",
+   "source": "weightroom/app.py:4803",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/requests/unlogged/stop",
+   "handler": "stop_unlogged_request",
+   "source": "weightroom/app.py:1622",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/requests/{number:int}/feedback",
+   "handler": "feedback_do",
+   "source": "weightroom/app.py:1629",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/requests/{number:int}/stop",
+   "handler": "stop_request",
+   "source": "weightroom/app.py:1614",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/responses/{identifier}",
+   "handler": "routes.<locals>.detail",
+   "source": "weightroom/response_views.py:59",
+   "abilities": [],
+   "returns": [
+    "page",
+    "JSON",
+    "redirect",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/roles",
+   "handler": "roles_do",
+   "source": "weightroom/app.py:2978",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/schedules",
+   "handler": "schedule_create",
+   "source": "weightroom/app.py:6021",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/schedules/{identifier}",
+   "handler": "schedule_action",
+   "source": "weightroom/app.py:6069",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/schedules/{identifier}/edit",
+   "handler": "schedule_edit",
+   "source": "weightroom/app.py:6041",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/alerts/credentials/{kind}",
+   "handler": "routes.<locals>.credential",
+   "source": "weightroom/notification_views.py:38",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/alerts/test/{channel}",
+   "handler": "routes.<locals>.test",
+   "source": "weightroom/notification_views.py:66",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/downloads/{machine}/credentials/{kind}",
+   "handler": "routes.<locals>.credential",
+   "source": "weightroom/download_views.py:32",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/gpus",
+   "handler": "change_cards",
+   "source": "weightroom/app.py:4177",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/history",
+   "handler": "settings_history_page",
+   "source": "weightroom/app.py:3656",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "fragment",
+    "page",
+    "JSON",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/image",
+   "handler": "image_settings_page",
+   "source": "weightroom/app.py:3838",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/machine-key",
+   "handler": "new_machine_key",
+   "source": "weightroom/app.py:4075",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/model-files",
+   "handler": "change_file_locations",
+   "source": "weightroom/app.py:3858",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/retention/prune-log",
+   "handler": "prune_event_log",
+   "source": "weightroom/app.py:3172",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/settings/{program}",
+   "handler": "change_settings",
+   "source": "weightroom/app.py:4203",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/sign-in",
+   "handler": "sign_in",
+   "source": "weightroom/app.py:1323",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/sign-out",
+   "handler": "sign_out",
+   "source": "weightroom/app.py:1367",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/soundroom-api/{action:path}",
+   "handler": "routes.<locals>.proxy",
+   "source": "soundroom/ui.py:123",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/soundroom-models",
+   "handler": "routes.<locals>.model_save",
+   "source": "soundroom/ui.py:203",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/system/audio",
+   "handler": "routes.<locals>.system",
+   "source": "soundroom/ui.py:46",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/system/voice/calls/{call_id}/end",
+   "handler": "voice_end_call",
+   "source": "weightroom/app.py:3570",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/system/voice/telephone/{action}",
+   "handler": "voice_telephone_do",
+   "source": "weightroom/app.py:3485",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/system/voice/{action}",
+   "handler": "voice_admin_do",
+   "source": "weightroom/app.py:3586",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/telemetry/nodes/{name}/wake",
+   "handler": "wake_node",
+   "source": "weightroom/app.py:5678",
+   "abilities": [],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/tools",
+   "handler": "change_tools",
+   "source": "weightroom/app.py:4125",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/tools/credentials/web_search_key",
+   "handler": "routes.<locals>.save_web_key",
+   "source": "weightroom/remote_views.py:67",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/tools/message",
+   "handler": "tools_message",
+   "source": "weightroom/app.py:4146",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/tools/remotes",
+   "handler": "routes.<locals>.save",
+   "source": "weightroom/remote_views.py:44",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/tools/remotes/{server}",
+   "handler": "routes.<locals>.save",
+   "source": "weightroom/remote_views.py:44",
+   "abilities": [
+    "superuser"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/users",
+   "handler": "add_user",
+   "source": "weightroom/app.py:4964",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/users/{name}",
+   "handler": "change_user",
+   "source": "weightroom/app.py:5042",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/video-api/{action:path}",
+   "handler": "routes.<locals>.video_proxy",
+   "source": "mirrorwall/ui.py:91",
+   "abilities": [
+    "unlogged"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/video-models",
+   "handler": "routes.<locals>.model_save",
+   "source": "mirrorwall/ui.py:219",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/video-models/check",
+   "handler": "routes.<locals>.model_check",
+   "source": "mirrorwall/ui.py:260",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/video-models/rename",
+   "handler": "routes.<locals>.model_rename",
+   "source": "mirrorwall/ui.py:245",
+   "abilities": [
+    "manage-models"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/voice/browser/sessions",
+   "handler": "voice_start",
+   "source": "weightroom/app.py:3393",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/wake",
+   "handler": "wake_compute",
+   "source": "weightroom/app.py:1493",
+   "abilities": [
+    "front-wake"
+   ],
+   "returns": [
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/workflows",
+   "handler": "workflows_do",
+   "source": "weightroom/app.py:4515",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/workflows/{workflow}",
+   "handler": "workflows_do",
+   "source": "weightroom/app.py:4515",
+   "abilities": [],
+   "returns": [
+    "page",
+    "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "WS",
+   "path": "/voice/browser/sessions/{sid}/stream",
+   "handler": "voice_stream",
+   "source": "weightroom/app.py:3412",
+   "abilities": [],
+   "returns": [
+    "websocket"
+   ]
+  }
+ ]
+}

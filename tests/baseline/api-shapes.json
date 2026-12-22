@@ -1,0 +1,6664 @@
+{
+ "POST /owg/account/password 403": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/account/second-step 403": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/account/{rest:path} 503": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/assets 200": {
+  "data": [
+   {
+    "application": "string",
+    "application_declared": "number",
+    "bytes": "number",
+    "conversation": "null",
+    "created": "number",
+    "height": "number",
+    "id": "string",
+    "job": "null",
+    "kind": "string",
+    "media_type": "string",
+    "operation": "null|string",
+    "project": "string",
+    "sha256": "string",
+    "width": "number"
+   }
+  ],
+  "first_id": "null|string",
+  "has_more": "bool",
+  "last_id": "null|string",
+  "object": "string"
+ },
+ "GET /owg/assets 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/assets 201": {
+  "application": "string",
+  "application_declared": "number",
+  "bytes": "number",
+  "conversation": "null",
+  "created": "number",
+  "height": "number",
+  "id": "string",
+  "job": "null",
+  "kind": "string",
+  "media_type": "string",
+  "operation": "null|string",
+  "project": "string",
+  "sha256": "string",
+  "width": "number"
+ },
+ "POST /owg/assets 400": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "DELETE /owg/assets/{identifier} 200": {
+  "deleted": "bool",
+  "id": "string"
+ },
+ "DELETE /owg/assets/{identifier} 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /owg/assets/{identifier} 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "DELETE /owg/assets/{identifier} 409": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/assets/{identifier} 200": {
+  "application": "null|string",
+  "application_declared": "number",
+  "bytes": "number",
+  "conversation": "null",
+  "created": "number",
+  "height": "number",
+  "id": "string",
+  "job": "null|string",
+  "kind": "string",
+  "media_type": "string",
+  "operation": "null|string",
+  "project": "null|string",
+  "seconds": "number",
+  "sha256": "string",
+  "width": "number"
+ },
+ "GET /owg/assets/{identifier} 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/assets/{identifier} 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/assets/{identifier}/content 400": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/assets/{identifier}/content 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/assets/{identifier}/content 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/classifier-tools/classify 400": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/abilities 200": {
+  "entries": [
+   {
+    "description": "string",
+    "id": "string",
+    "name": "string",
+    "url": "string"
+   }
+  ]
+ },
+ "GET /owg/docs/abilities 401": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/article 200": {
+  "next_offset": "null|number",
+  "offset": "number",
+  "text": "string",
+  "title": "string",
+  "url": "string"
+ },
+ "GET /owg/docs/article 400": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/article 401": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/article 404": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/catalogue 200": {
+  "next_offset": "null|number",
+  "offset": "number",
+  "sections": [
+   {
+    "covers": [
+     "string"
+    ],
+    "summary": "string",
+    "title": "string",
+    "topics": [
+     {
+      "covers": [
+       "string"
+      ],
+      "summary": "string",
+      "title": "string",
+      "url": "string"
+     }
+    ],
+    "url": "string"
+   }
+  ]
+ },
+ "GET /owg/docs/catalogue 401": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/endpoints 200": {
+  "entries": [
+   {
+    "abilities": [],
+    "handler": "string",
+    "headers": [],
+    "id": "string",
+    "line": "number",
+    "method": "string",
+    "path": "string",
+    "source": "string",
+    "summary": "string",
+    "url": "string"
+   }
+  ]
+ },
+ "GET /owg/docs/endpoints 401": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/search 200": {
+  "hits": [
+   {
+    "heading": "string",
+    "snippet": "string",
+    "title": "string",
+    "url": "string"
+   }
+  ]
+ },
+ "GET /owg/docs/search 401": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/settings 200": {
+  "entries": [
+   {
+    "default": "number",
+    "display_default": "string",
+    "id": "string",
+    "key": "string",
+    "label": "string",
+    "meaning": "string",
+    "program": "string",
+    "source": "string",
+    "url": "string"
+   }
+  ]
+ },
+ "GET /owg/docs/settings 401": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/settings 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/source 200": {
+  "module": "string",
+  "next_offset": "null|number",
+  "offset": "number",
+  "symbol": "string",
+  "text": "string",
+  "url": "string"
+ },
+ "GET /owg/docs/source 401": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/source 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /owg/docs/source 404": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /owg/extraction-assets 201": {
+  "created": "number",
+  "digest": "string",
+  "expires": "number",
+  "height": "number",
+  "id": "string",
+  "mime": "string",
+  "name": "string",
+  "owner": "string",
+  "size": "number",
+  "width": "number"
+ },
+ "POST /owg/extraction-assets 400": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/extraction-assets 413": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "DELETE /owg/extraction-assets/{asset} 401": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "DELETE /owg/extraction-assets/{asset} 409": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/extraction-assets/{asset} 401": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/extraction-assets/{asset} 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/extraction-models 200": {
+  "models": [
+   {
+    "context": "number",
+    "hosted": "bool",
+    "id": "string",
+    "json_schema": "bool",
+    "model_id": "null",
+    "provider": "string"
+   }
+  ]
+ },
+ "GET /owg/extraction-models 401": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/extraction-presets 200": {
+  "presets": [
+   {
+    "id": "string",
+    "name": "string",
+    "spec": {
+     "detail": "string",
+     "instructions": "string",
+     "keep_breaks": "bool",
+     "mark_unclear": "bool",
+     "model": "string",
+     "node": "string",
+     "output_format": "string",
+     "schema": {
+      "additionalProperties": "bool",
+      "properties": {
+       "merchant": {
+        "type": [
+         "string"
+        ]
+       }
+      },
+      "required": [
+       "string"
+      ],
+      "type": "string"
+     },
+     "task": "string",
+     "temporary": "bool"
+    }
+   }
+  ]
+ },
+ "POST /owg/extraction-presets 201": {
+  "id": "string"
+ },
+ "DELETE /owg/extraction-presets/{preset} 401": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/extraction-tools/{tool} 200": {
+  "error": {},
+  "export": "string",
+  "id": "string",
+  "status": "string",
+  "status_url": "string",
+  "summary": "string",
+  "usage": {
+   "completion_tokens": "number",
+   "prompt_tokens": "number",
+   "total_tokens": "number"
+  },
+  "warnings": []
+ },
+ "POST /owg/extraction-tools/{tool} 403": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/extraction-tools/{tool} 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/extractions 200": {
+  "data": [
+   {
+    "asset": {
+     "created": "number",
+     "digest": "string",
+     "expires": "number",
+     "height": "number",
+     "id": "string",
+     "mime": "string",
+     "name": "string",
+     "owner": "string",
+     "size": "number",
+     "width": "number"
+    },
+    "asset_id": "string",
+    "blocks": [],
+    "created": "number",
+    "data": {
+     "columns": [
+      "string"
+     ],
+     "currency": "string",
+     "date": "string",
+     "discount": "null",
+     "items": [
+      {
+       "amount": "string",
+       "description": "string",
+       "quantity": "string",
+       "unit_price": "string"
+      }
+     ],
+     "merchant": "string",
+     "payment_last_four": "null",
+     "payment_type": "null",
+     "rows": [
+      [
+       "string"
+      ]
+     ],
+     "subtotal": "string",
+     "tax": "string",
+     "tip": "null",
+     "total": "string"
+    },
+    "error": {},
+    "expires": "number",
+    "id": "string",
+    "output_format": "string",
+    "preview_html": "string",
+    "provenance": {
+     "asset_sha256": "string",
+     "attempts": "number",
+     "build": "string",
+     "coordinate_source": "string",
+     "fingerprint": "null",
+     "hosted": "bool",
+     "input_transform": "string",
+     "model": "string",
+     "model_id": "string",
+     "node": "null",
+     "original_dimensions": [
+      "number"
+     ],
+     "prompt_version": "number",
+     "provider": "null",
+     "request_id": "string",
+     "requested_model": "string",
+     "schema_version": "number"
+    },
+    "raw": "string",
+    "reviewed": "bool",
+    "revision": "number",
+    "spec": {
+     "asset_id": "string",
+     "detail": "string",
+     "instructions": "string",
+     "keep_breaks": "bool",
+     "mark_unclear": "bool",
+     "model": "string",
+     "node": "string",
+     "output_format": "string",
+     "task": "string",
+     "temporary": "bool"
+    },
+    "status": "string",
+    "status_url": "string",
+    "task": "string",
+    "text": "string",
+    "usage": {
+     "completion_tokens": "number",
+     "prompt_tokens": "number",
+     "total_tokens": "number"
+    },
+    "warnings": []
+   }
+  ],
+  "next_cursor": "null"
+ },
+ "POST /owg/extractions 200": {
+  "asset": {
+   "created": "number",
+   "digest": "string",
+   "expires": "number",
+   "height": "number",
+   "id": "string",
+   "mime": "string",
+   "name": "string",
+   "owner": "string",
+   "size": "number",
+   "width": "number"
+  },
+  "asset_id": "string",
+  "blocks": [],
+  "created": "number",
+  "data": {
+   "currency": "string",
+   "date": "string",
+   "discount": "null",
+   "items": [
+    {
+     "amount": "string",
+     "description": "string",
+     "quantity": "string",
+     "unit_price": "string"
+    }
+   ],
+   "merchant": "string",
+   "payment_last_four": "null",
+   "payment_type": "null",
+   "subtotal": "string",
+   "tax": "string",
+   "tip": "null",
+   "total": "string"
+  },
+  "error": {},
+  "expires": "number",
+  "id": "string",
+  "output_format": "string",
+  "preview_html": "string",
+  "provenance": {
+   "asset_sha256": "string",
+   "attempts": "number",
+   "build": "string",
+   "coordinate_source": "string",
+   "fingerprint": "null",
+   "hosted": "bool",
+   "input_transform": "string",
+   "model": "string",
+   "model_id": "string",
+   "node": "null",
+   "original_dimensions": [
+    "number"
+   ],
+   "prompt_version": "number",
+   "provider": "null",
+   "request_id": "string",
+   "requested_model": "string",
+   "schema_version": "number"
+  },
+  "raw": "string",
+  "reviewed": "bool",
+  "revision": "number",
+  "spec": {
+   "asset_id": "string",
+   "detail": "string",
+   "instructions": "string",
+   "keep_breaks": "bool",
+   "mark_unclear": "bool",
+   "model": "string",
+   "node": "string",
+   "output_format": "string",
+   "task": "string",
+   "temporary": "bool"
+  },
+  "status": "string",
+  "status_url": "string",
+  "task": "string",
+  "text": "string",
+  "usage": {
+   "completion_tokens": "number",
+   "prompt_tokens": "number",
+   "total_tokens": "number"
+  },
+  "warnings": []
+ },
+ "POST /owg/extractions 202": {
+  "asset": {
+   "created": "number",
+   "digest": "string",
+   "expires": "number",
+   "height": "number",
+   "id": "string",
+   "mime": "string",
+   "name": "string",
+   "owner": "string",
+   "size": "number",
+   "width": "number"
+  },
+  "asset_id": "string",
+  "blocks": [],
+  "created": "number",
+  "data": {},
+  "error": {},
+  "expires": "number",
+  "id": "string",
+  "output_format": "string",
+  "preview_html": "string",
+  "provenance": {},
+  "raw": "string",
+  "reviewed": "bool",
+  "revision": "number",
+  "spec": {
+   "asset_id": "string",
+   "detail": "string",
+   "instructions": "string",
+   "keep_breaks": "bool",
+   "mark_unclear": "bool",
+   "model": "string",
+   "node": "string",
+   "output_format": "string",
+   "schema": {
+    "additionalProperties": "bool",
+    "properties": {
+     "merchant": {
+      "type": [
+       "string"
+      ]
+     }
+    },
+    "required": [
+     "string"
+    ],
+    "type": "string"
+   },
+   "task": "string",
+   "temporary": "bool"
+  },
+  "status": "string",
+  "status_url": "string",
+  "task": "string",
+  "text": "string",
+  "usage": {},
+  "warnings": []
+ },
+ "POST /owg/extractions 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/extractions 409": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "DELETE /owg/extractions/{job} 409": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/extractions/{job} 200": {
+  "asset": {
+   "created": "number",
+   "digest": "string",
+   "expires": "number",
+   "height": "number",
+   "id": "string",
+   "mime": "string",
+   "name": "string",
+   "owner": "string",
+   "size": "number",
+   "width": "number"
+  },
+  "asset_id": "string",
+  "blocks": [],
+  "created": "number",
+  "data": {
+   "columns": [
+    "string"
+   ],
+   "currency": "string",
+   "date": "string",
+   "discount": "null",
+   "items": [
+    {
+     "amount": "string",
+     "description": "string",
+     "quantity": "string",
+     "unit_price": "string"
+    }
+   ],
+   "merchant": "string",
+   "payment_last_four": "null",
+   "payment_type": "null",
+   "rows": [
+    [
+     "string"
+    ]
+   ],
+   "subtotal": "string",
+   "tax": "string",
+   "tip": "null",
+   "total": "string"
+  },
+  "error": {
+   "code": "string",
+   "message": "string"
+  },
+  "expires": "number",
+  "id": "string",
+  "output_format": "string",
+  "preview_html": "string",
+  "provenance": {
+   "asset_sha256": "string",
+   "attempts": "number",
+   "build": "string",
+   "coordinate_source": "string",
+   "fingerprint": "null",
+   "hosted": "bool",
+   "input_transform": "string",
+   "model": "string",
+   "model_id": "string",
+   "node": "null",
+   "original_dimensions": [
+    "number"
+   ],
+   "prompt_version": "number",
+   "provider": "null",
+   "request_id": "string",
+   "requested_model": "string",
+   "schema_version": "number"
+  },
+  "raw": "string",
+  "reviewed": "bool",
+  "revision": "number",
+  "spec": {
+   "asset_id": "string",
+   "detail": "string",
+   "instructions": "string",
+   "keep_breaks": "bool",
+   "mark_unclear": "bool",
+   "model": "string",
+   "node": "string",
+   "output_format": "string",
+   "schema": {
+    "additionalProperties": "bool",
+    "properties": {
+     "merchant": {
+      "type": [
+       "string"
+      ]
+     }
+    },
+    "required": [
+     "string"
+    ],
+    "type": "string"
+   },
+   "task": "string",
+   "temporary": "bool"
+  },
+  "status": "string",
+  "status_url": "string",
+  "task": "string",
+  "text": "string",
+  "usage": {
+   "completion_tokens": "number",
+   "prompt_tokens": "number",
+   "total_tokens": "number"
+  },
+  "warnings": [
+   {
+    "code": "string",
+    "path": "string"
+   }
+  ]
+ },
+ "GET /owg/extractions/{job} 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/extractions/{job}/cancel 200": {
+  "asset": {
+   "created": "number",
+   "digest": "string",
+   "expires": "number",
+   "height": "number",
+   "id": "string",
+   "mime": "string",
+   "name": "string",
+   "owner": "string",
+   "size": "number",
+   "width": "number"
+  },
+  "asset_id": "string",
+  "blocks": [],
+  "created": "number",
+  "data": {},
+  "error": {
+   "code": "string",
+   "message": "string"
+  },
+  "expires": "number",
+  "id": "string",
+  "output_format": "string",
+  "preview_html": "string",
+  "provenance": {},
+  "raw": "string",
+  "reviewed": "bool",
+  "revision": "number",
+  "spec": {
+   "asset_id": "string",
+   "detail": "string",
+   "instructions": "string",
+   "keep_breaks": "bool",
+   "mark_unclear": "bool",
+   "model": "string",
+   "node": "string",
+   "output_format": "string",
+   "task": "string",
+   "temporary": "bool"
+  },
+  "status": "string",
+  "status_url": "string",
+  "task": "string",
+  "text": "string",
+  "usage": {},
+  "warnings": []
+ },
+ "POST /owg/extractions/{job}/cancel 401": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/extractions/{job}/export 200": {
+  "currency": "string",
+  "date": "string",
+  "discount": "null",
+  "items": [
+   {
+    "amount": "string",
+    "description": "string",
+    "quantity": "string",
+    "unit_price": "string"
+   }
+  ],
+  "merchant": "string",
+  "payment_last_four": "null",
+  "payment_type": "null",
+  "subtotal": "string",
+  "tax": "null|string",
+  "tip": "null",
+  "total": "string"
+ },
+ "GET /owg/extractions/{job}/export 400": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/extractions/{job}/export 409": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "PATCH /owg/extractions/{job}/review 200": {
+  "asset": {
+   "created": "number",
+   "digest": "string",
+   "expires": "number",
+   "height": "number",
+   "id": "string",
+   "mime": "string",
+   "name": "string",
+   "owner": "string",
+   "size": "number",
+   "width": "number"
+  },
+  "asset_id": "string",
+  "blocks": [],
+  "created": "number",
+  "data": {
+   "currency": "string",
+   "date": "string",
+   "discount": "null",
+   "items": [
+    {
+     "amount": "string",
+     "description": "string",
+     "quantity": "string",
+     "unit_price": "string"
+    }
+   ],
+   "merchant": "string",
+   "payment_last_four": "null",
+   "payment_type": "null",
+   "subtotal": "string",
+   "tax": "null|string",
+   "tip": "null",
+   "total": "string"
+  },
+  "error": {},
+  "expires": "number",
+  "id": "string",
+  "output_format": "string",
+  "preview_html": "string",
+  "provenance": {
+   "asset_sha256": "string",
+   "attempts": "number",
+   "build": "string",
+   "coordinate_source": "string",
+   "fingerprint": "null",
+   "hosted": "bool",
+   "input_transform": "string",
+   "model": "string",
+   "model_id": "string",
+   "node": "null",
+   "original_dimensions": [
+    "number"
+   ],
+   "prompt_version": "number",
+   "provider": "null",
+   "request_id": "string",
+   "requested_model": "string",
+   "schema_version": "number"
+  },
+  "raw": "string",
+  "reviewed": "bool",
+  "revision": "number",
+  "spec": {
+   "asset_id": "string",
+   "detail": "string",
+   "instructions": "string",
+   "keep_breaks": "bool",
+   "mark_unclear": "bool",
+   "model": "string",
+   "node": "string",
+   "output_format": "string",
+   "task": "string",
+   "temporary": "bool"
+  },
+  "status": "string",
+  "status_url": "string",
+  "task": "string",
+  "text": "string",
+  "usage": {
+   "completion_tokens": "number",
+   "prompt_tokens": "number",
+   "total_tokens": "number"
+  },
+  "warnings": [
+   {
+    "code": "string",
+    "path": "string"
+   }
+  ]
+ },
+ "PATCH /owg/extractions/{job}/review 400": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "PATCH /owg/extractions/{job}/review 401": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "PATCH /owg/extractions/{job}/review 409": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/jobs 200": {
+  "data": [
+   {
+    "application": "null",
+    "application_declared": "null",
+    "completed": "number",
+    "conversation": "null",
+    "created": "number",
+    "effective": {
+     "outputs": [
+      {
+       "asset_id": "string",
+       "height": "number",
+       "seconds": "number",
+       "width": "number"
+      }
+     ]
+    },
+    "error": "null",
+    "id": "string",
+    "kind": "string",
+    "model": "string",
+    "object": "string",
+    "operation": "null",
+    "outputs": [
+     {
+      "asset_id": "string"
+     }
+    ],
+    "progress": {
+     "done": "number",
+     "failed": "number",
+     "queue_position": "null",
+     "total": "number"
+    },
+    "project": "null",
+    "request": {
+     "fps": "number",
+     "frames": "number",
+     "guidance": "number",
+     "height": "number",
+     "model": "string",
+     "negative_prompt": "string",
+     "prompt": "string",
+     "sampler": "string",
+     "scheduler": "string",
+     "seconds": "number",
+     "seed": "number",
+     "steps": "number",
+     "width": "number"
+    },
+    "request_ids": [],
+    "source_assets": [],
+    "started": "null",
+    "status": "string",
+    "usage": {
+     "cost": "null",
+     "gpu_seconds": "null"
+    }
+   }
+  ],
+  "first_id": "string",
+  "has_more": "bool",
+  "last_id": "string",
+  "object": "string"
+ },
+ "GET /owg/jobs 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "DELETE /owg/jobs/{identifier} 200": {
+  "deleted": "bool",
+  "id": "string"
+ },
+ "DELETE /owg/jobs/{identifier} 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /owg/jobs/{identifier} 409": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/jobs/{identifier} 200": {
+  "application": "null|string",
+  "application_declared": "bool|null",
+  "completed": "null|number",
+  "conversation": "null",
+  "created": "number",
+  "effective": {
+   "outputs": [
+    {
+     "asset_id": "string",
+     "height": "number",
+     "seed": "number",
+     "stages": {
+      "base": {
+       "cfg_scale": "number",
+       "model": "string",
+       "prompt": "string",
+       "sampler": "string",
+       "scheduler": "string",
+       "seed": "number",
+       "size": "string",
+       "steps": "number"
+      }
+     },
+     "width": "number",
+     "workflow_version": "number"
+    }
+   ]
+  },
+  "error": "null",
+  "id": "string",
+  "kind": "string",
+  "model": "string",
+  "object": "string",
+  "operation": "null|string",
+  "outputs": [
+   {
+    "asset_id": "string",
+    "output": "string",
+    "seed": "number",
+    "step": "string"
+   }
+  ],
+  "progress": {
+   "done": "number",
+   "failed": "number",
+   "queue_position": "null",
+   "total": "number"
+  },
+  "project": "null|string",
+  "request": {
+   "fps": "number",
+   "frames": "number",
+   "guidance": "number",
+   "height": "number",
+   "model": "string",
+   "n": "number",
+   "negative_prompt": "string",
+   "prompt": "string",
+   "sampler": "string",
+   "scheduler": "string",
+   "seconds": "number",
+   "seed": "number",
+   "steps": "number",
+   "width": "number",
+   "workflow_inputs": {
+    "base.steps": "number"
+   },
+   "workflow_version": "number"
+  },
+  "request_ids": [
+   "string"
+  ],
+  "source_assets": [
+   "string"
+  ],
+  "started": "null",
+  "status": "string",
+  "usage": {
+   "cost": "null",
+   "gpu_seconds": "null"
+  }
+ },
+ "GET /owg/jobs/{identifier} 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/jobs/{identifier} 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/jobs/{identifier}/cancel 200": {
+  "application": "null",
+  "application_declared": "null",
+  "completed": "number",
+  "conversation": "null",
+  "created": "number",
+  "effective": {
+   "outputs": [
+    {
+     "asset_id": "string",
+     "height": "number",
+     "seconds": "number",
+     "width": "number"
+    }
+   ]
+  },
+  "error": "null",
+  "id": "string",
+  "kind": "string",
+  "model": "string",
+  "object": "string",
+  "operation": "null",
+  "outputs": [
+   {
+    "asset_id": "string"
+   }
+  ],
+  "progress": {
+   "done": "number",
+   "failed": "number",
+   "queue_position": "null",
+   "total": "number"
+  },
+  "project": "null",
+  "request": {
+   "fps": "number",
+   "frames": "number",
+   "guidance": "number",
+   "height": "number",
+   "model": "string",
+   "negative_prompt": "string",
+   "prompt": "string",
+   "sampler": "string",
+   "scheduler": "string",
+   "seconds": "number",
+   "seed": "number",
+   "steps": "number",
+   "width": "number"
+  },
+  "request_ids": [],
+  "source_assets": [],
+  "started": "null",
+  "status": "string",
+  "usage": {
+   "cost": "null",
+   "gpu_seconds": "null"
+  }
+ },
+ "POST /owg/jobs/{identifier}/cancel 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/jobs/{identifier}/cancel 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/jobs/{identifier}/events 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/jobs/{identifier}/events 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/sso/access/accounts/{name} 200": {
+  "apps": [
+   {
+    "allowed": "bool",
+    "client_id": "string",
+    "enabled": "bool",
+    "group": "bool",
+    "title": "string"
+   }
+  ]
+ },
+ "GET /owg/sso/access/accounts/{name} 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/access/accounts/{name} 200": {
+  "apps": [
+   {
+    "allowed": "bool",
+    "client_id": "string",
+    "enabled": "bool",
+    "group": "bool",
+    "title": "string"
+   }
+  ]
+ },
+ "POST /owg/sso/access/accounts/{name} 400": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/access/accounts/{name} 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/sso/access/groups/{name} 200": {
+  "apps": [
+   {
+    "allowed": "bool",
+    "client_id": "string",
+    "enabled": "bool",
+    "title": "string"
+   }
+  ]
+ },
+ "POST /owg/sso/access/groups/{name} 200": {
+  "apps": [
+   {
+    "allowed": "bool",
+    "client_id": "string",
+    "enabled": "bool",
+    "title": "string"
+   }
+  ]
+ },
+ "POST /owg/sso/access/groups/{name} 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/adopt 200": {
+  "expires": "number",
+  "session": "string"
+ },
+ "POST /owg/sso/adopt 404": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/sso/apps 200": {
+  "apps": [
+   {
+    "account": "string",
+    "client_id": "string",
+    "description": "string",
+    "enabled": "bool",
+    "groups": [
+     "string"
+    ],
+    "home": "string",
+    "icon": "string",
+    "kind": "string",
+    "logout_redirects": [
+     "string"
+    ],
+    "models": "bool",
+    "offline": "bool",
+    "redirects": [
+     "string"
+    ],
+    "sign_in_page": "bool",
+    "title": "string",
+    "trusted": "bool"
+   }
+  ],
+  "issuer": "string",
+  "scopes": [
+   "string"
+  ]
+ },
+ "DELETE /owg/sso/apps/{name} 200": {
+  "removed": "string"
+ },
+ "GET /owg/sso/apps/{name} 200": {
+  "account": "string",
+  "client_id": "string",
+  "description": "string",
+  "enabled": "bool",
+  "groups": [
+   "string"
+  ],
+  "home": "string",
+  "icon": "string",
+  "kind": "string",
+  "logout_redirects": [
+   "string"
+  ],
+  "models": "bool",
+  "offline": "bool",
+  "redirects": [
+   "string"
+  ],
+  "sign_in_page": "bool",
+  "title": "string",
+  "trusted": "bool"
+ },
+ "GET /owg/sso/apps/{name} 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/sso/apps/{name} 404": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/apps/{name} 200": {
+  "account": "string",
+  "client_id": "string",
+  "description": "string",
+  "enabled": "bool",
+  "groups": [
+   "string"
+  ],
+  "home": "string",
+  "icon": "string",
+  "kind": "string",
+  "logout_redirects": [
+   "string"
+  ],
+  "models": "bool",
+  "offline": "bool",
+  "redirects": [
+   "string"
+  ],
+  "sign_in_page": "bool",
+  "title": "string",
+  "trusted": "bool"
+ },
+ "POST /owg/sso/apps/{name} 201": {
+  "account": "string",
+  "client_id": "string",
+  "client_secret": "string",
+  "description": "string",
+  "enabled": "bool",
+  "groups": [
+   "string"
+  ],
+  "home": "string",
+  "icon": "string",
+  "kind": "string",
+  "logout_redirects": [
+   "string"
+  ],
+  "models": "bool",
+  "offline": "bool",
+  "redirects": [
+   "string"
+  ],
+  "sign_in_page": "bool",
+  "title": "string",
+  "trusted": "bool"
+ },
+ "POST /owg/sso/apps/{name} 400": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/apps/{name} 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/apps/{name}/secret 200": {
+  "client_secret": "string"
+ },
+ "POST /owg/sso/authorize 200": {
+  "challenge": "string",
+  "redirect": "string"
+ },
+ "POST /owg/sso/authorize 400": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /owg/sso/authorize 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/challenges/{challenge}/cancel 200": {
+  "redirect": "string"
+ },
+ "POST /owg/sso/challenges/{challenge}/sign-in 200": {
+  "redirect_to": "string"
+ },
+ "POST /owg/sso/challenges/{challenge}/sign-in 401": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/challenges/{challenge}/sign-in 403": {
+  "error": {
+   "code": "null|string",
+   "message": "string",
+   "secret": "string",
+   "type": "string",
+   "uri": "string"
+  }
+ },
+ "POST /owg/sso/challenges/{challenge}/sign-in 429": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/sso/challenges/{rest:path} 200": {
+  "app": "string",
+  "expires_in": "number",
+  "login_hint": "null",
+  "scopes": [
+   "string"
+  ],
+  "trusted": "bool"
+ },
+ "GET /owg/sso/challenges/{rest:path} 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/sso/challenges/{rest:path} 503": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/sso/config 200": {
+  "busy": "number",
+  "can": [],
+  "cards": [],
+  "console": "string",
+  "holds": [],
+  "issuer": "string",
+  "loaded": [],
+  "memory": {},
+  "models": [],
+  "plugins": [],
+  "programs": [],
+  "running": [],
+  "sign_in_page": "string",
+  "sign_in_page_health": "string",
+  "waiting": []
+ },
+ "GET /owg/sso/config 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /owg/sso/config 503": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /owg/sso/consent 200": {
+  "redirect": "string"
+ },
+ "POST /owg/sso/console 200": {
+  "ticket": "null|string"
+ },
+ "POST /owg/sso/console/redeem 200": {
+  "ends": "number",
+  "key": "string",
+  "name": "string"
+ },
+ "POST /owg/sso/end-session 200": {
+  "redirect": "string",
+  "signed_out": "bool"
+ },
+ "GET /owg/sso/my-apps 200": {
+  "apps": [
+   {
+    "client_id": "string",
+    "description": "null|string",
+    "home": "null|string",
+    "icon": "null|string",
+    "sign_in_page": "bool",
+    "title": "string"
+   }
+  ]
+ },
+ "GET /owg/sso/my-apps 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /owg/sso/resume 200": {
+  "consent": {
+   "app": "string",
+   "challenge": "string",
+   "name": "string",
+   "scopes": [
+    {
+     "means": "string",
+     "scope": "string"
+    }
+   ]
+  },
+  "expires": "number",
+  "redirect": "string",
+  "session": "string"
+ },
+ "POST /owg/sso/resume 403": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "GET /owg/sso/sessions 200": {
+  "offline_grants": [
+   {
+    "app": "string",
+    "created": "number",
+    "expires": "number",
+    "id": "string"
+   }
+  ],
+  "sessions": [
+   {
+    "agent": "string",
+    "apps": [
+     "string"
+    ],
+    "created": "number",
+    "current": "bool",
+    "expires": "number",
+    "id": "string",
+    "last_seen": "number",
+    "peer": "string",
+    "second_step": "bool",
+    "via": "string"
+   }
+  ]
+ },
+ "GET /owg/sso/sessions 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /owg/sso/sessions/{sid} 200": {
+  "ended": "bool",
+  "offline": "bool"
+ },
+ "DELETE /owg/sso/sessions/{sid} 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /owg/sso/sessions/{sid} 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/diarizations 200": {
+  "speaker_turns": [
+   {
+    "end": "number",
+    "speaker": "string",
+    "start": "number"
+   }
+  ]
+ },
+ "POST /v1/audio/generations 200": {
+  "data": [
+   {
+    "asset_id": "string"
+   }
+  ]
+ },
+ "POST /v1/audio/generations 202": {
+  "id": "string",
+  "model": "string",
+  "object": "string",
+  "status": "string"
+ },
+ "POST /v1/audio/generations 400": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/audio/generations 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/audio/generations 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/generations 429": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/audio/generations 502": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/audio/generations 504": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/speech 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/audio/speech 404": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/speech 503": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/transcriptions 200": {
+  "duration": "number",
+  "language": "string",
+  "segments": [
+   {
+    "end": "number",
+    "start": "number",
+    "text": "string"
+   }
+  ],
+  "text": "string",
+  "words": [
+   {
+    "end": "number",
+    "start": "number",
+    "word": "string"
+   }
+  ]
+ },
+ "POST /v1/audio/transcriptions 400": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/transcriptions 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/audio/transcriptions 404": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/audio/transcriptions 503": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/audio/transcriptions/jobs 200": {
+  "data": [],
+  "object": "string"
+ },
+ "GET /v1/audio/transcriptions/jobs 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/transcriptions/jobs 404": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "DELETE /v1/audio/transcriptions/jobs/{identifier} 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/audio/transcriptions/jobs/{identifier} 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/transcriptions/jobs/{identifier}/cancel 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/audio/transcriptions/jobs/{identifier}/content 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/audio/translations 200": {
+  "arguments": [
+   "string"
+  ],
+  "around": {
+   "CUDA_DEVICE_ORDER": "string",
+   "GGML_CUDA_DISABLE_GRAPHS": "null"
+  },
+  "body": "string",
+  "headers": {
+   "accept": "string",
+   "accept-encoding": "string",
+   "connection": "string",
+   "content-length": "string",
+   "content-type": "string",
+   "host": "string",
+   "traceparent": "string",
+   "user-agent": "string",
+   "x-request-id": "string",
+   "x-suite-statement": "string"
+  },
+  "path": "string",
+  "pid": "number",
+  "text": "string"
+ },
+ "POST /v1/audio/translations 400": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/batches 200": {
+  "data": [
+   {
+    "cancelled_at": "null",
+    "completed_at": "number",
+    "completion_window": "string",
+    "created_at": "number",
+    "endpoint": "string",
+    "error_file_id": "null|string",
+    "errors": "null",
+    "id": "string",
+    "in_progress_at": "number",
+    "input_file_id": "string",
+    "metadata": {
+     "for": "string"
+    },
+    "object": "string",
+    "output_file_id": "string",
+    "request_counts": {
+     "completed": "number",
+     "failed": "number",
+     "total": "number"
+    },
+    "status": "string"
+   }
+  ],
+  "has_more": "bool",
+  "object": "string"
+ },
+ "POST /v1/batches 200": {
+  "cancelled_at": "null",
+  "completed_at": "null",
+  "completion_window": "string",
+  "created_at": "number",
+  "endpoint": "string",
+  "error_file_id": "null",
+  "errors": "null",
+  "id": "string",
+  "in_progress_at": "number",
+  "input_file_id": "string",
+  "metadata": {
+   "for": "string"
+  },
+  "object": "string",
+  "output_file_id": "null",
+  "request_counts": {
+   "completed": "number",
+   "failed": "number",
+   "total": "number"
+  },
+  "status": "string"
+ },
+ "POST /v1/batches 400": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/batches 404": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/batches/{number} 200": {
+  "cancelled_at": "null|number",
+  "completed_at": "null|number",
+  "completion_window": "string",
+  "created_at": "number",
+  "endpoint": "string",
+  "error_file_id": "null|string",
+  "errors": "null",
+  "id": "string",
+  "in_progress_at": "number",
+  "input_file_id": "string",
+  "metadata": {
+   "benchmark": "string",
+   "benchmark_version": "null|number",
+   "for": "string",
+   "machine": "string",
+   "model": "string"
+  },
+  "object": "string",
+  "output_file_id": "null|string",
+  "request_counts": {
+   "completed": "number",
+   "failed": "number",
+   "total": "number"
+  },
+  "status": "string"
+ },
+ "GET /v1/batches/{number} 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/batches/{number} 404": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/batches/{number}/cancel 200": {
+  "cancelled_at": "null|number",
+  "completed_at": "null",
+  "completion_window": "string",
+  "created_at": "number",
+  "endpoint": "string",
+  "error_file_id": "null|string",
+  "errors": "null",
+  "id": "string",
+  "in_progress_at": "number",
+  "input_file_id": "string",
+  "metadata": {
+   "benchmark": "string",
+   "benchmark_version": "null|number",
+   "machine": "string",
+   "model": "string",
+   "name": "string"
+  },
+  "object": "string",
+  "output_file_id": "null|string",
+  "request_counts": {
+   "completed": "number",
+   "failed": "number",
+   "total": "number"
+  },
+  "status": "string"
+ },
+ "POST /v1/batches/{number}/cancel 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/batches/{number}/cancel 404": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/chat/completions 200": {
+  "ok": "bool"
+ },
+ "POST /v1/chat/completions 200": {
+  "answer": "string",
+  "answered_by": "string",
+  "arguments": [
+   "string"
+  ],
+  "around": {
+   "CUDA_DEVICE_ORDER": "null|string",
+   "GGML_CUDA_DISABLE_GRAPHS": "null|string"
+  },
+  "body": "string",
+  "caller": "string",
+  "choices": [
+   "null|string\", \"reasoning_content\": \"string\", \"role\": \"string\", \"tool_calls\": [{\"function\": {\"arguments\": \"string\", \"name\": \"string\"}, \"id\": \"string\", \"type\": \"string\"}]}}|string\", \"role\": \"string\", \"tool_calls\": [{\"function\": {\"arguments\": \"string\", \"name\": \"string\"}, \"id\": \"string\", \"type\": \"string\"}]}}|{\"finish_reason\": \"string\", \"index\": \"number\", \"logprobs\": {\"content\": [{\"bytes\": [\"number\"], \"logprob\": \"number\", \"question_id\": \"string\", \"token\": \"string\", \"top_logprobs\": [{\"bytes\": [\"number\"], \"logprob\": \"number\", \"token\": \"string\"}]}]}, \"message\": {\"content\": \"string\", \"role\": \"string\"}}|{\"finish_reason\": \"string\", \"index\": \"number\", \"message\": {\"content\": \"string\", \"plugin_events\": [{\"input\": {\"path\": \"string\"}, \"name\": \"string\", \"output\": \"string\", \"session_id\": \"string\", \"subtype\": \"string\", \"text\": \"string\", \"type\": \"string\"}], \"reasoning_content\": \"string\", \"role\": \"string\"}}|{\"finish_reason\": \"string\", \"index\": \"number\", \"message\": {\"content\": \"string\", \"role\": \"string\"}}|{\"finish_reason\": \"string\", \"message\": {\"content\": \"null|{\"finish_reason\": \"string\", \"message\": {\"content\": \"null\", \"tool_calls\": [{\"function\": {\"arguments\": \"string\", \"name\": \"string\"}, \"id\": \"string\", \"type\": \"string\"}]}}|{\"finish_reason\": \"string\", \"message\": {\"content\": \"string\", \"refusal\": \"string\"}}|{\"finish_reason\": \"string\", \"message\": {\"content\": \"string\", \"role\": \"string\"}}|{\"finish_reason\": \"string\", \"message\": {\"content\": \"string\"}}|{\"finish_reason\": \"string\", \"message\": {\"content\": [], \"role\": \"string\"}}|{\"finish_reason\": \"string\", \"message\": {\"content\": [{\"text\": \"string\", \"type\": \"string\"}]}}|{\"message\": {\"content\": \"string\"}}"
+  ],
+  "created": "number",
+  "error": {
+   "code": "number",
+   "message": "string"
+  },
+  "from": "string",
+  "headers": {
+   "accept": "string",
+   "accept-encoding": "string",
+   "authorization": "string",
+   "connection": "string",
+   "content-length": "string",
+   "content-type": "string",
+   "host": "string",
+   "traceparent": "string",
+   "user-agent": "string",
+   "x-request-id": "string",
+   "x-suite-statement": "string"
+  },
+  "id": "string",
+  "key": "null|string",
+  "machine": "string",
+  "method": "string",
+  "model": "string",
+  "object": "string",
+  "path": "string",
+  "pid": "number",
+  "port": "number",
+  "query": "string",
+  "sensitivity": "string",
+  "sent": "string",
+  "timings": {
+   "cache_n": "bool|number",
+   "predicted_ms": "number",
+   "prompt_ms": "number"
+  },
+  "trace": "string",
+  "usage": {
+   "completion_tokens": "number",
+   "completion_tokens_details": {
+    "reasoning_tokens": "bool|null|number|string"
+   },
+   "cost": "number",
+   "prompt_tokens": "bool|number",
+   "total_tokens": "number"
+  }
+ },
+ "POST /v1/chat/completions 400": {
+  "error": {
+   "code": "null|string",
+   "loaded_context": "number",
+   "max_context": "number",
+   "message": "string",
+   "n_ctx": "number",
+   "n_prompt_tokens": "number",
+   "type": "string"
+  }
+ },
+ "POST /v1/chat/completions 401": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/chat/completions 403": {
+  "error": {
+   "code": "null|string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/chat/completions 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/chat/completions 409": {
+  "error": {
+   "code": "null|string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/chat/completions 429": {
+  "error": {
+   "code": "null|string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/chat/completions 500": {
+  "error": {
+   "code": "string",
+   "message": "string"
+  }
+ },
+ "POST /v1/chat/completions 502": {
+  "error": {
+   "code": "null|string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/chat/completions 503": {
+  "error": {
+   "code": "null|string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/chat/completions 504": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/classifier 200": {
+  "answers": {
+   "rating": {
+    "confidence": "number",
+    "legend": {
+     "0": "string",
+     "1": "string",
+     "2": "string"
+    },
+    "probabilities": {
+     "0": "number",
+     "1": "number",
+     "2": "number"
+    },
+    "score": "number",
+    "type": "string"
+   },
+   "route": {
+    "choice": "string",
+    "confidence": "number",
+    "probabilities": {
+     "billing": "number",
+     "support": "number"
+    },
+    "type": "string"
+   },
+   "urgent": {
+    "noul": "number",
+    "type": "string"
+   }
+  },
+  "model": "string",
+  "usage": {
+   "input_tokens": "number",
+   "output_tokens": "number"
+  }
+ },
+ "POST /v1/completions 200": {
+  "arguments": [
+   "string"
+  ],
+  "around": {
+   "CUDA_DEVICE_ORDER": "string",
+   "GGML_CUDA_DISABLE_GRAPHS": "null"
+  },
+  "body": "string",
+  "headers": {
+   "accept": "string",
+   "accept-encoding": "string",
+   "connection": "string",
+   "content-length": "string",
+   "content-type": "string",
+   "host": "string",
+   "traceparent": "string",
+   "user-agent": "string",
+   "x-request-id": "string",
+   "x-suite-statement": "string"
+  },
+  "path": "string",
+  "pid": "number"
+ },
+ "POST /v1/completions 403": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/completions 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/embeddings 200": "[]|bool|number\"], \"index\": \"number\"}], \"timings\": {\"cache_n\": \"number\"}, \"truncated\": \"bool\", \"usage\": {\"prompt_tokens\": \"number\"}}|{\"body\": \"string\", \"caller\": \"string\", \"from\": \"string\", \"key\": \"null\", \"method\": \"string\", \"path\": \"string\", \"port\": \"number\", \"query\": \"string\", \"trace\": \"null\"}|{\"data\": [{\"embedding\": [\"[\\\"number\\\"]|{\"data\": [{\"embedding\": [\"number\"], \"index\": \"number\"}], \"timings\": \"null\", \"usage\": {\"prompt_tokens\": \"number\"}}|{\"data\": [{\"embedding\": [\"number\"], \"index\": \"number\"}], \"usage\": {\"prompt_tokens\": \"number\", \"total_tokens\": \"number\"}}|{\"data\": [{\"embedding\": [\"number\"], \"index\": \"number\"}]}",
+ "POST /v1/embeddings 400": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/embeddings 404": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/embeddings 409": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/embeddings 429": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/embeddings 503": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/files 200": {
+  "data": [],
+  "object": "string"
+ },
+ "POST /v1/files 200": {
+  "bytes": "number",
+  "created_at": "number",
+  "filename": "string",
+  "id": "string",
+  "object": "string",
+  "purpose": "string"
+ },
+ "POST /v1/files 400": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/files 413": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /v1/files/{number} 200": {
+  "deleted": "bool",
+  "id": "string",
+  "object": "string"
+ },
+ "GET /v1/files/{number} 404": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/files/{number}/content 200": {
+  "body": {
+   "model": "string"
+  },
+  "custom_id": "string",
+  "error": "null|{\"code\": \"null\", \"message\": \"string\", \"type\": \"string\"}|{\"code\": \"string\", \"message\": \"string\", \"type\": \"string\"}",
+  "id": "string",
+  "method": "string",
+  "response": {
+   "body": {
+    "arguments": [
+     "string"
+    ],
+    "around": {
+     "CUDA_DEVICE_ORDER": "string",
+     "GGML_CUDA_DISABLE_GRAPHS": "null"
+    },
+    "body": "string",
+    "error": {
+     "code": "null|string",
+     "message": "string",
+     "type": "string"
+    },
+    "headers": {
+     "accept": "string",
+     "accept-encoding": "string",
+     "connection": "string",
+     "content-length": "string",
+     "content-type": "string",
+     "host": "string",
+     "traceparent": "string",
+     "user-agent": "string",
+     "x-request-id": "string",
+     "x-suite-statement": "string"
+    },
+    "path": "string",
+    "pid": "number",
+    "sample": "number"
+   },
+   "request_id": "string",
+   "status_code": "number"
+  },
+  "url": "string"
+ },
+ "GET /v1/files/{number}/content 404": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/holds 200": {
+  "data": [
+   {
+    "expires_at": "number",
+    "id": "string",
+    "models": [
+     "string"
+    ],
+    "node": "string",
+    "object": "string",
+    "seconds": "number",
+    "seconds_left": "number"
+   }
+  ],
+  "object": "string",
+  "unavailable_nodes": []
+ },
+ "POST /v1/holds 201": {
+  "expires_at": "number",
+  "id": "string",
+  "models": [
+   "string"
+  ],
+  "node": "string",
+  "object": "string",
+  "seconds": "number",
+  "seconds_left": "number"
+ },
+ "POST /v1/holds 400": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/holds 401": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/holds 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/holds 404": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/holds 503": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "DELETE /v1/holds/{id} 200": {
+  "id": "string",
+  "object": "string",
+  "released": "bool"
+ },
+ "GET /v1/holds/{id} 200": {
+  "expires_at": "number",
+  "id": "string",
+  "models": [
+   "string"
+  ],
+  "node": "string",
+  "object": "string",
+  "seconds": "number",
+  "seconds_left": "number"
+ },
+ "GET /v1/holds/{id} 404": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/holds/{id} 200": {
+  "expires_at": "number",
+  "id": "string",
+  "models": [
+   "string"
+  ],
+  "node": "string",
+  "object": "string",
+  "seconds": "number",
+  "seconds_left": "number"
+ },
+ "POST /v1/images/edits 200": {
+  "created": "number",
+  "data": [
+   {
+    "b64_json": "string",
+    "background": "string",
+    "created_at": "number",
+    "elapsed_seconds": "number",
+    "height": "number",
+    "mask_mode": "null|string",
+    "native_seconds": "number",
+    "output_format": "string",
+    "quality": "string",
+    "seed": "null|number",
+    "settings": {
+     "cfg_scale": "number",
+     "control": {
+      "edges": "bool",
+      "strength": "number"
+     },
+     "detail_resize": {
+      "height": "number",
+      "width": "number"
+     },
+     "guidance": "number",
+     "height": "number",
+     "model": "string",
+     "n": "number",
+     "prompt": "string",
+     "reference_megapixels": "number",
+     "sampler": "string",
+     "scheduler": "string",
+     "seed": "number",
+     "steps": "number",
+     "strength": "number",
+     "upscale": "number",
+     "upscale_with": {
+      "factor": "number",
+      "tile": "number",
+      "upscaler": "string"
+     },
+     "width": "number"
+    },
+    "size": "string",
+    "width": "number"
+   }
+  ]
+ },
+ "POST /v1/images/edits 202": {
+  "id": "string",
+  "model": "string",
+  "object": "string",
+  "status": "string"
+ },
+ "POST /v1/images/edits 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/images/edits 429": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/images/edits 502": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/images/generations 200": {
+  "created": "number",
+  "data": [
+   {
+    "asset_id": "string",
+    "asset_url": "string",
+    "b64_json": "string",
+    "background": "string",
+    "created_at": "number",
+    "elapsed_seconds": "number",
+    "height": "number",
+    "item": "number",
+    "mask_mode": "null",
+    "native_seconds": "number",
+    "output": "string",
+    "output_format": "string",
+    "position": "number",
+    "quality": "string",
+    "request_id": "string",
+    "seed": "number",
+    "settings": {
+     "advanced": {
+      "cache_mode": "string",
+      "cache_option": "string",
+      "custom_sigmas": [
+       "number"
+      ],
+      "eta": "number",
+      "flow_shift": "number",
+      "hires": {
+       "denoising_strength": "number",
+       "steps": "number",
+       "target_height": "number",
+       "target_width": "number",
+       "upscaler": "string"
+      },
+      "img_cfg": "number",
+      "slg": {
+       "layer_end": "number",
+       "layer_start": "number",
+       "layers": [
+        "number"
+       ],
+       "scale": "number"
+      },
+      "vae_tiling": "bool"
+     },
+     "cfg_scale": "number",
+     "control": {
+      "edges": "bool",
+      "strength": "number"
+     },
+     "guidance": "number",
+     "height": "number",
+     "model": "string",
+     "n": "number",
+     "negative_prompt": "string",
+     "prompt": "string",
+     "reference_megapixels": "number",
+     "sampler": "string",
+     "scheduler": "string",
+     "seed": "number",
+     "steps": "number",
+     "strength": "number",
+     "upscale": "number",
+     "width": "number"
+    },
+    "size": "string",
+    "source": "string",
+    "stages": {
+     "base": {
+      "cfg_scale": "number",
+      "model": "string",
+      "prompt": "string",
+      "sampler": "string",
+      "scheduler": "string",
+      "seed": "number",
+      "size": "string",
+      "steps": "number"
+     }
+    },
+    "step": "string",
+    "width": "number"
+   }
+  ],
+  "workflow": {
+   "api_name": "string",
+   "id": "string",
+   "version": "number"
+  }
+ },
+ "POST /v1/images/generations 400": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/images/generations 401": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/images/generations 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/images/generations 404": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/images/generations 502": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/images/generations 504": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/models 200": {
+  "available_machines": [
+   "string"
+  ],
+  "body": "string",
+  "caller": "string",
+  "data": [
+   {
+    "adaptor": {
+     "instance": "string",
+     "plugin": "string",
+     "profile": "string"
+    },
+    "architecture": {
+     "output_modalities": [
+      "string"
+     ]
+    },
+    "audio_profile": {
+     "commercial": "string",
+     "defaults": {
+      "speed": "number"
+     },
+     "device": "string",
+     "family": "string",
+     "help": "string",
+     "kind": "string",
+     "licence": "string",
+     "limits": {
+      "max_audio_mib": "number",
+      "max_seconds": "number",
+      "max_takes": "number",
+      "max_text_chars": "number"
+     },
+     "lyrics": "bool",
+     "lyrics_required": "bool",
+     "modes": [
+      "string"
+     ],
+     "options": [
+      {
+       "max": "number",
+       "min": "number",
+       "name": "string",
+       "type": "string",
+       "values": [
+        "string"
+       ]
+      }
+     ],
+     "translates": "bool",
+     "turbo": "bool"
+    },
+    "availability": "string",
+    "available": "bool",
+    "build": "string",
+    "capabilities": {
+     "adapters": "bool",
+     "agent_tools": "bool",
+     "alignment": "bool",
+     "audio": "bool|string",
+     "caller_tools": "bool",
+     "chat": "bool",
+     "classifier": "string",
+     "clone": "bool",
+     "design": "bool",
+     "diarization": "bool",
+     "embeddings": "bool",
+     "gpu_split": "bool",
+     "image_editing": "bool",
+     "image_generation": "bool",
+     "image_streaming": "bool",
+     "images": "bool",
+     "json_schema": "bool",
+     "limits": {
+      "body_bytes": "number",
+      "choices": "number",
+      "max_head_tokens": "number",
+      "questions": "number",
+      "score_levels": "number",
+      "whole_prompt_batch": "bool"
+     },
+     "load_probes": "bool",
+     "masks": "bool",
+     "music": "bool",
+     "native_probes": "bool",
+     "parallel": "number",
+     "prompt_rendering": "bool",
+     "raw_completion": "bool",
+     "reasoning": "bool",
+     "rerank": "bool",
+     "sound": "bool",
+     "speech": "bool",
+     "stream": "bool",
+     "streaming": "bool",
+     "tokenize": "bool",
+     "tools": "bool",
+     "transcription": "bool",
+     "translates": "bool",
+     "version": "number",
+     "video_generation": "bool"
+    },
+    "chat_template_caps": {
+     "reasoning_effort_levels": [
+      "string"
+     ],
+     "supports_reasoning_effort": "bool",
+     "supports_tool_calls": "bool",
+     "supports_tools": "bool"
+    },
+    "content_sha256": "string",
+    "context": {
+     "guaranteed": "number",
+     "max": "number"
+    },
+    "context_tokens": "number",
+    "created": "number",
+    "embedding": "bool",
+    "enabled": "bool",
+    "engine_id": "string",
+    "estimated_wait": "number",
+    "fingerprint": "string",
+    "gateway": "string",
+    "id": "string",
+    "image_workflow": {
+     "control": "bool",
+     "defaults": {
+      "cfg_scale": "number",
+      "guidance": "number",
+      "height": "number",
+      "n": "number",
+      "sampler": "string",
+      "scheduler": "string",
+      "seed": "number",
+      "steps": "number",
+      "upscale": "number",
+      "width": "number"
+     },
+     "exclusive": "bool",
+     "family": "string",
+     "limits": {
+      "max_height": "number",
+      "max_images": "number",
+      "max_pixels": "number",
+      "max_references": "number",
+      "max_steps": "number",
+      "max_upscale": "number",
+      "max_width": "number"
+     },
+     "loras": {},
+     "qualification": {
+      "carried": "bool",
+      "failed": "string",
+      "last": "null",
+      "pending": "bool",
+      "running": "bool",
+      "stale": "bool"
+     },
+     "reference_megapixels": "number",
+     "references": "string",
+     "split_mode": "string",
+     "upscaling": "bool"
+    },
+    "limits": {
+     "body_bytes": "number",
+     "choices": "number",
+     "max_head_tokens": "number",
+     "questions": "number",
+     "score_levels": "number",
+     "whole_prompt_batch": "bool"
+    },
+    "loaded_context": "number",
+    "local_model_guard": "bool",
+    "locations": [
+     {
+      "availability": "string",
+      "build": "string",
+      "capabilities": {
+       "adapters": "bool",
+       "alignment": "bool",
+       "audio": "bool|string",
+       "chat": "bool",
+       "classifier": "string",
+       "clone": "bool",
+       "design": "bool",
+       "diarization": "bool",
+       "embeddings": "bool",
+       "gpu_split": "bool",
+       "image_editing": "bool",
+       "image_generation": "bool",
+       "image_streaming": "bool",
+       "images": "bool",
+       "json_schema": "bool",
+       "limits": {
+        "body_bytes": "number",
+        "choices": "number",
+        "max_head_tokens": "number",
+        "questions": "number",
+        "score_levels": "number",
+        "whole_prompt_batch": "bool"
+       },
+       "load_probes": "bool",
+       "masks": "bool",
+       "music": "bool",
+       "native_probes": "bool",
+       "parallel": "number",
+       "prompt_rendering": "bool",
+       "raw_completion": "bool",
+       "reasoning": "bool",
+       "rerank": "bool",
+       "sound": "bool",
+       "speech": "bool",
+       "streaming": "bool",
+       "tokenize": "bool",
+       "tools": "bool",
+       "transcription": "bool",
+       "version": "number"
+      },
+      "chat_template_caps": {
+       "reasoning_effort_levels": [
+        "string"
+       ],
+       "supports_reasoning_effort": "bool",
+       "supports_tool_calls": "bool",
+       "supports_tools": "bool"
+      },
+      "content_sha256": "string",
+      "context": {
+       "guaranteed": "number",
+       "max": "number"
+      },
+      "context_tokens": "number",
+      "embedding": "bool",
+      "enabled": "bool",
+      "engine_id": "string",
+      "estimated_wait": "number",
+      "fingerprint": "string",
+      "id": "string",
+      "loaded_context": "number",
+      "local_model_guard": "bool",
+      "machine": "string",
+      "model_id": "string",
+      "owned_by": "string",
+      "parameters": {
+       "cfg_scale": {
+        "max": "number",
+        "min": "number"
+       },
+       "guidance": {
+        "max": "number",
+        "min": "number"
+       },
+       "height": {
+        "max": "number",
+        "min": "number",
+        "step": "number"
+       },
+       "limits": {
+        "max_audio_mib": "number",
+        "max_seconds": "number",
+        "max_takes": "number",
+        "max_text_chars": "number"
+       },
+       "loras": {},
+       "mask": {
+        "requires": "string",
+        "supported": "bool"
+       },
+       "max_pixels": "number",
+       "max_seconds": "number",
+       "modes": [
+        "string"
+       ],
+       "options": [],
+       "references": {
+        "max": "number",
+        "min": "number"
+       },
+       "sampler": [
+        "string"
+       ],
+       "scheduler": [
+        "string"
+       ],
+       "steps": {
+        "max": "number",
+        "min": "number"
+       },
+       "voices": {
+        "instructions": "bool",
+        "presets": [],
+        "reference": "bool",
+        "saved": "string"
+       },
+       "width": {
+        "max": "number",
+        "min": "number",
+        "step": "number"
+       }
+      }
+     }
+    ],
+    "logical_id": "string",
+    "machine": "string",
+    "machines": [
+     "string"
+    ],
+    "model_id": "string",
+    "name": "string",
+    "name_history": [
+     {
+      "name": "string",
+      "since": "number",
+      "until": "null|number"
+     }
+    ],
+    "network": "string",
+    "object": "string",
+    "order": "number",
+    "owned_by": "string",
+    "parameters": {
+     "cfg_scale": {
+      "max": "number",
+      "min": "number"
+     },
+     "guidance": {
+      "max": "number",
+      "min": "number"
+     },
+     "height": {
+      "max": "number",
+      "min": "number",
+      "step": "number"
+     },
+     "languages": [
+      "string"
+     ],
+     "limits": {
+      "max_audio_mib": "number",
+      "max_seconds": "number",
+      "max_takes": "number",
+      "max_text_chars": "number"
+     },
+     "loras": {},
+     "mask": {
+      "requires": "string",
+      "supported": "bool"
+     },
+     "max_pixels": "number",
+     "max_seconds": "number",
+     "modes": [
+      "string"
+     ],
+     "options": [
+      {
+       "max": "number",
+       "min": "number",
+       "name": "string",
+       "type": "string",
+       "values": [
+        "string"
+       ]
+      }
+     ],
+     "references": {
+      "max": "number",
+      "min": "number"
+     },
+     "sampler": [
+      "string"
+     ],
+     "scheduler": [
+      "string"
+     ],
+     "steps": {
+      "max": "number",
+      "min": "number"
+     },
+     "voices": {
+      "instructions": "bool",
+      "presets": [],
+      "reference": "bool",
+      "saved": "string"
+     },
+     "width": {
+      "max": "number",
+      "min": "number",
+      "step": "number"
+     }
+    },
+    "rerank": "bool",
+    "translates": "bool",
+    "type": "string",
+    "video_workflow": {
+     "defaults": {
+      "height": "number",
+      "width": "number"
+     },
+     "limits": {
+      "max_seconds": "number"
+     },
+     "qualification": {
+      "failed": "string",
+      "pending": "bool",
+      "stale": "bool"
+     }
+    }
+   }
+  ],
+  "from": "string",
+  "key": "null",
+  "method": "string",
+  "object": "string",
+  "path": "string",
+  "port": "number",
+  "query": "string",
+  "trace": "null",
+  "unavailable_machines": [
+   "string"
+  ]
+ },
+ "GET /v1/models 401": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/models 403": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/models 404": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/models 429": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/models 503": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/models 504": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/models/{name:path} 200": {
+  "audio_profile": {
+   "defaults": {},
+   "device": "string",
+   "family": "string",
+   "help": "string",
+   "kind": "string",
+   "limits": {
+    "max_audio_mib": "number",
+    "max_seconds": "number"
+   },
+   "options": [
+    {
+     "name": "string",
+     "values": [
+      "string"
+     ]
+    }
+   ],
+   "translates": "bool"
+  },
+  "availability": "string",
+  "build": "string",
+  "capabilities": {
+   "adapters": "bool",
+   "alignment": "bool",
+   "audio": "string",
+   "chat": "bool",
+   "clone": "bool",
+   "design": "bool",
+   "diarization": "bool",
+   "embeddings": "bool",
+   "image_generation": "bool",
+   "images": "bool",
+   "json_schema": "bool",
+   "load_probes": "bool",
+   "music": "bool",
+   "native_probes": "bool",
+   "prompt_rendering": "bool",
+   "raw_completion": "bool",
+   "sound": "bool",
+   "speech": "bool",
+   "streaming": "bool",
+   "tokenize": "bool",
+   "tools": "bool",
+   "transcription": "bool",
+   "translates": "bool",
+   "version": "number"
+  },
+  "content_sha256": "string",
+  "context": {
+   "guaranteed": "number",
+   "max": "number"
+  },
+  "context_tokens": "number",
+  "created": "number",
+  "embedding": "bool",
+  "engine_id": "string",
+  "estimated_wait": "number",
+  "fingerprint": "string",
+  "id": "string",
+  "local_model_guard": "bool",
+  "locations": [
+   {
+    "availability": "string",
+    "build": "string",
+    "capabilities": {
+     "adapters": "bool",
+     "alignment": "bool",
+     "audio": "string",
+     "chat": "bool",
+     "clone": "bool",
+     "design": "bool",
+     "diarization": "bool",
+     "embeddings": "bool",
+     "image_generation": "bool",
+     "images": "bool",
+     "json_schema": "bool",
+     "load_probes": "bool",
+     "music": "bool",
+     "native_probes": "bool",
+     "prompt_rendering": "bool",
+     "raw_completion": "bool",
+     "sound": "bool",
+     "speech": "bool",
+     "streaming": "bool",
+     "tokenize": "bool",
+     "tools": "bool",
+     "transcription": "bool",
+     "translates": "bool",
+     "version": "number"
+    },
+    "content_sha256": "string",
+    "context": {
+     "guaranteed": "number",
+     "max": "number"
+    },
+    "context_tokens": "number",
+    "embedding": "bool",
+    "enabled": "bool",
+    "engine_id": "string",
+    "estimated_wait": "number",
+    "fingerprint": "string",
+    "id": "string",
+    "loaded_context": "number",
+    "machine": "string",
+    "model_id": "string",
+    "parameters": {
+     "languages": [
+      "string"
+     ],
+     "limits": {
+      "max_audio_mib": "number",
+      "max_seconds": "number"
+     },
+     "max_seconds": "number",
+     "modes": [
+      "string"
+     ],
+     "options": [
+      {
+       "name": "string",
+       "values": [
+        "string"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "logical_id": "string",
+  "machines": [
+   "string"
+  ],
+  "model_id": "string",
+  "name_history": [
+   {
+    "name": "string",
+    "since": "number",
+    "until": "null"
+   }
+  ],
+  "network": "string",
+  "object": "string",
+  "order": "number",
+  "owned_by": "string",
+  "parameters": {
+   "languages": [
+    "string"
+   ],
+   "limits": {
+    "max_audio_mib": "number",
+    "max_seconds": "number"
+   },
+   "max_seconds": "number",
+   "modes": [
+    "string"
+   ],
+   "options": [
+    {
+     "name": "string",
+     "values": [
+      "string"
+     ]
+    }
+   ]
+  },
+  "translates": "bool"
+ },
+ "GET /v1/models/{name:path} 401": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/models/{name:path} 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/openapi.json 200": {
+  "components": {
+   "schemas": {
+    "Agent.chat": {
+     "additionalProperties": "bool",
+     "properties": {
+      "messages": {},
+      "model": {},
+      "n": {},
+      "reasoning_effort": {},
+      "stream": {}
+     },
+     "type": "string"
+    },
+    "Batch": {
+     "additionalProperties": "bool",
+     "properties": {
+      "completion_window": {},
+      "endpoint": {},
+      "input_file_id": {},
+      "metadata": {}
+     },
+     "type": "string"
+    },
+    "Classifier": {
+     "additionalProperties": "bool",
+     "properties": {
+      "files": {},
+      "images": {},
+      "messages": {},
+      "model": {},
+      "node": {},
+      "questions": {},
+      "state": {}
+     },
+     "type": "string"
+    },
+    "Classifier.chat": {
+     "additionalProperties": "bool",
+     "properties": {
+      "logprobs": {},
+      "messages": {},
+      "model": {},
+      "node": {},
+      "response_format": {},
+      "stream": {},
+      "top_logprobs": {}
+     },
+     "type": "string"
+    },
+    "Classifier.noul.criteria": {
+     "additionalProperties": "bool",
+     "properties": {
+      "false": {},
+      "true": {}
+     },
+     "type": "string"
+    },
+    "Classifier.property": {
+     "additionalProperties": "bool",
+     "properties": {
+      "description": {},
+      "enum": {},
+      "maximum": {},
+      "minimum": {},
+      "title": {},
+      "type": {},
+      "x-levels": {}
+     },
+     "type": "string"
+    },
+    "Classifier.question": {
+     "additionalProperties": "bool",
+     "properties": {
+      "criteria": {},
+      "instructions": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Classifier.schema": {
+     "additionalProperties": "bool",
+     "properties": {
+      "additionalProperties": {},
+      "description": {},
+      "properties": {},
+      "required": {},
+      "title": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Extraction": {
+     "additionalProperties": "bool",
+     "properties": {
+      "asset_id": {},
+      "detail": {},
+      "instructions": {},
+      "keep_breaks": {},
+      "mark_unclear": {},
+      "model": {},
+      "node": {},
+      "output_format": {},
+      "retry_of": {},
+      "schema": {},
+      "task": {},
+      "temporary": {}
+     },
+     "type": "string"
+    },
+    "Extraction.preset": {
+     "additionalProperties": "bool",
+     "properties": {
+      "name": {},
+      "spec": {}
+     },
+     "type": "string"
+    },
+    "Extraction.review": {
+     "additionalProperties": "bool",
+     "properties": {
+      "data": {},
+      "reviewed": {},
+      "revision": {}
+     },
+     "type": "string"
+    },
+    "File.upload.form": {
+     "additionalProperties": "bool",
+     "properties": {
+      "file": {},
+      "purpose": {}
+     },
+     "type": "string"
+    },
+    "Hold": {
+     "additionalProperties": "bool",
+     "properties": {
+      "models": {},
+      "node": {},
+      "seconds": {}
+     },
+     "type": "string"
+    },
+    "Image": {
+     "additionalProperties": "bool",
+     "properties": {
+      "advanced": {},
+      "background": {},
+      "cfg_scale": {},
+      "control": {},
+      "conversation": {},
+      "detail_resize": {},
+      "guidance": {},
+      "height": {},
+      "image": {},
+      "live_previews": {},
+      "loras": {},
+      "mask": {},
+      "metadata": {},
+      "model": {},
+      "moderation": {},
+      "n": {},
+      "negative_prompt": {},
+      "operation": {},
+      "output_format": {},
+      "partial_images": {},
+      "project": {},
+      "prompt": {},
+      "quality": {},
+      "reference_megapixels": {},
+      "references": {},
+      "response_format": {},
+      "sampler": {},
+      "scheduler": {},
+      "seed": {},
+      "size": {},
+      "steps": {},
+      "stream": {},
+      "strength": {},
+      "upscale": {},
+      "upscale_with": {},
+      "user": {},
+      "width": {}
+     },
+     "type": "string"
+    },
+    "Image.advanced": {
+     "additionalProperties": "bool",
+     "properties": {
+      "cache_mode": {},
+      "cache_option": {},
+      "clip_skip": {},
+      "custom_sigmas": {},
+      "eta": {},
+      "flow_shift": {},
+      "hires": {},
+      "img_cfg": {},
+      "shifted_timestep": {},
+      "slg": {},
+      "vae_tiling": {}
+     },
+     "type": "string"
+    },
+    "Image.control": {
+     "additionalProperties": "bool",
+     "properties": {
+      "edges": {},
+      "image": {},
+      "strength": {}
+     },
+     "type": "string"
+    },
+    "Image.hires": {
+     "additionalProperties": "bool",
+     "properties": {
+      "denoising_strength": {},
+      "scale": {},
+      "steps": {},
+      "upscaler": {}
+     },
+     "type": "string"
+    },
+    "Image.slg": {
+     "additionalProperties": "bool",
+     "properties": {
+      "layer_end": {},
+      "layer_start": {},
+      "layers": {},
+      "scale": {}
+     },
+     "type": "string"
+    },
+    "Image.upscale.with": {
+     "additionalProperties": "bool",
+     "properties": {
+      "factor": {},
+      "tile": {},
+      "upscaler": {}
+     },
+     "type": "string"
+    },
+    "JSON.Schema.keywords": {
+     "additionalProperties": "bool",
+     "properties": {
+      "additionalProperties": {},
+      "description": {},
+      "enum": {},
+      "items": {},
+      "maxItems": {},
+      "maxLength": {},
+      "maximum": {},
+      "minItems": {},
+      "minLength": {},
+      "minimum": {},
+      "pattern": {},
+      "properties": {},
+      "required": {},
+      "title": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Music.and.sound": {
+     "additionalProperties": "bool",
+     "properties": {
+      "audio": {},
+      "background": {},
+      "conversation": {},
+      "duration": {},
+      "instrumental": {},
+      "loop": {},
+      "lyrics": {},
+      "mode": {},
+      "model": {},
+      "n": {},
+      "operation": {},
+      "options": {},
+      "project": {},
+      "prompt": {},
+      "repaint_end": {},
+      "repaint_start": {},
+      "seed": {},
+      "stream": {},
+      "user": {}
+     },
+     "type": "string"
+    },
+    "Own.authenticator": {
+     "additionalProperties": "bool",
+     "properties": {
+      "action": {},
+      "code": {},
+      "password": {}
+     },
+     "type": "string"
+    },
+    "Own.password": {
+     "additionalProperties": "bool",
+     "properties": {
+      "new_password": {},
+      "password": {}
+     },
+     "type": "string"
+    },
+    "Realtime.conversation": {
+     "additionalProperties": "bool",
+     "properties": {
+      "history": {},
+      "instructions": {},
+      "max_output_tokens": {},
+      "model": {},
+      "owner": {},
+      "reasoning_effort": {},
+      "temperature": {}
+     },
+     "type": "string"
+    },
+    "Realtime.function.tool": {
+     "additionalProperties": "bool",
+     "properties": {
+      "description": {},
+      "filler": {},
+      "name": {},
+      "parameters": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Realtime.input": {
+     "additionalProperties": "bool",
+     "properties": {
+      "sample_rate": {}
+     },
+     "type": "string"
+    },
+    "Realtime.output": {
+     "additionalProperties": "bool",
+     "properties": {
+      "audio": {},
+      "text": {}
+     },
+     "type": "string"
+    },
+    "Realtime.session": {
+     "additionalProperties": "bool",
+     "properties": {
+      "conversation": {},
+      "input": {},
+      "output": {},
+      "speech": {},
+      "tool_choice": {},
+      "tool_settings": {},
+      "tools": {},
+      "transcription": {},
+      "turn_detection": {}
+     },
+     "type": "string"
+    },
+    "Realtime.speech": {
+     "additionalProperties": "bool",
+     "properties": {
+      "chunking": {},
+      "model": {},
+      "speed": {},
+      "voice": {}
+     },
+     "type": "string"
+    },
+    "Realtime.tool.settings": {
+     "additionalProperties": "bool",
+     "properties": {
+      "filler": {},
+      "filler_after_ms": {},
+      "parallel": {},
+      "timeout_ms": {}
+     },
+     "type": "string"
+    },
+    "Realtime.transcription": {
+     "additionalProperties": "bool",
+     "properties": {
+      "language": {},
+      "model": {},
+      "partial_every_ms": {},
+      "partials": {}
+     },
+     "type": "string"
+    },
+    "Realtime.turn.detection": {
+     "additionalProperties": "bool",
+     "properties": {
+      "create_response": {},
+      "interrupt_response": {},
+      "min_speech_ms": {},
+      "prefix_padding_ms": {},
+      "silence_ms": {},
+      "threshold": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Rerank": {
+     "additionalProperties": "bool",
+     "properties": {
+      "documents": {},
+      "model": {},
+      "query": {},
+      "return_documents": {},
+      "top_n": {}
+     },
+     "type": "string"
+    },
+    "Responses": {
+     "additionalProperties": "bool",
+     "properties": {
+      "background": {},
+      "conversation": {},
+      "input": {},
+      "instructions": {},
+      "max_output_tokens": {},
+      "model": {},
+      "operation": {},
+      "parallel_tool_calls": {},
+      "previous_response_id": {},
+      "project": {},
+      "store": {},
+      "stream": {},
+      "temperature": {},
+      "text": {},
+      "tool_choice": {},
+      "tools": {},
+      "top_p": {},
+      "truncation": {}
+     },
+     "type": "string"
+    },
+    "Responses.MCP.tool": {
+     "additionalProperties": "bool",
+     "properties": {
+      "allowed_tools": {},
+      "require_approval": {},
+      "server_label": {},
+      "server_url": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Responses.function.call.item": {
+     "additionalProperties": "bool",
+     "properties": {
+      "arguments": {},
+      "call_id": {},
+      "id": {},
+      "name": {},
+      "status": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Responses.function.call.output.item": {
+     "additionalProperties": "bool",
+     "properties": {
+      "call_id": {},
+      "id": {},
+      "output": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Responses.function.tool": {
+     "additionalProperties": "bool",
+     "properties": {
+      "description": {},
+      "name": {},
+      "parameters": {},
+      "strict": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Responses.image.part": {
+     "additionalProperties": "bool",
+     "properties": {
+      "detail": {},
+      "image_url": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Responses.mcp.approval.response.item": {
+     "additionalProperties": "bool",
+     "properties": {
+      "approval_request_id": {},
+      "approve": {},
+      "id": {},
+      "reason": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Responses.message.item": {
+     "additionalProperties": "bool",
+     "properties": {
+      "content": {},
+      "id": {},
+      "role": {},
+      "status": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Responses.text.format": {
+     "additionalProperties": "bool",
+     "properties": {
+      "description": {},
+      "name": {},
+      "schema": {},
+      "strict": {},
+      "type": {}
+     },
+     "type": "string"
+    },
+    "Script": {
+     "additionalProperties": "bool",
+     "properties": {
+      "background": {},
+      "conversation": {},
+      "gap": {},
+      "model": {},
+      "operation": {},
+      "options": {},
+      "project": {},
+      "script": {},
+      "seed": {},
+      "stream": {},
+      "user": {}
+     },
+     "type": "string"
+    },
+    "Script.line": {
+     "additionalProperties": "bool",
+     "properties": {
+      "instructions": {},
+      "text": {},
+      "voice": {},
+      "voice_audio": {},
+      "voice_text": {}
+     },
+     "type": "string"
+    },
+    "Sign.in.page.sign.in": {
+     "additionalProperties": "bool",
+     "properties": {
+      "code": {},
+      "name": {},
+      "new_password": {},
+      "password": {}
+     },
+     "type": "string"
+    },
+    "Speech": {
+     "additionalProperties": "bool",
+     "properties": {
+      "input": {},
+      "instructions": {},
+      "model": {},
+      "options": {},
+      "response_format": {},
+      "seed": {},
+      "speed": {},
+      "stream_format": {},
+      "user": {},
+      "voice": {},
+      "voice_audio": {},
+      "voice_id": {},
+      "voice_text": {}
+     },
+     "type": "string"
+    },
+    "Strata.chat": {
+     "additionalProperties": "bool",
+     "properties": {
+      "max_completion_tokens": {},
+      "max_tokens": {},
+      "messages": {},
+      "min_p": {},
+      "model": {},
+      "reasoning_effort": {},
+      "seed": {},
+      "stop": {},
+      "stream": {},
+      "stream_options": {},
+      "temperature": {},
+      "top_k": {},
+      "top_p": {}
+     },
+     "type": "string"
+    },
+    "Token.request": {
+     "additionalProperties": "bool",
+     "properties": {
+      "client_id": {},
+      "client_secret": {},
+      "code": {},
+      "code_verifier": {},
+      "grant_type": {},
+      "redirect_uri": {},
+      "refresh_token": {},
+      "scope": {}
+     },
+     "type": "string"
+    },
+    "Transcription": {
+     "additionalProperties": "bool",
+     "properties": {
+      "file": {},
+      "language": {},
+      "model": {},
+      "prompt": {},
+      "response_format": {},
+      "temperature": {},
+      "timestamp_granularities": {},
+      "user": {}
+     },
+     "type": "string"
+    },
+    "Transcription.job": {
+     "additionalProperties": "bool",
+     "properties": {
+      "async": {},
+      "chunk_seconds": {},
+      "diarization_model": {},
+      "file": {},
+      "language": {},
+      "model": {},
+      "prompt": {},
+      "response_format": {},
+      "temperature": {},
+      "user": {}
+     },
+     "type": "string"
+    },
+    "Video": {
+     "additionalProperties": "bool",
+     "properties": {
+      "control_video": {},
+      "end_image": {},
+      "flow_shift": {},
+      "fps": {},
+      "frames": {},
+      "guidance": {},
+      "height": {},
+      "high_noise_guidance": {},
+      "high_noise_steps": {},
+      "hires": {},
+      "init_image": {},
+      "input_reference": {},
+      "live_previews": {},
+      "loras": {},
+      "metadata": {},
+      "model": {},
+      "moe_boundary": {},
+      "negative_prompt": {},
+      "output_format": {},
+      "prompt": {},
+      "reference_images": {},
+      "sampler": {},
+      "scheduler": {},
+      "seconds": {},
+      "seed": {},
+      "size": {},
+      "soundtrack": {},
+      "steps": {},
+      "stream": {},
+      "temporal_tiling": {},
+      "vace_strength": {},
+      "vae_tiling": {},
+      "width": {}
+     },
+     "type": "string"
+    },
+    "Video.poster": {
+     "additionalProperties": "bool",
+     "properties": {
+      "b64_json": {}
+     },
+     "type": "string"
+    },
+    "Voice": {
+     "additionalProperties": "bool",
+     "properties": {
+      "asset": {},
+      "consent": {},
+      "description": {},
+      "metadata": {},
+      "model": {},
+      "name": {},
+      "reference_audio": {},
+      "reference_text": {},
+      "transcription_model": {}
+     },
+     "type": "string"
+    },
+    "Voice.consent": {
+     "additionalProperties": "bool",
+     "properties": {
+      "evidence_audio": {},
+      "method": {},
+      "recorded_at": {},
+      "speaker_name": {},
+      "statement": {}
+     },
+     "type": "string"
+    },
+    "Workflow.call": {
+     "additionalProperties": "bool",
+     "properties": {
+      "background": {},
+      "image": {},
+      "model": {},
+      "moderation": {},
+      "n": {},
+      "negative_prompt": {},
+      "output_format": {},
+      "prompt": {},
+      "quality": {},
+      "response_format": {},
+      "seed": {},
+      "size": {},
+      "stream": {},
+      "user": {},
+      "workflow_inputs": {}
+     },
+     "type": "string"
+    }
+   },
+   "securitySchemes": {
+    "bearer": {
+     "scheme": "string",
+     "type": "string"
+    }
+   }
+  },
+  "info": {
+   "description": "string",
+   "title": "string",
+   "version": "string"
+  },
+  "openapi": "string",
+  "paths": {
+   "/owg/account/password": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/account/second-step": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/assets": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "schema": {}
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/assets/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/assets/{id}/content": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/docs/article": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/docs/catalogue": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/docs/search": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extraction-assets": {
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extraction-assets/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extraction-models": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extraction-presets": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extraction-presets/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extractions": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "schema": {}
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extractions/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extractions/{id}/cancel": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extractions/{id}/export": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/extractions/{id}/review": {
+    "patch": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/jobs": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "schema": {}
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/jobs/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/jobs/{id}/cancel": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/jobs/{id}/events": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/sso/challenges/{id}": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/sso/challenges/{id}/cancel": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/sso/challenges/{id}/sign-in": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/owg/sso/my-apps": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/diarizations": {
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/generations": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "string"
+          }
+         ]
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/speech": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/transcriptions": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       },
+       "multipart/form-data": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/transcriptions/jobs": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/transcriptions/jobs/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/transcriptions/jobs/{id}/cancel": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/transcriptions/jobs/{id}/content": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/audio/translations": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       },
+       "multipart/form-data": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   },
+   "/v1/batches": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/batches/{id}": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/batches/{id}/cancel": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/chat/completions": {
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/classifier": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   },
+   "/v1/completions": {
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   },
+   "/v1/embeddings": {
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   },
+   "/v1/files": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/files/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/files/{id}/content": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/holds": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    },
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   },
+   "/v1/holds/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    },
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   },
+   "/v1/images/edits": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       },
+       "multipart/form-data": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/images/generations": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "string"
+          }
+         ]
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/models": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/models/{id}": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/openapi.json": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/realtime/sessions": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "schema": {}
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/rerank": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   },
+   "/v1/responses": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "schema": {}
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/responses/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/responses/{id}/cancel": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/responses/{id}/input_items": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/systemone": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   },
+   "/v1/videos": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "schema": {}
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/videos/generations": {
+    "post": {
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/videos/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/videos/{id}/cancel": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/videos/{id}/content": {
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/videos/{id}/poster": {
+    "post": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "requestBody": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "string"
+        }
+       }
+      },
+      "required": "bool"
+     },
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/voices": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "post": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/voices/{id}": {
+    "delete": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    },
+    "get": {
+     "parameters": [
+      {
+       "in": "string",
+       "name": "string",
+       "required": "bool",
+       "schema": {
+        "type": "string"
+       }
+      }
+     ],
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     },
+     "summary": "string"
+    }
+   },
+   "/v1/workflows": {
+    "get": {
+     "responses": {
+      "default": {
+       "description": "string"
+      }
+     }
+    }
+   }
+  },
+  "security": [
+   {
+    "bearer": []
+   }
+  ],
+  "x-batch-endpoints": [
+   "string"
+  ],
+  "x-websocket-paths": {
+   "/v1/realtime": {
+    "parameters": [
+     {
+      "in": "string",
+      "name": "string",
+      "schema": {}
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "string"
+     }
+    },
+    "summary": "string"
+   }
+  }
+ },
+ "GET /v1/openapi.json 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/realtime/sessions 201": {
+  "client_secret": {
+   "expires_at": "number",
+   "value": "string"
+  },
+  "config": {
+   "conversation": {
+    "history": [],
+    "instructions": "string",
+    "max_output_tokens": "number",
+    "model": "null|string",
+    "owner": "string",
+    "reasoning_effort": "string",
+    "temperature": "null"
+   },
+   "input": {
+    "sample_rate": "number"
+   },
+   "output": {
+    "audio": "bool",
+    "text": "bool"
+   },
+   "speech": {
+    "chunking": "string",
+    "model": "string",
+    "speed": "number",
+    "voice": "string|{\"id\": \"string\"}"
+   },
+   "tool_choice": "string",
+   "tool_settings": {
+    "filler": "string",
+    "filler_after_ms": "number",
+    "parallel": "bool",
+    "timeout_ms": "number"
+   },
+   "tools": [
+    {
+     "allowed_tools": [
+      "string"
+     ],
+     "description": "string",
+     "filler": "string",
+     "name": "string",
+     "parameters": {
+      "properties": {
+       "room": {
+        "type": "string"
+       }
+      },
+      "type": "string"
+     },
+     "type": "string"
+    }
+   ],
+   "transcription": {
+    "language": "string",
+    "model": "string",
+    "partial_every_ms": "number",
+    "partials": "bool"
+   },
+   "turn_detection": {
+    "create_response": "bool",
+    "interrupt_response": "bool",
+    "min_speech_ms": "number",
+    "prefix_padding_ms": "number",
+    "silence_ms": "number",
+    "threshold": "number",
+    "type": "string"
+   }
+  },
+  "expires_at": "number",
+  "held": "bool",
+  "held_models": [
+   "string"
+  ],
+  "limits": {
+   "input_sample_rates": [
+    "number"
+   ],
+   "max_event_bytes": "number",
+   "max_frame_ms": "number",
+   "max_session_minutes": "number",
+   "max_utterance_seconds": "number",
+   "output_sample_rate": "number",
+   "secret_seconds": "number",
+   "sessions_per_account": "number"
+  },
+  "object": "string",
+  "protocol_version": "number",
+  "session_id": "string",
+  "ws_url": "string"
+ },
+ "POST /v1/realtime/sessions 400": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/realtime/sessions 401": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/realtime/sessions 403": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/realtime/sessions 429": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/realtime/sessions 503": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/rerank 200": {
+  "arguments": [
+   "string"
+  ],
+  "around": {
+   "CUDA_DEVICE_ORDER": "string",
+   "GGML_CUDA_DISABLE_GRAPHS": "null"
+  },
+  "body": "string",
+  "headers": {
+   "accept": "string",
+   "accept-encoding": "string",
+   "connection": "string",
+   "content-length": "string",
+   "content-type": "string",
+   "host": "string",
+   "traceparent": "string",
+   "user-agent": "string",
+   "x-request-id": "string",
+   "x-suite-application": "string",
+   "x-suite-statement": "string"
+  },
+  "path": "string",
+  "pid": "number"
+ },
+ "POST /v1/rerank 400": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/rerank 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/responses 200": {
+  "data": [
+   {
+    "created_at": "number",
+    "error": "null",
+    "id": "string",
+    "incomplete_details": "null",
+    "instructions": "null",
+    "max_output_tokens": "null",
+    "model": "string",
+    "object": "string",
+    "output": [
+     {
+      "content": [
+       {
+        "annotations": [],
+        "logprobs": [],
+        "text": "string",
+        "type": "string"
+       }
+      ],
+      "id": "string",
+      "role": "string",
+      "status": "string",
+      "type": "string"
+     }
+    ],
+    "owg": {
+     "application": "null|string",
+     "completed": "number",
+     "conversation": "string",
+     "created": "number",
+     "level": "string",
+     "operation": "null|string",
+     "owner_name": "string",
+     "project": "string",
+     "request_id": "string"
+    },
+    "parallel_tool_calls": "bool",
+    "previous_response_id": "null|string",
+    "status": "string",
+    "store": "bool",
+    "text": {
+     "format": {
+      "type": "string"
+     }
+    },
+    "tool_choice": "string",
+    "tools": [],
+    "usage": {
+     "input_tokens": "number",
+     "input_tokens_details": {
+      "cached_tokens": "number"
+     },
+     "output_tokens": "number",
+     "output_tokens_details": {
+      "reasoning_tokens": "number"
+     },
+     "total_tokens": "number"
+    }
+   }
+  ],
+  "first_id": "null|string",
+  "has_more": "bool",
+  "last_id": "null|string",
+  "object": "string"
+ },
+ "GET /v1/responses 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/responses 200": {
+  "created_at": "number",
+  "error": "null|{\"code\": \"string\", \"message\": \"string\"}",
+  "id": "string",
+  "incomplete_details": "null|{\"reason\": \"string\"}",
+  "instructions": "null|string",
+  "max_output_tokens": "null|number",
+  "model": "string",
+  "object": "string",
+  "output": [
+   {
+    "approval_request_id": "string",
+    "arguments": "string",
+    "call_id": "string",
+    "content": [
+     {
+      "annotations": [],
+      "logprobs": [],
+      "text": "string",
+      "type": "string"
+     }
+    ],
+    "error": "null|{\"content\": {\"content\": [{\"text\": \"string\", \"type\": \"string\"}], \"error\": {\"code\": \"string\", \"message\": \"string\"}, \"isError\": \"bool\"}, \"type\": \"string\"}|{\"content\": {\"content\": [{\"text\": \"string\", \"type\": \"string\"}], \"isError\": \"bool\"}, \"type\": \"string\"}",
+    "id": "string",
+    "name": "string",
+    "output": "null|string",
+    "role": "string",
+    "server_label": "string",
+    "status": "string",
+    "tools": [
+     {
+      "description": "string",
+      "input_schema": {
+       "additionalProperties": "bool",
+       "properties": {
+        "anchor": {
+         "maxLength": "number",
+         "type": "string"
+        },
+        "limit": {
+         "maximum": "number",
+         "minimum": "number",
+         "type": "string"
+        },
+        "module": {
+         "maxLength": "number",
+         "type": "string"
+        },
+        "offset": {
+         "maximum": "number",
+         "minimum": "number",
+         "type": "string"
+        },
+        "q": {
+         "maxLength": "number",
+         "type": "string"
+        },
+        "scope": {
+         "maxLength": "number",
+         "type": "string"
+        },
+        "symbol": {
+         "maxLength": "number",
+         "type": "string"
+        },
+        "text": {
+         "type": "string"
+        },
+        "url": {
+         "maxLength": "number",
+         "type": "string"
+        }
+       },
+       "required": [
+        "string"
+       ],
+       "type": "string"
+      },
+      "name": "string"
+     }
+    ],
+    "type": "string"
+   }
+  ],
+  "parallel_tool_calls": "bool",
+  "previous_response_id": "null|string",
+  "status": "string",
+  "store": "bool",
+  "text": {
+   "format": {
+    "type": "string"
+   }
+  },
+  "tool_choice": "string",
+  "tools": [
+   {
+    "allowed_tools": [
+     "string"
+    ],
+    "description": "string",
+    "name": "string",
+    "parameters": {
+     "additionalProperties": "bool",
+     "properties": {
+      "city": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "string"
+     ],
+     "type": "string"
+    },
+    "require_approval": "string",
+    "server_label": "string",
+    "strict": "bool",
+    "type": "string"
+   }
+  ],
+  "usage": {
+   "input_tokens": "number",
+   "input_tokens_details": {
+    "cached_tokens": "number"
+   },
+   "output_tokens": "number",
+   "output_tokens_details": {
+    "reasoning_tokens": "number"
+   },
+   "total_tokens": "number"
+  }
+ },
+ "POST /v1/responses 400": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/responses 403": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/responses 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/responses 409": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/responses 429": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/responses 500": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/responses 503": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /v1/responses/{identifier} 200": {
+  "deleted": "bool",
+  "id": "string",
+  "object": "string"
+ },
+ "DELETE /v1/responses/{identifier} 401": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /v1/responses/{identifier} 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /v1/responses/{identifier} 409": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/responses/{identifier} 200": {
+  "created_at": "number",
+  "error": "null|{\"code\": \"string\", \"message\": \"string\"}",
+  "id": "string",
+  "incomplete_details": "null|{\"reason\": \"string\"}",
+  "instructions": "null",
+  "max_output_tokens": "null",
+  "model": "string",
+  "object": "string",
+  "output": [
+   {
+    "arguments": "string",
+    "call_id": "string",
+    "content": [
+     {
+      "annotations": [],
+      "logprobs": [],
+      "text": "string",
+      "type": "string"
+     }
+    ],
+    "error": "null",
+    "id": "string",
+    "name": "string",
+    "output": "string",
+    "role": "string",
+    "server_label": "string",
+    "status": "string",
+    "tools": [
+     {
+      "description": "string",
+      "input_schema": {
+       "properties": {
+        "text": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "string"
+       ],
+       "type": "string"
+      },
+      "name": "string"
+     }
+    ],
+    "type": "string"
+   }
+  ],
+  "owg": {
+   "application": "null|string",
+   "completed": "null|number",
+   "conversation": "null|string",
+   "created": "number",
+   "level": "string",
+   "operation": "null",
+   "owner_name": "string",
+   "project": "null|string",
+   "request_id": "null|string"
+  },
+  "parallel_tool_calls": "bool",
+  "previous_response_id": "null|string",
+  "status": "string",
+  "store": "bool",
+  "text": {
+   "format": {
+    "type": "string"
+   }
+  },
+  "tool_choice": "string",
+  "tools": [
+   {
+    "allowed_tools": [
+     "string"
+    ],
+    "description": "string",
+    "name": "string",
+    "parameters": {
+     "additionalProperties": "bool",
+     "properties": {
+      "city": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "string"
+     ],
+     "type": "string"
+    },
+    "require_approval": "string",
+    "server_label": "string",
+    "strict": "bool",
+    "type": "string"
+   }
+  ],
+  "usage": {
+   "input_tokens": "number",
+   "input_tokens_details": {
+    "cached_tokens": "number"
+   },
+   "output_tokens": "number",
+   "output_tokens_details": {
+    "reasoning_tokens": "number"
+   },
+   "total_tokens": "number"
+  }
+ },
+ "GET /v1/responses/{identifier} 401": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/responses/{identifier} 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/responses/{identifier}/cancel 200": {
+  "created_at": "number",
+  "error": "null",
+  "id": "string",
+  "incomplete_details": "null",
+  "instructions": "null",
+  "max_output_tokens": "null",
+  "model": "string",
+  "object": "string",
+  "output": [
+   {
+    "content": [
+     {
+      "annotations": [],
+      "logprobs": [],
+      "text": "string",
+      "type": "string"
+     }
+    ],
+    "id": "string",
+    "role": "string",
+    "status": "string",
+    "type": "string"
+   }
+  ],
+  "owg": {
+   "application": "null",
+   "completed": "number",
+   "conversation": "null",
+   "created": "number",
+   "level": "string",
+   "operation": "null",
+   "owner_name": "string",
+   "project": "null",
+   "request_id": "null"
+  },
+  "parallel_tool_calls": "bool",
+  "previous_response_id": "null",
+  "status": "string",
+  "store": "bool",
+  "text": {
+   "format": {
+    "type": "string"
+   }
+  },
+  "tool_choice": "string",
+  "tools": [],
+  "usage": {
+   "input_tokens": "number",
+   "input_tokens_details": {
+    "cached_tokens": "number"
+   },
+   "output_tokens": "number",
+   "output_tokens_details": {
+    "reasoning_tokens": "number"
+   },
+   "total_tokens": "number"
+  }
+ },
+ "POST /v1/responses/{identifier}/cancel 401": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/responses/{identifier}/input_items 200": {
+  "data": [
+   {
+    "content": "string",
+    "id": "string",
+    "role": "string",
+    "type": "string"
+   }
+  ],
+  "first_id": "string",
+  "has_more": "bool",
+  "last_id": "string",
+  "object": "string"
+ },
+ "GET /v1/responses/{identifier}/input_items 400": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/responses/{identifier}/input_items 401": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/runs 200": {
+  "run_id": "string"
+ },
+ "GET /v1/runs/run-one 200": {
+  "output": "string",
+  "reasoning": "string",
+  "status": "string",
+  "tools": [
+   "string"
+  ]
+ },
+ "POST /v1/runs/run-one/stop 200": {},
+ "POST /v1/systemone 200": {
+  "answers": {
+   "rating": {
+    "confidence": "number",
+    "legend": {
+     "0": "string",
+     "1": "string",
+     "2": "string"
+    },
+    "probabilities": {
+     "0": "number",
+     "1": "number",
+     "2": "number"
+    },
+    "score": "number",
+    "type": "string"
+   },
+   "route": {
+    "choice": "string",
+    "confidence": "number",
+    "probabilities": {
+     "billing": "number",
+     "support": "number"
+    },
+    "type": "string"
+   },
+   "urgent": {
+    "noul": "number",
+    "type": "string"
+   }
+  },
+  "model": "string",
+  "usage": {
+   "input_tokens": "number",
+   "output_tokens": "number"
+  }
+ },
+ "POST /v1/systemone 400": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/systemone 403": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/systemone 404": {
+  "error": {
+   "code": "string",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/systemone 501": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/videos 200": {
+  "data": [
+   {
+    "asset_id": "null",
+    "assets": [],
+    "completed_at": "null",
+    "created_at": "number",
+    "error": "null|{\"code\": \"string\", \"message\": \"string\"}",
+    "fps": "null|number",
+    "frames": "null|number",
+    "id": "string",
+    "model": "string",
+    "object": "string",
+    "preview_b64": "null",
+    "progress": "number",
+    "prompt": "string",
+    "queue_position": "null",
+    "seconds": "string",
+    "settings": {
+     "fps": "number",
+     "frames": "number",
+     "guidance": "number",
+     "height": "number",
+     "model": "string",
+     "negative_prompt": "string",
+     "prompt": "string",
+     "sampler": "string",
+     "scheduler": "string",
+     "seconds": "number",
+     "seed": "number",
+     "steps": "number",
+     "width": "number"
+    },
+    "size": "string",
+    "stage": "string",
+    "status": "string",
+    "step": "null",
+    "temporary": "bool",
+    "total_steps": "number"
+   }
+  ],
+  "has_more": "bool",
+  "object": "string"
+ },
+ "POST /v1/videos 200": {
+  "id": "string",
+  "status": "string"
+ },
+ "POST /v1/videos 202": {
+  "asset_id": "null",
+  "assets": [],
+  "completed_at": "null",
+  "created_at": "number",
+  "error": "null",
+  "fps": "number",
+  "frames": "number",
+  "id": "string",
+  "model": "string",
+  "object": "string",
+  "preview_b64": "null",
+  "progress": "number",
+  "prompt": "string",
+  "queue_position": "null",
+  "seconds": "string",
+  "settings": {
+   "fps": "number",
+   "frames": "number",
+   "guidance": "number",
+   "height": "number",
+   "model": "string",
+   "negative_prompt": "string",
+   "prompt": "string",
+   "sampler": "string",
+   "scheduler": "string",
+   "seconds": "number",
+   "seed": "number",
+   "steps": "number",
+   "width": "number"
+  },
+  "size": "string",
+  "stage": "string",
+  "status": "string",
+  "step": "null",
+  "temporary": "bool",
+  "total_steps": "number"
+ },
+ "POST /v1/videos 400": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/videos 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/videos/generations 503": {
+  "error": {
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "DELETE /v1/videos/{identifier} 200": {
+  "deleted": "bool",
+  "id": "string",
+  "object": "string"
+ },
+ "DELETE /v1/videos/{identifier} 409": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /v1/videos/{identifier} 404": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/videos/{identifier}/cancel 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/videos/{identifier}/content 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/videos/{identifier}/content 409": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/videos/{identifier}/poster 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "GET /v1/voices 200": {
+  "data": [
+   {
+    "consent": {
+     "evidence_audio_id": "string",
+     "method": "string",
+     "recorded_at": "string",
+     "speaker_name": "string",
+     "statement": "string"
+    },
+    "created_at": "number",
+    "description": "string",
+    "id": "string",
+    "metadata": {
+     "household_member": "number",
+     "tags": [
+      "string"
+     ]
+    },
+    "mine": "bool",
+    "model": "string",
+    "name": "string",
+    "object": "string",
+    "reference_seconds": "number",
+    "reference_text": "string",
+    "shared_with": []
+   }
+  ],
+  "object": "string"
+ },
+ "GET /v1/voices 401": {
+  "error": {
+   "code": "null",
+   "message": "string",
+   "type": "string"
+  }
+ },
+ "POST /v1/voices 201": {
+  "consent": {
+   "evidence_audio_id": "string",
+   "method": "string",
+   "recorded_at": "string",
+   "speaker_name": "string",
+   "statement": "string"
+  },
+  "created_at": "number",
+  "description": "string",
+  "id": "string",
+  "metadata": {
+   "household_member": "number",
+   "room": "string",
+   "secret": "number",
+   "tags": [
+    "string"
+   ]
+  },
+  "mine": "bool",
+  "model": "null|string",
+  "name": "string",
+  "object": "string",
+  "reference_seconds": "number",
+  "reference_text": "string",
+  "shared_with": []
+ },
+ "POST /v1/voices 400": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "POST /v1/voices 404": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "DELETE /v1/voices/{identifier} 200": {
+  "deleted": "bool",
+  "id": "string",
+  "object": "string"
+ },
+ "DELETE /v1/voices/{identifier} 403": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /v1/voices/{identifier} 200": {
+  "consent": {
+   "evidence_audio_id": "string",
+   "method": "string",
+   "recorded_at": "string",
+   "speaker_name": "string",
+   "statement": "string"
+  },
+  "created_at": "number",
+  "description": "string",
+  "id": "string",
+  "metadata": {
+   "household_member": "number",
+   "tags": [
+    "string"
+   ]
+  },
+  "mine": "bool",
+  "model": "null|string",
+  "name": "string",
+  "object": "string",
+  "reference_seconds": "number",
+  "reference_text": "string",
+  "shared_with": []
+ },
+ "GET /v1/voices/{identifier} 404": {
+  "error": {
+   "message": "string"
+  }
+ },
+ "GET /v1/workflows 200": {
+  "data": [
+   {
+    "api_name": "string",
+    "id": "string",
+    "inputs": [
+     {
+      "default": "number|string",
+      "kind": "string",
+      "label": "string",
+      "max": "number",
+      "min": "number",
+      "name": "string"
+     }
+    ],
+    "models": [
+     "string"
+    ],
+    "name": "string",
+    "object": "string",
+    "outputs": [
+     {
+      "label": "string",
+      "step": "string"
+     }
+    ],
+    "overrides": [
+     {
+      "default": "number",
+      "label": "string",
+      "max": "number",
+      "min": "number",
+      "name": "string"
+     }
+    ],
+    "summary": "string",
+    "version": "number",
+    "workflow_id": "string"
+   }
+  ],
+  "object": "string"
+ }
+}

@@ -23,6 +23,9 @@
 #   owg uninstall [--yes] [--everything] [--no-backup] [--plain]
 #                          remove openWeightGym, choosing what to keep; --yes keeps settings,
 #                          keys, data and models; --everything removes them after a backup
+#   owg data-fingerprint [--output FILE] [--content] | --compare BEFORE AFTER
+#                          read-only row counts and SHA-256 of every table and data folder, to show a
+#                          deploy lost nothing; --compare reports what changed (exit 1 if anything shrank)
 #   owg version
 #   owg help
 #
@@ -99,6 +102,7 @@ main() {
     doctor) doctor ;;
     pair) pair "$@" ;;
     nas) nas "$@" ;;
+    data-fingerprint) exec "$ROOT/.venv/bin/python" -m loadcoach.data_fingerprint --root "$ROOT" "$@" ;;
     uninstall) exec "$ROOT/uninstall.sh" --dir "$ROOT" "$@" ;;
     version|--version|-V) printf 'openWeightGym %s (%s)\n' "$(version)" "$(commit)" ;;
     help|-h|--help) usage ;;

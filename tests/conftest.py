@@ -107,6 +107,21 @@ BROWSER_WORDS = re.compile(r"\b(playwright|chromium|browser_context)\b")
 TESTS = Path(__file__).resolve().parent
 
 
+def pytest_configure(config):
+    """OWG_CAPTURE_SHAPES=1 records the JSON shape of every /v1 and /owg answer (tests/api_shapes.py)."""
+    import api_shapes
+
+    if api_shapes.wanted():
+        api_shapes.install()
+
+
+def pytest_sessionfinish(session):
+    import api_shapes
+
+    if api_shapes.wanted():
+        api_shapes.finish(getattr(session.config, "workerinput", {}).get("workerid"))
+
+
 def pytest_addoption(parser):
     parser.addoption("--browser", action="store_true", help="also run the Chromium tests a plain run leaves out")
 

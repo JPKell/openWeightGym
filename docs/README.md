@@ -20,4 +20,5 @@ files also work in the repository; reference tables are generated from the curre
 
 The [project README](../README.md) is the installation entry point.
 For development, follow [agents.md](agents.md) and [agent-status.md](agent-status.md); work not yet done is in the [backlog](backlog.md).
+The [migration safety net](migration/README.md) (route inventory, parity ledger, baselines) guards the move to the suite standards.
 [Design previews](guide/operations/design-previews.md) render sample workspaces locally.

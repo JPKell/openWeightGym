@@ -9,6 +9,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from weightroom import display  # noqa: E402
 
 from loadcoach.groups import ABILITIES, LEVELS, OWN_KEY  # noqa: E402  the real vocabulary, so the preview cannot drift from it
 
@@ -71,6 +72,8 @@ def users() -> list[dict]:
 def render() -> str:
     """Return a portable preview; no console, compute or external assets are contacted."""
     pages = Environment(loader=FileSystemLoader(ROOT / 'weightroom/pages'), autoescape=select_autoescape())
+    # The live console's filters that user_parts.html uses; disk sizes are not shown in these samples.
+    pages.filters.update(timestamp=display.timestamp, disk_size=lambda count: '' if count is None else f'{count:,} bytes')
     static = ROOT / 'weightroom/static'
     every = {**ABILITIES, **FRONT_ABILITIES}
     # The live account page's grouping (user_parts.html). An ability missing from it is shown under Other.

@@ -231,7 +231,6 @@ scripts/prune-frontdesk.py
 scripts/qualify-observability.py
 scripts/qualify-soundroom.py
 scripts/qualify-video.py
-scripts/refresh-project-metadata.py
 scripts/smoke-video.py
 scripts/split-benchmarks.py
 scripts/update-runtime-source.py

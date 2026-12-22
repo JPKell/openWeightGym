@@ -43,6 +43,17 @@ Snapshots and verification files exist briefly inside private temporary director
 
 Archives have no browser download endpoint. Manifest viewing and backup creation require `manage-settings`. Files are mode 0600 beneath mode 0700 directories; permissions do not isolate processes using the same service account or protect against root.
 
+## Data fingerprints {#fingerprints}
+
+`owg data-fingerprint` prints what one installation holds, without changing it: for every SQLite store under `data/`, each table's row count and a SHA-256 of its rows; for each folder under `data/`, plus `models/` and `keys/`, the number of files, their total size and a SHA-256 of their names and sizes; and a hash of each `settings/*.toml` file. Stores open read-only, so a running service is not disturbed and no journal file is created. Key files are counted, never read.
+
+```sh
+owg data-fingerprint --output before.json   # on the control node, and again on each compute node
+owg data-fingerprint --compare before.json after.json
+```
+
+`--content` also hashes the contents of the files under `data/` and `models/` (slow on model folders; key folders are still only counted). `--compare` lists each table or folder that changed and marks one that shrank or disappeared `LOST?`; it exits 1 when anything did. Take a fingerprint before and after a deploy that moves data, and check every `LOST?` line before going on. A fingerprint is not a backup: take a [backup](#recovery-sets) first.
+
 ## Verify and restore {#restore}
 
 Follow [Verify and restore](/docs/data/restore#restore) for the complete procedure.

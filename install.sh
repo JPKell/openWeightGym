@@ -654,8 +654,10 @@ update() {
     ui_die "$DIR is not a Git checkout, so its code cannot be updated with git pull." \
       'Use an openWeightGym Git checkout for code updates'
   fi
-  refresh_runtime_sources "$DIR" || ui_die 'Code was fetched, but service source overrides could not be updated.' \
-    'Resolve the override error above, then run owg update again before restarting services'
+  refresh_runtime_sources "$DIR" || ui_die 'Code was fetched, but the Python packages or service sources could not be brought in line with it.' \
+    'The running services are unchanged: do not restart them yet (owg restart retries this first, and stops if it fails again)' \
+    'Resolve the error above, then run owg update again' \
+    "To go back instead: git -C $(shell_path "$DIR") checkout ${before:-PREVIOUS}, then owg repair"
   if [[ -f $DIR/engines/whisper_cpp/install.py ]]; then
     ui_step 'Updating installed whisper.cpp runtime' -- as_owner "$DIR/.venv/bin/python" \
       "$DIR/engines/whisper_cpp/install.py" --root "$DIR" --update ||
