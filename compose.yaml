@@ -1,0 +1,92 @@
+# The control node in Docker (migration plan phase 9; runbook: docs/migration/phase9-runbook.md).
+# Not in use yet: the systemd units run the control node until the switchover.
+#
+# OWG_ROOT is the installation's folder (the receipt's `dir`, /home/jpk/openWeightGym on k-srv); the image
+# is built with the same path, and data, settings and keys are mounted there, so settings files need no edit.
+# OWG_UID and OWG_GID are the account that owns those files (they are 0600): the services run as it.
+#
+# Host networking, a recorded departure from the suite's per-app subnet: Turnstile's listeners are chosen
+# by address (plain on 127.0.0.1, TLS on the suite address 10.88.0.1 and the LAN address for compute
+# nodes) and its sign-in throttling and Weight Room's trusted-proxy check read the real client address;
+# a bridge network would replace both with the Docker gateway's.
+name: openweightgym
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  user: "${OWG_UID:?set OWG_UID}:${OWG_GID:?set OWG_GID}"
+  init: true
+  pids_limit: 512
+  network_mode: host
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+
+x-image: &image
+  image: openweightgym:${APP_VERSION:-current}   # built from the checked-out commit (the owg CLI step is still to be written: see the runbook)
+  build:
+    context: .
+    args: {ROOT: "${OWG_ROOT:?set OWG_ROOT}", APP_VERSION: "${APP_VERSION:-dev}"}
+
+x-env: &env
+  ENV: production
+  LOG_LEVEL: info
+  SUITE_SECRETS_DIR: /srv/suite/secrets/openweightgym
+
+x-volumes: &volumes
+  - ${OWG_ROOT}/data:${OWG_ROOT}/data
+  - ${OWG_ROOT}/settings:${OWG_ROOT}/settings
+  - ${OWG_ROOT}/keys:${OWG_ROOT}/keys
+  - /srv/suite/secrets/openweightgym:/srv/suite/secrets/openweightgym:ro
+  - /srv/suite/turnstile:/srv/suite/turnstile:ro   # TLS certificate (renewed on the host) and the node CA
+
+services:
+  weightroom:
+    <<: [*hardening, *image]
+    command: ["weightroom", "--config", "settings/weightroom.toml"]
+    environment: *env
+    volumes: *volumes
+    mem_limit: 2g
+    healthcheck: &health
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8440/health', timeout=2).status == 200 else 1)"]
+      interval: 30s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
+
+  turnstile:
+    <<: [*hardening, *image]
+    command: ["turnstile", "--config", "settings/weightroom.toml"]
+    environment: *env
+    volumes: *volumes
+    mem_limit: 2g
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8442/health', timeout=2).status == 200 else 1)"]
+
+  toollocker:
+    <<: [*hardening, *image]
+    command: ["toollocker", "--config", "settings/toollocker.toml"]
+    environment: *env
+    volumes:
+      - ${OWG_ROOT}/data:${OWG_ROOT}/data   # the files tool's folder (data/shared) lives here
+      - ${OWG_ROOT}/settings:${OWG_ROOT}/settings
+      - ${OWG_ROOT}/keys:${OWG_ROOT}/keys
+      - ${OWG_ROOT}/.git:${OWG_ROOT}/.git:ro   # the code tool reads this checkout's history; the tree is the image's, from the same commit
+    mem_limit: 1g
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9443/health', timeout=2).status == 200 else 1)"]
+
+  # Only where the voice gateway is installed (not on k-srv today): docker compose --profile voice up -d
+  voice-gateway:
+    <<: [*hardening, *image]
+    profiles: [voice]
+    command: ["voice-gateway", "--config", "settings/voice-gateway.toml"]
+    environment: *env
+    volumes: *volumes
+    mem_limit: 1g
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8446/health', timeout=2).status == 200 else 1)"]

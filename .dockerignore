@@ -33,3 +33,7 @@ dist/
 qa/
 test-results/
 playwright-report/
+# Untracked working folders some installs keep beside the code.
+classifier-tools/
+database-operations/
+video-conversions/
