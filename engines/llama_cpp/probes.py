@@ -23,7 +23,7 @@ from engines import engine_for
 from engines.llama_cpp.gguf import facts, read_metadata
 from loadcoach.host_memory import resident_mib
 from loadcoach.models import at_context
-from loadcoach.runner import ConfiguredRamCapacity, Lock, Refusal, Server, ServiceRamCapacity, Ticket
+from loadcoach.runner import ConfiguredRamCapacity, LaunchFailure, Lock, Refusal, Server, ServiceRamCapacity, Ticket
 
 KEEP_SECONDS = 60  # a kept server is let go when its task has asked for nothing in this long
 
@@ -541,7 +541,7 @@ class Probes:
                     values.update(service_used_mib=error.used_mib, service_limit_mib=error.limit_mib)
                     evidence['service'] = {'scope': 'self', 'used_mib': error.used_mib,
                                            'limit_mib': error.limit_mib, 'native_attempted': True}
-            elif isinstance(error, Refusal):
+            elif isinstance(error, Refusal) and not self.failed_to_load(error, gpu_violation[0], server.output()):
                 raise error
             elif isinstance(error, httpx.TransportError):
                 # A CUDA abort also closes HTTP. Drain its log before deciding whether to retry.
@@ -873,6 +873,17 @@ class Probes:
         response.raise_for_status()
         return prompt, {'prompt': response.json()['content'], 'prompt_tokens_sha256': hashlib.sha256(json.dumps(prompt).encode()).hexdigest(),
                         'fixed_fragment_token_offsets': positions, 'chat_template': True, 'thinking': 'as served'}
+
+    @classmethod
+    def failed_to_load(cls, error: Refusal, outside: Refusal | None, output: str) -> bool:
+        """Whether llama-server ended while loading because the requested context did not fit.
+
+        A trained context larger than the cards hold (Qwen4's 1,048,576 tokens) fails when the KV cache is
+        allocated, before any prompt is read: the same capacity limit as running out during prefill. An
+        outside GPU process, a launch the engine rejects, or a crash without allocation evidence stay failures.
+        """
+        return (error is not outside and not isinstance(error, LaunchFailure) and error.status == 502
+                and 'while loading' in str(error) and cls.capacity_error(error, output) is not None)
 
     @staticmethod
     def capacity_error(error: Exception, output: str) -> str | None:

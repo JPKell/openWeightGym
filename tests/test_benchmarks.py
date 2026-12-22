@@ -635,6 +635,23 @@ def test_cuda_allocation_disconnect_becomes_failed_fit_and_search_steps_down(fak
         assert c.get('/loadcoach/status',headers=owner).json()['lock'] is None
 
 
+def test_a_context_too_large_to_load_is_a_failed_fit_and_the_search_steps_down(fake_llama_server,fake_cards):
+    """A trained context whose KV cache cannot even be allocated (Qwen4's 1,048,576 on two 16 GB cards)
+    ends llama-server while it loads. That is capacity, like running out during prefill, not a crash."""
+    gguf('long.gguf', general__architecture='tiny', tiny__context_length=32768, general__parameter_count=123456)
+    models={'small': model('long.gguf', ['GPU0'], **{'ctx-size':2048,'mib':1000,'context-mib':True})}
+    with gateway(fake_llama_server,models=models,nvidia_smi=fake_cards[0]) as c:
+        owner=add_user(c,'owner','admin');n=start(c,owner,'context')
+        run=wait(c,owner,n,lambda r:r['state'] in ('failed','completed'),seconds=60)
+        assert run['state']=='completed',run['reason']
+        assert 12000 <= run['metrics']['max_context_tokens'] < 15000  # 1,000 MiB of weights plus 1 MiB a token, 16,000 MiB card
+        bad=[s for s in run['samples'] if not s['values']['success']]
+        assert bad and all('cudaMalloc failed: out of memory' in s['values']['error'] for s in bad)
+        assert 32768 in {s['values']['context_tokens'] for s in bad}
+        assert not any('retrying after native failure' in m['text'] for m in run['messages'])
+        assert c.get('/loadcoach/status',headers=owner).json()['lock'] is None
+
+
 def test_repeated_unknown_native_crash_fails_after_three_attempts(fake_llama_server,fake_cards,monkeypatch):
     monkeypatch.setattr('benchmarks.worker.RETRY_SECONDS', .01)
     models=bench_model()
