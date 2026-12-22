@@ -447,6 +447,7 @@ class Handler(BaseHTTPRequestHandler):
                 if thinks and "think" in said:
                     send({"reasoning_content": "Let me think. "})
                     send({"reasoning_content": "Done thinking."})
+                    time.sleep(1 if "slowly" in said else 0)  # long enough for a slow runner to see the thinking still open
                 answer = f"You said: {said}" if request["messages"][-1]["role"] == "user" else " and so on."
                 if "--answer-prefix" in arguments:
                     answer = flag("--answer-prefix") + " " + answer

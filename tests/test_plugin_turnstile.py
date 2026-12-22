@@ -90,9 +90,10 @@ def test_plugin_catalogue_preserves_missing_worker_evidence(tmp_path, missing):
                         machines_poll_seconds=.01)
     with TestClient(build_app(settings, httpx.AsyncClient(transport=wire), users=users),
                     base_url='http://front:8442') as front:
-        for _ in range(100):
+        for _ in range(500):  # up to 5 s: a slow runner polls the nodes later
             catalogue = front.get('/v1/models', headers=headers).json()
-            if 9442 in missing or any(row['id'] == 'embed' for row in catalogue['data']):
+            settled = 9442 in missing or any(row['id'] == 'embed' for row in catalogue['data'])
+            if settled and (missing or not catalogue['unavailable_machines']):
                 break
             time.sleep(.01)
         unavailable = catalogue['unavailable_machines']

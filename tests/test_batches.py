@@ -65,14 +65,17 @@ def test_status_shows_only_executing_batches_and_respects_request_visibility(fak
             if status['active_batches']:
                 break
             time.sleep(.02)
-        assert [job['id'] for job in status['active_batches']] == [first['id']]
+        # Either may start first (both are open when the drain lifts); what matters is who sees it.
+        assert [job['id'] for job in status['active_batches']] in ([first['id']], [queued['id']])
         job = status['active_batches'][0]
-        assert job['model'] == 'small' and job['user'] == 'pat' and job['request_ids']
-        assert all(entry.get('batch_id') == first['id'] for entry in status['running'])
-        assert [job['id'] for job in caller.get('/loadcoach/status', headers=pat).json()['active_batches']] == [first['id']]
-        assert caller.get('/loadcoach/status', headers=cam).json()['active_batches'] == []
-        caller.post(f"/v1/batches/{first['id']}/cancel", headers=admin)
-        until(caller, cam, queued['id'], lambda batch: batch['status'] == 'completed')
+        running, waiting = (first, queued) if job['id'] == first['id'] else (queued, first)
+        owner, other = (pat, cam) if running is first else (cam, pat)
+        assert job['model'] == 'small' and job['user'] == ('pat' if running is first else 'cam') and job['request_ids']
+        assert all(entry.get('batch_id') == running['id'] for entry in status['running'])
+        assert [job['id'] for job in caller.get('/loadcoach/status', headers=owner).json()['active_batches']] == [running['id']]
+        assert caller.get('/loadcoach/status', headers=other).json()['active_batches'] == []
+        caller.post(f"/v1/batches/{running['id']}/cancel", headers=admin)
+        until(caller, other, waiting['id'], lambda batch: batch['status'] == 'completed')
         assert caller.get('/loadcoach/status', headers=admin).json()['active_batches'] == []
 
 
