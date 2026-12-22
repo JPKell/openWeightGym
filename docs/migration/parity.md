@@ -557,14 +557,14 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `voice DELETE /voice/sessions/{sid}` | `DELETE /voice/sessions/{sid}` (JSON) | voice/service.py:523 | test_voice | FastAPI router, same path (7) |  |  |  |
-| `voice GET /voice/options` | `GET /voice/options` (JSON) | voice/service.py:407 | test_turnstile, test_voice, test_voice_gateway +1 | FastAPI router, same path (7) |  |  |  |
-| `voice GET /voice/prompts` | `GET /voice/prompts` (JSON) | voice/service.py:316 | test_observability, test_voice_admin, test_voice_echo +1 | FastAPI router, same path (7) |  |  |  |
-| `voice GET /voice/ready` | `GET /voice/ready` (JSON) | voice/service.py:375 | test_voice, test_voice_admin, test_voice_status_v2 | FastAPI router, same path (7) |  |  |  |
-| `voice POST /voice/preview` | `POST /voice/preview` (JSON) | voice/service.py:348 | test_voice_admin | FastAPI router, same path (7) |  |  |  |
-| `voice POST /voice/prompts` | `POST /voice/prompts` (JSON) | voice/service.py:316 | test_observability, test_voice_admin, test_voice_echo +1 | FastAPI router, same path (7) |  |  |  |
-| `voice POST /voice/sessions` | `POST /voice/sessions` (JSON) | voice/service.py:429 | test_parity_jobs, test_voice, test_voice_gateway +5 | FastAPI router, same path (7) |  |  |  |
-| `voice WS /voice/stream` | `WS /voice/stream` (websocket) | voice/service.py:710 | test_voice, test_voice_gateway, test_voice_telephone | FastAPI router, same path (7) |  |  |  |
+| `voice DELETE /voice/sessions/{sid}` | `DELETE /voice/sessions/{sid}` (JSON) | voice/service.py:527 | test_voice | FastAPI router, same path (7) |  |  |  |
+| `voice GET /voice/options` | `GET /voice/options` (JSON) | voice/service.py:408 | test_turnstile, test_voice, test_voice_gateway +1 | FastAPI router, same path (7) |  |  |  |
+| `voice GET /voice/prompts` | `GET /voice/prompts` (JSON) | voice/service.py:317 | test_observability, test_voice_admin, test_voice_echo +1 | FastAPI router, same path (7) |  |  |  |
+| `voice GET /voice/ready` | `GET /voice/ready` (JSON) | voice/service.py:376 | test_voice, test_voice_admin, test_voice_status_v2 | FastAPI router, same path (7) |  |  |  |
+| `voice POST /voice/preview` | `POST /voice/preview` (JSON) | voice/service.py:349 | test_voice_admin | FastAPI router, same path (7) |  |  |  |
+| `voice POST /voice/prompts` | `POST /voice/prompts` (JSON) | voice/service.py:317 | test_observability, test_voice_admin, test_voice_echo +1 | FastAPI router, same path (7) |  |  |  |
+| `voice POST /voice/sessions` | `POST /voice/sessions` (JSON) | voice/service.py:430 | test_parity_jobs, test_voice, test_voice_gateway +5 | FastAPI router, same path (7) |  |  |  |
+| `voice WS /voice/stream` | `WS /voice/stream` (websocket) | voice/service.py:714 | test_voice, test_voice_gateway, test_voice_telephone | FastAPI router, same path (7) |  |  |  |
 
 ## Routes: voice-gateway
 
@@ -1347,7 +1347,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command toollocker serve` | `toollocker serve` | toollocker/door.py:595 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command turnstile serve` | `turnstile serve` | turnstile/app.py:4176 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1293 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command voice serve` | `voice serve` | voice/service.py:833 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command voice serve` | `voice serve` | voice/service.py:840 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command weightroom pair` | `weightroom pair` | weightroom/app.py:6467 | test_benchmark_results, test_database_consolidation, test_model_image_settings +6 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command weightroom accounts-from` | `weightroom accounts-from` | weightroom/app.py:6489 | test_allowances, test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command weightroom roles-from` | `weightroom roles-from` | weightroom/app.py:6513 | test_app, test_roles | unchanged (owg CLI; 9 changes what it runs) |  |  |  |

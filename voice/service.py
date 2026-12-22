@@ -26,16 +26,17 @@ from urllib.parse import quote
 import httpx
 import typer
 import uvicorn
+from fastapi import APIRouter
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
-from starlette.routing import Route, WebSocketRoute
+from starlette.routing import WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from loadcoach.config import CLI
 from loadcoach.settings import with_changes
 from loadcoach.statement import Statements, user_of
-from voice import protocol, prompt_recordings, latency, options as call_options
+from voice import api, protocol, prompt_recordings, latency, options as call_options
 from voice.speech import Speech
 from voice.speakers import choices as speaker_choices
 
@@ -313,7 +314,7 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
         await asyncio.to_thread(speech.close)
         await observation.shutdown(app)
 
-    async def recordings(request):
+    async def recordings(request: Request):
         """Give the gateway a complete greeting set for the currently selected speaker."""
         nonlocal prompt_bundle
         try:
@@ -345,7 +346,7 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
         except (ValueError, KeyError, RuntimeError):
             return JSONResponse({"error": {"code": "greetings_unavailable"}}, status_code=503)
 
-    async def preview(request):
+    async def preview(request: Request):
         """Explicit administrator synthesis, serialized with greeting generation; no model hold."""
         try:
             if not set(caller(request)['group']['can']) & {'manage-settings', 'superuser'}:
@@ -353,7 +354,7 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
             if len(await request.body()) > 4096:
                 raise Refused('preview_too_large', 413)
             asked = await request.json()
-            if not isinstance(asked, dict):
+            if not api.fits(api.PreviewRequest, asked):
                 raise Refused('invalid_preview', 400)
             text, speaker = asked.get('text', ''), asked.get('speaker')
             if (not isinstance(text, str) or not text.strip() or len(text) > 300
@@ -372,7 +373,7 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
         except (ValueError, KeyError, TypeError, RuntimeError):
             return JSONResponse({'error': {'code': 'preview_failed'}}, status_code=503)
 
-    async def ready(request):
+    async def ready(request: Request):
         """An observation only: no warming, model load or wake is triggered."""
         try:
             caller(request)
@@ -432,6 +433,8 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
         try:
             person = caller(request)
             asked = await request.json()
+            if not api.fits(api.SessionRequest, asked):
+                raise KeyError("session_id")  # answered 400 startup_failed, as a missing field always was
             sid, name, mode = asked["session_id"], asked.get("profile", "default"), asked["conversation_mode"]
             if not isinstance(sid, str) or not protocol.ID.fullmatch(sid) or mode not in protocol.MODES:
                 raise Refused("invalid_session", 400)
@@ -483,7 +486,8 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
                     raise Refused("session_conflict", 409)
                 if not existing.prepared:
                     raise Refused("starting", 409)
-                return JSONResponse({"session_id": sid, "conversation_mode": mode, "model": model(existing), "token": existing.token})
+                again = api.Session(session_id=sid, conversation_mode=mode, model=model(existing), token=existing.token)
+                return JSONResponse(again.model_dump(exclude={"profile", "revision"}))
             if closing or len(sessions) >= settings.get("max_active_sessions", 1):
                 raise Refused("busy", 429)
             if sum(not s.prepared for s in sessions.values()) >= settings.get("max_starting_sessions", 4):
@@ -520,14 +524,14 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
                 await end(session)
             raise
 
-    async def delete(request):
+    async def delete(request: Request):
         """Cancel and remove the caller's selected voice session."""
         session = sessions.get(request.path_params["sid"])
         if session:
             if not secrets.compare_digest(session.token, bearer(request)):
                 return JSONResponse({"error": {"code": "unauthorized"}}, status_code=403)
             await end(session)
-        return JSONResponse({"closed": True})
+        return JSONResponse(api.Closed(closed=True).model_dump())
 
     def heard_history(session):
         """Build assistant history only from confirmed complete playback segments."""
@@ -814,11 +818,14 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
                 with suppress(Exception):
                     await socket.close(code=1008)
 
-    app = suite_app.create(lifespan=lifespan, routes=[Route("/voice/ready", ready), Route("/voice/prompts", recordings, methods=['GET', 'POST']),
-        Route('/voice/preview', preview, methods=['POST']), Route('/voice/options', choices),
-        Route("/voice/sessions", create, methods=["POST"]),
-        Route("/voice/sessions/{sid}", delete, methods=["DELETE"]),
-        WebSocketRoute("/voice/stream", stream)])
+    router = APIRouter()  # a GET also answers HEAD, as Starlette's routes did
+    router.add_api_route("/voice/ready", ready, methods=["GET", "HEAD"])
+    router.add_api_route("/voice/prompts", recordings, methods=["GET", "HEAD", "POST"])
+    router.add_api_route("/voice/preview", preview, methods=["POST"])
+    router.add_api_route("/voice/options", choices, methods=["GET", "HEAD"])
+    router.add_api_route("/voice/sessions", create, methods=["POST"], response_model=api.Session)
+    router.add_api_route("/voice/sessions/{sid}", delete, methods=["DELETE"], response_model=api.Closed)
+    app = suite_app.create(lifespan=lifespan, routes=[*router.routes, WebSocketRoute("/voice/stream", stream)])
     app.add_middleware(Statements, key_file=settings.get("machine_key_file", ""))  # who each caller is, as turnstile signed it
     suite_app.finish(app, 'voice', observation_settings=settings)
     app.router.routes[:0] = suite_health.routes("voice")

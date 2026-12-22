@@ -588,3 +588,19 @@ def test_reasoning_only_reply_says_why_and_has_its_own_allowance(voice):
         segment = ws.receive_json()
         assert segment["type"] == "playback.segment" and segment["text"] == service.THOUGHT_TOO_LONG
         ws.send_json({"type": "session.cancel"})
+
+
+def test_typed_session_and_preview_bodies_keep_their_error_codes(voice):
+    """Phase 7 step 2: a body without the session fields, or not an object, is 400 startup_failed as before."""
+    client, _ = voice
+    from loadcoach.suite_app import inferred_inputs
+
+    assert inferred_inputs(client.app) == []  # an unannotated request would refuse every call with 422
+    for body in ({"conversation_mode": "direct"}, {"session_id": "one"}, [], "one"):
+        answer = client.post("/voice/sessions", auth=Signed(CALLERS["caller"]), json=body)
+        assert answer.status_code == 400 and answer.json() == {"error": {"code": "startup_failed", "message": "startup failed"}}, body
+    made = started(client)
+    assert set(made.json()) == {"session_id", "conversation_mode", "profile", "revision", "model", "token"}
+    again = create(client)  # the same session asked for again: the shorter answer, as before
+    assert set(again.json()) == {"session_id", "conversation_mode", "model", "token"}
+    assert client.delete("/voice/sessions/nobody").json() == {"closed": True}

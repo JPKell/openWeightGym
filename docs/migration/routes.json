@@ -4705,7 +4705,7 @@
    "method": "DELETE",
    "path": "/voice/sessions/{sid}",
    "handler": "delete",
-   "source": "voice/service.py:523",
+   "source": "voice/service.py:527",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4716,7 +4716,7 @@
    "method": "GET",
    "path": "/voice/options",
    "handler": "choices",
-   "source": "voice/service.py:407",
+   "source": "voice/service.py:408",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4727,7 +4727,7 @@
    "method": "GET",
    "path": "/voice/prompts",
    "handler": "recordings",
-   "source": "voice/service.py:316",
+   "source": "voice/service.py:317",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4738,7 +4738,7 @@
    "method": "GET",
    "path": "/voice/ready",
    "handler": "ready",
-   "source": "voice/service.py:375",
+   "source": "voice/service.py:376",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4749,7 +4749,7 @@
    "method": "POST",
    "path": "/voice/preview",
    "handler": "preview",
-   "source": "voice/service.py:348",
+   "source": "voice/service.py:349",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4760,7 +4760,7 @@
    "method": "POST",
    "path": "/voice/prompts",
    "handler": "recordings",
-   "source": "voice/service.py:316",
+   "source": "voice/service.py:317",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4771,7 +4771,7 @@
    "method": "POST",
    "path": "/voice/sessions",
    "handler": "create",
-   "source": "voice/service.py:429",
+   "source": "voice/service.py:430",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4782,7 +4782,7 @@
    "method": "WS",
    "path": "/voice/stream",
    "handler": "stream",
-   "source": "voice/service.py:710",
+   "source": "voice/service.py:714",
    "abilities": [],
    "returns": [
     "websocket"
