@@ -146,16 +146,26 @@ def test_standalone_diagnostics_keep_controls_and_fit(service, title):
     from loadcoach.web import diagnostic_page
     from test_console_browser import playwright
 
-    markup = diagnostic_page(ROOT / service / 'test.html').body
+    answer = diagnostic_page(ROOT / service / 'test.html')
+    markup, policy = answer.body, answer.headers['content-security-policy']
     with playwright.sync_playwright() as engine:
         browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
         page = browser.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('console', lambda message: 'Content Security Policy' in message.text and errors.append(message.text))
         page.route('http://diagnostic.test/**', lambda route: route.fulfill(
             content_type='text/html' if route.request.url == 'http://diagnostic.test/' else 'application/json',
+            headers={'content-security-policy': policy},
             body=markup if route.request.url == 'http://diagnostic.test/' else '{"data":[]}'))
         page.goto('http://diagnostic.test/')
+        # The nonced style sheet applies under the page's own policy.
+        assert page.evaluate("getComputedStyle(document.body).maxWidth") == '992px'
+        assert not errors  # the page's own script and style run under its policy
+        with pytest.raises(playwright.Error, match='Content Security Policy'):  # one without the nonce does not
+            page.add_script_tag(content='window.injected = true')
+        assert page.evaluate('window.injected') is None
+        errors.clear()
         playwright.expect(page.get_by_role('heading', level=1)).to_have_text(title + ' test page')
         page.get_by_label('API key', exact=False).fill('test-key')
         playwright.expect(page.get_by_label('API key', exact=False)).to_have_value('test-key')

@@ -16,5 +16,7 @@ ignore=()
 if [[ $(date +%F) < $PILLOW_ACCEPTED_UNTIL ]]; then ignore=(--ignore-vuln GHSA-rr9w-vmjp-9cg9); else echo "Pillow's accepted finding ran out on $PILLOW_ACCEPTED_UNTIL" >&2; fi
 requirements=$(mktemp)
 trap 'rm -f "$requirements"' EXIT
-uv export --frozen --no-dev --no-emit-project --no-hashes --all-extras 2>/dev/null | grep -Ev "$exclude" > "$requirements"
+# The suite's own packages come from git at a locked commit (JPKell/suite-packages): pip-audit cannot pin a
+# URL requirement, and no advisory database lists them. Their own dependencies are in the export and audited.
+uv export --frozen --no-dev --no-emit-project --no-hashes --all-extras 2>/dev/null | grep -Ev "$exclude" | grep -v ' @ git+' > "$requirements"
 uvx pip-audit==2.10.1 --strict --disable-pip --no-deps "${ignore[@]}" -r "$requirements"

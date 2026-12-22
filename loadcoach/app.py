@@ -16,7 +16,7 @@ Opening / in a browser shows a test page.
 
 from __future__ import annotations
 
-from loadcoach import observability as observation
+from loadcoach import observability as observation, suite_app
 from loadcoach import suite_health
 
 import asyncio
@@ -3468,7 +3468,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     audio_packages = AudioPackages(places, web, hub_token, log, lambda: getattr(config, "engines", {}).get("audiocpp", {}).get("manifest", ""),
                                    lambda: set(model_files()), download_slots=download_slots)
 
-    app = Starlette(
+    app = suite_app.create(
         lifespan=lifespan,
         routes=[
             Route("/", test_page),
@@ -3571,6 +3571,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     app.add_middleware(Statements, key_file=config.machine_key_file)  # who each caller is, as turnstile signed it
     from loadcoach.rerank import RerankAlias
     app.add_middleware(RerankAlias)
-    observation.instrument(app, "loadcoach", log, config.machine_name)
+    # Model requests reach /v1/ only through Turnstile, which limits each kind (images 60 MiB, audio 96 MiB).
+    suite_app.finish(app, "loadcoach", log=log, machine=config.machine_name, unlimited=("/v1/",))
     app.router.routes[:0] = suite_health.routes("loadcoach", {"database": (lambda: log.db.execute("SELECT 1").fetchone(), True)})
     return app

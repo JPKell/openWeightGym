@@ -5,7 +5,7 @@
 {% block main %}
 <div class="actions">
   <button id="connect">Connect</button>
-  <span id="state" class="note" style="margin: 0"></span>
+  <span id="state" class="note flush"></span>
 </div>
 
 <div class="row">
@@ -37,7 +37,7 @@
 <details open><summary>Response</summary><pre id="raw"></pre></details>
 
 {% endblock %}
-{% block scripts %}<script>const $ = id => document.getElementById(id);
+{% block scripts %}<script nonce="{{ csp_nonce }}">const $ = id => document.getElementById(id);
 
 // LoadCoach's own test page, on the same machine. 8442 is its port unless you changed it.
 $("other").href = location.protocol + "//" + location.hostname + ":8442/";

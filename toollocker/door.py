@@ -16,7 +16,7 @@ event store uses the shared audit-log implementation rather than a separate iden
 
 from __future__ import annotations
 
-from loadcoach import observability as observation
+from loadcoach import observability as observation, suite_app
 from loadcoach import suite_health, suite_log
 
 import json
@@ -56,6 +56,7 @@ from toollocker.remote_settings import app_assertion, ManagedRemote, RemoteKeys,
 TEST_PAGE = Path(__file__).with_name("test.html")
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")  # a server or a tool set: it becomes part of names and addresses
 RETRY = 30  # seconds between tries of a server that did not start
+TOOL_CALL_LIMIT = 8 * 1_048_576  # bytes in one /mcp request; more is refused with 413 (the suite default is 1 MiB)
 VERSIONS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")  # of MCP. For tools they do not differ.
 
 
@@ -563,7 +564,7 @@ def build_app(config: Config) -> Starlette:
             log.add("toollocker", "stopped")
             await observation.shutdown(app)
 
-    app = Starlette(
+    app = suite_app.create(
         lifespan=lifespan,
         routes=[Route("/", test_page), Route("/remote-servers", remote_settings.handle, methods=["GET", "POST"]), Route("/web-search-credential", web_credential, methods=["GET", "POST"]), Route("/mcp", mcp, methods=["POST"]), Route("/mcp/{toolset}", mcp, methods=["POST"])],
     )
@@ -573,7 +574,8 @@ def build_app(config: Config) -> Starlette:
     app.state.remote_servers = remote_servers
     app.add_middleware(Barrier, gate=gate)
     app.add_middleware(Statements, key_file=config.machine_key_file)  # who each caller is, as turnstile signed it
-    observation.instrument(app, "toollocker", log)
+    # A tool call's arguments are written by a model: a million-token context is about 4 MiB of text.
+    suite_app.finish(app, "toollocker", log=log, max_body_bytes=TOOL_CALL_LIMIT)
     app.router.routes[:0] = suite_health.routes("toollocker", {"database": (lambda: log.db.execute("SELECT 1").fetchone(), True)})
     return app
 

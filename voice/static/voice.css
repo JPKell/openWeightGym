@@ -6,5 +6,6 @@ label.checkbox{display:flex;align-items:center;gap:10px}input[type=checkbox]{wid
 .voice-call-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
 .voice-call-settings label { display: grid; align-content: start; gap: .35rem; min-width: 0; margin: 0; }
 .voice-call-settings input, .voice-call-settings select, .voice-call-settings textarea { width: 100%; min-width: 0; }
+#call-settings { grid-column: 1 / -1; }
 .voice-call-settings label:has(#call-instructions) { grid-column: 1 / -1; }
 @media (max-width: 480px) { .voice-call-settings { grid-template-columns: minmax(0, 1fr); } }

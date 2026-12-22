@@ -148,7 +148,6 @@ loadcoach/tls.py
 loadcoach/usage.py
 loadcoach/users.py
 loadcoach/waiting.py
-loadcoach/web.py
 mirrorwall/assets.py
 mirrorwall/civitai.py
 mirrorwall/components.py

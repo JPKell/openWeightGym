@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title }}</title>
-<style>
+<style nonce="{{ csp_nonce }}">
   :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 25%, transparent); }
   body { font: 15px/1.45 system-ui, sans-serif; max-width: 62rem; margin: 1.5rem auto; padding: 0 1rem; }
   h1 { font-size: 1.25rem; margin: 0 0 .2rem; }
@@ -26,6 +26,7 @@
   #status { font-weight: 600; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0 1rem; padding: .7rem; border: 1px solid var(--line); border-radius: 6px; min-height: 1.45em; }
   summary { cursor: pointer; font-weight: 600; }
+  .flush { margin: 0; }
 {% block style %}{% endblock %}
 </style>
 </head>

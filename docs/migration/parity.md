@@ -1261,7 +1261,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `ability high` | `high` | loadcoach/groups.py | test_app, test_benchmark_manage_designs, test_benchmark_pages +20 | suite-auth abilities (10) |  |  |  |
 | `ability hold` | `hold` | loadcoach/groups.py | test_app, test_cards, test_component_versions +25 | suite-auth abilities (10) |  |  |  |
 | `ability hosted` | `hosted` | loadcoach/groups.py | test_app, test_app_view, test_classifiers +18 | suite-auth abilities (10) |  |  |  |
-| `ability load` | `load` | loadcoach/groups.py | conftest, fake_llama_server, test_alerts +87 | suite-auth abilities (10) |  |  |  |
+| `ability load` | `load` | loadcoach/groups.py | conftest, fake_llama_server, test_alerts +88 | suite-auth abilities (10) |  |  |  |
 | `ability lock` | `lock` | loadcoach/groups.py | plugin_helpers, test_app, test_backups +36 | suite-auth abilities (10) |  |  |  |
 | `ability manage-groups` | `manage-groups` | loadcoach/groups.py | test_app, test_console_pages, test_setting_spending +2 | suite-auth abilities (10) |  |  |  |
 | `ability manage-hosted` | `manage-hosted` | loadcoach/groups.py | test_hosted_front, test_navigation, test_setting_spending | suite-auth abilities (10) |  |  |  |
@@ -1333,7 +1333,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach renew` | `loadcoach renew` | loadcoach/cli.py:1065 | test_loadouts, test_media_loadouts, test_node_tls +2 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach release` | `loadcoach release` | loadcoach/cli.py:1071 | test_app, test_asgi_stream, test_benchmark_server_cleanup +35 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach delete` | `loadcoach delete` | loadcoach/cli.py:1077 | test_app, test_batches, test_cards +45 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach status` | `loadcoach status` | loadcoach/cli.py:1083 | api_shapes, fake_llama_server, front_helpers +170 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach status` | `loadcoach status` | loadcoach/cli.py:1083 | api_shapes, fake_llama_server, front_helpers +171 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach drain` | `loadcoach drain` | loadcoach/cli.py:1089 | test_app, test_batches, test_console_browser +8 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach unlock` | `loadcoach unlock` | loadcoach/cli.py:1095 | test_app, test_cards, test_database_migration +3 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach clear` | `loadcoach clear` | loadcoach/cli.py:1101 | test_abstention, test_app, test_audio_models_browser +68 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1344,9 +1344,9 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach downloads` | `loadcoach downloads` | loadcoach/cli.py:1137 | fake_hub, test_app, test_classifier_browser +13 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach fingerprints` | `loadcoach fingerprints` | loadcoach/cli.py:1149 | test_app, test_benchmark_pages, test_bookmarkable_views +12 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command spotter serve` | `spotter serve` | spotter/app.py:847 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command toollocker serve` | `toollocker serve` | toollocker/door.py:585 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command toollocker serve` | `toollocker serve` | toollocker/door.py:587 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command turnstile serve` | `turnstile serve` | turnstile/app.py:4173 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1292 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1293 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice serve` | `voice serve` | voice/service.py:833 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command weightroom pair` | `weightroom pair` | weightroom/app.py:6464 | test_benchmark_results, test_database_consolidation, test_model_image_settings +6 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command weightroom accounts-from` | `weightroom accounts-from` | weightroom/app.py:6486 | test_allowances, test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |

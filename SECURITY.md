@@ -57,7 +57,7 @@ machine on the LAN; a caller trying to make a tool or model do more than its own
 
 Do not trust this table over `owg status` and `ss -ltn`: the listeners are settings (`plain_hosts`, `tls_host`, `ports`).
 
-Programs on FastAPI (Spotter so far; the others follow in phase 7) send the suite's security headers on every answer (a `default-src 'self'` Content-Security-Policy, `nosniff`, a closed Permissions-Policy, same-origin opener and resource policies; no HSTS, which the public proxy sends) and refuse a body over 1 MiB with 413, except model-file uploads, which check their own size (`loadcoach/suite_app.py`).
+Programs on FastAPI (Spotter, ToolLocker, LoadCoach, voice and the voice gateway; Turnstile and Weight Room follow in phase 7) send the suite's security headers on every answer (a `default-src 'self'` Content-Security-Policy, `nosniff`, a closed Permissions-Policy, same-origin opener and resource policies; no HSTS, which the public proxy sends) and refuse a body over 1 MiB with 413 (`loadcoach/suite_app.py`). Exceptions: Spotter's model-file uploads and LoadCoach's `/v1/` check their own sizes (Turnstile limits each kind of model request before relaying it); ToolLocker's `/mcp` takes 8 MiB, since a tool call's arguments are written by a model with a context of up to a million tokens; the voice gateway's browser page may use the microphone. The LoadCoach and ToolLocker test pages run their one script and style sheet under a per-answer nonce.
 
 ## Secrets
 

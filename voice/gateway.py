@@ -1,6 +1,6 @@
 """The control node's private browser page, which asks for no sign-in, and signed Twilio voice gateway."""
 
-from loadcoach import observability as observation
+from loadcoach import observability as observation, suite_app
 from loadcoach import suite_health, suite_log
 
 import asyncio
@@ -1236,7 +1236,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
         except (httpx.HTTPError, OSError, ValueError, TypeError, KeyError):
             return JSONResponse({'error': {'code': 'voice_admin_unavailable'}}, status_code=503)
 
-    app = Starlette(lifespan=lifespan, routes=[Route("/", page), Route("/browser/config", browser_config),
+    app = suite_app.create(lifespan=lifespan, routes=[Route("/", page), Route("/browser/config", browser_config),
         Route('/admin/calls/{call_id}/end', admin, methods=['POST']),
         Route('/admin/{action}', admin, methods=['GET', 'POST']),
         Route("/browser/sessions", start, methods=["POST"]),
@@ -1275,7 +1275,8 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
 
     app.add_middleware(PublicRoutes)
     app.add_middleware(ClientOrigin)
-    observation.configured(app, 'voice-gateway', settings)
+    # The browser client on "/" records from the microphone; the desktop and telephone ports serve no page.
+    suite_app.finish(app, 'voice-gateway', permissions={"microphone": "(self)"}, observation_settings=settings)
     app.router.routes[:0] = suite_health.routes("voice-gateway")
 
     app.state.browser_sessions = browser_sessions

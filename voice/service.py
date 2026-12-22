@@ -9,7 +9,7 @@ socket then takes the session's own token, which the gateway was given for that 
 
 from __future__ import annotations
 
-from loadcoach import observability as observation
+from loadcoach import observability as observation, suite_app
 from loadcoach import suite_health, suite_log
 
 import asyncio
@@ -814,13 +814,13 @@ def build_app(settings: dict, speech=None, client=None, following=None) -> Starl
                 with suppress(Exception):
                     await socket.close(code=1008)
 
-    app = Starlette(lifespan=lifespan, routes=[Route("/voice/ready", ready), Route("/voice/prompts", recordings, methods=['GET', 'POST']),
+    app = suite_app.create(lifespan=lifespan, routes=[Route("/voice/ready", ready), Route("/voice/prompts", recordings, methods=['GET', 'POST']),
         Route('/voice/preview', preview, methods=['POST']), Route('/voice/options', choices),
         Route("/voice/sessions", create, methods=["POST"]),
         Route("/voice/sessions/{sid}", delete, methods=["DELETE"]),
         WebSocketRoute("/voice/stream", stream)])
     app.add_middleware(Statements, key_file=settings.get("machine_key_file", ""))  # who each caller is, as turnstile signed it
-    observation.configured(app, 'voice', settings)
+    suite_app.finish(app, 'voice', observation_settings=settings)
     app.router.routes[:0] = suite_health.routes("voice")
     app.state.sessions = sessions
     return app

@@ -16,12 +16,14 @@ async def broken(request):
 
 
 def client(**options) -> TestClient:
-    app = suite_app.create([
-        Route("/small", echo, methods=["POST"]),
-        Route("/files/{token}", echo, methods=["PUT"]),
-        Route("/broken", broken),
-        Route("/same", lambda request: JSONResponse({"kept": True})),
-    ])
+    app = suite_app.create(
+        [
+            Route("/small", echo, methods=["POST"]),
+            Route("/files/{token}", echo, methods=["PUT"]),
+            Route("/broken", broken),
+            Route("/same", lambda request: JSONResponse({"kept": True})),
+        ]
+    )
     app.router.routes[:0] = suite_health.routes("example")
     suite_app.finish(app, "example", unlimited=("/files/",), **options)
     return TestClient(app, raise_server_exceptions=False)

@@ -1,6 +1,7 @@
 {% extends "diagnostic_frame.html" %}
 {% set title = "LoadCoach test page" %}
-{% block style %}:root { --narrow-width: 7rem; }{% endblock %}
+{% block style %}:root { --narrow-width: 7rem; }
+  #lockBody { width: 17rem; }{% endblock %}
 {% block introduction %}Sends one request to this LoadCoach and shows exactly what came back. Ctrl+Enter sends.
   Tools are tested on the <a id="other">ToolLocker test page</a>.{% endblock %}
 {% block main %}
@@ -9,7 +10,7 @@
   <button id="unload">Unload model</button>
   <button id="lock">Lock</button>
   <button id="unlock">Unlock</button>
-  <input id="lockBody" style="width: 17rem" value='{"seconds": 300}' title='Body of the lock request. May also set "unload": true and "refuse": true.' spellcheck="false">
+  <input id="lockBody" value='{"seconds": 300}' title='Body of the lock request. May also set "unload": true and "refuse": true.' spellcheck="false">
 </div>
 <p id="state" class="note"></p>
 
@@ -70,7 +71,7 @@
 <details><summary>Named model sets</summary><p class="note">GET /loadcoach/loadouts lists this node's sets. POST {"action":"preview","name":"Daily"}, inspect the response, then POST {"action":"request","name":"Daily","token":"TOKEN_FROM_PREVIEW"}. Acknowledge warnings only after review. Control node clients address a node through /turnstile/machines/NAME/control/loadouts. Fixed media entries use a loadout_profile key from /loadcoach/models instead of context tokens; sets contain at most 16 models.</p></details>
 
 {% endblock %}
-{% block scripts %}<script>const $ = id => document.getElementById(id);
+{% block scripts %}<script nonce="{{ csp_nonce }}">const $ = id => document.getElementById(id);
 
 // The ToolLocker's own test page, on the same machine. 8443 is its port unless you changed it.
 $("other").href = location.protocol + "//" + location.hostname + ":8443/";

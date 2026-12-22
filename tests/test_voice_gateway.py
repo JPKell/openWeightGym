@@ -372,3 +372,39 @@ def test_a_browser_call_in_a_soundroom_voice_uses_the_audio_profile_and_the_voic
     assert ready == ["soundroom"]
     assert sessions[0]["profile"] == "soundroom" and sessions[0]["voice"] == {"audio": "UklGRg==", "text": "Hello there."}
     assert kept == [{"conversation": None, "said": "Hello?", "answered": "Hi there.", "model": "allowed-model", "voice": "voice_abc"}]
+
+
+def test_the_browser_client_runs_under_the_gateways_security_headers(tmp_path):
+    """Phase 7: the gateway sends the suite's policy; its page, styles and scripts still load and the microphone stays allowed."""
+    from test_console_browser import playwright
+
+    key = tmp_path / "gateway.key"; key.write_text("gateway-key")
+    account = tmp_path / "browser.key"; account.write_text("browser-key")
+    settings = dict(key_file=str(key), browser_key_file=str(account), turnstile="http://turnstile:8442", compute="http://compute:8442",
+                    voice="http://compute:8445", origins=["http://localhost:8446"], modes=["direct"])
+    app = build_app(settings, httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={}))))
+    with TestClient(app, base_url="http://localhost:8446") as gateway:
+        page_answer = gateway.get("/")
+        assert "microphone=(self)" in page_answer.headers["permissions-policy"]
+        assert "script-src 'self'" in page_answer.headers["content-security-policy"]
+
+        def answer(route):
+            """Hand the browser exactly what the gateway answers, headers included."""
+            path = route.request.url.removeprefix("http://localhost:8446")
+            got = gateway.request(route.request.method, path, headers={"origin": "http://localhost:8446"}, content=route.request.post_data_buffer)
+            route.fulfill(status=got.status_code, headers={k: v for k, v in got.headers.items() if k != "content-length"}, body=got.content)
+
+        with playwright.sync_playwright() as engine:
+            browser = engine.chromium.launch(headless=True, args=["--disable-gpu"])
+            page = browser.new_page()
+            problems = []
+            page.on("pageerror", lambda error: problems.append(str(error)))
+            page.on("console", lambda message: "Content Security Policy" in message.text and problems.append(message.text))
+            page.route("http://localhost:8446/**", answer)
+            page.goto("http://localhost:8446/")
+            page.wait_for_load_state("networkidle")
+            assert page.evaluate("getComputedStyle(document.getElementById('call-settings')).display") == "grid"  # voice.css applied
+            assert page.evaluate("document.querySelector('#mode').options.length") >= 1
+            assert page.evaluate("typeof navigator.mediaDevices.getUserMedia") == "function"
+            assert not problems
+            browser.close()

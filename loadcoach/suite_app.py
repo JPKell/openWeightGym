@@ -87,13 +87,20 @@ def finish(
     max_body_bytes: int = BODY_LIMIT,
     unlimited: tuple[str, ...] = (),
     csp_extra: dict[str, str] | None = None,
+    permissions: dict[str, str] | None = None,
+    observation_settings: dict[str, Any] | None = None,
 ) -> Any:
     """Add the outer layers after the service's own middleware; returns `observability.instrument`'s sink.
 
     Order, outermost first: observation (ids and the request line), `RequestIds`, security headers,
     the body limit, then the service's own middleware and routes. HSTS stays off: these listeners
-    are reached by address on the suite's own networks, and the public name's proxy sends it."""
+    are reached by address on the suite's own networks, and the public name's proxy sends it.
+    `permissions` opens browser features a page uses, such as {"microphone": "(self)"}.
+    `observation_settings` makes the service's own optional observation store, as voice does
+    (`observability.configured`), in place of `log`."""
     app.add_middleware(BodyLimit, max_bytes=max_body_bytes, unlimited=unlimited)
-    app.add_middleware(SecurityHeadersMiddleware, csp=build_csp(csp_extra), hsts=False)
+    app.add_middleware(SecurityHeadersMiddleware, csp=build_csp(csp_extra), permissions=permissions, hsts=False)
     app.add_middleware(RequestIds)
+    if observation_settings is not None:
+        return observability.configured(app, service, observation_settings)
     return observability.instrument(app, service, log, machine)
