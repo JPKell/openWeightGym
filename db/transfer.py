@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import sqlite3
 from contextlib import contextmanager
@@ -88,11 +89,38 @@ def schema_streams(connection):
     return selected
 
 
+CREATED = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?\"?(\w+)", re.I)
+REFERENCED = re.compile(r"REFERENCES\s+\"?(\w+)", re.I)
+
+
+def creation_order(streams: dict[str, int]) -> list[str]:
+    """The streams in an order that creates every table before a foreign key names it.
+
+    Alphabetical, except that a stream follows any other stream whose tables its SQL references:
+    PostgreSQL checks a foreign key's table when the key is created, SQLite only when it is used,
+    so `loadcoach.telephone` (keys on `users` and `keys`) must follow `loadcoach.users`.
+    The retirement stream stays last: it reproduces a retired store's final schema."""
+    def sql(stream: str) -> str:
+        """The PostgreSQL text of the stream's migrations up to the source's version."""
+        return " ".join(body for migration in STREAMS[stream][:streams[stream]]
+                        if isinstance(body := migration.body("postgresql"), str))
+    makes = {stream: set(CREATED.findall(sql(stream))) for stream in streams}
+    needs = {stream: {other for other in streams if other != stream and makes[other] & set(REFERENCED.findall(sql(stream)))}
+             for stream in streams}
+    ordered: list[str] = []
+    waiting = sorted(streams, key=lambda name: (name == "loadcoach.retirement", name))
+    while waiting:
+        ready = next((stream for stream in waiting if needs[stream] <= set(ordered)), waiting[0])  # a cycle keeps the old order
+        ordered.append(ready)
+        waiting.remove(ready)
+    return ordered
+
+
 def create_schema(database, connection, streams):
     # Retired source stores retain their old ledger entries. Reproduce the final
     # schema after creating those legacy streams, so no later stream resurrects them.
     """Apply the store's portable migrations to an empty destination."""
-    for stream in sorted(streams, key=lambda name: (name == "loadcoach.retirement", name)):
+    for stream in creation_order(streams):
         run(database, connection, stream, STREAMS[stream][:streams[stream]])
 
 
@@ -312,6 +340,10 @@ def copy_store(source, target, extra_artifacts=()):
                 destination.execute("PRAGMA foreign_keys=OFF")
             destination.execute("BEGIN")
             destination.execute("SET CONSTRAINTS ALL DEFERRED") if target.engine == "postgresql" else None
+            # The target was empty before its schema was made, so any row in it now is a migration's seed
+            # (sso_console's one row): the source's rows replace them, or a primary key would clash.
+            for table in source_tables:
+                destination.execute(f'DELETE FROM "{table}"')
             for table in source_tables:
                 info = column_info(original, table)
                 names = sorted(name for name, _, _ in info)

@@ -876,3 +876,19 @@ def test_the_span_writers_hourly_retention_is_not_held_to_its_write_timeout(post
     with postgres.connection() as connection:
         assert connection.execute("SELECT COUNT(*) FROM observation_spans").fetchone()[0] == 2
     log.db.close()
+
+
+def test_postgresql_takes_the_accounts_store_with_its_phone_tables(postgres, tmp_path):
+    """The phone tables key on users and keys: a transfer creates loadcoach.users first (phase 8 rehearsal)."""
+    from db.migrations import run
+    from db.schemas import STREAMS, TELEPHONE
+    from db.transfer import copy_store
+
+    source = Database.sqlite(tmp_path / "accounts.db", "accounts")
+    with source.connection() as connection:
+        run(source, connection, "loadcoach.users", STREAMS["loadcoach.users"])
+        run(source, connection, "loadcoach.telephone", TELEPHONE)
+        connection.commit()
+    assert copy_store(source, postgres)["state"] == "verified"
+    back = Database.sqlite(tmp_path / "back.db", "accounts")
+    assert copy_store(postgres, back)["state"] == "verified"

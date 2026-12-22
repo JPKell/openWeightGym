@@ -994,6 +994,7 @@ STREAMS = {
     "weightroom.chat": CHAT, "weightroom.extractions": EXTRACTIONS, "weightroom.benchmarks": BENCHMARKS,
     "weightroom.plugins": PLUGINS, "weightroom.alerts": ALERTS, "weightroom.schedules": SCHEDULES, "plugins.runtime": PLUGIN_RUNTIME,
     "spotter.history": SPOTTER, "toollocker.tools": TOOL_SCHEMAS,
+    "loadcoach.telephone": TELEPHONE,
 }
 STREAMS.update({'peer_nodes.' + owner: PEER_NODE_REFERENCES for owner in
                 ('weightroom.accounts', 'weightroom.roles', 'weightroom.benchmarks', 'loadcoach.core')})
