@@ -63,7 +63,7 @@ from loadcoach.backups import (
     manifests as backup_manifests,
     store_inventory,
 )
-from loadcoach.backup_crypto import encryption_status
+from loadcoach.backup_crypto import ARCHIVE, encryption_status
 from loadcoach.database_admin import catalogs as database_catalogs, async_summaries, dump_tools, make_sql_dump, safe_filename, store_sources
 from loadcoach.database_operations import DatabaseOperations
 from db.health import stores_health, async_stores_health
@@ -3242,6 +3242,21 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         found = backup_manifest(root, request.path_params["backup_id"])
         return JSONResponse(found) if found else error(404, "There is no such compute backup.")
 
+    async def backup_archive(request: Request, user: User) -> Response:
+        """The encrypted archive of one verified recovery set, for the control node to keep a copy.
+
+        Only ciphertext leaves: it is never decrypted here, and the caller checks it against the
+        manifest's `archive_sha256` (the signed answer proves its origin, not its body).
+        """
+        if denied := lacks(user, "manage-settings"):
+            return denied
+        root, _, _, _, _ = compute_backup_context()
+        found = backup_manifest(root, request.path_params["backup_id"])
+        if not found or found.get("verification", {}).get("state") != "verified" or not found.get("archive_sha256"):
+            return error(404, "There is no such verified compute backup.")
+        return FileResponse(root / found["id"] / ARCHIVE, media_type="application/octet-stream",
+                            headers={"cache-control": "no-store"})
+
     def schedule_subject(spec, user):
         """Validate a schedule and resolve its currently authorized compute subject."""
         from .schedule_time import validate
@@ -3497,6 +3512,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             route("/loadcoach/backups", backups_list),
             route("/loadcoach/backups", backup_create, "POST"),
             route("/loadcoach/backups/{backup_id}", backup_one),
+            route("/loadcoach/backups/{backup_id}/archive", backup_archive),
             route("/loadcoach/databases", databases_list),
             route("/loadcoach/databases/health", databases_health),
             route("/loadcoach/databases/{database}/dump", database_dump),

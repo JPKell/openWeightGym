@@ -1,3 +1,4 @@
+import hashlib
 import json
 import fcntl
 import io
@@ -52,6 +53,12 @@ def test_backup_is_manifested_owner_only_and_restored_in_isolation(tmp_path, bac
     (settings / "weightroom.toml").write_text('data = "../data"\nkey_file = "../keys/weightroom.key"\n')
     (settings / ".env").write_text("SECRET=never")
     (plugins / "hermes" / "settings.json").write_text('{"profile":"gandalf"}')
+    # The credentials the app keeps go in (ADR 0003); node TLS and links do not.
+    (tmp_path / "keys" / "tls").mkdir(parents=True)
+    (tmp_path / "keys" / "machine.key").write_text("machine")
+    (tmp_path / "keys" / "sso-signing.pem").write_text("signing")
+    (tmp_path / "keys" / "tls" / "key.pem").write_text("node tls")
+    (tmp_path / "keys" / "old.key").symlink_to(tmp_path / "keys" / "machine.key")
 
     files, excluded = front_plan(data, str(settings / "weightroom.toml"), str(plugins))
     backup_id = new_id(1_700_000_000, b"\x01\x02\x03")
@@ -90,8 +97,11 @@ def test_backup_is_manifested_owner_only_and_restored_in_isolation(tmp_path, bac
     assert checked['authenticated'] and checked['recovery_key_tested'] and not checked['live_data_changed']
     assert not embedded['protection']['recovery_key_tested']
     assert "payload/data/chat.db" in names and "payload/data/plugins.db" in names and "payload/plugins/hermes/settings.json" in names
-    assert not any("secret.json" in name or ".env" in name or "keys" in name for name in names)
-    assert "raw API keys" in embedded["secret_policy"]["excluded"]
+    assert not any("secret.json" in name or ".env" in name for name in names)
+    assert {name for name in names if name.startswith("payload/keys/")} == {"payload/keys/machine.key", "payload/keys/sso-signing.pem"}
+    assert (staged / "payload/keys/machine.key").read_text() == "machine"
+    assert {row["kind"] for row in excluded if "keys" in row["source"]} == {"node TLS certificate and key", "linked or deployed key"}
+    assert "keys/" in embedded["secret_policy"]["included"] and "node TLS" in embedded["secret_policy"]["excluded"]
 
 
 def test_retention_runs_only_after_a_verified_backup(tmp_path, backup_keys):
@@ -223,8 +233,14 @@ def test_loadcoach_manages_and_previews_compute_backups(tmp_path, backup_keys):
         backup_id = new_id(1_700_000_000, b"\x04\x05\x06")
         made = client.post("/loadcoach/backups", json={"id": backup_id, "retention": 3})
         preview = client.get(f"/loadcoach/backups/{backup_id}")
+        archive = client.get(f"/loadcoach/backups/{backup_id}/archive")
+        unknown = client.get(f"/loadcoach/backups/{new_id(1_700_000_009, b'\x01\x01\x01')}/archive")
 
     assert made.status_code == 201 and made.json()["verification"]["state"] == "verified", made.text
+    # The control node fetches only ciphertext, and checks it against the manifest's hash.
+    assert archive.status_code == 200 and archive.content.startswith(b"age-encryption.org/v1\n")
+    assert hashlib.sha256(archive.content).hexdigest() == made.json()["archive_sha256"]
+    assert unknown.status_code == 404
     assert set(made.json()["verification"]["counts"]) >= {"models", "events"}
     assert preview.status_code == 200 and preview.json()["id"] == backup_id
 

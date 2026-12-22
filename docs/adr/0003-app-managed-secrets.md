@@ -26,9 +26,10 @@ Owner's decision, 2026-12-21 (phase 6 of the migration):
 
 ## Consequences
 
-Two places hold secrets, and `SECURITY.md` lists every one with where it lives and how it is rotated. Neither
-place is in a backup: sops is the deploy-time secrets' copy, and `keys/` is left out of the backups ("restore
-separately from its private source", `docs/guide/data/backups.md`), so the owner keeps a private copy of it. A
-lost `keys/` folder means pairing the nodes again and entering the console credentials again. Ignore rules
+Two places hold secrets, and `SECURITY.md` lists every one with where it lives and how it is rotated. sops is
+the deploy-time secrets' copy. `keys/` goes into the age-encrypted backups (owner's decision, 2026-12-22), except
+node TLS, which the control node issues again; each node's archive is copied to the control node and from there by
+the suite's nightly job to the NAS, USB disk and VPS. Without that, a lost `keys/` folder would mean pairing the
+nodes again and entering the console credentials again. Ignore rules
 (`.gitignore`, `.dockerignore`) exclude both, with `.env` files, `*.key`, `*.pem` and databases. This departure is
 reviewed at every standards release, and again when phase 8 encrypts the console credentials.

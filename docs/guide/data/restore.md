@@ -20,7 +20,7 @@ Test a recovery archive with the separately held private key before applying it.
 
 - For live recovery, drain work and stop every affected writer, worker, adapter, schedule and automatic restart. Preserve current databases and matching SQLite WAL/SHM files privately for rollback. Install only staged files mapped to reviewed destinations, with correct service ownership and mode 0600. Never combine restored SQLite files with old WAL/SHM files. Restore PostgreSQL into a fresh target and switch all owners together; never overwrite an active database.
 
-- Recover long-lived credentials and model files separately. Start services and test password/authenticator sign-in, permissions, model inventory, conversations/media and benchmark evidence. Review restored grants and pending jobs before resuming schedules. Record the recovery-key and application checks in your existing operations record.
+- Staged `keys/` files are the credentials the app kept (machine, SSO signing and provider keys). Install them into a fresh installation, or where a file is missing, never over a newer one: a machine key rotated since the backup no longer matches its peers, and replacing the SSO signing key ends every app's sign-in. Node TLS is issued again by the control node, and deploy-time secrets come back from sops. Recover model files separately. Start services and test password/authenticator sign-in, permissions, model inventory, conversations/media and benchmark evidence. Review restored grants and pending jobs before resuming schedules. Record the recovery-key and application checks in your existing operations record.
 
 Shell
 

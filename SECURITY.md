@@ -14,7 +14,7 @@ Last reviewed: 2026-12-22 · Standards 0.1.9 · See `suite-standards/docs/securi
 | Accounts, groups, password hashes, API keys (hashed), sessions | S3 | control node, accounts store (`data/`) | host disk; backups age-encrypted where encryption is switched on |
 | Authenticator (TOTP) seeds | S3 | accounts store, `users.totp` | AES-256-GCM per value under the deployed `totp_key` (DATA-004, `loadcoach/suite_crypto.py`); plain where no key is deployed |
 | Deploy-time secrets (see Secrets) | S3 | sops in `suite-secrets`; deployed to `/srv/suite/secrets/openweightgym/` on the front (root, group of the service account, 0440) | age (sops); host disk once deployed |
-| Machine keys, node keys, issuer and service keys | S3 | `keys/` (or `OWG_KEYS_DIR`) on each machine, owner-only files | host disk; never in backups' plain text, never in settings |
+| Machine keys, node keys, issuer and service keys | S3 | `keys/` (or `OWG_KEYS_DIR`) on each machine, owner-only files | host disk; age-encrypted in backups (not node TLS); never in settings |
 | Cloud API credentials, notification credentials, phone and mail credentials | S3 | write-only fields, owner-only key files beside the settings | host disk |
 | Conversations, collections, workflows, stored responses, extractions | S2 | control node stores | host disk |
 | Model request records (no prompt or answer text) and the hash-chained event log | S2 | control node | host disk; event log kept 1 year by the standard (see below) |
@@ -100,9 +100,10 @@ exclude `.env`, `settings/*.env`, `keys/`, `secrets/`, `*.key`, `*.pem` and `*.d
 
 ## Not backed up
 
-Deploy-time secrets in `/srv/suite/secrets/openweightgym/` (their copy is sops in `suite-secrets`: deploy them again).
-`keys/` (restored from the owner's own copy, not from a backup), model files (downloaded again), engine builds,
-`/tmp` and `.venv`.
+Deploy-time secrets in `/srv/suite/secrets/openweightgym/` (their copy is sops in `suite-secrets`: deploy them again),
+node TLS in `keys/tls/` (issued again), model files (downloaded again), engine builds, `/tmp` and `.venv`. The rest of
+`keys/` is in the encrypted backups (ADR 0003). Each compute node's archive is also copied to the control node, and the
+suite's nightly job copies the control node's newest sets to the NAS, USB disk and VPS (`scripts/suite-backup-hook.sh`).
 
 ## Retention
 

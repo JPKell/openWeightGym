@@ -38,10 +38,29 @@ Snapshots and verification files exist briefly inside private temporary director
 | --- | --- |
 | Configured account/application stores | Encrypted, including password verifiers, authenticator seeds, permissions, conversations, requests and durable job grants. Treat archives as credential-bearing private data. |
 | Settings and saved image/audio assets | Included. Recognized inline secret fields in ordinary settings are refused. Secrets pasted into histories or other retained data remain part of those stores. |
-| Separate key folders, environment files, runtime CLI tokens and cookie-signing secret | Excluded from normal recovery sets. Recover long-lived API/provider/service keys from a separate private source. Services regenerate runtime tokens; users sign in again. |
+| Credentials the app keeps (`keys/`, or the folder `OWG_KEYS_DIR` names): machine, SSO signing and provider keys | Encrypted with the rest (ADR 0003), so a lost disk does not mean pairing nodes and entering credentials again. Node TLS (`keys/tls/`) is left out: the control node issues a new certificate within hours. So is a key reached through a link. |
+| Deploy-time secrets (`/srv/suite/secrets/openweightgym/`), environment files, runtime CLI tokens and cookie-signing secret | Excluded. Deploy-time secrets are restored from sops (`sudo scripts/deploy.sh openweightgym` in `suite-secrets`). Services regenerate runtime tokens; users sign in again. |
 | Model weights | Excluded. Compute records stable identities, paths, sizes, known hashes and inferred Hugging Face sources. Recover and verify weights separately. |
 
 Archives have no browser download endpoint. Manifest viewing and backup creation require `manage-settings`. Files are mode 0600 beneath mode 0700 directories; permissions do not isolate processes using the same service account or protect against root.
+
+## Copies off the machine {#offsite}
+
+A recovery set on the disk it protects is lost with that disk. Two things take each set further:
+
+- **Node archives come to the control node.** Right after a compute node's backup verifies (a scheduled backup, or **Back up selected nodes**), the control node fetches its encrypted archive over the signed node connection and keeps it under `data/backups/nodes/NODE/ID/`, with the same number of sets as the backup keeps. Only ciphertext moves, and its bytes must match the manifest's `archive_sha256`; a copy that cannot be made is noted in the schedule's history and the event log (`backup` `copy-failed`), and the node's own set is unaffected.
+- **The suite's nightly job copies the control node's newest sets** to the NAS, the USB disk and the VPS (galaxy-standards `ops/backup/suite-backup.sh`, 02:30). It runs `scripts/suite-backup-hook.sh`, installed under two names, so that a node that missed its backup is a failure of its own in the job's status (Weight Room → Apps) without costing that night's copy of the control node. A set older than 26 hours counts as missed.
+
+Install the hook on the control node, as root, once (and again when `scripts/suite-backup-hook.sh` changes):
+
+```sh
+sudo install -d -m 0755 /etc/suite/backup.d
+sudo install -m 0755 scripts/suite-backup-hook.sh /etc/suite/backup.d/openweightgym.sh
+sudo install -m 0755 scripts/suite-backup-hook.sh /etc/suite/backup.d/openweightgym-nodes.sh
+echo "OWG_DATA=$PWD/data" | sudo tee /etc/suite/backup.d/openweightgym.conf
+```
+
+For the archives to be readable with the suite's offline backup key, use the suite's public recipient as each machine's `recipients.txt` (`/etc/suite/backup-recipients.txt` on the control node; it holds only the public key). Schedule a daily backup of the control node and every compute node (Schedules → Backup) early enough to finish before 02:30; it wakes a sleeping node.
 
 ## Data fingerprints {#fingerprints}
 

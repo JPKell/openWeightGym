@@ -1230,6 +1230,14 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                                destination_allowed=lambda: live('turnstile',
                                    'allow_caller_to_specify_destination', settings.allow_caller_to_specify_destination) is True)
     task_records.locations = model_locations
+    from turnstile import node_backups
+
+    async def copy_node_backup(user: User, node_name: str, backup_id: str, retention: int) -> str:
+        """Keep a node's verified archive on the control node, for the suite's nightly job."""
+        return await node_backups.keep(ask_compute, user, node_name, backup_id, settings.data, retention)
+
+    task_records.copy_node_backup = copy_node_backup
+    copying_backups: set[asyncio.Task[None]] = set()
     from mirrorwall.store import Store as ImageStore
     from mirrorwall.front import Front as ImageFront
     # Saved overrides at startup never become the fallback after a live reset.
@@ -3835,6 +3843,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         if not streamed or answer.status_code != 200:
             try:
                 content = await answer.aread()
+                if answer.status_code == 201 and parts == ['backups'] and method == 'POST':
+                    # A manual node backup: keep its archive on the control node too, after answering.
+                    made, asked = json.loads(content), json.loads(body or b'{}')
+                    where_from = request.client.host if request.client else '?'
+
+                    async def copy_made() -> None:
+                        """Copy the new set, or note in the event log why it could not be."""
+                        try:
+                            await copy_node_backup(user, name, made['id'], asked.get('retention', 0))
+                        except (ValueError, OSError, KeyError) as problem:
+                            log.add('backup', 'copy-failed', user.name, where_from, backup=made.get('id'), machine=name, why=str(problem))
+
+                    copying = asyncio.create_task(copy_made())
+                    copying_backups.add(copying)
+                    copying.add_done_callback(copying_backups.discard)
                 if answer.status_code == 200 and parts == ['inventory']:
                     result = json.loads(content)
                     result['machine'] = name

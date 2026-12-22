@@ -439,7 +439,13 @@ def test_schedule_dispatch_is_scoped_idempotent_and_preserves_model_access(tmp_p
     assert [row['state'] for row in made] == ['verified'] * len(made) and made
     again = caller.post(path,headers=headers,json={'due_at':due}).json()['nodes']
     assert [row['id'] for row in again] == [row['id'] for row in made]
-    assert all(row['message'] == 'Previously verified; no retry needed.' for row in again)
+    assert all(row['message'] == 'Archive created and verified. Copied to the control node.' for row in made)
+    assert all(row['message'] == 'Previously verified; no retry needed. Already copied to the control node.' for row in again)
+    # The control node keeps each node's archive, byte for byte, where the suite's nightly job collects it.
+    for row in made:
+        copy = next(tmp_path.rglob(f"backups/nodes/{row['node']}/{row['id']}/archive.tar.gz.age"))
+        original = next(path for path in tmp_path.rglob(f"{row['id']}/archive.tar.gz.age") if 'nodes' not in path.parts)
+        assert copy.read_bytes() == original.read_bytes() and oct(copy.stat().st_mode & 0o777) == '0o600'
     assert caller.post(path,headers=headers,json={'due_at':due+1}).status_code == 400
     assert caller.get('/loadcoach/me',headers={'authorization':'Bearer '+token}).status_code == 401
     users.change('owner',enabled=False)

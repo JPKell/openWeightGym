@@ -19,7 +19,7 @@ Use [General settings](/docs/administration/settings) for search, changes, resta
 A setting never holds a secret; a `…_file` setting names the file that does. There are two kinds:
 
 - **Deploy-time secrets** (Weight Room's own key, the node CA provisioner password, the key that encrypts authenticator seeds, `totp_key`): kept encrypted with sops in the suite's `suite-secrets` repository and written on the front by `sudo scripts/deploy.sh openweightgym` to `/srv/suite/secrets/openweightgym/` (owner root, group of the service account, mode 0440). Point the setting at the file there, for example `OWG_WEIGHTROOM__KEY_FILE=/srv/suite/secrets/openweightgym/weightroom_key` in `settings/weightroom.env`. To rotate one: `sudo scripts/set.sh openweightgym NAME`, commit and push, deploy, `owg restart`. Backups and identity bundles leave these files out: sops is their copy.
-- **Credentials the app makes and keeps** (machine and node keys, node TLS, the SSO signing key, and the cloud, notification, telephone and download keys entered in the console): in the owner-only `keys/` folder, or the folder `OWG_KEYS_DIR` names. Backups leave this folder out: keep a private copy of it and restore it separately ([Backups](/docs/data/backups)).
+- **Credentials the app makes and keeps** (machine and node keys, node TLS, the SSO signing key, and the cloud, notification, telephone and download keys entered in the console): in the owner-only `keys/` folder, or the folder `OWG_KEYS_DIR` names. Backups encrypt them with the rest, except node TLS, which is issued again ([Backups](/docs/data/backups#protected-data)).
 
 If the installer finds `key_file` pointing at a missing file outside `keys/`, it stops and says to deploy the secrets rather than minting a second key.
 

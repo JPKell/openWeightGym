@@ -52,6 +52,8 @@ class TaskRecords:
         self.ask, self.dispatch, self._names = ask, dispatch, names
         self.destination_allowed = destination_allowed
         self.wake_node = wake_node
+        # Set by the app: keep a copy of a node's verified archive on the control node (turnstile/node_backups.py).
+        self.copy_node_backup = None
         self.working = {}  # outgoing requests; loss/restart never rebinds their machine
         self.publication_cursor = ''
         migrate(batches.db.database, batches.db, "turnstile.benchmark_tasks", TASK_RECORDS)
@@ -275,19 +277,28 @@ class TaskRecords:
                         raise PermissionError('The selected benchmark is outside the schedule scope.')
                 if spec['kind'] == 'backup':
                     selected = spec.get('nodes') or ['front', *self.names]
+                    async def copied(said: str, node: str, node_id: str) -> str:
+                        """Keep the verified archive on the control node too, and say whether that worked."""
+                        if self.copy_node_backup is None:
+                            return said
+                        try:
+                            return f"{said} {(await self.copy_node_backup(owner, node, node_id, spec['retention'])).capitalize()}."
+                        except (ValueError, OSError) as problem:
+                            self.log.add('backup', 'copy-failed', owner.name, 'scheduler', backup=node_id, machine=node, why=str(problem))
+                            return f"{said} Not copied to the control node: {problem}."
                     async def backup(node):
                         """Reuse or create the scheduled node backup using its stable occurrence identity."""
                         _, node_id = occurrence_ids(identifier + ':' + node, due)
                         receipt = {'node': node, 'id': node_id}
                         existing = await self.ask(owner, 'GET', '/loadcoach/backups/' + node_id, machine=node)
                         if existing is not None and existing.status_code == 200 and existing.json().get('verification', {}).get('state') == 'verified':
-                            return {**receipt, 'state': 'verified', 'message': 'Previously verified; no retry needed.'}
+                            return {**receipt, 'state': 'verified', 'message': await copied('Previously verified; no retry needed.', node, node_id)}
                         waiting = await self.prepare_schedule(request, owner, {**spec, 'machine': node}, identifier, due)
                         if waiting is not None:
                             return {**receipt, 'state': 'missed', 'message': json.loads(waiting.body).get('error', {}).get('message', 'Node unavailable.')}
                         answer = await self.ask(owner, 'POST', '/loadcoach/backups', json.dumps({'id': node_id, 'retention': spec['retention']}).encode(), machine=node)
                         if answer is not None and answer.is_success and answer.json().get('verification', {}).get('state') == 'verified':
-                            return {**receipt, 'state': 'verified', 'message': 'Archive created and verified.'}
+                            return {**receipt, 'state': 'verified', 'message': await copied('Archive created and verified.', node, node_id)}
                         return {**receipt, 'state': 'missed', 'message': 'Node is unavailable.' if answer is None else refusal(answer) or 'Backup did not verify.'}
                     outcomes = await asyncio.gather(*(backup(node) for node in selected if node != 'front'))
                     return JSONResponse({'nodes': outcomes, 'include_front': 'front' in selected})

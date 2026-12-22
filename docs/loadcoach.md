@@ -9588,8 +9588,11 @@ for `--system` it is `/var/lib/openweightgym/data/backups/recipients.txt`, owned
 readiness check. Private recovery keys stay off the application hosts. Missing configuration
 fails closed before snapshots.
 
-The Backups page and compute's `GET/POST /loadcoach/backups` and
-`GET /loadcoach/backups/{id}` remain restricted to `manage-settings`. Browser restore views
+The Backups page and compute's `GET/POST /loadcoach/backups`,
+`GET /loadcoach/backups/{id}` and `GET /loadcoach/backups/{id}/archive` remain restricted to
+`manage-settings`. The last sends a verified set's encrypted archive, never decrypted, for the
+control node to keep a copy (`turnstile/node_backups.py`; it checks the bytes against the
+manifest's `archive_sha256`). Browser restore views
 show recorded metadata; live replacement remains an offline maintenance operation. Creation-time
 verification and a recovery drill with the saved private key are separate checks.
 

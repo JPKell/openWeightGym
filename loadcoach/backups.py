@@ -2,8 +2,9 @@
 
 Backups deliberately stay on the machine that made them.  Database snapshots are made with
 SQLite's online backup API, every included file is hashed, and the finished archive is restored
-through age into a private temporary directory and checked before it is called verified. Raw keys, environment
-files and runtime tokens are not inputs to this module.
+through age into a private temporary directory and checked before it is called verified. The credentials the
+app makes and keeps (`keys/`, ADR 0003) are included, except node TLS, which the control node issues again;
+environment files, deploy-time secrets from sops and runtime tokens are not inputs to this module.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from pathlib import Path
 
 from db import DatabaseSource, connect, local_path
 from db.recovery import RecoveryStore, archive_name, backup_store, inspect_store, sqlite_metadata
+from .suite_settings import from_sops, keys_dir
 from .backup_crypto import ARCHIVE, decrypt, executable, private_directory, read_regular, recipients, safe_path, temporary_identity
 from typing import Iterable
 
@@ -347,9 +349,9 @@ def _create_backup(root, backup_id, machine, files, inventory, excluded, service
                            "recovery_key_tested": False},
             "secret_policy": {
                 "archive_access": "age encrypted and owner-only; private recovery keys are held offline",
-                "included": "LoadCoach database credential verifiers, authenticator secrets and job-specific benchmark/schedule tokens needed to recover durable work",
-                "excluded": "raw API keys, provider keys, key folders, environment files, CLI tokens and WeightRoom cookie-signing secrets",
-                "recovery": "restore raw keys separately from their private source after restoring the openWeightGym data",
+                "included": "LoadCoach database credential verifiers, authenticator secrets, job-specific benchmark/schedule tokens, and the credentials the app keeps in keys/ (machine, signing and provider keys)",
+                "excluded": "node TLS (issued again), deploy-time secrets from sops, environment files, CLI tokens and WeightRoom cookie-signing secrets",
+                "recovery": "install keys/ only into a fresh installation or where a file is missing: a machine key rotated since the backup no longer matches its peers",
             },
         }
         counts = _check_payload(payload, manifest)
@@ -497,6 +499,34 @@ def settings_files(path: str, prefix: str = "settings") -> list[BackupFile]:
     return [BackupFile(file, f"{prefix}/{file.name}", "settings") for file in sorted(tomls + envs)]
 
 
+def key_files(settings_path: str) -> tuple[list[BackupFile], list[dict[str, str]]]:
+    """The credentials the app makes and keeps, in `keys/` or the folder `OWG_KEYS_DIR` names (ADR 0003).
+
+    Node TLS (`tls/`) is left out: the control node issues a new certificate within hours. So is anything
+    reached through a link (the backup refuses linked paths) and anything deployed from sops, whose copy is
+    sops itself. Contents are never read here, only planned.
+    """
+    if not settings_path:
+        return [], []
+    folder = keys_dir(Path(settings_path))
+    excluded: list[dict[str, str]] = [{"source": str(folder / "tls"), "archive": "", "kind": "node TLS certificate and key",
+                 "reason": "the control node issues a new one within hours"}]
+    if not folder.is_dir() or folder.is_symlink():
+        return [], excluded
+    files: list[BackupFile] = []
+    for path in sorted(folder.rglob("*")):
+        relative = path.relative_to(folder)
+        if relative.parts[0] == "tls" or not path.is_file():
+            continue
+        inside = [folder.joinpath(*relative.parts[:depth]) for depth in range(1, len(relative.parts) + 1)]
+        if any(part.is_symlink() for part in inside) or from_sops(path):
+            excluded.append({"source": str(path), "archive": "", "kind": "linked or deployed key",
+                             "reason": "a link, or a deploy-time secret whose copy is sops"})
+            continue
+        files.append(BackupFile(path, "keys/" + relative.as_posix(), "app-managed credential"))
+    return files, excluded
+
+
 def settings_aliases(path: str) -> list[dict]:
     """Record safe same-directory compatibility links without putting links in an archive."""
     if not path:
@@ -564,9 +594,10 @@ def front_plan(data: str | Path, settings_path: str = "", plugins_dir: str = "",
     if plugins_dir:
         for path in sorted(Path(plugins_dir).glob("*/settings.json")):
             files.append(BackupFile(path, f"plugins/{path.parent.name}/settings.json", "plugin settings"))
-    excluded = settings_aliases(settings_path) + [
+    keys, skipped_keys = key_files(settings_path)
+    files.extend(keys)
+    excluded = settings_aliases(settings_path) + skipped_keys + [
         {"source": str(data / "secret.json"), "archive": "", "kind": "WeightRoom cookie-signing secret", "reason": "recover sign-ins by signing in again"},
-        {"source": str(Path(settings_path).parent.parent / "keys") if settings_path else "keys/", "archive": "", "kind": "raw key folder", "reason": "restore separately from its private source"},
         {"source": ".env", "archive": "", "kind": "environment secrets", "reason": "never included in openWeightGym archives"},
     ]
     return files, excluded
@@ -586,9 +617,10 @@ def compute_plan(database: DatabaseSource, settings_path: str = "", data: str | 
         if path.resolve() not in skipped and (main is None or path.resolve() != main.resolve()):
             files.append(BackupFile(path, f"data/{path.name}", "service data", database=True))
     files.extend(settings_files(settings_path))
-    excluded = settings_aliases(settings_path) + [
+    keys, skipped_keys = key_files(settings_path)
+    files.extend(keys)
+    excluded = settings_aliases(settings_path) + skipped_keys + [
         {"source": str(folder / (Path(settings_path).stem + ".cli-token")) if settings_path else "*.cli-token", "archive": "", "kind": "runtime CLI token", "reason": "a new token is issued when the service starts"},
-        {"source": str(Path(settings_path).parent.parent / "keys") if settings_path else "keys/", "archive": "", "kind": "raw key folder", "reason": "restore separately from its private source"},
         {"source": ".env", "archive": "", "kind": "environment secrets", "reason": "never included in openWeightGym archives"},
         {"source": "configured model files", "archive": "", "kind": "model weights", "reason": "identities and paths are recorded instead of copying large weights"},
     ]
