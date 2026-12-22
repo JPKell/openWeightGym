@@ -487,3 +487,6 @@ def test_every_route_declares_its_methods_and_answer_shape(tmp_path):
     assert routes["/spotter/files/prepare"].response_model is api.Upload
     assert routes["/spotter/files/{token}"].response_model is api.Received
     assert routes["/spotter/power/{action}"].response_model is api.Power
+    from loadcoach.suite_app import inferred_inputs
+
+    assert inferred_inputs(app) == []

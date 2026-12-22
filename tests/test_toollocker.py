@@ -663,3 +663,25 @@ def test_web_providers_and_fetch_use_bound_destinations(tmp_path, monkeypatch):
         assert not web.ready()
 
     asyncio.run(check())
+
+
+def test_every_route_reads_its_own_request(tmp_path):
+    """Phase 7 step 2: no FastAPI route takes a parameter FastAPI would read by itself (an unannotated request did)."""
+    from loadcoach.suite_app import inferred_inputs
+    from toollocker import api
+
+    config = Config(servers={}, database=str(tmp_path / "users.db"), machine_key_file=str(tmp_path / "machine.key"))
+    assert inferred_inputs(build_app(config)) == []
+    assert api.parsed(api.McpMessage, [1]) is None and api.parsed(api.CredentialChange, {"operation": "x", "other": 1}) is None
+    assert api.parsed(api.McpMessage, {"method": "ping"}).model_fields_set == {"method"}  # no id: a notification
+
+
+def test_a_message_that_is_not_one_json_object_gets_the_same_parse_error(tmp_path):
+    """The JSON-RPC model refuses exactly what the handler refused: anything but one JSON object."""
+    me = key_for(tmp_path, "hermes", "plain")
+    with door(tmp_path) as caller:
+        for body in (b"[1]", b"null", b"\"ping\"", b"{nope"):
+            answer = caller.post("/mcp", content=body, headers={**me, "content-type": "application/json"})
+            assert answer.status_code == 400 and answer.json() == {
+                "jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "The body must be one JSON-RPC message."}}, body
+        assert caller.post("/mcp", json={"jsonrpc": "2.0", "id": None, "method": "ping"}, headers=me).json()["id"] is None  # a null id is still an id

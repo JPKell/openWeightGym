@@ -10,12 +10,14 @@ from pathlib import Path
 
 import httpx
 
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from loadcoach.setting_catalog import REMOTE_SERVER_FIELDS, validate
 from loadcoach.settings import Changes, live
 from loadcoach import statement
 from loadcoach.statement import user_of
+from toollocker import api
 from toollocker.servers import Remote, ToolProblem
 from voice.telephone_keys import atomic_secret
 
@@ -164,7 +166,7 @@ class RemoteSettings:
                             'state':'file' if name in self.files() else self.runtime(name,value)} for name,value in sorted(self.values().items())],
                 'file_names':sorted(self.files()),'available':True}
 
-    async def handle(self,request):
+    async def handle(self,request: Request):
         """Inspect and change remote MCP servers using a signed superuser caller."""
         said=getattr(request.state,'said',None)
         user=user_of(said['caller']) if said and said.get('caller') else None
@@ -177,7 +179,7 @@ class RemoteSettings:
                 raw.extend(chunk)
                 if len(raw)>65536:raise ValueError('Remote MCP requests may contain at most 64 KiB.')
             body=json.loads(raw)
-            if not isinstance(body,dict) or body.keys()-{'operation','name','server','credential'}:
+            if api.parsed(api.RemoteServerChange,body) is None:
                 raise ValueError('Send a remote server operation, name, configuration and optional credential.')
             name=body.get('name','');REMOTE_SERVER_FIELDS[0].check(name)
             operation=body.get('operation');previous=self.changes.of('toollocker').get('remote_servers')

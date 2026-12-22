@@ -194,7 +194,7 @@
  "toollocker/classifier.py": 5,
  "toollocker/door.py": 79,
  "toollocker/extraction.py": 9,
- "toollocker/remote_settings.py": 48,
+ "toollocker/remote_settings.py": 47,
  "toollocker/servers.py": 21,
  "toollocker/tools/__init__.py": 25,
  "toollocker/tools/code.py": 1,

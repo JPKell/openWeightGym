@@ -36,13 +36,14 @@ from db.maintenance import Barrier, Gate
 from db.schemas import TOOL_SCHEMAS
 import typer
 import uvicorn
+from fastapi import APIRouter
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from loadcoach.web import diagnostic_page
-from starlette.routing import Route
 
 from loadcoach.app import TRACE
+from toollocker import api
 from loadcoach.config import CLI, data_folder, kept_by_loadcoach, read_settings, said_in
 from loadcoach.log import Log
 from loadcoach.groups import LEVELS
@@ -401,11 +402,11 @@ def build_app(config: Config) -> Starlette:
                 if len(raw) + len(chunk) > 8192:
                     raise ValueError('Search credential requests may contain at most 8 KiB.')
                 raw.extend(chunk)
-            body = json.loads(raw)
-            if not isinstance(body, dict) or body.keys() - {'operation', 'credential'}:
+            change = api.parsed(api.CredentialChange, json.loads(raw))
+            if not isinstance(change, api.CredentialChange):
                 raise ValueError('Send a credential operation and an optional credential.')
-            web.change_key(body.get('operation'), body.get('credential', ''))
-            log.add('settings', 'web-credential', user.name, program='toollocker', operation=body['operation'])
+            web.change_key(change.operation, change.credential)
+            log.add('settings', 'web-credential', user.name, program='toollocker', operation=change.operation)
             sync_web()
             return JSONResponse(web.key_status(), headers={'cache-control': 'no-store'})
         except (ValueError, TypeError):
@@ -439,10 +440,13 @@ def build_app(config: Config) -> Starlette:
             return JSONResponse({"error": f"There is no tool set named {unknown[0]!r}."}, status_code=404)
         try:
             message = json.loads(await request.body())
-            method, params = message.get("method"), message.get("params")
-        except (ValueError, AttributeError):
+        except ValueError:
+            message = None
+        envelope = api.parsed(api.McpMessage, message)
+        if not isinstance(envelope, api.McpMessage):
             return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "The body must be one JSON-RPC message."}}, status_code=400)  # fmt: skip
-        if method is None or "id" not in message:
+        method, params = envelope.method, envelope.params
+        if method is None or "id" not in envelope.model_fields_set:
             return Response(status_code=202)  # a notification: taken, and there is nothing to say back
         params = params if isinstance(params, dict) else {}
         if method == "tools/list":
@@ -564,10 +568,14 @@ def build_app(config: Config) -> Starlette:
             log.add("toollocker", "stopped")
             await observation.shutdown(app)
 
-    app = suite_app.create(
-        lifespan=lifespan,
-        routes=[Route("/", test_page), Route("/remote-servers", remote_settings.handle, methods=["GET", "POST"]), Route("/web-search-credential", web_credential, methods=["GET", "POST"]), Route("/mcp", mcp, methods=["POST"]), Route("/mcp/{toolset}", mcp, methods=["POST"])],
-    )
+    router = APIRouter()
+    # A GET also answers HEAD, as Starlette's routes did. /mcp answers JSON-RPC, whose shape api.McpMessage describes.
+    router.add_api_route("/", test_page, methods=["GET", "HEAD"])
+    router.add_api_route("/remote-servers", remote_settings.handle, methods=["GET", "HEAD", "POST"])
+    router.add_api_route("/web-search-credential", web_credential, methods=["GET", "HEAD", "POST"])
+    router.add_api_route("/mcp", mcp, methods=["POST"])
+    router.add_api_route("/mcp/{toolset}", mcp, methods=["POST"])
+    app = suite_app.create(lifespan=lifespan, routes=router.routes)
     app.state.databases = databases
     app.state.remote_settings = remote_settings
     app.state.refresh_settings = refresh_settings

@@ -417,11 +417,15 @@ def _api_source(relative: str, modified: int, size: int) -> tuple[dict, ...]:
             for context in contexts:
                 visit(node.elt, context)
             return
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ('route', 'Route', 'WebSocketRoute') and len(node.args) >= 2:
+        api_route = (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                     and node.func.attr == 'add_api_route' and len(node.args) >= 2)  # FastAPI's router.add_api_route(path, handler, methods=...)
+        if api_route or (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                         and node.func.id in ('route', 'Route', 'WebSocketRoute') and len(node.args) >= 2):
             path = literal(node.args[0], bindings)
             if isinstance(path, str) and path.startswith('/') and path not in ('/', '/{path:path}', '/v1/{path:path}'):
-                methods = ['WS'] if node.func.id == 'WebSocketRoute' else ['GET']
-                if node.func.id == 'route' and len(node.args) > 2:
+                kind = 'add_api_route' if api_route else node.func.id
+                methods = ['WS'] if kind == 'WebSocketRoute' else ['GET']
+                if kind == 'route' and len(node.args) > 2:
                     methods = [literal(node.args[2], bindings)]
                 for keyword in node.keywords:
                     if keyword.arg == 'methods':
@@ -433,6 +437,8 @@ def _api_source(relative: str, modified: int, size: int) -> tuple[dict, ...]:
                 qualified = (constructors[handler.value.id] + '.' + name if isinstance(handler, ast.Attribute)
                              and isinstance(handler.value, ast.Name) and handler.value.id in constructors else name)
                 summary = descriptions.get(name, '').split('\n', 1)[0]
+                if isinstance(methods, list) and 'GET' in methods:
+                    methods = [method for method in methods if method != 'HEAD']  # implied by GET, as Starlette's routes do
                 for method in methods or ():
                     if method in ('GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'WS'):
                         rows.append({'method': method, 'path': path, 'summary': summary, 'line': node.lineno, 'handler': qualified,

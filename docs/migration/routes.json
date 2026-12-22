@@ -1601,7 +1601,7 @@
    "method": "GET",
    "path": "/remote-servers",
    "handler": "RemoteSettings.handle",
-   "source": "toollocker/door.py:569",
+   "source": "toollocker/door.py:574",
    "abilities": [
     "superuser"
    ],
@@ -1614,7 +1614,7 @@
    "method": "GET",
    "path": "/web-search-credential",
    "handler": "web_credential",
-   "source": "toollocker/door.py:390",
+   "source": "toollocker/door.py:391",
    "abilities": [
     "superuser"
    ],
@@ -1627,7 +1627,7 @@
    "method": "POST",
    "path": "/mcp",
    "handler": "mcp",
-   "source": "toollocker/door.py:416",
+   "source": "toollocker/door.py:417",
    "abilities": [
     "use-tools",
     "web-research"
@@ -1641,7 +1641,7 @@
    "method": "POST",
    "path": "/mcp/{toolset}",
    "handler": "mcp",
-   "source": "toollocker/door.py:416",
+   "source": "toollocker/door.py:417",
    "abilities": [
     "use-tools",
     "web-research"
@@ -1655,7 +1655,7 @@
    "method": "POST",
    "path": "/remote-servers",
    "handler": "RemoteSettings.handle",
-   "source": "toollocker/door.py:569",
+   "source": "toollocker/door.py:574",
    "abilities": [
     "superuser"
    ],
@@ -1668,7 +1668,7 @@
    "method": "POST",
    "path": "/web-search-credential",
    "handler": "web_credential",
-   "source": "toollocker/door.py:390",
+   "source": "toollocker/door.py:391",
    "abilities": [
     "superuser"
    ],

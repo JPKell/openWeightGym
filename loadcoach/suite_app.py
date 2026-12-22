@@ -134,3 +134,21 @@ def finish(
     if observation_settings is not None:
         return observability.configured(app, service, observation_settings)
     return observability.instrument(app, service, log, machine)
+
+
+def inferred_inputs(app: FastAPI) -> list[str]:
+    """Routes where FastAPI would read a parameter from the request by itself, as `METHOD path: name`.
+
+    Handlers here take the `Request` and read it themselves, through their Pydantic models. An unannotated
+    `request` parameter becomes a required query field instead, and every call is refused with 422; tests
+    assert this list is empty for each program on FastAPI.
+    """
+    from fastapi.routing import APIRoute
+
+    found = []
+    for route in app.routes:
+        if isinstance(route, APIRoute):
+            dependant = route.dependant
+            for field in [*dependant.query_params, *dependant.header_params, *dependant.cookie_params, *dependant.body_params]:
+                found.append(f"{','.join(sorted(route.methods or ()))} {route.path}: {field.name}")
+    return found

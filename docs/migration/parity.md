@@ -274,25 +274,25 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `spotter GET /spotter/alert-evidence` | `GET /spotter/alert-evidence` (JSON; needs manage-settings, mirror-users) | spotter/app.py:506 | test_alerts, test_turnstile, test_weightroom | FastAPI router, same path (7) |  |  |  |
-| `spotter GET /spotter/history` | `GET /spotter/history` (JSON) | spotter/app.py:579 | test_observability, test_spotter | FastAPI router, same path (7) |  |  | Typed query (`spotter/api.py`), same answers |
-| `spotter GET /spotter/now` | `GET /spotter/now` (JSON; needs power, restart-services) | spotter/app.py:558 | test_image_install_docker, test_observability, test_setting_disks +1 | FastAPI router, same path (7) |  |  |  |
-| `spotter GET /spotter/services/{name}/journal` | `GET /spotter/services/{name}/journal` (other) | spotter/app.py:520 | test_spotter | FastAPI router, same path (7) |  |  |  |
-| `spotter POST /spotter/files/prepare` | `POST /spotter/files/prepare` (JSON; needs manage-models) | spotter/app.py:716 | test_file_index, test_spotter | FastAPI router, same path (7) |  |  | Typed body; a non-text `place` was a 500, now the usual 400 |
-| `spotter POST /spotter/power/{action}` | `POST /spotter/power/{action}` (JSON; needs power) | spotter/app.py:689 | test_spotter | FastAPI router, same path (7) |  |  |  |
-| `spotter POST /spotter/services/{name}/{action}` | `POST /spotter/services/{name}/{action}` (JSON; needs restart-services) | spotter/app.py:598 | test_spotter | FastAPI router, same path (7) |  |  |  |
-| `spotter PUT /spotter/files/{token}` | `PUT /spotter/files/{token}` (JSON) | spotter/app.py:765 | test_file_index, test_spotter | FastAPI router, same path (7) |  |  |  |
+| `spotter GET /spotter/alert-evidence` | `GET /spotter/alert-evidence` (JSON; needs manage-settings, mirror-users) | spotter/app.py:507 | test_alerts, test_turnstile, test_weightroom | FastAPI router, same path (7) |  |  |  |
+| `spotter GET /spotter/history` | `GET /spotter/history` (JSON) | spotter/app.py:580 | test_observability, test_spotter | FastAPI router, same path (7) |  |  | Typed query (`spotter/api.py`), same answers |
+| `spotter GET /spotter/now` | `GET /spotter/now` (JSON; needs power, restart-services) | spotter/app.py:559 | test_image_install_docker, test_observability, test_setting_disks +1 | FastAPI router, same path (7) |  |  |  |
+| `spotter GET /spotter/services/{name}/journal` | `GET /spotter/services/{name}/journal` (other) | spotter/app.py:521 | test_spotter | FastAPI router, same path (7) |  |  |  |
+| `spotter POST /spotter/files/prepare` | `POST /spotter/files/prepare` (JSON; needs manage-models) | spotter/app.py:725 | test_file_index, test_spotter | FastAPI router, same path (7) |  |  | Typed body; a non-text `place` was a 500, now the usual 400 |
+| `spotter POST /spotter/power/{action}` | `POST /spotter/power/{action}` (JSON; needs power) | spotter/app.py:696 | test_spotter | FastAPI router, same path (7) |  |  |  |
+| `spotter POST /spotter/services/{name}/{action}` | `POST /spotter/services/{name}/{action}` (JSON; needs restart-services) | spotter/app.py:604 | test_spotter | FastAPI router, same path (7) |  |  |  |
+| `spotter PUT /spotter/files/{token}` | `PUT /spotter/files/{token}` (JSON) | spotter/app.py:779 | test_file_index, test_spotter | FastAPI router, same path (7) |  |  |  |
 
 ## Routes: toollocker
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `toollocker GET /remote-servers` | `GET /remote-servers` (other; needs superuser) | toollocker/door.py:569 | test_setting_remote_mcp | FastAPI router, same path (7) |  |  |  |
-| `toollocker GET /web-search-credential` | `GET /web-search-credential` (JSON; needs superuser) | toollocker/door.py:390 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `toollocker POST /mcp` | `POST /mcp` (JSON; needs use-tools, web-research) | toollocker/door.py:416 | test_console_pages, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
-| `toollocker POST /mcp/{toolset}` | `POST /mcp/{toolset}` (JSON; needs use-tools, web-research) | toollocker/door.py:416 | test_console_pages, test_docs_tools, test_response_mcp +3 | FastAPI router, same path (7) |  |  |  |
-| `toollocker POST /remote-servers` | `POST /remote-servers` (other; needs superuser) | toollocker/door.py:569 | test_setting_remote_mcp | FastAPI router, same path (7) |  |  |  |
-| `toollocker POST /web-search-credential` | `POST /web-search-credential` (JSON; needs superuser) | toollocker/door.py:390 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `toollocker GET /remote-servers` | `GET /remote-servers` (other; needs superuser) | toollocker/door.py:574 | test_setting_remote_mcp | FastAPI router, same path (7) |  |  |  |
+| `toollocker GET /web-search-credential` | `GET /web-search-credential` (JSON; needs superuser) | toollocker/door.py:391 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `toollocker POST /mcp` | `POST /mcp` (JSON; needs use-tools, web-research) | toollocker/door.py:417 | test_console_pages, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
+| `toollocker POST /mcp/{toolset}` | `POST /mcp/{toolset}` (JSON; needs use-tools, web-research) | toollocker/door.py:417 | test_console_pages, test_docs_tools, test_response_mcp +3 | FastAPI router, same path (7) |  |  |  |
+| `toollocker POST /remote-servers` | `POST /remote-servers` (other; needs superuser) | toollocker/door.py:574 | test_setting_remote_mcp | FastAPI router, same path (7) |  |  |  |
+| `toollocker POST /web-search-credential` | `POST /web-search-credential` (JSON; needs superuser) | toollocker/door.py:391 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 
 ## Routes: turnstile
 
@@ -1344,7 +1344,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach downloads` | `loadcoach downloads` | loadcoach/cli.py:1137 | fake_hub, test_app, test_classifier_browser +13 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach fingerprints` | `loadcoach fingerprints` | loadcoach/cli.py:1149 | test_app, test_benchmark_pages, test_bookmarkable_views +12 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command spotter serve` | `spotter serve` | spotter/app.py:864 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command toollocker serve` | `toollocker serve` | toollocker/door.py:587 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command toollocker serve` | `toollocker serve` | toollocker/door.py:595 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command turnstile serve` | `turnstile serve` | turnstile/app.py:4176 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1293 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice serve` | `voice serve` | voice/service.py:833 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
