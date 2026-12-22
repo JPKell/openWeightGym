@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
-        with: {version: "0.13.6"}
+        with: {version: "0.13.6", python-version: "3.13"}  # what k-srv and the nodes run
       - name: System programs the tests use (backup encryption, audio and video)
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends age ffmpeg
       - run: uv sync --extra dev --extra benchmarks --extra postgresql --extra knowledge
