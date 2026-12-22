@@ -30,6 +30,18 @@ TELEPHONE = (Migration(1, 'private telephone PIN verifiers', '''
 '''))
 
 
+# The suite's transactional outbox (galaxy-standards docs/events.md, EVT-003; migration plan phase 12).
+# Not migrated by any store yet: loadcoach/suite_events.py is unwired until the owner chooses where
+# events start (docs/contracts.md). Columns mirror suite_common's `suite_outbox`, with OWG's types.
+SUITE_OUTBOX = (Migration(1, 'suite event outbox', '''
+    CREATE TABLE suite_outbox (
+        id TEXT PRIMARY KEY, subject TEXT NOT NULL, payload TEXT NOT NULL,
+        created_at DOUBLE PRECISION NOT NULL, published_at DOUBLE PRECISION,
+        attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT);
+    CREATE INDEX suite_outbox_pending ON suite_outbox(created_at) WHERE published_at IS NULL;
+'''),)
+
+
 DOCS_GAPS = (Migration(1, 'anonymous bounded documentation questions', '''
     CREATE TABLE docs_gaps (
         id TEXT PRIMARY KEY, question TEXT NOT NULL, count INTEGER NOT NULL,
@@ -994,7 +1006,7 @@ STREAMS = {
     "weightroom.chat": CHAT, "weightroom.extractions": EXTRACTIONS, "weightroom.benchmarks": BENCHMARKS,
     "weightroom.plugins": PLUGINS, "weightroom.alerts": ALERTS, "weightroom.schedules": SCHEDULES, "plugins.runtime": PLUGIN_RUNTIME,
     "spotter.history": SPOTTER, "toollocker.tools": TOOL_SCHEMAS,
-    "loadcoach.telephone": TELEPHONE,
+    "loadcoach.telephone": TELEPHONE, "suite.outbox": SUITE_OUTBOX,
 }
 STREAMS.update({'peer_nodes.' + owner: PEER_NODE_REFERENCES for owner in
                 ('weightroom.accounts', 'weightroom.roles', 'weightroom.benchmarks', 'loadcoach.core')})
