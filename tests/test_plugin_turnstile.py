@@ -93,7 +93,8 @@ def test_plugin_catalogue_preserves_missing_worker_evidence(tmp_path, missing):
         for _ in range(500):  # up to 5 s: a slow runner polls the nodes later
             catalogue = front.get('/v1/models', headers=headers).json()
             settled = 9442 in missing or any(row['id'] == 'embed' for row in catalogue['data'])
-            if settled and (missing or not catalogue['unavailable_machines']):
+            expected = sorted('compute' if port == 8442 else 'rig' for port in missing)
+            if settled and (len(missing) == 2 or catalogue['unavailable_machines'] == expected):
                 break
             time.sleep(.01)
         unavailable = catalogue['unavailable_machines']
