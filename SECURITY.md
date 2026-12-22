@@ -95,3 +95,4 @@ by the machine's journal limits (the standard says 30 days).
 | Finding | Why | Expires |
 |---|---|---|
 | `nltk` 3.10.3, 31 advisories (fixed in 3.10.4) | The IFEval benchmark checks `nltk==3.10.3` exactly so that its scores stay comparable with the saved ones. nltk only splits sentences in benchmark prompts, with the vendored punkt data, on the compute and benchmark workers; it handles no outside input. Re-pin it together with IFEval's baselines. | 2027-01-31 (`scripts/audit.sh` fails after it) |
+| `pillow` 13.0.0, GHSA-rr9w-vmjp-9cg9 (no fixed release yet) | ImageMath integer division or modulo can raise a hardware exception. OWG's only ImageMath use, edge finding in `mirrorwall/control_image.py`, adds, subtracts and multiplies float images and never divides. Upgrade Pillow when a fixed release ships. | 2027-01-31 (`scripts/audit.sh` fails after it) |

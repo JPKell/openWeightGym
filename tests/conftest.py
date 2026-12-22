@@ -9,6 +9,7 @@ test_fake_cards_in_process.py checks that both ways give the same rows.
 """
 
 import ast
+import os
 import inspect
 from pathlib import Path
 import re
@@ -20,6 +21,9 @@ from types import SimpleNamespace
 import pytest
 
 import fake_nvidia_smi
+
+# Rich draws help as a terminal when it sees GitHub Actions (colour codes, boxes); the tests read plain help.
+os.environ.setdefault("_TYPER_FORCE_DISABLE_TERMINAL", "1")
 from loadcoach.runner import Runner
 
 REAL_SMI = Runner.smi

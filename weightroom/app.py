@@ -1456,10 +1456,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             # Ask the selected node about locks before starting its potentially long queued unload.
             seen = await ask("GET", node_path("status"), person.key)
             if seen.status_code != 200:
-                return go("/status?said=" + quote(seen.json().get("error", {}).get("message", f"LoadCoach {machine} is not answering.")))
+                return go("/status?failed=1&said=" + quote(seen.json().get("error", {}).get("message", f"LoadCoach {machine} is not answering.")))
             locked = [one["model"] for one in seen.json().get("loaded", []) if one.get("locked")] if seen.status_code == 200 else []
             if locked:
-                return go("/status?said=" + quote(f"Locked in place: {', '.join(locked)}. Unlock first, then unload."))
+                return go("/status?failed=1&said=" + quote(f"Locked in place: {', '.join(locked)}. Unlock first, then unload."))
             # Unloading waits in line like any request, so that no answer is cut off. That can take
             # minutes, so it is sent on its way and this page does not wait for it.
             task = asyncio.create_task(carry_on("POST", node_path("unload"), person.key))
@@ -1475,10 +1475,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             answer = await ask("POST", path, person.key, json={"name": model, "on": do == "lock-model"})
         else:
             if do not in ("clear", "unlock"):
-                return go("/status?said=" + quote("That is not something LoadCoach can be asked to do."))
+                return go("/status?failed=1&said=" + quote("That is not something LoadCoach can be asked to do."))
             answer = await ask("POST", node_path(do), person.key)
         if answer.status_code != 200:
-            return go("/status?said=" + quote(answer.json().get("error", {}).get("message", "LoadCoach would not do that.")))
+            return go("/status?failed=1&said=" + quote(answer.json().get("error", {}).get("message", "LoadCoach would not do that.")))
         removed, here = answer.json().get("removed", 0), answer.json().get("busy", 0)
         done = {
             "clear": f"Turned away {removed} waiting request{'' if removed == 1 else 's'}. Answers under way carry on. LoadCoach: {machine}.",
@@ -1493,7 +1493,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     async def wake_compute(request: Request, person: Person) -> Response:
         """Send compute the packet that wakes it. For those whose group may, signed in here or at compute."""
         if "front-wake" not in person.can or not settings.wake_mac:
-            return go("/status?said=" + quote("Your group may not wake compute." if settings.wake_mac else "weightroom has not been told compute's hardware address."))
+            return go("/status?failed=1&said=" + quote("Your group may not wake compute." if settings.wake_mac else "weightroom has not been told compute's hardware address."))
         wake(settings.wake_mac, settings.wake_address)
         return go("/status?said=" + quote("Asked compute to wake. From sleep it takes about twenty seconds. This page says so when it answers."))
 
@@ -1633,7 +1633,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         try:
             value = int(form.get('value', ''))
         except ValueError:
-            return go(f'/requests/{number}?said=Choose+a+feedback+rating.')
+            return go(f'/requests/{number}?failed=1&said=Choose+a+feedback+rating.')
         result = await ask('POST', f'/loadcoach/requests/{number}/feedback', person.key,
                            json={'value': value, 'explanation': form.get('explanation', '')})
         message = 'Feedback saved.' if result.status_code == 200 else result.json()['error']['message']
@@ -2111,7 +2111,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             came = urlsplit(request.headers.get('referer', '')).path  # the page the form is on: Start a run is on two of them
             if came.rstrip('/') == '/benchmarks':
                 came = '/benchmarks/runs'
-            return go((came if came.startswith('/benchmarks') else '/benchmarks/' + back) + '?said=' + quote(answer.json()['error']['message'])
+            return go((came if came.startswith('/benchmarks') else '/benchmarks/' + back) + '?failed=1&said=' + quote(answer.json()['error']['message'])
                       + ('&benchmark=' + quote(one('benchmark'), safe='') if section == 'manage' else ''))
         if section == 'runs' and one('action') == 'outstanding':
             result = answer.json()
@@ -5372,7 +5372,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if action == "clear-finished":
             answer = await ask("POST", "/turnstile/artifacts/distributions/clear", person.key)
             if answer.status_code != 200:
-                return go("/files?said=" + quote(answer.json()["error"]["message"]))
+                return go("/files?failed=1&said=" + quote(answer.json()["error"]["message"]))
             return go("/files?said=" + quote("Finished tasks cleared."))
         if action in ("transfer", "clean-unused"):
             body = {"cleanup": True} if action == "clean-unused" else {"transfer": {
@@ -5380,7 +5380,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 "destination": form.get("destination", ""), "mode": form.get("operation", "copy")}}
             answer = await ask("POST", "/turnstile/artifacts/arrange", person.key, json=body, timeout=httpx.Timeout(75, connect=2))
             if answer.status_code not in (200, 202):
-                return go("/files?said=" + quote(answer.json()["error"]["message"]))
+                return go("/files?failed=1&said=" + quote(answer.json()["error"]["message"]))
             steps = answer.json().get("steps", [])
             message = ("Unused-copy cleanup started. Storage originals and in-use copies stay." if action == "clean-unused"
                        else "Transfer started. Source copies stay until destination copies succeed.") if steps else "Nothing to change. Files are already in place or protected."
