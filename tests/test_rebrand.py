@@ -67,7 +67,7 @@ def test_legacy_browser_preferences_and_icons(desk):
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.goto('http://branding.test/benchmarks/runs')
-        engine_api.expect(page.locator('html')).to_have_attribute('data-site-theme','ocean')
+        engine_api.expect(page.locator('html')).to_have_attribute('data-site-theme','galaxy')
         engine_api.expect(page.locator('html')).to_have_attribute('data-bs-theme','dark')
         engine_api.expect(page.locator('html')).to_have_attribute('data-sidebar','closed')
         engine_api.expect(page.locator('[data-card-key="benchmark-start"]')).not_to_have_attribute('open','')
@@ -75,10 +75,10 @@ def test_legacy_browser_preferences_and_icons(desk):
         assert page.locator('.navbar-brand use').get_attribute('href') == '/static/icons.svg?v=3#barbell'
         assert page.locator('link[rel="icon"]').get_attribute('href') == '/static/favicon.svg'
         page.goto('http://branding.test/account/appearance')
-        page.locator('[name=palette][value=rose]').check()
+        page.locator('[name=palette][value=rosewood]').check()
         page.get_by_role('button',name='Save theme',exact=True).click()
         page.reload()
-        engine_api.expect(page.locator('html')).to_have_attribute('data-site-theme','rose')
+        engine_api.expect(page.locator('html')).to_have_attribute('data-site-theme','rosewood')
         images=Path('data/rebrand-previews');images.mkdir(parents=True,exist_ok=True)
         page.screenshot(path=str(images/'weightroom.png'))
         page.set_viewport_size({'width':390,'height':844})

@@ -1,38 +1,43 @@
 // Site palettes and account-scoped browser preferences. Run in the head, before paint.
 (() => {
   "use strict";
+  // The suite's 16 themes (@jpkell/tokens, galaxy-standards packages/tokens/dist/tokens.json), each theme's own
+  // highlight (owner's decision 2026-12-22). Per mode: bg, surface, subtle, text, muted, border, accent,
+  // button, accent-bg. Buttons carry white text, so both modes use the light highlight for them (5.3:1 or more).
   const palettes = [
-    {id: "slate", name: "Slate", note: "Cool blue and clean neutrals", light: ["#f3f6fb", "#ffffff", "#e8edf6", "#1e293b", "#526079", "#cbd5e1", "#315a9b", "#25477d", "#e2eafb"], dark: ["#101722", "#182231", "#202d40", "#e6edf8", "#acbad0", "#35455d", "#9ab9f5", "#315a9b", "#223650"]},
-    {id: "ocean", name: "Ocean", note: "Deep navy and clear azure", light: ["#f0f7fc", "#ffffff", "#e1edf7", "#142c44", "#4d6379", "#bfd2e4", "#09629c", "#064b79", "#deeffc"], dark: ["#0b1926", "#122637", "#1a3247", "#e0effb", "#a5bdd1", "#304f68", "#7ec8ff", "#09629c", "#193e59"]},
-    {id: "lagoon", name: "Lagoon", note: "Bright teal on coastal tones", light: ["#eff8f8", "#ffffff", "#dfeeee", "#173536", "#4b6667", "#bdd7d7", "#08736f", "#065a57", "#d8f0ed"], dark: ["#0d1d20", "#152c2f", "#1d393c", "#e0f2f0", "#a7c7c5", "#36595b", "#75d6cb", "#08736f", "#1c4544"]},
-    {id: "forest", name: "Forest", note: "Evergreen and moss", light: ["#f1f7f2", "#ffffff", "#e2ece4", "#203629", "#526959", "#c1d4c6", "#286342", "#1d4d32", "#dcecdf"], dark: ["#111d17", "#1a2b21", "#23382c", "#e4f0e7", "#acc8b5", "#3b5544", "#91d7aa", "#286342", "#284638"]},
-    {id: "sage", name: "Sage", note: "Quiet olive and soft stone", light: ["#f5f6ef", "#fffffb", "#e9ecdf", "#303729", "#616a54", "#d0d6c1", "#586a33", "#435127", "#e7edda"], dark: ["#1a1e17", "#252d20", "#323b2b", "#edf0e2", "#bbc5a9", "#4c5840", "#becf8f", "#586a33", "#374529"]},
-    {id: "clay", name: "Clay", note: "Terracotta and warm linen", light: ["#faf4ef", "#fffcfa", "#f1e4dc", "#422c25", "#785a50", "#dfc9bd", "#9a472d", "#7b3520", "#f7e3d9"], dark: ["#241915", "#34241f", "#443029", "#f6e9e1", "#d2b5a6", "#63493d", "#eeb08d", "#9a472d", "#503024"]},
-    {id: "rose", name: "Rose", note: "Muted berry and blush", light: ["#fbf3f6", "#fffbfd", "#f2e3ea", "#422635", "#785668", "#e0c4d1", "#9d365e", "#7d2849", "#f7dfea"], dark: ["#23151d", "#34212c", "#442c38", "#f8e5ee", "#d0adc0", "#644356", "#f0a4c2", "#9d365e", "#51283e"]},
-    {id: "orchid", name: "Orchid", note: "Plum and gentle lavender", light: ["#f8f3fc", "#fefbff", "#eee3f5", "#352342", "#6c557c", "#d7c5e3", "#79439c", "#60327e", "#eddef8"], dark: ["#1e1526", "#2d2038", "#3b2b49", "#f1e6fb", "#c3aed7", "#57426b", "#c8a6ed", "#79439c", "#432c59"]},
-    {id: "indigo", name: "Indigo", note: "Ink blue and periwinkle", light: ["#f3f4fd", "#fdfdff", "#e5e7f8", "#272a4b", "#595e80", "#c9cde8", "#514eaa", "#3e3b87", "#e4e3fb"], dark: ["#161729", "#23243d", "#30314f", "#e9e9fc", "#b6b8de", "#484c77", "#b4b3ff", "#514eaa", "#333260"]},
-    {id: "coffee", name: "Coffee", note: "Cocoa and creamy espresso", light: ["#f7f3ee", "#fffcf8", "#ece3d9", "#382c25", "#6d5f53", "#d5c7b7", "#71523b", "#573e2c", "#ede1d3"], dark: ["#201b18", "#2e2722", "#3c322b", "#f3e9df", "#c5b5a5", "#57483b", "#d6b594", "#71523b", "#433326"]},
-    {id: "graphite", name: "Graphite", note: "Charcoal and silver", light: ["#f4f4f5", "#ffffff", "#e7e7ea", "#27272d", "#60606b", "#ceced5", "#535360", "#3e3e48", "#e7e7ed"], dark: ["#17171b", "#24242b", "#31313a", "#ededf2", "#babac7", "#4a4a58", "#c3c3d7", "#535360", "#383844"]},
-    {id: "snow", name: "Snow", note: "Clean neutrals and sky blue", light: ["#f9fbff", "#ffffff", "#edf2f8", "#1d2b3d", "#526277", "#ccd5e1", "#225da0", "#16467c", "#e1edfb"], dark: ["#121a25", "#1c2735", "#273448", "#edf3fc", "#b5c3d7", "#3d5069", "#a4caff", "#225da0", "#233d5e"]},
-    {id: "sunflower", name: "Sunflower", note: "Sunny yellow and golden highlights", light: ["#fffbe5", "#fffef6", "#fff1b8", "#453915", "#756329", "#e6d48c", "#806400", "#614a00", "#fff0a3"], dark: ["#221f0b", "#312c12", "#40391b", "#fbf2c5", "#d3c388", "#625629", "#f4d75e", "#806400", "#483d16"]},
-    {id: "carbon-cyan", name: "Carbon Cyan", note: "Neutral grey with icy cyan text and highlights", light: ["#f4f4f5", "#ffffff", "#e5e7e9", "#264348", "#50696e", "#cbced2", "#126b78", "#0b505b", "#daeff2"], dark: ["#101112", "#1a1c1f", "#272a2e", "#cff2f7", "#9dbac0", "#44484e", "#6dd9e8", "#126b78", "#193337"]},
-    {id: "carbon-green", name: "Carbon Green", note: "Neutral grey with soft green text and highlights", light: ["#f4f4f5", "#ffffff", "#e5e7e9", "#38472c", "#5d6d52", "#cbced2", "#416723", "#2f4d18", "#e2efd8"], dark: ["#101112", "#1a1c1f", "#272a2e", "#dcefcf", "#a8bba0", "#44484e", "#a4e878", "#416723", "#283322"]},
-    {id: "carbon-amber", name: "Carbon Amber", note: "Neutral grey with warm amber text and highlights", light: ["#f4f4f5", "#ffffff", "#e5e7e9", "#493f23", "#756648", "#cbced2", "#7c5b15", "#5d430d", "#f3e8cf"], dark: ["#101112", "#1a1c1f", "#272a2e", "#f4e5be", "#bfaf89", "#44484e", "#f1ca69", "#7c5b15", "#38301c"]},
-    {id: "carbon-violet", name: "Carbon Violet", note: "Neutral grey with violet text and highlights", light: ["#f4f4f5", "#ffffff", "#e5e7e9", "#3c2e51", "#6b5c7c", "#cbced2", "#6543a0", "#4c317b", "#eae0f8"], dark: ["#101112", "#1a1c1f", "#272a2e", "#e8e0f8", "#b5a4c8", "#44484e", "#c3b0ff", "#6543a0", "#30273f"]},
+    {id: "hearth", name: "Hearth", note: "Warm neutrals and amber", light: ["#fef5ea", "#fffbf6", "#f7efe3", "#241e16", "#746c62", "#e7ded3", "#9a5b00", "#864e00", "#ffe6d0"], dark: ["#18130c", "#1e1811", "#120d07", "#f2eae0", "#8e867d", "#332d25", "#d17d00", "#9a5b00", "#3f2404"]},
+    {id: "ember", name: "Ember", note: "Terracotta on warm neutrals", light: ["#fff4f0", "#fffbf9", "#fdece5", "#281c17", "#786a64", "#ecdcd5", "#b2471c", "#a13704", "#ffe5dc"], dark: ["#1b110d", "#211713", "#150c08", "#f6e8e1", "#92857f", "#362b26", "#e07148", "#b2471c", "#442013"]},
+    {id: "sandstone", name: "Sandstone", note: "Sand and soft clay", light: ["#fff6e6", "#fffbf5", "#f9efde", "#261e11", "#756c5d", "#e9dece", "#a75217", "#964400", "#ffe5d8"], dark: ["#191308", "#1f180d", "#130d04", "#f3eadb", "#8f8679", "#342d21", "#d47b46", "#a75217", "#402312"]},
+    {id: "moss", name: "Moss", note: "Olive neutrals and green", light: ["#f6f9ea", "#fbfeef", "#eff2e3", "#1f2016", "#6d6f62", "#dfe1d3", "#477629", "#396718", "#dff2d6"], dark: ["#13150b", "#191a11", "#0e0f07", "#eaeddf", "#87897d", "#2d2f25", "#70a153", "#477629", "#213118"]},
+    {id: "sage", name: "Sage", note: "Evergreen and sage", light: ["#f1f9f3", "#f6fef8", "#ebf3ec", "#1b211c", "#696f6a", "#dae2db", "#377750", "#286843", "#dcf2e2"], dark: ["#101511", "#161b17", "#0b100c", "#e6ede7", "#838a84", "#2a2f2b", "#61a178", "#377750", "#1c3123"]},
+    {id: "tide", name: "Tide", note: "Teal on cool green", light: ["#ecfafa", "#f2ffff", "#e5f3f3", "#172221", "#647070", "#d5e3e3", "#007773", "#006763", "#cff4f1"], dark: ["#0d1616", "#121b1b", "#071010", "#e1eeee", "#7f8a8a", "#263030", "#10a49e", "#007773", "#093230"]},
+    {id: "harbour", name: "Harbour", note: "Clear blue on cool neutrals", light: ["#eff8ff", "#f9fcff", "#e8f2f9", "#192026", "#666f75", "#d7e1e9", "#2f6bb3", "#205ca3", "#dfedff"], dark: ["#0e1519", "#141a1f", "#090f14", "#e3edf3", "#81898f", "#282f34", "#5894e0", "#2f6bb3", "#192c45"]},
+    {id: "dusk", name: "Dusk", note: "Periwinkle on violet neutrals", light: ["#f5f6ff", "#fbfbff", "#edeffc", "#1d1e28", "#6b6c78", "#dddfec", "#675eba", "#594faa", "#e8e9ff"], dark: ["#12131b", "#181921", "#0d0e15", "#e9eaf6", "#858792", "#2c2d36", "#8c85e5", "#675eba", "#292746"]},
+    {id: "heather", name: "Heather", note: "Plum and heather", light: ["#fcf3ff", "#fefaff", "#f6ecf8", "#231d25", "#726a74", "#e5dce7", "#964e91", "#863f81", "#fee1fa"], dark: ["#171118", "#1d171e", "#110c13", "#f0e8f2", "#8c858e", "#322b33", "#c176bb", "#964e91", "#3a2138"]},
+    {id: "rosewood", name: "Rosewood", note: "Berry and rosewood", light: ["#fff4f5", "#fffafb", "#fdebed", "#281b1d", "#78696a", "#eddbdc", "#ae4564", "#9e3656", "#ffe3e8"], dark: ["#1b1012", "#211617", "#150b0d", "#f7e7e8", "#928385", "#362a2c", "#db6d8a", "#ae4564", "#421e28"]},
+    {id: "galaxy", name: "Galaxy", note: "Deep blue and violet", light: ["#f4f6ff", "#fbfcff", "#ecefff", "#1b1e2e", "#686c7f", "#d9dff4", "#00729f", "#00628a", "#d6efff"], dark: ["#060814", "#0b0d1a", "#03040f", "#e5eafe", "#818597", "#1e212f", "#2591c4", "#00729f", "#022233"]},
+    {id: "paper", name: "Paper", note: "Quiet warm paper", light: ["#faf6ef", "#fffbf4", "#f3f0e9", "#0f0d08", "#706d67", "#e3dfd8", "#8e603a", "#7e522c", "#fae7d9"], dark: ["#16140f", "#1b1915", "#100e0a", "#f8f5ee", "#8a8782", "#302e29", "#b88861", "#8e603a", "#37281b"]},
+    {id: "graphite", name: "Graphite", note: "Grey with amber", light: ["#f7f7f7", "#fcfcfc", "#f0f0f0", "#1f1f1f", "#6d6d6d", "#dfdfdf", "#955e00", "#825100", "#ffe7cc"], dark: ["#141414", "#191919", "#0e0e0e", "#ebebeb", "#878787", "#2e2e2e", "#cb8100", "#955e00", "#3e2503"]},
+    {id: "slate", name: "Slate", note: "Grey with teal", light: ["#f1f8ff", "#f9fcff", "#eaf1f8", "#1b2025", "#686e74", "#dae0e7", "#007773", "#006763", "#cff4f1"], dark: ["#101419", "#161a1e", "#0b0f13", "#e6ecf2", "#83888e", "#2a2e33", "#10a49e", "#007773", "#093230"]},
+    {id: "ash", name: "Ash", note: "Pale grey and blue", light: ["#faf6f3", "#fffbf8", "#f3efec", "#211f1c", "#706c6a", "#e3dfdc", "#b54436", "#a43427", "#ffe4df"], dark: ["#161311", "#1b1917", "#100e0c", "#eeeae8", "#8a8784", "#302d2b", "#e26d5c", "#b54436", "#451f19"]},
+    {id: "steel", name: "Steel", note: "Cool grey with violet", light: ["#f3f8fa", "#f8fdff", "#ecf1f3", "#1c2022", "#6a6e70", "#dce0e3", "#7459b5", "#664aa4", "#ece7ff"], dark: ["#111416", "#171a1b", "#0c0f10", "#e8ecee", "#84888a", "#2b2e30", "#9c82e2", "#7459b5", "#2d2544"]},
   ];
-  const order = [
-    "sunflower", "clay", "coffee", "sage", "forest", "lagoon", "ocean", "snow", "slate",
-    "indigo", "orchid", "rose", "graphite", "carbon-cyan", "carbon-green", "carbon-amber", "carbon-violet",
-  ];
+  const order = palettes.map(theme => theme.id);
+  // The console's 17 palettes before phase 11, mapped to the nearest suite theme (docs/migration/phase11-palette-mapping.md).
+  // Some old ids (sage, slate, graphite) name a different suite theme, so they are mapped only from the old storage keys.
+  const legacy = {sunflower: "hearth", clay: "ember", coffee: "paper", sage: "moss", forest: "sage", lagoon: "tide",
+    ocean: "galaxy", snow: "harbour", slate: "harbour", indigo: "dusk", orchid: "heather", rose: "rosewood",
+    graphite: "steel", "carbon-cyan": "slate", "carbon-green": "moss", "carbon-amber": "graphite", "carbon-violet": "steel"};
   const root = document.documentElement;
   const device = matchMedia("(prefers-color-scheme: dark)");
   const identity = root.dataset.themeUser || "";
-  const key = identity ? `weightroom-theme-v1:${encodeURIComponent(identity)}` : null;
-  const legacyKey = identity ? `frontdesk-theme-v1:${encodeURIComponent(identity)}` : null;
+  const key = identity ? `weightroom-theme-v2:${encodeURIComponent(identity)}` : null;
+  // Choices saved before the suite themes, under the console's palette ids.
+  const oldKeys = identity ? [`weightroom-theme-v1:${encodeURIComponent(identity)}`, `frontdesk-theme-v1:${encodeURIComponent(identity)}`] : [];
   let provided = {};
   try { provided = JSON.parse(root.dataset.themeDefaults || '{}'); } catch {}
   const defaults = {
-    palette: palettes.some(theme => theme.id === provided.palette) ? provided.palette : 'slate',
+    palette: palettes.some(theme => theme.id === provided.palette) ? provided.palette : 'harbour',
     mode: ['system', 'light', 'dark'].includes(provided.mode) ? provided.mode : 'system',
   };
   const properties = ["bg", "surface", "subtle", "text", "muted", "border", "accent", "button", "accent-bg"];
@@ -42,9 +47,20 @@
     return {palette: theme.id,
       mode: ["system", "light", "dark"].includes(value?.mode) ? value.mode : defaults.mode};
   }
-  /** Read this account's saved theme choices from browser storage. */
+  /** Read this account's saved theme choices from browser storage, moving an old palette choice to its suite theme once. */
   function read() {
-    try { return valid(key && JSON.parse(localStorage.getItem(key) ?? localStorage.getItem(legacyKey))); }
+    try {
+      if (!key) return {...defaults};
+      const now = localStorage.getItem(key);
+      if (now !== null) return valid(JSON.parse(now));
+      const before = oldKeys.map(name => localStorage.getItem(name)).find(value => value !== null);
+      if (before === undefined) return {...defaults};
+      const old = JSON.parse(before) || {};
+      const moved = valid({...old, palette: legacy[old.palette]});
+      localStorage.setItem(key, JSON.stringify(moved));
+      oldKeys.forEach(name => localStorage.removeItem(name));
+      return moved;
+    }
     catch { return {...defaults}; }
   }
   let saved = read(), current = {...saved};
@@ -124,7 +140,7 @@
     }
     if (event.target.closest("[data-theme-default]")) {
       let kept = true;
-      try { if (key) localStorage.removeItem(key); if (legacyKey) localStorage.removeItem(legacyKey); } catch { kept = false; }
+      try { if (key) localStorage.removeItem(key); oldKeys.forEach(name => localStorage.removeItem(name)); } catch { kept = false; }
       saved = {...defaults}; current = {...defaults}; apply();
       notice(kept ? "Using the site default theme." : "Default theme applied for this page. Your browser could not save the preference.");
     }

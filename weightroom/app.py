@@ -104,7 +104,7 @@ from plugins._controller import Controller as PluginController
 from loadcoach.groups import NAME
 from loadcoach.roles import STRENGTHS, benchmark_shares, check_loaded_bonuses, check_weights, loaded_factors, pick
 from loadcoach.waiting import completion
-from loadcoach.setting_catalog import entries as catalog_entries, get as catalog_entry, validate_values, default_for
+from loadcoach.setting_catalog import LEGACY_PALETTES, PALETTES, entries as catalog_entries, get as catalog_entry, validate_values, default_for
 from loadcoach.settings import copy_of, laid_over, read_value, said, written, apply_live
 from benchmarks.app import Settings as BenchmarkSettings, build_app as build_benchmarks
 from benchmarks.store import Benchmarks
@@ -276,6 +276,8 @@ def load_settings(path: Path) -> Settings:
     # What was changed on the site is kept on compute. A copy of it is here, so that it holds while compute is off.
     saved = copy_of(data / "settings.json")
     changed = saved.get("weightroom", saved.get("frontdesk", {}))
+    if changed.get("default_palette") in LEGACY_PALETTES.keys() - set(PALETTES):  # a copy kept before the suite themes
+        changed = {**changed, "default_palette": LEGACY_PALETTES[changed["default_palette"]]}
     for some in ([laid_over(told, changed, "weightroom")] if changed else []) + [told]:  # with the changes, and failing that as the file has it
         try:
             key = (path.parent / some["key_file"]).read_text().strip()

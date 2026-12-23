@@ -94,28 +94,28 @@ def test_global_chat_model_or_role_yields_to_personal_explicit_and_permission_sc
 
 @pytest.mark.parametrize('width',[390,1440])
 def test_defaults_inherit_live_saved_theme_wins_reset_resumes_and_banner_expires(desk,width):
-    server,wire,users=desk;sign_in(server,'jordan');save(server,default_palette='forest',default_appearance='dark',site_name='W'*80)
+    server,wire,users=desk;sign_in(server,'jordan');save(server,default_palette='sage',default_appearance='dark',site_name='W'*80)
     errors=[]
     with playwright.sync_playwright() as engine:
         browser,page=browser_context(engine,server)
         page.on('pageerror',lambda error:errors.append(str(error)))
         try:
             page.set_viewport_size({'width':width,'height':1000});page.goto('http://console.test/account/appearance')
-            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','forest')
+            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','sage')
             playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme','dark')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            page.locator('[name=palette][value=ocean]').check();page.select_option('#theme-mode','light')
+            page.locator('[name=palette][value=galaxy]').check();page.select_option('#theme-mode','light')
             page.get_by_role('button',name='Save theme',exact=True).click()
-            save(server,default_palette='rose',default_appearance='dark')
+            save(server,default_palette='rosewood',default_appearance='dark')
             page.reload()
-            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','ocean')
+            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','galaxy')
             playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme','light')
             page.get_by_role('button',name='Use default',exact=True).click()
-            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','rose')
-            assert page.evaluate('localStorage.getItem("weightroom-theme-v1:"+encodeURIComponent(document.documentElement.dataset.themeUser))') is None
-            save(server,default_palette='clay',default_appearance='light')
+            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','rosewood')
+            assert page.evaluate('localStorage.getItem("weightroom-theme-v2:"+encodeURIComponent(document.documentElement.dataset.themeUser))') is None
+            save(server,default_palette='ember',default_appearance='light')
             page.reload()
-            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','clay')
+            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','ember')
             playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme','light')
             end=datetime.fromtimestamp(time.time()+20,UTC).isoformat()
             save(server,site_banner={'text':'Scheduled maintenance test','level':'warning','ends_at':end})

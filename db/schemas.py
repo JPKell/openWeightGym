@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from .migrations import Migration, add_column
 
 
@@ -185,7 +187,21 @@ SETTINGS = (
             program TEXT NOT NULL, name TEXT NOT NULL, at DOUBLE PRECISION NOT NULL,
             PRIMARY KEY (program, name));
     """),
+    Migration(3, "site default palette to its suite theme", lambda database, connection: _suite_palette(connection)),
 )
+
+
+def _suite_palette(connection: Any) -> None:
+    """Move a saved site default palette to the suite theme it became (phase 11). Runs once, so the old IDs
+    that name a different suite theme (sage, slate, graphite) are mapped as old values."""
+    import json
+    from loadcoach.setting_catalog import LEGACY_PALETTES
+    for program, value in connection.execute(
+            "SELECT program,value FROM settings_changed WHERE name='default_palette' AND program IN ('weightroom','frontdesk')").fetchall():
+        old = json.loads(value)
+        if old in LEGACY_PALETTES:
+            connection.execute("UPDATE settings_changed SET value=? WHERE program=? AND name='default_palette'",
+                               (json.dumps(LEGACY_PALETTES[old]), program))
 
 def _group_tool_ability(database, connection):
     """Keep tool use enabled for every existing group without changing account overrides."""

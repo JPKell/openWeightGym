@@ -13,7 +13,7 @@ playwright = pytest.importorskip("playwright.sync_api")
 def change_theme(page, palette, mode):
     """Exercise the same live update used when another tab saves an appearance choice."""
     page.evaluate('''([palette, mode]) => {
-        const key = 'weightroom-theme-v1:' + encodeURIComponent(document.documentElement.dataset.themeUser);
+        const key = 'weightroom-theme-v2:' + encodeURIComponent(document.documentElement.dataset.themeUser);
         const value = JSON.stringify({palette, mode});
         localStorage.setItem(key, value);
         window.dispatchEvent(new StorageEvent('storage', {key, newValue: value}));
@@ -70,8 +70,8 @@ def test_chat_code_and_thinking_retheme_with_readable_text_in_every_palette(desk
                 }'''), (palette, mode)
         # Streamed answers and fragment replacements inherit the current theme immediately.
         page.locator('.thinking').first.evaluate('node => node.replaceWith(node.cloneNode(true))')
-        change_theme(page, 'forest', 'light')
-        assert page.locator('.thinking pre').first.evaluate('node => getComputedStyle(node).color') == 'rgb(32, 54, 41)'
+        change_theme(page, 'sage', 'light')
+        assert page.locator('.thinking pre').first.evaluate('node => getComputedStyle(node).color') == 'rgb(27, 33, 28)'  # the suite Sage theme's light text
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         browser.close()
 
@@ -86,7 +86,7 @@ def test_reliability_chart_rethemes_without_changing_appearance_mode(desk):
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.goto('http://console.test/reliability')
-        for palette, mode in [('slate', 'dark'), ('forest', 'dark'), ('clay', 'light')]:
+        for palette, mode in [('harbour', 'dark'), ('sage', 'dark'), ('ember', 'light')]:
             change_theme(page, palette, mode)
             # The live workspace uses native outcome bars, sharing the theme's text/surface tokens.
             assert page.locator('#reliability-chart').evaluate('''node => {
@@ -112,7 +112,7 @@ def test_usage_headers_and_field_groups_follow_the_saved_theme(desk, width):
         page.set_viewport_size({'width': width, 'height': 1000})
         for mode in ('light', 'dark'):
             previous = None
-            for palette in ('slate', 'sunflower', 'carbon-cyan'):
+            for palette in ('harbour', 'hearth', 'slate'):
                 page.goto('http://console.test/account/appearance')
                 page.locator(f'[name=palette][value="{palette}"]').check()
                 page.select_option('#theme-mode', mode)
@@ -170,19 +170,17 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
         context.route("http://themes.test/**", serve)
         page.goto("http://themes.test/account/appearance")
         page.add_style_tag(content="*, *::before, *::after { transition: none !important; animation: none !important; }")
-        assert page.locator("[name=palette]").count() == 17
-        assert page.locator("[data-theme-options] > .theme-option").count() == 17
+        assert page.locator("[name=palette]").count() == 16
+        assert page.locator("[data-theme-options] > .theme-option").count() == 16
         assert page.locator("html").get_attribute("data-theme-user") == users.identity("jordan")
         palettes = page.locator("[name=palette]").evaluate_all("inputs => inputs.map(input => input.value)")
-        added = {"sunflower", "carbon-cyan", "carbon-green", "carbon-amber", "carbon-violet"}
+        added = {"hearth", "sandstone", "ash", "steel", "slate"}  # a sample, saved and reloaded below
         assert added <= set(palettes)
         assert page.locator(".theme-group-heading").count() == 0
-        removed = {"linen", "amber", "mint", "lavender"}
+        removed = {"linen", "amber", "mint", "lavender", "sunflower", "forest", "carbon-cyan", "ocean"}
         assert not removed & set(palettes)
-        assert palettes == ["sunflower", "clay", "coffee", "sage", "forest", "lagoon",
-                            "ocean", "snow", "slate", "indigo", "orchid", "rose", "graphite",
-                            "carbon-cyan", "carbon-green", "carbon-amber", "carbon-violet"]
-        carbon_text, carbon_accents = set(), set()
+        assert palettes == ["hearth", "ember", "sandstone", "moss", "sage", "tide", "harbour", "dusk",
+                            "heather", "rosewood", "galaxy", "paper", "graphite", "slate", "ash", "steel"]  # the suite's 16
         for mode in ("light", "dark"):
             for palette in palettes:
                 page.locator(f'[name=palette][value="{palette}"]').check()
@@ -214,37 +212,32 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
                 assert contrast(colors['navText'], colors['navBg']) >= 4.5, (palette, mode, 'navigation CSS')
                 assert contrast(colors['logoutText'], colors['railBg']) >= 4.5, (palette, mode, 'logout CSS')
                 assert colors['logoutBg'] == 'rgba(0, 0, 0, 0)', (palette, mode, 'logout background')
-                if mode == "dark" and palette.startswith("carbon-"):
-                    assert colors["bg"] == "#101112" and colors["surface"] == "#1a1c1f"
-                    carbon_text.add(colors["text"])
-                    carbon_accents.add(colors["accent"])
-        assert len(carbon_text) == len(carbon_accents) == 4
 
-        page.locator('[name=palette][value="ocean"]').check()
+        page.locator('[name=palette][value="galaxy"]').check()
         page.select_option("#theme-mode", "light")
         page.get_by_role("button", name="Save theme", exact=True).click()
         assert "Theme saved" in page.locator("#theme-status").inner_text()
         page.reload()
-        assert page.locator("html").get_attribute("data-site-theme") == "ocean"
+        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
         assert page.locator("html").get_attribute("data-bs-theme") == "light"
         page.goto("http://themes.test/models")
-        assert page.locator("html").get_attribute("data-site-theme") == "ocean"
+        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
 
         sign_in(server, "pat")
         page.goto("http://themes.test/account/appearance")
-        assert page.locator("html").get_attribute("data-site-theme") == "slate"
+        assert page.locator("html").get_attribute("data-site-theme") == "harbour"
         sign_in(server, "jordan")
         page.reload()
-        assert page.locator("html").get_attribute("data-site-theme") == "ocean"
-        page.locator('[name=palette][value="rose"]').check()
+        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
+        page.locator('[name=palette][value="rosewood"]').check()
         page.get_by_role("button", name="Reset preview", exact=True).click()
-        assert page.locator("html").get_attribute("data-site-theme") == "ocean"
+        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
 
         images = Path("data/theme-previews")
         images.mkdir(parents=True, exist_ok=True)
         page.locator('[data-theme-form]').screenshot(path=str(images / "light-palettes.png"), animations="disabled", style="header.sticky-top { visibility: hidden !important; }")
         page.select_option("#theme-mode", "dark")
-        page.locator('[name=palette][value="indigo"]').check()
+        page.locator('[name=palette][value="dusk"]').check()
         page.locator('[data-theme-form]').screenshot(path=str(images / "dark-palettes.png"), animations="disabled", style="header.sticky-top { visibility: hidden !important; }")
         page.set_viewport_size({"width": 390, "height": 844})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -268,13 +261,21 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
             playwright.expect(page.locator("html")).to_have_attribute("data-bs-theme", "light")
             page.emulate_media(color_scheme="dark")
             playwright.expect(page.locator("html")).to_have_attribute("data-bs-theme", "dark")
-        for palette in sorted(removed):
-            page.evaluate("""([identity, palette]) => localStorage.setItem(
-                'weightroom-theme-v1:' + encodeURIComponent(identity), JSON.stringify({palette, mode: 'dark'}))""",
-                [users.identity("jordan"), palette])
+        # A choice saved before the suite themes moves once to the theme it became, by the approved table;
+        # an old id that is also a suite id (slate) still means the old palette.
+        moved = {"sunflower": "hearth", "forest": "sage", "slate": "harbour", "carbon-cyan": "slate", "linen": "harbour"}
+        for old, new in moved.items():
+            page.evaluate("""([identity, palette]) => {
+                const name = encodeURIComponent(identity);
+                localStorage.removeItem('weightroom-theme-v2:' + name);
+                localStorage.setItem('weightroom-theme-v1:' + name, JSON.stringify({palette, mode: 'dark'}));
+            }""", [users.identity("jordan"), old])
             page.reload()
-            assert page.locator("html").get_attribute("data-site-theme") == "slate"
+            assert page.locator("html").get_attribute("data-site-theme") == new, old
             assert page.locator("html").get_attribute("data-bs-theme") == "dark"
+            assert page.evaluate("""identity => [localStorage.getItem('weightroom-theme-v1:' + encodeURIComponent(identity)),
+                JSON.parse(localStorage.getItem('weightroom-theme-v2:' + encodeURIComponent(identity))).palette]""",
+                users.identity("jordan")) == [None, new]
         page.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('disabled'); }; }")
         page.get_by_role("button", name="Save theme", exact=True).click()
         assert "could not save" in page.locator("#theme-status").inner_text()

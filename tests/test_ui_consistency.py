@@ -248,7 +248,7 @@ def shard_of(paths, shard):
 
 @pytest.mark.parametrize('shard', range(SHARDS))
 @pytest.mark.parametrize('width', [1440, 390])
-@pytest.mark.parametrize('theme,palette', [('light', 'slate'), ('dark', 'slate'), ('light', 'forest')])
+@pytest.mark.parametrize('theme,palette', [('light', 'harbour'), ('dark', 'harbour'), ('light', 'sage')])
 def test_all_console_pages_share_sizes_and_fit(ui_console, tmp_path, width, theme, palette, shard):
     """Every audited route renders in two widths, both appearances and a second palette."""
     server, paths = ui_console
@@ -268,7 +268,7 @@ def audit_sizes(server, paths, tmp_path, width, theme, palette, part=''):
         page.add_init_script('''(() => {
             const save = () => {
                 const identity = document.documentElement?.dataset.themeUser;
-                if (identity) localStorage.setItem('weightroom-theme-v1:' + encodeURIComponent(identity),
+                if (identity) localStorage.setItem('weightroom-theme-v2:' + encodeURIComponent(identity),
                     JSON.stringify(%s));
             };
             new MutationObserver(save).observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme-user']});
@@ -310,7 +310,7 @@ def audit_sizes(server, paths, tmp_path, width, theme, palette, part=''):
                 problems.append(('raw display values', result['rawValues']))
             if result['overflow']:
                 problems.append(('horizontal overflow', width))
-            expected_palette = 'slate' if path == '/sign-in' else palette
+            expected_palette = 'harbour' if path == '/sign-in' else palette
             if (result['theme'], result['palette']) != (theme, expected_palette):
                 problems.append(('appearance', result['theme'], result['palette']))
             if problems:

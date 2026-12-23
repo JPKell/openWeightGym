@@ -19,7 +19,7 @@
   function initialize() {
     document.querySelectorAll('[data-download-design]').forEach(button => button.addEventListener('click', () => layout(button.dataset.downloadDesign)));
     const form = document.querySelector('[data-theme-form]');
-    const palette = form.querySelector('[name=palette][value=carbon-cyan]');
+    const palette = form.querySelector('[name=palette][value=slate]');
     palette.checked = true; palette.dispatchEvent(new Event('change', {bubbles:true}));
     const appearance = form.querySelector('[name=mode]');
     function theme(mode) {

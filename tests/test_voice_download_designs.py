@@ -138,7 +138,7 @@ def test_live_guided_setup_platforms_copy_theme_and_replacement(desk, width):
         page.get_by_role('button', name='Copy this Shell block').click()
         assert page.evaluate('window.copiedCommand') == 'copy'
         assert page.evaluate('window.copiedText') == 'sudo apt install python3-tk python3-venv libportaudio2'
-        for palette, mode in [('carbon-cyan', 'dark'), ('slate', 'light'), ('forest', 'dark')]:
+        for palette, mode in [('slate', 'dark'), ('harbour', 'light'), ('sage', 'dark')]:
             change_theme(page, palette, mode)
             result = page.evaluate(MEASURE)
             assert not result['overflow']

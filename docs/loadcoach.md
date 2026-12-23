@@ -4012,15 +4012,15 @@ far the page is scrolled, then `pieces.js` removes it after seven seconds.
 - **Tabler 1.4's vendored style sheet** gives the layout, boxes and buttons. Only the style sheet:
   none of Bootstrap's script is used. `static/themes.js` applies the saved palette and light/dark
   mode before the page is drawn; `static/themes.css` supplies the site's color overrides.
-  **My account → Appearance** offers seventeen palettes in one grid ordered by color, with no
-  section labels. Linen, Amber, Mint and Lavender have been removed. Sunflower adds a yellow base to the warm
-  palettes; Carbon Cyan, Carbon Green, Carbon Amber and Carbon Violet share neutral black/grey
-  backgrounds in dark mode with different text and highlight colors. Similar colors appear
-  beside one another. All seventeen have light and dark variants with a
-  device-following option. Selecting a palette previews
-  it; Save theme keeps it, Reset preview
-  returns to the saved choice, and Use default saves Slate with device-following mode.
-  A saved choice of a removed palette falls back to Slate, preserving the selected mode.
+  **My account → Appearance** offers the suite's 16 themes (`@jpkell/tokens`: Hearth, Ember, Sandstone,
+  Moss, Sage, Tide, Harbour, Dusk, Heather, Rosewood, Galaxy, Paper, then the grey Graphite, Slate, Ash and
+  Steel), each with its own highlight, in light and dark with a device-following option (phase 11, owner's
+  decision 2026-12-22). Selecting a theme previews it; Save theme keeps it, Reset preview returns to the saved
+  choice, and Use default saves the site default (Harbour unless Settings names another) with
+  device-following mode. The console's 17 earlier palettes moved automatically to the theme each became
+  (`docs/migration/phase11-palette-mapping.md`): a browser's saved choice the first time it opens a page, a
+  saved site default once by the settings store's migration 3. An unknown palette falls back to the default,
+  preserving the selected mode.
   Preferences are stored in this browser for the signed-in account's stable identity, so
   account renames retain them and different accounts have separate choices. They do not sync
   to other browsers. Warning/error states and benchmark heatmaps retain their semantic colors.

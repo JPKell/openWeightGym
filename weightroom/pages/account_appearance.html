@@ -4,7 +4,7 @@
 {% set account_title = 'Appearance' %}
 {% set account_hint = 'Theme choices belong to your account in this browser. Display and accessibility choices follow your account.' %}
 {% block account_body %}
-{% call card('Themes', hint='All 17 palettes support light, dark or following your device.') %}
+{% call card('Themes', hint='All 16 suite themes support light, dark or following your device.') %}
 <noscript><p class="text-secondary">Enable JavaScript to preview and save a theme.</p></noscript>
 <form data-theme-form hidden><div class="mb-3"><label for="theme-mode" class="form-label">Light or dark</label><select id="theme-mode" name="mode" class="form-select"><option value="system">Follow my device</option><option value="light">Always light</option><option value="dark">Always dark</option></select></div><fieldset><legend class="section-title">Color theme</legend><div class="theme-options" data-theme-options></div></fieldset><div class="theme-actions"><button type="submit" class="btn btn-primary">Save theme</button><button type="button" class="btn btn-outline-secondary" data-theme-cancel>Reset preview</button><button type="button" class="btn btn-outline-secondary" data-theme-default>Use default</button></div><p id="theme-status" class="small text-secondary mt-2 mb-0" role="status" aria-live="polite"></p></form>
 {% endcall %}

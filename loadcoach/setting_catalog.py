@@ -855,9 +855,15 @@ _add('weightroom', 'backup_time', 'text', tier=NOW, scope='front', page='retenti
      help='HH:MM in the configured control node time zone, or its host zone when empty. Changes recalculate the next future run. The latest missed run may catch up after downtime; overlapping runs are skipped.')
 
 
-# Existing theme IDs; the color definitions remain in the shared theme picker.
-PALETTES = ('slate', 'ocean', 'lagoon', 'forest', 'sage', 'clay', 'rose', 'orchid', 'indigo',
-            'coffee', 'graphite', 'snow', 'sunflower', 'carbon-cyan', 'carbon-green', 'carbon-amber', 'carbon-violet')
+# The suite's 16 theme IDs (@jpkell/tokens); the color definitions are in the shared theme picker (themes.js).
+PALETTES = ('hearth', 'ember', 'sandstone', 'moss', 'sage', 'tide', 'harbour', 'dusk', 'heather', 'rosewood',
+            'galaxy', 'paper', 'graphite', 'slate', 'ash', 'steel')
+# The console's palettes before phase 11 and the suite theme each became (docs/migration/phase11-palette-mapping.md).
+# Some old IDs (sage, slate, graphite) name a different suite theme: map only a value saved before the change.
+LEGACY_PALETTES = {'sunflower': 'hearth', 'clay': 'ember', 'coffee': 'paper', 'sage': 'moss', 'forest': 'sage',
+                   'lagoon': 'tide', 'ocean': 'galaxy', 'snow': 'harbour', 'slate': 'harbour', 'indigo': 'dusk',
+                   'orchid': 'heather', 'rose': 'rosewood', 'graphite': 'steel', 'carbon-cyan': 'slate',
+                   'carbon-green': 'moss', 'carbon-amber': 'graphite', 'carbon-violet': 'steel'}
 
 
 def _site_name(value):
@@ -912,7 +918,7 @@ _add('weightroom', 'site_banner', 'table', tier=NOW, scope='front', page='genera
      label='Site announcement', default={'text':'', 'level':'info', 'ends_at':''}, rule=_site_banner,
      help='An announcement for everyone, including the sign-in page. Set text, level (info, warning or danger), and optional ends_at as an ISO date/time with an explicit UTC offset. Empty text hides it. Text is escaped, never HTML.')
 _add('weightroom', 'default_palette', 'choice', tier=NOW, scope='front', page='general', section='Display and costs',
-     label='Default color palette', choices=PALETTES, default='slate',
+     label='Default color palette', choices=PALETTES, default='harbour',
      choice_labels=tuple((name, name.replace('-', ' ').title()) for name in PALETTES),
      help='Starting palette for accounts without a saved theme in this browser. Existing account choices win. Use default in Appearance resumes inheritance.')
 _add('weightroom', 'default_appearance', 'choice', tier=NOW, scope='front', page='general', section='Display and costs',

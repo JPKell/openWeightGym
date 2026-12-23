@@ -1,6 +1,7 @@
 # Phase 11 interim: console palettes to suite themes
 
-Status: **proposed, waiting for the owner (Q4).** Nothing has changed on the live console.
+Status: **approved and applied** (owner, 2026-12-22): the table as proposed with Graphite → Steel, and each theme's own
+highlight (not Weight Room gold). Saved choices move automatically (`weightroom/static/themes.js`, settings migration 3).
 
 Each of the console's 17 palettes (`weightroom/static/themes.js`) moves to the nearest of the suite's 16 themes
 (`@jpkell/tokens`, galaxy-standards `packages/tokens/src/themes.mjs`). Nearness was measured in OKLCH: the average
