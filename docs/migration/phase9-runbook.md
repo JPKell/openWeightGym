@@ -141,8 +141,12 @@ units for one release after the switchover.
   start.
 - The Apps page could not reach the apps on the host's `127.0.0.1`; all 18 answer at their public
   `URL/health/ready`, which the settings rewrite now sets (`6bc5eef`, deployed 10:19).
-- Not done: one model call of each kind and a sign-in through the console. The acceptance account
-  must choose its own password at its first sign-in (`password_change`), which is the owner's to do.
+- 10:55, after the owner gave the acceptance account its own password: sign-in through Turnstile
+  (201), and one call of each kind with its session key: chat (qwen3.5-9b-q8, exact answer), embeddings
+  (qwen3-embedding-0.6b-q8, 1024 dimensions), an SDXL image (512×512 PNG, 7.7 s), speech
+  (kokoro-82m-bf16, WAV) and its transcription back (Whisper-med: "The front now runs in Docker.").
+  The owner's own console sign-ins after the switchover are in the event log from their real address
+  (10.77.10.84, with `at_front_from`). Containers still healthy, no restarts, no errors.
 
 After this the checkout's own `data`, `settings` and `keys` are no longer live: the containers use
 `/srv/suite/openweightgym`. They stay for going back while the units are kept (one release).
