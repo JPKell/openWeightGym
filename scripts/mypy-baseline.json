@@ -79,7 +79,7 @@
  "engines/whisper_cpp/install.py": 21,
  "engines/whisper_cpp/model.py": 16,
  "engines/whisper_cpp/runtime.py": 23,
- "loadcoach/app.py": 338,
+ "loadcoach/app.py": 337,
  "loadcoach/backup_crypto.py": 1,
  "loadcoach/backup_restore.py": 1,
  "loadcoach/backups.py": 26,

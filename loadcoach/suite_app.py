@@ -14,10 +14,12 @@ body limit's `request_id` comes from OWG's observation, through `RequestIds`.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from fastapi import FastAPI
+from starlette.requests import Request
+from starlette.responses import Response
 from starlette.routing import BaseRoute
 from starlette.types import ASGIApp, Receive, Scope, Send
 from suite_common import context
@@ -134,6 +136,21 @@ def finish(
     if observation_settings is not None:
         return observability.configured(app, service, observation_settings)
     return observability.instrument(app, service, log, machine)
+
+
+def plain(handler: Callable[[Request], Awaitable[Response]]) -> Callable[[Request], Awaitable[Response]]:
+    """`handler` as a FastAPI endpoint that is handed only the `Request`, whatever its parameters are called.
+
+    FastAPI reads an endpoint's parameters from the request: an unannotated `request` would become a required
+    query field (every call refused with 422), and a `user=None` an optional one.
+    """
+
+    async def endpoint(request: Request) -> Response:
+        """Call the handler with the request alone."""
+        return await handler(request)
+
+    endpoint.__doc__ = handler.__doc__ or endpoint.__doc__
+    return endpoint
 
 
 def inferred_inputs(app: FastAPI) -> list[str]:

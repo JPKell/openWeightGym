@@ -231,7 +231,9 @@ class Packages:
 
 
 def routes(route, lacks, read_json, error, packages, address):
-    """LoadCoach routes for the audio package catalogue."""
+    """Register LoadCoach's routes for the audio package catalogue through its `route`."""
+    from loadcoach import api
+
     async def listing(request, user):
         """The catalogue for model managers."""
         if denied := lacks(user, "manage-models"):
@@ -243,7 +245,7 @@ def routes(route, lacks, read_json, error, packages, address):
         """Install or remove one package for model managers."""
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"action", "family", "package"})
+        asked = await read_json(request, api.AudioPackage)
         if not isinstance(asked, dict):
             return asked
         from starlette.responses import JSONResponse
@@ -255,7 +257,9 @@ def routes(route, lacks, read_json, error, packages, address):
             return error(400, "action is install or remove.")
         except ValueError as problem:
             return error(400, str(problem))
-    return [route('/loadcoach/audio/families', listing), route("/loadcoach/audio/packages", listing), route("/loadcoach/audio/packages", change, "POST")]
+    route("/loadcoach/audio/families", listing)
+    route("/loadcoach/audio/packages", listing)
+    route("/loadcoach/audio/packages", change, "POST", body=api.AudioPackage)
 
 
 def main():

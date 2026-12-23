@@ -3394,3 +3394,26 @@ def test_a_session_longer_than_a_year_is_refused_and_an_older_one_is_bounded(fak
         assert sign_in(caller, front, "pat").status_code == 201
     # A group saved before the limit still loads, and its sessions end within a year.
     assert read_group("g", {"session_hours": 100000000}).session_hours == SESSION_HOURS_MAX
+
+
+def test_loadcoach_routes_are_fastapi_routes_that_read_their_own_requests(fake_llama_server, tmp_path):
+    """Phase 7 step 2: every route is an APIRoute, GETs answer HEAD, bodies are described and order is kept."""
+    from fastapi.routing import APIRoute
+
+    from loadcoach import api
+    from loadcoach.suite_app import inferred_inputs
+
+    file = tmp_path / "loadcoach.toml"
+    file.write_text(f'llama_server = "{fake_llama_server}"\ngpus = ["GPU0"]\n')
+    app = build_app(load_config(file))
+    assert inferred_inputs(app) == []  # an unannotated `request` would refuse every call with 422
+    routes = [route for route in app.router.routes if isinstance(route, APIRoute)]
+    assert all("HEAD" in route.methods for route in routes if "GET" in route.methods)
+    paths = [route.path for route in routes]
+    assert paths[-1] == "/v1/{path:path}" and paths.index("/v1/batches/{number}/cancel") < paths.index("/v1/{path:path}")
+    described = {route.openapi_extra["requestBody"]["content"]["application/json"]["schema"]["title"] for route in routes if route.openapi_extra}
+    assert described == {model.__name__ for model in api.Body.__subclasses__()}
+    with TestClient(app) as caller:
+        refused = caller.post("/loadcoach/hold", json={"model": "x", "seconds": 1, "extra": 1})
+        assert refused.status_code == 400 and refused.json()["error"]["message"] == "The body may set ['model', 'seconds'], nothing else."
+        assert caller.head("/loadcoach/status").status_code == caller.get("/loadcoach/status").status_code

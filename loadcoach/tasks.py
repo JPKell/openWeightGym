@@ -16,7 +16,6 @@ import secrets
 import httpx
 
 from starlette.responses import JSONResponse, Response
-from starlette.routing import Route
 
 from db import migrate
 from db.schemas import TASKS
@@ -426,14 +425,17 @@ class Tasks:
                 self.batches.keep(number, 0, 500, '', {'error': {'message': 'Task creation was interrupted.'}})
                 self.batches.finish(number)
 
-    def routes(self):
-        """Register authenticated task creation, execution and completion endpoints."""
-        return [Route('/loadcoach/front-probes', self.dispatch, methods=['POST']),
-                Route('/loadcoach/front-probes/{number}/interrupt', self.dispatch_interrupt, methods=['POST']),
-                Route('/loadcoach/probe-environment', self.environment),
-                Route('/loadcoach/probe-subject/{name:path}', self.subject),
-                Route('/loadcoach/tasks', self.create, methods=['POST']),
-                Route('/loadcoach/tasks/{number}/interrupt', self.interrupt, methods=['POST']),
-                Route('/loadcoach/tasks/{number}', self.status),
-                Route('/loadcoach/tasks/{number}/probe', self.probe, methods=['POST']),
-                Route('/loadcoach/tasks/{number}/finish', self.finish, methods=['POST'])]
+    def routes(self, route):
+        """Register the task creation, execution and completion endpoints through LoadCoach's `route`, in order.
+
+        Each handler checks the control node's signature itself, so none is wrapped in the signed-caller check.
+        """
+        route('/loadcoach/front-probes', self.dispatch, 'POST', signed=False)
+        route('/loadcoach/front-probes/{number}/interrupt', self.dispatch_interrupt, 'POST', signed=False)
+        route('/loadcoach/probe-environment', self.environment, signed=False)
+        route('/loadcoach/probe-subject/{name:path}', self.subject, signed=False)
+        route('/loadcoach/tasks', self.create, 'POST', signed=False)
+        route('/loadcoach/tasks/{number}/interrupt', self.interrupt, 'POST', signed=False)
+        route('/loadcoach/tasks/{number}', self.status, signed=False)
+        route('/loadcoach/tasks/{number}/probe', self.probe, 'POST', signed=False)
+        route('/loadcoach/tasks/{number}/finish', self.finish, 'POST', signed=False)

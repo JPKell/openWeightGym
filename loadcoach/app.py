@@ -17,7 +17,7 @@ Opening / in a browser shows a test page.
 from __future__ import annotations
 
 from loadcoach import observability as observation, suite_app
-from loadcoach import suite_health
+from loadcoach import api, suite_health
 
 import asyncio
 import anyio
@@ -46,7 +46,7 @@ from starlette.background import BackgroundTask
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from loadcoach.web import diagnostic_page
-from starlette.routing import Route
+from fastapi import APIRouter
 
 from db import DatabaseRegistry, local_path, schema_version
 from db.recovery import RecoveryStore
@@ -354,8 +354,9 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """The 403 for a user without `ability`, or None if they have it."""
         return None if user.can(ability) else error(403, f"Your group may not {ABILITIES[ability]}.")
 
-    async def read_json(request: Request, allowed: set[str]) -> dict | Response:
-        """The request body as a JSON object with only `allowed` fields, or the 400 saying why not."""
+    async def read_json(request: Request, shape: set[str] | type[api.Body]) -> dict | Response:
+        """The request body as a JSON object with only the fields `shape` names, or the 400 saying why not."""
+        allowed = api.names(shape)
         try:
             if "attachments" in allowed:
                 body = bytearray()
@@ -1233,7 +1234,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Load and pin a permitted model, or renew this account's existing hold."""
         if denied := lacks(user, "hold"):
             return denied
-        asked = await read_json(request, {"model", "seconds"})
+        asked = await read_json(request, api.Hold)
         if isinstance(asked, Response):
             return asked
         name, seconds = asked.get("model"), asked.get("seconds", 30)
@@ -1288,7 +1289,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Load and hold a set of permitted local models together for `seconds`, or refuse at once with why."""
         if denied := lacks(user, "hold"):
             return denied
-        asked = await read_json(request, {"models", "seconds"})
+        asked = await read_json(request, api.HoldSet)
         if isinstance(asked, Response):
             return asked
         names, seconds = asked.get("models"), asked.get("seconds", 60)
@@ -1387,7 +1388,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         if request.method == "POST":
             if denied := lacks(user, "hold"):
                 return denied
-            asked = await read_json(request, {"seconds"})
+            asked = await read_json(request, api.HoldRenew)
             if isinstance(asked, Response):
                 return asked
             seconds = asked.get("seconds", held["seconds"])
@@ -1425,7 +1426,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """
         if denied := lacks(user, "unload"):
             return denied
-        asked = await read_json(request, {"name", "on"})
+        asked = await read_json(request, api.ModelLock)
         if isinstance(asked, Response):
             return asked
         name, on = str(asked.get("name", "")), asked.get("on", True)
@@ -1462,7 +1463,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """
         if denied := lacks(user, "drain"):
             return denied
-        asked = await read_json(request, {"on", "why"})
+        asked = await read_json(request, api.Drain)
         if isinstance(asked, Response):
             return asked
         if asked.get("on", True):
@@ -1503,7 +1504,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """
         if denied := lacks(user, "lock"):
             return denied
-        asked = await read_json(request, {"seconds", "unload", "refuse"})
+        asked = await read_json(request, api.Lock)
         if isinstance(asked, Response):
             return asked
         if draining and not request.headers.get("x-loadcoach-lock"):  # a lock already held may still be extended
@@ -1585,7 +1586,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     async def stop_unlogged(request: Request, user: User) -> Response:
         """Stop one unlogged request without creating retained request evidence."""
         request.state.entry = 0
-        asked = await read_json(request, {'handle'})
+        asked = await read_json(request, api.StopUnlogged)
         if isinstance(asked, Response):
             return asked
         handle = asked.get('handle')
@@ -1779,7 +1780,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"path", "to"})
+        asked = await read_json(request, api.FileMove)
         if isinstance(asked, Response):
             return asked
         path, to = str(asked.get("path", "")), str(asked.get("to", ""))
@@ -1806,7 +1807,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Copy a file to another place, retaining the source and its model bindings."""
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"path", "to", "relative"})
+        asked = await read_json(request, api.FileCopy)
         if isinstance(asked, Response):
             return asked
         path, to = str(asked.get("path", "")), str(asked.get("to", ""))
@@ -1877,7 +1878,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         `GET /loadcoach/files/mounted?target=PATH` follows how far it has got."""
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"relative", "size", "to", "target"})
+        asked = await read_json(request, api.FileCopyMounted)
         if isinstance(asked, Response):
             return asked
         try:
@@ -1980,7 +1981,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Delete a model file, at once and for good. `name` must be the file's own name, typed out, as the proof it was meant."""
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"path", "name"})
+        asked = await read_json(request, api.FileDelete)
         if isinstance(asked, Response):
             return asked
         path = str(asked.get("path", ""))
@@ -2051,7 +2052,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         if denied := lacks(user, 'manage-settings'):
             return denied
         if request.method == 'POST':
-            body = await read_json(request, {'kind', 'operation', 'credential'})
+            body = await read_json(request, api.DownloadCredential)
             if isinstance(body, Response):
                 return body
             kind, operation = body.get('kind', ''), body.get('operation', '')
@@ -2135,7 +2136,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """What a draft image profile's files are and what it still needs, read from their headers on this machine."""
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"settings"})
+        asked = await read_json(request, api.ImageCheck)
         if isinstance(asked, Response):
             return asked
         from mirrorwall.components import check as image_parts
@@ -2150,7 +2151,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"repository", "files", "place"})
+        asked = await read_json(request, api.DownloadStart)
         if isinstance(asked, Response):
             return asked
         repository, names, spots = asked.get("repository"), asked.get("files"), dict(config.places)
@@ -2216,7 +2217,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Stop a download that is coming. What came so far stays, and it can be gone on with."""
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"path"})
+        asked = await read_json(request, api.DownloadPath)
         if isinstance(asked, Response):
             return asked
         path = str(asked.get("path", ""))
@@ -2230,7 +2231,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Throw away a download that failed or was stopped: what came down of it, and its line in the list."""
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"path"})
+        asked = await read_json(request, api.DownloadPath)
         if isinstance(asked, Response):
             return asked
         path = str(asked.get("path", ""))
@@ -2283,7 +2284,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         if request.method == 'GET':
             return JSONResponse({'tools': classifier_jobs.status(), 'jobs': classifier_jobs.jobs.recent(owner)}, headers={'cache-control': 'no-store'})
         try:
-            body = await read_json(request, set() if tools else {'path'})
+            body = await read_json(request, api.ClassifierTools if tools else api.ClassifierConversion)
             if isinstance(body, Response):
                 return body
             job = await classifier_jobs.install(owner) if tools else await classifier_jobs.convert(owner, str(body.get('path', '')))
@@ -2297,7 +2298,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             return denied
         if request.method=='GET':
             return JSONResponse({'jobs':video_conversions.jobs.recent(user.identity or user.name)})
-        body=await read_json(request,{'path','ram_mib','disk_mib'})
+        body=await read_json(request,api.VideoConversion)
         if isinstance(body,Response):
             return body
         try:
@@ -2329,7 +2330,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         if denied := lacks(user, "manage-models"):
             return denied
         name = request.path_params["name"]
-        settings = await read_json(request, {"engine", "flags", "strata", "sdcpp", "audiocpp", "whispercpp", "gpus", "alone", "allow_split", "adapters", "min_context", "host_ram_mib", "order"})
+        settings = await read_json(request, api.ModelSettings)
         if isinstance(settings, Response):
             return settings
         # `order` is the model's sort order and not one of its settings. Left out, the model keeps the one it has: 10, for one being added. null puts it back at 10.
@@ -2363,7 +2364,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             undo = library.setup_undo(name)
             return JSONResponse({"presets": library.presets(name), "preset_group": library.preset_group(name), "undo": undo,
                                  "can_undo": bool(undo and undo["after"] == library.setup(name))})
-        body = await read_json(request, {"name", "action", "configuration", "preset", "undo", "token", "acknowledge", "replace"})
+        body = await read_json(request, api.ModelSetup)
         if isinstance(body, Response):
             return body
         name, action = body.get("name"), body.get("action")
@@ -2465,7 +2466,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         if len(await request.body()) > 65536:
             return error(413, 'Load-out requests may be at most 64 KiB.')
         try:
-            body = await read_json(request, {'action', 'name', 'models', 'version', 'token', 'acknowledge', 'undo', 'lease'})
+            body = await read_json(request, api.Loadout)
         except RecursionError:
             return error(400, 'Load-out JSON is too deeply nested.')
         if isinstance(body, Response):
@@ -2613,7 +2614,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"on", "names"})
+        asked = await read_json(request, api.MeasureAll)
         if isinstance(asked, Response):
             return asked
         wanted = asked.get("names")
@@ -2670,7 +2671,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Throw away what a model measured. It has its cards to itself at its next load, and is measured afresh there."""
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"name"})
+        asked = await read_json(request, api.ModelName)
         if isinstance(asked, Response):
             return asked
         name = str(asked.get("name", ""))
@@ -2691,7 +2692,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """
         if denied := lacks(user, "manage-models"):
             return denied
-        asked = await read_json(request, {"name", "to"})
+        asked = await read_json(request, api.ModelRename)
         if isinstance(asked, Response):
             return asked
         name, new = str(asked.get("name", "")), str(asked.get("to", ""))
@@ -2736,7 +2737,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Turnstile is renaming an account. Refuse if it has work under way here; otherwise rename what is kept here under its name."""
         if denied := lacks(user, "manage-users"):
             return denied
-        name, asked = request.path_params["name"], await read_json(request, {"name"})
+        name, asked = request.path_params["name"], await read_json(request, api.UserRename)
         if isinstance(asked, Response):
             return asked
         new = asked.get("name")
@@ -2770,7 +2771,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         said, key = getattr(request.state, "said", None), getattr(request.state, "key", None)
         if not said or not config.machine_key_file:
             return error(403, "The machine key is replaced through turnstile, or on this machine with: loadcoach --replace-key")
-        asked = await read_json(request, {"sealed", "salt"})
+        asked = await read_json(request, api.MachineKey)
         if isinstance(asked, Response):
             return asked
         try:
@@ -3095,7 +3096,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             return denied
         if program_name(request.path_params['program']) in front_programs(config, retired):
             return error(410, 'This program reports settings on the control node.')
-        asked = await read_json(request, {"told", "refused", "started"})
+        asked = await read_json(request, api.SettingsSeen)
         if isinstance(asked, Response):
             return asked
         if program_name(request.path_params["program"]) not in CHANGEABLE or not isinstance(asked.get("told"), dict) or not isinstance(asked.get("refused", {}), dict):
@@ -3203,7 +3204,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Make and independently restore-check compute's half of a recovery set."""
         if denied := lacks(user, "manage-settings"):
             return denied
-        asked = await read_json(request, {"id", "retention"})
+        asked = await read_json(request, api.BackupCreate)
         if isinstance(asked, Response):
             return asked
         backup_id, retention = asked.get("id"), asked.get("retention")
@@ -3278,7 +3279,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Register a hashed schedule grant when compute retains schedule authority."""
         if retired:
             return error(410, 'The control node keeps schedules for this node; use turnstile.')
-        asked = await read_json(request, {'id', 'token', 'spec'})
+        asked = await read_json(request, api.ScheduleRegister)
         if isinstance(asked, Response):
             return asked
         try:
@@ -3295,7 +3296,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         """Replace a compute-owned schedule grant after current permission checks."""
         if retired:
             return error(410, 'The control node keeps schedules for this node; use turnstile.')
-        asked = await read_json(request, {'token', 'spec', 'enabled'})
+        asked = await read_json(request, api.ScheduleEdit)
         if isinstance(asked, Response):
             return asked
         try:
@@ -3315,7 +3316,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             return error(410, 'The control node keeps schedules for this node; use turnstile.')
         if denied := lacks(user, 'manage-settings'):
             return denied
-        asked = await read_json(request, {'enabled'})
+        asked = await read_json(request, api.ScheduleControl)
         if isinstance(asked, Response):
             return asked
         if type(asked.get('enabled')) is not bool:
@@ -3338,7 +3339,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             identifier = request.path_params['identifier']
             await users.fresh()  # the owner as control node says they are now
             owner, spec = schedule_grants.authorized(identifier, request.headers.get('x-suite-schedule', ''))
-            asked = await read_json(request, {'due_at', 'task_token'})
+            asked = await read_json(request, api.ScheduleDispatch)
             if isinstance(asked, Response):
                 return asked
             due = asked.get('due_at')
@@ -3460,111 +3461,118 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             background=BackgroundTask(path.unlink, missing_ok=True),
         )
 
-    def route(path: str, handler, method: str = "GET") -> Route:
-        """Register the handler behind the service authentication wrapper."""
-        return Route(path, signed_in(handler), methods=[method])
+    router = APIRouter()
+
+    def route(path: str, handler, method: str = "GET", body: type[api.Body] | None = None, signed: bool = True) -> None:
+        """Register the handler, behind the signed-caller check unless `signed` is false, in the order called.
+
+        Order matters: the first route whose path matches answers, so `/v1/{path:path}` comes last. A GET also
+        answers HEAD, as Starlette's routes did. `body` describes the JSON body in the OpenAPI document; the
+        handler reads it itself through `read_json`.
+        """
+        endpoint = signed_in(handler) if signed else suite_app.plain(handler)
+        extra = {"requestBody": {"content": {"application/json": {"schema": body.model_json_schema()}}}} if body else None
+        methods = [method, "HEAD"] if method == "GET" else [method]
+        router.add_api_route(path, endpoint, methods=methods, openapi_extra=extra)
 
     from soundroom.packages import Packages as AudioPackages, routes as audio_package_routes
     audio_packages = AudioPackages(places, web, hub_token, log, lambda: getattr(config, "engines", {}).get("audiocpp", {}).get("manifest", ""),
                                    lambda: set(model_files()), download_slots=download_slots)
 
-    app = suite_app.create(
-        lifespan=lifespan,
-        routes=[
-            Route("/", test_page),
-            route("/v1/models", models),
-            route("/v1/models/{name:path}", model),
-            route("/v1/batches", batch_list),
-            route("/v1/batches/{number}", batch_one),
-            route("/v1/batches/{number}/cancel", batch_one, "POST"),
-            route("/loadcoach/batches", batch_list),
-            *tasks.routes(),
-            route('/loadcoach/schedules', schedule_register, 'POST'),
-            route('/loadcoach/schedules/{identifier}', schedule_control, 'POST'),
-            route('/loadcoach/schedules/{identifier}/edit', schedule_edit, 'POST'),
-            Route('/loadcoach/schedules/{identifier}/dispatch', schedule_dispatch, methods=['POST']),
-            route("/loadcoach/status", status),
-            route("/loadcoach/me", me),
-            route("/loadcoach/unload", unload, "POST"),
-            route("/loadcoach/hold", hold, "POST"),
-            route("/loadcoach/hold/{name:path}", unhold, "DELETE"),
-            route("/loadcoach/holds", set_hold, "POST"),
-            route("/loadcoach/holds", set_hold_list),
-            route("/loadcoach/holds/{identifier}", set_hold_one),
-            route("/loadcoach/holds/{identifier}", set_hold_one, "POST"),
-            route("/loadcoach/holds/{identifier}", set_hold_one, "DELETE"),
-            route("/loadcoach/lock", lock, "POST"),
-            route("/loadcoach/unlock", unlock, "POST"),
-            route("/loadcoach/clear", clear, "POST"),
-            route("/loadcoach/drain", drain, "POST"),
-            route("/loadcoach/stop/{entry:int}", stop, "POST"),
-            route('/loadcoach/stop-unlogged', stop_unlogged, 'POST'),
-            route("/loadcoach/peek/{entry:int}", peek),
-            route('/loadcoach/diagnostics/{entry:int}', request_diagnostics),
-            route('/loadcoach/alert-evidence', alert_evidence),
-            route("/loadcoach/settings", settings_all),
-            route("/loadcoach/tools", tools_info),
-            route("/loadcoach/cards", cards_list),
-            route("/loadcoach/cards", settings_change, "POST"),
-            route("/loadcoach/settings/{program}", settings_change, "POST"),
-            route("/loadcoach/settings/{program}/changes", settings_changes),
-            route("/loadcoach/settings/{program}/seen", settings_seen, "POST"),
-            route("/loadcoach/backups", backups_list),
-            route("/loadcoach/backups", backup_create, "POST"),
-            route("/loadcoach/backups/{backup_id}", backup_one),
-            route("/loadcoach/backups/{backup_id}/archive", backup_archive),
-            route("/loadcoach/databases", databases_list),
-            route("/loadcoach/databases/health", databases_health),
-            route("/loadcoach/databases/{database}/dump", database_dump),
-            Route('/loadcoach/database-operations/{operation:path}', signed_in(database_operation), methods=['GET', 'POST']),
-            route("/loadcoach/models", model_list),
-            route("/loadcoach/model-setup", model_setup_page),
-            route("/loadcoach/model-setup", model_setup_page, "POST"),
-            route('/loadcoach/loadouts', loadout_control),
-            route('/loadcoach/loadouts', loadout_control, 'POST'),
-            route("/loadcoach/engines", engines_list),
-            route("/loadcoach/components", components_here),
-            route('/loadcoach/classifier-tools', classifier_operations),
-            route('/loadcoach/classifier-tools', classifier_operations, 'POST'),
-            route('/loadcoach/classifier-conversions', classifier_operations),
-            route('/loadcoach/classifier-conversions', classifier_operations, 'POST'),
-            route('/loadcoach/video-conversions',video_conversion),
-            route('/loadcoach/video-conversions',video_conversion,'POST'),
-            route("/loadcoach/flags", flags),
-            route("/loadcoach/model-rename", model_rename, "POST"),  # not under /models/, where everything after is a model's name
-            route("/loadcoach/model-forget-measure", model_forget_measure, "POST"),
-            route("/loadcoach/model-lock", model_lock, "POST"),
-            route("/loadcoach/fingerprints", fingerprint_list),
-        route("/loadcoach/retired-models", retired_models),
-            route("/loadcoach/facts", model_facts),
-            route("/loadcoach/send-log", send_log, "POST"),
-            route("/loadcoach/model-measure-all", model_measure_all, "POST"),
-            route("/loadcoach/files", file_list),
-            route("/loadcoach/file", file_facts),
-            route("/loadcoach/files/move", file_move, "POST"),
-            route("/loadcoach/files/copy", file_copy, "POST"),
-            route("/loadcoach/files/copy-mounted", file_copy_mounted, "POST"),
-            route("/loadcoach/files/mounted", file_mounted),
-            route("/loadcoach/files/hash", file_digest),
-            route("/loadcoach/files/content", file_content),
-            route("/loadcoach/files/delete", file_delete, "POST"),
-            route("/loadcoach/hub", hub_look),
-            *audio_package_routes(route, lacks, read_json, error, audio_packages, address),
-            route("/loadcoach/download-credentials", download_credentials),
-            route("/loadcoach/download-credentials", download_credentials, "POST"),
-            route("/loadcoach/downloads", download_list),
-            route("/loadcoach/downloads", download_start, "POST"),
-            route("/loadcoach/downloads/stop", download_stop, "POST"),
-            route("/loadcoach/downloads/discard", download_discard, "POST"),
-            route("/loadcoach/images/check", image_check, "POST"),
-            route("/loadcoach/models/{name:path}", model_put, "POST"),
-            route("/loadcoach/models/{name:path}", model_remove, "DELETE"),
-            route("/loadcoach/plugins/mirror", plugin_mirror),
-            route("/loadcoach/machine-key", machine_key, "POST"),
-            route("/loadcoach/users/{name}/rename", user_rename, "POST"),
-            route("/v1/{path:path}", asked_of, "POST"),
-        ],
-    )
+    route("/", test_page, signed=False)
+    route("/v1/models", models)
+    route("/v1/models/{name:path}", model)
+    route("/v1/batches", batch_list)
+    route("/v1/batches/{number}", batch_one)
+    route("/v1/batches/{number}/cancel", batch_one, "POST")
+    route("/loadcoach/batches", batch_list)
+    tasks.routes(route)
+    route("/loadcoach/schedules", schedule_register, "POST", body=api.ScheduleRegister)
+    route("/loadcoach/schedules/{identifier}", schedule_control, "POST", body=api.ScheduleControl)
+    route("/loadcoach/schedules/{identifier}/edit", schedule_edit, "POST", body=api.ScheduleEdit)
+    route("/loadcoach/schedules/{identifier}/dispatch", schedule_dispatch, "POST", body=api.ScheduleDispatch, signed=False)
+    route("/loadcoach/status", status)
+    route("/loadcoach/me", me)
+    route("/loadcoach/unload", unload, "POST")
+    route("/loadcoach/hold", hold, "POST", body=api.Hold)
+    route("/loadcoach/hold/{name:path}", unhold, "DELETE")
+    route("/loadcoach/holds", set_hold, "POST", body=api.HoldSet)
+    route("/loadcoach/holds", set_hold_list)
+    route("/loadcoach/holds/{identifier}", set_hold_one)
+    route("/loadcoach/holds/{identifier}", set_hold_one, "POST", body=api.HoldRenew)
+    route("/loadcoach/holds/{identifier}", set_hold_one, "DELETE")
+    route("/loadcoach/lock", lock, "POST", body=api.Lock)
+    route("/loadcoach/unlock", unlock, "POST")
+    route("/loadcoach/clear", clear, "POST")
+    route("/loadcoach/drain", drain, "POST", body=api.Drain)
+    route("/loadcoach/stop/{entry:int}", stop, "POST")
+    route("/loadcoach/stop-unlogged", stop_unlogged, "POST", body=api.StopUnlogged)
+    route("/loadcoach/peek/{entry:int}", peek)
+    route("/loadcoach/diagnostics/{entry:int}", request_diagnostics)
+    route("/loadcoach/alert-evidence", alert_evidence)
+    route("/loadcoach/settings", settings_all)
+    route("/loadcoach/tools", tools_info)
+    route("/loadcoach/cards", cards_list)
+    route("/loadcoach/cards", settings_change, "POST")
+    route("/loadcoach/settings/{program}", settings_change, "POST")
+    route("/loadcoach/settings/{program}/changes", settings_changes)
+    route("/loadcoach/settings/{program}/seen", settings_seen, "POST", body=api.SettingsSeen)
+    route("/loadcoach/backups", backups_list)
+    route("/loadcoach/backups", backup_create, "POST", body=api.BackupCreate)
+    route("/loadcoach/backups/{backup_id}", backup_one)
+    route("/loadcoach/backups/{backup_id}/archive", backup_archive)
+    route("/loadcoach/databases", databases_list)
+    route("/loadcoach/databases/health", databases_health)
+    route("/loadcoach/databases/{database}/dump", database_dump)
+    route("/loadcoach/database-operations/{operation:path}", database_operation)
+    route("/loadcoach/database-operations/{operation:path}", database_operation, "POST")
+    route("/loadcoach/models", model_list)
+    route("/loadcoach/model-setup", model_setup_page)
+    route("/loadcoach/model-setup", model_setup_page, "POST", body=api.ModelSetup)
+    route("/loadcoach/loadouts", loadout_control)
+    route("/loadcoach/loadouts", loadout_control, "POST", body=api.Loadout)
+    route("/loadcoach/engines", engines_list)
+    route("/loadcoach/components", components_here)
+    route("/loadcoach/classifier-tools", classifier_operations)
+    route("/loadcoach/classifier-tools", classifier_operations, "POST", body=api.ClassifierTools)
+    route("/loadcoach/classifier-conversions", classifier_operations)
+    route("/loadcoach/classifier-conversions", classifier_operations, "POST", body=api.ClassifierConversion)
+    route("/loadcoach/video-conversions", video_conversion)
+    route("/loadcoach/video-conversions", video_conversion, "POST", body=api.VideoConversion)
+    route("/loadcoach/flags", flags)
+    route("/loadcoach/model-rename", model_rename, "POST", body=api.ModelRename)  # not under /models/, where everything after is a model's name
+    route("/loadcoach/model-forget-measure", model_forget_measure, "POST", body=api.ModelName)
+    route("/loadcoach/model-lock", model_lock, "POST", body=api.ModelLock)
+    route("/loadcoach/fingerprints", fingerprint_list)
+    route("/loadcoach/retired-models", retired_models)
+    route("/loadcoach/facts", model_facts)
+    route("/loadcoach/send-log", send_log, "POST")
+    route("/loadcoach/model-measure-all", model_measure_all, "POST", body=api.MeasureAll)
+    route("/loadcoach/files", file_list)
+    route("/loadcoach/file", file_facts)
+    route("/loadcoach/files/move", file_move, "POST", body=api.FileMove)
+    route("/loadcoach/files/copy", file_copy, "POST", body=api.FileCopy)
+    route("/loadcoach/files/copy-mounted", file_copy_mounted, "POST", body=api.FileCopyMounted)
+    route("/loadcoach/files/mounted", file_mounted)
+    route("/loadcoach/files/hash", file_digest)
+    route("/loadcoach/files/content", file_content)
+    route("/loadcoach/files/delete", file_delete, "POST", body=api.FileDelete)
+    route("/loadcoach/hub", hub_look)
+    audio_package_routes(route, lacks, read_json, error, audio_packages, address)
+    route("/loadcoach/download-credentials", download_credentials)
+    route("/loadcoach/download-credentials", download_credentials, "POST", body=api.DownloadCredential)
+    route("/loadcoach/downloads", download_list)
+    route("/loadcoach/downloads", download_start, "POST", body=api.DownloadStart)
+    route("/loadcoach/downloads/stop", download_stop, "POST", body=api.DownloadPath)
+    route("/loadcoach/downloads/discard", download_discard, "POST", body=api.DownloadPath)
+    route("/loadcoach/images/check", image_check, "POST", body=api.ImageCheck)
+    route("/loadcoach/models/{name:path}", model_put, "POST", body=api.ModelSettings)
+    route("/loadcoach/models/{name:path}", model_remove, "DELETE")
+    route("/loadcoach/plugins/mirror", plugin_mirror)
+    route("/loadcoach/machine-key", machine_key, "POST", body=api.MachineKey)
+    route("/loadcoach/users/{name}/rename", user_rename, "POST", body=api.UserRename)
+    route("/v1/{path:path}", asked_of, "POST")
+    app = suite_app.create(lifespan=lifespan, routes=router.routes)
     app.state.databases = databases
     app.state.download_slots = download_slots
     app.add_middleware(Barrier, gate=gate)
