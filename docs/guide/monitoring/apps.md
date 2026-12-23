@@ -39,7 +39,7 @@ The page is read-only. The catalogue is the `[apps.NAME]` tables in `settings/we
 | `url` | Where people open it. |
 | `machine`, `lan_ip` | The machine it runs on and that machine's LAN address. |
 | `address`, `port` | Where Weight Room reaches it. `address` defaults to `127.0.0.1`. |
-| `health_url` | Readiness elsewhere than `http://ADDRESS:PORT/health/ready`. Needed when there is no `port`. |
+| `health_url` | Readiness elsewhere than `http://ADDRESS:PORT/health/ready`. Needed when there is no `port`. When Weight Room runs in Docker it cannot reach the host's `127.0.0.1`, so the switchover sets it to the app's public `URL/health/ready` (through nginx) wherever it was unset. |
 | `sensitivity` | `S0`, `S1`, `S2` or `S3`. |
 | `note` | A short note shown under the name. |
 

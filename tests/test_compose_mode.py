@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,10 @@ def compose_settings():
 def copied(tmp_path):
     folder = tmp_path / "settings"
     folder.mkdir()
-    (folder / "weightroom.toml").write_text("[turnstile]\nports = [8442, 8443, 8444]\n")
+    (folder / "weightroom.toml").write_text(
+        '[turnstile]\nports = [8442, 8443, 8444]\n\n[apps.jot]\ntitle = "Jot"\nurl = "https://jot.example"\nport = 42019\n\n'
+        '[apps.own]\nurl = "https://own.example"\nhealth_url = "https://own.example/up"\n'
+    )
     (folder / "weightroom.env").write_text(
         '# comment\nOWG_WEIGHTROOM__HOST=127.0.0.1\nOWG_WEIGHTROOM__TRUSTED_PROXIES=["127.0.0.1"]\n'
         'OWG_WEIGHTROOM__TURNSTILE__HOST=0.0.0.0\nOWG_WEIGHTROOM__TURNSTILE__PLAIN_HOSTS=["127.0.0.1"]\n'
@@ -57,7 +61,10 @@ def test_the_copied_settings_listen_for_docker_and_use_the_image_paths(copied, c
     tools = (copied / "toollocker.toml").read_text()
     assert "/home/me" not in tools
     assert '"/app/.venv/bin/python"' in tools and '"/app/data/shared"' in tools and '"/app"]' in tools
-    assert len(list(copied.glob("*.before-compose-*"))) == 2
+    front = tomllib.loads((copied / "weightroom.toml").read_text())["apps"]
+    assert front["jot"]["health_url"] == "https://jot.example/health/ready" and front["jot"]["port"] == 42019
+    assert front["own"]["health_url"] == "https://own.example/up"  # one of its own is kept
+    assert len(list(copied.glob("*.before-compose-*"))) == 3
 
     assert module.main(["--settings", str(copied), "--from-root", "/home/me/openWeightGym", "--apply"]) == 0
     assert "Nothing to change." in capsys.readouterr().out

@@ -11,7 +11,9 @@ What changes, and why (docs/migration/phase9-runbook.md):
 - Weight Room listens on 0.0.0.0, because Docker publishes its port to the container's address, and
   trusts the network's gateway as its proxy, since nginx's requests arrive from there;
 - Turnstile's plain HTTP listens on 0.0.0.0 and its TLS on the same address with ports of its own
-  (`tls_ports`, each 10000 above its plain port), which Docker publishes on 10.88.0.1 and the LAN.
+  (`tls_ports`, each 10000 above its plain port), which Docker publishes on 10.88.0.1 and the LAN;
+- each `[apps.NAME]` table with a public `url` and no `health_url` is asked for readiness at
+  URL/health/ready through nginx, since a container cannot reach the host's 127.0.0.1:420NN.
 
 Each file it changes is kept beside itself as NAME.before-compose-TIMESTAMP. Values that hold
 credentials are never printed: a changed line is reported by its variable name.
@@ -20,9 +22,11 @@ credentials are never printed: a changed line is reported by its variable name.
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -67,6 +71,23 @@ def front_variables(folder: Path) -> dict[str, str]:
     }
 
 
+def app_health(text: str) -> tuple[str, list[str]]:
+    """weightroom.toml's text with a `health_url` for each [apps.NAME] table that has a url but none."""
+    told = tomllib.loads(text).get("apps", {})
+    lines, said = text.splitlines(), []
+    for name, table in told.items():
+        if not isinstance(table, dict) or table.get("health_url") or not str(table.get("url", "")).startswith("https://"):
+            continue
+        heading = f"[apps.{name}]"
+        start = next((n for n, line in enumerate(lines) if line.strip() == heading), None)
+        if start is None:
+            continue
+        url = str(table["url"]).rstrip("/") + "/health/ready"
+        lines.insert(start + 1, f"health_url = {json.dumps(url)}  # in Docker: through nginx (scripts/compose-settings.py)")
+        said.append(f"[apps.{name}] health_url: (unset) → {url}")
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else ""), said
+
+
 def plan(folder: Path, root: str) -> dict[Path, tuple[str, list[str]]]:
     """{file: (new text, what changed)} for every file that changes."""
     changes: dict[Path, tuple[str, list[str]]] = {}
@@ -80,6 +101,9 @@ def plan(folder: Path, root: str) -> dict[Path, tuple[str, list[str]]]:
                     key = line.split("=", 1)[0].strip() or line.strip()
                     said.append(f"{key}: {old} → {CODE}" if not any(word in key.upper() for word in QUIET) else f"{key}: path")
             new = new.replace(old + "/", CODE + "/").replace(f'"{old}"', f'"{CODE}"')
+        if path.name == "weightroom.toml":
+            new, more = app_health(new)
+            said += more
         if path.name == "weightroom.env":
             for name, value in front_variables(folder).items():
                 before = suite_settings.parse_env(new, path).get(name)
