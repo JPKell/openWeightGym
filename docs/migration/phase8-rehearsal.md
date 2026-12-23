@@ -42,7 +42,7 @@ The first three attempts failed; each was a real bug in the transfer, now fixed 
 ## Not covered
 
 - Compute-node stores on jpk-main (much smaller than the front's accounts store).
-- Running the services against PostgreSQL. That is the phase 8 move: see "Open before the live move" below.
+- Running the services against PostgreSQL. That is the phase 8 move: see "Decided for the live move" below.
 
 ## Second rehearsal: the SQLAlchemy move (2026-12-23)
 
@@ -68,17 +68,22 @@ The accounts snapshot took 32.5 s. A window should allow about 12 minutes for th
 snapshotting, then the move), most of it the request log. Every table matched by count and SHA-256, identities
 continue past SQLite's high-water marks, and the ledgers are equal.
 
-## Open before the live move (owner)
+## Decided for the live move (owner, 2026-12-23)
 
-1. **Reaching the suite server.** `ops/postgres/new-app.sh` admits an app only with TLS (`hostssl`) from its compose
-   subnet, as `postgres.suite.internal`. The front runs natively until the phase 9 switchover, so it cannot
-   connect today. Either the move follows the switchover (recommended: the server's access rules stay as they
-   are), or the server admits the host, which is a change to its security settings.
-2. **One database or one per store.** `new-app.sh` makes one database, `openweightgym`. Each OWG store has its own
-   `suite_schema_migrations` ledger, and `db/` (backups, health, transfers) works in the `public` schema. Either
-   each store gets its own database owned by `openweightgym_migrate` (no OWG change; a provisioning step beyond
-   `new-app.sh`), or one schema per store with `search_path` in each store's DSN, which needs `db/` to work in the
-   current schema instead of `public`.
-3. **Acceptance.** `db/migration.py`'s smoke checks need operator-made private files (a key and a sign-in). The
-   switch itself, with its drain, verified backups and rollback, can call `db/move.py` in place of `copy_store`
-   once 1 and 2 are settled.
+1. **After the switchover.** `ops/postgres/new-app.sh` admits an app only with TLS (`hostssl`) from its compose
+   subnet, as `postgres.suite.internal`. The front runs natively until the phase 9 switchover, so the move
+   follows the switchover and the server's access rules stay as they are.
+2. **One database per store**, all on the same suite PostgreSQL instance. Each store gets its own database owned
+   by `openweightgym_migrate`, with the `openweightgym` runtime role limited to reading and writing rows. Each
+   store keeps its own `suite_schema_migrations` ledger, and `db/` (backups, health, transfers) works unchanged
+   in the `public` schema, exactly as rehearsed above. The provisioning, access rules and suite backup list the
+   seven databases; this goes beyond the single database `new-app.sh` makes today. Accepted costs: no
+   transaction spans two stores, connections cannot be shared between stores, and the seven backups are taken
+   moments apart, as the SQLite backups are today. The alternative, one database with a schema per store, would
+   have needed `db/` to work in the current schema instead of `public`, and a new rehearsal.
+
+## Open before the live move
+
+- **Acceptance.** `db/migration.py`'s smoke checks need operator-made private files (a key and a sign-in for a
+  temporary acceptance account). The switch itself, with its drain, verified backups and rollback, can call
+  `db/move.py` in place of `copy_store`.
