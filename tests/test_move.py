@@ -219,10 +219,14 @@ def _dsn(file: Path, parameters: dict) -> Path:
     return file
 
 
-def test_a_moved_store_runs_with_the_data_only_role(suite_roles, tmp_path):
-    """The programs open a current store without DDL, as the suite's runtime role may do nothing else."""
+def test_a_moved_store_runs_with_the_data_only_role(suite_roles, tmp_path, monkeypatch):
+    """The programs open a current store without DDL, as the suite's runtime role may do nothing else,
+    and a stored response writes its suite event beside it."""
+    from loadcoach import suite_events
     from loadcoach.log import Log
     from loadcoach.users import Users
+    from turnstile.responses import response_body
+    from weightroom.response_store import Responses
 
     source = tmp_path / "accounts.db"
     accounts_store(source)
@@ -233,6 +237,17 @@ def test_a_moved_store_runs_with_the_data_only_role(suite_roles, tmp_path):
     log.add("request", "done", "owner", "10.0.0.1", model="m")
     users = Users(runtime, {})
     assert users.by_name("owner")
+    creds = tmp_path / "nats_creds"
+    creds.write_text("fixture")
+    monkeypatch.setenv(suite_events.URL_VARIABLE, "tls://nats.suite.internal:4222")
+    monkeypatch.setenv(suite_events.CREDS_VARIABLE, str(creds))
+    responses = Responses(runtime)
+    request = {"model": "m", "input": [{"id": "msg", "type": "message", "role": "user", "content": "Hi"}]}
+    body = response_body({"choices": [{"message": {"content": "Hello"}, "finish_reason": "stop"}]}, request)
+    responses.save(users.by_name("owner"), request, body, "normal", 8)
+    waiting = responses.db.execute("SELECT subject FROM suite_outbox WHERE published_at IS NULL").fetchall()
+    assert [row[0] for row in waiting] == ["suite.openweightgym.response.created"]
+    responses.db.close()
     with runtime.connection() as connection, pytest.raises(Exception, match="permission denied"):
         connection.execute("CREATE TABLE stray (id INTEGER)")
     for held in (log.db, users.db):
@@ -246,7 +261,9 @@ def test_pending_migrations_wait_for_the_migrate_role(suite_roles, tmp_path):
     from loadcoach.users import Users
 
     owner = Database.postgresql(suite_roles["migrate"], "accounts", "accounts")
+    # One stream a release behind, and the outbox not there at all (as k-srv's accounts store before phase 12).
     behind = {**streams("accounts"), "loadcoach.users": len(STREAMS["loadcoach.users"]) - 1}
+    del behind["suite.outbox"]
     with owner.connection() as connection:
         create_schema(owner, connection, behind)
         connection.commit()
@@ -263,7 +280,7 @@ def test_pending_migrations_wait_for_the_migrate_role(suite_roles, tmp_path):
         '"weightroom.accounts" = "accounts"\n'
     )
     report = upgrade([settings], say=lambda _: None)
-    assert list(report["accounts"]) == ["loadcoach.users"]
+    assert sorted(report["accounts"]) == ["loadcoach.users", "suite.outbox"]
     assert upgrade([settings], say=lambda _: None) == {"accounts": {}}  # a current store is left alone
     Users(runtime, {}).db.close()
 

@@ -46,6 +46,33 @@ def add_column(database: Database, connection, table: str, column: str, definiti
         )
 
 
+def uuid7_at(seconds: float) -> str:
+    """A UUIDv7 whose time is `seconds` (the suite's object id, ids.py's layout): existing rows keep their order."""
+    import os
+    import uuid
+
+    ms = int(seconds * 1000) & 0xFFFF_FFFF_FFFF
+    rand = int.from_bytes(os.urandom(10), "big")
+    return str(uuid.UUID(int=ms << 80 | 0x7 << 76 | (rand >> 68 & 0xFFF) << 64 | 0b10 << 62 | (rand & ((1 << 62) - 1))))
+
+
+def suite_ids(table: str, created: str = "created") -> Callable[[Database, Any], None]:
+    """A migration body: give `table` the suite's object id beside its own (docs/contracts.md, owner 2026-12-22).
+
+    Each row's UUIDv7 carries its own creation time; new rows get one when they are made.
+    """
+
+    def body(database: Database, connection: Any) -> None:
+        """Add the column, fill it for the rows already there and keep it unique."""
+        add_column(database, connection, table, "suite_id", "TEXT")
+        rows = connection.execute(f"SELECT id, {created} FROM {table} WHERE suite_id IS NULL").fetchall()
+        for identifier, moment in rows:
+            connection.execute(f"UPDATE {table} SET suite_id = ? WHERE id = ?", (uuid7_at(float(moment or 0)), identifier))
+        connection.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS {table}_suite_id ON {table}(suite_id)")
+
+    return body
+
+
 # Streams recorded under an earlier key: new key -> former key. A store still recorded under the
 # former key has its history moved to the new key before anything is applied, so finished
 # migrations are not run again (docs/peer-nodes-plan.md, Phase 1).

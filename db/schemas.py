@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .migrations import Migration, add_column
+from .migrations import Migration, add_column, suite_ids
 
 
 TELEPHONE = (Migration(1, 'private telephone PIN verifiers', '''
@@ -82,7 +82,7 @@ RESPONSES = (Migration(1, 'front-owned Responses lifecycle and input items', '''
 '''), Migration(4, 'record Responses completion and trace', '''
     ALTER TABLE responses ADD COLUMN completed DOUBLE PRECISION;
     ALTER TABLE responses ADD COLUMN trace TEXT;
-'''))
+'''), Migration(5, 'suite object id beside each response id', suite_ids('responses')))
 
 
 EXTRACTIONS = (Migration(1, 'private extraction sources, jobs and correction revisions', '''

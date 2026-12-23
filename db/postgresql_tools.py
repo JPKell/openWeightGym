@@ -374,7 +374,7 @@ def _verify_in_owned_database(database: Database, archive: Path, expected: dict[
 
 def verify_custom_restore(database: Database, archive: Path, expected: dict) -> dict:
     """Restore a custom dump into a new database, validate it, and remove it."""
-    if database.store.verify_database:
+    if getattr(getattr(database, "store", None), "verify_database", ""):
         return _verify_in_owned_database(database, archive, expected)
     try:
         import psycopg

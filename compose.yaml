@@ -49,6 +49,11 @@ x-env: &env
   # against the suite CA and its name, postgres.suite.internal (suite DATA-001).
   PGSSLMODE: verify-full
   PGSSLROOTCERT: /srv/suite/secrets/suite_ca.crt
+  # The suite's events (phase 12, docs/contracts.md): written and relayed only once nats_creds exists
+  # (galaxy-standards ops/nats/new-app.sh openweightgym).
+  SUITE_EVENTS_URL: tls://nats.suite.internal:4222
+  SUITE_EVENTS_CREDS_FILE: /srv/suite/secrets/openweightgym/nats_creds
+  SUITE_CA_FILE: /srv/suite/secrets/suite_ca.crt
 
 x-volumes: &volumes
   - /srv/suite/openweightgym/data:/app/data

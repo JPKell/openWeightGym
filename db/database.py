@@ -100,7 +100,7 @@ class Database:
             return None
         return Path(self.store.path)
 
-    def connect(self, **options):
+    def connect(self, **options: Any) -> Any:
         """Open one DB-API connection using store defaults plus call-specific options."""
         from .connection import Connection
 

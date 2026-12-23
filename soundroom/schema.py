@@ -1,5 +1,5 @@
 """Audio assets, kept on the control node,, voices, sharing and existing-batch ownership bindings."""
-from db.migrations import Migration
+from db.migrations import Migration, suite_ids
 
 SOUNDROOM = (Migration(1, "private audio assets, voices, group shares and job bindings", """
     CREATE TABLE IF NOT EXISTS soundroom_assets (
@@ -37,4 +37,4 @@ SOUNDROOM = (Migration(1, "private audio assets, voices, group shares and job bi
     ALTER TABLE soundroom_jobs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
 """), Migration(5, "app authorization and context for retained audio jobs", """
     ALTER TABLE soundroom_jobs ADD COLUMN app_context TEXT;
-"""))
+"""), Migration(6, "suite object id beside each audio id", suite_ids("soundroom_assets")))

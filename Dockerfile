@@ -19,7 +19,7 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=${ROOT}/.venv
 WORKDIR ${ROOT}
 COPY pyproject.toml uv.lock ./
 # The front's extras: what owg update installs for weightroom, turnstile and the voice gateway.
-ENV EXTRAS="--extra benchmarks --extra knowledge --extra postgresql --extra voice-gateway"
+ENV EXTRAS="--extra benchmarks --extra events --extra knowledge --extra postgresql --extra voice-gateway"
 RUN uv sync --frozen --no-dev --no-install-project ${EXTRAS}
 COPY . .
 # Editable, as in an installed checkout: the programs read docs/, settings/defaults/ and their

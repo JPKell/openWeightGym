@@ -315,8 +315,10 @@ Table(
     Column("project", TEXT(), nullable=True),
     Column("conversation", TEXT(), nullable=True),
     Column("operation", TEXT(), nullable=True),
+    Column("suite_id", TEXT(), nullable=True),
     PrimaryKeyConstraint("id", name="mirrorwall_assets_pkey"),
     Index("mirrorwall_assets_owner", "owner_id", "created"),
+    Index("mirrorwall_assets_suite_id", "suite_id", unique=True),
 )
 Table(
     "mirrorwall_graph_versions",
@@ -525,6 +527,7 @@ Table(
     Column("operation", TEXT(), nullable=True),
     Column("completed", DOUBLE_PRECISION(precision=53), nullable=True),
     Column("trace", TEXT(), nullable=True),
+    Column("suite_id", TEXT(), nullable=True),
     PrimaryKeyConstraint("id", name="responses_pkey"),
     Index("responses_application_created", "application", "created", postgresql_where=text("(application IS NOT NULL)")),
     Index("responses_conversation_created", "conversation", "created", postgresql_where=text("(conversation IS NOT NULL)")),
@@ -533,6 +536,7 @@ Table(
     Index("responses_operation_created", "operation", "created", postgresql_where=text("(operation IS NOT NULL)")),
     Index("responses_owner_created", "owner", "created"),
     Index("responses_project_created", "project", "created", postgresql_where=text("(project IS NOT NULL)")),
+    Index("responses_suite_id", "suite_id", unique=True),
 )
 Table(
     "schedule_grants",
@@ -632,8 +636,10 @@ Table(
     Column("project", TEXT(), nullable=True),
     Column("conversation", TEXT(), nullable=True),
     Column("operation", TEXT(), nullable=True),
+    Column("suite_id", TEXT(), nullable=True),
     PrimaryKeyConstraint("id", name="soundroom_assets_pkey"),
     Index("soundroom_assets_owner", "owner_id", "kind", "created"),
+    Index("soundroom_assets_suite_id", "suite_id", unique=True),
 )
 Table(
     "soundroom_job_assets",
@@ -843,6 +849,19 @@ Table(
     Column("session", TEXT(), nullable=False),
     Column("expires", DOUBLE_PRECISION(precision=53), nullable=False),
     PrimaryKeyConstraint("hash", name="sso_tickets_pkey"),
+)
+Table(
+    "suite_outbox",
+    ACCOUNTS,
+    Column("id", TEXT(), nullable=False),
+    Column("subject", TEXT(), nullable=False),
+    Column("payload", TEXT(), nullable=False),
+    Column("created_at", DOUBLE_PRECISION(precision=53), nullable=False),
+    Column("published_at", DOUBLE_PRECISION(precision=53), nullable=True),
+    Column("attempts", INTEGER(), server_default=text("0"), nullable=False),
+    Column("last_error", TEXT(), nullable=True),
+    PrimaryKeyConstraint("id", name="suite_outbox_pkey"),
+    Index("suite_outbox_pending", "created_at", postgresql_where=text("(published_at IS NULL)")),
 )
 Table(
     "suite_schema_migrations",

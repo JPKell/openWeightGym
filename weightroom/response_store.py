@@ -4,8 +4,11 @@ import copy
 import json
 import secrets
 import time
+from typing import Any
 
 from db import database, migrate
+from db.migrations import uuid7_at
+from loadcoach import suite_events
 from loadcoach.content_limits import ContentLimits
 from db.schemas import RESPONSES
 from loadcoach.groups import LEVELS
@@ -27,7 +30,7 @@ def response_object(record):
     return {**record['response'], 'owg': details}
 
 
-def owner_of(user):
+def owner_of(user: Any) -> str:
     """Use the stable identity resolved from this request's bearer key."""
     return user.identity or user.name
 
@@ -61,6 +64,7 @@ class Responses:
         source = database(source)
         self.db = source.connect(check_same_thread=False)
         migrate(source, self.db, 'turnstile.responses', RESPONSES)
+        suite_events.prepare(source, self.db)
         self.keep_days = keep_days
         self.limits = content_limits or ContentLimits()
 
@@ -69,9 +73,16 @@ class Responses:
         condition, values = self.retained()
         with self.db:
             if values:
+                gone = self.db.execute('SELECT id, suite_id, level FROM responses WHERE NOT (' + condition + ')', values).fetchall()
                 self.db.execute('DELETE FROM responses WHERE NOT (' + condition + ')', values)
+                for identifier, suite_id, level in gone:  # retention: no person deleted them
+                    self.deleted(identifier, suite_id, None, level)
             else:
                 self.db.execute('UPDATE responses SET expires=NULL WHERE expires IS NOT NULL')
+
+    def deleted(self, identifier: str, suite_id: str | None, actor: str | None, level: str | None) -> None:
+        """Tell the suite a stored response is gone (response.deleted), in the deleting transaction."""
+        suite_events.emit(self.db, 'response.deleted', suite_id, actor, suite_events.stored_sensitivity(level), {'owg_id': identifier})
 
     def retained(self):
         """Use the same retention policy to read, count and prune records."""
@@ -118,6 +129,10 @@ class Responses:
                  request.get('project'), request.get('conversation'), request.get('operation'),
                  None if response['status'] in ('queued', 'in_progress') else now,
                  trace if trace and LABEL.fullmatch(trace) else None))
+            suite_id = uuid7_at(now)
+            self.db.execute('UPDATE responses SET suite_id=? WHERE id=?', (suite_id, response['id']))
+            suite_events.emit(self.db, 'response.created', suite_id, owner_of(user), suite_events.stored_sensitivity(level),
+                              {'owg_id': response['id'], 'model': response['model'], 'status': response['status']})
 
     def update_background(self, response, *, user=None, level=None, request_id=None):
         """Advance an active record, ignoring completions that lost a race with cancellation."""
@@ -167,12 +182,17 @@ class Responses:
         if record['status'] in ('queued', 'in_progress'):
             raise Problem('Cancel this response before deleting it.', 409, 'response_running')
         with self.db:
+            row = self.db.execute('SELECT suite_id FROM responses WHERE id=?', (identifier,)).fetchone()
             self.db.execute('DELETE FROM responses WHERE id=?', (identifier,))
+            self.deleted(identifier, row[0] if row else None, owner_of(user), record['level'])
 
     def forget(self, owner):
         """Erase responses when an account's stable identity is deleted."""
         with self.db:
+            gone = self.db.execute('SELECT id, suite_id, level FROM responses WHERE owner=?', (owner,)).fetchall()
             self.db.execute('DELETE FROM responses WHERE owner=?', (owner,))
+            for identifier, suite_id, level in gone:
+                self.deleted(identifier, suite_id, None, level)
 
     def chain(self, user, identifier):
         """Read at most fifty same-owner ancestors under current clearance."""

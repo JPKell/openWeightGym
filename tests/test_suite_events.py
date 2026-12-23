@@ -136,3 +136,191 @@ def test_owg_levels_map_onto_the_suites_sensitivity():
     assert [suite_events.sensitivity_of(level) for level in ("normal", "sensitive", "restricted")] == ["s2", "s2", "s3"]
     with pytest.raises(ValueError):
         suite_events.sensitivity_of("public")
+
+
+# ---- The producers (phase 12 wiring) ----
+
+
+@pytest.fixture
+def events_on(tmp_path, monkeypatch):
+    """This machine has the suite's NATS: an address and a credentials file."""
+    creds = tmp_path / "nats_creds"
+    creds.write_text("fixture credentials")
+    monkeypatch.setenv(suite_events.URL_VARIABLE, "tls://nats.suite.internal:4222")
+    monkeypatch.setenv(suite_events.CREDS_VARIABLE, str(creds))
+
+
+def sent(connection) -> list[dict]:
+    """The outbox's events, oldest first."""
+    rows = connection.execute("SELECT payload FROM suite_outbox ORDER BY created_at, id").fetchall()
+    return [json.loads(payload) for (payload,) in rows]
+
+
+def valid(event: dict) -> dict:
+    """Assert the event matches the suite's envelope; give it back."""
+    errors = sorted(validator("event.v1.json").iter_errors(event), key=str)
+    assert not errors, [error.message for error in errors]
+    return event
+
+
+def accounts(tmp_path):
+    """An accounts store with one member and the response store on it."""
+    from loadcoach.groups import read_group
+    from loadcoach.users import Users
+    from weightroom.response_store import Responses
+
+    database = Database.sqlite(tmp_path / "accounts.db", "accounts")
+    users = Users(database, {"members": read_group("members", {"can": ["load"]})})
+    users.add("owner", "members")
+    return users, Responses(database)
+
+
+def save_response(responses, user, level="normal"):
+    from turnstile.responses import response_body
+
+    request = {"model": "m", "input": [{"id": "msg", "type": "message", "role": "user", "content": "Hi"}]}
+    body = response_body({"choices": [{"message": {"content": "Hello"}, "finish_reason": "stop"}]}, request)
+    responses.save(user, request, body, level, 7)
+    return body["id"]
+
+
+def test_responses_tell_the_suite_when_kept_and_deleted(tmp_path, events_on):
+    users, responses = accounts(tmp_path)
+    owner = users.by_name("owner")
+    kept = save_response(responses, owner)
+    suite_id = responses.db.execute("SELECT suite_id FROM responses WHERE id=?", (kept,)).fetchone()[0]
+    assert UUID(suite_id).version == 7
+    created = valid(sent(responses.db)[0])
+    assert created["type"] == "response.created" and created["subject"] == {"type": "response", "id": suite_id, "version": 1}
+    assert created["sensitivity"] == "s2" and created["actor_sub"] == owner.identity
+    assert created["data"] == {"owg_id": kept, "model": "m", "status": "completed"}
+    assert "Hello" not in json.dumps(created)  # the record, never the answer
+    responses.remove(owner, kept)
+    deleted = valid(sent(responses.db)[1])
+    assert deleted["type"] == "response.deleted" and deleted["subject"]["id"] == suite_id and deleted["data"] == {"owg_id": kept}
+    assert deleted["actor_sub"] == owner.identity
+    secret = save_response(responses, owner, "restricted")
+    assert sent(responses.db)[-1]["sensitivity"] == "s3"
+    responses.forget(owner.identity)  # the account is deleted
+    last = valid(sent(responses.db)[-1])
+    assert last["data"] == {"owg_id": secret} and last["sensitivity"] == "s3" and last["actor_sub"] is None
+
+
+def test_retention_deletions_have_no_actor(tmp_path, events_on):
+    users, responses = accounts(tmp_path)
+    kept = save_response(responses, users.by_name("owner"))
+    responses.db.execute("UPDATE responses SET created = created - 400 * 86400")
+    responses.db.commit()
+    responses.keep_days = lambda: 30
+    responses.prune()
+    last = valid(sent(responses.db)[-1])
+    assert last["type"] == "response.deleted" and last["actor_sub"] is None and last["data"] == {"owg_id": kept}
+
+
+def test_nothing_is_written_before_the_suite_s_nats_is_set_up(tmp_path, monkeypatch):
+    monkeypatch.delenv(suite_events.URL_VARIABLE, raising=False)
+    users, responses = accounts(tmp_path)
+    save_response(responses, users.by_name("owner"))
+    assert sent(responses.db) == []
+    monkeypatch.setenv(suite_events.URL_VARIABLE, "tls://nats.suite.internal:4222")
+    monkeypatch.setenv(suite_events.CREDS_VARIABLE, str(tmp_path / "missing"))
+    assert not suite_events.enabled()  # an address without its credentials file is not enough
+
+
+def png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    output = io.BytesIO()
+    Image.new("RGB", (32, 24), "blue").save(output, format="PNG")
+    return output.getvalue()
+
+
+def test_images_kept_for_a_person_are_assets_and_uploads_are_not(tmp_path, events_on):
+    from loadcoach.batches import Batches
+    from mirrorwall.store import Store
+
+    batches = Batches(str(tmp_path / "accounts.db"))
+    store = Store(batches.db, tmp_path / "data")
+    store.save("owner-id", png(), kind="reference")
+    assert sent(store.db) == []
+    made = store.save("owner-id", png(), kind="output", filename="lighthouse.png")
+    created = valid(sent(store.db)[0])
+    assert created["type"] == "asset.created" and created["sensitivity"] == "s2" and created["actor_sub"] == "owner-id"
+    assert created["data"] == {"owg_id": made["id"], "kind": "image", "media_type": "image/png"}
+    assert store.delete("owner-id", made["id"])
+    deleted = valid(sent(store.db)[1])
+    assert deleted["type"] == "asset.deleted" and deleted["subject"]["id"] == created["subject"]["id"]
+    assert deleted["data"] == {"owg_id": made["id"]}
+
+
+@pytest.mark.skipif(not __import__("shutil").which("ffprobe"), reason="ffprobe checks stored audio")
+def test_audio_takes_are_assets(tmp_path, events_on):
+    import io
+    import wave
+
+    from loadcoach.batches import Batches
+    from soundroom.store import Store
+
+    stream = io.BytesIO()
+    with wave.open(stream, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(16000)
+        out.writeframes(b"\x10\x00" * 16000)
+    batches = Batches(str(tmp_path / "accounts.db"))
+    store = Store(batches.db, tmp_path / "data")
+    take = store.save("owner-id", stream.getvalue(), kind="take", filename="take.wav")
+    created = valid(sent(store.db)[0])
+    assert created["data"]["owg_id"] == take["id"] and created["data"]["kind"] == "audio"
+    assert created["data"]["media_type"] in ("audio/wav", "audio/x-wav")  # as the platform's types name WAV
+    assert store.delete("owner-id", take["id"])
+    assert valid(sent(store.db)[1])["type"] == "asset.deleted"
+
+
+def test_existing_rows_get_suite_ids_dated_from_their_creation(tmp_path):
+    from db.migrations import suite_ids
+
+    database = Database.sqlite(tmp_path / "old.db", "old")
+    connection = database.connect()
+    connection.execute("CREATE TABLE things (id TEXT PRIMARY KEY, created DOUBLE PRECISION)")
+    connection.execute("INSERT INTO things VALUES ('a', 1797975550.25), ('b', 1797975551.0)")
+    suite_ids("things")(database, connection)
+    rows = dict(connection.execute("SELECT id, suite_id FROM things").fetchall())
+    for identifier, moment in (("a", 1797975550.25), ("b", 1797975551.0)):
+        value = UUID(rows[identifier])
+        assert value.version == 7 and value.int >> 80 == int(moment * 1000)
+    suite_ids("things")(database, connection)  # again: nothing changes
+    assert dict(connection.execute("SELECT id, suite_id FROM things").fetchall()) == rows
+
+
+def test_the_relay_publishes_in_order_and_readiness_follows_it(tmp_path, events_on):
+    from turnstile import health
+
+    users, responses = accounts(tmp_path)
+    for _ in range(3):
+        save_response(responses, users.by_name("owner"))
+    published: list[tuple[str, str]] = []
+
+    async def publish(subject_name, payload, message_id):
+        published.append((subject_name, message_id))
+
+    async def one_pass():
+        task = asyncio.create_task(suite_events.relay_forever(responses.db, publish, interval=0.01, say=lambda _: None))
+        await asyncio.sleep(0.1)
+        task.cancel()
+
+    asyncio.run(one_pass())
+    assert [name for name, _ in published] == ["suite.openweightgym.response.created"] * 3
+    assert [identifier for _, identifier in published] == [event["id"] for event in sent(responses.db)]
+    assert suite_events.oldest_unsent_age(responses.db) is None
+    from starlette.applications import Starlette
+    from starlette.testclient import TestClient
+
+    for age, status, detail in ((None, "ok", None), (400.0, "degraded", "events_delayed"), (4000.0, "down", "events_stuck")):
+        client = TestClient(Starlette(routes=health.routes(lambda: None, lambda: [], lambda age=age: age)))
+        events = client.get("/health/ready").json()["checks"]["events"]
+        assert events["status"] == status and events.get("detail") == detail
+    plain = TestClient(Starlette(routes=health.routes(lambda: None, lambda: [])))
+    assert "events" not in plain.get("/health/ready").json()["checks"]  # no NATS here: no check

@@ -18,7 +18,7 @@ FRONT_STORES: dict[str, tuple[str, ...]] = {
         "components.versions", "loadcoach.batches", "loadcoach.groups", "loadcoach.log", "loadcoach.outside",
         "loadcoach.schedules", "loadcoach.settings", "loadcoach.telephone", "loadcoach.users", "mirrorwall.front",
         "soundroom.front", "toollocker.tools", "turnstile.benchmark_tasks", "turnstile.installations",
-        "turnstile.responses", "turnstile.sso", "weightroom.docs_gaps", "weightroom.extractions",
+        "suite.outbox", "turnstile.responses", "turnstile.sso", "weightroom.docs_gaps", "weightroom.extractions",
     ),
     "alerts": ("weightroom.alerts",),
     "benchmarks": ("weightroom.benchmarks",),

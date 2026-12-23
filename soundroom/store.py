@@ -17,6 +17,8 @@ import time
 from contextlib import nullcontext
 
 from db import migrate
+from db.migrations import uuid7_at
+from loadcoach import suite_events
 from loadcoach.content_limits import value as limit_value
 from soundroom.schema import SOUNDROOM
 
@@ -54,6 +56,7 @@ class Store:
         """Initialize private audio state."""
         self.db = connection
         migrate(connection.database, connection, "soundroom.front", SOUNDROOM)
+        suite_events.prepare(connection.database, connection)
         self.root = Path(root) / "soundroom-assets"
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.temporary = {}
@@ -106,6 +109,11 @@ class Store:
                                 (identifier, owner, kind, filename, record["sha256"], record["seconds"], rate, channels, len(content), record["created"],
                                  json.dumps(metadata or {}), context.get('application'), int(bool(context.get('application_declared'))),
                                  context.get('project'), context.get('conversation'), context.get('operation')))
+                suite_id = uuid7_at(record["created"])
+                self.db.execute("UPDATE soundroom_assets SET suite_id=? WHERE id=?", (suite_id, identifier))
+                summary = suite_events.asset_summary(identifier, kind, filename)
+                if summary:
+                    suite_events.emit(self.db, "asset.created", suite_id, owner, "s2", summary)
                 if job:
                     self.db.execute("INSERT INTO soundroom_job_assets VALUES (?,?,?)", (job, identifier, "output"))
         except BaseException:
@@ -243,9 +251,12 @@ class Store:
         if self.db.execute("SELECT 1 FROM soundroom_voices WHERE asset=? LIMIT 1", (identifier,)).fetchone():
             raise ValueError("This recording is a saved voice's reference; delete the voice first.")
         with self.db:
+            row = self.db.execute("SELECT suite_id FROM soundroom_assets WHERE id=? AND owner_id=?", (identifier, owner)).fetchone()
             self.db.execute("DELETE FROM soundroom_job_assets WHERE asset=?", (identifier,))
             self.db.execute("DELETE FROM soundroom_shares WHERE item=?", (identifier,))
             self.db.execute("DELETE FROM soundroom_assets WHERE id=? AND owner_id=?", (identifier, owner))
+            if row and suite_events.asset_summary(identifier, record["kind"], record["filename"]):
+                suite_events.emit(self.db, "asset.deleted", row[0], owner, "s2", {"owg_id": identifier})
         self.path(identifier).unlink(missing_ok=True)
         return True
 

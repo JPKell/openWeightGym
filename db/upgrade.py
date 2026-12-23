@@ -8,8 +8,9 @@ untouched; SQLite stores are skipped, because their programs still migrate them 
 
     python -m db.upgrade --config settings/weightroom.toml [--config ...]
 
-A stream a store has never had is made by its program, so a release that adds one to a PostgreSQL store
-says so in its notes.
+A front store also gains the streams its kind holds and it lacks (`db/models_source.FRONT_STORES`, chosen
+by the store's `weightroom.<kind>` binding), as the suite outbox came to the accounts store. Another
+store's new stream is made by its program, which its role may not do on PostgreSQL.
 """
 
 from __future__ import annotations
@@ -37,15 +38,27 @@ def owner(database: Database) -> Database | None:
     )
 
 
-def upgrade_store(database: Database) -> dict[str, list[str]]:
-    """Apply every pending migration of the streams the store's ledger names; gives what was applied."""
+def expected_streams(bindings: tuple[str, ...]) -> set[str]:
+    """The streams a front store holds, from its `weightroom.<kind>` binding; none for other stores."""
+    from .models_source import FRONT_STORES
+
+    return {
+        stream for binding in bindings if binding.startswith("weightroom.") for stream in FRONT_STORES.get(binding.split(".", 1)[1], ())
+    }
+
+
+def upgrade_store(database: Database, expected: frozenset[str] | set[str] = frozenset()) -> dict[str, list[str]]:
+    """Apply every pending migration of the streams the store's ledger names, and make the expected ones it
+    lacks; gives what was applied."""
     applied: dict[str, list[str]] = {}
     with database.connection() as connection:
         ledger = dict(connection.execute("SELECT stream, MAX(version) FROM suite_schema_migrations GROUP BY stream").fetchall())
         connection.commit()
-        unknown = sorted(set(ledger) - set(STREAMS))
+        unknown = sorted((set(ledger) | set(expected)) - set(STREAMS))
         if unknown:
             raise RuntimeError(f"{database.store.name}: unknown schema streams {', '.join(unknown)}")
+        for stream in set(expected) - set(ledger):
+            ledger[stream] = 0
         for stream in creation_order({name: len(STREAMS[name]) for name in ledger}):
             pending = [migration.name for migration in STREAMS[stream] if migration.version > ledger[stream]]
             if pending:
@@ -72,7 +85,7 @@ def upgrade(configs: list[Path], say: Callable[[str], None] = print) -> dict[str
                 say(f"{bound.name}: no migrate_dsn_file; its programs must apply migrations themselves")
                 report[bound.name] = "skipped"
                 continue
-            applied = upgrade_store(target)
+            applied = upgrade_store(target, expected_streams(bound.bindings))
             report[bound.name] = applied
             say(
                 f"{bound.name}: "

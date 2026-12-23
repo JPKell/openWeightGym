@@ -21,9 +21,11 @@ from __future__ import annotations
 
 from loadcoach import observability as observation, suite_app
 from loadcoach import suite_log
+from loadcoach import suite_events
 from turnstile import observations
 
 import asyncio
+import logging
 from collections import Counter
 import contextvars
 import threading
@@ -3986,6 +3988,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             installation_store.checkpoint(job for job in distributions.values() if job.get('kind')=='model-install')
             await asyncio.sleep(2)
 
+    # The suite's events (migration plan phase 12): when this machine has the suite's NATS, a relay publishes
+    # what the producers wrote to the accounts store's outbox, and readiness reports how long the oldest waits.
+    events_publisher = suite_events.publisher_from_environment()
+    events_age = (lambda: suite_events.oldest_unsent_age(response_store.db)) if events_publisher else None
+
     @asynccontextmanager
     async def lifespan(app):
         """Keep the plugin synchronization and the daily tidying with turnstile, independent of the weightroom page process."""
@@ -4010,6 +4017,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                 tasks.append(asyncio.create_task(plugins.mirror(own.read_text().strip())))
         if users.groups.taken_over:
             log.add("group", "taken-over", count=users.groups.taken_over)
+        if events_publisher:
+            outbox = stores.database('weightroom.accounts').connect(check_same_thread=False)
+            tasks.append(asyncio.create_task(suite_events.relay_forever(
+                outbox, events_publisher.publish, say=logging.getLogger("turnstile.events").warning)))
         try:
             yield
         finally:
@@ -4032,6 +4043,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             for task in list(discovery_refreshes.values()):
                 task.cancel()
             await asyncio.gather(*tasks, *batch_work.carrying, *distribution_tasks, *list(discovery_refreshes.values()), return_exceptions=True)
+            if events_publisher:
+                await events_publisher.close()
             await batch_work.door.aclose()
             console_settings.changes.db.close()
             model_locations.db.close()
@@ -4061,7 +4074,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     from turnstile import health
     node_signer = node_certificates.Signer(settings.node_ca_password_file, settings.node_ca_provisioner, settings.node_ca_url,
                                            root=str(Path(settings.tls_cert_dir) / "ca.pem") if settings.tls_cert_dir else "")
-    app = suite_app.create(lifespan=lifespan, routes=suite_app.api_routes([Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
+    app = suite_app.create(lifespan=lifespan, routes=suite_app.api_routes([Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report, events_age), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
                             *node_certificates.routes(node_signer, from_compute, to_compute, log, error),
                             Route("/v1/openapi.json", signed_in(caller, log, public_openapi)),

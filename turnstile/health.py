@@ -8,22 +8,41 @@ come from `loadcoach.suite_health`, which every other program uses too.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
+
 from starlette.routing import Route
 
-from loadcoach import suite_health
+from loadcoach import suite_events, suite_health
 
 STANDARDS = suite_health.STANDARDS
 READY = "ready"  # turnstile.machines: a node that answered within three polls
 
 
-def routes(database, report) -> list[Route]:
-    """`database()` runs a trivial query on the accounts store; `report()` is the machines' last-seen state."""
+def routes(
+    database: Callable[[], object],
+    report: Callable[[], list[dict[str, Any]]],
+    outbox_age: Callable[[], float | None] | None = None,
+) -> list[Route]:
+    """`database()` runs a trivial query on the accounts store; `report()` is the machines' last-seen state.
 
-    def models() -> dict:
+    With `outbox_age()` (seconds the oldest unsent suite event has waited, or None), readiness adds
+    `events` (suite EVT-008): `events_delayed` after 5 minutes, `events_stuck` after an hour.
+    """
+
+    def models() -> dict[str, Any]:
         """Some node accepting work answered its last poll; otherwise compute is taken as asleep."""
         nodes = [one for one in report() if one.get("lifecycle") != "retired" and one.get("accepting_work", True)]
         if not nodes or any(one.get("state") == READY for one in nodes):
             return {"status": "ok"}
         return {"status": "degraded", "detail": "compute_asleep"}
 
-    return suite_health.routes("turnstile", {"database": (database, True), "models": (models, False)})
+    def events() -> dict[str, Any]:
+        """Whether the suite's events are leaving."""
+        status, detail = suite_events.readiness(outbox_age())
+        return {"status": status, **({"detail": detail} if detail else {})}
+
+    checks: dict[str, tuple[suite_health.Check, bool]] = {"database": (database, True), "models": (models, False)}
+    if outbox_age is not None:
+        checks["events"] = (events, False)
+    return suite_health.routes("turnstile", checks)

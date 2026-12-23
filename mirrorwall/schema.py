@@ -1,5 +1,5 @@
 """Control-node-owned image assets, workflow presets, workflow graphs and existing-batch ownership bindings."""
-from db.migrations import Migration
+from db.migrations import Migration, suite_ids
 
 MIRRORWALL = (Migration(1,"private image assets and versioned workflow presets","""
     CREATE TABLE IF NOT EXISTS mirrorwall_assets (
@@ -50,4 +50,4 @@ MIRRORWALL = (Migration(1,"private image assets and versioned workflow presets",
     ALTER TABLE mirrorwall_jobs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;
 """),Migration(7,'app authorization and context for retained image jobs',"""
     ALTER TABLE mirrorwall_jobs ADD COLUMN app_context TEXT;
-"""))
+"""),Migration(8,'suite object id beside each image and video id',suite_ids('mirrorwall_assets')))

@@ -16,6 +16,8 @@ import time
 from contextlib import nullcontext
 
 from db import migrate
+from db.migrations import uuid7_at
+from loadcoach import suite_events
 from mirrorwall.schema import MIRRORWALL
 
 ASSET_ID=re.compile(r"image_[a-f0-9]{32}")
@@ -32,6 +34,7 @@ class Store:
         """Initialize private image state without loading model weights."""
         self.db=connection
         migrate(connection.database,connection,"mirrorwall.front",MIRRORWALL)
+        suite_events.prepare(connection.database,connection)
         self.root=Path(root)/"mirrorwall-assets"
         self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.temporary={}
@@ -134,6 +137,11 @@ class Store:
                                 (identifier,owner,kind,filename,record["sha256"],width,height,len(content),record["created"],json.dumps(metadata),
                                  context.get('application'), int(bool(context.get('application_declared'))),
                                  context.get('project'), context.get('conversation'), context.get('operation')))
+                suite_id=uuid7_at(record["created"])
+                self.db.execute("UPDATE mirrorwall_assets SET suite_id=? WHERE id=?",(suite_id,identifier))
+                summary=suite_events.asset_summary(identifier,kind,filename)
+                if summary:
+                    suite_events.emit(self.db,"asset.created",suite_id,owner,"s2",summary)
                 if job:
                     self.db.execute("INSERT INTO mirrorwall_job_assets VALUES (?,?,?)",(job,identifier,"output"))
         except BaseException:
@@ -217,8 +225,11 @@ class Store:
         if active:
             raise ValueError("This image is used by an unfinished job; stop or finish that job first.")
         with self.db:
+            row=self.db.execute("SELECT suite_id FROM mirrorwall_assets WHERE id=? AND owner_id=?",(identifier,owner)).fetchone()
             self.db.execute("DELETE FROM mirrorwall_job_assets WHERE asset=?",(identifier,))
             self.db.execute("DELETE FROM mirrorwall_assets WHERE id=? AND owner_id=?",(identifier,owner))
+            if row and suite_events.asset_summary(identifier,record["kind"],record["filename"]):
+                suite_events.emit(self.db,"asset.deleted",row[0],owner,"s2",{"owg_id":identifier})
         self.path(identifier).unlink(missing_ok=True)
         self.path(identifier,True).unlink(missing_ok=True)
         return True

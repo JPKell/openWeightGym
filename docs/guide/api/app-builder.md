@@ -60,7 +60,9 @@ control node keep using `turnstile.suite.internal`.
 `GET /health` (`{"status": "ok"}`) and `GET /health/ready` need no key and never wake a compute
 node. Readiness answers in the suite's health shape: `status` is `ok`, `degraded` or `down`
 (HTTP 503 only for `down`), with `checks.database` and `checks.models`; a sleeping compute node is
-`degraded` with `detail: "compute_asleep"`, and requests still wake it as usual.
+`degraded` with `detail: "compute_asleep"`, and requests still wake it as usual. Where the suite's
+events are configured, `checks.events` reports `events_delayed` or `events_stuck` when publishing
+falls behind; it never makes readiness `down`.
 
 Send `Authorization: Bearer API_KEY` on every request. A key is created under
 **My account → API keys** and carries its account's model access, abilities, spending limits and
