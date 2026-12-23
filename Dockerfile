@@ -34,7 +34,7 @@ ARG ROOT
 ARG APP_VERSION=0.0.0
 LABEL org.opencontainers.image.source="https://github.com/JPKell/openWeightGym" \
       org.opencontainers.image.version="${APP_VERSION}" \
-      suite.standards="0.1.9"
+      suite.standards="0.1.10"
 # ffmpeg: video frames and long audio on the control node (mirrorwall/video_media.py, soundroom/longform.py).
 # git: ToolLocker's code tool reads the history of the repositories it is given (an exception to
 # the template's "no git", recorded in docs/migration/phase9-runbook.md).
