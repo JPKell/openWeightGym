@@ -736,8 +736,9 @@ The owner chose SQLAlchemy 2 and Alembic for the front's stores on suite Postgre
 ### The front's stores on the suite server
 
 The owner chose a database per store, after the phase 9 switchover (2026-12-23; `docs/migration/phase8-rehearsal.md`).
-`galaxy-standards/ops/postgres/new-app.sh openweightgym --databases accounts,roles,chat,benchmarks,plugins,alerts,schedules
---owner 1000:1000` makes `openweightgym_<store>` for each, owned by `openweightgym_migrate`, used by `openweightgym`,
+`galaxy-standards/ops/postgres/new-app.sh openweightgym --databases accounts,roles,chat,benchmarks,plugins,alerts,schedules,verify
+--owner 1000:1000` makes `openweightgym_<store>` for each, plus the empty `openweightgym_verify` for backup checks,
+owned by `openweightgym_migrate`, used by `openweightgym`,
 reachable only over TLS from the control node's compose network `10.89.21.0/24`. It writes
 `/srv/suite/secrets/openweightgym/database_url_<store>` and `database_url_migrate_<store>`, 0400 for the account the
 containers run as. Each store then reads:
@@ -747,6 +748,7 @@ containers run as. Each store then reads:
 engine = "postgresql"
 dsn_file = "/srv/suite/secrets/openweightgym/database_url_accounts"
 migrate_dsn_file = "/srv/suite/secrets/openweightgym/database_url_migrate_accounts"
+verify_database = "openweightgym_verify"
 ```
 
 - **Two roles.** The programs connect with `dsn_file`, a role that may read and write rows and change nothing else
@@ -762,8 +764,12 @@ migrate_dsn_file = "/srv/suite/secrets/openweightgym/database_url_migrate_accoun
   `PGSSLMODE=verify-full` and `PGSSLROOTCERT` to the mounted suite CA, so every connection checks the server's
   certificate and its name, `postgres.suite.internal`.
 - **Backups.** The image carries `postgresql-client-18` (apt.postgresql.org; Debian's is 17), so OWG's own verified
-  backups dump these stores with `pg_dump --format=custom` and check them with `pg_restore`, as for SQLite stores.
-  The suite's nightly hook copies those sets; `pg_dumpall` there keeps the roles.
+  backups dump these stores with `pg_dump --format=custom` as the data-only role, from one snapshot with the counts.
+  The store's role may not create the temporary database a trial restore usually goes to, so with
+  `verify_database` the migrate role restores into that database instead, one store at a time (an advisory lock),
+  leaving out the server's own entries (the extensions and the `public` schema). It then compares counts and schema
+  versions, and empties the database again whatever the outcome. The suite's nightly hook copies those sets; its
+  `pg_dumpall` keeps the roles.
 - **Maintenance.** `VACUUM` from the DB operations desk runs as the data-only role, which PostgreSQL lets vacuum
   only tables it owns; the server's autovacuum does the routine work.
 

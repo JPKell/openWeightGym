@@ -172,21 +172,27 @@ def suite_roles(tmp_path):
         connection.raw.autocommit = True
         for role in (mig, app):
             connection.raw.execute(sql.SQL("CREATE ROLE {} LOGIN").format(sql.Identifier(role)))
-        connection.raw.execute(sql.SQL("CREATE DATABASE {} OWNER {}").format(sql.Identifier(name), sql.Identifier(mig)))
-        connection.raw.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(name)))
-        connection.raw.execute(sql.SQL("GRANT CONNECT, TEMPORARY ON DATABASE {} TO {}").format(sql.Identifier(name), sql.Identifier(app)))
+        for each in (name, name + "_verify"):
+            connection.raw.execute(sql.SQL("CREATE DATABASE {} OWNER {}").format(sql.Identifier(each), sql.Identifier(mig)))
+            connection.raw.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(each)))
+            connection.raw.execute(
+                sql.SQL("GRANT CONNECT, TEMPORARY ON DATABASE {} TO {}").format(sql.Identifier(each), sql.Identifier(app))
+            )
     base = conninfo.conninfo_to_dict(Path(dsn_file).read_text().strip())
-    inside = Database.postgresql(_dsn(tmp_path / "admin.dsn", {**base, "dbname": name}), "inside", "inside")
-    with inside.connection() as connection:
-        connection.raw.autocommit = True
-        for statement in (
-            "ALTER SCHEMA public OWNER TO {mig}",
-            "REVOKE ALL ON SCHEMA public FROM PUBLIC",
-            "GRANT USAGE ON SCHEMA public TO {app}",
-            "ALTER DEFAULT PRIVILEGES FOR ROLE {mig} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {app}",
-            "ALTER DEFAULT PRIVILEGES FOR ROLE {mig} IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {app}",
-        ):
-            connection.raw.execute(sql.SQL(statement).format(mig=sql.Identifier(mig), app=sql.Identifier(app)))
+    for each in (name, name + "_verify"):
+        inside = Database.postgresql(_dsn(tmp_path / "admin.dsn", {**base, "dbname": each}), "inside", "inside")
+        with inside.connection() as connection:
+            connection.raw.autocommit = True
+            # The suite's template carries pg_stat_statements: its views sit in public.
+            connection.raw.execute("CREATE EXTENSION IF NOT EXISTS pg_stat_statements SCHEMA public")
+            for statement in (
+                "ALTER SCHEMA public OWNER TO {mig}",
+                "REVOKE ALL ON SCHEMA public FROM PUBLIC",
+                "GRANT USAGE ON SCHEMA public TO {app}",
+                "ALTER DEFAULT PRIVILEGES FOR ROLE {mig} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {app}",
+                "ALTER DEFAULT PRIVILEGES FOR ROLE {mig} IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {app}",
+            ):
+                connection.raw.execute(sql.SQL(statement).format(mig=sql.Identifier(mig), app=sql.Identifier(app)))
     # The suite's secrets name the async driver; the stores read them as they are.
     url = "postgresql+asyncpg://{user}@/{db}?host={host}&port={port}"
     files = {}
@@ -195,10 +201,12 @@ def suite_roles(tmp_path):
         file.write_text(url.format(user=role, db=name, host=base.get("host", ""), port=base.get("port", "5432")))
         file.chmod(0o400)
         files[kind] = file
+    files["verify_database"] = name + "_verify"
     yield files
     with admin.connection() as connection:
         connection.raw.autocommit = True
-        connection.raw.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+        for each in (name, name + "_verify"):
+            connection.raw.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(each)))
         for role in (mig, app):
             connection.raw.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
 
@@ -258,3 +266,43 @@ def test_pending_migrations_wait_for_the_migrate_role(suite_roles, tmp_path):
     assert list(report["accounts"]) == ["loadcoach.users"]
     assert upgrade([settings], say=lambda _: None) == {"accounts": {}}  # a current store is left alone
     Users(runtime, {}).db.close()
+
+
+def test_a_backup_of_a_suite_store_is_trial_restored_by_its_owner(suite_roles, tmp_path):
+    """The data-only role dumps; the migrate role restores into its verification database and empties it."""
+    from db.database import Store
+    from db.postgresql_tools import snapshot_dump, verify_custom_restore
+
+    source = tmp_path / "accounts.db"
+    accounts_store(source)
+    assert move(source, Database.postgresql(suite_roles["migrate"], "accounts", "accounts"))["state"] == "verified"
+    store = Store("accounts", "postgresql", dsn_file=str(suite_roles["runtime"]), migrate_dsn_file=str(suite_roles["migrate"]),
+                  verify_database=suite_roles["verify_database"])  # fmt: skip
+    runtime = Database(store)
+    archive = tmp_path / "accounts.dump"
+    expected, _ = snapshot_dump(runtime, archive)
+    for _ in range(2):  # the second finds the database emptied by the first
+        verified = verify_custom_restore(runtime, archive, expected)
+        assert verified["counts"] == expected["counts"] and verified["counts"]["public.events"] >= 250
+    assert not list(tmp_path.glob("*.restore-list"))
+    owner = Database(
+        Store(
+            "v",
+            "postgresql",
+            dsn_file=str(_dsn(tmp_path / "v.dsn", {**_owner_parameters(suite_roles["migrate"]), "dbname": suite_roles["verify_database"]})),
+        )
+    )
+    with owner.connection() as connection:
+        left = connection.execute("SELECT count(*) FROM pg_tables WHERE schemaname = 'public'").fetchone()[0]
+    assert left == 0
+    expected["counts"]["public.events"] += 1
+    with pytest.raises(Exception, match="counts do not match"):
+        verify_custom_restore(runtime, archive, expected)
+
+
+def _owner_parameters(url_file: Path) -> dict:
+    from psycopg import conninfo
+
+    from db.drivers.postgresql import read_dsn
+
+    return conninfo.conninfo_to_dict(read_dsn(url_file))

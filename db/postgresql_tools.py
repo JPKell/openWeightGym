@@ -13,6 +13,7 @@ import subprocess
 import uuid
 import time
 from pathlib import Path
+from typing import Any
 
 from .database import Database, DatabaseConfigurationError, DriverUnavailable
 
@@ -312,8 +313,69 @@ def _drop_leftover_verifications(admin, sql) -> None:
             pass
 
 
+# Entries a restore by a database owner may not or need not make: the extensions are the server's (the
+# verification database has them already) and so is the public schema.
+_SERVER_ENTRIES = re.compile(r"^\d+; \d+ \d+ (?:EXTENSION - |COMMENT - EXTENSION |SCHEMA - public )")
+
+
+def _clear_public(connection: Any) -> None:
+    """Drop every relation in public that no extension owns, so the verification database is empty."""
+    from psycopg import sql
+
+    rows = connection.execute(
+        "SELECT c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f') AND NOT EXISTS "
+        "(SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e') "
+        "AND NOT (c.relkind = 'S' AND EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass "
+        "AND d.objid = c.oid AND d.deptype IN ('a', 'i')))"
+    ).fetchall()
+    kinds = {"r": "TABLE", "p": "TABLE", "f": "FOREIGN TABLE", "v": "VIEW", "m": "MATERIALIZED VIEW", "S": "SEQUENCE"}
+    for name, kind in rows:
+        connection.execute(sql.SQL("DROP {} IF EXISTS {} CASCADE").format(sql.SQL(kinds[kind]), sql.Identifier("public", name)))
+
+
+def _verify_in_owned_database(database: Database, archive: Path, expected: dict[str, Any]) -> dict[str, Any]:
+    """Trial-restore into the store's verification database as its migrate role, then empty it again.
+
+    For a store on the suite's server, whose role may read and write rows only and reach its own
+    databases only (suite DATA-001): the migrate role owns `verify_database`, made beside the stores.
+    """
+    import psycopg
+    from psycopg.conninfo import make_conninfo
+
+    from .database import Store
+
+    store = database.store
+    owner = Database(Store(store.name, "postgresql", dsn_file=store.migrate_dsn_file, options=dict(store.options)))
+    parameters, password = _parameters(owner, store.verify_database)
+    safe = make_conninfo(**{key: value for key, value in parameters.items() if key != "password"})
+    with psycopg.connect(safe, password=password or None, autocommit=True, connect_timeout=10) as connection:
+        # One trial restore at a time: every store of the installation shares the database.
+        connection.execute("SELECT pg_advisory_lock(hashtext('openweightgym backup verification'))")
+        listing = archive.with_name(archive.name + ".restore-list")
+        try:
+            _clear_public(connection)
+            entries = _run(owner, "pg_restore", ["--list", str(archive)], capture=True).stdout.decode()
+            listing.write_text("".join(line + "\n" for line in entries.splitlines() if not _SERVER_ENTRIES.match(line)))
+            listing.chmod(0o600)
+            _run(owner, "pg_restore", ["--exit-on-error", "--no-owner", "--no-privileges", f"--use-list={listing}", str(archive)],
+                 dbname=store.verify_database)
+            counts, versions = _counts(connection), _versions(connection)
+        finally:
+            listing.unlink(missing_ok=True)
+            _clear_public(connection)
+            connection.execute("SELECT pg_advisory_unlock(hashtext('openweightgym backup verification'))")
+    if counts != expected.get("counts", {}):
+        raise PostgreSQLToolError("restored PostgreSQL table counts do not match the source")
+    if versions != expected.get("schema_versions", {}):
+        raise PostgreSQLToolError("restored PostgreSQL schema versions do not match the source")
+    return {"counts": counts, "schema_versions": versions, "temporary_database": f"{store.verify_database} restored and emptied"}
+
+
 def verify_custom_restore(database: Database, archive: Path, expected: dict) -> dict:
     """Restore a custom dump into a new database, validate it, and remove it."""
+    if database.store.verify_database:
+        return _verify_in_owned_database(database, archive, expected)
     try:
         import psycopg
         from psycopg import sql

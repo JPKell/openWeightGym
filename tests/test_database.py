@@ -198,5 +198,7 @@ def test_suite_database_urls_and_the_migrate_role_are_settings(tmp_path):
          "bindings": {"weightroom.accounts": "accounts"}}, tmp_path)  # fmt: skip
     store = registry.database("weightroom.accounts").store
     assert (store.dsn_file, store.migrate_dsn_file) == (str(tmp_path / "url"), str(tmp_path / "migrate"))
-    with pytest.raises(DatabaseConfigurationError, match="migrate_dsn_file is for PostgreSQL"):
+    with pytest.raises(DatabaseConfigurationError, match="needs migrate_dsn_file"):
+        DatabaseRegistry.from_config({"stores": {"x": {"engine": "postgresql", "dsn_file": "u", "verify_database": "v"}}}, tmp_path)
+    with pytest.raises(DatabaseConfigurationError, match="are for PostgreSQL"):
         DatabaseRegistry.from_config({"stores": {"x": {"engine": "sqlite", "path": "x.db", "migrate_dsn_file": "m"}}}, tmp_path)

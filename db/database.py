@@ -29,6 +29,9 @@ class Store:
     # PostgreSQL only: the owner role's DSN, read by `python -m db.upgrade` alone; the programs connect
     # with dsn_file, a role that may read and write rows but change no schema (suite DATA-001).
     migrate_dsn_file: str = ""
+    # PostgreSQL only: an empty database the migrate role owns, where a backup's trial restore goes when
+    # the store's own role may not create a temporary database (db/postgresql_tools.py).
+    verify_database: str = ""
 
     def __post_init__(self) -> None:
         """Validate store engine and location invariants after configuration construction."""
@@ -40,8 +43,10 @@ class Store:
             raise DatabaseConfigurationError(f"store {self.name!r}: SQLite needs path and cannot use dsn_file")
         if engine == "postgresql" and (not self.dsn_file or self.path):
             raise DatabaseConfigurationError(f"store {self.name!r}: PostgreSQL needs dsn_file and cannot use path")
-        if self.migrate_dsn_file and engine != "postgresql":
-            raise DatabaseConfigurationError(f"store {self.name!r}: migrate_dsn_file is for PostgreSQL stores")
+        if (self.migrate_dsn_file or self.verify_database) and engine != "postgresql":
+            raise DatabaseConfigurationError(f"store {self.name!r}: migrate_dsn_file and verify_database are for PostgreSQL stores")
+        if self.verify_database and not self.migrate_dsn_file:
+            raise DatabaseConfigurationError(f"store {self.name!r}: verify_database needs migrate_dsn_file, its owner")
         if not isinstance(self.options, dict):
             raise DatabaseConfigurationError(f"store {self.name!r}: options must be a table")
 
