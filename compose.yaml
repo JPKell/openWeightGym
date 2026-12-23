@@ -43,6 +43,7 @@ x-image: &image
 x-env: &env
   ENV: production
   LOG_LEVEL: info
+  HOME: /tmp   # the account has no home in the image; anything a library keeps there is in memory
   SUITE_SECRETS_DIR: /srv/suite/secrets/openweightgym
 
 x-volumes: &volumes
@@ -51,6 +52,7 @@ x-volumes: &volumes
   - /srv/suite/openweightgym/keys:/app/keys
   - /srv/suite/secrets/openweightgym:/srv/suite/secrets/openweightgym:ro
   - /srv/suite/turnstile:/srv/suite/turnstile:ro   # TLS certificate (renewed on the host) and the node CA
+  - /etc/machine-id:/etc/machine-id:ro   # the host's identity: events keep the machine_fingerprint they had under systemd
 
 services:
   weightroom:
