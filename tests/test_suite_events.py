@@ -107,3 +107,32 @@ def test_owned_asset_shape_is_the_suites():
     schema = json.loads((SCHEMAS / "objects/asset.v1.json").read_text())
     assert set(schema["required"]) == {"type", "kind", "media_type", "sha256", "size_bytes"}
     assert set(schema["properties"]["kind"]["enum"]) >= {"image", "audio", "video"}
+
+
+def test_a_stored_response_validates_against_the_suites_response_schema():
+    """The record OWG will publish for a stored response (suite-schemas 0.1.2): the suite id beside resp_…."""
+    record = {
+        "id": str(OBJECT),
+        "type": "response",
+        "version": 1,
+        "created_at": "2026-12-22T22:00:00Z",
+        "updated_at": "2026-12-22T22:00:00Z",
+        "owner_app": "openweightgym",
+        "owner_sub": "u_1",
+        "origin": {"kind": "user"},
+        "sensitivity": suite_events.sensitivity_of("normal"),
+        "owg_id": "resp_" + "0" * 32,
+        "model": "qwen4-35b-a3b-q4",
+        "status": "completed",
+        "url": "/v1/responses/resp_" + "0" * 32,
+    }
+    validator("objects/response.v1.json").validate(record)
+    with pytest.raises(Exception):
+        validator("objects/response.v1.json").validate({**record, "owg_id": "image_" + "0" * 32})
+
+
+def test_owg_levels_map_onto_the_suites_sensitivity():
+    """Prompts and conversations are S2 at least under the suite's definitions (owner's decision 2026-12-22)."""
+    assert [suite_events.sensitivity_of(level) for level in ("normal", "sensitive", "restricted")] == ["s2", "s2", "s3"]
+    with pytest.raises(ValueError):
+        suite_events.sensitivity_of("public")

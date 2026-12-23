@@ -9,28 +9,31 @@ None are sent yet. Phase 12 of the migration plan defines them; the code is read
 
 | Event | NATS subject | When | `data` (a summary only) |
 |---|---|---|---|
-| `asset.created` | `suite.openweightgym.asset.created` | an image, audio or video result is saved for a person | `kind`, `media_type` |
-| `asset.deleted` | `suite.openweightgym.asset.deleted` | that result is deleted | none |
-| `response.created` | `suite.openweightgym.response.created` | a stored `/v1/responses` record is saved | `model`, `status` |
-| `response.deleted` | `suite.openweightgym.response.deleted` | it is deleted (by its owner or retention) | none |
+| `asset.created` | `suite.openweightgym.asset.created` | an image, audio or video result is saved for a person | `owg_id`, `kind`, `media_type` |
+| `asset.deleted` | `suite.openweightgym.asset.deleted` | that result is deleted | `owg_id` |
+| `response.created` | `suite.openweightgym.response.created` | a stored `/v1/responses` record is saved | `owg_id`, `model`, `status` |
+| `response.deleted` | `suite.openweightgym.response.deleted` | it is deleted (by its owner or retention) | `owg_id` |
 
 Each event is a `suite.event/1` envelope with `source` `openweightgym`, written to the outbox in the same transaction as
 the change and published at least once with its id as the message id. `tests/test_suite_events.py` validates all four
 against the suite's `event.v1.json` (copied in `tests/contracts/schemas/`). Readiness reports `events_delayed` after
 5 minutes and `events_stuck` after an hour once the relay runs.
 
-Open before they are wired (owner's decisions):
+The owner's decisions (2026-12-22), which the wiring follows:
 
-1. **Object ids.** The suite's object references need a UUIDv7; OWG's records use their own ids (`image_` and 32
-   hex characters for assets, `resp_` and 32 hex characters for responses), which apps already hold. Either each
-   record gains a UUIDv7 beside its id at creation (the event carries both, `data.owg_id` being the one OWG's API
-   accepts), or events wait for the phase 8 move, when the tables change anyway.
-2. **No `response` schema.** galaxy-standards has `asset.v1.json` but no schema for a stored response; one is
-   needed there (EVT-001) before `response.*` events are published.
-3. **Sensitivity.** OWG's request levels (Public, Secure, Restricted: `normal`, `sensitive`, `restricted`) would map
-   to `s1`, `s2` and `s3`; the suite's definitions decide whether that is right.
-4. **Where the outbox lives.** It belongs in the store that holds the change (the accounts store for responses, the
-   media stores for assets), so it is migrated with the first producer.
+1. **Object ids.** Each response and asset gains a UUIDv7 beside its own id when it is created, the
+   suite's `id`. Events and shared objects carry both; `owg_id` (`resp_` or `image_` and 32 hex characters)
+   is the one OWG's API accepts, so the ids apps already hold keep working. The column comes with the phase 8
+   tables (Alembic), which are rebuilt then anyway.
+2. **The `response` object** is `objects/response.v1.json` in suite-schemas 0.1.2 (galaxy-standards tag
+   `schemas-v0.1.2`): the record (model, status, timing, usage, the response it continues), never the prompt
+   or answer, which stay behind the owner's API.
+3. **Sensitivity.** Public, Secure and Restricted (`normal`, `sensitive`, `restricted`) are `s2`, `s2` and
+   `s3` (`suite_events.sensitivity_of`). The suite rates prompts and conversations S2 at least, so an `s1`
+   label would under-state a person's prompt.
+4. **The outbox sits beside each producer**: in the store that holds the change (responses, then the media
+   stores for assets), committed in the same transaction. It is migrated with the first producer, in the
+   `openweightgym` PostgreSQL database after phase 8.
 
 The accounts, groups and security events this page listed before are not in the plan; they stay unsent.
 

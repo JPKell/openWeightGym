@@ -1,8 +1,7 @@
 """The suite's event envelope and a transactional outbox on OWG's own database layer.
 
 Phase 12 of the migration plan (galaxy-standards docs/events.md, EVT-002, -003 and -008). Unwired: no store
-migrates the outbox and nothing records events until the owner settles the open questions in
-docs/contracts.md. Use it inside the transaction that makes the change:
+migrates the outbox yet; it moves in beside each producer with the phase 8 tables (docs/contracts.md). Use it inside the transaction that makes the change:
 
     with database.transaction() as connection:
         connection.execute("INSERT INTO responses ...")
@@ -28,10 +27,22 @@ SOURCE = "openweightgym"
 SPEC = "suite.event/1"
 TYPE = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 SENSITIVITY = ("s0", "s1", "s2", "s3")
+# OWG's request levels on the suite's scale (owner's decision 2026-12-22). The suite rates prompts and
+# conversations S2 at least (docs/security.md), so Public is s2 too: an s1 label would tell subscribers a
+# person's prompt is low-harm.
+LEVELS = {"normal": "s2", "sensitive": "s2", "restricted": "s3"}
 DATA_LIMIT = 4096  # bytes of JSON: a small summary, never the object itself (EVT-002)
 DELAYED_S, STUCK_S = 300.0, 3600.0
 
 Publish = Callable[[str, bytes, str], Awaitable[None]]
+
+
+def sensitivity_of(level: str) -> str:
+    """The suite sensitivity for one of OWG's levels (normal, sensitive, restricted); unknown levels refuse."""
+    try:
+        return LEVELS[level]
+    except KeyError:
+        raise ValueError(f"unknown OWG sensitivity level {level!r}") from None
 
 
 def subject(object_type: str, object_id: UUID, version: int) -> dict[str, Any]:
