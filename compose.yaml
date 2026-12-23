@@ -1,15 +1,20 @@
 # The control node in Docker (migration plan phase 9; runbook: docs/migration/phase9-runbook.md).
-# Not in use yet: the systemd units run the control node until the switchover.
+# `owg update` builds the image from the checked-out commit and `owg restart` runs `docker compose up`
+# where the install receipt says container=compose (scripts/lib/compose.sh).
 #
 # The suite's layout (owner's decisions, 2026-12-22): its own bridge network 10.89.21.0/24 (port 42021 in
 # galaxy-standards docs/ports.md), the suite's paths under /srv/suite/openweightgym, and the services run as
 # the installation account OWG_UID:OWG_GID, which owns the 0600 stores and keys.
 #
+# Weight Room, ToolLocker and the voice gateway share Turnstile's network namespace on that network, so the
+# programs still reach one another at 127.0.0.1 as they did on one host, and Turnstile's trust in its own
+# machine's address is unchanged. Turnstile's service therefore publishes every port.
+#
 # Callers keep today's addresses and ports. Docker publishes them: plain HTTP on 127.0.0.1, TLS on the suite
-# address 10.88.0.1 and on the LAN address compute nodes use (OWG_LAN_ADDRESS). Inside the container plain
+# address 10.88.0.1 and on the LAN address compute nodes use (OWG_LAN_ADDRESS). Inside the namespace plain
 # HTTP and TLS share one address, so Turnstile's TLS listens on 18442-18444 (its `tls_ports`) and each
 # request is still told the service port it stands for. nginx's requests arrive from the gateway 10.89.21.1,
-# which Weight Room's trusted_proxies names after the switchover.
+# which Weight Room's trusted_proxies names after the switchover (scripts/compose-settings.py).
 name: openweightgym
 
 x-hardening: &hardening
@@ -22,14 +27,14 @@ x-hardening: &hardening
   pids_limit: 512
   restart: unless-stopped
   logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
-  extra_hosts: &hosts
-    - postgres.suite.internal:10.88.0.1
-    - nats.suite.internal:10.88.0.1
-    - ca.suite.internal:10.88.0.1
-  networks: [app]
+
+# Only Turnstile's container has the network; the others join its namespace (and its /etc/hosts).
+x-joined: &joined
+  network_mode: "service:turnstile"
+  depends_on: [turnstile]
 
 x-image: &image
-  image: openweightgym:${APP_VERSION:-current}   # built from the checked-out commit (the owg CLI step is written with the switchover)
+  image: openweightgym:${APP_VERSION:-current}   # owg update builds <version>-<commit> from the checked-out commit
   build:
     context: .
     args: {APP_VERSION: "${APP_VERSION:-dev}", OWG_COMMIT: "${OWG_COMMIT:-}", OWG_TAG: "${OWG_TAG:-}"}
@@ -48,11 +53,10 @@ x-volumes: &volumes
 
 services:
   weightroom:
-    <<: [*hardening, *image]
+    <<: [*hardening, *image, *joined]
     command: ["weightroom", "--config", "settings/weightroom.toml"]
     environment: *env
     volumes: *volumes
-    ports: ["127.0.0.1:8440:8440"]   # nginx (owg.jpk.sh)
     mem_limit: 2g
     healthcheck: &health
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8440/health', timeout=2).status == 200 else 1)"]
@@ -66,7 +70,13 @@ services:
     command: ["turnstile", "--config", "settings/weightroom.toml"]
     environment: *env
     volumes: *volumes
+    extra_hosts:
+      - postgres.suite.internal:10.88.0.1
+      - nats.suite.internal:10.88.0.1
+      - ca.suite.internal:10.88.0.1
+    networks: [app]
     ports:
+      - "127.0.0.1:8440:8440"                                           # Weight Room, for nginx (owg.jpk.sh)
       - "127.0.0.1:8442-8444:8442-8444"                                 # plain HTTP, the host's own callers
       - "10.88.0.1:8442-8444:18442-18444"                               # TLS, suite apps (turnstile.suite.internal)
       - "${OWG_LAN_ADDRESS:?set OWG_LAN_ADDRESS}:8442-8444:18442-18444"  # TLS, compute nodes
@@ -76,11 +86,10 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8442/health', timeout=2).status == 200 else 1)"]
 
   toollocker:
-    <<: [*hardening, *image]
+    <<: [*hardening, *image, *joined]
     command: ["toollocker", "--config", "settings/toollocker.toml"]
     environment: *env
-    volumes: *volumes   # the files tool's folder (data/shared) is under data
-    ports: ["127.0.0.1:9443:9443"]
+    volumes: *volumes   # the files tool's folder (data/shared) is under data; Turnstile reaches it at 127.0.0.1:9443
     mem_limit: 1g
     healthcheck:
       <<: *health
@@ -88,12 +97,11 @@ services:
 
   # Only where the voice gateway is installed (not on k-srv today): docker compose --profile voice up -d
   voice-gateway:
-    <<: [*hardening, *image]
+    <<: [*hardening, *image, *joined]
     profiles: [voice]
     command: ["voice-gateway", "--config", "settings/voice-gateway.toml"]
     environment: *env
-    volumes: *volumes
-    ports: ["127.0.0.1:8446:8446"]
+    volumes: *volumes   # its private port 8446 stays inside the namespace; publish its public listener here if used
     mem_limit: 1g
     healthcheck:
       <<: *health

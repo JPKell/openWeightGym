@@ -364,6 +364,7 @@ the `pg_hba.conf` lines to add.
 | `owg nas [--remove]` | mounts an SMB share for model storage, from every boot, or removes that mount; see [Network model storage](#network-model-storage-a-nas) |
 | `owg uninstall [--yes] [--everything] [--no-backup] [--plain]` | removes openWeightGym, choosing what to keep; `--yes` keeps settings, keys, data and models without asking, `--everything` removes them too after a backup, which `--no-backup` skips |
 | `owg settings export-env [--dry-run]` | moves each settings file's plain keys (not its tables, secrets or legacy names) into `settings/NAME.env` beside it, owner-only, with their comments; the TOML is backed up first and the programs read the same values, so nothing needs restarting. From then on the installer, pairing and `owg nas` write those keys there. See [Settings, data and privacy](guide/operations/settings.md) |
+| `owg rollback` | in Docker only: starts the image the last restart replaced (see [The control node in Docker](#the-control-node-in-docker)) |
 | `owg version`, `owg help` | the installed version and commit; every command and option |
 
 Before any command, `--plain` turns off colour and animation and `--yes` takes every default
@@ -391,6 +392,32 @@ under **Settings**. In files it is `component_versions_every` in `settings/spott
 compute, or `[turnstile]` in `settings/weightroom.toml` on Control node. The Components page refreshes
 its display every 30 seconds, reading saved versions without waking sleeping nodes or running
 model workers. Engine version probes use bounded `--version` calls; Strata uses its source revision.
+
+### The control node in Docker
+
+From the phase 9 switchover a control node can run Weight Room, Turnstile and ToolLocker (and the voice
+gateway, if installed) as `docker compose` services instead of systemd user units. The install receipt
+says so with `container=compose`, `suite_dir` (normally `/srv/suite/openweightgym`, whose `data`,
+`settings` and `keys` the containers mount) and `lan_address` (where compute nodes reach Turnstile's
+TLS). The same commands then drive the containers (`scripts/lib/compose.sh`):
+
+- `owg update` fetches the code as before, then builds `openweightgym:VERSION-COMMIT` from the checkout
+  (`compose.yaml`, `Dockerfile`) and copies the new `settings/defaults` and `settings/examples` into the
+  mounted settings folder, since that folder covers the image's own. The running containers are not
+  touched; the checkout's `.venv` still runs `owg`'s own helpers.
+- `owg restart [PROGRAM…]` stops the chosen containers, starts them on the commit's image, waits until
+  each reports healthy (180 seconds; `OWG_COMPOSE_WAIT` changes it) and records the image in the receipt,
+  keeping the one before as `previous_image`. Weight Room, ToolLocker and the voice gateway share
+  Turnstile's network namespace, so restarting Turnstile restarts them too.
+- `owg start` and `stop` do the same without the other half; `owg status` shows each container's state
+  and health; `owg logs [PROGRAM] [-f] [-n LINES]` reads `docker compose logs`.
+- `owg rollback` starts `previous_image` again, and swaps the two.
+
+The systemd units stay installed but disabled for one release, for going back
+([phase 9 runbook](migration/phase9-runbook.md)). In a container a few things that need the host are
+not available: pairing a new node does not restart the console by itself (run `owg restart` afterwards),
+the Components page shows the control node's programs without systemd's states, and the database
+migration jobs, which stop services through systemd, are for a systemd installation.
 
 Remote restarts need working SSH key authentication and `owg` installed on the destination.
 For example, `owg restart --host owgadmin@compute loadcoach spotter` restarts those two services.

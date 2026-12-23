@@ -264,7 +264,7 @@ def firewall_installation(tmp_path):
     root = tmp_path / 'installation'
     for folder in ('scripts/lib', 'settings', '.venv/bin'):
         (root / folder).mkdir(parents=True, exist_ok=True)
-    for name in ('install-suite-support.py', 'owg', 'lib/ui.sh', 'lib/detect.sh', 'lib/receipt.sh'):
+    for name in ('install-suite-support.py', 'owg', 'lib/ui.sh', 'lib/detect.sh', 'lib/receipt.sh', 'lib/compose.sh'):
         (root / 'scripts' / name).symlink_to(ROOT / 'scripts' / name)
     # Copy owg: its entry point resolves symlinks to choose its installation root.
     (root / 'scripts/owg').unlink()

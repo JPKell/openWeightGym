@@ -47,6 +47,7 @@ def run_update(tmp_path, installed, *, menu=False, env=None):
 source "$TEST_REPO/scripts/lib/ui.sh"
 source "$TEST_REPO/scripts/lib/detect.sh"
 source "$TEST_REPO/scripts/lib/receipt.sh"
+source "$TEST_REPO/scripts/lib/compose.sh"
 load_ui() { CHECKOUT=$INSTALL; }
 forbidden() { printf 'Unexpected install action: %s\\n' "$*" >&2; exit 91; }
 warm_up() { forbidden warm_up; }
@@ -96,6 +97,33 @@ def test_update_pulls_code_and_leaves_pending_engines_and_other_state_alone(tmp_
         assert "unfinished installation is still saved" in answer.stdout
     elif state == "legacy":
         assert not (checkout / ".install-receipt").exists()
+
+
+def test_update_in_docker_builds_the_image_for_the_new_commit_and_keeps_the_defaults_with_it(tmp_path, checkout):
+    suite = tmp_path / "suite"
+    (suite / "settings/defaults").mkdir(parents=True)
+    (suite / "settings/defaults/old.toml").write_text("gone\n")
+    (suite / "settings/weightroom.toml").write_text("kept\n")
+    origin = tmp_path / "origin"
+    (origin / "settings/defaults").mkdir(parents=True)
+    (origin / "settings/defaults/weightroom.toml").write_text("shipped\n")
+    git("-C", origin, "add", ".")
+    git("-C", origin, "commit", "-m", "defaults")
+    (checkout / ".install-receipt").write_text(f"mode=user\ntopology=front\nservices=weightroom,turnstile,toollocker\n"
+                                               f"container=compose\nsuite_dir={suite}\nlan_address=192.0.2.10\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text('#!/bin/sh\nprintf "APP_VERSION=%s %s\\n" "$APP_VERSION" "$*" >>"$DOCKER_CALLS"\n')
+    (bin_dir / "docker").chmod(0o755)
+    calls = tmp_path / "docker-calls"
+    answer = run_update(tmp_path, checkout, env={"PATH": f"{bin_dir}:{os.environ['PATH']}", "DOCKER_CALLS": str(calls)})
+    assert answer.returncode == 0, answer.stdout + answer.stderr
+    head = git("-C", checkout, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    assert calls.read_text().splitlines() == [f"APP_VERSION=0.1.0-{head} compose --project-directory {checkout} -f {checkout}/compose.yaml build"]
+    assert (suite / "settings/defaults/weightroom.toml").read_text() == "shipped\n"
+    assert not (suite / "settings/defaults/old.toml").exists()
+    assert (suite / "settings/weightroom.toml").read_text() == "kept\n"
+    assert "owg restart" in answer.stdout
 
 
 def test_installed_menu_update_does_not_reinstall(tmp_path, checkout):

@@ -244,7 +244,7 @@ def test_owg_install_dispatches_to_installer_without_losing_arguments(tmp_path):
     install = tmp_path / "installed suite"
     (install / "scripts/lib").mkdir(parents=True)
     shutil.copy2(ROOT / "scripts/owg", install / "scripts/owg")
-    for name in ("ui", "detect", "receipt"):
+    for name in ("ui", "detect", "receipt", "compose"):
         shutil.copy2(ROOT / f"scripts/lib/{name}.sh", install / "scripts/lib")
     (install / "install.sh").write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
     (install / "install.sh").chmod(0o755)

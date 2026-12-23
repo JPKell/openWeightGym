@@ -9,6 +9,8 @@
 #   owg restart --host USER@HOST [PROGRAM...]    restart services on another machine over SSH
 #   owg logs [PROGRAM] [-f|--follow] [-n LINES]  the latest 80 lines unless -n says otherwise
 #   owg update [--yes] [--plain]                 fetch code and select it for the next restart
+#                                                (in Docker: build the image for it)
+#   owg rollback           in Docker: start the image the last restart replaced
 #   owg upgrade [--check] [--reinstall] [--llama-build TAG] [ENGINE...]
 #                          upgrade llama.cpp, sdcpp, audio.cpp, whisper.cpp and Strata, or
 #                          reinstall those with no newer release; options: owg upgrade --help
@@ -45,6 +47,8 @@ source "$ROOT/scripts/lib/ui.sh"
 source "$ROOT/scripts/lib/detect.sh"
 # shellcheck source=lib/receipt.sh
 source "$ROOT/scripts/lib/receipt.sh"
+# shellcheck source=lib/compose.sh
+source "$ROOT/scripts/lib/compose.sh"
 
 ALL_PROGRAMS=(loadcoach toollocker spotter voice weightroom turnstile voice-gateway)
 
@@ -98,6 +102,8 @@ main() {
     start|stop|restart) control "$command" "$@" ;;
     logs|log) logs "$@" ;;
     update) exec "$ROOT/install.sh" --update --dir "$ROOT" "$@" ;;
+    rollback) compose_mode || ui_die "owg rollback is for an installation in Docker." "Go back with git and owg repair instead"
+      compose_rollback ;;
     upgrade) exec "$ROOT/scripts/upgrade-engines.sh" --dir "$ROOT" "$@" ;;
     repair) exec "$ROOT/install.sh" --repair --dir "$ROOT" "$@" ;;
     install) exec "$ROOT/install.sh" --components --dir "$ROOT" "$@" ;;
@@ -148,6 +154,7 @@ PY
 }
 
 status() {
+  if compose_mode; then compose_status; return; fi
   detect_address
   # The menu has drawn the logo, with the name and version, already.
   if ((!${STATUS_UNDER_LOGO:-0})); then
@@ -199,6 +206,7 @@ status() {
 }
 
 control() {
+  if compose_mode; then compose_control "$@"; return; fi
   local action=$1 program failed=0
   shift
   local -a chosen=("$@")
@@ -273,6 +281,7 @@ logs() {
          program=$1; shift ;;
     esac
   done
+  if compose_mode; then compose_logs "$program" "$lines" "${follow[@]}"; return; fi
   local -a units=()
   local argument
   if [[ -n $program ]]; then units=(--user-unit "$program.service")

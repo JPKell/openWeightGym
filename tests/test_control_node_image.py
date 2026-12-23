@@ -54,13 +54,15 @@ def test_every_service_is_hardened_and_runs_a_project_command():
     services = re.split(r"^  (?=[a-z-]+:\n)", COMPOSE.split("\nservices:\n", 1)[1].split("\nnetworks:\n", 1)[0], flags=re.M)[1:]
     assert {block.split(":", 1)[0] for block in services} == {"weightroom", "turnstile", "toollocker", "voice-gateway"}
     for block in services:
-        assert "<<: [*hardening, *image]" in block
+        name = block.split(":", 1)[0]
+        assert "<<: [*hardening, *image]" in block if name == "turnstile" else "<<: [*hardening, *image, *joined]" in block
         command = re.search(r'command: \["([a-z-]+)"', block).group(1)
         assert command in scripts, command
     hardening = COMPOSE.split("x-hardening:", 1)[1].split("\n\n", 1)[0]
-    for setting in ("read_only: true", 'cap_drop: ["ALL"]', "no-new-privileges:true", "networks: [app]", "${OWG_UID"):
+    for setting in ("read_only: true", 'cap_drop: ["ALL"]', "no-new-privileges:true", "${OWG_UID"):
         assert setting in hardening, setting
-    assert "network_mode" not in COMPOSE  # the suite forbids host networking (docs/docker.md)
+    # The suite forbids host networking (docs/docker.md): the others join Turnstile's namespace on the bridge.
+    assert re.findall(r"network_mode: (.+)", COMPOSE) == ['"service:turnstile"']
     assert "subnet: 10.89.21.0/24, gateway: 10.89.21.1" in COMPOSE  # port 42021 in the suite's registry
     published = re.findall(r'"([^"]+):(\d+(?:-\d+)?):(\d+(?:-\d+)?)"', COMPOSE)
     assert published and all(
@@ -83,6 +85,13 @@ def test_compose_file_is_valid():
         pytest.skip("docker compose is not installed")
     assert answer.returncode == 0, answer.stderr
     services = json.loads(answer.stdout)["services"]
-    assert all(service["read_only"] and list(service["networks"]) == ["app"] for service in services.values())
+    assert all(service["read_only"] for service in services.values())
+    assert list(services["turnstile"]["networks"]) == ["app"]
+    assert all(
+        service["network_mode"] == "service:turnstile" and "ports" not in service
+        for name, service in services.items()
+        if name != "turnstile"
+    )
     turnstile = {(port.get("host_ip"), port["published"], port["target"]) for port in services["turnstile"]["ports"]}
     assert ("10.88.0.1", "8442", 18442) in turnstile and ("127.0.0.1", "8442", 8442) in turnstile
+    assert ("127.0.0.1", "8440", 8440) in turnstile and not any(target == 9443 for _, _, target in turnstile)  # ToolLocker stays inside

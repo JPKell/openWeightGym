@@ -1,0 +1,183 @@
+"""The control node in Docker (phase 9): owg drives compose, and the copied settings suit the containers."""
+
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def compose_settings():
+    spec = importlib.util.spec_from_file_location("compose_settings", ROOT / "scripts/compose-settings.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def copied(tmp_path):
+    folder = tmp_path / "settings"
+    folder.mkdir()
+    (folder / "weightroom.toml").write_text("[turnstile]\nports = [8442, 8443, 8444]\n")
+    (folder / "weightroom.env").write_text(
+        '# comment\nOWG_WEIGHTROOM__HOST=127.0.0.1\nOWG_WEIGHTROOM__TRUSTED_PROXIES=["127.0.0.1"]\n'
+        'OWG_WEIGHTROOM__TURNSTILE__HOST=0.0.0.0\nOWG_WEIGHTROOM__TURNSTILE__PLAIN_HOSTS=["127.0.0.1"]\n'
+        'OWG_WEIGHTROOM__TURNSTILE__TLS_HOSTS=["10.88.0.1", "10.77.10.42"]\nOWG_WEIGHTROOM__NOTIFY_SMTP_USER=kept\n'
+    )
+    (folder / "toollocker.toml").write_text(
+        '[servers.files]\ncommand = [\n  "/home/me/openWeightGym/.venv/bin/python", "-m", "toollocker.tools.files",\n'
+        '  "/home/me/openWeightGym/data/shared",\n]\n[servers.code]\ncommand = ["/home/me/openWeightGym/.venv/bin/python", '
+        '"-m", "toollocker.tools.code", "/home/me/openWeightGym"]\n'
+    )
+    return folder
+
+
+def test_the_copied_settings_listen_for_docker_and_use_the_image_paths(copied, capsys):
+    module = compose_settings()
+    assert module.main(["--settings", str(copied), "--from-root", "/home/me/openWeightGym"]) == 0
+    assert "Not applied" in capsys.readouterr().out
+    assert "127.0.0.1" in (copied / "weightroom.env").read_text()  # a dry run changes nothing
+
+    assert module.main(["--settings", str(copied), "--from-root", "/home/me/openWeightGym", "--apply"]) == 0
+    said = capsys.readouterr().out
+    assert "NOTIFY_SMTP_USER" not in said
+    env = (copied / "weightroom.env").read_text()
+    assert "OWG_WEIGHTROOM__HOST=0.0.0.0\n" in env
+    assert 'OWG_WEIGHTROOM__TRUSTED_PROXIES=["127.0.0.1", "10.89.21.1"]\n' in env
+    assert 'OWG_WEIGHTROOM__TURNSTILE__PLAIN_HOSTS=["0.0.0.0"]\n' in env
+    assert 'OWG_WEIGHTROOM__TURNSTILE__TLS_HOSTS=["0.0.0.0"]\n' in env
+    assert "OWG_WEIGHTROOM__TURNSTILE__TLS_PORTS=[18442, 18443, 18444]\n" in env
+    assert "OWG_WEIGHTROOM__NOTIFY_SMTP_USER=kept\n" in env and env.startswith("# comment\n")
+    tools = (copied / "toollocker.toml").read_text()
+    assert "/home/me" not in tools
+    assert '"/app/.venv/bin/python"' in tools and '"/app/data/shared"' in tools and '"/app"]' in tools
+    assert len(list(copied.glob("*.before-compose-*"))) == 2
+
+    assert module.main(["--settings", str(copied), "--from-root", "/home/me/openWeightGym", "--apply"]) == 0
+    assert "Nothing to change." in capsys.readouterr().out
+
+
+def test_it_refuses_a_folder_that_is_not_a_control_node(tmp_path):
+    with pytest.raises(SystemExit, match="weightroom.toml"):
+        compose_settings().main(["--settings", str(tmp_path)])
+
+
+FAKE_DOCKER = r"""#!/usr/bin/env bash
+printf 'APP_VERSION=%s %s\n' "${APP_VERSION:-}" "$*" >>"$DOCKER_CALLS"
+case "$1 $2" in
+  "image inspect") exit 0 ;;
+esac
+if [[ $1 == inspect ]]; then printf 'healthy\n'; fi
+exit 0
+"""
+
+
+@pytest.fixture
+def installation(tmp_path):
+    root = tmp_path / "openWeightGym"
+    (root / "scripts/lib").mkdir(parents=True)
+    shutil.copy(ROOT / "scripts/owg", root / "scripts/owg")
+    for part in ("ui", "detect", "receipt", "compose"):
+        shutil.copy(ROOT / f"scripts/lib/{part}.sh", root / f"scripts/lib/{part}.sh")
+    (root / "pyproject.toml").write_text('[project]\nversion = "0.3.9"\n')
+    (root / "compose.yaml").write_text("services: {}\n")
+    (root / ".install-receipt").write_text(
+        "container=compose\nservices=weightroom,turnstile,toollocker\nlan_address=192.0.2.10\nmode=user\ntopology=front\n"
+    )
+    for command in (
+        ["init", "-b", "main"],
+        ["config", "user.name", "Fixture"],
+        ["config", "user.email", "fixture@example.invalid"],
+        ["add", "."],
+        ["commit", "-qm", "fixture"],
+    ):
+        subprocess.run(["git", "-C", str(root), *command], check=True, capture_output=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text(FAKE_DOCKER)
+    (bin_dir / "docker").chmod(0o755)
+    return root, bin_dir, tmp_path / "docker-calls"
+
+
+def owg(installation, *arguments):
+    root, bin_dir, calls = installation
+    environment = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "DOCKER_CALLS": str(calls),
+        "OWG_NO_TTY": "1",
+        "XDG_STATE_HOME": str(root.parent / "state"),
+        "OWG_LOG": str(root.parent / "owg.log"),
+    }
+    answer = subprocess.run(
+        ["bash", str(root / "scripts/owg"), "--plain", "--yes", *arguments], env=environment, text=True, capture_output=True, timeout=60
+    )
+    told = calls.read_text().splitlines() if calls.exists() else []
+    calls.unlink(missing_ok=True)
+    return answer, told
+
+
+def sha(root):
+    return subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--short=7", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def test_restart_stops_every_program_then_starts_the_commits_image_and_records_it(installation):
+    root = installation[0]
+    answer, calls = owg(installation, "restart")
+    assert answer.returncode == 0, answer.stderr
+    tag = f"0.3.9-{sha(root)}"
+    compose = f"compose --project-directory {root} -f {root}/compose.yaml"
+    assert f"APP_VERSION={tag} {compose} stop turnstile weightroom toollocker" in calls
+    assert f"APP_VERSION={tag} {compose} up -d --no-build --force-recreate turnstile weightroom toollocker" in calls
+    assert any("exec -T weightroom python -m loadcoach.component_versions --root /app" in call for call in calls)
+    receipt = (root / ".install-receipt").read_text()
+    assert f"image=openweightgym:{tag}\n" in receipt
+
+
+def test_one_program_restarts_alone_but_turnstile_takes_the_programs_in_its_namespace(installation):
+    _, calls = owg(installation, "restart", "weightroom")
+    assert any(call.endswith("up -d --no-build --force-recreate weightroom") for call in calls)
+    _, calls = owg(installation, "restart", "turnstile")
+    assert any(call.endswith("up -d --no-build --force-recreate turnstile weightroom toollocker") for call in calls)
+    _, calls = owg(installation, "stop", "turnstile")
+    assert any(call.endswith("stop turnstile") for call in calls)
+
+
+def test_rollback_starts_the_image_the_last_restart_replaced(installation):
+    root = installation[0]
+    with open(root / ".install-receipt", "a") as receipt:
+        receipt.write("image=openweightgym:0.3.8-aaaaaaa\n")
+    answer, _ = owg(installation, "restart")
+    assert answer.returncode == 0, answer.stderr
+    receipt = (root / ".install-receipt").read_text()
+    assert "previous_image=openweightgym:0.3.8-aaaaaaa\n" in receipt
+    answer, calls = owg(installation, "rollback")
+    assert answer.returncode == 0, answer.stderr
+    assert any(call.startswith("APP_VERSION=0.3.8-aaaaaaa ") and "up -d --no-build --force-recreate" in call for call in calls)
+    receipt = (root / ".install-receipt").read_text()
+    assert "image=openweightgym:0.3.8-aaaaaaa\n" in receipt and f"previous_image=openweightgym:0.3.9-{sha(root)}\n" in receipt
+
+
+def test_logs_and_status_read_the_containers(installation):
+    answer, calls = owg(installation, "logs", "turnstile", "-n", "5")
+    assert answer.returncode == 0, answer.stderr
+    assert any(call.endswith("logs --tail 5 turnstile") for call in calls)
+    answer, calls = owg(installation, "status")
+    assert answer.returncode == 0, answer.stderr
+    assert "turnstile" in answer.stdout and any(call.startswith("APP_VERSION= inspect") for call in calls)
+
+
+def test_a_systemd_installation_is_unchanged(installation):
+    root = installation[0]
+    (root / ".install-receipt").write_text("services=weightroom\nmode=user\n")
+    answer, calls = owg(installation, "rollback")
+    assert answer.returncode != 0 and "in Docker" in answer.stdout + answer.stderr
+    assert calls == []

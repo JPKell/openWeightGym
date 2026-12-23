@@ -1,8 +1,9 @@
 # Phase 9 runbook: the control node in Docker
 
-Status: **prepared, not run.** The image and `compose.yaml` build and start locally; k-srv still runs the
-systemd units. The switchover happens in a window with the owner present, after phase 8 (the stores on
-suite PostgreSQL), because the plan's switchover step includes `owg move-v1`.
+Status: **switchover started 2026-12-23** (the owner said go). Phase 8 follows it instead of preceding it
+(owner, 2026-12-23): the suite database admits apps only from their container networks, so the stores
+move to PostgreSQL, one database each, once the front runs here. The containers keep the SQLite stores
+until then.
 
 ## What is ready
 
@@ -42,7 +43,20 @@ suite PostgreSQL), because the plan's switchover step includes `owg move-v1`.
    and migrations; restart is `docker compose up -d` and waits for `/health/ready`; `owg rollback` returns to
    `:previous`. Written with the switchover, not before, as it changes the deployment route (AGENTS.md).
 
-## Open before the window: waking compute nodes
+6. **One network namespace for the four programs** (2026-12-23, found while preparing the window). Weight
+   Room, ToolLocker and the voice gateway join Turnstile's (`network_mode: service:turnstile`) on the
+   bridge network. They reach one another at `127.0.0.1` exactly as on one host (Weight Room's door to
+   Turnstile, Turnstile's `toollocker_url`, ToolLocker's extraction and docs addresses), and Turnstile's
+   trust in its own machine's address (`/loadcoach/sign-in`) means the same programs it meant before.
+   Separate namespaces would have needed each of those addresses changed and that trust reworked. So
+   Turnstile's service publishes every port, and restarting Turnstile restarts the others.
+
+## Waking compute nodes
+
+Settled for k-srv (2026-12-23): its one node's `wake_address` is that node's own address
+(`10.77.10.84`), not a broadcast. A unicast packet leaves the bridge through the host's NAT exactly as it
+left the host before, using the host's neighbour entry for that address (the same dependence as before).
+The options below are for a broadcast `wake_address`.
 
 Turnstile wakes a sleeping compute node with a Wake-on-LAN packet broadcast to `255.255.255.255` (or
 `wake_address`). From the bridge network that broadcast stays on the Docker bridge and never reaches the
@@ -65,39 +79,39 @@ docker compose config -q                 # the file and its variables are comple
 docker run --rm --entrypoint python openweightgym:$APP_VERSION -c "import weightroom.app, turnstile.app, toollocker.door"
 ```
 
-## Switchover (owner present; model requests and sign-in pause for its length)
+A rehearsal runs the three containers on copies (`VACUUM INTO` snapshots of the stores, the settings
+rewritten by `scripts/compose-settings.py`) on an `internal` network, so they cannot reach the compute
+nodes or send anything, and checks each one's `/health/ready` from inside.
 
-1. Announce the window in the console banner a day ahead.
-2. Check that no benchmark run, generation or call is in progress (Status, `nvidia-smi` on each node).
-3. `owg data-fingerprint > ~/fingerprint-before.json`.
-4. `systemctl --user stop weightroom turnstile toollocker` and `systemctl --user disable` them (do not delete).
-5. Final backup: `owg backup` (or the Backups page's Back up now), verified.
-6. Copy `data`, `settings` and `keys` to `/srv/suite/openweightgym/` keeping owner and modes (`cp -a`);
-   the checkout's own folders stay as they are for going back.
-7. In the copied settings (and only there):
-   - `[turnstile]`: `host = "0.0.0.0"`, `plain_hosts = []`, `tls_hosts = ["0.0.0.0"]`,
-     `tls_ports = [18442, 18443, 18444]`;
-   - `[weightroom]`: `host = "0.0.0.0"`, `trusted_proxies = ["10.89.21.1"]`;
-   - `toollocker_url` and any other `127.0.0.1` URL between control-node programs: the service name
-     (`http://toollocker:9443`, `http://turnstile:8442`);
-   - every absolute path under `/home/jpk/openWeightGym` (stores, key files, tool folders, a tool
-     server's `.venv/bin/python`): the same path under `/app`.
-   `scripts/` will carry the rewrite as a checked script with the switchover; until then do it by hand and
-   diff the result.
-8. galaxy-standards: add `[apps.openweightgym]` (port 42021) to `ops/apps.toml`, so the suite firewall and
-   Postgres admit `10.89.21.0/24`; nginx keeps its upstreams `127.0.0.1:8440` and `:8442`.
-9. `docker compose up -d`; wait for every service's health to read `healthy` (`docker compose ps`).
-10. `curl -s http://127.0.0.1:8440/health/ready`, `:8442`, `:8443` and ToolLocker's `:9443`: each `ok`;
-    `curl --cacert … https://turnstile.suite.internal:8442/health` from a suite app's container.
+## Switchover (model requests and sign-in pause for its length)
+
+1. Check that no benchmark run, generation or call is in progress (Status, `nvidia-smi` on each node, the
+   journals' `POST /v1`).
+2. `owg data-fingerprint --output ~/fingerprint-before.json`.
+3. `systemctl --user stop weightroom turnstile toollocker`, then `systemctl --user disable` them (not deleted).
+4. Final backup, verified (the built-in control node backup, `data/backups`).
+5. `sudo install -d -o jpk -g jpk -m 0750 /srv/suite/openweightgym`, then copy `data`, `settings` and `keys`
+   there with `cp -a` (owner and modes kept). The checkout's own folders stay as they are, for going back.
+6. `.venv/bin/python scripts/compose-settings.py --settings /srv/suite/openweightgym/settings
+   --from-root ~/openWeightGym`, read what it prints, then again with `--apply`. Only the copy changes.
+7. The suite's nightly backup hook reads the new data: `OWG_DATA=/srv/suite/openweightgym/data` in
+   `/etc/suite/backup.d/openweightgym.conf`. The suite firewall already admits `10.89.0.0/16` to
+   `10.88.0.1`; the `[apps.openweightgym]` entry in galaxy-standards `ops/apps.toml` (Postgres) comes with
+   phase 8.
+8. The receipt: `container=compose`, `suite_dir=/srv/suite/openweightgym`, `lan_address=10.77.10.42`.
+9. `owg update; owg restart`: the image for the checkout's commit, then the containers, healthy.
+10. `curl -s http://127.0.0.1:8440/health/ready`, `:8442`, `:8443`, and `:9443` from inside the namespace:
+    each `ok`; `https://turnstile.suite.internal:8442/health` from a suite app's container.
 11. A compute node reconnects over TLS on the LAN address (Status shows it online).
-12. Sign in at `auth.jpk.sh` from jpk.sh and from one suite app; the event log shows the real client address.
+12. Sign in through the console and from one suite app; the event log shows the real client address.
 13. One model call of each kind through Turnstile: chat, image, audio, embeddings.
-14. `owg data-fingerprint --compare ~/fingerprint-before.json`: nothing shrank or disappeared.
-15. Watch the logs for ten minutes: `docker compose logs -f --since 10m`.
+14. `owg data-fingerprint --compare ~/fingerprint-before.json AFTER`: nothing shrank or disappeared.
+15. Watch the logs for ten minutes: `owg logs -f`.
 
 ## Going back
 
-`docker compose down`, then `systemctl --user enable --now weightroom turnstile toollocker`. The units read
+`docker compose down`, remove `container=compose` from the receipt, then
+`systemctl --user enable --now weightroom turnstile toollocker`, and put `OWG_DATA` back in the backup hook. The units read
 the checkout's own `data`, `settings` and `keys`, which the switchover copied and did not change, so they
 pick up where they stopped (changes made while in Docker stay in `/srv/suite/openweightgym`). Keep the
 units for one release after the switchover.

@@ -336,7 +336,7 @@ load_ui() {
   local self=${BASH_SOURCE[0]:-} part
   if [[ -n $self && -f $self && -f $(dirname "$self")/scripts/lib/ui.sh ]]; then
     CHECKOUT=$(cd -- "$(dirname -- "$self")" && pwd)
-    for part in ui detect receipt nas; do
+    for part in ui detect receipt nas compose; do
       # shellcheck disable=SC1090
       source "$CHECKOUT/scripts/lib/$part.sh"
     done
@@ -344,7 +344,7 @@ load_ui() {
     command -v curl >/dev/null || boot_failed "The installer needs curl, and it is not installed." \
       "Install it: sudo apt-get install curl (Debian, Ubuntu) or sudo pacman -S curl (Arch)"
     BOOT=$(mktemp -d)
-    for part in ui detect receipt nas; do
+    for part in ui detect receipt nas compose; do
       curl -fsSL --retry 2 "$OWG_RAW/$OWG_REF/scripts/lib/$part.sh" -o "$BOOT/$part.sh" ||
         boot_failed "The installer could not download its parts from $OWG_RAW (branch $OWG_REF)." \
           "Check this machine can reach GitHub: curl -sSI https://raw.githubusercontent.com | head -1" \
@@ -652,6 +652,13 @@ update() {
     'The running services are unchanged: do not restart them yet (owg restart retries this first, and stops if it fails again)' \
     'Resolve the error above, then run owg update again' \
     "To go back instead: git -C $(shell_path "$DIR") checkout ${before:-PREVIOUS}, then owg repair"
+  if declare -F compose_mode >/dev/null && compose_mode; then
+    # The control node in Docker: the checkout's .venv still runs owg's own helpers; the programs run
+    # from the image built here (scripts/lib/compose.sh).
+    ROOT=$DIR compose_update "$DIR"
+    ui_info "${C_ERR}Code update complete. Start the new image when ready: owg restart${C_RESET}"
+    return 0
+  fi
   if [[ -f $DIR/engines/whisper_cpp/install.py ]]; then
     ui_step 'Updating installed whisper.cpp runtime' -- as_owner "$DIR/.venv/bin/python" \
       "$DIR/engines/whisper_cpp/install.py" --root "$DIR" --update ||
