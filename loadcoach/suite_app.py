@@ -14,13 +14,15 @@ body limit's `request_id` comes from OWG's observation, through `RequestIds`.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Awaitable, Callable, Sequence
-from typing import Any
+from typing import Any, cast
 
 from fastapi import FastAPI
 from starlette.requests import Request
 from starlette.responses import Response
-from starlette.routing import BaseRoute
+from starlette.concurrency import run_in_threadpool
+from starlette.routing import BaseRoute, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 from suite_common import context
 from suite_common.errors import install_error_handlers
@@ -138,19 +140,54 @@ def finish(
     return observability.instrument(app, service, log, machine)
 
 
-def plain(handler: Callable[[Request], Awaitable[Response]]) -> Callable[[Request], Awaitable[Response]]:
+def plain(handler: Callable[[Request], Any]) -> Callable[[Request], Awaitable[Response]]:
     """`handler` as a FastAPI endpoint that is handed only the `Request`, whatever its parameters are called.
 
     FastAPI reads an endpoint's parameters from the request: an unannotated `request` would become a required
     query field (every call refused with 422), and a `user=None` an optional one.
     """
 
-    async def endpoint(request: Request) -> Response:
-        """Call the handler with the request alone."""
-        return await handler(request)
+    if inspect.iscoroutinefunction(handler):
+
+        async def endpoint(request: Request) -> Response:
+            """Call the handler with the request alone."""
+            return cast(Response, await handler(request))
+
+    else:  # a plain function runs in the thread pool, as Starlette ran it
+
+        async def endpoint(request: Request) -> Response:
+            """Call the handler with the request alone, off the event loop."""
+            return cast(Response, await run_in_threadpool(handler, request))
 
     endpoint.__doc__ = handler.__doc__ or endpoint.__doc__
     return endpoint
+
+
+def api_routes(routes: Sequence[BaseRoute]) -> list[BaseRoute]:
+    """Starlette routes as FastAPI routes, in the same order, each handed only the `Request` (phase 7 step 2).
+
+    A `Route` to a function or method becomes an `APIRoute` with the same path, methods (HEAD included where
+    Starlette added it) and name. Anything else, such as a mount, a websocket or an ASGI endpoint, is kept as it
+    is. Handlers still read their own requests and return their own responses, so every answer is unchanged.
+    """
+    from fastapi.routing import APIRoute
+
+    converted: list[BaseRoute] = []
+    for route in routes:
+        endpoint = getattr(route, "endpoint", None)
+        if type(route) is Route and (inspect.isfunction(endpoint) or inspect.ismethod(endpoint)):
+            converted.append(
+                APIRoute(
+                    route.path,
+                    plain(route.endpoint),
+                    methods=sorted(route.methods or ()),
+                    name=route.name,
+                    include_in_schema=route.include_in_schema,
+                )
+            )
+        else:
+            converted.append(route)
+    return converted
 
 
 def inferred_inputs(app: FastAPI) -> list[str]:

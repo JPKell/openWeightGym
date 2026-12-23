@@ -4061,7 +4061,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     from turnstile import health
     node_signer = node_certificates.Signer(settings.node_ca_password_file, settings.node_ca_provisioner, settings.node_ca_url,
                                            root=str(Path(settings.tls_cert_dir) / "ca.pem") if settings.tls_cert_dir else "")
-    app = suite_app.create(lifespan=lifespan, routes=[Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
+    app = suite_app.create(lifespan=lifespan, routes=suite_app.api_routes([Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
                             *node_certificates.routes(node_signer, from_compute, to_compute, log, error),
                             Route("/v1/openapi.json", signed_in(caller, log, public_openapi)),
@@ -4129,7 +4129,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                             *sso_routes.routes(sso, users, log, caller),
                             *allowances.routes(users, log, caller, ask_all, service=spending),
                             *routing.routes(),
-                            Route("/{path:path}", pass_on, methods=methods)])
+                            Route("/{path:path}", pass_on, methods=methods)]))
     app.state.plugins, app.state.users, app.state.log, app.state.routing = plugins, users, log, routing
     app.state.machines = machines
     app.add_middleware(PassiveReads, current=passive_reads)

@@ -346,3 +346,17 @@ def test_voice_discovery_does_not_treat_missing_telemetry_as_uninstalled(tmp_pat
         app.state.machines.seen['compute']['telemetry']['services'].append({'name': 'voice', 'installed': False})
         assert client.get('/voice/options', headers=headers).status_code == 503
     assert len(seen) == 1 and not wakes
+
+
+def test_turnstile_routes_are_fastapi_routes_that_read_their_own_requests(tmp_path):
+    """Phase 7 step 2: function routes are APIRoutes that FastAPI hands only the request; the catch-all stays last."""
+    from fastapi.routing import APIRoute
+
+    from loadcoach.suite_app import inferred_inputs
+
+    app = build_app(Settings(compute="compute", data=str(tmp_path), machine_key_file=str(tmp_path / "machine.key")),
+                    users=Users(str(tmp_path / "accounts.db"), {}))
+    routes = app.router.routes
+    assert inferred_inputs(app) == []
+    assert sum(isinstance(route, APIRoute) for route in routes) > 200
+    assert routes[-1].path == "/{path:path}"

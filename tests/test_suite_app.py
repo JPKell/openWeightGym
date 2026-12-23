@@ -97,3 +97,33 @@ def test_without_the_policy_the_other_headers_still_go_and_a_page_keeps_its_own(
     assert page.headers["x-content-type-options"] == "nosniff" and "microphone=(self)" in page.headers["permissions-policy"]
     assert framed.headers["content-security-policy"] == "frame-ancestors 'none'"
     assert big.status_code == 405  # no body limit: the route answers for itself
+
+
+def test_starlette_routes_become_fastapi_routes_in_their_order():
+    """`api_routes` keeps paths, methods, names and order; a sync handler still runs off the event loop."""
+    import threading
+
+    from fastapi.routing import APIRoute
+    from starlette.routing import Mount
+
+    loop_thread = []
+
+    async def hello(request):
+        return PlainTextResponse("async " + request.path_params.get("rest", ""))
+
+    def blocking(request):
+        loop_thread.append(threading.current_thread().name)
+        return JSONResponse({"sync": True})
+
+    mounted = Mount("/static", routes=[])
+    converted = suite_app.api_routes([Route("/x/sync", blocking), Route("/x/{rest:path}", hello, methods=["GET", "POST"]), mounted])
+    assert [type(route) for route in converted] == [APIRoute, APIRoute, Mount] and converted[2] is mounted
+    assert converted[0].methods == {"GET", "HEAD"} and converted[1].methods == {"GET", "HEAD", "POST"}
+    assert [route.name for route in converted[:2]] == ["blocking", "hello"]
+    app = suite_app.create(routes=converted)
+    assert suite_app.inferred_inputs(app) == []
+    with TestClient(app) as c:
+        assert c.get("/x/sync").json() == {"sync": True}  # matched before the catch-all, as declared
+        assert c.post("/x/a/b").text == "async a/b" and c.head("/x/a").status_code == 200
+        assert c.delete("/x/a").status_code == 405
+    assert loop_thread[0].startswith("AnyIO worker thread")  # the thread pool, not the event loop
