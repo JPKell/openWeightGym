@@ -56,9 +56,7 @@ async def prepare(body, request, service, user):
             offered = await client.listing()
     except TimeoutError:
         raise Problem('ToolLocker is not answering. Use Documentation Search.', 503, 'toollocker_unavailable') from None
-    allowed = sorted((tool['name'] for tool in offered if tool['name'].startswith('docs__') or
-                      user.can('manage-settings') and tool['name'].startswith('code__')),
-                     key=lambda name: (not name.startswith('docs__'), name))
+    allowed = sorted(tool['name'] for tool in offered if tool['name'].startswith('docs__'))
     if 'docs__search' not in allowed or 'docs__read' not in allowed:
         raise Problem('The account needs the docs search/read tools. Use Search or ask an administrator.', 403, 'docs_tools_unavailable')
     body.update(input=items, store=False, instructions=PROMPT.read_text(), tools=[{

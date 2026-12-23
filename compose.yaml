@@ -31,7 +31,8 @@ x-hardening: &hardening
 # Only Turnstile's container has the network; the others join its namespace (and its /etc/hosts).
 x-joined: &joined
   network_mode: "service:turnstile"
-  depends_on: [turnstile]
+  depends_on:   # after Turnstile has prepared the shared stores, as the systemd units started in turn
+    turnstile: {condition: service_healthy}
 
 x-image: &image
   image: openweightgym:${APP_VERSION:-current}   # owg update builds <version>-<commit> from the checked-out commit

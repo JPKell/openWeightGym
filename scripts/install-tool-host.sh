@@ -22,26 +22,24 @@ DESCRIPTION=
 ADDRESS=$(hostname)
 COMPUTE=
 FILES=()
-CODE=()
 PORT=9100
 BIND=
 START=1
 
 usage() {
   cat <<'EOF'
-Usage: scripts/install-tool-host.sh --name NAME [--files FOLDER]... [--code FOLDER]... [options]
+Usage: scripts/install-tool-host.sh --name NAME [--files FOLDER]... [options]
 
 Serves every tool in this machine's tool folder, ~/.local/share/toollocker-host/tools, to the
-ToolLocker on compute, as one service on one port. The suite's own `files` and `code` tools are
-put there; add tools of your own by putting files beside them (see the README copied beside
-the folder). --files and --code are folders for those two, written to the tool settings the
-first time. Each option may be given more than once.
+ToolLocker on compute, as one service on one port. The suite's own `files` tools are put
+there; add tools of your own by putting files beside them (see the README copied beside the
+folder). --files names a folder for them, written to the tool settings the first time; it may
+be given more than once.
 
   --name NAME          what compute calls this machine: lowercase letters, digits and dashes.
                        Its tools are offered as NAME__read_file, NAME__search, ...
   --description TEXT   what is here, shown to models in front of each tool's own description
   --files FOLDER       a folder the `files` tools may list and read
-  --code FOLDER        a git repository, or a folder of them, the `code` tools may read
   --port PORT          the port compute reaches (default 9100)
   --bind ADDRESS       listen only on this IP address (default: all interfaces)
   --address HOST       how compute reaches this machine (default: this machine's hostname)
@@ -61,7 +59,6 @@ while (($#)); do
     --name) NAME=${2:-}; shift 2 ;;
     --description) DESCRIPTION=${2:-}; shift 2 ;;
     --files) FILES+=("${2:-}"); shift 2 ;;
-    --code) CODE+=("${2:-}"); shift 2 ;;
     --port) PORT=${2:-}; shift 2 ;;
     --bind) BIND=${2:-}; shift 2 ;;
     --address) ADDRESS=${2:-}; shift 2 ;;
@@ -76,13 +73,12 @@ done
 
 [[ $NAME =~ ^[a-z0-9][a-z0-9-]*$ ]] || fail "--name is lowercase letters, digits and dashes, such as nas"
 [[ $PORT =~ ^[0-9]+$ ]] && ((PORT > 0 && PORT < 65536)) || fail "a port is a number from 1 to 65535: $PORT"
-for folder in "${FILES[@]}" "${CODE[@]}"; do
+for folder in "${FILES[@]}"; do
   [[ -d $folder ]] || fail "not a folder: $folder"
 done
-if [[ -e $SETTINGS ]] && ((${#FILES[@]} + ${#CODE[@]})); then
-  fail "the tool settings exist already. Edit $SETTINGS to change folders, then run this again without --files and --code"
+if [[ -e $SETTINGS ]] && ((${#FILES[@]})); then
+  fail "the tool settings exist already. Edit $SETTINGS to change folders, then run this again without --files"
 fi
-((${#CODE[@]} == 0)) || command -v git >/dev/null || fail "the code tools need git, which is not installed"
 [[ -f $SOURCE/tools/__main__.py ]] || fail "run this from a copy of the suite: $SOURCE/tools is missing"
 PYTHON=$(command -v python3) || fail "python3 is not installed"
 "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 11))' || fail "python3 must be 3.11 or later"
@@ -94,15 +90,16 @@ fi
 
 # The program that reads the tool folder needs nothing beyond Python's own library. The suite's
 # own tool files are replaced on every run; any other file in the tool folder is yours and kept.
-mkdir -p "$PREFIX/toollocker/tools" "$PREFIX/developer_tools" "$TOOLS"
-chmod 700 "$PREFIX" "$PREFIX/toollocker" "$PREFIX/toollocker/tools" "$PREFIX/developer_tools" "$TOOLS"
+mkdir -p "$PREFIX/toollocker/tools" "$TOOLS"
+chmod 700 "$PREFIX" "$PREFIX/toollocker" "$PREFIX/toollocker/tools" "$TOOLS"
 cp "$SOURCE/__init__.py" "$PREFIX/toollocker/"
 cp "$SOURCE/tools/__init__.py" "$SOURCE/tools/__main__.py" "$PREFIX/toollocker/tools/"
-cp "$SOURCE/../developer_tools/"{__init__,code,code_index}.py "$PREFIX/developer_tools/"
-cp "$SOURCE/../developer_tools/README.md" "$PREFIX/developer_tools/"
-cp "$SOURCE/tools/files.py" "$SOURCE/tools/code.py" "$TOOLS/"
+cp "$SOURCE/tools/files.py" "$TOOLS/"
 cp "$SOURCE/README.md" "$PREFIX/README.md"
-chmod 600 "$PREFIX/toollocker/__init__.py" "$PREFIX/toollocker/tools/"*.py "$PREFIX/developer_tools/"*.py "$PREFIX/developer_tools/README.md" "$TOOLS/"*.py "$PREFIX/README.md"
+# The suite's code tools were retired (2026-12-23): a host set up before then loses them on this run.
+rm -f "$TOOLS/code.py"
+rm -rf "$PREFIX/developer_tools"
+chmod 600 "$PREFIX/toollocker/__init__.py" "$PREFIX/toollocker/tools/"*.py "$TOOLS/"*.py "$PREFIX/README.md"
 
 mkdir -p "$CONFIG"
 chmod 700 "$CONFIG"
@@ -114,14 +111,14 @@ chmod 600 "$KEY"
 # The tool settings, written once: a [NAME] section for each tool file NAME.py that needs one.
 # A folder not given is written as a comment, ready to fill in.
 if [[ ! -e $SETTINGS ]]; then
-  "$PYTHON" - "$SETTINGS" "${#FILES[@]}" "${FILES[@]}" "${CODE[@]}" <<'PY'
+  "$PYTHON" - "$SETTINGS" "${FILES[@]}" <<'PY'
 import json, sys
 from pathlib import Path
-path, count, folders = sys.argv[1], int(sys.argv[2]), [str(Path(one).resolve()) for one in sys.argv[3:]]
+path, folders = sys.argv[1], [str(Path(one).resolve()) for one in sys.argv[2:]]
 lines = ["# Settings for the tools in ~/.local/share/toollocker-host/tools: one section for each",
          "# tool file NAME.py that has a setup function. Without its section, that file is left out.",
          "# After a change: systemctl --user restart toollocker-host.service", ""]
-for name, key, chosen in (("files", "folders", folders[:count]), ("code", "repositories", folders[count:])):
+for name, key, chosen in (("files", "folders", folders),):
     section = [f"[{name}]", f"{key} = [{', '.join(json.dumps(one) for one in chosen)}]", ""]
     lines += section if chosen else [f"# {line}" if line else line for line in section]
 Path(path).write_text("\n".join(lines))

@@ -1,6 +1,6 @@
 <!--docs
 title = "Developer tools"
-summary = "Code and documentation MCP tools, automatic source graphs, semantic docstrings and extension instructions."
+summary = "Documentation MCP tools, external developer integrations and extension instructions."
 order = 96
 covers = []
 include = "../../../developer_tools/README.md"

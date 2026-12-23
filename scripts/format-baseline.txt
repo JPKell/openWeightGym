@@ -49,7 +49,6 @@ db/postgresql_tools.py
 db/recovery.py
 db/schemas.py
 db/transfer.py
-developer_tools/code_index.py
 developer_tools/docs.py
 engines/build.py
 engines/contracts.py
@@ -349,7 +348,6 @@ tests/test_database.py
 tests/test_default_node_inventory.py
 tests/test_deferred_pages_browser.py
 tests/test_deferred_pages.py
-tests/test_developer_tools.py
 tests/test_diagnostic_models.py
 tests/test_discard_install.py
 tests/test_doc_markdown.py

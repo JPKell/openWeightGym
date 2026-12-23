@@ -2853,7 +2853,7 @@
    "method": "GET",
    "path": "/turnstile/docs/gaps",
    "handler": "gaps",
-   "source": "turnstile/docs_help.py:110",
+   "source": "turnstile/docs_help.py:108",
    "abilities": [
     "manage-settings"
    ],
@@ -2866,7 +2866,7 @@
    "method": "GET",
    "path": "/turnstile/docs/status",
    "handler": "status",
-   "source": "turnstile/docs_help.py:101",
+   "source": "turnstile/docs_help.py:99",
    "abilities": [
     "use-tools"
    ],
@@ -4173,7 +4173,7 @@
    "method": "POST",
    "path": "/turnstile/docs/gaps",
    "handler": "gaps",
-   "source": "turnstile/docs_help.py:110",
+   "source": "turnstile/docs_help.py:108",
    "abilities": [
     "manage-settings"
    ],
@@ -4515,7 +4515,7 @@
    "method": "POST",
    "path": "/v1/chat/completions",
    "handler": "chat",
-   "source": "turnstile/docs_help.py:129",
+   "source": "turnstile/docs_help.py:127",
    "abilities": [],
    "returns": [
     "JSON",

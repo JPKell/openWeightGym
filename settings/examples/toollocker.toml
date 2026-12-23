@@ -51,9 +51,9 @@ front = "weightroom.toml"
 #             A caller sees a tool only if their group's max_sensitivity allows it.
 #             From "sensitive" up, each call's arguments and result are kept.
 #
-# A tool is offered under the server's name, two underscores, and its own name: code__search.
+# A tool is offered under the server's name, two underscores, and its own name: files__read_file.
 #
-# The two below are written in this repository, in toollocker/tools/. Any MCP server that is
+# The one below is written in this repository, in toollocker/tools/. Any MCP server that is
 # run as a command works the same way.
 
 # Listing and reading files under the folders given as arguments. Nothing is written.
@@ -67,22 +67,6 @@ front = "weightroom.toml"
 command = [
     "/home/you/openWeightGym/.venv/bin/python", "-m", "toollocker.tools.files",
     "/home/you/openWeightGym/data/shared",
-]
-
-# Status, history, changes and search in git repositories.
-#
-# Each entry is either a repository, meaning the folder that holds `.git`, or a folder that
-# holds repositories. For the second kind, every repository directly inside it is included,
-# and folders in it that are not repositories are left out. It does not look deeper than that.
-#
-# A model picks a repository by its folder's name, here `suite`, or by its full path. The tool
-# `code__repositories` lists them. When a model names none, the first is used, so put the one
-# you work in most first. Two repositories whose folders have the same name can only be told
-# apart by full path.
-[servers.code]
-command = [
-    "/home/you/openWeightGym/.venv/bin/python", "-m", "toollocker.tools.code",
-    "/home/you/openWeightGym",
 ]
 
 # A tool folder: every tool in every file of a folder, set up from a TOML file with a section

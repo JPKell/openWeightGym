@@ -151,7 +151,7 @@ Source snapshots stayed unchanged; live bindings remain SQLite. [Protected DB1 r
 Authorized, deployed and live-verified **2026-10-16**. Control node's existing accounts store now
 owns ToolLocker settings, recorded schemas, trace levels and chained tool-call events.
 The public MCP address stays `192.168.1.10:8443`; Turnstile signs requests to the control node's
-loopback ToolLocker at `127.0.0.1:9443`. Compute file/code tools run through fixed SSH
+loopback ToolLocker at `127.0.0.1:9443`. Compute file tools run through fixed SSH
 stdio commands under their existing server names and roots; file bytes stay on compute.
 The existing control node HTTP tool host and its private key remain in use. No hosted tool was added.
 

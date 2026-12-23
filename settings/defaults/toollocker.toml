@@ -18,7 +18,7 @@ call_timeout = 120
 # holds within seconds. None to begin with. One would be written like this:
 #
 # [toolsets.reading]
-# tools = ["files__*", "code__search"]
+# tools = ["files__list_folder", "files__read_file"]
 
 # A level for one tool, by the name a harness sees, in place of its server's level: "normal",
 # "sensitive" or "restricted". It may be higher or lower than the server's. A caller sees a

@@ -55,9 +55,9 @@ def test_it_sets_up_one_service_for_a_tool_folder_and_says_what_to_put_on_comput
     key = config / "host.key"
     assert key.stat().st_mode & 0o777 == 0o600 and key.read_text().strip() in done.stdout
     assert (config / "tools.toml").stat().st_mode & 0o777 == 0o600
-    assert sorted(path.name for path in (prefix / "tools").iterdir()) == ["code.py", "files.py"] and (prefix / "README.md").exists()
+    assert sorted(path.name for path in (prefix / "tools").iterdir()) == ["files.py"] and (prefix / "README.md").exists()
     settings = (config / "tools.toml").read_text()
-    assert f'[files]\nfolders = ["{shared}"]' in settings and "# [code]" in settings  # code is written ready to fill in
+    assert f'[files]\nfolders = ["{shared}"]' in settings and "[code]" not in settings
     assert '[servers.nas]\nurl = "http://' in done.stdout and f':{port}/mcp"\nkey_file = "../keys/nas.key"\ndescription = "the NAS"\nlevel = "normal"' in done.stdout
     assert f"sudo ufw allow from 10.0.0.5 to any port {port} proto tcp" in done.stdout
     unit = (home / ".config" / "systemd" / "user" / "toollocker-host.service").read_text()
@@ -68,7 +68,7 @@ def test_it_sets_up_one_service_for_a_tool_folder_and_says_what_to_put_on_comput
     server = serving(home, port)
     try:
         secret = key.read_text().strip()
-        assert [tool["name"] for tool in ask(port, secret, "tools/list").json()["result"]["tools"]] == ["list_folder", "read_file"]  # code has no section
+        assert [tool["name"] for tool in ask(port, secret, "tools/list").json()["result"]["tools"]] == ["list_folder", "read_file"]
         read = ask(port, secret, "tools/call", {"name": "read_file", "arguments": {"file": str(shared / "note.txt")}})
         assert read.json()["result"]["content"][0]["text"] == "1\thello\n" and ask(port, "", "tools/list").status_code == 401
     finally:
@@ -102,25 +102,14 @@ def test_it_changes_nothing_when_asked_for_something_it_cannot_do(tmp_path):
     assert not (tmp_path / ".config").exists() and not (tmp_path / ".local").exists()
 
 
-def test_installed_code_host_includes_grouped_developer_tools(tmp_path):
-    import json
-    home, repo, port = tmp_path / 'home', tmp_path / 'repo', free_port()
-    home.mkdir()
-    repo.mkdir()
-    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
-    (repo / 'example.py').write_text('def example():\n    """Installed source search works."""\n    pass\n')
-    subprocess.run(['git', '-C', str(repo), 'add', 'example.py'], check=True)
-    done = install(home, '--name', 'code', '--code', str(repo), '--port', str(port), '--bind', '127.0.0.1')
+def test_a_host_set_up_before_the_code_tools_were_retired_loses_them(tmp_path):
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    prefix = tmp_path / ".local/share/toollocker-host"
+    (prefix / "tools").mkdir(parents=True)
+    (prefix / "tools/code.py").write_text("old\n")
+    (prefix / "developer_tools").mkdir()
+    done = install(tmp_path, "--name", "nas", "--files", str(shared), "--no-start")
     assert done.returncode == 0, done.stderr
-    config = home / '.config/toollocker-host'
-    with (config / 'tools.toml').open('a') as stream:
-        stream.write(f'\nindex_directory = {json.dumps(str(home / "cache"))}\n')
-    server = serving(home, port)
-    try:
-        key = (config / 'host.key').read_text().strip()
-        result = ask(port, key, 'tools/call', {'name': 'docstring_search', 'arguments': {'query': 'Installed source'}}).json()['result']
-        assert not result['isError'], result
-        assert json.loads(result['content'][0]['text'])['hits'][0]['qualname'] == 'example'
-    finally:
-        server.kill()
-        server.wait()
+    assert sorted(path.name for path in (prefix / "tools").iterdir()) == ["files.py"]
+    assert not (prefix / "developer_tools").exists()

@@ -1032,16 +1032,14 @@ adapter host has not been verified. The existing control node Hermes adapter was
 
 ### Remote tool hosts
 
-A machine that holds files or repositories for the ToolLocker on compute is set up with
+A machine that holds files for the ToolLocker on compute is set up with
 [scripts/install-tool-host.sh](../scripts/install-tool-host.sh) (milestones 73 and 74), run there
-as the account that may read them, from a copy of the suite. It needs Python 3.11 or newer, and
-git for `--code`; it installs no package. It copies the tool host (`toollocker/__init__.py`,
+as the account that may read them, from a copy of the suite. It needs Python 3.11 or newer; it installs no package. It copies the tool host (`toollocker/__init__.py`,
 `toollocker/tools/__init__.py` and `__main__.py`) into `~/.local/share/toollocker-host`, the
-suite's `files.py` and `code.py` into the tool folder `~/.local/share/toollocker-host/tools`, and
+suite's `files.py` into the tool folder `~/.local/share/toollocker-host/tools`, and
 [toollocker/README.md](../toollocker/README.md), which says how to add a tool, beside it. It keeps
 its key in `~/.config/toollocker-host/host.key` (mode 600), writes the tool settings
-`~/.config/toollocker-host/tools.toml` (mode 600) the first time from `--files` and
-`--code`, and writes the
+`~/.config/toollocker-host/tools.toml` (mode 600) the first time from `--files`, and writes the
 one systemd user unit `toollocker-host.service` on `--port` (9100 unless given), optionally
 bound to one IP with `--bind ADDRESS`. The unit limits memory to 512 MiB and tasks to 32, uses
 an owner-only umask and grants no new privileges. `--no-start`
@@ -1050,7 +1048,7 @@ compute's `settings/toollocker.toml`, which are carried by hand, followed by a T
 It does not change the firewall: admit only compute to the printed port, or use a Tailscale ACL.
 `sudo loginctl enable-linger USER` keeps the unit running while nobody is signed in. Running it
 again replaces the suite's own files and the unit, and keeps the key, the settings and every
-other tool file; once the settings exist it refuses `--files` and `--code`, and folders are
+other tool file; once the settings exist it refuses `--files`, and folders are
 changed in `tools.toml`. On 2026-10-16 the scoped control node was installed on
 `192.168.1.10:9100` with a private-interface bind and a harmless fixture folder; its unit
 was active and the compute ToolLocker discovered two tools. Authorized read, missing/wrong-key

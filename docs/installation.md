@@ -231,7 +231,7 @@ docker compose -f tests/docker/qualification/compose.yaml -f tests/docker/qualif
 ## ToolLocker on the console machine
 
 New **Console only** and **Everything on this machine** installations include ToolLocker with
-the bundled file and code tools. **GPU node** installs omit the gateway; remote tool servers
+the bundled file tools. **GPU node** installs omit the gateway; remote tool servers
 can still run there and connect to the control node. Both installers use this ownership in their presets.
 Voice remains optional in `install.sh`; the lower-level `scripts/install-suite.sh` presets also
 select the corresponding voice services before its editable checklist.

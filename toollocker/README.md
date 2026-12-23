@@ -24,12 +24,11 @@ For a fresh installation, choose one of these options in `./install.sh`:
 New control node installations write `settings/toollocker.toml`, configure local MCP routing in
 `settings/weightroom.toml`, and install `toollocker.service`. The gateway inherits the console's
 SQLite or PostgreSQL accounts/event store; it needs no local LoadCoach or separate identity
-database. The installer creates `data/shared/` and registers these bundled servers:
+database. The installer creates `data/shared/` and registers this bundled server:
 
 | Server | Default resource on the control node | Offered tools |
 |---|---|---|
 | `files` | The installation's `data/shared/` folder | `files__list_folder`, `files__read_file` |
-| `code` | The installation's Git repository | Repository listing, search, status, history and changes under `code__*` |
 
 The caller's permissions still determine which tools are offered and callable. A tool hosted on
 an unavailable machine remains unavailable even when the control node gateway is running.
@@ -110,12 +109,6 @@ command = [
 ]
 description = "Shared files on the console"
 level = "normal"
-
-[servers.code]
-command = [
-    "/home/you/openWeightGym/.venv/bin/python", "-m", "toollocker.tools.code",
-    "/home/you/openWeightGym",
-]
 ```
 
 Use `front`, omitting `loadcoach`: this shares the console's existing SQLite or PostgreSQL accounts
@@ -308,8 +301,7 @@ tools still obey the existing account, group, sensitivity and tool-set rules.
 
 For machine-file configuration, add one `[servers.NAME]` section to the gateway configuration. Use `command = ["/absolute/program", "argument"]`
 for an MCP stdio server. The command is fixed operator configuration; tool arguments travel over
-MCP, not through a shell. For code tools, use `.venv/bin/python -m toollocker.tools.code` followed
-by absolute repository paths; `git` must be installed on that host.
+MCP, not through a shell.
 
 For an HTTP server, use `url = "https://HOST/mcp"` and `key_file = "../keys/HOST.key"` instead of
 `command`. The owner-readable key file contains that upstream server's bearer key, not the

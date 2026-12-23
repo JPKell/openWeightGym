@@ -32,8 +32,8 @@ def copied(tmp_path):
     )
     (folder / "toollocker.toml").write_text(
         '[servers.files]\ncommand = [\n  "/home/me/openWeightGym/.venv/bin/python", "-m", "toollocker.tools.files",\n'
-        '  "/home/me/openWeightGym/data/shared",\n]\n[servers.code]\ncommand = ["/home/me/openWeightGym/.venv/bin/python", '
-        '"-m", "toollocker.tools.code", "/home/me/openWeightGym"]\n'
+        '  "/home/me/openWeightGym/data/shared",\n]\n[servers.mine]\ncommand = ["/home/me/openWeightGym/.venv/bin/python", '
+        '"-m", "toollocker.tools", "/home/me/openWeightGym"]\n'
     )
     return folder
 

@@ -210,7 +210,7 @@
           <label for="every_tool" class="form-check-label">Every tool, also those added later <small class="text-secondary">off, only those listed below</small></label>
         </div>
         <label for="tools" class="form-label visually-hidden">Tools</label>
-        <textarea id="tools" name="tools" rows="3" class="form-control form-control-sm font-monospace" placeholder="nas__*&#10;code__search">{{ (showing.tools if showing.tools is not string else [])|join("\n") }}</textarea>
+        <textarea id="tools" name="tools" rows="3" class="form-control form-control-sm font-monospace" placeholder="nas__*&#10;files__read_file">{{ (showing.tools if showing.tools is not string else [])|join("\n") }}</textarea>
       {% endcall %}
 
       <div class="account-save-bar">

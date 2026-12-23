@@ -20,7 +20,7 @@ from front_helpers import front_of
 from toollocker import door as door_module
 from toollocker.door import Config, build_app, load_config
 from toollocker.servers import Remote, ToolProblem
-from toollocker.tools import code, describe, files, load
+from toollocker.tools import describe, files, load
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_tool_server.py"))]
 
@@ -501,9 +501,8 @@ def test_the_tool_host_is_a_server_the_door_can_start(tmp_path):
 
 def test_the_suites_own_tools_load_from_their_folder_like_any_others(tmp_path):
     folder = Path(files.__file__).parent
-    subprocess.run(["git", "init", "-q", str(tmp_path / "repo")], check=True)
-    tools = load(folder, {"files": {"folders": [str(tmp_path)]}, "code": {"repositories": [str(tmp_path / "repo")]}})
-    assert [one.__name__ for one in tools] == [one.__name__ for one in code.TOOLS] + ["list_folder", "read_file"]
+    tools = load(folder, {"files": {"folders": [str(tmp_path)]}})
+    assert [one.__name__ for one in tools] == ["list_folder", "read_file"]
 
 
 # ---- the tool servers written here ------------------------------------------------------------
@@ -538,36 +537,6 @@ def test_files_shows_what_is_under_its_folders_and_nothing_hidden_private_or_out
                     root / ".." / "elsewhere" / "b.txt", root / "missing.txt"):  # fmt: skip
         with pytest.raises(ValueError):
             files.read_file(str(refused))
-
-
-def test_code_reads_a_repository_through_git_and_takes_no_options_from_the_model(tmp_path, monkeypatch):
-    def git(*arguments):
-        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=T", "-c", "user.email=t@t", *arguments], check=True, capture_output=True)
-
-    git("init", "-b", "main")
-    (tmp_path / "hello.py").write_text("print('hello')\n")
-    git("add", "hello.py")
-    git("commit", "-m", "first")
-    (tmp_path / "secret.env").write_text("print('hello') but never committed\n")
-    monkeypatch.setattr(code, "REPOS", [str(tmp_path)])
-
-    assert code.search("print\\(") == "hello.py:1:print('hello')\n"  # tracked files only
-    assert code.search("nowhere") == "Nothing found."
-    assert "?? secret.env" in code.status(tmp_path.name)
-    assert code.log().strip().endswith("T: first")
-    assert "+print('hello')" in code.diff(commit="HEAD")
-    with pytest.raises(ValueError):
-        code.diff(commit=f"--output={tmp_path}/written")
-    with pytest.raises(ValueError):
-        code.status("/somewhere/else")
-    assert code.search("--help") == "Nothing found."  # a pattern is never taken for an option
-    assert not (tmp_path / "written").exists()
-
-    # A folder that holds repositories stands for each of them. Other folders in it are not taken.
-    (tmp_path / "not-a-repository").mkdir()
-    assert code.find_repositories(tmp_path) == [str(tmp_path)]
-    assert code.find_repositories(tmp_path.parent) == [str(tmp_path)]
-    assert code.repositories() == str(tmp_path)
 
 
 def test_tool_host_ids_cover_errors_and_journals_exclude_query_credentials(tmp_path):

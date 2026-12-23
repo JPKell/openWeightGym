@@ -162,7 +162,7 @@ relative links start from the repository root.
 | [Voice specification](voice.md), [voice brief](../voice/README.md), [desktop instructions](../desktop/README.txt) | Speech/client protocols, capacity and device acceptance. |
 | [Plugin guide](../plugins/README.md), [specification](plugins/SPEC.md), [Hermes](../plugins/hermes/README.md) | Adapter runtime, permissions, authoring and delivery. |
 | [Tool authoring](../toollocker/README.md) | Tool folders and remote hosts; shipped with each host. |
-| [Developer tools](../developer_tools/README.md) | Code/docs MCP tools, automatic source graph, docstring vectors and extension checks. |
+| [Developer tools](../developer_tools/README.md) | Docs MCP tools, external developer integrations and extension checks. |
 | [Application sweep](application-sweep-2026-10-20.md) | Retained delivery/acceptance evidence, including the clean-install acceptance contract. |
 | [Backlog](backlog.md) | Every open plan item, QA proposal and maintenance candidate, and where retired plans went. |
 | [Arithmetic audit](benchmarks/arithmetic-audit.md), [case contract](benchmarks/arithmetic-v3.md), [qualification](benchmarks/qualification-2026-10-15.md) | Versioned benchmark evidence; status remains in the ledger. |

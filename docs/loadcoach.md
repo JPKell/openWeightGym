@@ -2174,14 +2174,14 @@ For fresh-install requirements, installing the gateway on the control node and a
 [ToolLocker setup and adding tools](../toollocker/README.md), also available at **Docs → Modules → ToolLocker**.
 
 The ToolLocker is a second program in this repository. LoadCoach is the door to the models. The
-ToolLocker is the door to tools: reading files, looking at code, and whatever is added later. It has its own port, its own settings file and its own service, and it shares
-the control node's users, groups and event log. The gateway now runs on the control node; file/code tools remain on
+ToolLocker is the door to tools: reading files, the documentation, and whatever is added later. It has its own port, its own settings file and its own service, and it shares
+the control node's users, groups and event log. The gateway now runs on the control node; file tools remain on
 their owning hosts. [Current relocation contract](operations.md#control-node-toollocker-relocation-milestone-128).
 
 ```text
               ┌─ LoadCoach, port 8442 ──── llama-server ── GPUs
 harness ──────┤     same key, same groups, same event log
-              └─ ToolLocker, port 8443 ──── tool servers ── files, code
+              └─ ToolLocker, port 8443 ──── tool servers ── files, docs
 ```
 
 It exists for two reasons. A harness on another machine can use tools that live on this one,
@@ -2196,7 +2196,6 @@ level, and a caller whose group is not cleared for that level never sees the too
 | [`toollocker/tools/__main__.py`](../toollocker/tools/__main__.py) | about 35 | The tool host: `python -m toollocker.tools FOLDER` serves every tool in a tool folder |
 | [`toollocker/README.md`](../toollocker/README.md) | | How to add a tool: written for whoever adds one, and copied to each remote tool host |
 | [`toollocker/tools/files.py`](../toollocker/tools/files.py) | about 90 | `list_folder` and `read_file` |
-| [`toollocker/tools/code.py`](../toollocker/tools/code.py) | about 115 | `repositories`, `status`, `log`, `diff` and `search` in git repositories |
 
 ### Ideas you need
 
@@ -2209,7 +2208,7 @@ its client.
 or an `error`. A message with no `id` is a notification: nothing is sent back.
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "code__search", "arguments": {"pattern": "def chain_hash"}}}
+{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "files__read_file", "arguments": {"file": "/srv/shared/notes.txt"}}}
 {"jsonrpc": "2.0", "id": 7, "result": {"content": [{"type": "text", "text": "..."}], "isError": false}}
 ```
 
@@ -2246,8 +2245,8 @@ One MCP server at `http://<compute address>:8443/mcp`. The key is a LoadCoach AP
 `Authorization: Bearer <key>`. A harness that cannot set headers puts it in the address:
 `/mcp?key=<key>`.
 
-Each tool is offered under its server's name, two underscores, and its own name: `code__search`,
-`files__read_file`. So two servers may each have a `search`. The description and parameters are
+Each tool is offered under its server's name, two underscores, and its own name: `files__read_file`,
+`nas__read_file`. So two servers may each have a `read_file`. The description and parameters are
 the tool server's own, passed through untouched.
 
 `/mcp` offers every tool the caller's level allows. `/mcp/NAME` is a tool set: a second address
@@ -2285,7 +2284,7 @@ needs no key to load because it contains no secrets. Its script has no automated
 
 ### The life of one tool call
 
-1. The harness sends `tools/call` for `code__search` to `/mcp`, with its key.
+1. The harness sends `tools/call` for `files__read_file` to `/mcp`, with its key.
 2. `mcp` in `door.py` looks the key up in the users file. No user, no answer: `401`, and a
    `refused` entry in the log.
 3. It works out which tools this caller may use at this address: those whose level is at or
@@ -2513,22 +2512,9 @@ token, even inside a folder that was named.
 
 `read_file` returns numbered lines, 400 at a time unless asked otherwise.
 
-### `tools/code.py`
-
-Its `setup` says which repositories it may read: `repositories` in its `[code]` section, or, run
-alone, its arguments. Each is a repository, or a folder that holds
-repositories. **`find_repositories`** turns the second kind into every repository directly
-inside it, looking no deeper. `repositories` is a tool that lists them, so a model can find
-out what there is. Everything is asked of `git`, through the one function
-**`git(repo, *arguments)`**. So only files git tracks are searched, and a file that
-was never committed is not seen.
-
-`status`, `log`, `diff` and `search` each run one git command in the repository named, or in
-the first one when none is named. Three things keep a model's
-arguments from doing more than asked: a commit that starts with a dash is refused, since git
-would take it for an option; a search pattern is passed after `-e` and a path after `--`, where
-git takes nothing for an option; and `diff` is told never to run a program the repository
-names. `GIT_OPTIONAL_LOCKS=0` keeps even `status` from writing.
+The suite also had `tools/code.py`, git status, history, diffs and search in allowed
+repositories. It was removed on 2026-12-23: a development tool, used twice in production, and the
+control node's containers carry no git.
 
 ### Configuration
 
@@ -2557,18 +2543,19 @@ Streamable HTTP, can be a section here, not only the ones in this repository.
 
 **A remote tool host is installed with one script**, run on that machine from a copy of the
 suite: [`scripts/install-tool-host.sh`](../scripts/install-tool-host.sh). It needs Python 3.11 or
-later, for `tomllib`, and git only for `--code`. It checks what it is asked before it changes
+later, for `tomllib`. It checks what it is asked before it changes
 anything, then:
 
 1. copies the tool host (`toollocker/__init__.py`, `toollocker/tools/__init__.py` and
-   `__main__.py`) into `~/.local/share/toollocker-host`, the suite's own `files.py` and `code.py`
+   `__main__.py`) into `~/.local/share/toollocker-host`, the suite's own `files.py`
    into the tool folder `~/.local/share/toollocker-host/tools`, and `toollocker/README.md` beside
    it. Nothing beyond Python's own library is needed;
 2. makes a key in `~/.config/toollocker-host/host.key`, readable only by its owner, unless one is
    there already;
 3. the first time, writes the tool settings `~/.config/toollocker-host/tools.toml`: `[files]`
-   with the `--files` folders and `[code]` with the `--code` ones, a section not asked for written
-   as a comment. Once they exist it never changes them, and refuses `--files` and `--code`;
+   with the `--files` folders, written as a comment when none is given. Once they exist it never
+   changes them, and refuses `--files`. A host set up before the code tools were retired loses
+   their `code.py` on the next run;
 4. writes `toollocker-host.service`, one systemd user unit with a 512 MiB memory ceiling,
    32-task limit, owner-only umask and no new privileges, that runs
    `python3 -m toollocker.tools` on the tool folder with the settings, `--http PORT` (9100 unless
@@ -2578,7 +2565,7 @@ anything, then:
 
 ```bash
 scripts/install-tool-host.sh --name nas --description "the NAS: family files" \
-    --files /srv/photos --files /srv/documents --code /srv/repos \
+    --files /srv/photos --files /srv/documents \
     --bind 192.168.1.10 --compute 192.168.1.20
 ```
 
@@ -2751,7 +2738,7 @@ curl -X POST http://127.0.0.1:8443/mcp -H 'Authorization: Bearer <key>' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 
 curl -X POST http://127.0.0.1:8443/mcp -H 'Authorization: Bearer <key>' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"code__status","arguments":{}}}'
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"files__list_folder","arguments":{}}}'
 
 .venv/bin/loadcoach log --kind tool --follow
 ```

@@ -31,8 +31,9 @@ until then.
    certificate names are unchanged).
 2. **The services run as the installation account** (`OWG_UID:OWG_GID`, jpk 1000:1000), not the
    template's 10001: the stores and keys are its own (0600) and no file changes owner.
-3. **No git in the runtime image.** The runbook said ToolLocker's code tool reads repository history; it
-   does not (ToolLocker never calls git). git only labelled the version (the Components page and the voice
+3. **No git in the runtime image.** Corrected 2026-12-23: ToolLocker's code tool did run git (status, log,
+   diff, grep) on the checkout; the rehearsal found it, and the owner removed the code tool from the
+   repository rather than add git (CHANGELOG). git only labelled the version (the Components page and the voice
    gateway's status); the build records the commit and tag in `OWG_COMMIT`/`OWG_TAG` and both labels read
    them when there is no repository.
 4. **The suite's paths.** The code is at `/app`; `/srv/suite/openweightgym/{data,settings,keys}` are
@@ -90,7 +91,8 @@ nodes or send anything, and checks each one's `/health/ready` from inside.
 2. `owg data-fingerprint --output ~/fingerprint-before.json`.
 3. `systemctl --user stop weightroom turnstile toollocker`, then `systemctl --user disable` them (not deleted).
 4. Final backup, verified (the built-in control node backup, `data/backups`).
-5. `sudo install -d -o jpk -g jpk -m 0750 /srv/suite/openweightgym`, then copy `data`, `settings` and `keys`
+5. Remove `[servers.code]` from the checkout's `settings/toollocker.toml` (backed up beside it): the code
+   tool is gone. Then `sudo install -d -o jpk -g jpk -m 0750 /srv/suite/openweightgym`, and copy `data`, `settings` and `keys`
    there with `cp -a` (owner and modes kept). The checkout's own folders stay as they are, for going back.
 6. `.venv/bin/python scripts/compose-settings.py --settings /srv/suite/openweightgym/settings
    --from-root ~/openWeightGym`, read what it prints, then again with `--apply`. Only the copy changes.
