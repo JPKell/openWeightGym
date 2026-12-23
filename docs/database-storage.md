@@ -514,8 +514,12 @@ If rollback fails, services are stopped and maintenance stays closed for operato
    checks read existing saved evidence. The checks run both on the target and on rollback.
    They require content assertions in all six categories, not just successful HTTP statuses.
    Sign-in headers and password bodies live in separate owner-only JSON files named by
-   `headers_file` and `body_file`. A registered sign-in application's header file has an
-   `authorization` entry; the body file has `name` and `password` (and `code` if required).
+   `headers_file` and `body_file`. The body file has `name` and `password` (and `code` if
+   required). The sign-in route accepts a password only from the machine itself or from a caller
+   whose API key has the `sign-in` ability, as Weight Room's key does. When the checks reach it
+   from the same machine, the header file is `{}`. Otherwise it has an `authorization` entry,
+   `Bearer` and a key with `sign-in`; such a key can try any account's password, so prefer
+   running the checks where they reach the route from the machine itself.
    A fixed authenticator code can expire during a long migration, so prepare acceptance access
    appropriate to the maintenance window. `${session}` is extracted from the sign-in result
    and retained in worker memory only. JSON assertion paths use dot-separated keys/array indexes;
