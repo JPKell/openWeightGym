@@ -273,7 +273,7 @@ site_banner = { text = "", level = "info", ends_at = "" }
 
 # Starting theme for accounts without an explicit theme in this browser. Personal
 # choices win; Appearance > Use default resumes inheritance. Appearance: system/light/dark.
-default_palette = "slate"
+default_palette = "harbour"
 default_appearance = "system"
 
 # New text chat default: model or role name. Empty/unavailable falls back to the first

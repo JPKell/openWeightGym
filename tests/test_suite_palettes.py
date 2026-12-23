@@ -40,3 +40,13 @@ def test_the_picker_and_the_setting_list_the_same_sixteen_suite_themes():
     assert set(LEGACY_PALETTES.values()) <= set(PALETTES) and len(LEGACY_PALETTES) == 17
     legacy = dict(re.findall(r'"?([a-z-]+)"?: "([a-z]+)"', script.split("const legacy = {", 1)[1].split("};", 1)[0]))
     assert legacy == LEGACY_PALETTES
+
+
+def test_the_shipped_defaults_start_on_the_catalogue_theme():
+    import tomllib
+
+    root = Path(__file__).resolve().parents[1]
+    shipped = tomllib.loads((root / "settings/defaults/weightroom.toml").read_text())
+    assert shipped["default_palette"] == get("weightroom", "default_palette").default == "harbour"
+    example = (root / "settings/examples/weightroom.toml").read_text()
+    assert '# default_palette = "harbour"' in example
