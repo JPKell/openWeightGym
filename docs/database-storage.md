@@ -733,9 +733,39 @@ The owner chose SQLAlchemy 2 and Alembic for the front's stores on suite Postgre
   refused), re-checks the event log's hash chain entry by entry, and compares the schema ledgers. Any difference
   is an error before the store is used. Reports hold names, counts and digests only.
 
-Still open before a live move (owner, see `docs/migration/phase8-rehearsal.md`): the suite server accepts an app
-only over TLS from its compose subnet, so the native front reaches it after the phase 9 switchover; and `new-app.sh`
-makes one database, while each store keeps its own ledger and the tooling here works in `public`.
+### The front's stores on the suite server
+
+The owner chose a database per store, after the phase 9 switchover (2026-12-23; `docs/migration/phase8-rehearsal.md`).
+`galaxy-standards/ops/postgres/new-app.sh openweightgym --databases accounts,roles,chat,benchmarks,plugins,alerts,schedules
+--owner 1000:1000` makes `openweightgym_<store>` for each, owned by `openweightgym_migrate`, used by `openweightgym`,
+reachable only over TLS from the control node's compose network `10.89.21.0/24`. It writes
+`/srv/suite/secrets/openweightgym/database_url_<store>` and `database_url_migrate_<store>`, 0400 for the account the
+containers run as. Each store then reads:
+
+```toml
+[databases.stores.accounts]
+engine = "postgresql"
+dsn_file = "/srv/suite/secrets/openweightgym/database_url_accounts"
+migrate_dsn_file = "/srv/suite/secrets/openweightgym/database_url_migrate_accounts"
+```
+
+- **Two roles.** The programs connect with `dsn_file`, a role that may read and write rows and change nothing else
+  (suite DATA-001). A store whose ledger is current opens without any DDL: `db/migrations.py` checks the ledger with
+  plain SELECTs first. A pending migration is refused with a `PermissionError` naming `db.upgrade`.
+- **Migrations** (`db/upgrade.py`, `python -m db.upgrade --config settings/weightroom.toml`): connected with each
+  store's `migrate_dsn_file`, it brings every stream the store's ledger records to its newest migration and leaves a
+  current store alone. On a control node in Docker, `owg restart` runs it in a one-off Turnstile container before
+  the programs start, for every settings file that names a `migrate_dsn_file`, and starts nothing if it fails. A
+  stream a store has never had is made by its program, so a release adding one to a PostgreSQL store says so.
+- **Addresses.** The suite writes `postgresql+asyncpg://…`; `db/drivers/postgresql.py` `read_dsn` drops the driver
+  suffix for libpq, and every reader (psycopg, SQLAlchemy, `pg_dump`) goes through it. `compose.yaml` sets
+  `PGSSLMODE=verify-full` and `PGSSLROOTCERT` to the mounted suite CA, so every connection checks the server's
+  certificate and its name, `postgres.suite.internal`.
+- **Backups.** The image carries `postgresql-client-18` (apt.postgresql.org; Debian's is 17), so OWG's own verified
+  backups dump these stores with `pg_dump --format=custom` and check them with `pg_restore`, as for SQLite stores.
+  The suite's nightly hook copies those sets; `pg_dumpall` there keeps the roles.
+- **Maintenance.** `VACUUM` from the DB operations desk runs as the data-only role, which PostgreSQL lets vacuum
+  only tables it owns; the server's autovacuum does the routine work.
 
 ## DB operations desk
 

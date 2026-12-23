@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Callable, Iterable
+from typing import Any, Callable, Iterable
 
 from .database import Database
 
@@ -62,6 +62,23 @@ def run(database: Database, connection, stream: str, migrations: Iterable[Migrat
     versions = [migration.version for migration in ordered]
     if versions != sorted(set(versions)) or any(version < 1 for version in versions):
         raise ValueError(f"{stream}: migration versions must be unique positive numbers in order")
+    if database.engine == "postgresql":
+        if current(connection, stream, ordered):
+            return
+        try:
+            return _apply(database, connection, stream, ordered)
+        except Exception as problem:
+            if type(problem).__name__ != "InsufficientPrivilege":
+                raise
+            raise PermissionError(
+                f"{stream}: schema migrations are pending and this role may not apply them; "
+                "run python -m db.upgrade with the store's migrate_dsn_file (owg restart does)"
+            ) from None
+    _apply(database, connection, stream, ordered)
+
+
+def _apply(database: Database, connection: Any, stream: str, ordered: list[Migration]) -> None:
+    """Apply what the ledger lacks, under the engine's migration lock."""
     with database.migration_lock(connection, stream):
         connection.execute(
             "CREATE TABLE IF NOT EXISTS suite_schema_migrations ("
@@ -96,6 +113,19 @@ def run(database: Database, connection, stream: str, migrations: Iterable[Migrat
                 "INSERT INTO suite_schema_migrations(stream, version, name, applied) VALUES (?, ?, ?, ?)",
                 (stream, migration.version, migration.name, time.time()),
             )
+
+
+def current(connection: Any, stream: str, migrations: list[Migration]) -> bool:
+    """Whether the ledger already records every migration under its current stream and name.
+
+    Read with plain SELECTs, so a PostgreSQL runtime role with data rights only (suite DATA-001)
+    opens a store that is up to date; anything to apply, rename or create needs the migrate role
+    (`python -m db.upgrade`). As with applying, the caller's transaction ends the read.
+    """
+    found = connection.execute("SELECT to_regclass('suite_schema_migrations') IS NOT NULL").fetchone()[0]
+    applied = dict(connection.execute(
+        "SELECT version, name FROM suite_schema_migrations WHERE stream = ?", (stream,)).fetchall()) if found else {}
+    return bool(applied) and all(applied.get(migration.version) == migration.name for migration in migrations)
 
 
 def version(connection, stream: str) -> int:

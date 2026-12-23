@@ -10,7 +10,7 @@ from typing import Mapping
 from .database import Database, DatabaseConfigurationError, DatabaseSource, Store, database
 
 NAME = re.compile(r"[a-z][a-z0-9_.-]{0,127}")
-STORE_FIELDS = {"engine", "path", "dsn_file", "display_name", "options"}
+STORE_FIELDS = {"engine", "path", "dsn_file", "migrate_dsn_file", "display_name", "options"}
 
 
 @dataclass(frozen=True)
@@ -83,6 +83,11 @@ class DatabaseRegistry:
                 path = str((base / path).resolve()) if not Path(path).is_absolute() else path
             if dsn_file:
                 dsn_file = str((base / dsn_file).resolve()) if not Path(dsn_file).is_absolute() else dsn_file
+            migrate_dsn_file = values.get("migrate_dsn_file", "")
+            if not isinstance(migrate_dsn_file, str):
+                raise DatabaseConfigurationError(f"store {name!r}: migrate_dsn_file must be a path")
+            if migrate_dsn_file and not Path(migrate_dsn_file).is_absolute():
+                migrate_dsn_file = str((base / migrate_dsn_file).resolve())
             display_name = values.get("display_name", "")
             if not isinstance(display_name, str):
                 raise DatabaseConfigurationError(f"store {name!r}: display_name must be text")
@@ -93,7 +98,7 @@ class DatabaseRegistry:
                 raise DatabaseConfigurationError(
                     f"store {name!r}: credentials belong in dsn_file, not options"
                 )
-            stores[name] = Database(Store(name, engine, path, dsn_file, display_name, options))
+            stores[name] = Database(Store(name, engine, path, dsn_file, display_name, options, migrate_dsn_file))
 
         for binding, store in raw_bindings.items():
             if not isinstance(binding, str) or not isinstance(store, str):

@@ -146,3 +146,106 @@ def streams_tables():
     from db.models import ACCOUNTS
 
     return set(ACCOUNTS.tables)
+
+
+@pytest.fixture
+def suite_roles(tmp_path):
+    """A database laid out as ops/postgres/new-app.sh makes one: owned by a migrate role, used by a data-only one."""
+    dsn_file = os.environ.get("SUITE_TEST_POSTGRES_DSN_FILE")
+    if not dsn_file:
+        pytest.skip("set SUITE_TEST_POSTGRES_DSN_FILE to run the move against PostgreSQL")
+    from psycopg import conninfo, sql
+
+    admin = Database.postgresql(dsn_file, "admin", "admin")
+    tag = uuid.uuid4().hex[:8]
+    name, mig, app = f"owg_roles_{tag}", f"owg_mig_{tag}", f"owg_app_{tag}"
+    with admin.connection() as connection:
+        connection.raw.autocommit = True
+        for role in (mig, app):
+            connection.raw.execute(sql.SQL("CREATE ROLE {} LOGIN").format(sql.Identifier(role)))
+        connection.raw.execute(sql.SQL("CREATE DATABASE {} OWNER {}").format(sql.Identifier(name), sql.Identifier(mig)))
+        connection.raw.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(name)))
+        connection.raw.execute(sql.SQL("GRANT CONNECT, TEMPORARY ON DATABASE {} TO {}").format(sql.Identifier(name), sql.Identifier(app)))
+    base = conninfo.conninfo_to_dict(Path(dsn_file).read_text().strip())
+    inside = Database.postgresql(_dsn(tmp_path / "admin.dsn", {**base, "dbname": name}), "inside", "inside")
+    with inside.connection() as connection:
+        connection.raw.autocommit = True
+        for statement in (
+            "ALTER SCHEMA public OWNER TO {mig}",
+            "REVOKE ALL ON SCHEMA public FROM PUBLIC",
+            "GRANT USAGE ON SCHEMA public TO {app}",
+            "ALTER DEFAULT PRIVILEGES FOR ROLE {mig} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {app}",
+            "ALTER DEFAULT PRIVILEGES FOR ROLE {mig} IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {app}",
+        ):
+            connection.raw.execute(sql.SQL(statement).format(mig=sql.Identifier(mig), app=sql.Identifier(app)))
+    # The suite's secrets name the async driver; the stores read them as they are.
+    url = "postgresql+asyncpg://{user}@/{db}?host={host}&port={port}"
+    files = {}
+    for role, kind in ((mig, "migrate"), (app, "runtime")):
+        file = tmp_path / f"database_url_{kind}"
+        file.write_text(url.format(user=role, db=name, host=base.get("host", ""), port=base.get("port", "5432")))
+        file.chmod(0o400)
+        files[kind] = file
+    yield files
+    with admin.connection() as connection:
+        connection.raw.autocommit = True
+        connection.raw.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+        for role in (mig, app):
+            connection.raw.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(role)))
+
+
+def _dsn(file: Path, parameters: dict) -> Path:
+    from psycopg import conninfo
+
+    file.write_text(conninfo.make_conninfo(**parameters))
+    file.chmod(0o600)
+    return file
+
+
+def test_a_moved_store_runs_with_the_data_only_role(suite_roles, tmp_path):
+    """The programs open a current store without DDL, as the suite's runtime role may do nothing else."""
+    from loadcoach.log import Log
+    from loadcoach.users import Users
+
+    source = tmp_path / "accounts.db"
+    accounts_store(source)
+    owner = Database.postgresql(suite_roles["migrate"], "accounts", "accounts")
+    assert move(source, owner)["state"] == "verified"
+    runtime = Database.postgresql(suite_roles["runtime"], "accounts", "accounts")
+    log = Log(runtime)
+    log.add("request", "done", "owner", "10.0.0.1", model="m")
+    users = Users(runtime, {})
+    assert users.by_name("owner")
+    with runtime.connection() as connection, pytest.raises(Exception, match="permission denied"):
+        connection.execute("CREATE TABLE stray (id INTEGER)")
+    for held in (log.db, users.db):
+        held.close()
+
+
+def test_pending_migrations_wait_for_the_migrate_role(suite_roles, tmp_path):
+    """A data-only role refuses a pending migration plainly; db.upgrade applies it as the owner."""
+    from db.schemas import STREAMS
+    from db.upgrade import upgrade
+    from loadcoach.users import Users
+
+    owner = Database.postgresql(suite_roles["migrate"], "accounts", "accounts")
+    behind = {**streams("accounts"), "loadcoach.users": len(STREAMS["loadcoach.users"]) - 1}
+    with owner.connection() as connection:
+        create_schema(owner, connection, behind)
+        connection.commit()
+    runtime = Database.postgresql(suite_roles["runtime"], "accounts", "accounts")
+    with pytest.raises(PermissionError, match="db.upgrade"):
+        Users(runtime, {})
+    settings = tmp_path / "weightroom.toml"
+    settings.write_text(
+        "[databases.stores.accounts]\n"
+        'engine = "postgresql"\n'
+        f'dsn_file = "{suite_roles["runtime"].name}"\n'
+        f'migrate_dsn_file = "{suite_roles["migrate"].name}"\n'
+        "[databases.bindings]\n"
+        '"weightroom.accounts" = "accounts"\n'
+    )
+    report = upgrade([settings], say=lambda _: None)
+    assert list(report["accounts"]) == ["loadcoach.users"]
+    assert upgrade([settings], say=lambda _: None) == {"accounts": {}}  # a current store is left alone
+    Users(runtime, {}).db.close()

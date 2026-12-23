@@ -123,6 +123,8 @@ compose_control() {
         ui_step "Stop ${chosen[*]} for restart" -- owg_compose stop "${chosen[@]}" || failed=1
         ((failed == 0)) || return 1
       fi
+      ui_step "Bringing PostgreSQL stores' schemas up to date" -- compose_upgrade_schema || failed=1
+      ((failed == 0)) || return 1
       ui_step "Start ${chosen[*]} (openweightgym:$APP_VERSION)" -- owg_compose up -d --no-build --force-recreate "${chosen[@]}" || failed=1
       ((failed == 0)) && { ui_step "Waiting for ${chosen[*]} to be healthy" -- compose_wait "${chosen[@]}" || failed=1; }
       if ((failed == 0)); then
@@ -135,6 +137,19 @@ compose_control() {
       fi ;;
   esac
   return "$failed"
+}
+
+# Stores on the suite's PostgreSQL are reached by the programs with a role that may change no schema, so
+# their migrations run first, once, with each store's migrate_dsn_file (db/upgrade.py). Only settings
+# files that name a migrate role are passed; SQLite stores still migrate as their programs open them.
+compose_upgrade_schema() {
+  local suite=${RECEIPT[suite_dir]:-/srv/suite/openweightgym} name
+  local -a configs=()
+  for name in weightroom turnstile toollocker; do
+    grep -qs '^[[:space:]]*migrate_dsn_file[[:space:]]*=' "$suite/settings/$name.toml" && configs+=(--config "settings/$name.toml")
+  done
+  ((${#configs[@]})) || return 0
+  owg_compose run --rm --no-deps -T turnstile python -m db.upgrade "${configs[@]}"
 }
 
 # owg rollback: start the image the last restart replaced.

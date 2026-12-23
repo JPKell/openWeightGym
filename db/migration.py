@@ -114,7 +114,7 @@ def database(values, base=None):
     """Resolve one profile store into its configured database binding."""
     values = dict(values)
     name = values.pop("name", "migration_target")
-    for key in ("path", "dsn_file"):
+    for key in ("path", "dsn_file", "migrate_dsn_file"):
         if values.get(key) and base is not None:
             values[key] = str((Path(base) / values[key]).resolve())
     return Database(Store(name=name, **values))

@@ -29,15 +29,10 @@ def _parameters(database: Database, dbname: str | None = None) -> tuple[dict, st
         from psycopg.conninfo import conninfo_to_dict
     except ImportError:
         raise DriverUnavailable("PostgreSQL tools require openWeightGym's postgresql extra") from None
+    from .drivers.postgresql import read_dsn
+
     secret = Path(database.store.dsn_file)
-    try:
-        if secret.stat().st_mode & 0o077:
-            raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file must be owner-readable only")
-        raw = secret.read_text().strip()
-    except OSError as problem:
-        raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file cannot be read: {problem}") from None
-    if not raw:
-        raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file is empty")
+    raw = read_dsn(secret)
     try:
         parameters = conninfo_to_dict(raw)
     except Exception:
@@ -58,7 +53,7 @@ def redacted_error(database: Database, problem: BaseException) -> str:
                 message = message.replace(raw, "[redacted DSN]")
         except OSError:
             pass
-        message = re.sub(r"(postgres(?:ql)?://[^:/\s]+:)[^@\s]+@", r"\1[redacted]@", message, flags=re.IGNORECASE)
+        message = re.sub(r"(postgres(?:ql)?(?:\+\w+)?://[^:/\s]+:)[^@\s]+@", r"\1[redacted]@", message, flags=re.IGNORECASE)
         message = re.sub(r"(?i)(password\s*=\s*)(?:'[^']*'|\"[^\"]*\"|\S+)", r"\1[redacted]", message)
     return re.sub(r"\s+", " ", message).strip()[:500]
 

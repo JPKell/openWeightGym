@@ -180,3 +180,23 @@ def test_versioned_migrations_are_idempotent_transactional_and_detect_drift(tmp_
     assert connection.execute("SELECT id FROM items ORDER BY id").fetchall() == [(1,)]
     with pytest.raises(RuntimeError, match="was 'seed items'"):
         migrate(database, connection, "test.items", (migrations[0], Migration(2, "changed name", "SELECT 1;")))
+
+
+def test_suite_database_urls_and_the_migrate_role_are_settings(tmp_path):
+    """The suite's secrets name the async driver; libpq reads the same address without it."""
+    from db.drivers.postgresql import read_dsn
+
+    url = tmp_path / "database_url_accounts"
+    url.write_text("postgresql+asyncpg://openweightgym:pw@postgres.suite.internal:5434/openweightgym_accounts\n")
+    url.chmod(0o400)
+    assert read_dsn(url) == "postgresql://openweightgym:pw@postgres.suite.internal:5434/openweightgym_accounts"
+    url.chmod(0o440)
+    with pytest.raises(DatabaseConfigurationError, match="owner-readable only"):
+        read_dsn(url)
+    registry = DatabaseRegistry.from_config(
+        {"stores": {"accounts": {"engine": "postgresql", "dsn_file": "url", "migrate_dsn_file": "migrate"}},
+         "bindings": {"weightroom.accounts": "accounts"}}, tmp_path)  # fmt: skip
+    store = registry.database("weightroom.accounts").store
+    assert (store.dsn_file, store.migrate_dsn_file) == (str(tmp_path / "url"), str(tmp_path / "migrate"))
+    with pytest.raises(DatabaseConfigurationError, match="migrate_dsn_file is for PostgreSQL"):
+        DatabaseRegistry.from_config({"stores": {"x": {"engine": "sqlite", "path": "x.db", "migrate_dsn_file": "m"}}}, tmp_path)

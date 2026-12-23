@@ -8,6 +8,27 @@ from pathlib import Path
 from ..database import DatabaseConfigurationError, DriverUnavailable
 
 
+def read_dsn(path: str | Path) -> str:
+    """Read an owner-only DSN file as libpq conninfo.
+
+    The suite's secrets name the async driver (`postgresql+asyncpg://`, ops/postgres/new-app.sh);
+    libpq takes the same address without the driver, so the suffix is dropped here.
+    """
+    secret = Path(path)
+    try:
+        if secret.stat().st_mode & 0o077:
+            raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file must be owner-readable only")
+        dsn = secret.read_text().strip()
+    except OSError as problem:
+        raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file cannot be read: {problem}") from None
+    if not dsn:
+        raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file is empty")
+    scheme, separator, rest = dsn.partition("://")
+    if separator and scheme.lower().startswith(("postgresql+", "postgres+")):
+        dsn = scheme.partition("+")[0] + "://" + rest
+    return dsn
+
+
 class PostgreSQLDriver:
     """Open psycopg connections while keeping DSNs out of ordinary configuration."""
 
@@ -31,16 +52,7 @@ class PostgreSQLDriver:
             raise DriverUnavailable(
                 "PostgreSQL store configured, but psycopg is not installed; install openWeightGym's postgresql extra"
             ) from None
-        secret = Path(store.dsn_file)
-        try:
-            mode = secret.stat().st_mode
-            if mode & 0o077:
-                raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file must be owner-readable only")
-            dsn = secret.read_text().strip()
-        except OSError as problem:
-            raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file cannot be read: {problem}") from None
-        if not dsn:
-            raise DatabaseConfigurationError(f"{secret}: PostgreSQL DSN file is empty")
+        dsn = read_dsn(store.dsn_file)
         selected = {**store.options, **options}
         isolation = selected.pop("isolation_level", object())
         clean = {key: value for key, value in selected.items() if key not in {"check_same_thread", "uri"}}

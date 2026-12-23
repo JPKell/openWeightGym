@@ -40,10 +40,16 @@ LABEL org.opencontainers.image.source="https://github.com/JPKell/openWeightGym" 
       org.opencontainers.image.version="${APP_VERSION}" \
       suite.standards="0.1.10"
 # ffmpeg: video frames and long audio on the control node (mirrorwall/video_media.py, soundroom/longform.py).
+# postgresql-client-18: pg_dump and pg_restore for the stores on the suite's Postgres (OWG's own
+# verified backups, db/recovery.py). They must match the server's major version, 18; Debian ships 17,
+# so they come from apt.postgresql.org (suite DOCKER-008, as templates/app/Dockerfile).
 # No git: only the build stage fetches with it. pip is removed: nothing installs at run time.
 RUN apt-get update && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends ca-certificates ffmpeg \
-    && rm -rf /var/lib/apt/lists/* \
+    && apt-get install -y --no-install-recommends ca-certificates ffmpeg postgresql-common \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
+    && apt-get purge -y --auto-remove postgresql-common ssl-cert \
+    && rm -rf /var/lib/apt/lists/* /etc/ssl/private/ssl-cert-snakeoil.key /etc/ssl/certs/ssl-cert-snakeoil.pem \
     && rm -rf /usr/local/lib/python3.13/site-packages/pip /usr/local/lib/python3.13/site-packages/pip-*.dist-info \
               /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
     && groupadd -g 10001 app && useradd -u 10001 -g app -M -s /usr/sbin/nologin app

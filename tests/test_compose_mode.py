@@ -80,6 +80,7 @@ printf 'APP_VERSION=%s %s\n' "${APP_VERSION:-}" "$*" >>"$DOCKER_CALLS"
 case "$1 $2" in
   "image inspect") exit 0 ;;
 esac
+[[ " $* " == *" run --rm --no-deps -T turnstile python -m db.upgrade "* ]] && exit "${UPGRADE_EXIT:-0}"
 if [[ $1 == inspect ]]; then printf 'healthy\n'; fi
 exit 0
 """
@@ -112,10 +113,11 @@ def installation(tmp_path):
     return root, bin_dir, tmp_path / "docker-calls"
 
 
-def owg(installation, *arguments):
+def owg(installation, *arguments, **extra):
     root, bin_dir, calls = installation
     environment = {
         **os.environ,
+        **extra,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "DOCKER_CALLS": str(calls),
         "OWG_NO_TTY": "1",
@@ -188,3 +190,23 @@ def test_a_systemd_installation_is_unchanged(installation):
     answer, calls = owg(installation, "rollback")
     assert answer.returncode != 0 and "in Docker" in answer.stdout + answer.stderr
     assert calls == []
+
+
+def test_postgresql_stores_are_upgraded_by_their_owner_before_the_programs_start(installation):
+    """The programs' role may change no schema, so owg restart runs db.upgrade first, and stops if it fails."""
+    root = installation[0]
+    suite = root.parent / "suite"
+    (suite / "settings").mkdir(parents=True)
+    with (root / ".install-receipt").open("a") as receipt:
+        receipt.write(f"suite_dir={suite}\n")
+    _, calls = owg(installation, "restart")
+    assert not any("db.upgrade" in call for call in calls)  # SQLite stores: nothing to run
+    (suite / "settings/weightroom.toml").write_text(
+        '[databases.stores.accounts]\nengine = "postgresql"\ndsn_file = "a"\nmigrate_dsn_file = "m"\n'
+    )
+    _, calls = owg(installation, "restart")
+    upgrade = next(i for i, call in enumerate(calls) if "python -m db.upgrade --config settings/weightroom.toml" in call)
+    start = next(i for i, call in enumerate(calls) if "up -d --no-build" in call)
+    assert upgrade < start
+    answer, calls = owg(installation, "restart", UPGRADE_EXIT="1")
+    assert answer.returncode != 0 and not any("up -d --no-build" in call for call in calls)
