@@ -53,6 +53,10 @@ INTRODUCTION = """\
 # The key that encrypts authenticator seeds (default: totp_key in the secrets folder above; the previous
 # key during rotation is the same path with _previous added).
 # OWG_TOTP_KEY_FILE=/srv/suite/secrets/openweightgym/totp_key
+# The commit and nearest tag a control-node image was built from, which the version labels show when there
+# is no git repository (set by the Dockerfile's build arguments; a checkout asks git instead).
+# OWG_COMMIT=
+# OWG_TAG=
 """
 
 

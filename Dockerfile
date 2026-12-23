@@ -3,11 +3,11 @@
 # One image runs Weight Room, Turnstile, ToolLocker and the voice gateway (compose.yaml).
 # Compute nodes do not use it: they run as systemd services next to the GPUs (ADR 0002).
 #
-# ROOT is where the code lives inside the image. compose.yaml mounts the installation's data,
-# settings and keys at ROOT/data, ROOT/settings and ROOT/keys, so every path a settings file names
-# (stores, keys, tool folders, ROOT/.venv/bin/python in a tool server's command) means the same
-# inside the container as on the host, and going back to the systemd units needs no edit.
-ARG ROOT=/srv/openweightgym
+# ROOT is where the code lives inside the image (owner's decision 2026-12-22: the suite's paths, not
+# the checkout's). compose.yaml mounts /srv/suite/openweightgym/{data,settings,keys} at ROOT/data,
+# ROOT/settings and ROOT/keys, so the relative paths in the settings files hold; the switchover
+# rewrites the absolute ones (docs/migration/phase9-runbook.md).
+ARG ROOT=/app
 
 # ---- 1. Python dependencies, locked ----
 FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS deps
@@ -32,22 +32,26 @@ RUN uv sync --frozen --no-dev ${EXTRAS} \
 FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 ARG ROOT
 ARG APP_VERSION=0.0.0
+# The commit and nearest tag this image is built from. The runtime has no git, so the Components page
+# and the voice gateway's status read these instead (loadcoach/component_versions.py).
+ARG OWG_COMMIT=""
+ARG OWG_TAG=""
 LABEL org.opencontainers.image.source="https://github.com/JPKell/openWeightGym" \
       org.opencontainers.image.version="${APP_VERSION}" \
       suite.standards="0.1.10"
 # ffmpeg: video frames and long audio on the control node (mirrorwall/video_media.py, soundroom/longform.py).
-# git: ToolLocker's code tool reads the history of the repositories it is given (an exception to
-# the template's "no git", recorded in docs/migration/phase9-runbook.md).
-# pip is removed: nothing installs at run time.
+# No git: only the build stage fetches with it. pip is removed: nothing installs at run time.
 RUN apt-get update && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends ca-certificates ffmpeg git \
+    && apt-get install -y --no-install-recommends ca-certificates ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/lib/python3.13/site-packages/pip /usr/local/lib/python3.13/site-packages/pip-*.dist-info \
               /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
     && groupadd -g 10001 app && useradd -u 10001 -g app -M -s /usr/sbin/nologin app
 COPY --from=deps ${ROOT} ${ROOT}
-ENV PATH=${ROOT}/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_VERSION=${APP_VERSION} OWG_ROOT=${ROOT}
+ENV PATH=${ROOT}/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_VERSION=${APP_VERSION} OWG_ROOT=${ROOT} \
+    OWG_COMMIT=${OWG_COMMIT} OWG_TAG=${OWG_TAG}
 WORKDIR ${ROOT}
+# compose.yaml runs the services as the installation account (OWG_UID:OWG_GID), which owns the 0600 stores and keys.
 USER 10001:10001
 # Weight Room's port; compose.yaml gives each service its own check.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 \

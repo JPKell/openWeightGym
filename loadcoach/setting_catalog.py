@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Callable
+from typing import Any, Callable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 NOW, RESTART, FILE = 'now', 'restart', 'file'
@@ -269,7 +269,7 @@ def _proxy_networks(value):
 CATALOG: dict[tuple[str, str], Setting] = {}
 
 
-def _add(program, name, kind, **metadata):
+def _add(program: str, name: str, kind: str, **metadata: Any) -> None:
     """Register one setting contract, rejecting duplicate program and key pairs."""
     entry = Setting(program, name, kind, **metadata)
     if (program, name) in CATALOG:
@@ -505,6 +505,8 @@ _add('turnstile', 'tls_proxy_names', 'list', tier='file', scope='front', page='s
      help='Certificate names of reverse proxies, such as api-proxy.suite.internal, that may say where their client is (X-Real-IP). Their requests reach /v1 and /owg only, with bad-key lockout and the change limit below.')
 _add('turnstile', 'tls_hosts', 'list', tier='file', scope='front', page='security', section='Connection security', label='TLS addresses', default=[],
      help='More than one TLS address, such as the suite address and the LAN address compute nodes use. Replaces TLS address when given.')
+_add('turnstile', 'tls_ports', 'list', tier='file', scope='front', page='security', section='Connection security', label='TLS ports', default=[],
+     help='TLS on ports of its own, one for each of Ports in order, for a container where plain HTTP and TLS share one address. Empty: TLS uses the same ports as plain HTTP.')
 _add('turnstile', 'node_ca_password_file', 'text', tier='file', scope='front', page='security', section='Connection security', label='Node certificate provisioner password file', default='',
      help='Password file of the owg-nodes provisioner, readable only by Turnstile. With it, compute nodes get their certificates from this control node. Empty: no node certificates.')
 _add('turnstile', 'node_ca_provisioner', 'text', tier='file', scope='front', page='security', section='Connection security', label='Node certificate provisioner', default='owg-nodes',

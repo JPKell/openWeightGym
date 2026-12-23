@@ -4,6 +4,7 @@ from array import array
 from collections import OrderedDict, deque
 from datetime import datetime, timezone
 from pathlib import Path
+import os
 import socket
 import subprocess
 import time
@@ -15,12 +16,12 @@ def stamp(at=None):
 
 
 def version():
-    """Read the gateway checkout's Git version with a bounded command."""
+    """Read the gateway checkout's Git version with a bounded command, or the image's recorded commit."""
     try:
         commit = subprocess.run(['git', '-C', str(Path(__file__).resolve().parents[1]), 'rev-parse', 'HEAD'],
             capture_output=True, text=True, timeout=2, check=True).stdout.strip()
     except (OSError, subprocess.SubprocessError):
-        commit = 'unknown'
+        commit = os.environ.get('OWG_COMMIT') or 'unknown'
     return {'commit': commit, 'started_at': stamp(), 'started': time.time()}
 
 

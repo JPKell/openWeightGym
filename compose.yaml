@@ -1,14 +1,15 @@
 # The control node in Docker (migration plan phase 9; runbook: docs/migration/phase9-runbook.md).
 # Not in use yet: the systemd units run the control node until the switchover.
 #
-# OWG_ROOT is the installation's folder (the receipt's `dir`, /home/jpk/openWeightGym on k-srv); the image
-# is built with the same path, and data, settings and keys are mounted there, so settings files need no edit.
-# OWG_UID and OWG_GID are the account that owns those files (they are 0600): the services run as it.
+# The suite's layout (owner's decisions, 2026-12-22): its own bridge network 10.89.21.0/24 (port 42021 in
+# galaxy-standards docs/ports.md), the suite's paths under /srv/suite/openweightgym, and the services run as
+# the installation account OWG_UID:OWG_GID, which owns the 0600 stores and keys.
 #
-# Host networking, a recorded departure from the suite's per-app subnet: Turnstile's listeners are chosen
-# by address (plain on 127.0.0.1, TLS on the suite address 10.88.0.1 and the LAN address for compute
-# nodes) and its sign-in throttling and Weight Room's trusted-proxy check read the real client address;
-# a bridge network would replace both with the Docker gateway's.
+# Callers keep today's addresses and ports. Docker publishes them: plain HTTP on 127.0.0.1, TLS on the suite
+# address 10.88.0.1 and on the LAN address compute nodes use (OWG_LAN_ADDRESS). Inside the container plain
+# HTTP and TLS share one address, so Turnstile's TLS listens on 18442-18444 (its `tls_ports`) and each
+# request is still told the service port it stands for. nginx's requests arrive from the gateway 10.89.21.1,
+# which Weight Room's trusted_proxies names after the switchover.
 name: openweightgym
 
 x-hardening: &hardening
@@ -19,15 +20,19 @@ x-hardening: &hardening
   user: "${OWG_UID:?set OWG_UID}:${OWG_GID:?set OWG_GID}"
   init: true
   pids_limit: 512
-  network_mode: host
   restart: unless-stopped
   logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+  extra_hosts: &hosts
+    - postgres.suite.internal:10.88.0.1
+    - nats.suite.internal:10.88.0.1
+    - ca.suite.internal:10.88.0.1
+  networks: [app]
 
 x-image: &image
-  image: openweightgym:${APP_VERSION:-current}   # built from the checked-out commit (the owg CLI step is still to be written: see the runbook)
+  image: openweightgym:${APP_VERSION:-current}   # built from the checked-out commit (the owg CLI step is written with the switchover)
   build:
     context: .
-    args: {ROOT: "${OWG_ROOT:?set OWG_ROOT}", APP_VERSION: "${APP_VERSION:-dev}"}
+    args: {APP_VERSION: "${APP_VERSION:-dev}", OWG_COMMIT: "${OWG_COMMIT:-}", OWG_TAG: "${OWG_TAG:-}"}
 
 x-env: &env
   ENV: production
@@ -35,9 +40,9 @@ x-env: &env
   SUITE_SECRETS_DIR: /srv/suite/secrets/openweightgym
 
 x-volumes: &volumes
-  - ${OWG_ROOT}/data:${OWG_ROOT}/data
-  - ${OWG_ROOT}/settings:${OWG_ROOT}/settings
-  - ${OWG_ROOT}/keys:${OWG_ROOT}/keys
+  - /srv/suite/openweightgym/data:/app/data
+  - /srv/suite/openweightgym/settings:/app/settings
+  - /srv/suite/openweightgym/keys:/app/keys
   - /srv/suite/secrets/openweightgym:/srv/suite/secrets/openweightgym:ro
   - /srv/suite/turnstile:/srv/suite/turnstile:ro   # TLS certificate (renewed on the host) and the node CA
 
@@ -47,6 +52,7 @@ services:
     command: ["weightroom", "--config", "settings/weightroom.toml"]
     environment: *env
     volumes: *volumes
+    ports: ["127.0.0.1:8440:8440"]   # nginx (owg.jpk.sh)
     mem_limit: 2g
     healthcheck: &health
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8440/health', timeout=2).status == 200 else 1)"]
@@ -60,6 +66,10 @@ services:
     command: ["turnstile", "--config", "settings/weightroom.toml"]
     environment: *env
     volumes: *volumes
+    ports:
+      - "127.0.0.1:8442-8444:8442-8444"                                 # plain HTTP, the host's own callers
+      - "10.88.0.1:8442-8444:18442-18444"                               # TLS, suite apps (turnstile.suite.internal)
+      - "${OWG_LAN_ADDRESS:?set OWG_LAN_ADDRESS}:8442-8444:18442-18444"  # TLS, compute nodes
     mem_limit: 2g
     healthcheck:
       <<: *health
@@ -69,11 +79,8 @@ services:
     <<: [*hardening, *image]
     command: ["toollocker", "--config", "settings/toollocker.toml"]
     environment: *env
-    volumes:
-      - ${OWG_ROOT}/data:${OWG_ROOT}/data   # the files tool's folder (data/shared) lives here
-      - ${OWG_ROOT}/settings:${OWG_ROOT}/settings
-      - ${OWG_ROOT}/keys:${OWG_ROOT}/keys
-      - ${OWG_ROOT}/.git:${OWG_ROOT}/.git:ro   # the code tool reads this checkout's history; the tree is the image's, from the same commit
+    volumes: *volumes   # the files tool's folder (data/shared) is under data
+    ports: ["127.0.0.1:9443:9443"]
     mem_limit: 1g
     healthcheck:
       <<: *health
@@ -86,7 +93,12 @@ services:
     command: ["voice-gateway", "--config", "settings/voice-gateway.toml"]
     environment: *env
     volumes: *volumes
+    ports: ["127.0.0.1:8446:8446"]
     mem_limit: 1g
     healthcheck:
       <<: *health
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8446/health', timeout=2).status == 200 else 1)"]
+
+networks:
+  app:
+    ipam: {config: [{subnet: 10.89.21.0/24, gateway: 10.89.21.1}]}

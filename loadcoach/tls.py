@@ -31,6 +31,7 @@ from urllib.parse import urlsplit
 
 import httpx
 import uvicorn
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from loadcoach import suite_log
 
@@ -284,11 +285,31 @@ class RequireClientCertificate:
         return await self.app(scope, receive, send)
 
 
-def checked(protocol: type, allowed: frozenset[str], required: bool) -> type:
+class PortAliases:
+    """Tell each request on a TLS port the service port it stands for (Turnstile's `tls_ports`).
+
+    In a container plain HTTP and TLS share one address, so TLS listens on ports of its own while the
+    app chooses the service by the port a request came in on. Only the TLS server is wrapped.
+    """
+
+    def __init__(self, app: ASGIApp, aliases: dict[int, int]) -> None:
+        """`aliases` maps a TLS port to its service port."""
+        self.app, self.aliases = app, aliases
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Pass the request on with its server port replaced by the service port."""
+        server = scope.get("server")
+        if scope["type"] in ("http", "websocket") and server and server[1] in self.aliases:
+            scope = {**scope, "server": (server[0], self.aliases[server[1]])}
+        return await self.app(scope, receive, send)
+
+
+def checked(protocol: type, allowed: frozenset[str], required: bool, aliases: dict[int, int] | None = None) -> type:
     """The HTTP protocol class, closing a connection whose client certificate is not admitted.
 
     asyncio hands a TLS connection to the protocol only after the handshake, so the peer
-    certificate is known here; a wrong one never reaches the app.
+    certificate is known here; a wrong one never reaches the app. With `aliases` the names are kept
+    under the service port, which is the port the request's scope carries (PortAliases).
     """
 
     class Checked(protocol):  # type: ignore[misc,valid-type]
@@ -302,6 +323,8 @@ def checked(protocol: type, allowed: frozenset[str], required: bool) -> type:
                 transport.close()
                 return
             client, server = transport.get_extra_info("peername"), transport.get_extra_info("sockname")
+            if server and aliases and server[1] in aliases:
+                server = (server[0], aliases[server[1]])
             self.peer_key = connection_key(client, server)
             if self.peer_key:
                 PEERS[self.peer_key] = frozenset(peer_names(peer))
@@ -317,7 +340,8 @@ def checked(protocol: type, allowed: frozenset[str], required: bool) -> type:
 
 
 async def serve(app, plain: list[socket.socket], secure: list[socket.socket], certificate: Certificate | None,
-                allowed=(), required: bool = False, servers: list | None = None, tasks=(), program: str = "turnstile") -> None:
+                allowed=(), required: bool = False, servers: list | None = None, tasks=(), program: str = "turnstile",
+                aliases: dict[int, int] | None = None) -> None:
     """Run the plain listeners, and the TLS ones beside them once the app has started.
 
     The plain server owns the app's lifespan. Whichever server is told to stop, the other stops too.
@@ -336,10 +360,10 @@ async def serve(app, plain: list[socket.socket], secure: list[socket.socket], ce
             for task in extra:
                 task.cancel()
         return
-    config = uvicorn.Config(app, access_log=False, lifespan="off", log_config=None)
+    config = uvicorn.Config(PortAliases(app, aliases) if aliases else app, access_log=False, lifespan="off", log_config=None)
     config.load()
     config.ssl = certificate.context
-    config.http_protocol_class = checked(config.http_protocol_class, frozenset(name.lower() for name in allowed), required)
+    config.http_protocol_class = checked(config.http_protocol_class, frozenset(name.lower() for name in allowed), required, aliases)
     tls = uvicorn.Server(config)
     if servers is not None:
         servers.append(tls)

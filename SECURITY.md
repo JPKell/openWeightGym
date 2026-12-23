@@ -49,7 +49,7 @@ machine on the LAN; a caller trying to make a tool or model do more than its own
 |---|---|
 | `owg.jpk.sh`, `auth.jpk.sh` → nginx → `127.0.0.1:8440` (Weight Room and the issuer) | internet via VPS, behind sign-in; `/health`, `/health/ready` need no key and show no data |
 | `api.jpk.sh` → nginx → Turnstile TLS listener; only `/v1/` and `/owg/` pass | LAN, and the internet once published; API key on every request |
-| Turnstile `:8442` (model API), `:8443` (`/mcp`), `:8444` (Spotter) | `127.0.0.1` plain; TLS on the host-only suite address and the LAN address, client certificate required for suite apps |
+| Turnstile `:8442` (model API), `:8443` (`/mcp`), `:8444` (Spotter) | `127.0.0.1` plain; TLS on the host-only suite address and the LAN address, client certificate required for suite apps. In the prepared container (phase 9) Docker publishes the same addresses and ports, with TLS on container ports 18442-18444 (`tls_ports`) |
 | ToolLocker, Weight Room plain listeners | loopback only |
 | LoadCoach `:8442`, Spotter `:8444`, voice `:8445` on each compute node | plain on loopback; TLS on the node's LAN address for the control node only |
 | Voice gateway `:8446` (browser), desktop port, public telephone port | browser and desktop behind the console's sign-in; the telephone port passes only signed provider webhooks |

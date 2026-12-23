@@ -78,11 +78,14 @@ def free_port() -> int:
 class Running:
     """listeners.serve in a thread of its own, on one plain and one TLS port of loopback."""
 
-    def __init__(self, certificate, allowed=(), required=False):
+    def __init__(self, certificate, allowed=(), required=False, alias=False):
         async def where(request):
-            return JSONResponse({"scheme": request.url.scheme, "port": request.scope["server"][1]})
+            names = listeners.PEERS.get(listeners.connection_key(request.scope.get("client"), request.scope.get("server")))
+            return JSONResponse({"scheme": request.url.scheme, "port": request.scope["server"][1],
+                                 "names": sorted(names) if names is not None else None})
 
         self.plain_port, self.tls_port = free_port(), free_port()
+        aliases = {self.tls_port: self.plain_port} if alias else None
         app = Starlette(routes=[Route("/where", where)])
         plain = [listeners.listening("127.0.0.1", self.plain_port)]
         secure = [listeners.listening("127.0.0.1", self.tls_port)]
@@ -91,7 +94,7 @@ class Running:
 
         def run():
             asyncio.set_event_loop(self.loop)
-            self.task = self.loop.create_task(listeners.serve(app, plain, secure, certificate, allowed, required, self.servers))
+            self.task = self.loop.create_task(listeners.serve(app, plain, secure, certificate, allowed, required, self.servers, aliases=aliases))
             try:
                 self.loop.run_until_complete(self.task)
             except (asyncio.CancelledError, Exception):
@@ -140,8 +143,8 @@ def test_tls_and_plain_listeners_serve_the_same_app_and_any_suite_client_is_let_
     ca, server, clients, outsider = suite
     running = Running(listeners.Certificate(server))
     try:
-        assert httpx.get(f"http://127.0.0.1:{running.plain_port}/where").json() == {"scheme": "http", "port": running.plain_port}
-        assert ask(running.tls_port, trusting(server)).json() == {"scheme": "https", "port": running.tls_port}  # no certificate: still optional
+        assert httpx.get(f"http://127.0.0.1:{running.plain_port}/where").json() == {"scheme": "http", "port": running.plain_port, "names": None}
+        assert ask(running.tls_port, trusting(server)).json() == {"scheme": "https", "port": running.tls_port, "names": []}  # no certificate: still optional
         assert ask(running.tls_port, trusting(server, clients["jot"])).status_code == 200
         with pytest.raises(httpx.HTTPError):  # a certificate from another authority never gets through the handshake
             ask(running.tls_port, trusting(server, outsider))
@@ -206,6 +209,31 @@ def test_peer_names_and_admission():
     assert not listeners.admitted({}, frozenset(), required=True)
     assert listeners.plain_addresses("0.0.0.0", ()) == ("0.0.0.0",)
     assert listeners.plain_addresses("0.0.0.0", ("127.0.0.1", "10.77.10.42")) == ("127.0.0.1", "10.77.10.42")
+
+
+def test_tls_on_its_own_port_is_told_the_service_port_and_keeps_its_client_names(suite):
+    """Turnstile's tls_ports (a container, where plain HTTP and TLS share one address): the app still
+    chooses the service by the port, and the client certificate is still found for the request."""
+    ca, server, clients, _ = suite
+    running = Running(listeners.Certificate(server), alias=True)
+    try:
+        answer = ask(running.tls_port, trusting(server, clients["jot"])).json()
+        assert answer == {"scheme": "https", "port": running.plain_port, "names": ["jot.suite.internal"]}
+        assert httpx.get(f"http://127.0.0.1:{running.plain_port}/where").json()["scheme"] == "http"
+    finally:
+        running.stop()
+
+
+def test_tls_ports_are_read_and_checked(tmp_path):
+    file = tmp_path / "weightroom.toml"
+    file.write_text('compute = "http://c:1"\n[turnstile]\nhost = "0.0.0.0"\ntls_host = "0.0.0.0"\ntls_cert_dir = "certs"\n'
+                    'tls_ports = [18442, 18443, 18444]\n')
+    assert load_settings(file).tls_ports == (18442, 18443, 18444)  # the same address for both, on different ports
+    for wrong in ('tls_ports = [18442]', 'tls_ports = [8442, 18443, 18444]', 'tls_ports = [18442, 18442, 18444]',
+                  'tls_ports = ["18442", 18443, 18444]', 'tls_ports = 18442'):
+        file.write_text(f'compute = "http://c:1"\n[turnstile]\n{wrong}\n')
+        with pytest.raises(SystemExit):
+            load_settings(file)
 
 
 def test_listener_settings_are_read_and_checked(tmp_path):

@@ -112,6 +112,7 @@ class Settings:
     plain_hosts: tuple[str, ...] = ()  # the addresses plain HTTP listens on; empty: `host` alone
     tls_host: str = ""  # the suite address the TLS listeners take, on the same ports (10.88.0.1 on the suite's front machine); empty: none
     tls_hosts: tuple[str, ...] = ()  # more than one TLS address (the LAN address too, for compute nodes); replaces tls_host when given
+    tls_ports: tuple[int, ...] = ()  # TLS on its own ports, one for each of `ports` in order (a container, where plain and TLS share one address); empty: the same ports
     tls_cert_dir: str = ""  # cert.pem, key.pem and ca.pem from the suite's ops/step-ca/issue-cert.sh, renewed in place
     tls_client_names: tuple[str, ...] = ()  # client certificate names let in, such as jot.suite.internal; empty: any suite certificate
     tls_require_client_certificate: bool = False  # turn away TLS clients that present no certificate
@@ -208,6 +209,12 @@ def load_settings(path: Path) -> Settings:
     for mine in ([laid_over(file, changed, "turnstile")] if changed else []) + [file]:  # with the changes, and failing that as the file has it
         try:
             ports = tuple(mine.get("ports", (8442, 8443, 8444)))
+            if "tls_ports" in mine:
+                if not isinstance(mine["tls_ports"], list) or any(type(port) is not int or not 0 < port < 65536 for port in mine["tls_ports"]):
+                    raise TypeError("tls_ports must be a list of port numbers")
+                if mine["tls_ports"] and (len(mine["tls_ports"]) != len(ports) or set(mine["tls_ports"]) & set(ports)
+                                          or len(set(mine["tls_ports"])) != len(ports)):
+                    raise TypeError("tls_ports must give one distinct port for each of ports, none of them a plain port")
             addresses = {name: tuple(mine[name]) for name in ("plain_hosts", "tls_hosts", "tls_client_names", "tls_proxy_names") if isinstance(mine.get(name), list)}
             if mine.get("node_ca_password_file"):
                 addresses["node_ca_password_file"] = str((path.parent / mine["node_ca_password_file"]).resolve())
@@ -233,7 +240,7 @@ def load_settings(path: Path) -> Settings:
                 wake_mac=told.get("wake_mac", ""),
                 wake_address=told.get("wake_address", "255.255.255.255"),
                 **{name: told.get(name, True) for name in SERVICE_SETTINGS},
-                **{**mine, "ports": ports, **addresses,
+                **{**mine, "ports": ports, **addresses, **({"tls_ports": tuple(mine["tls_ports"])} if "tls_ports" in mine else {}),
                    # This live policy reads the control node's current saved override, including resets.
                    "image_adult_previews": file.get("image_adult_previews", False),
                    "plugins_dir": str((path.parent / mine.get("plugins_dir", told.get("plugins_dir", "../plugins"))).resolve()),
@@ -247,7 +254,7 @@ def load_settings(path: Path) -> Settings:
             plain_taken = listeners.plain_addresses(settings.host, settings.plain_hosts)
             if tls_addresses(settings) and not settings.tls_cert_dir:
                 raise TypeError("tls_host needs tls_cert_dir: the folder with cert.pem, key.pem and ca.pem")
-            if any(one in plain_taken for one in tls_addresses(settings)) or (tls_addresses(settings) and "0.0.0.0" in plain_taken):
+            if not settings.tls_ports and (any(one in plain_taken for one in tls_addresses(settings)) or (tls_addresses(settings) and "0.0.0.0" in plain_taken)):
                 raise TypeError("tls_host must be an address plain HTTP does not take: set plain_hosts to the other addresses")
             if any(url.startswith("https:") for url in node_urls(settings)) and not settings.tls_cert_dir:
                 raise TypeError("an https node URL needs tls_cert_dir: Turnstile presents its own certificate to the node")
@@ -4196,10 +4203,12 @@ def serve(config: Annotated[Path, typer.Option(metavar="FILE", help="The setting
     certificate = listeners.Certificate(Path(settings.tls_cert_dir)) if tls_addresses(settings) else None
     # One app on several ports and addresses. Each request says which port it came in on.
     plain = [listening(host, port) for host in listeners.plain_addresses(settings.host, settings.plain_hosts) for port in settings.ports]
-    secure = [listening(host, port) for host in tls_addresses(settings) for port in settings.ports]
+    # With tls_ports, TLS takes its own ports and each request is told the service port it stands for.
+    secure = [listening(host, port) for host in tls_addresses(settings) for port in (settings.tls_ports or settings.ports)]
+    aliases = dict(zip(settings.tls_ports, settings.ports))
     app = build_app(settings)
     # The event loop uvicorn would choose itself (uvloop when installed), as Server.run did.
-    asyncio.run(listeners.serve(app, plain, secure, certificate, settings.tls_client_names, False),
+    asyncio.run(listeners.serve(app, plain, secure, certificate, settings.tls_client_names, False, aliases=aliases),
                 loop_factory=uvicorn.Config(app, log_config=None).get_loop_factory())
 
 

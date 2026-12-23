@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import os
 import re
 import socket
 import subprocess
@@ -28,16 +29,25 @@ def interval_seconds(minutes) -> float:
 
 
 def git_version(root: Path) -> str:
-    """Nearest release tag and the actual checkout commit, including untagged checkouts."""
+    """Nearest release tag and the actual checkout commit, including untagged checkouts.
+
+    The control node's image has no git: its build records the same two facts in OWG_COMMIT and
+    OWG_TAG, which are read when there is no repository to ask.
+    """
     def git(*args):
         """Read a bounded Git command result, returning empty text on command failure."""
-        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=10)
+        try:
+            result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=10)
+        except OSError:
+            return ""
         return result.stdout.strip() if result.returncode == 0 else ""
 
     commit = git("rev-parse", "--short=12", "HEAD")
+    tag = git("describe", "--tags", "--abbrev=0") if commit else ""
+    if not commit:
+        commit, tag = os.environ.get("OWG_COMMIT", "")[:12], os.environ.get("OWG_TAG", "")
     if not commit:
         return ""
-    tag = git("describe", "--tags", "--abbrev=0")
     return f"{tag} ({commit})" if tag else commit
 
 

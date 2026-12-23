@@ -1707,7 +1707,7 @@
    "method": "DELETE",
    "path": "/loadcoach/services/{name}",
    "handler": "Hosted.service_remove",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4110",
    "abilities": [
     "manage-hosted"
    ],
@@ -1915,7 +1915,7 @@
    "method": "DELETE",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3557",
+   "source": "turnstile/app.py:3564",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1937,7 +1937,7 @@
    "method": "DELETE",
    "path": "/v1/files/{number}",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4096",
+   "source": "turnstile/app.py:4103",
    "abilities": [],
    "returns": [
     "other"
@@ -2051,7 +2051,7 @@
    "method": "GET",
    "path": "/loadcoach/batches",
    "handler": "batches_listed",
-   "source": "turnstile/app.py:3116",
+   "source": "turnstile/app.py:3123",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2259,7 +2259,7 @@
    "method": "GET",
    "path": "/loadcoach/services",
    "handler": "Hosted.service_list",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4110",
    "abilities": [
     "manage-hosted"
    ],
@@ -2272,7 +2272,7 @@
    "method": "GET",
    "path": "/loadcoach/services/{name}/models",
    "handler": "Hosted.service_offers",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4110",
    "abilities": [
     "manage-hosted"
    ],
@@ -2777,7 +2777,7 @@
    "method": "GET",
    "path": "/turnstile/accounts",
    "handler": "accounts_list",
-   "source": "turnstile/app.py:1582",
+   "source": "turnstile/app.py:1589",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2788,7 +2788,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/distributions",
    "handler": "distribution_list",
-   "source": "turnstile/app.py:2941",
+   "source": "turnstile/app.py:2948",
    "abilities": [
     "manage-models"
    ],
@@ -2801,7 +2801,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/files",
    "handler": "artifact_files",
-   "source": "turnstile/app.py:2829",
+   "source": "turnstile/app.py:2836",
    "abilities": [
     "manage-models"
    ],
@@ -2814,7 +2814,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/settings",
    "handler": "front_file_settings",
-   "source": "turnstile/app.py:3306",
+   "source": "turnstile/app.py:3313",
    "abilities": [
     "manage-settings"
    ],
@@ -2827,7 +2827,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/{suffix:path}",
    "handler": "artifact_proxy",
-   "source": "turnstile/app.py:2759",
+   "source": "turnstile/app.py:2766",
    "abilities": [
     "manage-models"
    ],
@@ -2840,7 +2840,7 @@
    "method": "GET",
    "path": "/turnstile/components",
    "handler": "components_list",
-   "source": "turnstile/app.py:3523",
+   "source": "turnstile/app.py:3530",
    "abilities": [
     "manage-settings"
    ],
@@ -2879,7 +2879,7 @@
    "method": "GET",
    "path": "/turnstile/log-facts",
    "handler": "log_facts",
-   "source": "turnstile/app.py:1557",
+   "source": "turnstile/app.py:1564",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2890,7 +2890,7 @@
    "method": "GET",
    "path": "/turnstile/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1486",
+   "source": "turnstile/app.py:1493",
    "abilities": [
     "manage-settings"
    ],
@@ -2903,7 +2903,7 @@
    "method": "GET",
    "path": "/turnstile/machines",
    "handler": "machines_list",
-   "source": "turnstile/app.py:3149",
+   "source": "turnstile/app.py:3156",
    "abilities": [
     "manage-settings"
    ],
@@ -2916,7 +2916,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/cards",
    "handler": "machine_cards",
-   "source": "turnstile/app.py:3772",
+   "source": "turnstile/app.py:3779",
    "abilities": [
     "manage-settings"
    ],
@@ -2929,7 +2929,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/control/loadouts",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3913",
+   "source": "turnstile/app.py:3920",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2940,7 +2940,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/control/{action}",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3913",
+   "source": "turnstile/app.py:3920",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2951,7 +2951,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/databases/{operation:path}",
    "handler": "machine_databases",
-   "source": "turnstile/app.py:3788",
+   "source": "turnstile/app.py:3795",
    "abilities": [
     "manage-settings"
    ],
@@ -2965,7 +2965,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/download-credentials",
    "handler": "machine_download_credentials",
-   "source": "turnstile/app.py:3379",
+   "source": "turnstile/app.py:3386",
    "abilities": [
     "manage-settings"
    ],
@@ -2978,7 +2978,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/engines",
    "handler": "machine_engines",
-   "source": "turnstile/app.py:3508",
+   "source": "turnstile/app.py:3515",
    "abilities": [
     "manage-models",
     "manage-settings"
@@ -2992,7 +2992,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1486",
+   "source": "turnstile/app.py:1493",
    "abilities": [
     "manage-settings"
    ],
@@ -3005,7 +3005,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3557",
+   "source": "turnstile/app.py:3564",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3016,7 +3016,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/probe-environment",
    "handler": "machine_probe_environment",
-   "source": "turnstile/app.py:3895",
+   "source": "turnstile/app.py:3902",
    "abilities": [
     "benchmark",
     "manage-models"
@@ -3030,7 +3030,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/settings",
    "handler": "machine_settings",
-   "source": "turnstile/app.py:3416",
+   "source": "turnstile/app.py:3423",
    "abilities": [
     "manage-settings"
    ],
@@ -3043,7 +3043,7 @@
    "method": "GET",
    "path": "/turnstile/models",
    "handler": "logical_models",
-   "source": "turnstile/app.py:3189",
+   "source": "turnstile/app.py:3196",
    "abilities": [
     "manage-models"
    ],
@@ -3056,7 +3056,7 @@
    "method": "GET",
    "path": "/turnstile/models/files",
    "handler": "model_files_available",
-   "source": "turnstile/app.py:2367",
+   "source": "turnstile/app.py:2374",
    "abilities": [
     "manage-models"
    ],
@@ -3069,7 +3069,7 @@
    "method": "GET",
    "path": "/turnstile/models/upscalers",
    "handler": "image_upscalers",
-   "source": "turnstile/app.py:2376",
+   "source": "turnstile/app.py:2383",
    "abilities": [
     "manage-models",
     "manage-workflows"
@@ -3097,7 +3097,7 @@
    "method": "GET",
    "path": "/turnstile/pick",
    "handler": "pick_for",
-   "source": "turnstile/app.py:1589",
+   "source": "turnstile/app.py:1596",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3108,7 +3108,7 @@
    "method": "GET",
    "path": "/turnstile/ready",
    "handler": "ready",
-   "source": "turnstile/app.py:1614",
+   "source": "turnstile/app.py:1621",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3132,7 +3132,7 @@
    "method": "GET",
    "path": "/turnstile/telemetry/{fingerprint}/history",
    "handler": "telemetry_history",
-   "source": "turnstile/app.py:3941",
+   "source": "turnstile/app.py:3948",
    "abilities": [
     "see-log"
    ],
@@ -3178,7 +3178,7 @@
    "method": "GET",
    "path": "/v1/batches",
    "handler": "batches_listed",
-   "source": "turnstile/app.py:3116",
+   "source": "turnstile/app.py:3123",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3189,7 +3189,7 @@
    "method": "GET",
    "path": "/v1/batches/{number}",
    "handler": "batch_one",
-   "source": "turnstile/app.py:3110",
+   "source": "turnstile/app.py:3117",
    "abilities": [],
    "returns": [
     "other"
@@ -3200,7 +3200,7 @@
    "method": "GET",
    "path": "/v1/files",
    "handler": "FrontBatches.uploads",
-   "source": "turnstile/app.py:4096",
+   "source": "turnstile/app.py:4103",
    "abilities": [],
    "returns": [
     "other"
@@ -3211,7 +3211,7 @@
    "method": "GET",
    "path": "/v1/files/{number}",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4096",
+   "source": "turnstile/app.py:4103",
    "abilities": [],
    "returns": [
     "other"
@@ -3222,7 +3222,7 @@
    "method": "GET",
    "path": "/v1/files/{number}/content",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4096",
+   "source": "turnstile/app.py:4103",
    "abilities": [],
    "returns": [
     "other"
@@ -3255,7 +3255,7 @@
    "method": "GET",
    "path": "/v1/openapi.json",
    "handler": "public_openapi",
-   "source": "turnstile/app.py:2105",
+   "source": "turnstile/app.py:2112",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3493,7 +3493,7 @@
    "method": "POST",
    "path": "/loadcoach/services/{name}",
    "handler": "Hosted.service_put",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4110",
    "abilities": [
     "manage-hosted"
    ],
@@ -3506,7 +3506,7 @@
    "method": "POST",
    "path": "/loadcoach/services/{name}/key",
    "handler": "Hosted.service_key",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4110",
    "abilities": [
     "manage-hosted"
    ],
@@ -4108,7 +4108,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/arrange",
    "handler": "arrange",
-   "source": "turnstile/app.py:2989",
+   "source": "turnstile/app.py:2996",
    "abilities": [
     "manage-models"
    ],
@@ -4121,7 +4121,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/distribute",
    "handler": "distribute",
-   "source": "turnstile/app.py:2910",
+   "source": "turnstile/app.py:2917",
    "abilities": [
     "manage-models"
    ],
@@ -4134,7 +4134,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/distributions/clear",
    "handler": "distribution_clear",
-   "source": "turnstile/app.py:2967",
+   "source": "turnstile/app.py:2974",
    "abilities": [
     "manage-models"
    ],
@@ -4147,7 +4147,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/settings",
    "handler": "front_file_settings",
-   "source": "turnstile/app.py:3306",
+   "source": "turnstile/app.py:3313",
    "abilities": [
     "manage-settings"
    ],
@@ -4160,7 +4160,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/{suffix:path}",
    "handler": "artifact_proxy",
-   "source": "turnstile/app.py:2759",
+   "source": "turnstile/app.py:2766",
    "abilities": [
     "manage-models"
    ],
@@ -4186,7 +4186,7 @@
    "method": "POST",
    "path": "/turnstile/log",
    "handler": "log_from_compute",
-   "source": "turnstile/app.py:1543",
+   "source": "turnstile/app.py:1550",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4197,7 +4197,7 @@
    "method": "POST",
    "path": "/turnstile/log/prune",
    "handler": "prune_log",
-   "source": "turnstile/app.py:1567",
+   "source": "turnstile/app.py:1574",
    "abilities": [
     "manage-settings"
    ],
@@ -4210,7 +4210,7 @@
    "method": "POST",
    "path": "/turnstile/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1486",
+   "source": "turnstile/app.py:1493",
    "abilities": [
     "manage-settings"
    ],
@@ -4223,7 +4223,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/cards",
    "handler": "machine_cards",
-   "source": "turnstile/app.py:3772",
+   "source": "turnstile/app.py:3779",
    "abilities": [
     "manage-settings"
    ],
@@ -4236,7 +4236,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/control/loadouts",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3913",
+   "source": "turnstile/app.py:3920",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4247,7 +4247,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/control/{action}",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3913",
+   "source": "turnstile/app.py:3920",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4258,7 +4258,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/databases/{operation:path}",
    "handler": "machine_databases",
-   "source": "turnstile/app.py:3788",
+   "source": "turnstile/app.py:3795",
    "abilities": [
     "manage-settings"
    ],
@@ -4272,7 +4272,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/download-credentials",
    "handler": "machine_download_credentials",
-   "source": "turnstile/app.py:3379",
+   "source": "turnstile/app.py:3386",
    "abilities": [
     "manage-settings"
    ],
@@ -4285,7 +4285,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/lifecycle",
    "handler": "machine_lifecycle",
-   "source": "turnstile/app.py:3165",
+   "source": "turnstile/app.py:3172",
    "abilities": [
     "manage-settings"
    ],
@@ -4298,7 +4298,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1486",
+   "source": "turnstile/app.py:1493",
    "abilities": [
     "manage-settings"
    ],
@@ -4311,7 +4311,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3557",
+   "source": "turnstile/app.py:3564",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4322,7 +4322,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/model-lock",
    "handler": "machine_model_lock",
-   "source": "turnstile/app.py:3881",
+   "source": "turnstile/app.py:3888",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4333,7 +4333,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/settings/{program}",
    "handler": "machine_settings",
-   "source": "turnstile/app.py:3416",
+   "source": "turnstile/app.py:3423",
    "abilities": [
     "manage-settings"
    ],
@@ -4346,7 +4346,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/wake",
    "handler": "machine_wake",
-   "source": "turnstile/app.py:3128",
+   "source": "turnstile/app.py:3135",
    "abilities": [
     "front-wake",
     "superuser"
@@ -4360,7 +4360,7 @@
    "method": "POST",
    "path": "/turnstile/models/configure",
    "handler": "configure_models",
-   "source": "turnstile/app.py:3707",
+   "source": "turnstile/app.py:3714",
    "abilities": [
     "manage-models"
    ],
@@ -4373,7 +4373,7 @@
    "method": "POST",
    "path": "/turnstile/models/image-check",
    "handler": "image_model_check",
-   "source": "turnstile/app.py:2405",
+   "source": "turnstile/app.py:2412",
    "abilities": [
     "manage-models"
    ],
@@ -4386,7 +4386,7 @@
    "method": "POST",
    "path": "/turnstile/models/install",
    "handler": "install_model",
-   "source": "turnstile/app.py:2572",
+   "source": "turnstile/app.py:2579",
    "abilities": [
     "manage-models"
    ],
@@ -4399,7 +4399,7 @@
    "method": "POST",
    "path": "/turnstile/models/install/{number}/retry",
    "handler": "retry_installation",
-   "source": "turnstile/app.py:2630",
+   "source": "turnstile/app.py:2637",
    "abilities": [
     "manage-models"
    ],
@@ -4412,7 +4412,7 @@
    "method": "POST",
    "path": "/turnstile/models/location",
    "handler": "model_location",
-   "source": "turnstile/app.py:3226",
+   "source": "turnstile/app.py:3233",
    "abilities": [
     "manage-models"
    ],
@@ -4425,7 +4425,7 @@
    "method": "POST",
    "path": "/turnstile/models/rename",
    "handler": "rename_model",
-   "source": "turnstile/app.py:3246",
+   "source": "turnstile/app.py:3253",
    "abilities": [
     "manage-models"
    ],
@@ -4438,7 +4438,7 @@
    "method": "POST",
    "path": "/turnstile/power",
    "handler": "power_notice",
-   "source": "turnstile/app.py:1599",
+   "source": "turnstile/app.py:1606",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4449,7 +4449,7 @@
    "method": "POST",
    "path": "/turnstile/tool-app-assertion",
    "handler": "tool_app_assertion",
-   "source": "turnstile/app.py:2075",
+   "source": "turnstile/app.py:2082",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4493,7 +4493,7 @@
    "method": "POST",
    "path": "/v1/batches",
    "handler": "batch_start",
-   "source": "turnstile/app.py:3106",
+   "source": "turnstile/app.py:3113",
    "abilities": [],
    "returns": [
     "other"
@@ -4504,7 +4504,7 @@
    "method": "POST",
    "path": "/v1/batches/{number}/cancel",
    "handler": "batch_one",
-   "source": "turnstile/app.py:3110",
+   "source": "turnstile/app.py:3117",
    "abilities": [],
    "returns": [
     "other"
@@ -4560,7 +4560,7 @@
    "method": "POST",
    "path": "/v1/files",
    "handler": "FrontBatches.file_upload",
-   "source": "turnstile/app.py:4096",
+   "source": "turnstile/app.py:4103",
    "abilities": [],
    "returns": [
     "other"
