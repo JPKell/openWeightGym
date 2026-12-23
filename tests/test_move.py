@@ -117,6 +117,15 @@ def test_a_filled_store_moves_and_proves_equal(target, tmp_path):
         assert check_chain(connection)["checked"] == report["chain"]["checked"] + 1
 
 
+def test_an_extensions_own_views_do_not_make_the_target_full(target, tmp_path):
+    """The suite's template database carries pg_stat_statements, whose views sit in public."""
+    with target.transaction() as connection:
+        connection.execute("CREATE EXTENSION IF NOT EXISTS pg_stat_statements SCHEMA public")
+    source = tmp_path / "schedules.db"
+    accounts_store(source)
+    assert move(source, target)["state"] == "verified"
+
+
 def test_a_target_that_holds_anything_is_refused(target, tmp_path):
     source = tmp_path / "accounts.db"
     accounts_store(source)

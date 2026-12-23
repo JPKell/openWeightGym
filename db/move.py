@@ -166,13 +166,16 @@ def move(source_path: Path, target: Any, batch: int = BATCH, say: Callable[[str]
         names = set(held.tables)
         say(f"{source_path.name}: {len(names)} tables, streams {', '.join(sorted(streams))}")
         with engine(target).connect() as destination:
-            present = inspect(destination).get_table_names()
-            sequences = destination.execute(
+            # An extension's own objects do not count: the suite's template gives every database
+            # pg_stat_statements, whose two views live in public.
+            present = destination.execute(
                 text(
-                    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('S', 'v', 'm')"
+                    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'f', 'S', 'v', 'm') AND NOT EXISTS "
+                    "(SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')"
                 )
             ).scalar_one()
-            if present or sequences:
+            if present:
                 raise MoveError("The target must be empty: it already holds tables, views or sequences")
         upgrade(target, streams, "0001")
         made = MetaData()
