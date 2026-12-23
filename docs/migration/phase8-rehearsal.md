@@ -82,7 +82,7 @@ continue past SQLite's high-water marks, and the ledgers are equal.
    moments apart, as the SQLite backups are today. The alternative, one database with a schema per store, would
    have needed `db/` to work in the current schema instead of `public`, and a new rehearsal.
 
-## Open before the live move
+## Open before the live move (closed: moved 2026-12-23, `phase8-runbook.md`)
 
 - **Acceptance.** `db/migration.py`'s smoke checks need operator-made private files (a key and a sign-in for a
   temporary acceptance account). The switch itself, with its drain, verified backups and rollback, can call
