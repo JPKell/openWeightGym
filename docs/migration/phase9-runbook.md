@@ -1,6 +1,7 @@
 # Phase 9 runbook: the control node in Docker
 
-Status: **switchover started 2026-12-23** (the owner said go). Phase 8 follows it instead of preceding it
+Status: **switched over 2026-12-23** (the owner said go): k-srv's Weight Room, Turnstile and ToolLocker
+run in Docker from `openweightgym:0.3.2-6bc5eef`; the record is at the end. Phase 8 follows it instead of preceding it
 (owner, 2026-12-23): the suite database admits apps only from their container networks, so the stores
 move to PostgreSQL, one database each, once the front runs here. The containers keep the SQLite stores
 until then.
@@ -117,3 +118,31 @@ nodes or send anything, and checks each one's `/health/ready` from inside.
 the checkout's own `data`, `settings` and `keys`, which the switchover copied and did not change, so they
 pick up where they stopped (changes made while in Docker stay in `/srv/suite/openweightgym`). Keep the
 units for one release after the switchover.
+
+## Switchover record (2026-12-23)
+
+- 09:40 rehearsal on copies, on an `internal` network: found ToolLocker's code tool needing git (the
+  owner removed the tool, `d3ddf1e`), Weight Room racing Turnstile for the accounts store (the joined
+  services now wait for Turnstile's health) and ToolLocker unable to start without `/etc/machine-id`
+  (the host's is mounted, `beeb24d`). The second rehearsal: all three healthy, no restarts, no errors.
+- 10:09 idle checked (no benchmark run, no model call for ten minutes, both GPUs empty); units stopped and
+  disabled; `~/fingerprint-before.json`; every store snapshotted with `VACUUM INTO` and
+  `integrity_check` ok in `~/owg-switchover-snapshots-20261223T100910/`, beside the verified 01:00 backup.
+- 10:10 `[servers.code]` removed from the checkout's ToolLocker settings (backup beside it); `data`,
+  `settings` and `keys` copied to `/srv/suite/openweightgym` (`diff -r` identical, modes kept); settings
+  rewritten; the suite backup hook's `OWG_DATA` repointed; the receipt marked `container=compose`.
+- 10:13 `owg update; owg restart`: `openweightgym:0.3.2-beeb24d`, all healthy in 21 s.
+- Checks: `/health/ready` ok on 8440, 8442–8444 and ToolLocker's 9443; TLS on `10.88.0.1` and the LAN
+  with the suite CA; the compute node online (Turnstile ready, models ok); `owg.jpk.sh` sign-in page
+  200 and the OIDC discovery document at `auth.jpk.sh`; two suite apps reach Turnstile from their own
+  containers; the event log keeps real client addresses (10.77.10.42 and 10.77.10.84 through nginx);
+  no error and no restart in any container. The fingerprint compare lost nothing: three expired SSO
+  rows (a challenge 13 minutes past, a session three hours past and its refresh token) were pruned at
+  start.
+- The Apps page could not reach the apps on the host's `127.0.0.1`; all 18 answer at their public
+  `URL/health/ready`, which the settings rewrite now sets (`6bc5eef`, deployed 10:19).
+- Not done: one model call of each kind and a sign-in through the console. The acceptance account
+  must choose its own password at its first sign-in (`password_change`), which is the owner's to do.
+
+After this the checkout's own `data`, `settings` and `keys` are no longer live: the containers use
+`/srv/suite/openweightgym`. They stay for going back while the units are kept (one release).
