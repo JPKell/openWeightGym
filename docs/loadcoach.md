@@ -9021,6 +9021,15 @@ completed samples. A restart after the third failure cannot launch a fourth atte
 for busy compute, HTTP 409 preemption and inability to reach LoadCoach remain availability
 waits, not failed native attempts. No arbitrary CUDA crash is converted into a capacity score.
 
+An automatic-split probe that finds no placement records a failed fit only when no layout could
+hold its context on empty cards; otherwise it waits, since a probe that just ran out of memory
+may still hold the cards for a moment. Whether a measured layout is impossible is judged at the
+contexts asked for, not the whole curve, so a one-card success at a smaller context does not hide
+that the probe's context failed to load on one card and send it waiting for that card instead of
+trying the split. The wait is bounded: with no model server loaded or stopping, a probe that still
+has no placement after `ROOM_WAIT_SECONDS` (120) ends the run with that reason and keeps completed
+samples, records no fit result, and no longer retries every few seconds.
+
 Regression checks reproduce a server that becomes ready, prints the exact CUDA allocation
 error and exits mid-request: Context records the failed fit and finishes at a smaller size.
 A simulated illegal-memory-access crash stops after exactly three attempts, retains no false

@@ -137,3 +137,31 @@ def test_any_waits_for_a_busy_single_card_even_when_a_split_could_share(tmp_path
     # Concrete two-card placement can share. Automatic placement still waits for one card.
     assert runner.fit("one", two, set()) is not None
     assert runner.fit("one", settings, set()) is None
+
+
+def test_a_probe_context_that_failed_on_one_card_places_the_split(tmp_path):
+    """muse-glimmer-1.5-30b-q4 on jpk-main (2026-12-22): 262,144 tokens failed to load on one card and
+    measured 9.5 GiB a card split over two. A success on one card at 131,072 hid the failure, so the
+    planner waited for a single card for ever and every speed and context probe at 262,144 looped."""
+    from loadcoach.config import Config
+    from loadcoach.models import at_context
+    from loadcoach.runner import Runner
+    path = tmp_path / "muse.gguf"
+    path.write_bytes(b"x" * 1024)
+    settings = {**model(str(path), "any", **{"ctx-size": 262144}), "min_context": 131072, "allow_split": True}
+    kept = Models(":memory:", first={"muse": settings})
+    runner = Runner(Config(gpus=("GPU0", "GPU1")), None, models=kept)
+    runner.seen = {"cards": {index: {"total": 16311, "used": 2} for index in (0, 1)}, "pids": {}}
+    one, two = runner.layouts(settings)
+    kept.measured("muse", at_context(one, 131072), [15646])
+    for context in (196608, 262144):
+        kept.measured("muse", at_context(one, context), None, "llama-server exited with code 1 while loading muse")
+    for context, mib in ((131072, [8470, 8618]), (196608, [8996, 9178]), (262144, [9532, 9748])):
+        kept.measured("muse", at_context(two, context), mib)
+    probe = {**at_context(settings, 262144), "min_context": 262144}
+    single, split = runner.layouts(probe)
+    assert runner.impossible_layout("muse", single) and not runner.impossible_layout("muse", split)
+    placed = runner.fit("muse", probe, set())
+    assert placed is not None and placed[1] == ("GPU0", "GPU1")
+    # Ordinary loading still uses the whole curve: the one-card layout holds 131,072.
+    assert not runner.impossible_layout("muse", settings)

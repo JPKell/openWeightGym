@@ -775,7 +775,7 @@ def test_an_automatic_split_probe_without_room_waits_or_records_a_failed_fit(imp
     from loadcoach.runner import Refusal
 
     layouts = [{'gpus': 1}, {'gpus': 2}]
-    runner = SimpleNamespace(layouts=lambda settings: layouts,
+    runner = SimpleNamespace(layouts=lambda settings: layouts, reservations=lambda: [],
                              impossible_layout=lambda model, layout: impossible or layout['gpus'] == 1)
     probes = LlamaProbes.__new__(LlamaProbes)
     probes.runner = runner
@@ -788,3 +788,36 @@ def test_an_automatic_split_probe_without_room_waits_or_records_a_failed_fit(imp
         with pytest.raises(Refusal) as waiting:
             probes.no_room(task, {'gpus': 'any'}, 262144)
         assert waiting.value.status == 503 and waiting.value.retry_after
+
+
+def test_a_probe_with_no_room_on_an_idle_node_stops_waiting(monkeypatch):
+    """With no model server and no stopping process, no placement cannot change: the run ends with the
+    reason after ROOM_WAIT_SECONDS instead of retrying every two seconds for hours (2026-12-22)."""
+    from types import SimpleNamespace
+    from engines.llama_cpp import probes as module
+    from loadcoach.runner import Refusal
+
+    held = []
+    runner = SimpleNamespace(layouts=lambda settings: [{'gpus': 2}], reservations=lambda: held,
+                             impossible_layout=lambda model, layout: False)
+    probes = module.Probes.__new__(module.Probes)
+    probes.runner = runner
+    task = {'id': 'batch_' + '0' * 24, 'model': 'muse'}
+    clock = [1000.0]
+    monkeypatch.setattr(module.time, 'monotonic', lambda: clock[0])
+    with pytest.raises(Refusal):
+        probes.no_room(task, {'gpus': 'any'}, 262144)
+    clock[0] += module.ROOM_WAIT_SECONDS - 1
+    with pytest.raises(Refusal):
+        probes.no_room(task, {'gpus': 'any'}, 262144)
+    held.append(object())  # a stopping process restarts the clock: its memory may still come back
+    clock[0] += 5
+    with pytest.raises(Refusal):
+        probes.no_room(task, {'gpus': 'any'}, 262144)
+    held.clear()
+    with pytest.raises(Refusal):
+        probes.no_room(task, {'gpus': 'any'}, 262144)
+    clock[0] += module.ROOM_WAIT_SECONDS
+    with pytest.raises(ValueError, match='no placement at 262,144 context tokens for 120 seconds'):
+        probes.no_room(task, {'gpus': 'any'}, 262144)
+    assert probes.room_waits == {}

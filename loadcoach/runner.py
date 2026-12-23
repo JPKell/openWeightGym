@@ -336,9 +336,15 @@ class Runner:
 
         Busy cards and memory used by other programs do not make a layout impossible: those
         requests still wait. File size only supplies a lower bound for full GPU offload.
+
+        Only the contexts asked for count. A probe asks for one context, and a success at a smaller
+        one elsewhere on the curve must not hide that this one failed to load: the planner would
+        wait for a single card that can never hold it and never try the split
+        (muse-glimmer-1.5-30b-q4 at 262,144 on jpk-main, 2026-12-22).
         """
         points = self.models.measurements(model, settings)
-        if self.models.calibrated(model, settings) and not any(point["mib"] for point in points):
+        wanted = set(contexts(settings))
+        if self.models.calibrated(model, settings) and not any(point["mib"] for point in points if point["context"] in wanted):
             return True
         if settings["gpus"] != 1 or not self.engine_cards(settings):
             return False

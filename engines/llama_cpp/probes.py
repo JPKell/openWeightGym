@@ -27,6 +27,7 @@ from loadcoach.models import at_context
 from loadcoach.runner import ConfiguredRamCapacity, LaunchFailure, Lock, Refusal, Server, ServiceRamCapacity, Ticket
 
 KEEP_SECONDS = 60  # a kept server is let go when its task has asked for nothing in this long
+ROOM_WAIT_SECONDS = 120  # with nothing loaded or stopping, longer waiting for room cannot help
 
 
 class Probes:
@@ -887,6 +888,20 @@ class Probes:
                                "peak_gpu_mib": None, "capacity_basis": "placement", "error": reason},
                     "output": "", "log": "",
                     "evidence": {"admission": {"basis": "no layout fits on empty cards", "native_attempted": False}}}
+        # Waiting helps only while something can still change. With no model server and no stopping
+        # process left, a planner that still finds no room has nothing to wait for: end the run
+        # with the reason instead of retrying for ever, and record no fit result.
+        waits = self.__dict__.setdefault("room_waits", {})
+        now, key = time.monotonic(), (task.get("id"), context)
+        for old in [old for old, since in waits.items() if now - since > 3600]:
+            del waits[old]
+        if self.runner.reservations():
+            waits.pop(key, None)
+        elif now - waits.setdefault(key, now) >= ROOM_WAIT_SECONDS:
+            del waits[key]
+            raise ValueError(f"{task['model']} found no placement at {context:,} context tokens for "
+                             f"{ROOM_WAIT_SECONDS} seconds with no model loaded or stopping on this node. "
+                             "Completed samples are kept.")
         raise Refusal(503, "Waiting for the cards to have room for this probe; the previous one may still be "
                       "releasing its memory.", 5)
 
