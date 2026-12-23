@@ -519,7 +519,7 @@ def test_postgresql_backup_is_listed_restored_and_exported_without_credentials(p
 
     inventory = inspect_store(store)
     assert inventory["status"] == "included"
-    assert inventory["schema_versions"]["loadcoach.settings"] == 2
+    assert inventory["schema_versions"]["loadcoach.settings"] == 3
     backup_id = new_id(1_700_000_000, b"\x0a\x0b\x0c")
     made = create_backup(
         tmp_path / "backups",

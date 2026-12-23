@@ -706,6 +706,33 @@ Use SQLite's existing recovery contract on SQLite-only installations; no Postgre
 client tools are required for them. See
 [pg_upgrade](https://www.postgresql.org/docs/16/pgupgrade.html).
 
+## SQLAlchemy models, Alembic and the phase 8 move
+
+The owner chose SQLAlchemy 2 and Alembic for the front's stores on suite PostgreSQL (2026-12-22). They come in the
+`postgresql` extra; the services still read and write through `db/`.
+
+- **Alembic** (`db/alembic/`, `db/alembic_history.py`): one linear history, an `alembic_version` table in each store.
+  Revision 0001 is today's schema exactly: it runs the store's own migration streams in foreign-key order, so tables,
+  indexes, seed rows and the `suite_schema_migrations` ledger are those the services make and check at startup.
+  `tests/test_alembic_history.py` compares it with the services' schema (`sqlite3 .schema`) for each front store.
+  SQLAlchemy connects through the store's own driver and owner-only DSN file; no URL holds a password.
+- **Models** (`db/models.py`, generated): a `MetaData` per front store (`STORES`), reflected from PostgreSQL after
+  revision 0001. `db/models_source.py` lists each store's streams; `scripts/sqlalchemy-models.py --dsn-file FILE`
+  writes the file (`--check` compares). The tests check the names always, and with `SUITE_TEST_POSTGRES_DSN_FILE`
+  that the file is current and that `create_all` from it reflects back to the same file.
+- **The move** (`db/move.py`, `python -m db.move --source data/accounts.db --target-dsn-file FILE --report FILE`):
+  reads the SQLite store in one read-only snapshot and checks its ledger, integrity and foreign keys. It refuses a
+  target holding any table, view or sequence, makes the schema with revision 0001, and copies every table in
+  foreign-key order in one transaction. Seed rows are replaced by the source's, and each identity continues past
+  the source's AUTOINCREMENT high-water mark. From fresh connections it then compares each table's row count and
+  SHA-256 over sorted canonical row digests (numbers by value, bytes as hex, JSONB as data, duplicate JSON keys
+  refused), re-checks the event log's hash chain entry by entry, and compares the schema ledgers. Any difference
+  is an error before the store is used. Reports hold names, counts and digests only.
+
+Still open before a live move (owner, see `docs/migration/phase8-rehearsal.md`): the suite server accepts an app
+only over TLS from its compose subnet, so the native front reaches it after the phase 9 switchover; and `new-app.sh`
+makes one database, while each store keeps its own ledger and the tooling here works in `public`.
+
 ## DB operations desk
 
 System → DB uses the selected operations desk: a compact database ledger, expandable table
