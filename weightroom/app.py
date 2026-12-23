@@ -6203,7 +6203,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     app = suite_app.create(
         lifespan=lifespan,
         exception_handlers={HTTPException: http_error, 500: server_error},
-        routes=[
+        routes=suite_app.api_routes([
             *docs_api.routes(),
             *docs_help_routes(for_people, page, ask, loadcoach, pages.env, ServiceUnavailable, typed),
             *image_routes(for_people, page, ask, model_api),
@@ -6379,7 +6379,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Mount("/soundroom-static", StaticFiles(directory=HERE.parent / "soundroom" / "static")),
             Mount("/voice/static", StaticFiles(directory=HERE.parent / "voice" / "static")),
             Mount("/static", StaticFiles(directory=HERE / "static")),
-        ],
+        ]),
     )
 
     app.state.conversations = conversations

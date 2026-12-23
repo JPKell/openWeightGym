@@ -42,4 +42,43 @@ The first three attempts failed; each was a real bug in the transfer, now fixed 
 ## Not covered
 
 - Compute-node stores on jpk-main (much smaller than the front's accounts store).
-- Running the services against PostgreSQL. That is the phase 8 move, which needs the owner present.
+- Running the services against PostgreSQL. That is the phase 8 move: see "Open before the live move" below.
+
+## Second rehearsal: the SQLAlchemy move (2026-12-23)
+
+The owner chose an all-new move on SQLAlchemy and Alembic (`db/move.py`, `docs/database-storage.md` → "SQLAlchemy
+models, Alembic and the phase 8 move"). Run unattended on k-srv against copies; the live stores were not touched.
+
+- A scratch environment from `uv.lock` (`postgresql`, `benchmarks`, `knowledge` extras) and a socket-only
+  PostgreSQL 18 in a 0700 directory under `~/.cache`, stopped and deleted at the end with the snapshots.
+- Snapshots with `VACUUM INTO` from read-only connections at `nice 19` / `ionice` idle while the services ran.
+- `python -m db.move --source SNAPSHOT --target-dsn-file FILE --report FILE` for each store, one database each.
+
+| Store | Rows | Move and verify (s) | On PostgreSQL | Result |
+|---|---|---|---|---|
+| alerts | 28 | 0.5 | 8 MB | verified |
+| schedules | 4 | 0.3 | 8 MB | verified |
+| plugins | 1 | 0.4 | 8 MB | verified |
+| benchmarks | 111 | 0.3 | 8 MB | verified |
+| chat | 7 | 0.4 | 8 MB | verified |
+| roles | 2,193 | 0.5 | 9 MB | verified |
+| accounts | 2,771,489 | 550.9 | 2,563 MB | verified, event chain 291,815 entries anchored at 1 |
+
+The accounts snapshot took 32.5 s. A window should allow about 12 minutes for the stores (stopping or
+snapshotting, then the move), most of it the request log. Every table matched by count and SHA-256, identities
+continue past SQLite's high-water marks, and the ledgers are equal.
+
+## Open before the live move (owner)
+
+1. **Reaching the suite server.** `ops/postgres/new-app.sh` admits an app only with TLS (`hostssl`) from its compose
+   subnet, as `postgres.suite.internal`. The front runs natively until the phase 9 switchover, so it cannot
+   connect today. Either the move follows the switchover (recommended: the server's access rules stay as they
+   are), or the server admits the host, which is a change to its security settings.
+2. **One database or one per store.** `new-app.sh` makes one database, `openweightgym`. Each OWG store has its own
+   `suite_schema_migrations` ledger, and `db/` (backups, health, transfers) works in the `public` schema. Either
+   each store gets its own database owned by `openweightgym_migrate` (no OWG change; a provisioning step beyond
+   `new-app.sh`), or one schema per store with `search_path` in each store's DSN, which needs `db/` to work in the
+   current schema instead of `public`.
+3. **Acceptance.** `db/migration.py`'s smoke checks need operator-made private files (a key and a sign-in). The
+   switch itself, with its drain, verified backups and rollback, can call `db/move.py` in place of `copy_store`
+   once 1 and 2 are settled.

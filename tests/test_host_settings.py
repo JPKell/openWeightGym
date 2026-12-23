@@ -97,3 +97,18 @@ def test_host_settings_identity_authorization_outage_and_sleep_policy(tmp_path):
         assert failed.status_code == 503 and failed.headers['retry-after']
         assert secondary['loadcoach']['host_ram_headroom_mib'] == 1200 and primary['loadcoach']['host_ram_headroom_mib'] == 512
         assert api.get('/turnstile/machines/unknown/settings', headers=headers).status_code == 404
+
+
+def test_weightroom_routes_are_fastapi_routes_that_read_their_own_requests(tmp_path):
+    """Phase 7 step 2: Weight Room's function routes are APIRoutes handed only the request; mounts stay as they are."""
+    from fastapi.routing import APIRoute
+    from starlette.routing import Mount
+
+    from loadcoach.suite_app import inferred_inputs
+
+    web = build_web(WebSettings(compute='http://front:8442', key='k' * 40, data=str(tmp_path / 'web')))
+    routes = web.router.routes
+    assert inferred_inputs(web) == []
+    assert sum(isinstance(route, APIRoute) for route in routes) > 250
+    kept = {route.path for route in routes if not isinstance(route, (APIRoute, Mount))}
+    assert kept == {"/health", "/health/ready", "/voice/browser/sessions/{sid}/stream"}  # the suite's health, a websocket

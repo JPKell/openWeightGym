@@ -133,7 +133,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `audio-runtime GET /health` | `GET /health` (JSON) | soundroom/runtime.py:524 | fake_llama_server, test_app, test_database_admin +13 | FastAPI router, same path (7) |  |  |  |
+| `audio-runtime GET /health` | `GET /health` (JSON) | soundroom/runtime.py:524 | fake_llama_server, test_app, test_database_admin +14 | FastAPI router, same path (7) |  |  |  |
 | `audio-runtime POST /v1/audio/diarizations` | `POST /v1/audio/diarizations` (JSON) | soundroom/runtime.py:701 | test_source_docs, test_transcription_jobs | FastAPI router, same path (7) |  |  |  |
 | `audio-runtime POST /v1/audio/generations` | `POST /v1/audio/generations` (JSON, stream) | soundroom/runtime.py:707 | test_hosted_front, test_platform_services, test_soundroom +3 | FastAPI router, same path (7) |  |  |  |
 | `audio-runtime POST /v1/audio/speech` | `POST /v1/audio/speech` (JSON) | soundroom/runtime.py:682 | test_platform_services, test_realtime, test_soundroom +2 | FastAPI router, same path (7) |  |  |  |
@@ -143,7 +143,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `image-runtime GET /health` | `GET /health` (JSON) | mirrorwall/runtime.py:760 | fake_llama_server, test_app, test_database_admin +13 | FastAPI router, same path (7) |  |  |  |
+| `image-runtime GET /health` | `GET /health` (JSON) | mirrorwall/runtime.py:760 | fake_llama_server, test_app, test_database_admin +14 | FastAPI router, same path (7) |  |  |  |
 | `image-runtime POST /load` | `POST /load` (JSON) | mirrorwall/runtime.py:764 | fake_llama_server, test_alerts, test_app +73 | FastAPI router, same path (7) |  |  |  |
 | `image-runtime POST /v1/images/edits` | `POST /v1/images/edits` (JSON, stream) | mirrorwall/runtime.py:781 | test_api_guide, test_generation_canvas, test_image_workflow_run +3 | FastAPI router, same path (7) |  |  |  |
 | `image-runtime POST /v1/images/generations` | `POST /v1/images/generations` (JSON, stream) | mirrorwall/runtime.py:781 | test_generation_canvas, test_image_job_order, test_image_workflow_run +8 | FastAPI router, same path (7) |  |  |  |
@@ -579,7 +579,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `voice-gateway POST /browser/sessions` | `POST /browser/sessions` (JSON) | voice/gateway.py:170 | test_voice_admin, test_voice_gateway, test_voice_status_v2 | FastAPI router, same path (7) |  |  |  |
 | `voice-gateway POST /twilio/voice` | `POST /twilio/voice` (other) | voice/gateway.py:237 | test_voice_telephone_routes, test_voice_telephone_setup | FastAPI router, same path (7) |  |  |  |
 | `voice-gateway POST /voice/inbound` | `POST /voice/inbound` (other) | voice/gateway.py:237 | test_twilio_api, test_voice, test_voice_gateway +5 | FastAPI router, same path (7) |  |  |  |
-| `voice-gateway WS /browser/sessions/{sid}/stream` | `WS /browser/sessions/{sid}/stream` (websocket) | voice/gateway.py:825 | test_voice_admin, test_voice_gateway | FastAPI router, same path (7) |  |  |  |
+| `voice-gateway WS /browser/sessions/{sid}/stream` | `WS /browser/sessions/{sid}/stream` (websocket) | voice/gateway.py:825 | test_host_settings, test_voice_admin, test_voice_gateway | FastAPI router, same path (7) |  |  |  |
 | `voice-gateway WS /desktop/stream` | `WS /desktop/stream` (websocket) | voice/gateway.py:841 | test_voice_desktop, test_voice_gateway, test_voice_latency +1 | FastAPI router, same path (7) |  |  |  |
 | `voice-gateway WS /twilio/media` | `WS /twilio/media` (websocket) | voice/gateway.py:866 | test_voice_telephone_routes, test_voice_telephone_setup | FastAPI router, same path (7) |  |  |  |
 | `voice-gateway WS /voice/stream` | `WS /voice/stream` (websocket) | voice/gateway.py:866 | test_voice, test_voice_gateway, test_voice_telephone | FastAPI router, same path (7) |  |  |  |
@@ -659,8 +659,8 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /groups` | `GET /groups` (page) | weightroom/app.py:5119 | test_app, test_benchmark_pages, test_console_pages +25 | React page (11) |  |  |  |
 | `weightroom GET /groups/{name}` | `GET /groups/{name}` (fragment, page; needs manage-groups, manage-users) | weightroom/app.py:5152 | test_app, test_benchmark_pages, test_bookmarkable_views +10 | React page (11) |  |  |  |
 | `weightroom GET /guide` | `GET /guide` (redirect) | weightroom/app.py:5812 | test_baseline_capture, test_collection_designs, test_doc_markdown +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /health` | `GET /health` (JSON) | loadcoach/suite_health.py:71 | fake_llama_server, test_app, test_database_admin +13 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /health/ready` | `GET /health/ready` (JSON) | loadcoach/suite_health.py:75 | test_suite_app, test_suite_apps, test_suite_observability +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /health` | `GET /health` (JSON) | loadcoach/suite_health.py:71 | fake_llama_server, test_app, test_database_admin +14 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /health/ready` | `GET /health/ready` (JSON) | loadcoach/suite_health.py:75 | test_host_settings, test_suite_app, test_suite_apps +2 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /hub` | `GET /hub` (page, JSON) | weightroom/app.py:5590 | test_app, test_front_artifacts, test_mirrorwall +8 | React page (11) |  |  |  |
 | `weightroom GET /loadcoach/collections` | `GET /loadcoach/collections` (JSON) | weightroom/knowledge.py:358 | test_collections, test_default_node_inventory | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /loadcoach/collections/{collection}` | `GET /loadcoach/collections/{collection}` (JSON) | weightroom/knowledge.py:374 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -893,7 +893,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /wake` | `POST /wake` (redirect; needs front-wake) | weightroom/app.py:1496 | test_machine_telemetry, test_node_availability_browser, test_node_lifecycle +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /workflows` | `POST /workflows` (page, redirect) | weightroom/app.py:4518 | test_api_guide, test_chat_controls, test_chat_migration +17 | React page (11) |  |  |  |
 | `weightroom POST /workflows/{workflow}` | `POST /workflows/{workflow}` (page, redirect) | weightroom/app.py:4518 | test_evaluation_studio, test_soundroom, test_ui_consistency +1 | React page (11) |  |  |  |
-| `weightroom WS /voice/browser/sessions/{sid}/stream` | `WS /voice/browser/sessions/{sid}/stream` (websocket) | weightroom/app.py:3415 | test_voice_admin | console API on FastAPI (7) |  |  |  |
+| `weightroom WS /voice/browser/sessions/{sid}/stream` | `WS /voice/browser/sessions/{sid}/stream` (websocket) | weightroom/app.py:3415 | test_host_settings, test_voice_admin | console API on FastAPI (7) |  |  |  |
 
 ## Settings
 
