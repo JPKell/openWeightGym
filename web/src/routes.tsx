@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { Apps } from './pages/Apps';
 import { Chat } from './pages/Chat';
 import { EventLog } from './pages/EventLog';
 import { Settings } from './pages/Settings';
@@ -8,6 +9,7 @@ import { Settings } from './pages/Settings';
  * (weightroom/web_console.py `MIGRATED`, and `/chat/NUMBER` in weightroom/app.py); the lists move together.
  */
 export const ROUTES: Record<string, ComponentType> = {
+  '/apps': Apps,
   '/chat': Chat,
   '/log': EventLog,
   '/settings': Settings,

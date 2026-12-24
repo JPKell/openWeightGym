@@ -35,7 +35,7 @@ import subprocess
 import time
 import sys
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from functools import cache
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1585,12 +1585,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     apps_watch = suite_apps.Watch()
     app_entries, app_problems = suite_apps.catalogue(settings.apps)
 
-    async def apps_page(request: Request, person: Person) -> Response:
-        """The suite's apps and how each answers /health/ready, read-only; the catalogue is in the settings file."""
+    async def apps_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/apps`: the suite's apps and how each answers /health/ready, read-only, for the React Apps page.
+
+        Each row has the catalogue entry (`key`, `title`, `url`, `machine`, `lan_ip`, `address`, `port`, `sensitivity`,
+        `note`), its `state` (`ok`, `degraded`, `down` or `unreachable`), `state_for`, `detail`, `version`, `standards`,
+        `up_for` and `took_ms`; `counts` are by state and `problems` name the `[apps.NAME]` tables that cannot be used.
+        Needs `manage-settings`.
+        """
         if 'manage-settings' not in person.can:
-            return page(request, 'refused.html', person, status=403, why='You may not see the suite\'s apps.')
-        context: dict[str, Any] = dict(apps=suite_apps.present(app_entries, await apps_watch.look(app_entries)), problems=app_problems)
-        return page(request, 'apps_status.html' if request.query_params.get('part') == 'status' else 'apps.html', person, **context)
+            return suite_errors.error_response(403, "forbidden", "You may not see the suite's apps.")
+        shown = suite_apps.present(app_entries, await apps_watch.look(app_entries))
+        rows = [{"entry": {key: value for key, value in asdict(row["entry"]).items() if key != "health_url"},
+                 **{key: row.get(key) for key in ("state", "state_for", "detail", "version", "standards", "up_for", "took_ms")}}
+                for row in shown["rows"]]
+        return JSONResponse({"rows": rows, "counts": shown["counts"], "total": shown["total"], "problems": app_problems})
 
     async def carry_on(method: str, path: str, key: str) -> None:
         """Ask LoadCoach for something that may take minutes, without anyone waiting for the answer."""
@@ -6568,7 +6577,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/pair", pair_node, methods=["POST"]),
             Route("/", for_people(landing)),
             Route("/status", for_people(system_status)),
-            Route("/apps", for_people(apps_page)),  # type: ignore[no-untyped-call]
             route("/control", control, "POST"),
             route("/requests/{number:int}", request_page),
             route("/requests", requests_page),
@@ -6709,6 +6717,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/account/keys/{key_id}/remove", remove_key, "POST"),
             Route("/api/v1/shell", for_api(shell_api)),
             Route("/api/v1/strip/stream", for_api(strip_api)),
+            Route("/api/v1/apps", for_api(apps_api)),
             Route("/api/v1/log", for_api(log_api)),
             Route("/api/v1/log/choices", for_api(log_choices_api)),
             Route("/api/v1/chat", for_api(chat_api)),

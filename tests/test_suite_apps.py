@@ -141,33 +141,43 @@ def apps_listed(monkeypatch):
     monkeypatch.setattr(suite_apps.Watch, "one", one)
 
 
-def test_the_apps_page_lists_each_app_read_only(apps_listed, desk):  # noqa: F811
+def test_the_apps_api_lists_each_app_read_only(apps_listed, desk):  # noqa: F811
     browser = desk[0]
     sign_in(browser, "jordan")
     page = browser.get("/apps")
-    assert page.status_code == 200 and "Healthy" in page.text and "Not answering" in page.text
-    assert "10.77.10.42" in page.text and "k-srv" in page.text and "42019" in page.text and "1.4.2" in page.text and "S2" in page.text
-    assert "[apps.broken]: give a port" in page.text
-    assert "<form" not in page.text.split('id="apps-status"')[1].split("</table>")[0]  # nothing to submit: read-only
-    fragment = browser.get("/apps?part=status")
-    assert fragment.status_code == 200 and fragment.text.lstrip().startswith('<div id="apps-status"') and "<html" not in fragment.text
+    assert page.status_code in (200, 503) and 'id="apps-status"' not in page.text  # the React console draws it (503 until it is built)
+    listed = browser.get("/api/v1/apps")
+    assert listed.status_code == 200
+    body = listed.json()
+    jot, tasky = body["rows"]
+    assert jot["entry"]["title"] == "Jot" and jot["state"] == "ok" and jot["version"] == "1.4.2" and jot["standards"] == "0.1.9"
+    assert jot["entry"]["lan_ip"] == "10.77.10.42" and jot["entry"]["machine"] == "k-srv" and jot["entry"]["port"] == 42019
+    assert jot["entry"]["sensitivity"] == "S2" and jot["up_for"] == "1 h 1 min" and jot["took_ms"] == 4
+    assert "health_url" not in jot["entry"]
+    assert (
+        tasky["state"] == "unreachable" and body["counts"] == {"ok": 1, "degraded": 0, "down": 0, "unreachable": 1} and body["total"] == 2
+    )
+    assert body["problems"] == ["[apps.broken]: give a port, or a health_url"]
+    assert browser.post("/api/v1/apps").status_code == 405  # nothing to change: read-only
 
 
 def test_the_apps_tab_is_before_settings_with_a_status_link_and_only_for_managers(apps_listed, desk):  # noqa: F811
     browser = desk[0]
     sign_in(browser, "jordan")
-    page = browser.get("/apps").text
+    page = browser.get("/collections").text
     assert 'href="/apps"' in page and page.index('href="/apps"') < page.index('href="/settings"')
     sign_in(browser, "pat")
     assert browser.get("/apps").status_code == 403
-    assert 'href="/apps"' not in browser.get("/chat").text
+    refused = browser.get("/api/v1/apps")
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "forbidden"
+    assert 'href="/apps"' not in browser.get("/collections").text
 
 
-def test_an_empty_catalogue_says_how_to_fill_it(desk):  # noqa: F811
+def test_an_empty_catalogue_lists_nothing(desk):  # noqa: F811
     browser = desk[0]
     sign_in(browser, "jordan")
-    page = browser.get("/apps")
-    assert page.status_code == 200 and "[apps.NAME]" in page.text
+    body = browser.get("/api/v1/apps").json()
+    assert body["rows"] == [] and body["total"] == 0
 
 
 def test_the_settings_file_keeps_apps_out_of_weightroom_s_own_settings(tmp_path):

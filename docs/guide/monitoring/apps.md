@@ -13,7 +13,9 @@ See which of the suite's apps are up, where each one runs and what it reports ab
 1. Open **Apps → Status**. It needs the **manage-settings** ability.
 2. Read the counts at the top: apps in the catalogue, healthy, degraded, down and not answering.
 3. Find an app in the table. Its name opens the app. Under the state you see how long it has been in that state and what is wrong, such as `models compute_asleep`.
-4. The page refreshes every ten seconds. Several people looking share one look: each app is asked at most once every five seconds.
+4. The page refreshes every ten seconds, and pauses while its tab is hidden. Several people looking share one look: each app is asked at most once every five seconds.
+
+The same list is `GET /api/v1/apps` for the console's own page (the React console since phase 11): the rows, the counts by state and the tables that cannot be used.
 
 ## What a row shows
 

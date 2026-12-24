@@ -19,6 +19,7 @@ from test_workflow_pages import seed
 
 ROOT = Path(__file__).resolve().parents[1]
 from weightroom.system_docs import SECTIONS
+from weightroom import web_console
 TEMPLATE_ROOTS = tuple(ROOT / name / 'pages' for name in ('weightroom', 'mirrorwall', 'soundroom'))
 HOST = '5855323a162516e680c785a3dd60f563bfc44129d809af71eb8674ff7316901d'
 # Explicit routes keep this check portable: it does not depend on ignored audit artifacts.
@@ -990,6 +991,7 @@ def test_mobile_menu_keyboard_return_and_desktop_rail(desk):
         browser.close()
 
 
+@pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
 def test_chat_keeps_answering_model_visible_and_explains_no_access(desk):
     from test_console_browser import browser_context, playwright
     server, _, users = desk
