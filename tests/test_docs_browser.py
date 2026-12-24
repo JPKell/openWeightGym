@@ -19,7 +19,7 @@ def test_docs_search_navigation_history_contents_and_source_browser(desk, tmp_pa
         browser, page = browser_context(engine, server)
         errors = []
         page.on('pageerror', lambda problem: errors.append(str(problem)))
-        page.goto('http://console.test/status')
+        page.goto('http://console.test/account')  # a page in the Jinja frame, whose menu this follows
         page.locator('.category-links .nav-link', has_text='Docs').click()
         expect(page).to_have_url('http://console.test/docs')
         expect(page.get_by_role('heading', name='A clear path to what you need.', exact=True)).to_be_visible()

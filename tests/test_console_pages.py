@@ -190,15 +190,11 @@ def test_current_requests_shows_running_batch_once_and_lists_waiting_requests(de
         return response
     monkeypatch.setattr(switch, 'handle_async_request', status_only)
     sign_in(browser, 'jordan')
-    for path in ['/status', '/status?part=status', '/status?part=requests']:
-        page = browser.get(path).text
-        # The executing batch stands for its own requests; a waiting batch line is listed as waiting work.
-        processing, waiting = page.split('aria-label="Waiting to start"')
-        assert processing.count('>' + executing + '</a>') == 1 and '/requests/1"' not in page
-        assert '/requests/3"' in processing and '/requests/2"' in waiting and queued not in page
-        if path != '/status?part=requests':
-            assert re.search(r'Processing</span>\s*<strong class="kpi-value">2</strong>', page)
-            assert re.search(r'In queue</span>\s*<strong class="kpi-value">1</strong>', page)
+    status = browser.get('/api/v1/status').json()
+    # The executing batch stands for its own requests; a waiting batch line is listed as waiting work.
+    assert [(row['id'], row['batch'], row['href']) for row in status['processing']] == [(3, None, None), (executing, True, '/batches')]
+    assert [row['id'] for row in status['queued']] == [2] and status['processing'][1]['stop'] is None
+    assert status['running'] == 2 and status['waiting'] == 1
 
 
 def test_batches_stop_all_cancels_beyond_current_page_with_owner_scope_and_keeps_answers(desk, tmp_path):
@@ -341,13 +337,8 @@ def test_request_pages_and_group_time_log_filters(desk, tmp_path, monkeypatch):
     choices = api.get('/loadcoach/event-choices', headers=pat).json()
     assert list(choices['user_groups']) == ['pat'] and choices['choices']['user'] == ['pat']
     sign_in(browser, 'jordan')
-    home = browser.get('/status').text
-    assert 'Hello,' not in home and 'Break the lock' not in home and 'type="checkbox"' not in home.split('<main', 1)[1].split('</main>', 1)[0]
-    # Dispatch lanes lead; queue controls and the lock follow, and past requests live on Model requests.
-    assert home.index('id="status"') < home.index('id="current-requests"') < home.index('id="status-controls"') < home.index('status-lock-column')
-    controls_tag = home[home.index('<div id="status-controls"'):].split('>', 1)[0]
-    assert 'hx-preserve' in controls_tag
-    assert re.search(r'Processing</span>\s*<strong class="kpi-value">0</strong>', home) and 'Past requests' not in home
+    home = browser.get('/api/v1/status').json()
+    assert home['running'] == 0 and not home['processing']  # past requests live on Model requests
     assert 'stopped' in browser.get('/requests?limit=1&page=2&complete=1').text
     assert 'Stop this request' not in browser.get(f'/requests/{first}').text
     usage = browser.get('/usage?start=2026-10-01&end=2026-10-01&group=plain&complete=1').text

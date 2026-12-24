@@ -23,3 +23,12 @@ export function isoOf(value: number | string | null | undefined): string | null 
   if (value === null || value === undefined || value === '') return null;
   return typeof value === 'number' ? new Date(value * 1000).toISOString() : value;
 }
+
+/** Observed memory in bytes, with binary units matching MiB telemetry (`|memory_size`): GiB from 1 GiB, else MiB. */
+export function memory(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined) return 'unavailable';
+  return bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GiB` : `${(bytes / 2 ** 20).toFixed(0)} MiB`;
+}
+
+/** Observed memory in MiB (`|memory_mib`). */
+export const memoryMib = (mib: number | null | undefined) => memory(typeof mib === 'number' ? mib * 2 ** 20 : null);

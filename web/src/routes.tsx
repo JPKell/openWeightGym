@@ -6,6 +6,7 @@ import { EventLog } from './pages/EventLog';
 import { Fingerprints } from './pages/Fingerprints';
 import { PluginLogs } from './pages/PluginLogs';
 import { Settings } from './pages/Settings';
+import { Status } from './pages/Status';
 import { VoiceDesktop } from './pages/VoiceDesktop';
 import { VoiceStatus } from './pages/VoiceStatus';
 
@@ -20,6 +21,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/log': EventLog,
   '/plugins/activity': PluginLogs,
   '/settings': Settings,
+  '/status': Status,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/voice/desktop': VoiceDesktop,

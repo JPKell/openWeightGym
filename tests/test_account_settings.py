@@ -53,7 +53,7 @@ def test_preferences_are_validated_atomic_and_account_scoped(desk):
     assert users.choices('pat')['timezone'] == 'Asia/Tokyo'
     assert users.choices('jordan') == DEFAULTS
     assert server.post('/account/preferences/appearance', data={'text_size':'large','motion':'reduce'}).status_code == 200
-    page = server.get('/status').text
+    page = server.get('/account').text
     assert 'data-text-size="large"' in page and 'data-motion="reduce"' in page
     before = users.choices('pat')
     assert server.post('/account/preferences/workspace', headers={'origin':'https://other.test'}, data={'timezone':'UTC'}).status_code == 403

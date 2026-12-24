@@ -48,6 +48,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Components | `/system/components` | `web/src/pages/Components.tsx` | `GET /api/v1/components` (nodes with their services, engines and tools, `may_restart`, `control_restarts`; needs `manage-settings`); restarts post to the existing `/machine/services/{name}/restart` through `TwoClickSubmit` |
 | Plugin logs | `/plugins/activity` | `web/src/pages/PluginLogs.tsx` | `GET /api/v1/plugins/activity` (the page's own query: records, the inspected record, filters, choices, summary, paging; `export=csv` or `json`); `front-plugins`, `front-manage-plugins` or `see-log` |
 | Fingerprints | `/fingerprints` | `web/src/pages/Fingerprints.tsx`, `web/src/pages/fingerprints/archive.ts` | `GET /api/v1/fingerprints` (every archived record on every node the caller may see, and `may_see_log`); the page searches, filters, sorts, pages and exports in the browser, with the rules `fingerprint_views.py` had |
+| Status | `/status` (the landing page; `/` goes there) | `web/src/pages/Status.tsx` | `GET /api/v1/status` (lanes with each row's stop, totals, arrival counts, nodes with capacity, loaded models, RAM, lock and drain, `may` for the controls); the controls post to the existing `/control`, `/requests/{id}/stop` and `/requests/unlogged/stop`, which come back with `said` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

@@ -13,6 +13,7 @@ import threading
 import time
 from html import unescape
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
@@ -98,6 +99,28 @@ def sign_in(browser, name, password="correct horse", **more):
     return browser.post("/sign-in", data={"name": name, "password": password, **more})
 
 
+def landed(answer) -> bool:
+    """A sign-in, or a visit to /, came to Status: the React console's page (503 when it is not built)."""
+    return answer.url.path == "/status" and answer.status_code in (200, 503)
+
+
+def menu(browser, path: str = "/status") -> set[str]:
+    """Every address the console's menu offers the signed-in account (`GET /api/v1/shell`)."""
+    shell = browser.get("/api/v1/shell", params={"path": path}).json()
+    return {category["href"] for category in shell["categories"]} | {
+        link["href"] for category in shell["categories"] for link in category.get("links", [])} | {link["href"] for link in shell["links"]}
+
+
+def status_of(browser) -> dict:
+    """What Status shows the signed-in account (`GET /api/v1/status`)."""
+    return browser.get("/api/v1/status").json()
+
+
+def said_by(answer) -> str:
+    """What a control said: the message its redirect back to Status carries, which the page shows."""
+    return parse_qs(urlsplit(str(answer.url)).query).get("said", [""])[0]
+
+
 def test_background_refreshes_never_wake_compute_when_it_sleeps_between_reads(tmp_path, monkeypatch):
     from starlette.applications import Starlette
     from starlette.routing import Route
@@ -140,7 +163,7 @@ def test_background_refreshes_never_wake_compute_when_it_sleeps_between_reads(tm
 
 def test_rename_from_users_page_and_case_insensitive_login(desk):
     browser, switch, users = desk
-    assert '<h1 class="page-title wrap">Status</h1>' in sign_in(browser, "PaT").text
+    assert landed(sign_in(browser, "PaT"))
     pat_key = browser.cookies["weightroom"]
     sign_in(browser, "jordan")
     assert 'value="rename"' in browser.get("/users/pat").text
@@ -151,16 +174,16 @@ def test_rename_from_users_page_and_case_insensitive_login(desk):
     assert renamed.status_code == 200 and renamed.url.path == "/users/alex"
     assert "Renamed pat." in renamed.text and users.by_key(pat_key).name == "alex"
     assert "Wrong name or password" in sign_in(browser, "PAT").text
-    assert '<h1 class="page-title wrap">Status</h1>' in sign_in(browser, "AlEx").text
+    assert landed(sign_in(browser, "AlEx"))
     assert browser.post("/users/alex", data={"do": "rename", "name": "other"}).status_code == 403
     sign_in(browser, "jordan")
     assert browser.post("/users/sam", data={"do": "rename", "name": "other"}).status_code == 400
     renamed = browser.post("/users/jordan", data={"do": "rename", "name": "admin2"})
-    assert renamed.status_code == 200 and '<h1 class="page-title wrap">Status</h1>' in browser.get("/").text
+    assert renamed.status_code == 200 and landed(browser.get("/"))
 
     # With compute off the accounts are still here, with the same spelling and the same count of wrong tries.
     switch.off = True
-    assert "compute is not answering" in sign_in(browser, "WaNdA").text and browser.cookies["weightroom"].startswith("lc_")
+    assert landed(sign_in(browser, "WaNdA")) and "compute is not answering" in browser.get("/account").text and browser.cookies["weightroom"].startswith("lc_")
     for name in ("WANDA", "wanda", "Wanda", "wAnda"):
         assert "Wrong name or password" in sign_in(browser, name, "wrong").text
     locked = sign_in(browser, "waNda", "wrong")  # the fifth wrong try locks the name, whatever its spelling
@@ -181,7 +204,9 @@ def test_signing_in_is_checked_by_loadcoach_and_the_browser_gets_a_session(desk,
     wrong = sign_in(browser, "pat", "wrong horse")
     assert wrong.status_code == 401 and "Wrong name or password." in wrong.text
     home = sign_in(browser, "pat")
-    assert home.status_code == 200 and '<h1 class="page-title wrap">Status</h1>' in home.text and '>System</a>' in home.text
+    assert landed(home)
+    home = browser.get("/account")  # the Jinja frame, which pages not yet in the React console keep
+    assert home.status_code == 200 and '>System</a>' in home.text
     # The categories stay in view. Section pages have a collapsible rail; the name opens the account menu.
     assert '<header class="sticky-top bg-body">' in home.text and 'pat</summary>' in home.text
     assert '<a class="dropdown-item" href="/account">My account</a>' in home.text and '<button class="dropdown-item">Sign out</button>' in home.text
@@ -203,13 +228,13 @@ def test_a_first_sign_in_chooses_a_password_and_sets_up_a_code_on_the_same_page(
     assert "A password of your own" in asked.text and f'name="password" value="{temporary}"' in asked.text
     unequal = sign_in(browser, "pat", temporary, new_password="battery staple", new_again="battery stable")
     assert "not the same" in unequal.text
-    assert '<h1 class="page-title wrap">Status</h1>' in sign_in(browser, "pat", temporary, new_password="battery staple", new_again="battery staple").text
+    assert landed(sign_in(browser, "pat", temporary, new_password="battery staple", new_again="battery staple"))
     browser.post("/sign-out")
 
     setup = sign_in(browser, "cleo")
     secret = re.search(r'<pre class="secret"[^>]*>(\w+)</pre>', setup.text).group(1)
     assert "authenticator app" in setup.text
-    assert '<h1 class="page-title wrap">Status</h1>' in sign_in(browser, "cleo", code=code_at(secret, int(time.time() // 30))).text
+    assert landed(sign_in(browser, "cleo", code=code_at(secret, int(time.time() // 30))))
     browser.post("/sign-out")
     assert "Code from your authenticator app" in sign_in(browser, "cleo").text and "secret" not in sign_in(browser, "cleo").text
 
@@ -235,9 +260,9 @@ def test_my_account_shows_and_changes_what_is_ones_own(desk):
     refused = browser.post("/account/password", data={"current_password": "wrong", "new_password": "another one", "new_again": "another one"})
     assert refused.status_code == 400 and "current password" in refused.text
     changed = browser.post("/account/password", data={"current_password": "correct horse", "new_password": "another one", "new_again": "another one"})
-    assert "Password changed." in changed.text and '<h1 class="page-title wrap">Status</h1>' in browser.get("/").text  # still signed in here
+    assert "Password changed." in changed.text and landed(browser.get("/"))  # still signed in here
     browser.post("/sign-out")
-    assert "Wrong name" in sign_in(browser, "pat").text and '<h1 class="page-title wrap">Status</h1>' in sign_in(browser, "pat", "another one").text
+    assert "Wrong name" in sign_in(browser, "pat").text and landed(sign_in(browser, "pat", "another one"))
 
 
 def test_every_way_to_compute_goes_through_turnstile_on_this_machine(tmp_path):
@@ -257,28 +282,28 @@ def test_with_compute_off_it_says_so_and_anyone_may_sign_in_since_the_accounts_a
     session = browser.cookies["weightroom"]
 
     switch.off = True
-    off = browser.get("/")
-    assert off.status_code == 200 and "compute is not answering" in off.text  # the first page, with the last it saw
+    assert landed(browser.get("/"))
+    off = browser.get("/account")
+    assert off.status_code == 200 and "compute is not answering" in off.text  # every page says so
     assert "<b>Control node</b>" in browser.get("/pulse").text  # the pulse is the control node's; compute's notice is above
     assert browser.get("/models?complete=1").status_code == 403  # permissions are checked before the compute lookup
     assert browser.cookies["weightroom"] == session  # the sign-in is kept for when compute is back
     switch.off = False
-    assert '<h1 class="page-title wrap">Status</h1>' in browser.get("/").text and "compute is not answering" not in browser.get("/").text
-    assert "Your group may not wake compute." in browser.post("/wake").text and woken == []
+    assert landed(browser.get("/")) and "compute is not answering" not in browser.get("/account").text
+    assert said_by(browser.post("/wake")) == "Your group may not wake compute." and woken == []
 
     # Off again. Turnstile checks a password on this machine, so anyone may sign in, and see what compute last did.
     switch.off = True
     assert "Wrong name or password" in sign_in(browser, "wanda", "wrong horse").text
-    assert "compute is not answering" in sign_in(browser, "pat").text and '<form method="post" action="/wake"' not in browser.get("/").text
-    home = sign_in(browser, "wanda")
-    assert "compute is not answering" in home.text and '<h1 class="page-title wrap">Status</h1>' in home.text
+    assert landed(sign_in(browser, "pat")) and '<form method="post" action="/wake"' not in browser.get("/account").text
+    assert landed(sign_in(browser, "wanda")) and "compute is not answering" in browser.get("/account").text
     # Waking compute is the one thing to do while it is off, for those whose group may.
     # The notice offers a node's own Wake button only for nodes with wake settings; the page's /wake still sends weightroom's packet.
     assert woken == []
-    assert "Asked compute to wake." in browser.post("/wake").text and woken == [("bc:fc:e7:3d:90:6c", "10.0.0.255")]
+    assert said_by(browser.post("/wake")).startswith("Asked compute to wake.") and woken == [("bc:fc:e7:3d:90:6c", "10.0.0.255")]
 
     # A superuser may do everything, which includes what the control node itself lets people do.
-    assert "Asked compute to wake." in (sign_in(browser, "sam") and browser.post("/wake")).text and len(woken) == 2
+    assert said_by(sign_in(browser, "sam") and browser.post("/wake")).startswith("Asked compute to wake.") and len(woken) == 2
 
     # A cookie that is no session key is nobody.
     browser.cookies.clear()
@@ -568,11 +593,11 @@ def test_the_groups_page_adds_a_group_and_its_own_page_changes_it(desk):
 
 def test_the_models_page_is_for_those_who_may_manage_models(desk):
     browser, _, _ = desk
-    assert 'href="/models"' not in sign_in(browser, "pat").text  # no link to a page that would refuse
+    assert "/models" not in menu(sign_in(browser, "pat") and browser)  # no link to a page that would refuse
     refused = browser.get("/models?complete=1")
     assert refused.status_code == 403 and "may not add, change and remove models" in refused.text
     browser.post("/sign-out")
-    assert 'href="/models"' in sign_in(browser, "jordan").text and "No models yet." in browser.get("/models?complete=1").text
+    assert "/models" in menu(sign_in(browser, "jordan") and browser) and "No models yet." in browser.get("/models?complete=1").text
 
 
 @pytest.mark.parametrize("cards, expected", [(None, "any"), ("", "any"), ("   ", "any"), ("any", "any"), ("0", "any"), ("1", "any"), ("all", "any")])
@@ -838,25 +863,27 @@ def test_the_first_page_shows_what_compute_is_doing_and_one_request_has_one_page
     browser, compute, users = live_desk
     pat, cam = (httpx.Client(base_url=compute, headers={"authorization": "Bearer " + users.new_key(name)}, timeout=30) for name in ("pat", "cam"))
     sign_in(browser, "jordan")
-    quiet = browser.get("/status").text
-    assert "No requests right now." in quiet and "<b>GPU0</b>" in quiet and "empty" in quiet and "No GPUs are reserved exclusively." in quiet
+    quiet = status_of(browser)
+    assert quiet["live"] and not quiet["processing"] and not quiet["queued"]
+    assert "GPU0" in [card["card"] for card in quiet["nodes"][0]["cards"]] and not quiet["nodes"][0]["loaded"] and not quiet["nodes"][0]["lock"]
 
     # Pat's request thinks for a long time. Cam's waits behind it.
     answers = []
     looping = threading.Thread(target=lambda: answers.append(pat.post("/v1/chat/completions", json={"model": "small", "drip": 20})))
     looping.start()
     deadline = time.monotonic() + 5
-    while "being answered" not in browser.get("/?part=status").text and time.monotonic() < deadline:
+    while not status_of(browser)["processing"] and time.monotonic() < deadline:
         time.sleep(0.05)
     waiting = threading.Thread(target=lambda: answers.append(cam.post("/v1/chat/completions", json={"model": "small"})))
     waiting.start()
-    while "waiting" not in browser.get("/?part=status").text and time.monotonic() < deadline:
+    while not status_of(browser)["queued"] and time.monotonic() < deadline:
         time.sleep(0.05)
 
-    status = browser.get("/?part=status").text
-    assert "<html" not in status and 'hx-get="/status?part=status"' in status  # the piece that keeps itself true
-    assert '<a href="/models/small">small</a>' in status and "being answered" in status and "waiting" in status and ">pat<" in status and ">cam<" in status
-    number = re.search(r'<a href="/requests/(\d+)">', status).group(1)
+    status = status_of(browser)
+    assert [model["href"] for model in status["nodes"][0]["loaded"]] == ["/models/small"]
+    assert [(row["user"], row["description"]) for row in status["processing"]] == [("pat", "being answered")]
+    assert [(row["user"], row["description"]) for row in status["queued"]] == [("cam", "waiting")]
+    number = str(status["processing"][0]["id"])
 
     its = browser.get(f"/requests/{number}").text
     while "round 3." not in its and time.monotonic() < deadline:
@@ -869,12 +896,12 @@ def test_the_first_page_shows_what_compute_is_doing_and_one_request_has_one_page
 
     # Someone who is not pat and has no say sees neither the request nor a way to stop it.
     sign_in(browser, "cam")
-    assert browser.get(f"/requests/{number}").status_code == 403 and "1 request by other people" in browser.get("/status").text
-    assert "Stopped" not in browser.post(f"/requests/{number}/stop").text
+    assert browser.get(f"/requests/{number}").status_code == 403 and status_of(browser)["others"] == 1  # pat's
+    assert "Stopped" not in said_by(browser.post(f"/requests/{number}/stop"))
     sign_in(browser, "jordan")
 
     stopped = browser.post(f"/requests/{number}/stop", data={"back": "home"})
-    assert f"Stopped request {number}. The others carry on." in stopped.text
+    assert said_by(stopped) == f"Stopped request {number}. The others carry on." and stopped.url.path == "/status"
     looping.join(), waiting.join()
     assert [answer.status_code for answer in answers] == [200, 200]  # pat's was cut short, cam's went ahead and was answered
     over = browser.get(f"/requests/{number}").text
@@ -1144,45 +1171,51 @@ def test_the_settings_page_shows_every_program_and_changes_what_may_be_changed(l
 def test_the_controls_do_what_they_say_and_only_for_those_who_may(live_desk):
     browser, compute, users = live_desk
     pat = httpx.Client(base_url=compute, headers={"authorization": "Bearer " + users.new_key("pat")}, timeout=30)
-    assert "Controls" not in sign_in(browser, "pat").text  # nothing pat may press, so nothing is offered
-    assert "may not" in browser.post("/control", data={"do": "clear"}).text  # and LoadCoach refuses if pat tries anyway
+    sign_in(browser, "pat")
+    assert not any(status_of(browser)["may"].values())  # nothing pat may press, so nothing is offered
+    assert "may not" in said_by(browser.post("/control", data={"do": "clear"}))  # and LoadCoach refuses if pat tries anyway
     sign_in(browser, 'jordan')
-    assert 'data-confirm-two' in browser.get('/status').text
+    assert all(status_of(browser)["may"].values())
+
+    def loaded():
+        return {model["model"]: model for node in status_of(browser)["nodes"] for model in node["loaded"]}
 
     assert pat.post("/v1/chat/completions", json={"model": "small"}).status_code == 200
-    assert "<a href=\"/models/small\">small</a>" in browser.get("/?part=status").text
+    assert loaded()["small"]["href"] == "/models/small"
     # The Lock table: the open lock locks the model in place, and Unload all then says why it will not.
-    assert 'value="lock-model"' in browser.get("/?part=status").text
-    assert "Locked small in place." in browser.post("/control", data={"do": "lock-model", "model": "small"}).text
-    assert 'value="unlock-model"' in browser.get("/?part=status").text
+    assert not loaded()["small"]["locked"]
+    assert said_by(browser.post("/control", data={"do": "lock-model", "model": "small"})).startswith("Locked small in place.")
+    assert loaded()["small"]["locked"]
     refused = browser.post("/control", data={"do": "unload"})
-    assert "Locked in place: small." in refused.text and "alert-danger" in refused.text
-    assert "Unlocked small." in browser.post("/control", data={"do": "unlock-model", "model": "small"}).text
+    assert said_by(refused).startswith("Locked in place: small.") and "failed=1" in str(refused.url)
+    assert said_by(browser.post("/control", data={"do": "unlock-model", "model": "small"})).startswith("Unlocked small.")
     asked = browser.post("/control", data={"do": "unload"})
-    assert "Asked for every model to be unloaded." in asked.text
+    assert said_by(asked).startswith("Asked for every model to be unloaded.")
     deadline = time.monotonic() + 5
-    while "No requests right now." not in browser.get("/?part=status").text and time.monotonic() < deadline:  # the unloading is itself in line until it is done
+    while (status_of(browser)["processing"] or loaded()) and time.monotonic() < deadline:  # the unloading is itself in line until it is done
         time.sleep(0.05)
-    assert "empty" in browser.get("/?part=status").text and "/models/small" not in browser.get("/?part=status").text
+    assert not loaded()
 
-    assert "Turned away 0 waiting requests." in browser.post("/control", data={"do": "clear"}).text
+    assert said_by(browser.post("/control", data={"do": "clear"})).startswith("Turned away 0 waiting requests.")
     assert pat.post("/loadcoach/lock?node=compute", json={"seconds": 60}).status_code == 403  # pat may not lock; jordan's key can
     jordan = httpx.Client(base_url=compute, headers={"authorization": "Bearer " + users.new_key("jordan")}, timeout=30)
     assert jordan.post("/loadcoach/lock?node=compute", json={"seconds": 60}).status_code == 200
-    assert "held by <b>jordan</b>" in browser.get("/?part=status").text
-    assert "The lock is broken." in browser.post("/control", data={"do": "unlock"}).text and "No GPUs are reserved exclusively." in browser.get("/?part=status").text
+    assert status_of(browser)["nodes"][0]["lock"]["user"] == "jordan"
+    assert said_by(browser.post("/control", data={"do": "unlock"})) == "The lock is broken." and not status_of(browser)["nodes"][0]["lock"]
 
     # Taking no new requests: said on the first page to everyone, ended there by those who may.
-    assert "No new requests are taken. Nothing was under way." in browser.post("/control", data={"do": "drain", "why": "new drives."}).text
-    status = browser.get("/?part=status").text
-    assert "asked by jordan: new drives." in status and "0 still here." in status and "Take requests again" in status
+    assert said_by(browser.post("/control", data={"do": "drain", "why": "new drives."})).startswith("No new requests are taken. Nothing was under way.")
+    status = status_of(browser)
+    assert status["nodes"][0]["draining"] and status["may"]["drain"]
+    assert {key: status["draining"][key] for key in ("by", "why", "busy")} == {"by": "jordan", "why": "new drives.", "busy": 0}
     turned_away = pat.post("/v1/chat/completions", json={"model": "small"})
     assert turned_away.status_code == 503 and "new drives." in turned_away.json()["error"]["message"]
     sign_in(browser, "pat")
-    assert "asked by jordan: new drives." in browser.get("/?part=status").text and "Take requests again" not in browser.get("/?part=status").text
-    assert "may not" in browser.post("/control", data={"do": "open"}).text
+    status = status_of(browser)
+    assert status["draining"]["why"] == "new drives." and not status["may"]["drain"]
+    assert "may not" in said_by(browser.post("/control", data={"do": "open"}))
     sign_in(browser, "jordan")
-    assert "Requests are taken again." in browser.post("/control", data={"do": "open"}).text and "No new requests are taken" not in browser.get("/?part=status").text
+    assert said_by(browser.post("/control", data={"do": "open"})).startswith("Requests are taken again.") and not status_of(browser)["draining"]
     assert pat.post("/v1/chat/completions", json={"model": "small"}).status_code == 200
 
 
@@ -1238,11 +1271,12 @@ def desk_with_machine(tmp_path, monkeypatch):
 
 def test_the_strip_of_meters_is_on_every_page_until_someone_chooses_not_to_see_it(desk_with_machine):
     browser, _, machine, users, _ = desk_with_machine
-    home = sign_in(browser, "pat").text
+    sign_in(browser, "pat")
+    home = browser.get("/account").text  # a page in the Jinja frame; the React console draws its own strip
     assert 'id="strip"' in home and 'data-telemetry-stream="/strip/stream"' in home and 'href="/status"' in home
     assert 'hx-get="/strip"' not in home and versioned_script("frame.html", "pieces") in home
     assert home.index('</nav>') < home.index('id="strip"') < home.index('</header>')
-    assert 'href="/telemetry"' in browser.get('/status').text
+    assert 'href="/telemetry"' in home
 
     strip = browser.get("/strip").text
     assert "<html" not in strip and "RAM" in strip and "CPU" in strip
@@ -1258,7 +1292,7 @@ def test_the_strip_of_meters_is_on_every_page_until_someone_chooses_not_to_see_i
     kept = browser.post("/account/display", data={})  # the box unticked
     assert "Kept." in kept.text and 'id="strip"' not in kept.text
     assert users.choices("pat")["show_telemetry"] is False
-    home = browser.get("/").text
+    home = browser.get("/account").text
     assert 'id="strip"' not in home
     appearance = browser.get("/account/appearance").text
     assert "checked" not in appearance.split('name="show_telemetry"')[1].split(">")[0]
@@ -1373,9 +1407,9 @@ def test_with_loadcoach_down_and_the_machine_up_someone_can_still_sign_in_and_st
     compute.off = True
 
     # A sign-in from before still counts: the accounts are on this machine, and turnstile says whose key it is.
-    off = browser.get("/")
+    assert landed(browser.get("/"))
+    off = browser.get("/telemetry")
     assert off.status_code == 200 and "compute is not answering" in off.text
-    assert browser.get("/telemetry").status_code == 200
 
     # A fresh sign-in is checked by turnstile, here, whatever compute is doing.
     browser.post("/sign-out")
@@ -1388,12 +1422,12 @@ def test_with_loadcoach_down_and_the_machine_up_someone_can_still_sign_in_and_st
     assert "--user start loadcoach.service" in asked.read_text()
 
     compute.off = False
-    assert '<h1 class="page-title wrap">Status</h1>' in browser.get("/").text  # LoadCoach is back, and the same sign-in carries on
+    assert landed(browser.get("/"))  # LoadCoach is back, and the same sign-in carries on
 
     # With both down, anyone still signs in, and sees what compute last did.
     compute.off = machine.off = True
     browser.post("/sign-out")
-    assert "compute is not answering" in sign_in(browser, "pat").text
+    assert landed(sign_in(browser, "pat")) and "compute is not answering" in browser.get("/account").text
 
 
 def test_voice_settings_edit_single_profile_fields_and_named_speaker(desk, tmp_path):
@@ -1592,13 +1626,17 @@ def test_the_cards_show_their_room_and_a_model_page_what_the_model_measured(live
     jordan = httpx.Client(base_url=compute, headers={"authorization": "Bearer " + users.new_key("jordan")}, timeout=30)
     kept = Models(str(tmp_path / "loadcoach.db"))
     sign_in(browser, "jordan")
-    assert "14.6 GiB free for a model, of 15.6 GiB" in browser.get("/?part=status").text  # an empty card of 16000 MiB: all of it but the margin of 1024
+    def card():
+        node = status_of(browser)["nodes"][0]
+        return {card["card"]: card for card in node["cards"]}, {model["model"]: model for model in node["loaded"]}
+
+    assert card()[0]["GPU0"]["free"] == 16000 - 1024 and card()[0]["GPU0"]["total"] == 16000  # an empty card of 16000 MiB: all of it but the margin of 1024
     assert browser.get("/models?complete=1").text.count("Not measured") == 4 and browser.get("/models/small").text.count("not measured yet") == 2
 
     # A model that has loaded was measured. Status shows it on its card with that figure, and the room that is left.
     assert jordan.post("/v1/chat/completions", json={"model": "small"}).status_code == 200
-    home = browser.get("/?part=status").text
-    assert "11.7 GiB free for a model, of 15.6 GiB" in home and '<a href="/models/small">small</a>' in home and "2.9 GiB VRAM" in home  # 3000 MiB
+    room, loaded = card()
+    assert room[loaded["small"]["cards"][0]]["free"] == 16000 - 1024 - 3000 and loaded["small"]["href"] == "/models/small" and loaded["small"]["mib"] == [3000]
     assert "2.9 GB" in browser.get("/models?complete=1").text and browser.get("/models?complete=1").text.count("Not measured") == 2
     page = browser.get("/models/small").text
     # Its page says it at the top, among what is known of the model: at its minimum and its maximum context, which are one here.
@@ -1612,8 +1650,8 @@ def test_the_cards_show_their_room_and_a_model_page_what_the_model_measured(live
     assert kept.stored("tiny") == {"flags": {"model": "tiny.gguf", "ctx-size": 2048, "mib": 1000}, "gpus": 1, "alone": True}
     assert 'name="alone" value="yes" type="checkbox" class="form-check-input" checked' in browser.get("/models/tiny").text
     assert jordan.post("/v1/chat/completions", json={"model": "tiny"}).status_code == 200
-    home = browser.get("/?part=status").text
-    assert "<td>the whole card" in home and "0 MiB free for a model, of 15.6 GiB" in home and "alone</small>" in browser.get("/models?complete=1").text
+    room, loaded = card()
+    assert not loaded["tiny"]["mib"] and room[loaded["tiny"]["cards"][0]]["free"] == 0 and "alone</small>" in browser.get("/models?complete=1").text  # the whole card
 
 
 def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read_back(live_desk, tmp_path):

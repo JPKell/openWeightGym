@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import httpx
@@ -11,6 +11,7 @@ from starlette.testclient import TestClient
 from loadcoach.log import Log
 from loadcoach.models import Models
 from loadcoach.settings import Changes
+from weightroom import web_console
 from weightroom.app import Settings, build_app
 from front_helpers import serve_browser_request, turnstile_to
 from test_weightroom import desk, desk_with_machine, sign_in  # noqa: F401
@@ -68,6 +69,12 @@ def browser_context(engine, server, **options):
         response = server.request(req.method, path, content=req.post_data_buffer,
                                   headers={'HX-Request': req.headers.get('hx-request', 'false'),
                                            **{name: value for name, value in req.headers.items() if name == 'x-csrf-token'}})
+        landed = urlsplit(str(response.url))
+        if response.history and landed.path in web_console.MIGRATED:
+            # A React page reads its own address (a control's `said`), so the browser goes there; a Jinja page is drawn in place.
+            # (A redirect answered here would not be routed again, so a page sends the browser on.)
+            there = json.dumps(landed.path + ('?' + landed.query if landed.query else ''))
+            return route.fulfill(status=200, content_type='text/html', body=f'<!doctype html><script>location.replace({there})</script>')
         route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content,
                       headers={name: value for name, value in response.headers.items() if name.lower().startswith('hx-')})
     context.route('http://console.test/**', serve)
@@ -114,7 +121,7 @@ def test_expired_telemetry_session_opens_one_login_and_keeps_password_focus(desk
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/status')
+        page.goto('http://console.test/telemetry')  # a page in the Jinja frame, whose strip htmx refreshes
         playwright.expect(page.locator('#strip .strip')).to_be_visible()
         server.cookies.clear()
         # A background refresh must navigate to sign-in, rather than nest a
@@ -215,9 +222,10 @@ def test_current_requests_can_stop_one_unlogged_row_without_request_links(desk, 
             playwright.expect(forms).to_have_count(2)
             assert page.locator('#requests a[href^="/requests/"]').count() == 0
             assert page.locator('#requests tbody').inner_text().count('Unlogged') == 2
-            forms.first.get_by_role('button', name='Stop', exact=True).click()
-            page.get_by_role('button', name='Are you sure? Stop', exact=True).click()
-            playwright.expect(page.locator('.said-box')).to_have_text('Stopped the unlogged request. The others carry on.')
+            forms.first.get_by_role('button', name='Stop the unlogged request').click()
+            with page.expect_navigation():
+                page.get_by_role('button', name='Confirm stop', exact=True).click()
+            playwright.expect(page.get_by_text('Stopped the unlogged request. The others carry on.')).to_be_visible()
             playwright.expect(forms).to_have_count(1)
             assert active == ['volatile-two']
             assert controls == [({'handle': 'volatile-one'}, 'Bearer '+server.cookies['weightroom'])]
@@ -311,34 +319,31 @@ def test_confirm_cards_pagination_and_live_usage(desk, tmp_path):
         browser, page = browser_context(engine, server, capture=capture)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/status')
+        expect = playwright.expect
+        expect(page.locator('#status-controls')).to_be_visible()
         controls_box = page.locator('#status-controls').bounding_box()
-        cards_box = page.locator('#status-capacity > .card').first.bounding_box()
-        heading_box = page.locator('#status-capacity-heading .section-title').bounding_box()
+        cards_box = page.locator('#status-capacity > *').first.bounding_box()
+        heading_box = page.locator('#status-capacity-heading h2').bounding_box()
         ledger_box = page.locator('#status-capacity').bounding_box()
         assert controls_box['y'] < cards_box['y']
         assert abs((heading_box['y'] + heading_box['height']/2) - (controls_box['y'] + controls_box['height']/2)) <= 2
         assert abs((controls_box['x'] + controls_box['width']) - (ledger_box['x'] + ledger_box['width'])) <= 2
-        assert page.locator('#status-controls .input-group input[name="why"]').count() == 1
-        assert page.locator('#status-controls .input-group button[value="drain"]').count() == 1
-        assert abs(page.locator('#status-control-machine').bounding_box()['y'] - page.locator('button[value="unload"]').bounding_box()['y']) <= 2
+        assert page.locator('#status-controls input[name="why"]').count() == 1
         assert page.locator('#status-controls').evaluate('(element) => element.scrollWidth <= element.clientWidth')
         images = Path('data/console-previews'); images.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(images / 'status.png'))
         page.get_by_role('button', name='Pause intake', exact=True).click()
-        playwright.expect(page.locator('button[value="drain"]')).to_have_text('Are you sure?')
+        expect(page.get_by_role('button', name='Confirm pause', exact=True)).to_be_visible()
         # Clicking anywhere else cancels an armed confirmation.
-        page.locator('[data-card-key="current-requests-processing"] > summary').click()
-        playwright.expect(page.locator('button[value="drain"]')).to_have_text('Pause intake')
+        page.locator('h1').click()
+        expect(page.get_by_role('button', name='Pause intake', exact=True)).to_be_visible()
         page.get_by_role('button', name='Clear queue', exact=True).click()
         assert not controls
-        confirm = page.locator('button[value="clear"]')
-        playwright.expect(confirm).to_have_text('Are you sure?')
-        assert confirm.evaluate('e=>e.hasAttribute("data-confirm-two") || e.form.hasAttribute("data-confirm-two")')
-        # Status polling preserves confirmation state and collapsed request cards.
-        page.evaluate('window.priorStatus = document.querySelector("#status")')
-        page.wait_for_function('document.querySelector("#status") !== window.priorStatus', timeout=5000)
-        playwright.expect(page.locator('[data-card-key="current-requests-processing"]')).not_to_have_attribute('open', '')
-        playwright.expect(confirm).to_have_text('Are you sure?')
+        confirm = page.get_by_role('button', name='Confirm clear', exact=True)
+        # A refresh of the page's data keeps the armed button.
+        with page.expect_response(lambda answer: '/api/v1/status' in answer.url):
+            pass
+        expect(confirm).to_be_visible()
         confirm.click()
         page.wait_for_load_state()
         assert len(controls) == 1 and controls[0]['do'] == ['clear'] and controls[0]['machine'] == ['compute']

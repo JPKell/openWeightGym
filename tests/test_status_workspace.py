@@ -1,5 +1,7 @@
 """Live dispatch layout, retained arrival counts, permissions and missing readings."""
 import time
+
+import pytest
 from pathlib import Path
 
 from starlette.testclient import TestClient
@@ -7,7 +9,10 @@ from loadcoach.log import Log
 from front_helpers import turnstile_to
 from test_weightroom import desk, sign_in  # noqa: F401
 from test_console_browser import browser_context, playwright
+from weightroom import web_console
 from weightroom.status_workspace import present
+
+built = pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
 
 
 def test_arrival_windows_count_starts_once_with_boundaries_and_owner():
@@ -53,6 +58,7 @@ def test_dispatch_counts_preserve_batch_grouping_and_unknown_values():
     assert absent['running'] is None and absent['counts'] == [None]*3 and absent['partial']
 
 
+@built
 def test_live_dispatch_layout_filter_refresh_and_narrow_screens(desk,monkeypatch,tmp_path):
     from loadcoach.runner import Runner
     original = Runner.status
@@ -68,38 +74,41 @@ def test_live_dispatch_layout_filter_refresh_and_narrow_screens(desk,monkeypatch
     monkeypatch.setattr(Runner,'status',sample)
     server,_,_ = desk
     sign_in(server,'jordan')
+    api = server.get('/api/v1/status').json()
+    (node,) = api['nodes']
+    assert [card['card'] for card in node['cards']] == ['CUDA0']  # integrated graphics without a size is not model capacity
+    assert node['running'] == 1 and node['waiting'] == 1 and node['loaded'][0]['work'] == 'In use'
+    assert [row['id'] for row in api['processing']] == [41] and [row['id'] for row in api['queued']] == [42]
     with playwright.sync_playwright() as engine:
         browser,page = browser_context(engine,server)
         errors=[]; page.on('pageerror',lambda error:errors.append(str(error)))
         page.goto('http://console.test/status')
-        assert page.locator('#current-requests table').count() == 2
-        assert '41' in page.locator('table[aria-label="Processing now"]').inner_text()
-        assert '42' in page.locator('table[aria-label="Waiting to start"]').inner_text()
-        assert 'Past requests' not in page.locator('main').inner_text()
-        assert 'Arrival counts use records received on the control node.' not in page.locator('main').inner_text()
-        assert 'Sign-in service troubleshooting' not in page.locator('main').inner_text()
-        assert page.locator('.status-kpis + #status-search-control + #current-requests').count() == 1
+        expect = playwright.expect
+        expect(page.locator('#current-requests table')).to_have_count(2)
+        expect(page.locator('table[aria-label="Processing now"]')).to_contain_text('41')
+        expect(page.locator('table[aria-label="Waiting to start"]')).to_contain_text('42')
+        main = page.locator('main').inner_text()
+        assert 'Past requests' not in main and 'Sign-in service troubleshooting' not in main
         assert page.locator('#status-capacity-heading #status-controls').count() == 1
-        assert 'CPU load' not in page.locator('#status-capacity').inner_text()
-        assert '1 processing · 1 queued' in page.locator('.status-node-counts').first.inner_text()
-        assert '15.0 GiB VRAM' in page.locator('#status-capacity').inner_text()
-        capacity_card = page.locator('#status-capacity > .card').first
-        assert 'CUDA0' in capacity_card.inner_text() and 'Intel@' not in capacity_card.inner_text()
-        assert 'AMD@0000:0e:00.0' not in capacity_card.inner_text()
-        assert capacity_card.locator('.badge.text-bg-secondary').count() == 0
+        expect(page.locator('#status-capacity')).to_contain_text('1 processing · 1 queued')
+        expect(page.locator('#status-capacity')).to_contain_text('15.0 GiB VRAM')
+        assert 'Intel@' not in page.locator('#status-capacity').inner_text() and 'AMD@' not in page.locator('#status-capacity').inner_text()
         requests=page.locator('#current-requests').bounding_box(); capacity=page.locator('#status-capacity').bounding_box()
         assert capacity['y'] > requests['y'] + requests['height']
         page.locator('#status-search').fill('42')
-        assert page.locator('#requests tr[data-status-search]:visible').count() == 0
-        page.evaluate("window.oldStatus=document.querySelector('#status')")
-        page.wait_for_function("document.querySelector('#status') !== window.oldStatus")
-        playwright.expect(page.locator('#status-search')).to_have_value('42')
-        assert page.locator('#requests tr[data-status-search]:visible').count() == 0
+        expect(page.locator('table[aria-label="Processing now"]')).to_contain_text('No matching requests.')
+        assert 'q=42' in page.url
+        # A refresh keeps the search; typing a reason to pause intake holds refreshes until it is sent or cleared.
+        with page.expect_response(lambda answer: '/api/v1/status' in answer.url):
+            pass
+        expect(page.locator('#status-search')).to_have_value('42')
         page.locator('#status-search').fill('')
         page.locator('input[name="why"]').fill('maintenance')
-        page.evaluate("window.oldStatus=document.querySelector('#status')")
-        page.wait_for_timeout(2300)
-        assert page.evaluate("document.querySelector('#status') === window.oldStatus")
+        page.wait_for_timeout(300)
+        polled = []
+        page.on('request', lambda request: polled.append(request.url) if '/api/v1/status' in request.url else None)
+        page.wait_for_timeout(2500)
+        assert not polled
         page.locator('input[name="why"]').fill('')
         for width in (1600,1000,390):
             page.set_viewport_size({'width':width,'height':1050})

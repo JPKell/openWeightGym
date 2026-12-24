@@ -542,7 +542,6 @@ tests/test_spotter.py
 tests/test_sso_issuer.py
 tests/test_sso.py
 tests/test_stale_group_save.py
-tests/test_status_designs.py
 tests/test_status_nodes.py
 tests/test_status_workspace.py
 tests/test_strata_build.py

@@ -25,13 +25,13 @@ HOST = '5855323a162516e680c785a3dd60f563bfc44129d809af71eb8674ff7316901d'
 # Explicit routes keep this check portable: it does not depend on ignored audit artifacts.
 PAGES = (
     '/chat/video','/models/video','/settings/video',
-    '/', '/chat', '/chat/classifier', '/collections', '/workflows', '/chat/images', '/chat/music',
+    '/chat', '/chat/classifier', '/collections', '/workflows', '/chat/images', '/chat/music',
     '/chat/sounds', '/chat/speech', '/chat/transcribe', '/voice', '/voice/desktop', '/models',
     '/models/images/workflows', '/models/audio', '/dry-fit', '/roles', '/files',
     '/hub', '/civitai', '/fingerprints', '/cloud-apis', '/benchmarks', '/benchmarks/runs',
     '/benchmarks/results', '/benchmarks/compare',
     '/benchmarks/manage', '/usage', '/allowances', '/requests', '/batches', '/responses', '/log', '/reliability',
-    '/plugins/activity', '/output', '/status', '/system/voice', '/system/audio',
+    '/plugins/activity', '/output', '/system/voice', '/system/audio',
     '/telemetry', '/alerts', '/schedules', '/compute-nodes', '/users', '/groups',
     '/tools', '/plugins', '/backups', '/databases', '/settings',
     '/settings/requests', '/settings/retention', '/settings/alerts', '/settings/security', '/settings/limits',
@@ -633,13 +633,13 @@ def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch)
     assert escaped.status_code == 404 and '&lt;img' in escaped.text and '<img src=x' not in escaped.text
     original = Jinja2Templates.TemplateResponse
 
-    def broken_home(self, request, name, *args, **kwargs):
-        if name == 'home.html':
+    def broken_page(self, request, name, *args, **kwargs):
+        if name == 'compute_nodes.html':
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
-    monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_home)
-    failed = server.get('/')
+    monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_page)
+    failed = server.get('/compute-nodes')
     assert failed.status_code == 500 and 'Something went wrong' in failed.text
     assert failed.headers['x-request-id'] in failed.text
     assert 'private exception details' not in failed.text and 'jordan</summary>' in failed.text
@@ -682,7 +682,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
     original = Jinja2Templates.TemplateResponse
 
     def broken_status(self, request, name, *args, **kwargs):
-        if name == 'home.html' and 'simulate_error' in request.query_params:
+        if name == 'schedules.html' and 'simulate_error' in request.query_params:
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
@@ -705,7 +705,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
             ('pat', '/models', 403, 'Access denied', None),
             ('pat', '/users', 403, 'Access denied', None),
             ('pat', '/deploy', 404, 'Page not found', None),
-            ('pat', '/?simulate_error=1', 500, 'Something went wrong', 'System'),
+            ('jordan', '/schedules?simulate_error=1', 500, 'Something went wrong', 'System'),
             ('', '/no-such-page', 404, 'Page not found', None),
         ]:
             server.cookies.clear()
@@ -1016,7 +1016,7 @@ def test_chat_keeps_answering_model_visible_and_explains_no_access(desk):
 def test_user_facing_product_name_does_not_rename_runtime_identity(desk):
     server, _, _ = desk
     sign_in(server, 'pat')
-    home = server.get('/')
+    home = server.get('/account')
     assert '<span>openWeightGym</span>' in home.text and '· openWeightGym</title>' in home.text
     assert 'weightroom' in server.cookies
     manifest = server.get('/static/site.webmanifest').json()
@@ -1031,7 +1031,7 @@ def test_status_and_empty_state_copy_is_plain(desk):
     sign_in(server,'jordan')
     assert 'Every fingerprint there has been' not in server.get('/models?complete=1').text
     assert 'No conversations yet.' in (ROOT/'web/src/pages/chat/Rail.tsx').read_text()  # Text chat's empty rail
-    status=(ROOT/'weightroom/pages/status_nodes.html').read_text()
+    status=(ROOT/'web/src/pages/Status.tsx').read_text()
     assert 'No GPUs are reserved exclusively' in status and 'Nobody holds' not in status
 
 
@@ -1139,10 +1139,10 @@ def test_status_is_the_landing_page_without_home_navigation(ui_console):
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.goto('http://console.test/')
-        playwright.expect(page.get_by_role('heading', name='Status', exact=True)).to_be_visible()
-        assert page.locator('.category-links [aria-current]').all_text_contents() == ['System']
+        playwright.expect(page.get_by_role('heading', name='Status', exact=True)).to_be_visible()  # the React page
+        playwright.expect(page.locator('a[aria-current="page"]', has_text='Status').first).to_be_visible()
         assert not page.get_by_role('link', name='Home', exact=True).count()
-        assert page.locator('.navbar-brand').get_attribute('href') == '/status'
+        assert page.get_by_role('link', name='openWeightGym status').get_attribute('href') == '/status'
         assert server.get('/static/site.webmanifest').json()['start_url'] == '/status'
         browser.close()
 
@@ -1180,7 +1180,7 @@ def test_failed_polls_show_connection_loss_until_each_region_recovers(desk):
         # This fixture bridges SSE with a finite snapshot; isolate actual polling failures.
         page.add_init_script("""const NativeEventSource = window.EventSource;
           window.EventSource = class { constructor(url) { if (!String(url).includes('/strip/stream')) return new NativeEventSource(url); } close() {} };""")
-        page.goto('http://console.test/')
+        page.goto('http://console.test/account')  # a page in the Jinja frame, whose htmx polls report a lost connection
         page.evaluate("""document.querySelector('main').insertAdjacentHTML('beforeend','<div id=retry-test hx-get=/retry-test hx-trigger="every 0.2s" hx-swap=outerHTML>Saved</div>');htmx.process(document.querySelector('#retry-test'))""")
         failing['value']=True
         bar=page.locator('#connection-status')
@@ -1203,7 +1203,7 @@ def test_a_closed_stream_after_the_session_ended_offers_sign_in(desk):
         browser, page = browser_context(engine, server)
         page.add_init_script("""const NativeEventSource = window.EventSource;
           window.EventSource = class { constructor(url) { if (!String(url).includes('/strip/stream')) return new NativeEventSource(url); window.strip = this; this.readyState = 0; } close() {} };""")
-        page.goto('http://console.test/')
+        page.goto('http://console.test/account')  # a page in the Jinja frame, whose strip streams
         server.post('/sign-out')  # the session ends elsewhere, as when the account is removed
         page.evaluate("window.strip.readyState = 2; window.strip.onerror()")
         bar = page.locator('#connection-status')

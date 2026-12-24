@@ -51,7 +51,7 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
     server,wire,users=desk;sign_in(server,'jordan')
     name='Owner <img src=x onerror=alert(1)>'
     save(server,site_name=name,site_banner={'text':'<script>alert(1)</script> Maintenance','level':'danger','ends_at':''})
-    for path in ('/settings/requests','/status','/collections','/sign-in','/no-such-page'):
+    for path in ('/settings/requests','/account','/collections','/sign-in','/no-such-page'):
         reply=server.get(path)
         assert 'Owner &lt;img' in reply.text and '<img src=x' not in reply.text,path
         assert '&lt;script&gt;alert(1)&lt;/script&gt; Maintenance' in reply.text,path
@@ -59,11 +59,11 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
         assert 'Owner &lt;img src=x onerror=alert(1)&gt;</title>' in reply.text,path
     assert 'weightroom' in server.cookies
     save(server,site_banner={'text':'Expired','ends_at':'2000-01-01T00:00:00Z'})
-    assert 'id="site-banner"' not in server.get('/status').text
+    assert 'id="site-banner"' not in server.get('/account').text
     server.post('/settings/weightroom',data={'reset':'site_name'})
-    assert '<span>openWeightGym</span>' in server.get('/status').text
+    assert '<span>openWeightGym</span>' in server.get('/account').text
     save(server,site_banner={'text':''})
-    assert 'id="site-banner"' not in server.get('/status').text
+    assert 'id="site-banner"' not in server.get('/account').text
 
 
 def test_global_chat_model_or_role_yields_to_personal_explicit_and_permission_scope(desk,tmp_path):

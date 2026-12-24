@@ -5,6 +5,7 @@ from loadcoach.log import Log
 from test_console_browser import browser_context
 from loadcoach.models import Models
 from test_weightroom import desk, desk_with_machine, gguf, sign_in
+from weightroom import web_console
 
 playwright = pytest.importorskip('playwright.sync_api')
 
@@ -19,11 +20,9 @@ def select_text(page, selector):
     }''', selector)
 
 
-@pytest.mark.parametrize('selected,refreshing', [
-    ('#status h2', '#status'),
-    ('#requests td', '#current-requests'),
-])
-def test_status_polling_defers_selected_section_and_resumes(desk_with_machine, tmp_path, selected, refreshing):
+@pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
+def test_status_refreshes_its_data_without_replacing_selected_text(desk_with_machine, tmp_path):
+    """Status is a React page: a refresh changes values in place, so a selection survives it and nothing is held."""
     server, _, _, _, _ = desk_with_machine
     log = Log(str(tmp_path/'loadcoach.db'))
     number = log.add('request','asked','jordan',model='example')
@@ -33,62 +32,15 @@ def test_status_polling_defers_selected_section_and_resumes(desk_with_machine, t
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/status')
-        playwright.expect(page.locator('#strip .strip')).to_be_visible()
-        text = select_text(page, selected)
-        assert text
-        page.evaluate('''selector => {
-            window.selectedSection=document.querySelector(selector);
-            window.priorStrip=document.querySelector('#strip .strip');
-        }''', refreshing)
-        # The independent three-second header update keeps running while the selection holds.
-        page.wait_for_function("document.querySelector('#strip .strip') !== window.priorStrip", timeout=6000)
+        playwright.expect(page.locator('#status-capacity-heading h2')).to_be_visible()
+        text = select_text(page, '#status-capacity-heading h2')
+        page.evaluate("window.heading = document.querySelector('#status-capacity-heading h2')")
+        for _ in range(2):
+            with page.expect_response(lambda answer: '/api/v1/status' in answer.url):
+                pass
         assert page.evaluate('getSelection().toString()') == text
-        assert page.evaluate('selector => document.querySelector(selector) === window.selectedSection', refreshing)
-        page.evaluate('getSelection().removeAllRanges()')
-        page.wait_for_function('selector => document.querySelector(selector) !== window.selectedSection', arg=refreshing, timeout=7000)
+        assert page.evaluate("document.querySelector('#status-capacity-heading h2') === window.heading")
         assert not errors
-        browser.close()
-
-
-def test_static_selection_does_not_stop_status_and_explicit_refresh_still_applies(desk_with_machine):
-    server, _, _, _, _ = desk_with_machine
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.goto('http://console.test/status')
-        text = select_text(page, '#page-content h1')
-        page.evaluate("window.priorStatus=document.querySelector('#status')")
-        page.wait_for_function("document.querySelector('#status') !== window.priorStatus", timeout=5000)
-        assert page.evaluate('getSelection().toString()') == text
-        select_text(page, '#status h2')
-        page.evaluate("window.priorStatus=document.querySelector('#status')")
-        # An explicit request is not a poll; changing filters or taking an action still works.
-        page.evaluate("async () => {await htmx.ajax('GET','/status?part=status',{target:'#status',swap:'outerHTML'});}")
-        assert page.evaluate("document.querySelector('#status') !== window.priorStatus")
-        browser.close()
-
-
-def test_selection_started_during_a_poll_response_is_not_replaced(desk_with_machine):
-    server, _, _, _, _ = desk_with_machine
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        page = None
-        intercepted = []
-        def capture(route, path):
-            if path == '/status?part=status' and not intercepted:
-                intercepted.append(select_text(page, '#status h2'))
-            return False
-        browser, page = browser_context(engine, server, capture=capture)
-        page.goto('http://console.test/status')
-        page.evaluate('''() => {
-            window.priorStatus=document.querySelector('#status');
-            document.addEventListener('htmx:afterRequest',event => {
-                if (event.detail.requestConfig?.path === '/status?part=status') window.pollCompleted=true;
-            });
-        }''')
-        page.wait_for_function('window.pollCompleted === true', timeout=5000)
-        assert intercepted and page.evaluate('getSelection().toString()') == intercepted[0]
-        assert page.evaluate("document.querySelector('#status') === window.priorStatus")
         browser.close()
 
 

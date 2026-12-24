@@ -181,7 +181,7 @@ function SiteBanner({ banner }: { banner: NonNullable<Shell['banner']> }) {
     return () => clearTimeout(timer);
   }, [banner.ends_at]);
   if (!shown) return null;
-  return <div className="mb-4 break-words"><Alert tone={banner.level} title={banner.text} /></div>;
+  return <div id="site-banner" className="mb-4 break-words"><Alert tone={banner.level} title={banner.text} /></div>;
 }
 
 /** One notice per node that is not answering, with its Wake button when the person may wake it. Pages never wake a node themselves. */

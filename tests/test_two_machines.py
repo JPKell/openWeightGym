@@ -16,6 +16,7 @@ from starlette.routing import Route
 from starlette.testclient import TestClient
 
 from front_helpers import door, machine_key
+from test_weightroom import said_by
 from loadcoach import statement
 from loadcoach.config import load_config
 from loadcoach.groups import Group
@@ -181,8 +182,7 @@ def test_offline_navigation_reuses_metadata_without_retrying_workers(metadata_fr
     browser = TestClient(build_weightroom(WeightRoomSettings(compute='http://compute', key=own,
         data=str(tmp_path / 'web')), door(front.app, 8442)))
     browser.cookies.set('weightroom', key)
-    for path in ('/docs/web-app', '/account/appearance', '/status', '/status?part=status', '/status?part=requests',
-                 '/models', '/compute-nodes', '/settings/requests', '/benchmarks/runs',
+    for path in ('/docs/web-app', '/account/appearance', '/models', '/compute-nodes', '/settings/requests', '/benchmarks/runs',
                  '/usage?part=report', '/requests?part=page', '/log?part=page'):
         response = browser.get(path)
         assert response.status_code == 200
@@ -191,6 +191,8 @@ def test_offline_navigation_reuses_metadata_without_retrying_workers(metadata_fr
         assert wire.calls == before, (path, wire.calls[len(before):])
     assert browser.get('/api/v1/settings').status_code == 200  # General, now read by the React page
     assert browser.get('/api/v1/chat').status_code == 200  # and Text chat's rail and composer
+    status = browser.get('/api/v1/status').json()  # and Status, which waits for no node known to be down
+    assert not status['live'] and {node['name'] for node in status['nodes']} == {'compute', 'rig'}
     assert wire.calls == before
     # Explicit reads still probe a node without the page's passive-read header.
     front.get('/v1/models', headers={'authorization': 'Bearer ' + key})
@@ -367,11 +369,11 @@ def test_weightroom_status_controls_target_the_selected_loadcoach(tmp_path):
     with TestClient(web_app) as browser:
         browser.post("/sign-in", data={"name": "jordan", "password": "correct horse"})
         for _ in range(100):
-            html = browser.get("/status?part=status").text
-            if 'value="rig"' in html:
+            nodes = [node["name"] for node in browser.get("/api/v1/status").json()["nodes"]]
+            if "rig" in nodes:
                 break
             time.sleep(.05)
-        assert 'name="machine"' in html and 'value="compute"' in html and 'value="rig"' in html
+        assert {"compute", "rig"} <= set(nodes)
         for _ in range(100):
             benchmarks = browser.get('/benchmarks?benchmark=context').text
             if 'aria-label="Select small at rig"' in benchmarks:
@@ -380,19 +382,19 @@ def test_weightroom_status_controls_target_the_selected_loadcoach(tmp_path):
         assert 'aria-label="Select small at compute"' in benchmarks and 'aria-label="Select small at rig"' in benchmarks
         results = browser.get('/benchmarks/node-measurements?benchmark=context').text.split('id="benchmark-resource-table"', 1)[1].split('</thead>', 1)[0]
         assert re.findall(r'<th\b[^>]*\bdata-label="([^"]+)"', results) == ['compute', 'rig']
-        assert "LoadCoach: rig." in browser.post("/control", data={"machine": "rig", "do": "clear"}).text
+        assert "LoadCoach: rig." in said_by(browser.post("/control", data={"machine": "rig", "do": "clear"}))
         assert rig_state["cleared"] == 1 and not primary_state.get("cleared")
-        assert "LoadCoach: rig." in browser.post("/control", data={"machine": "rig", "do": "drain", "why": "maintenance"}).text
+        assert "LoadCoach: rig." in said_by(browser.post("/control", data={"machine": "rig", "do": "drain", "why": "maintenance"}))
         assert rig_state["drained"] and not primary_state.get("drained")
         for _ in range(100):
-            if 'name="machine" value="rig"' in browser.get("/status?part=status").text:
+            if any(node["name"] == "rig" and node["draining"] for node in browser.get("/api/v1/status").json()["nodes"]):
                 break
             time.sleep(.05)
         else:
             raise AssertionError("Secondary LoadCoach drain was not shown on Status")
-        assert "LoadCoach: rig." in browser.post("/control", data={"machine": "rig", "do": "open"}).text
+        assert "LoadCoach: rig." in said_by(browser.post("/control", data={"machine": "rig", "do": "open"}))
         assert not rig_state["drained"]
-        assert "LoadCoach: rig." in browser.post("/control", data={"machine": "rig", "do": "unload"}).text
+        assert "LoadCoach: rig." in said_by(browser.post("/control", data={"machine": "rig", "do": "unload"}))
         for _ in range(100):
             if rig_state.get("unloaded"):
                 break

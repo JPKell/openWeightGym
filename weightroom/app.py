@@ -1538,11 +1538,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Keep existing root bookmarks pointing at the Status landing page."""
         return go('/status' + ('?' + request.url.query if request.url.query else ''))
 
-    async def system_status(request: Request, person: Person) -> Response:
-        """What compute is doing right now, kept true as it changes, and the controls that steer it."""
+    async def status_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/status`: what the compute nodes are doing now, as the caller may see it, for the React Status page.
+
+        `live` says whether live status answered. `processing` and `queued` are the request rows (`id`, `model`,
+        `machine`, `user`, `caller`, `seconds`, `description`; a batch has `batch` and `href`; `stop` is `logged` or
+        `unlogged` when the caller may stop it, with `stop_handle` for an unlogged one). `running` and `waiting` count
+        every request (others' too; null without live status), `partial` says a node did not answer, `counts` are the
+        arrivals in the last 5, 15 and 60 minutes (`count_scope` `mine` or `all`) and `others` counts others' private
+        requests. Each node has `label`, `live`, its work counts, `cards`, `loaded` models (with `work`, `locked` and,
+        for `manage-models`, `href`), `ram` (fresh host RAM or null), `system_memory`, `lock` and `draining`. `draining`
+        at the top is the single node's reason, time and requester. `may` names the controls the caller has.
+        """
         now = None
-        nodes, poll_seconds = [], 10
-        told = {}
+        told: dict[str, Any] = {}
+        poll_seconds = 10
         try:
             inventory = await ask("GET", "/turnstile/machines", person.key)
             if inventory.status_code == 200:
@@ -1552,35 +1562,67 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             pass
         # Never wait for a node already known to be unavailable. Live status stays
         # caller-scoped; shared monitoring data is used only for availability.
-        available = [node for node in told.get("machines", [])
-                     if node.get("state") == "ready" and node.get("status_live")]
+        available = [node for node in told.get("machines", []) if node.get("state") == "ready" and node.get("status_live")]
         missing = person.me.get("unavailable_machines", [])
         if available or not told.get("machines") or any(node["name"] not in missing for node in told["machines"]):
             try:
                 answer = await ask("GET", "/loadcoach/status", person.key)
                 if answer.status_code == 200:
                     now = answer.json()
-                    now['active_batches'] = current_batch_jobs(now, person, benchmarks.state.worker, benchmarks.state.store)
+                    now["active_batches"] = current_batch_jobs(now, person, benchmarks.state.worker, benchmarks.state.store)
             except ServiceUnavailable:
                 pass
         nodes = status_nodes(told, poll_seconds, now)
         from weightroom.status_workspace import present
+
         summary = None
         try:
-            counts = await ask('GET', '/loadcoach/requests/counts', person.key)
+            counts = await ask("GET", "/loadcoach/requests/counts", person.key)
             if counts.status_code == 200:
                 summary = counts.json()
         except ServiceUnavailable:
             pass
         workspace = present(now, nodes, summary)
-        context = dict(now=now, nodes=nodes, poll_seconds=poll_seconds, address=model_address, workspace=workspace)
-        if request.query_params.get('part') == 'status':
-            return page(request, 'status.html', person, **context)
-        if request.query_params.get('part') == 'requests':
-            return page(request, 'current_requests.html', person, **context)
-        asked = request.query_params
-        return page(request, 'home.html', person, **context,
-                    said=asked.get('said', ''), failed='failed' in asked)
+
+        def row(item: dict[str, Any]) -> dict[str, Any]:
+            """One request lane row, with the stop the caller may use."""
+            stop = None
+            if not item.get("batch") and now:
+                if item.get("id") and (item.get("user") == person.name or "stop" in person.can):
+                    stop = "logged"
+                elif item.get("stop_handle") and item.get("may_stop"):
+                    stop = "unlogged"
+            kept = ("id", "batch", "href", "description", "model", "priority", "machine", "user", "caller", "seconds")
+            return {**{key: item.get(key) for key in kept}, "machine_label": display.node_label(item.get("machine") or ""),
+                    "stop": stop, "stop_handle": item.get("stop_handle") if stop == "unlogged" else None}
+
+        def node_view(node: dict[str, Any]) -> dict[str, Any]:
+            """One node's capacity, loaded models and lock, as the page draws them."""
+            live = node.get("state") == "ready" and bool(node.get("status_live"))
+            recent = node.get("telemetry_age") is not None and node["telemetry_age"] <= poll_seconds * 3
+            ram = (node.get("telemetry") or {}).get("memory") if recent else None
+            loaded = [{"model": model["model"], "state": model.get("state"), "cards": model.get("cards", []), "mib": model.get("mib"),
+                       "rss_mib": model.get("rss_mib"), "work": model.get("work"), "locked": bool(model.get("locked")),
+                       "href": model_address(model["model"]) if now and "manage-models" in person.can else None}
+                      for model in node.get("loaded", [])]
+            return {"name": node["name"], "label": display.node_label(node["name"]), "hostname": node.get("hostname"), "live": live,
+                    "running": node.get("running") if live else None, "waiting": node.get("waiting") if live else None,
+                    "cards": node.get("cards", []) if live else [], "loaded": loaded if live else [],
+                    "ram": {"total": ram["total"], "used": ram["used"]} if ram and ram.get("total") else None,
+                    "system_memory": node.get("system_memory"), "lock": node.get("lock") if live else None,
+                    "draining": bool(live and (node.get("draining") or (len(nodes) == 1 and now and now.get("draining"))))}
+
+        draining = (now or {}).get("draining") if len(nodes) == 1 else None
+        others = sum((now or {}).get("others_" + key) or 0 for key in ("running", "waiting", "hosted"))
+        return JSONResponse({
+            "live": now is not None, "nodes": [node_view(node) for node in nodes],
+            "processing": [row(item) for item in workspace["processing"]], "queued": [row(item) for item in workspace["queued"]],
+            "running": workspace["running"], "waiting": workspace["waiting"], "partial": workspace["partial"],
+            "counts": workspace["counts"], "count_scope": workspace["count_scope"], "others": others,
+            "draining": {"since": (lambda seen: seen.isoformat() if seen else None)(display.moment(draining.get("since"))), "by": draining.get("by"), "why": draining.get("why"),
+                         "busy": (now or {}).get("busy")} if draining else None,
+            "may": {"drain": "drain" in person.can, "clear": "clear-line" in person.can, "unload": "unload" in person.can},
+        }, headers={"cache-control": "no-store"})
 
     apps_watch = suite_apps.Watch()
     app_entries, app_problems = suite_apps.catalogue(settings.apps)
@@ -6609,7 +6651,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/pulse", pulse),
             Route("/pair", pair_node, methods=["POST"]),
             Route("/", for_people(landing)),
-            Route("/status", for_people(system_status)),
             route("/control", control, "POST"),
             route("/requests/{number:int}", request_page),
             route("/requests", requests_page),
@@ -6749,6 +6790,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/apps", for_api(apps_api)),
             Route("/api/v1/components", for_api(components_api)),
             Route("/api/v1/fingerprints", for_api(fingerprints_api)),
+            Route("/api/v1/status", for_api(status_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),
             Route("/api/v1/log", for_api(log_api)),

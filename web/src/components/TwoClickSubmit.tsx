@@ -18,9 +18,11 @@ export function TwoClickSubmit({ action, fields, label, confirm, ariaLabel, name
   const [armed, setArmed] = useState(false);
   return (
     <SessionForm action={action} fields={fields}>
+      {/* Two elements, not one that changes: React re-renders during the click, and a button that became a submit
+          button before the browser acted on the click would send the form on the first click. */}
       {(ready) => armed
-        ? <Button type="submit" name={name} value={value} variant="danger" disabled={!ready}>{confirm}</Button>
-        : <Button onClick={() => setArmed(true)} aria-label={ariaLabel}>{label}</Button>}
+        ? <Button key="confirm" type="submit" name={name} value={value} variant="danger" disabled={!ready}>{confirm}</Button>
+        : <Button key="arm" onClick={() => setArmed(true)} aria-label={ariaLabel}>{label}</Button>}
     </SessionForm>
   );
 }
