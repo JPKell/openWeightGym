@@ -3555,12 +3555,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return Response('Your account may not use voice.', status_code=403)
         return page(request, 'voice_chat.html', person)
 
-    async def voice_download(request: Request, person: Person) -> Response:
-        """The Voice desktop app download and its setup."""
-        if not may_talk(person):
-            return Response('Your account may not use voice.', status_code=403)
-        return page(request, 'voice_download.html', person)
-
     async def voice_config(request: Request, person: Person) -> Response:
         """The gateway's modes and voices, which name no credential."""
         if not may_talk(person):
@@ -6033,9 +6027,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     async def web_page(request: Request, person: Person) -> Response:
         """A page that has moved to the React console: its app, which draws the shell and the page."""
-        ability, why = web_console.REQUIRES.get(request.url.path, ("", ""))
-        if ability and ability not in person.can:
-            return page(request, 'refused.html', person, status=403, why=why)
+        if not web_console.allowed(request.url.path, person.can):
+            return page(request, 'refused.html', person, status=403, why=web_console.REQUIRES[request.url.path][1])
         return web_console.index(request)
 
     async def wake_node(request: Request, person: Person) -> Response:
@@ -6606,7 +6599,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/account/appearance", account_appearance),
             route("/account/logs", account_logs),
             route('/voice', voice_chat),
-            route('/voice/desktop', voice_download),
             route('/voice/browser/config', voice_config),
             route('/voice/browser/sessions', voice_start, 'POST'),
             WebSocketRoute('/voice/browser/sessions/{sid}/stream', voice_stream),

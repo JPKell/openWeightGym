@@ -137,3 +137,12 @@ def test_the_strip_meters_are_the_templates_bars():
         and plain["disabled_nodes"] == ["old"]
     )
     assert quiet["memory_percent"] is None and quiet["load"] is None
+
+
+def test_a_moved_page_may_accept_either_of_two_abilities():
+    from weightroom import web_console
+
+    assert web_console.allowed("/voice/desktop", ["front-voice"]) and web_console.allowed("/voice/desktop", ["superuser"])
+    assert not web_console.allowed("/voice/desktop", ["manage-settings"])
+    assert web_console.allowed("/apps", ["manage-settings"]) and not web_console.allowed("/apps", ["front-voice"])
+    assert web_console.allowed("/log", [])  # a page with no rule

@@ -223,7 +223,6 @@ scripts/preview-user-designs.py
 scripts/preview-video-designs.py
 scripts/preview-voice-chat-designs.py
 scripts/preview-voice-designs.py
-scripts/preview-voice-download-designs.py
 scripts/prune-frontdesk.py
 scripts/qualify-observability.py
 scripts/qualify-soundroom.py
@@ -599,7 +598,6 @@ tests/test_voice_browser.py
 tests/test_voice_chat_designs.py
 tests/test_voice_designs.py
 tests/test_voice_desktop.py
-tests/test_voice_download_designs.py
 tests/test_voice_echo.py
 tests/test_voice_gateway.py
 tests/test_voice_hermes.py

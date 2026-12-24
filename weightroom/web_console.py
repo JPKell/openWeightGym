@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import secrets
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,7 +30,7 @@ BASE = "/web/"  # Vite's `base`: the built files are served under /web/assets/
 NONCE_PLACEHOLDER = "__CSP_NONCE__"
 
 # Routes the React app answers; web/src/routes.tsx lists the same addresses. Each wave adds its pages here.
-MIGRATED: tuple[str, ...] = ("/apps", "/chat", "/log", "/settings", "/system/voice/status")
+MIGRATED: tuple[str, ...] = ("/apps", "/chat", "/log", "/settings", "/system/voice/status", "/voice/desktop")
 # Text chat's conversations: `/chat/NUMBER`, or `/chat/tNUMBER` for a temporary one (web/src/routes.tsx `CONVERSATION`).
 # The other words after /chat/ are the studios, which keep their own pages.
 CONVERSATION_REF = re.compile(r"t?[0-9]{1,18}")
@@ -41,12 +42,19 @@ def moved(path: str) -> bool:
     return path in MIGRATED or CONVERSATION.fullmatch(path) is not None
 
 
+def allowed(path: str, can: Iterable[str]) -> bool:
+    """Whether someone with these abilities may open a moved page (`REQUIRES`; `a|b` is either)."""
+    ability = REQUIRES.get(path, ("", ""))[0]
+    return not ability or bool(set(ability.split("|")) & set(can))
+
+
 # A moved page that needs an ability is refused with the shared Access denied page, as its Jinja page was;
-# its `/api/v1` data checks the same ability.
+# its `/api/v1` data checks the same ability. `a|b` accepts either ability.
 REQUIRES: dict[str, tuple[str, str]] = {
     "/apps": ("manage-settings", "You may not see the suite's apps."),
     "/settings": ("manage-settings", "Your account may not manage settings."),
     "/system/voice/status": ("manage-settings", "Your account may not manage voice."),
+    "/voice/desktop": ("front-voice|superuser", "Your account may not use voice."),
 }
 
 # The strict policy for React pages: the suite's own (SECURITY-006), plus `<style>` elements that carry

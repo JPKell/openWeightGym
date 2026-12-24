@@ -44,6 +44,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Text chat | `/chat`, `/chat/NUMBER` (`tNUMBER` for a temporary one) | `web/src/pages/Chat.tsx`, `web/src/pages/chat/` | `GET /api/v1/chat` (the rail, offered models and roles, preferred model, Temporary, attachment limits), `POST /api/v1/chat` (start), `GET`/`POST`/`DELETE /api/v1/chat/{ref}` (read with `peek=1`, options or title, delete), `POST /api/v1/chat/{ref}/messages` (`do`: say, again, edit, continue), `POST /api/v1/chat/{ref}/stop`, `GET /api/v1/chat/{ref}/stream` (server-sent events) |
 | Apps | `/apps` | `web/src/pages/Apps.tsx` | `GET /api/v1/apps` (rows, counts by state, catalogue problems; needs `manage-settings`) |
 | Voice status | `/system/voice/status` | `web/src/pages/VoiceStatus.tsx` | `GET /api/v1/voice/status` (ways in, calls, profiles, latency, recent turns, numbers, facts), `POST /api/v1/voice/calls/{call_id}/end`; both need `manage-settings` |
+| Voice desktop app | `/voice/desktop` | `web/src/pages/VoiceDesktop.tsx` | none: the guide is static, the download is `/static/LoadCoach-Voice.zip`; `front-voice` or `superuser` (`REQUIRES` names either as `front-voice\|superuser`) |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

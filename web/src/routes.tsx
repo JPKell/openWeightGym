@@ -3,6 +3,7 @@ import { Apps } from './pages/Apps';
 import { Chat } from './pages/Chat';
 import { EventLog } from './pages/EventLog';
 import { Settings } from './pages/Settings';
+import { VoiceDesktop } from './pages/VoiceDesktop';
 import { VoiceStatus } from './pages/VoiceStatus';
 
 /**
@@ -15,6 +16,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/log': EventLog,
   '/settings': Settings,
   '/system/voice/status': VoiceStatus,
+  '/voice/desktop': VoiceDesktop,
 };
 
 /** A conversation's own address: its number, or a temporary one's after "t". The other /chat/… pages are studios. */
