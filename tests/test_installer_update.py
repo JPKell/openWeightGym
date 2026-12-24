@@ -128,6 +128,28 @@ def test_update_in_docker_builds_the_image_for_the_new_commit_and_keeps_the_defa
     assert "owg restart" in answer.stdout
 
 
+def test_update_in_docker_builds_with_the_pulled_commits_build_steps(tmp_path, checkout):
+    """A pull that changes how the image is built takes effect in the same update, not the next one."""
+    suite = tmp_path / "suite"
+    (suite / "settings").mkdir(parents=True)
+    origin = tmp_path / "origin"
+    (origin / "scripts/lib").mkdir(parents=True)
+    (origin / "scripts/lib/compose.sh").write_text((ROOT / "scripts/lib/compose.sh").read_text().replace(
+        "compose_update() {\n", 'compose_update() {\n  printf "new build steps\\n" >>"$DOCKER_CALLS"\n', 1))
+    git("-C", origin, "add", ".")
+    git("-C", origin, "commit", "-m", "new build steps")
+    (checkout / ".install-receipt").write_text(f"mode=user\ntopology=front\nservices=weightroom,turnstile,toollocker\n"
+                                               f"container=compose\nsuite_dir={suite}\nlan_address=192.0.2.10\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text('#!/bin/sh\necho "docker $*" >>"$DOCKER_CALLS"\n')
+    (bin_dir / "docker").chmod(0o755)
+    calls = tmp_path / "docker-calls"
+    answer = run_update(tmp_path, checkout, env={"PATH": f"{bin_dir}:{os.environ['PATH']}", "DOCKER_CALLS": str(calls), "NODE_AUTH_TOKEN": "a-read-token"})
+    assert answer.returncode == 0, answer.stdout + answer.stderr
+    assert calls.read_text().splitlines()[0] == "new build steps"
+
+
 @pytest.mark.parametrize("gh", ["signed in", "missing"])
 def test_update_in_docker_takes_the_npm_token_from_the_github_cli_or_stops_before_building(tmp_path, checkout, gh):
     """The console's web build needs a token that may read packages: the GitHub CLI's sign-in gives it, never printed."""

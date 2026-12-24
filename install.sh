@@ -654,7 +654,13 @@ update() {
     "To go back instead: git -C $(shell_path "$DIR") checkout ${before:-PREVIOUS}, then owg repair"
   if declare -F compose_mode >/dev/null && compose_mode; then
     # The control node in Docker: the checkout's .venv still runs owg's own helpers; the programs run
-    # from the image built here (scripts/lib/compose.sh).
+    # from the image built here (scripts/lib/compose.sh). The pull may have changed how that image is
+    # built, so its build steps are read again from the commit being built.
+    # shellcheck source=scripts/lib/compose.sh
+    if [[ -f $DIR/scripts/lib/compose.sh ]]; then
+      unset OWG_COMPOSE_LOADED  # it loads once; this load replaces the functions read before the pull
+      source "$DIR/scripts/lib/compose.sh"
+    fi
     ROOT=$DIR compose_update "$DIR"
     ui_info "${C_ERR}Code update complete. Start the new image when ready: owg restart${C_RESET}"
     return 0
