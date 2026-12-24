@@ -48,6 +48,7 @@ from sqlalchemy import (
     BIGINT,
     INTEGER,
     TEXT,
+    TIMESTAMP,
     VARCHAR,
     CheckConstraint,
     Column,

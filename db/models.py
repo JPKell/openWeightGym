@@ -8,6 +8,7 @@ from sqlalchemy import (
     BIGINT,
     INTEGER,
     TEXT,
+    TIMESTAMP,
     VARCHAR,
     CheckConstraint,
     Column,
@@ -872,6 +873,19 @@ Table(
     Column("name", TEXT(), nullable=False),
     Column("applied", DOUBLE_PRECISION(precision=53), nullable=False),
     PrimaryKeyConstraint("stream", "version", name="suite_schema_migrations_pkey"),
+)
+Table(
+    "suite_sessions",
+    ACCOUNTS,
+    Column("id_hash", VARCHAR(length=64), nullable=False),
+    Column("sub", VARCHAR(length=255), nullable=False),
+    Column("claims", JSONB(), nullable=False),
+    Column("tokens", TEXT(), nullable=False),
+    Column("csrf", VARCHAR(length=64), nullable=False),
+    Column("created_at", TIMESTAMP(timezone=True), nullable=False),
+    Column("last_seen", TIMESTAMP(timezone=True), nullable=False),
+    PrimaryKeyConstraint("id_hash", name="pk_suite_sessions"),
+    Index("ix_suite_sessions_sub", "sub"),
 )
 Table(
     "telephone_numbers",
