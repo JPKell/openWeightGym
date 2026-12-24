@@ -5,7 +5,7 @@
 # galaxy-standards is private, and this repo's own GITHUB_TOKEN cannot read it. One repository secret
 # gives read-only access (galaxy-standards docs/ci.md; set with ops/github/set-ci-secrets.sh openWeightGym):
 #   SUITE_GIT_TOKEN  fine-grained token, Contents: read on JPKell/galaxy-standards only (conformance)
-# SUITE_NPM_TOKEN is set as well, for the suite's npm packages the console will use after phase 11.
+#   SUITE_NPM_TOKEN  classic token, read:packages only (the @jpkell npm packages the React console uses)
 name: ci
 on:
   push:
@@ -38,6 +38,21 @@ jobs:
         run: uv run pytest -q -n 0 tests/test_api_guide.py
       - name: Documentation coverage
         run: uv run python scripts/docs-coverage.py
+
+  web:
+    # The React console (phase 11): locked install, strict types, tests, the build Weight Room serves, npm audit.
+    runs-on: ubuntu-24.04
+    defaults: {run: {working-directory: web}}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version: "24"}
+      - run: npm ci --no-audit --no-fund
+        env: {NODE_AUTH_TOKEN: "${{ secrets.SUITE_NPM_TOKEN }}"}
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
 
   migrations:
     # DATA-002/003 (ADR 0004): the Alembic history's shape, and the stores Alembic makes and migrates on

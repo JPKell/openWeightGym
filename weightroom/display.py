@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
 import os
+from typing import Any
 import math
 import re
 
@@ -89,7 +90,7 @@ def input_utc(item, zone):
 
 
 
-def site_banner(value, now=None):
+def site_banner(value: Any, now: float | None = None) -> dict[str, Any] | None:
     """Render only current, validated plain-text announcements; expiry uses absolute time."""
     import time
     from loadcoach.setting_catalog import validate, banner_end

@@ -1,0 +1,107 @@
+"""The React console's server side (phase 11, wave 0): its page, its strict policy, its built files and the shell API."""
+
+import json
+
+import pytest
+
+from weightroom import web_console
+from test_weightroom import desk, sign_in  # noqa: F401
+
+
+@pytest.fixture
+def built(tmp_path, monkeypatch):
+    """A stand-in for the Vite build, set up before Weight Room is built (the asset mount is fixed then)."""
+    dist = tmp_path / "web-dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text('<!doctype html><meta name="csp-nonce" content="__CSP_NONCE__"><div id="root"></div>'
+                                     '<script type="module" src="/web/assets/index-abc.js"></script>')
+    (dist / "assets" / "index-abc.js").write_text("console.log('shell')")
+    monkeypatch.setattr(web_console, "WEB_DIR", dist)
+    return dist
+
+
+def test_a_moved_page_is_the_react_app_with_a_fresh_nonce_and_the_strict_policy(built, desk):  # noqa: F811
+    browser = desk[0]
+    sign_in(browser, "jordan")
+    first, second = browser.get("/web/shell"), browser.get("/web/shell")
+    assert first.status_code == 200 and '<div id="root">' in first.text and "__CSP_NONCE__" not in first.text
+    policy = first.headers["content-security-policy"]
+    nonce = first.text.split('content="')[1].split('"')[0]
+    assert f"'nonce-{nonce}'" in policy and "script-src 'self'" in policy and "unsafe-inline" not in policy
+    assert nonce not in second.text  # a new nonce every time
+    assert first.headers["cache-control"] == "no-store"
+    assert browser.get("/web/assets/index-abc.js").text == "console.log('shell')"
+
+
+def test_a_moved_page_sends_someone_signed_out_to_sign_in(built, desk):  # noqa: F811
+    browser = desk[0]
+    answer = browser.get("/web/shell", follow_redirects=False)
+    assert answer.status_code in (302, 303) and "sign-in" in answer.headers["location"]
+
+
+def test_without_a_build_the_page_says_how_to_get_one(tmp_path, monkeypatch, desk):  # noqa: F811
+    monkeypatch.setattr(web_console, "WEB_DIR", tmp_path / "nothing")
+    browser = desk[0]
+    sign_in(browser, "jordan")
+    answer = browser.get("/web/shell")
+    assert answer.status_code == 503 and "owg update" in answer.text
+
+
+def test_the_shell_api_refuses_in_the_suite_shape_when_nobody_is_signed_in(desk):  # noqa: F811
+    answer = desk[0].get("/api/v1/shell?path=/log")
+    assert answer.status_code == 401
+    assert set(answer.json()["error"]) == {"code", "message", "details", "request_id"} and answer.json()["error"]["code"] == "unauthenticated"
+
+
+def test_the_shell_api_is_the_frames_navigation_for_the_page(desk):  # noqa: F811
+    browser = desk[0]
+    sign_in(browser, "jordan")
+    shell = browser.get("/api/v1/shell?path=/log").json()
+    assert shell["section"] == "Logs" and shell["active"] == "/log" and shell["person"]["name"] == "jordan"
+    names = [category["name"] for category in shell["categories"]]
+    assert names.index("Apps") < names.index("Settings") and "Docs" in names
+    rail = {link["href"]: link for link in shell["links"]}
+    assert rail["/usage"]["heading"] == "Overview" and rail["/requests"]["heading"] == "Model activity" and rail["/log"]["heading"] == "Diagnostics"
+    assert rail["/reliability"]["heading"] is None
+    settings = next(category for category in shell["categories"] if category["name"] == "Settings")
+    assert settings["href"] == settings["links"][0]["href"] and any(link["href"] == "/users" for link in settings["links"])
+    assert "/web/shell" in shell["migrated"] and isinstance(shell["unavailable_nodes"], list)
+    assert browser.get("/api/v1/shell?path=/log").headers["cache-control"] == "no-store"
+
+
+def test_the_shell_api_shows_only_what_the_account_may_open(desk):  # noqa: F811
+    browser = desk[0]
+    sign_in(browser, "pat")
+    names = [category["name"] for category in browser.get("/api/v1/shell?path=/chat").json()["categories"]]
+    assert "Apps" not in names and "Interact" in names
+
+
+def test_the_shell_api_takes_only_the_consoles_own_addresses(desk):  # noqa: F811
+    browser = desk[0]
+    sign_in(browser, "jordan")
+    for path in ("https://elsewhere.example/", "//elsewhere.example/", "log", "/" + "x" * 600):
+        answer = browser.get("/api/v1/shell", params={"path": path})
+        assert answer.status_code == 422 and answer.json()["error"]["code"] == "validation_error", path
+
+
+def test_the_strip_stream_sends_the_meters_as_json(desk):  # noqa: F811
+    browser = desk[0]
+    assert browser.get("/api/v1/strip/stream?once=1").json()["error"]["code"] == "unauthenticated"
+    sign_in(browser, "jordan")
+    answer = browser.get("/api/v1/strip/stream?once=1")
+    assert answer.status_code == 200 and answer.headers["content-type"].startswith("text/event-stream")
+    frame = answer.text.split("data: ", 1)[1].split("\n\n", 1)[0]
+    meters = json.loads(frame)
+    assert isinstance(meters, list) and all({"hostname", "href", "gpu", "memory_percent", "load"} <= set(meter) for meter in meters)
+
+
+def test_the_strip_meters_are_the_templates_bars():
+    hosts = [
+        {"hostname": "jpk-main", "fingerprint": "abc", "state": "awake", "telemetry": {"cards": [{"memory_used": 12000, "memory_total": 24000, "load": 37.4}]}},
+        {"hostname": "k-srv", "state": "awake", "disabled_nodes": ["old"], "telemetry": {"memory": {"used": 3, "total": 4}, "processor": {"load": 9.6}}},
+        {"hostname": "asleep", "state": "asleep", "telemetry": None},
+    ]
+    gpu, plain, quiet = web_console.meters(hosts)
+    assert gpu == {"hostname": "jpk-main", "href": "/telemetry/abc", "state": "awake", "disabled_nodes": [], "gpu": True, "memory_percent": 50, "load": 37}
+    assert plain["gpu"] is False and plain["memory_percent"] == 75 and plain["load"] == 10 and plain["href"] == "/telemetry" and plain["disabled_nodes"] == ["old"]
+    assert quiet["memory_percent"] is None and quiet["load"] is None

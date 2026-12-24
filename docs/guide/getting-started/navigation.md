@@ -25,6 +25,13 @@ Use the category menu to reach the pages your account is allowed to use.
 | **My account** | Open the account menu by selecting your name. |
 | **Chat options** / **Main menu** | Switch the smaller-screen chat drawer between conversation controls and navigation. |
 
+## Pages in the new console
+
+Pages are moving to a new console one at a time. A page that has moved keeps the same categories,
+section menu, account menu, notices and telemetry, and links to the others as before; it needs
+JavaScript. Its **Appearance** choice, under your name, also sets density, and the theme you pick
+applies to every page. `/web/shell` shows the new frame with no page in it.
+
 ## Bookmarks and shared links
 
 A page's address keeps the view you chose: its searches, filters, sort order and page of

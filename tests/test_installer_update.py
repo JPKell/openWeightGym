@@ -117,14 +117,41 @@ def test_update_in_docker_builds_the_image_for_the_new_commit_and_keeps_the_defa
     (bin_dir / "docker").write_text('#!/bin/sh\nprintf "APP_VERSION=%s %s\\n" "$APP_VERSION" "$*" >>"$DOCKER_CALLS"\n')
     (bin_dir / "docker").chmod(0o755)
     calls = tmp_path / "docker-calls"
-    answer = run_update(tmp_path, checkout, env={"PATH": f"{bin_dir}:{os.environ['PATH']}", "DOCKER_CALLS": str(calls)})
+    answer = run_update(tmp_path, checkout, env={"PATH": f"{bin_dir}:{os.environ['PATH']}", "DOCKER_CALLS": str(calls), "NODE_AUTH_TOKEN": "a-read-token"})
     assert answer.returncode == 0, answer.stdout + answer.stderr
+    assert "a-read-token" not in answer.stdout + answer.stderr + (tmp_path / "install.log").read_text()
     head = git("-C", checkout, "rev-parse", "--short=7", "HEAD").stdout.strip()
     assert calls.read_text().splitlines() == [f"APP_VERSION=0.1.0-{head} compose --project-directory {checkout} -f {checkout}/compose.yaml build"]
     assert (suite / "settings/defaults/weightroom.toml").read_text() == "shipped\n"
     assert not (suite / "settings/defaults/old.toml").exists()
     assert (suite / "settings/weightroom.toml").read_text() == "kept\n"
     assert "owg restart" in answer.stdout
+
+
+@pytest.mark.parametrize("gh", ["signed in", "missing"])
+def test_update_in_docker_takes_the_npm_token_from_the_github_cli_or_stops_before_building(tmp_path, checkout, gh):
+    """The console's web build needs a token that may read packages: the GitHub CLI's sign-in gives it, never printed."""
+    suite = tmp_path / "suite"
+    (suite / "settings").mkdir(parents=True)
+    (checkout / ".install-receipt").write_text(f"mode=user\ntopology=front\nservices=weightroom,turnstile,toollocker\n"
+                                               f"container=compose\nsuite_dir={suite}\nlan_address=192.0.2.10\n")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text('#!/bin/sh\n[ -n "$NODE_AUTH_TOKEN" ] && echo "token set $*" >>"$DOCKER_CALLS"\n')
+    (bin_dir / "docker").chmod(0o755)
+    (bin_dir / "gh").write_text('#!/bin/sh\n[ "$1 $2" = "auth token" ] && echo gho_from_the_cli && exit 0\nexit 1\n' if gh == "signed in" else "#!/bin/sh\nexit 1\n")
+    (bin_dir / "gh").chmod(0o755)
+    calls = tmp_path / "docker-calls"
+    environment = {key: value for key, value in os.environ.items() if key != "NODE_AUTH_TOKEN"}
+    answer = run_update(tmp_path, checkout, env={**environment, "PATH": f"{bin_dir}:{os.environ['PATH']}", "DOCKER_CALLS": str(calls)})
+    shown = answer.stdout + answer.stderr + (tmp_path / "install.log").read_text()
+    assert "gho_from_the_cli" not in shown
+    if gh == "signed in":
+        assert answer.returncode == 0, shown
+        assert calls.read_text().startswith("token set compose ")
+    else:
+        assert answer.returncode != 0 and "gh auth login, with read:packages" in shown
+        assert not calls.exists()
 
 
 def test_installed_menu_update_does_not_reinstall(tmp_path, checkout):

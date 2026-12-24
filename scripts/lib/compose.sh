@@ -71,10 +71,25 @@ compose_sync_defaults() {
   done
 }
 
+# The console's web build installs the suite's @jpkell packages from GitHub's npm registry, which
+# needs a token that may read packages. compose passes NODE_AUTH_TOKEN to the build as a secret, so it
+# never lands in a layer or a log; when it is not set, the GitHub CLI's own sign-in supplies it.
+compose_npm_token() {
+  [[ -n ${NODE_AUTH_TOKEN:-} ]] && return 0
+  if command -v gh >/dev/null 2>&1 && NODE_AUTH_TOKEN=$(timeout 20 gh auth token 2>/dev/null) && [[ -n $NODE_AUTH_TOKEN ]]; then
+    export NODE_AUTH_TOKEN
+    return 0
+  fi
+  unset NODE_AUTH_TOKEN
+  ui_die "The console's web build needs a GitHub token that may read packages." \
+    "Sign the GitHub CLI in on this machine (gh auth login, with read:packages), or set NODE_AUTH_TOKEN, then run owg update again"
+}
+
 # owg update, after the code is fetched: build the image for the new commit.
 compose_update() {
   local root=$1
   compose_env "$root"
+  compose_npm_token
   ui_step "Building image openweightgym:$APP_VERSION" -- owg_compose build || ui_die "The image could not be built." \
     "The running containers are unchanged. See the update log, then run owg update again"
   ui_step "Bringing settings defaults in line with the image" -- compose_sync_defaults "$root" ||

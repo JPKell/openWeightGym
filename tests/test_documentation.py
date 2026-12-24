@@ -31,6 +31,7 @@ def test_documentation_index_covers_maintained_readmes_and_status_files():
         ".ruff_cache",
         "build",
         "dist",
+        "node_modules",  # the React console's installed packages (web/), never maintained here
         "voice-test",
         "qa",  # ignored browser evidence is not maintained product documentation
         "data",

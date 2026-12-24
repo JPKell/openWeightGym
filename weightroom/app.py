@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from loadcoach import observability as observation, suite_app
 from loadcoach import suite_health, suite_log
+from loadcoach import suite_errors
 
 import asyncio
 import json
@@ -38,6 +39,7 @@ from dataclasses import dataclass, field, replace
 from functools import cache
 from datetime import datetime
 from pathlib import Path
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Annotated, Any
 from urllib.parse import parse_qsl, parse_qs, quote, unquote, urlencode, urlsplit, urljoin
 from zoneinfo import ZoneInfo
@@ -53,6 +55,7 @@ from weightroom.cloud_views import accounts_view, SECTIONS as CLOUD_SECTIONS
 from weightroom.account_views import routes as account_routes, device_name, chat_models
 from weightroom import batch_views
 from weightroom import suite_apps
+from weightroom import web_console
 from weightroom import evaluation_views
 from weightroom.docs_views import documentation_page
 from starlette.applications import Starlette
@@ -707,7 +710,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                                 'theme_defaults':{'palette':settings.default_palette,'mode':settings.default_appearance}}])  # values put into a page are escaped, always
     pages.env.globals['model_catalogue'] = model_catalogue
     service_defaults = {name: settings.file.get(name, getattr(settings, name)) for name in SERVICE_SETTINGS}
-    def platform():
+    def platform() -> PlatformServices:
         """Read the console's effective platform feature switches."""
         return PlatformServices.from_settings(settings)
     pages.env.globals['platform'] = platform
@@ -1304,6 +1307,35 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             if answer.status_code >= 400 and answer.headers.get('content-type', '').startswith('text/html'):
                 answer = await retain_failed_form(request, answer)
             return answer
+
+        return checked
+
+    def for_api(handler: Callable[[Request, Person], Awaitable[Response]]) -> Callable[[Request], Awaitable[Response]]:
+        """`for_people` for the React console's JSON (`/api/v1`, phase 11): refusals in the suite's shape (API-003).
+
+        Nobody signed in is 401 (the app goes to sign-in), Turnstile not answering is 503
+        `dependency_unavailable` (the app waits and retries), and a failed safety token is 403 with
+        `details.reason = "csrf"` (the app fetches a new token and tries once more).
+        """
+
+        async def checked(request: Request) -> Response:
+            """Authenticate the browser and enforce the safety token, then hand the person to the handler."""
+            if request.method not in ("GET", "HEAD", "OPTIONS") and not ours(request):
+                return suite_errors.error_response(403, "forbidden", "This request was not sent from the console's own page.")
+            try:
+                person = await who(request)
+            except ServiceUnavailable:
+                return suite_errors.error_response(503, "dependency_unavailable", "Turnstile is not answering; retrying.")
+            if person is None:
+                return web_console.unauthenticated()
+            if not await console_auth.csrf_ok(request):
+                return suite_errors.error_response(403, "forbidden", "This page's safety token has expired.", {"reason": "csrf"})
+            if not platform().path_enabled(request.url.path, request.method, request.query_params):
+                return suite_errors.error_response(403, "forbidden", "This service is disabled in General settings → Platform services.")
+            try:
+                return await handler(request, person)
+            except ServiceUnavailable:
+                return suite_errors.error_response(503, "dependency_unavailable", "A node this needs is not answering; retrying.")
 
         return checked
 
@@ -5771,6 +5803,52 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             "x-accel-buffering": "no",
         })
 
+    def web_frame(person: Person) -> web_console.Frame:
+        """What the Jinja frame shows besides the page, for the React shell."""
+        return web_console.Frame(
+            site_name=settings.site_name, banner=display.site_banner(settings.site_banner),
+            theme_defaults={'palette': settings.default_palette, 'mode': settings.default_appearance},
+            strip=bool(person.key and person.me.get("choices", {}).get("show_telemetry", True)))
+
+    async def shell_api(request: Request, person: Person) -> Response:
+        """The React console's frame for one page: navigation, account, banner, node notices and the strip switch.
+
+        `path` is the page being shown; the navigation is worked out for it as the Jinja frame does.
+        """
+        path = request.query_params.get("path") or "/status"
+        if not path.startswith("/") or path.startswith("//") or len(path) > 512:
+            return suite_errors.error_response(422, "validation_error", "path must be one of the console's own addresses.", {"field": "path"})
+        nav = navigation(path, person.can, bool(spotter), platform(), tool_chat=person.me.get('tool_chat', False))
+        return JSONResponse(web_console.shell(nav, person.name, person.me.get('identity') or person.name, person.can, person.me, web_frame(person)),
+                            headers={"cache-control": "no-store"})
+
+    async def strip_api(request: Request, person: Person) -> Response:
+        """The telemetry strip for the React shell: each host's two bars as JSON, sent again whenever they change.
+
+        `once=1` sends the current bars and ends, for a check from a script.
+        """
+        once = request.query_params.get("once") == "1"
+
+        async def events() -> AsyncIterator[str]:
+            """Forward changed meters as server-sent events, and keep the stream open between changes."""
+            previous = None
+            while not await request.is_disconnected():
+                found = await fetch(request, person, "/turnstile/machines")
+                if isinstance(found, Response):
+                    break
+                shown = json.dumps(web_console.meters(found.get("hosts", [])))
+                yield f"data: {shown}\n\n" if shown != previous else ": keep-alive\n\n"
+                previous = shown
+                if once:
+                    break
+                await asyncio.sleep(5)
+
+        return StreamingResponse(events(), media_type="text/event-stream", headers={"cache-control": "no-cache, no-store", "x-accel-buffering": "no"})
+
+    async def web_page(request: Request, person: Person) -> Response:
+        """A page that has moved to the React console: its app, which draws the shell and the page."""
+        return web_console.index(request)
+
     async def wake_node(request: Request, person: Person) -> Response:
         """Request an authorized wake packet for exactly the chosen telemetry node."""
         name = request.path_params["name"]
@@ -6469,6 +6547,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/account/password", change_password, "POST"),
             route("/account/keys", make_key, "POST"),
             route("/account/keys/{key_id}/remove", remove_key, "POST"),
+            Route("/api/v1/shell", for_api(shell_api)),
+            Route("/api/v1/strip/stream", for_api(strip_api)),
+            *(Route(path, for_people(web_page)) for path in web_console.MIGRATED),
+            Mount("/web/assets", StaticFiles(directory=web_console.assets_dir(), check_dir=False)),
             Mount("/mirrorwall-static", StaticFiles(directory=HERE.parent / "mirrorwall" / "static")),
             Mount("/soundroom-static", StaticFiles(directory=HERE.parent / "soundroom" / "static")),
             Mount("/voice/static", StaticFiles(directory=HERE.parent / "voice" / "static")),

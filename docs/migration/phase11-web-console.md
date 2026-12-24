@@ -1,0 +1,66 @@
+# The React console (phase 11)
+
+Weight Room is moving from Jinja + HTMX pages to a React app, one page at a time. The owner's
+decisions and the page order are in galaxy-standards `audit/openweightgym-phase11-plan.md`.
+This file is how the app is built, served and extended.
+
+## Where things are
+
+| Part | Where |
+|---|---|
+| The app | `web/`: Vite, React 19, TypeScript strict, Tailwind 4 with the suite tokens, `@jpkell/ui`, `@jpkell/icons`, `@jpkell/auth-client`, TanStack Query |
+| Its pages | `web/src/pages/`, listed by address in `web/src/routes.tsx` |
+| The frame | `web/src/shell/`: categories, section rail, account menu, banner, node notices, connection notice, telemetry strip, mobile menu |
+| Hooks | `web/src/hooks/address.ts` (state kept in the address, the `sort.js` rule) and `polling.ts` (polling that pauses while hidden or while a draft is held, the `data-hold-refresh` rule) |
+| Server side | `weightroom/web_console.py`: `MIGRATED` (addresses the app answers), the page with its nonce and policy, the shell payload, the strip meters |
+| Routes | `weightroom/app.py`: `GET /api/v1/shell?path=`, `GET /api/v1/strip/stream`, each `MIGRATED` address, `/web/assets/*` |
+
+`/api/v1/*` is the console's own API. It answers in the suite's error shape (API-003,
+`loadcoach/suite_errors.py`) through `for_api`: 401 `unauthenticated` (the app goes to sign-in),
+503 `dependency_unavailable` (the app waits and retries), 403 with `details.reason = "csrf"` (the
+app fetches a new token and tries once more). It is not for outside apps and is not in the
+app-builder brief.
+
+## How a page is served
+
+A `MIGRATED` address answers with `web/dist/index.html`, with a fresh style nonce in place of
+`__CSP_NONCE__` and the suite's strict Content-Security-Policy (SECURITY-006): no inline scripts or
+style attributes. Jinja pages keep no policy until they move. Links between the two kinds of page
+are ordinary links. Sign-in is phase 10's: the session cookie, `/auth/*`, and the safety token
+that `apiFetch` reads from `/auth/session`. A plain form posted from a React page (the Wake button)
+carries it as `csrf_token`.
+
+Themes: the Jinja pages keep each account's choice in `weightroom-theme-v2:<identity>`; the React
+pages use the suite's `suite-theme:weight-room`. The shell follows the account's choice when it
+loads and writes every change to both (`web/src/shell/theme.ts`), until every page has moved.
+
+`/web/shell` shows the frame with no page in it, to check the shell on the live console. It goes
+when the first page (Event log) moves.
+
+## Building
+
+The image builds the app in its `web` stage (`Dockerfile`), so `owg update; owg restart` deploys it
+like everything else. The `@jpkell` packages come from GitHub's npm registry, which needs a token
+that may read packages. `owg update` passes `NODE_AUTH_TOKEN` to the build as a compose secret
+(never a layer or an argument) and, when it is not set, takes it from `gh auth token`; without
+either it stops before building and says so.
+
+Locally:
+
+```bash
+cd web
+NODE_AUTH_TOKEN="$(gh auth token)" npm ci   # never a token on the command line
+npm run lint && npm test && npm run build
+npm run dev                                 # with Weight Room on :8440; Vite forwards the rest
+```
+
+`make web` runs the same checks and `make ci` includes it. CI's `web` job uses the
+`SUITE_NPM_TOKEN` repository secret.
+
+## Moving a page
+
+The definition of done is in the phase 11 plan. In short, in one commit: the `/api/v1/<page>`
+endpoints (from the page's `*_views.py` presentation), the page in `web/src/pages/` and its entry
+in `routes.tsx`, the address in `MIGRATED`, tests (pytest, vitest, Playwright against the phase 0
+baseline), and the Jinja template, its CSS/JS, fragments and proposal files deleted. Components
+`@jpkell/ui` lacks are built in `web/src/` first and promoted to the package later (decision P5).

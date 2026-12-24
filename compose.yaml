@@ -39,6 +39,7 @@ x-image: &image
   build:
     context: .
     args: {APP_VERSION: "${APP_VERSION:-dev}", OWG_COMMIT: "${OWG_COMMIT:-}", OWG_TAG: "${OWG_TAG:-}"}
+    secrets: [npm_token]   # the @jpkell packages for the console's web build; never in a layer
 
 x-env: &env
   ENV: production
@@ -123,3 +124,8 @@ services:
 networks:
   app:
     ipam: {config: [{subnet: 10.89.21.0/24, gateway: 10.89.21.1}]}
+
+secrets:
+  # A GitHub token that may read packages, for the @jpkell npm packages. owg update takes it from
+  # `gh auth token` when NODE_AUTH_TOKEN is not set (scripts/lib/compose.sh).
+  npm_token: {environment: NODE_AUTH_TOKEN}

@@ -22,16 +22,29 @@ def test_base_images_are_pinned_by_digest():
 
 def test_the_runtime_can_sign_node_certificates():
     """Turnstile runs `step ca sign` for each compute node's certificate: the runtime stage carries the binary."""
-    runtime = DOCKERFILE.split("# ---- 2. Runtime", 1)[1]
+    runtime = DOCKERFILE.split("Runtime: no compilers", 1)[1]
     assert re.search(r"^COPY --from=smallstep/step-cli:\S+@sha256:\S+ /usr/local/bin/step /usr/local/bin/step$", runtime, re.M)
 
 
 def test_runtime_runs_unprivileged_without_pip_or_git():
     """The final stage drops root, the package installer and git; the build records the commit instead."""
-    runtime = DOCKERFILE.split("# ---- 2. Runtime", 1)[1]
+    runtime = DOCKERFILE.split("Runtime: no compilers", 1)[1]
     assert re.search(r"^USER 10001", runtime, re.M) and "site-packages/pip" in runtime
     installed = re.search(r"apt-get install -y --no-install-recommends ([^\\&]+)", runtime).group(1).split()
     assert "git" not in installed and "OWG_COMMIT=${OWG_COMMIT}" in runtime
+
+
+def test_the_console_is_built_in_a_stage_of_its_own_and_node_stays_out_of_the_runtime():
+    """Phase 11: Vite builds the React console with the npm token as a build secret; only its output is copied on."""
+    web = DOCKERFILE.split(" AS web", 1)[1].split("# ---- 2.", 1)[0]
+    assert "--mount=type=secret,id=npm_token,env=NODE_AUTH_TOKEN npm ci" in web and "npm run build" in web
+    assert "NODE_AUTH_TOKEN=" not in DOCKERFILE and "ARG NODE_AUTH_TOKEN" not in DOCKERFILE  # never an argument or a layer
+    assert "COPY --from=web /web/dist web/dist" in DOCKERFILE
+    runtime = DOCKERFILE.split("Runtime: no compilers", 1)[1]
+    assert "npm" not in runtime and not re.search(r"^FROM node", runtime, re.M) and "node_modules" not in runtime
+    assert "secrets: [npm_token]" in COMPOSE and "npm_token: {environment: NODE_AUTH_TOKEN}" in COMPOSE
+    ignored = (ROOT / ".dockerignore").read_text().split()
+    assert "web/node_modules/" in ignored and "web/dist/" in ignored
 
 
 def test_the_version_label_reads_the_recorded_commit_without_git(tmp_path, monkeypatch):

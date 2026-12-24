@@ -9,7 +9,16 @@
 # rewrites the absolute ones (docs/migration/phase9-runbook.md).
 ARG ROOT=/app
 
-# ---- 1. Python dependencies, locked ----
+# ---- 1. The console's React app (phase 11): Node is build-only (decision 25) ----
+FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json web/.npmrc ./
+# The @jpkell packages come from GitHub's npm registry; the token is a build secret, never in a layer.
+RUN --mount=type=secret,id=npm_token,env=NODE_AUTH_TOKEN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+# ---- 2. Python dependencies, locked ----
 FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS deps
 ARG ROOT
 COPY --from=ghcr.io/astral-sh/uv:0.13.0@sha256:cdc6093146eb3ff6a40107b38f008b789e050e77ad87865e381d9917da55a168 /uv /bin/uv
@@ -22,13 +31,15 @@ COPY pyproject.toml uv.lock ./
 ENV EXTRAS="--extra benchmarks --extra console --extra events --extra knowledge --extra postgresql --extra voice-gateway"
 RUN uv sync --frozen --no-dev --no-install-project ${EXTRAS}
 COPY . .
+# The built console, where weightroom/web_console.py looks for it (web/dist is never sent from a checkout).
+COPY --from=web /web/dist web/dist
 # Editable, as in an installed checkout: the programs read docs/, settings/defaults/ and their
 # pages beside the code.
 RUN uv sync --frozen --no-dev ${EXTRAS} \
     && .venv/bin/python scripts/package-voice-desktop.py weightroom/static/LoadCoach-Voice.zip \
     && .venv/bin/python -m compileall -q engines mirrorwall soundroom db loadcoach toollocker spotter weightroom turnstile voice
 
-# ---- 2. Runtime: no compilers, curl or package managers ----
+# ---- 3. Runtime: no compilers, curl or package managers ----
 FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 ARG ROOT
 ARG APP_VERSION=0.0.0

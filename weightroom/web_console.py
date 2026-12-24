@@ -1,0 +1,123 @@
+"""The React console (phase 11): its built files, the routes it serves, and the data its shell shows.
+
+Pages move one at a time. A route listed in `MIGRATED` is answered with the React app's
+`index.html`; every other route keeps its Jinja page, and the two link to each other with ordinary
+links. The shell (category bar, section rail, account menu, banner, node notices, telemetry strip)
+is drawn by the React app from `GET /api/v1/shell`, which is computed by the same `navigation()`
+the Jinja frame uses, so abilities and platform switches are still decided here.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, Response
+
+from suite_common.middleware import build_csp
+
+from loadcoach import suite_errors
+
+HERE = Path(__file__).resolve().parent
+# The Vite build. In the image it is copied here by the Dockerfile's web stage.
+WEB_DIR = HERE.parent / "web" / "dist"
+BASE = "/web/"  # Vite's `base`: the built files are served under /web/assets/
+NONCE_PLACEHOLDER = "__CSP_NONCE__"
+
+# Routes the React app answers. Wave 0 moves no page: /web/shell only shows the shell, to check it live.
+MIGRATED: tuple[str, ...] = ("/web/shell",)
+
+# The strict policy for React pages: the suite's own (SECURITY-006), plus `<style>` elements that carry
+# this response's nonce (decision 39). Jinja pages keep no policy until they move.
+POLICY = build_csp()
+
+MISSING = ("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>openWeightGym</title>"
+           "<p>The console's web build is missing from this installation. Run <code>owg update</code>, then "
+           "<code>owg restart</code>.</p></html>")
+
+
+def index(request: Request) -> Response:
+    """The React app's page, with this response's style nonce and the strict policy. 503 without a build."""
+    built = WEB_DIR / "index.html"
+    if not built.is_file():
+        return HTMLResponse(MISSING, status_code=503, headers={"cache-control": "no-store"})
+    nonce = secrets.token_urlsafe(18)
+    html = built.read_text(encoding="utf-8").replace(NONCE_PLACEHOLDER, nonce)
+    return HTMLResponse(html, headers={
+        "cache-control": "no-store",
+        "content-security-policy": f"{POLICY}; style-src-elem 'self' 'nonce-{nonce}'",
+    })
+
+
+def assets_dir() -> Path:
+    """Where the hashed build files are; they may be missing in a checkout that has not been built."""
+    return WEB_DIR / "assets"
+
+
+@dataclass(frozen=True)
+class Frame:
+    """What the Jinja frame shows besides the page: site name, banner, theme defaults and the strip switch."""
+
+    site_name: str
+    banner: dict[str, Any] | None
+    theme_defaults: dict[str, str]
+    strip: bool
+
+
+def links(pairs: list[tuple[str, str]], headings: dict[str, str], children: dict[str, list[tuple[str, str]]] | None = None) -> list[dict[str, Any]]:
+    """Section links as the React rail draws them: label, address, the heading before it and its sub-pages."""
+    children = children or {}
+    return [{"label": label, "href": url, "heading": headings.get(url) or None,
+             "children": [{"label": child, "href": address} for child, address in children.get(url, [])]}
+            for label, url in pairs]
+
+
+def shell(nav: dict[str, Any], person_name: str, identity: str, can: list[str], me: dict[str, Any], frame: Frame) -> dict[str, Any]:
+    """`GET /api/v1/shell`: the navigation for one path and everything else the shell draws."""
+    return {
+        "site_name": frame.site_name or "openWeightGym",
+        "banner": frame.banner,
+        "theme_defaults": frame.theme_defaults,
+        "person": {"name": person_name, "identity": identity, "may_wake": "front-wake" in can},
+        # Every category with its pages, for the bar and the mobile menu; `links` is the open section's rail.
+        "categories": [{"name": group["name"], "href": group["links"][0][1], "links": links(group["links"], group.get("headings") or {})}
+                       for group in nav["groups"]],
+        "section": nav["section"] or None,
+        "active": nav["active"] or None,
+        "links": links(nav["links"], nav.get("headings") or {}, nav.get("children") or {}),
+        "strip": frame.strip,
+        "unavailable_nodes": [{"name": name, "age": (me.get("node_status", {}).get(name) or {}).get("age"),
+                               "wake": "front-wake" in can and name in me.get("wake_nodes", [])}
+                              for name in me.get("unavailable_machines", [])],
+        "migrated": list(MIGRATED),
+    }
+
+
+def meters(hosts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The strip's two bars per physical host, as `strip.html` works them out: VRAM and GPU, else RAM and CPU."""
+    shown = []
+    for host in hosts:
+        now = host.get("telemetry") or {}
+        cards = now.get("cards") or []
+        gpu = cards[0] if cards else None
+        memory = (gpu or {}).get("memory_used") if gpu else (now.get("memory") or {}).get("used")
+        total = (gpu or {}).get("memory_total") if gpu else (now.get("memory") or {}).get("total")
+        load = (gpu or {}).get("load") if gpu else (now.get("processor") or {}).get("load")
+        shown.append({
+            "hostname": host.get("hostname", ""),
+            "href": "/telemetry/" + host["fingerprint"] if host.get("fingerprint") else "/telemetry",
+            "state": host.get("state", ""),
+            "disabled_nodes": list(host.get("disabled_nodes") or []),
+            "gpu": gpu is not None,
+            "memory_percent": round(100 * memory / total) if memory is not None and total else None,
+            "load": round(load) if load is not None else None,
+        })
+    return shown
+
+
+def unauthenticated() -> Response:
+    """The API's answer when nobody is signed in (API-003); the React app then goes to sign-in."""
+    return suite_errors.error_response(401, "unauthenticated", "Sign in to use the console.")
