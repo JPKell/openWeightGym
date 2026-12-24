@@ -1323,7 +1323,7 @@ requires-dist = [
     { name = "sounddevice", marker = "extra == 'voice-desktop'", specifier = "==0.5.6" },
     { name = "sqlalchemy", specifier = "==2.1.10" },
     { name = "starlette", specifier = "==1.10.0" },
-    { name = "suite-backend-common", git = "https://github.com/JPKell/suite-packages?subdirectory=packages%2Fbackend-common%2Fpython&tag=backend-common-v0.2.0" },
+    { name = "suite-backend-common", git = "https://github.com/JPKell/suite-packages?subdirectory=packages%2Fbackend-common%2Fpython&tag=backend-common-v0.2.1" },
     { name = "typer", specifier = "==0.29.2" },
     { name = "tzdata", specifier = "==2026.6" },
     { name = "uvicorn", specifier = "==0.54.0" },
@@ -2242,8 +2242,8 @@ wheels = [
 
 [[package]]
 name = "suite-backend-common"
-version = "0.2.0"
-source = { git = "https://github.com/JPKell/suite-packages?subdirectory=packages%2Fbackend-common%2Fpython&tag=backend-common-v0.2.0#d7f09ee684b223d2b20cee48439f9c7006bdaaf6" }
+version = "0.2.1"
+source = { git = "https://github.com/JPKell/suite-packages?subdirectory=packages%2Fbackend-common%2Fpython&tag=backend-common-v0.2.1#f8c960f2351a8bdacfed416070d9d00c680bd772" }
 dependencies = [
     { name = "fastapi" },
     { name = "httpx" },

@@ -35,6 +35,6 @@ audit: ## pip-audit on the locked runtime dependencies
 	scripts/audit.sh
 
 check: ## suite conformance (reports where the move stands; needs read access to galaxy-standards)
-	uvx --from "git+https://github.com/JPKell/galaxy-standards@conformance-v0.1.10#subdirectory=tools/conformance" suite-conformance .
+	uvx --from "git+https://github.com/JPKell/galaxy-standards@conformance-v0.1.11#subdirectory=tools/conformance" suite-conformance .
 
 ci: lint typecheck history test docs audit ## the CI steps, locally: run before every push (CI-002)

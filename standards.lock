@@ -1,5 +1,5 @@
-standards = "0.1.10"
-checked = "2026-12-22"
+standards = "0.1.11"
+checked = "2026-12-23"
 
 # openWeightGym meets the stack on its own migration track (galaxy-standards audit/migrate-openweightgym.md).
 # Phases 1, 4, 5, 7, 8, 9 (switched over), 12 and 13 are done; the conformance check still reports the rest.

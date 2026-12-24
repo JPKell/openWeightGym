@@ -38,7 +38,7 @@ ARG OWG_COMMIT=""
 ARG OWG_TAG=""
 LABEL org.opencontainers.image.source="https://github.com/JPKell/openWeightGym" \
       org.opencontainers.image.version="${APP_VERSION}" \
-      suite.standards="0.1.10"
+      suite.standards="0.1.11"
 # ffmpeg: video frames and long audio on the control node (mirrorwall/video_media.py, soundroom/longform.py).
 # postgresql-client-18: pg_dump and pg_restore for the stores on the suite's Postgres (OWG's own
 # verified backups, db/recovery.py). They must match the server's major version, 18; Debian ships 17,
