@@ -3805,9 +3805,9 @@ Showing the latest, the table asks for itself again every five seconds, like the
 models. "Older" under a full table goes back a hundred entries from the last one shown. Gone
 back, the table stays as it is, so that what is being read does not move.
 
-In `app.py`: `log_page` is the one handler, and `log_list.html` the piece that refreshes.
-The filter `rest` gives the part of an entry that is particular to its kind, and `shown`
-writes a value as text. On compute, `GET /loadcoach/events` learned `what`, `model` and
+In `app.py`: `log_api` (`GET /api/v1/log`) is the one handler, read by the React page
+`web/src/pages/EventLog.tsx`, which asks it again every five seconds. On compute,
+`GET /loadcoach/events` learned `what`, `model` and
 `before`.
 
 On compute this needed one new address, `GET /loadcoach/requests/NUMBER`, which gives the

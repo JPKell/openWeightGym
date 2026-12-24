@@ -36,3 +36,18 @@ export function useAddressState(name: string, fallback = ''): [string, (value: s
   const set = useCallback((next: string) => keepInAddress({ [name]: next }, { [name]: fallback }), [name, fallback]);
   return [value, set];
 }
+
+/** The whole query string (`?…`), as React state that follows `keepInAddress`, `setAddress` and Back. */
+export function useAddress(): string {
+  return useSyncExternalStore(subscribe, () => location.search, () => '');
+}
+
+/** Replace every parameter at once (a filter form applied, a reset), dropping empty values. */
+export function setAddress(values: Record<string, string>): void {
+  const url = new URL(location.href);
+  url.search = new URLSearchParams(Object.entries(values).filter(([, value]) => value !== '')).toString();
+  if (url.href !== location.href) {
+    history.replaceState(history.state, '', url);
+    notify();
+  }
+}

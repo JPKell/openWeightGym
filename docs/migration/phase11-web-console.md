@@ -13,11 +13,11 @@ This file is how the app is built, served and extended.
 | The frame | `web/src/shell/`: categories, section rail, account menu, banner, node notices, connection notice, telemetry strip, mobile menu |
 | Hooks | `web/src/hooks/address.ts` (state kept in the address, the `sort.js` rule) and `polling.ts` (polling that pauses while hidden or while a draft is held, the `data-hold-refresh` rule) |
 | Server side | `weightroom/web_console.py`: `MIGRATED` (addresses the app answers), the page with its nonce and policy, the shell payload, the strip meters |
-| Routes | `weightroom/app.py`: `GET /api/v1/shell?path=`, `GET /api/v1/strip/stream`, each `MIGRATED` address, `/web/assets/*` |
+| Routes | `weightroom/app.py`: `GET /api/v1/shell?path=`, `GET /api/v1/strip/stream`, each page's `/api/v1/…`, each `MIGRATED` address, `/web/assets/*` |
 
 `/api/v1/*` is the console's own API. It answers in the suite's error shape (API-003,
 `loadcoach/suite_errors.py`) through `for_api`: 401 `unauthenticated` (the app goes to sign-in),
-503 `dependency_unavailable` (the app waits and retries), 403 with `details.reason = "csrf"` (the
+503 `dependency_unavailable` with `details.dependency` (the app waits and retries), 403 with `details.reason = "csrf"` (the
 app fetches a new token and tries once more). It is not for outside apps and is not in the
 app-builder brief.
 
@@ -34,8 +34,23 @@ Themes: the Jinja pages keep each account's choice in `weightroom-theme-v2:<iden
 pages use the suite's `suite-theme:weight-room`. The shell follows the account's choice when it
 loads and writes every change to both (`web/src/shell/theme.ts`), until every page has moved.
 
-`/web/shell` shows the frame with no page in it, to check the shell on the live console. It goes
-when the first page (Event log) moves.
+## Moved pages
+
+| Page | Address | React | Its API |
+|---|---|---|---|
+| Event log | `/log` | `web/src/pages/EventLog.tsx`, `web/src/pages/event-log/` | `GET /api/v1/log` (the result window, the selected event and its trace; `export=csv` or `json`), `GET /api/v1/log/choices` (filter values) |
+
+A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
+`/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.
+Parts it needed that `@jpkell/ui` lacks are in `web/src/components/` (decision P5), to promote with
+the next ui release: `NativeSelect` (grouped options and an empty "All" choice), `Labelled` (Field's
+label for a control that keeps its own id), `ButtonLink`, `ViewLink` and `Pills` (links that change
+the view in place), and `SessionForm` (a plain form posted to a Jinja handler with the safety token).
+Times are shown in the account's zone, clock and date style (`web/src/time.ts`, from the shell's
+`preferences`), as `console.js` shows them on the Jinja pages.
+
+Each moved page's browser tests drive the built app (`web/dist`); they are skipped when it is not
+built. `/web/shell`, the empty frame used to check wave 0, went when Event log moved.
 
 ## Building
 

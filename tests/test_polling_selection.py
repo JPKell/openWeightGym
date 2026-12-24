@@ -94,7 +94,6 @@ def test_selection_started_during_a_poll_response_is_not_replaced(desk_with_mach
 
 @pytest.mark.parametrize('address,selected,refreshing', [
     ('/models', '#models td', '#models'),
-    ('/log', '#log [data-event-id]', '#log'),
     ('/batches', '#batches td', '#batches'),
     ('/files', '#files-places', '#files-places'),
     ('/files', '#files-storage', '#files-storage'),  # the one library table, for every file type

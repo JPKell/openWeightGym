@@ -30,7 +30,7 @@ Use the category menu to reach the pages your account is allowed to use.
 Pages are moving to a new console one at a time. A page that has moved keeps the same categories,
 section menu, account menu, notices and telemetry, and links to the others as before; it needs
 JavaScript. Its **Appearance** choice, under your name, also sets density, and the theme you pick
-applies to every page. `/web/shell` shows the new frame with no page in it.
+applies to every page. **Event log** is the first page to move.
 
 ## Bookmarks and shared links
 

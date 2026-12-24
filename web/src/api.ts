@@ -1,4 +1,5 @@
 import { apiFetch } from '@jpkell/auth-client';
+import type { TimePreferences } from './time';
 
 /** One page in a navigation list, with the group heading shown above it and the sub-pages shown beneath. */
 export interface NavLink { label: string; href: string; heading: string | null; children: { label: string; href: string }[] }
@@ -11,6 +12,7 @@ export interface Shell {
   banner: { text: string; level: 'info' | 'warning' | 'danger' | 'success'; ends_at: number | null } | null;
   theme_defaults: { palette: string; mode: string };
   person: { name: string; identity: string; may_wake: boolean };
+  preferences: TimePreferences;
   categories: Category[];
   section: string | null;
   active: string | null;

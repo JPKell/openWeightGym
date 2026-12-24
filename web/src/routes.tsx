@@ -1,12 +1,12 @@
 import type { ComponentType } from 'react';
-import { ShellCheck } from './pages/ShellCheck';
+import { EventLog } from './pages/EventLog';
 
 /**
  * The pages that have moved to React, by address. The server answers these addresses with this app
  * (weightroom/web_console.py `MIGRATED`); the two lists move together.
  */
 export const ROUTES: Record<string, ComponentType> = {
-  '/web/shell': ShellCheck,
+  '/log': EventLog,
 };
 
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */

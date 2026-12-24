@@ -1325,7 +1325,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             try:
                 person = await who(request)
             except ServiceUnavailable:
-                return suite_errors.error_response(503, "dependency_unavailable", "Turnstile is not answering; retrying.")
+                return suite_errors.error_response(503, "dependency_unavailable", "Turnstile is not answering; retrying.", {"dependency": "turnstile"})
             if person is None:
                 return web_console.unauthenticated()
             if not await console_auth.csrf_ok(request):
@@ -1335,7 +1335,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             try:
                 return await handler(request, person)
             except ServiceUnavailable:
-                return suite_errors.error_response(503, "dependency_unavailable", "A node this needs is not answering; retrying.")
+                return suite_errors.error_response(503, "dependency_unavailable", "A node this needs is not answering; retrying.", {"dependency": "node"})
 
         return checked
 
@@ -1903,6 +1903,23 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if answer.status_code != 200:
             return page(request, "refused.html", person, status=answer.status_code, why=answer.json()["error"]["message"])
         return answer.json()
+
+    API_CODES = {400: "bad_request", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 409: "conflict",
+                 410: "gone", 413: "payload_too_large", 422: "validation_failed", 429: "rate_limited"}
+
+    async def api_fetch(person: Person, path: str, **more: Any) -> dict[str, Any] | Response:
+        """`fetch` for the React console's JSON: what LoadCoach answers, or its refusal in the suite's shape (API-003)."""
+        answer = await ask("GET", path, person.key, **more)
+        if answer.status_code == 200:
+            found: dict[str, Any] = answer.json()
+            return found
+        try:
+            message = answer.json()["error"]["message"]
+        except (ValueError, KeyError, TypeError):
+            message = "The service did not answer as expected; try again."
+        if answer.status_code >= 500:
+            return suite_errors.error_response(503, "dependency_unavailable", message, {"dependency": "loadcoach"})
+        return suite_errors.error_response(answer.status_code, API_CODES.get(answer.status_code, "bad_request"), message)
 
     def node_model_path(request: Request, path: str) -> str:
         """Build the node-specific path for a model-management operation: the chosen node's, or the first node's."""
@@ -4811,15 +4828,18 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         response.headers['cache-control'] = 'no-store'
         return response
 
-    async def log_page(request: Request, person: Person) -> Response:
-        """Browse authorized events and exact trace context with stable selected evidence."""
+    async def log_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/log`: authorized events and the selected event's exact trace context, for the
+        React Event log; with `export=csv` the result window, with `export=json` the selected event.
+
+        It reads the page's own address (`q`, `q_field`, `kind`, `what`, `user`, `group`, `model`,
+        `trace`, `start`, `end`, `node`, `limit`, `period`, `before`, `selected`, `view`), so a bookmarked
+        `/log?…` opens the same view it did before the page moved.
+        """
         from weightroom import log_views
 
         asked = request.query_params
         exporting = asked.get('export') in ('csv', 'json')
-        if initial_page(request) and not exporting:
-            return page(request, 'log.html', person, deferred=True, fragment_url=fragment_url(request, 'page'),
-                        said=asked.get('said', ''), failed=asked.get('failed') == '1')
         wanted = {key: asked[key].strip() for key in log_views.FILTERS if asked.get(key, '').strip()}
         limit, _ = controls(asked, 100)
         going_back = {'before': asked['before']} if asked.get('before') else {}
@@ -4828,10 +4848,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         period = asked.get('period', '') if asked.get('period') in ('15', '60', '1440') else ''
         if period and not wanted.get('start') and not wanted.get('end'):
             params['start'] = datetime.fromtimestamp(time.time() - int(period) * 60).astimezone().isoformat()
-        found = await fetch(request, person, '/loadcoach/events', params=params)
+        found = await api_fetch(person, '/loadcoach/events', params=params)
         if isinstance(found, Response):
-            if asked.get('part') in ('page', 'list'):
-                return fragment_error(request, person, 'log' if asked['part'] == 'list' else 'log-view', asked['part'], found)
             return found
         events = found['events'][::-1]
         query = {**wanted, 'limit': limit, **going_back}
@@ -4844,8 +4862,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             try:
                 number = int(asked['selected'])
             except ValueError:
-                return page(request, 'refused.html', person, status=400, why='Choose a valid event number.')
-            record = await fetch(request, person, f'/loadcoach/events/{number}')
+                return suite_errors.error_response(400, 'bad_request', 'Choose a valid event number.', {'field': 'selected'})
+            record = await api_fetch(person, f'/loadcoach/events/{number}')
             if isinstance(record, Response):
                 return record
             selected = record['entry']
@@ -4860,47 +4878,41 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                             headers={'Content-Disposition': f'attachment; filename="{filename}"', 'Cache-Control': 'no-store'})
         context, context_error = None, False
         if layout == 'traces' and selected and log_views.context_trace(selected):
-            trace = await fetch(request, person, '/loadcoach/events',
-                                params={'trace': log_views.context_trace(selected), 'limit': 1000})
+            trace = await api_fetch(person, '/loadcoach/events', params={'trace': log_views.context_trace(selected), 'limit': 1000})
             if isinstance(trace, Response):
                 context_error = True
             else:
                 context = trace['events']
                 if not any(event['id'] == selected['id'] for event in context):
                     context = [selected, *context[-999:]]
-        view = log_views.workspace(events, query, selected, context, context_error)
-        choices = await fetch(request, person, '/loadcoach/event-choices') if asked.get('part') != 'list' else {}
-        if isinstance(choices, Response):
-            return fragment_error(request, person, 'log-view', 'page', choices) if asked.get('part') == 'page' else choices
-        selection_query = {**query, **({'selected': selected['id']} if selected else {})}
-        template = 'log.html'
-        if asked.get('part') == 'list':
-            template = 'log_list.html'
-        elif asked.get('part') == 'page' and asked.get('complete') != '1':
-            template = 'log_content.html'
-        batch_record = None
+        batch = None
         if (not events and not selected and set(wanted) == {'trace'} and not period and not going_back
                 and wanted['trace'].startswith(('batch_', 'task_'))):
-            retained = await fetch(request, person, '/loadcoach/batches')
+            retained = await api_fetch(person, '/loadcoach/batches')
             if not isinstance(retained, Response):
-                batch_record = next((batch for batch in retained['batches'] if batch['id'] == wanted['trace']), None)
-        response = page(request, template, person, events=events, log_view=view, wanted=wanted,
-                        batch_record=batch_record,
-                        log_layout=layout, log_search_fields=log_views.SEARCH_FIELDS,
-                        log_reset='/log?view=table' if layout == 'table' else '/log',
-                        log_view_links={value: '/log?' + urlencode({**selection_query, 'view': value}) for value in ('table', 'traces')},
-                        log_period=period, log_advanced=any(wanted.get(key) for key in ('kind', 'what', 'user', 'group', 'trace', 'start', 'end')),
-                        said=asked.get('said', ''), failed=asked.get('failed') == '1',
-                        narrowed=urlencode({**wanted, 'limit': limit}), going_back=bool(going_back),
-                        log_poll='/log?' + urlencode({'part': 'list', **selection_query}),
-                        log_url='/log?' + urlencode(selection_query),
-                        log_export='/log?' + urlencode({**query, 'export': 'csv'}),
-                        log_json='/log?' + urlencode({**selection_query, 'export': 'json'}),
-                        log_older='/log?' + urlencode({**query, 'before': events[-1]['id']}) if len(events) == limit else None,
-                        log_latest='/log?' + urlencode({key: value for key, value in query.items() if key != 'before'}),
-                        limit=limit, sizes=sorted(set((10, 25, 50, 100, 250, 500, 1000, limit))), **choices)
-        response.headers['Cache-Control'] = 'no-store'
-        return response
+                batch = next((item for item in retained['batches'] if item['id'] == wanted['trace']), None)
+        zone = settings.timezone or 'UTC'
+        answer = JSONResponse(log_views.payload(
+            events, query, selected, context, context_error, layout=layout, period=period, wanted=wanted, limit=limit,
+            going_back=bool(going_back), batch=log_views.batch_summary(batch, person.name, 'stop' in person.can) if batch else None,
+            instants={key: display.input_utc(wanted.get(key, ''), zone) for key in ('start', 'end')}))
+        answer.headers['Cache-Control'] = 'no-store'
+        return answer
+
+    async def log_choices_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/log/choices`: the values the Event log's filters offer, within the caller's scope."""
+        from weightroom import log_views
+
+        found = await api_fetch(person, '/loadcoach/event-choices')
+        if isinstance(found, Response):
+            return found
+        choices = found.get('choices', {})
+        return JSONResponse({'nodes': choices.get('node', []), 'models': choices.get('model', []),
+                             'kinds': choices.get('kind', []), 'whats': choices.get('what', []),
+                             'groups': found.get('groups', []), 'user_groups': found.get('user_groups', {}),
+                             'may_choose_user': 'see-log' in person.can,
+                             'search_fields': [[group, [list(field) for field in fields]] for group, fields in log_views.SEARCH_FIELDS]},
+                            headers={'Cache-Control': 'no-store'})
 
     async def reliability_page(request: Request, person: Person) -> Response:
         """Render retained reliability evidence and authorized recovery controls."""
@@ -5817,7 +5829,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """
         path = request.query_params.get("path") or "/status"
         if not path.startswith("/") or path.startswith("//") or len(path) > 512:
-            return suite_errors.error_response(422, "validation_error", "path must be one of the console's own addresses.", {"field": "path"})
+            return suite_errors.error_response(422, "validation_failed", "path must be one of the console's own addresses.", {"fields": {"path": "not one of the console's addresses"}})
         nav = navigation(path, person.can, bool(spotter), platform(), tool_chat=person.me.get('tool_chat', False))
         return JSONResponse(web_console.shell(nav, person.name, person.me.get('identity') or person.name, person.can, person.me, web_frame(person)),
                             headers={"cache-control": "no-store"})
@@ -6483,7 +6495,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/benchmarks/run/{number}", benchmark_page),
             route("/benchmarks/{section}", benchmark_page),
             route("/benchmarks/{section}", benchmark_do, "POST"),
-            route("/log", log_page),
             route('/reliability', reliability_page),
             route('/reliability', reliability_do, 'POST'),
             route('/log/reliability', reliability_do, 'POST'),
@@ -6549,6 +6560,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/account/keys/{key_id}/remove", remove_key, "POST"),
             Route("/api/v1/shell", for_api(shell_api)),
             Route("/api/v1/strip/stream", for_api(strip_api)),
+            Route("/api/v1/log", for_api(log_api)),
+            Route("/api/v1/log/choices", for_api(log_choices_api)),
             *(Route(path, for_people(web_page)) for path in web_console.MIGRATED),
             Mount("/web/assets", StaticFiles(directory=web_console.assets_dir(), check_dir=False)),
             Mount("/mirrorwall-static", StaticFiles(directory=HERE.parent / "mirrorwall" / "static")),

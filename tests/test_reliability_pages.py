@@ -50,9 +50,8 @@ def test_report_feedback_and_reset_follow_permissions_and_keep_history(desk, tmp
     assert 'your requests' in report.text and 'id="reliability-data"' in report.text
     assert 'Reset reliability' not in report.text and 'id="reliability-table"' in report.text
     assert 'action="/reliability"' in report.text and 'href="/log?kind=reliability"' in report.text
-    log = browser.get('/log').text
-    assert 'href="/reliability"' in log
-    assert 'id="reliability-table"' not in log and '/static/reliability.js' not in log
+    shell = browser.get('/api/v1/shell?path=/log').json()
+    assert '/reliability' in {link['href'] for link in shell['links']}  # Event log's section links to the report
     assert 'Helpful' in browser.get(f'/requests/{numbers["pat"]}').text
     assert 'Helpful' in browser.get(f'/requests/{numbers["pat"]}?part=live').text
     assert 'Feedback saved.' in browser.post(f'/requests/{numbers["pat"]}/feedback', data={'value': '-1'}).text
@@ -80,7 +79,6 @@ def test_report_feedback_and_reset_follow_permissions_and_keep_history(desk, tmp
     assert kept.db.execute('SELECT COUNT(*) FROM reliability_outcomes').fetchone()[0] == 4
     assert '/static/reliability.js' in browser.get('/reliability?role=chat').text
     assert 'No reliability outcomes' in browser.get('/reliability?role=missing').text
-    assert 'Reliability report' not in browser.get('/log?part=list').text
     # Previously rendered action forms still return to the new report page.
     legacy = browser.post('/log/reliability', data={'model': 'small', 'role': 'chat', 'fingerprint': key[1], 'action': 'reset'})
     assert legacy.url.path == '/reliability' and 'Reliability reset.' in legacy.text
@@ -109,7 +107,7 @@ def test_reliability_chart_table_filters_and_mobile_viewport(desk, tmp_path):
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/log')
+        page.goto('http://console.test/usage')
         page.get_by_role('link', name='Reliability', exact=True).click()
         playwright.expect(page).to_have_url('http://console.test/reliability')
         playwright.expect(page.locator('#reliability-chart .rl-outcome-row')).to_have_count(2)

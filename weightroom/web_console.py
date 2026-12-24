@@ -27,16 +27,18 @@ WEB_DIR = HERE.parent / "web" / "dist"
 BASE = "/web/"  # Vite's `base`: the built files are served under /web/assets/
 NONCE_PLACEHOLDER = "__CSP_NONCE__"
 
-# Routes the React app answers. Wave 0 moves no page: /web/shell only shows the shell, to check it live.
-MIGRATED: tuple[str, ...] = ("/web/shell",)
+# Routes the React app answers; web/src/routes.tsx lists the same addresses. Each wave adds its pages here.
+MIGRATED: tuple[str, ...] = ("/log",)
 
 # The strict policy for React pages: the suite's own (SECURITY-006), plus `<style>` elements that carry
 # this response's nonce (decision 39). Jinja pages keep no policy until they move.
 POLICY = build_csp()
 
-MISSING = ("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>openWeightGym</title>"
-           "<p>The console's web build is missing from this installation. Run <code>owg update</code>, then "
-           "<code>owg restart</code>.</p></html>")
+MISSING = (
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>openWeightGym</title>'
+    "<p>The console's web build is missing from this installation. Run <code>owg update</code>, then "
+    "<code>owg restart</code>.</p></html>"
+)
 
 
 def index(request: Request) -> Response:
@@ -46,10 +48,13 @@ def index(request: Request) -> Response:
         return HTMLResponse(MISSING, status_code=503, headers={"cache-control": "no-store"})
     nonce = secrets.token_urlsafe(18)
     html = built.read_text(encoding="utf-8").replace(NONCE_PLACEHOLDER, nonce)
-    return HTMLResponse(html, headers={
-        "cache-control": "no-store",
-        "content-security-policy": f"{POLICY}; style-src-elem 'self' 'nonce-{nonce}'",
-    })
+    return HTMLResponse(
+        html,
+        headers={
+            "cache-control": "no-store",
+            "content-security-policy": f"{POLICY}; style-src-elem 'self' 'nonce-{nonce}'",
+        },
+    )
 
 
 def assets_dir() -> Path:
@@ -67,12 +72,20 @@ class Frame:
     strip: bool
 
 
-def links(pairs: list[tuple[str, str]], headings: dict[str, str], children: dict[str, list[tuple[str, str]]] | None = None) -> list[dict[str, Any]]:
+def links(
+    pairs: list[tuple[str, str]], headings: dict[str, str], children: dict[str, list[tuple[str, str]]] | None = None
+) -> list[dict[str, Any]]:
     """Section links as the React rail draws them: label, address, the heading before it and its sub-pages."""
     children = children or {}
-    return [{"label": label, "href": url, "heading": headings.get(url) or None,
-             "children": [{"label": child, "href": address} for child, address in children.get(url, [])]}
-            for label, url in pairs]
+    return [
+        {
+            "label": label,
+            "href": url,
+            "heading": headings.get(url) or None,
+            "children": [{"label": child, "href": address} for child, address in children.get(url, [])],
+        }
+        for label, url in pairs
+    ]
 
 
 def shell(nav: dict[str, Any], person_name: str, identity: str, can: list[str], me: dict[str, Any], frame: Frame) -> dict[str, Any]:
@@ -82,16 +95,25 @@ def shell(nav: dict[str, Any], person_name: str, identity: str, can: list[str], 
         "banner": frame.banner,
         "theme_defaults": frame.theme_defaults,
         "person": {"name": person_name, "identity": identity, "may_wake": "front-wake" in can},
+        # How times are shown (My account → Workspace): the zone, 12 or 24 hours, and the date style.
+        "preferences": {key: (me.get("choices") or {}).get(key) for key in ("timezone", "clock", "date_format")},
         # Every category with its pages, for the bar and the mobile menu; `links` is the open section's rail.
-        "categories": [{"name": group["name"], "href": group["links"][0][1], "links": links(group["links"], group.get("headings") or {})}
-                       for group in nav["groups"]],
+        "categories": [
+            {"name": group["name"], "href": group["links"][0][1], "links": links(group["links"], group.get("headings") or {})}
+            for group in nav["groups"]
+        ],
         "section": nav["section"] or None,
         "active": nav["active"] or None,
         "links": links(nav["links"], nav.get("headings") or {}, nav.get("children") or {}),
         "strip": frame.strip,
-        "unavailable_nodes": [{"name": name, "age": (me.get("node_status", {}).get(name) or {}).get("age"),
-                               "wake": "front-wake" in can and name in me.get("wake_nodes", [])}
-                              for name in me.get("unavailable_machines", [])],
+        "unavailable_nodes": [
+            {
+                "name": name,
+                "age": (me.get("node_status", {}).get(name) or {}).get("age"),
+                "wake": "front-wake" in can and name in me.get("wake_nodes", []),
+            }
+            for name in me.get("unavailable_machines", [])
+        ],
         "migrated": list(MIGRATED),
     }
 
@@ -106,15 +128,17 @@ def meters(hosts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         memory = (gpu or {}).get("memory_used") if gpu else (now.get("memory") or {}).get("used")
         total = (gpu or {}).get("memory_total") if gpu else (now.get("memory") or {}).get("total")
         load = (gpu or {}).get("load") if gpu else (now.get("processor") or {}).get("load")
-        shown.append({
-            "hostname": host.get("hostname", ""),
-            "href": "/telemetry/" + host["fingerprint"] if host.get("fingerprint") else "/telemetry",
-            "state": host.get("state", ""),
-            "disabled_nodes": list(host.get("disabled_nodes") or []),
-            "gpu": gpu is not None,
-            "memory_percent": round(100 * memory / total) if memory is not None and total else None,
-            "load": round(load) if load is not None else None,
-        })
+        shown.append(
+            {
+                "hostname": host.get("hostname", ""),
+                "href": "/telemetry/" + host["fingerprint"] if host.get("fingerprint") else "/telemetry",
+                "state": host.get("state", ""),
+                "disabled_nodes": list(host.get("disabled_nodes") or []),
+                "gpu": gpu is not None,
+                "memory_percent": round(100 * memory / total) if memory is not None and total else None,
+                "load": round(load) if load is not None else None,
+            }
+        )
     return shown
 
 

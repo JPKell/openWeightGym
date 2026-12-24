@@ -61,7 +61,7 @@ def deferred_console(tmp_path):
 def test_navigation_does_not_wait_for_reports_or_model_files(deferred_console):
     browser, calls, _, _, _ = deferred_console
     for path, region in [('/usage?model=chosen', 'usage-report'), ('/models', 'models'),
-                         ('/requests', 'requests-report'), ('/log', 'log-view')]:
+                         ('/requests', 'requests-report')]:
         response = browser.get(path)
         assert response.status_code == 200
         assert f'id="{region}" data-deferred-loader' in response.text
@@ -87,7 +87,7 @@ def test_slow_report_does_not_block_navigation_and_expired_sessions_redirect(def
                                      cookies={'weightroom': 'owner-key'}) as client:
             pending = asyncio.create_task(client.get('/usage?part=report'))
             await asyncio.wait_for(entered.wait(), 1)
-            for path in ('/models', '/usage', '/requests', '/log'):
+            for path in ('/models', '/usage', '/requests'):
                 response = await asyncio.wait_for(client.get(path), .5)
                 assert response.status_code == 200 and 'data-deferred-loader' in response.text
             release.set()

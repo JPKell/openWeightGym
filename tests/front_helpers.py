@@ -29,6 +29,10 @@ def serve_browser_request(client, origin, route):
     request=route.request
     path=request.url.removeprefix(origin)
     headers={'HX-Request':request.headers.get('hx-request','false')}
+    if path.split('?',1)[0]=='/api/v1/strip/stream':  # the React console's strip: its one-frame form
+        response=client.get('/api/v1/strip/stream?once=1')
+        route.fulfill(status=response.status_code,content_type='text/event-stream',body=response.content)
+        return
     if path.split('?',1)[0]=='/strip/stream':
         response=client.get('/strip',headers=headers)
         route.fulfill(status=response.status_code,content_type='text/event-stream',

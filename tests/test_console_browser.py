@@ -63,10 +63,11 @@ def browser_context(engine, server, **options):
         path = req.url.replace('http://console.test', '')
         if options.get('capture') and options['capture'](route, path):
             return
-        if path.split('?', 1)[0] == '/strip/stream':
+        if path.split('?', 1)[0] in ('/strip/stream', '/api/v1/strip/stream'):
             return serve_browser_request(server, 'http://console.test', route)
         response = server.request(req.method, path, content=req.post_data_buffer,
-                                  headers={'HX-Request': req.headers.get('hx-request', 'false')})
+                                  headers={'HX-Request': req.headers.get('hx-request', 'false'),
+                                           **{name: value for name, value in req.headers.items() if name == 'x-csrf-token'}})
         route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content,
                       headers={name: value for name, value in response.headers.items() if name.lower().startswith('hx-')})
     context.route('http://console.test/**', serve)
@@ -277,7 +278,7 @@ def test_account_sections_pagination_and_display_preferences(desk, tmp_path):
         page.goto('http://console.test/account/appearance')
         playwright.expect(page.locator('#show_telemetry')).not_to_be_checked()
         playwright.expect(page.locator('header .band')).to_have_count(0)
-        assert page.locator('[name="palette"]').count() == 17
+        assert page.locator('[name="palette"]').count() == 16  # the suite's themes, Hearth to Steel
         assert page.locator('#page-content details.card').count() == 0
         page.screenshot(path=str(images / 'account-appearance.png'))
         page.locator('#site-sidebar').get_by_role('link', name='Logs', exact=True).click()

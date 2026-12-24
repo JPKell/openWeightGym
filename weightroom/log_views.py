@@ -3,9 +3,10 @@
 import csv
 import io
 import json
+from typing import Any
 from urllib.parse import urlencode
 
-from weightroom.display import moment
+from weightroom.display import moment, node_label
 from loadcoach.event_filters import SEARCH_FIELDS
 from loadcoach.log import public_number
 
@@ -13,18 +14,30 @@ FILTERS = ('q', 'q_field', 'kind', 'what', 'user', 'group', 'model', 'trace', 's
 CORE = {'id', 'at', 'kind', 'what', 'user', 'caller', 'machine', 'model', 'trace', 'level', 'text'}
 
 
-def metadata(event):
+def metadata(event: dict[str, Any]) -> dict[str, Any]:
     """Keep captured request/response bodies on their existing protected record pages."""
     return {key: value for key, value in event.items() if key != 'text'}
 
 
-def context_trace(event):
+def context_trace(event: dict[str, Any]) -> Any:
     """Associate retained batch/task references without altering recorded traces."""
     return event.get('trace') or (event.get('batch') if event.get('kind') == 'batch' else
                                  event.get('task') if event.get('kind') == 'task' else None)
 
 
-def event_view(event, query):
+def seconds(recorded: Any) -> float:
+    """A recorded time as seconds since 1970, for ordering; 0 when it cannot be read."""
+    instant = moment(recorded)
+    return instant.timestamp() if instant else 0
+
+
+def iso(recorded: Any) -> str | None:
+    """A recorded time as an ISO instant in UTC, or None."""
+    instant = moment(recorded)
+    return instant.isoformat() if instant else None
+
+
+def event_view(event: dict[str, Any], query: dict[str, Any]) -> dict[str, Any]:
     """Add links and labels without rewriting recorded evidence."""
     event = metadata(event)
     what = event.get('what', '')
@@ -41,7 +54,10 @@ def event_view(event, query):
         summary = f"Request {event.get('custom_id', '')} · HTTP {event.get('status', '—')}"
     if not summary and event.get('kind') in ('batch', 'task') and what in ('completed', 'cancelled'):
         summary = f"{event.get('completed', 0)} successful · {event.get('failed', 0)} failed · {event.get('total', 0)} total"
+    recorded = moment(event.get('at'))
     return dict(event, raw=event, outcome=outcome, context_trace=context_trace(event),
+                instant=recorded.isoformat(timespec='seconds').replace('+00:00', 'Z') if recorded else None,
+                node=node_label(event.get('machine') or 'front'),
                 badge='red' if failed else 'orange' if denied else 'green' if complete else 'secondary',
                 title=f"{event.get('kind', '')} / {what}",
                 summary=summary or (f"Request #{request_id}" if event.get('kind') == 'request' else f"Event #{event['id']}"),
@@ -53,11 +69,12 @@ def event_view(event, query):
                 request_id=request_id if event.get('kind') == 'request' or event.get('of') else None)
 
 
-def workspace(events, query, selected=None, context=None, context_error=False):
+def workspace(events: list[dict[str, Any]], query: dict[str, Any], selected: dict[str, Any] | None = None,
+              context: list[dict[str, Any]] | None = None, context_error: bool = False) -> dict[str, Any]:
     """Group exact trace IDs and retained batch references; other events stay separate."""
     views = [event_view(event, query) for event in events]
     selected = event_view(selected, query) if selected else None
-    groups = {}
+    groups: dict[tuple[str, Any], list[dict[str, Any]]] = {}
     for event in views:
         key = ('trace', event['context_trace']) if event['context_trace'] else ('event', event['id'])
         groups.setdefault(key, []).append(event)
@@ -69,7 +86,7 @@ def workspace(events, query, selected=None, context=None, context_error=False):
         choices.append(dict(event=representative, label=str(key) if kind == 'trace' else f'Event #{key}',
                             count=len(group), active=active))
     chain = [event_view(event, query) for event in (context or ([selected['raw']] if selected else []))]
-    chain.sort(key=lambda event: ((moment(event.get('at')).timestamp() if moment(event.get('at')) else 0), event['id']))
+    chain.sort(key=lambda event: (seconds(event.get('at')), event['id']))
     ids = {event['id'] for event in events}
     quick_views = [dict(label=label, href='/log?' + urlencode({**{key: value for key, value in query.items() if key not in ('kind', 'what', 'before')}, **filters}))
                    for label, filters in [('All activity', {}), ('Failures', {'what': 'failed'}), ('Denied', {'what': 'denied'}), ('Model requests', {'kind': 'request'}), ('Model lifecycle', {'kind': 'model'})]]
@@ -82,7 +99,7 @@ def workspace(events, query, selected=None, context=None, context_error=False):
                 denied=sum(event['outcome'] == 'Denied' for event in views))
 
 
-def export_csv(events):
+def export_csv(events: list[dict[str, Any]]) -> str:
     """Export precisely the fetched, authorized result window and neutralize formulas."""
     output = io.StringIO(newline='')
     writer = csv.writer(output)
@@ -93,3 +110,45 @@ def export_csv(events):
         writer.writerow("'" + value if isinstance(value, str) and value.lstrip().startswith(('=', '+', '-', '@')) else value
                         for value in (row.get(key, '') for key in columns))
     return output.getvalue()
+
+
+SIZES = (10, 25, 50, 100, 250, 500, 1000)
+QUICK_VIEWS: tuple[tuple[str, dict[str, str]], ...] = (('All activity', {}), ('Failures', {'what': 'failed'}), ('Denied', {'what': 'denied'}),
+               ('Model requests', {'kind': 'request'}), ('Model lifecycle', {'kind': 'model'}))
+
+
+def payload(events: list[dict[str, Any]], query: dict[str, Any], selected: dict[str, Any] | None, context: list[dict[str, Any]] | None,
+            context_error: bool, *, layout: str, period: str, wanted: dict[str, str], limit: int, going_back: bool,
+            batch: dict[str, Any] | None, instants: dict[str, str]) -> dict[str, Any]:
+    """`GET /api/v1/log`: the workspace above, with what the React page needs to page, refresh and export it."""
+    view = workspace(events, query, selected, context, context_error)
+    selection = {**query, **({'selected': view['selected']['id']} if view['selected'] else {})}
+    return dict(
+        view=layout, period=period, filters=wanted, limit=limit, sizes=sorted({*SIZES, limit}),
+        going_back=going_back, older=events[-1]['id'] if len(events) == limit and events else None,
+        instants=instants, batch=batch,
+        events=view['events'], traces=view['choices'], selected=view['selected'], timeline=view['timeline'],
+        context_error=view['context_error'], context_capped=view['context_capped'], context_matches=view['context_matches'],
+        counts=dict(events=len(view['events']), failed=view['failed'], denied=view['denied'],
+                    traces=view['trace_count'], untraced=view['untraced_count']),
+        quick_views=[dict(label=label, filters=filters) for label, filters in QUICK_VIEWS],
+        export=dict(csv='/api/v1/log?' + urlencode({**query, 'export': 'csv'}),
+                    json='/api/v1/log?' + urlencode({**selection, 'export': 'json'})))
+
+
+BATCH_STATES = {'in_progress': 'Running', 'completed': 'Completed', 'cancelled': 'Cancelled', 'cancelling': 'Cancelling', 'paused': 'Paused'}
+
+
+def batch_summary(batch: dict[str, Any], viewer: str, may_stop: bool) -> dict[str, Any]:
+    """A retained batch with no event history: its saved state, and the files only its owner may open."""
+    counts = batch.get('request_counts') or {}
+    owner = batch.get('user') == viewer
+    status = str(batch.get('status') or '')
+    return dict(id=batch['id'], name=(batch.get('metadata') or {}).get('name') or batch['id'],
+                status=status, state=BATCH_STATES.get(status, status),
+                node=batch.get('node') or '', owner=owner,
+                counts=dict(completed=counts.get('completed', 0), failed=counts.get('failed', 0), total=counts.get('total', 0)),
+                submitted=iso(batch.get('created_at')), finished=iso(batch.get('completed_at') or batch.get('cancelled_at')),
+                output_file=batch.get('output_file_id') if owner else None,
+                error_file=batch.get('error_file_id') if owner else None,
+                may_cancel=batch.get('status') == 'in_progress' and (owner or may_stop))

@@ -13,6 +13,7 @@ from loadcoach.users import Users
 from test_console_browser import browser_context, playwright
 from test_weightroom import GROUPS, desk, sign_in  # noqa: F401
 from turnstile.batches import FrontBatches
+from weightroom import web_console
 
 
 def make_batch(store, owner='pat', size=2):
@@ -132,6 +133,7 @@ def test_worker_interruption_or_crash_keeps_progress_and_records_the_cause(worke
     assert store.get(batch['id'])['request_counts']['completed'] == 0
 
 
+@pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='Event log is the React console: build it (make web)')
 def test_batch_history_link_shows_legacy_timeline_and_retained_summary(desk, tmp_path):
     server, _, _ = desk
     store = Batches(str(tmp_path / 'data/accounts.db'))
@@ -156,7 +158,7 @@ def test_batch_history_link_shows_legacy_timeline_and_retained_summary(desk, tmp
         assert 'PRIVATE OTHER OWNER' not in page.content() and 'PRIVATE OUTPUT' not in page.content()
         page.goto(f'http://console.test/log?trace={batch["id"]}&selected={started}')
         playwright.expect(page.locator('#timeline-note')).to_contain_text('linked by recorded batch ID')
-        assert server.get(f'/log?selected={started}&export=json').json()['trace'] is None
+        assert server.get(f'/api/v1/log?selected={started}&export=json').json()['trace'] is None
         # Once events are no longer retained, show the saved record without inventing a timeline.
         with log.db:
             log.db.execute('DELETE FROM events')
@@ -170,6 +172,11 @@ def test_batch_history_link_shows_legacy_timeline_and_retained_summary(desk, tmp
         assert not errors
         browser.close()
     sign_in(server, 'jordan')
-    assert 'Answers</a>' not in server.get('/log?complete=1&trace=' + batch['id']).text
-    server.post('/sign-out'); sign_in(server, 'cleo')
-    assert 'batch-history-record' not in server.get('/log?complete=1&trace=' + batch['id']).text
+    answer = server.get('/api/v1/log?trace=' + batch['id'])
+    assert 'batch' in answer.json(), answer.text[:400]
+    seen = answer.json()['batch']
+    assert seen['id'] == batch['id'] and seen['output_file'] is None and seen['error_file'] is None  # the files stay their owner's
+    server.post('/sign-out'); sign_in(server, 'wanda')  # no see-log: someone else's batch is not theirs to see
+    unseen = server.get('/api/v1/log?trace=' + batch['id'])
+    assert 'batch' in unseen.json(), unseen.text[:400]
+    assert unseen.json()['batch'] is None

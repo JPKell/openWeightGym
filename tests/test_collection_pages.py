@@ -76,8 +76,9 @@ def test_collection_failure_links_to_exact_request_and_scoped_events(desk):
     assert '&lt;script&gt;bad&lt;/script&gt;' in page.text and '<script>bad</script>' not in page.text
     request_page=browser.get('/requests/'+request)
     assert request_page.status_code==200 and 'HTTP 409' in request_page.text, request_page.text
-    events=browser.get('/log?complete=1&trace=collection-'+number)
-    assert events.status_code==200 and 'HTTP 409' in events.text and f'href="/requests/{request}"' in events.text
+    events=browser.get('/api/v1/log?trace=collection-'+number)
+    assert events.status_code==200 and 'HTTP 409' in events.text
+    assert f'/requests/{request}' in {event['record_url'] for event in events.json()['events']}
 
 
 def test_a_stopped_source_is_shown_apart_from_a_failed_one(desk):

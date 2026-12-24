@@ -205,7 +205,6 @@ scripts/preview-fit-designs.py
 scripts/preview-generation-designs.py
 scripts/preview-image-designs.py
 scripts/preview-image-workflow-designs.py
-scripts/preview-log-designs.py
 scripts/preview-model-designs.py
 scripts/preview-models-designs.py
 scripts/preview-music-designs.py
@@ -426,7 +425,6 @@ tests/test_llama_families.py
 tests/test_llama_reasoning_metadata.py
 tests/test_loadouts_browser.py
 tests/test_loadouts.py
-tests/test_log_designs.py
 tests/test_log_front.py
 tests/test_log_workspace.py
 tests/test_machine_key.py

@@ -15,7 +15,7 @@ def value(item):
     return '—' if item is None or isinstance(item, float) and not math.isfinite(item) else item
 
 
-def node_label(name):
+def node_label(name: str) -> str:
     """Present the control node's stable machine ID without changing stored identities."""
     return 'Control node' if name == 'front' else name
 
@@ -37,7 +37,7 @@ def count(item):
         return '—'
 
 
-def moment(item):
+def moment(item: Any) -> datetime | None:
     """Normalize recorded epochs/ISO dates; legacy naive dates use the source server's zone."""
     try:
         date = (datetime.fromtimestamp(item, UTC) if isinstance(item, (int, float)) else

@@ -902,20 +902,20 @@ def test_the_log_page_shows_what_is_on_record_and_a_request_page_what_was_said(l
     assert "temperature <code>0.2</code>" in its and "1 tool offered: <code>add</code>" in its and "Looked at" not in its
 
     # The log: one's own entries, each request leading to its one page.
-    mine = browser.get("/log?kind=request&complete=1")
-    assert 'href="/log"' in mine.text and f'href="/requests/{number}"' in mine.text and "Trace timeline" in mine.text and "Event inspector" in mine.text
-    assert 'name="user"' not in mine.text and ">jordan<" not in mine.text and ">status</dt>" in mine.text and ">200</dd>" in mine.text
+    mine = browser.get("/api/v1/log?kind=request").json()["events"]
+    assert f"/requests/{number}" in {event["record_url"] for event in mine} and {event["user"] for event in mine} == {"pat"}
+    assert any(event["details"].get("status") == "200" for event in mine)
+    assert browser.get("/api/v1/log/choices").json()["may_choose_user"] is False
 
-    # Someone who may read everyone's: narrowed by what is typed, which is kept in the address.
+    # Someone who may read everyone's: narrowed by what is asked for, which the page keeps in its address.
     sign_in(browser, "jordan")
-    everyone = browser.get("/log?complete=1").text
-    assert 'name="user"' in everyone and ">pat<" in everyone  # jordan only signed in, and sign-ins are on record at the control node
-    loaded = browser.get("/log?kind=model&complete=1").text
-    assert "model / loaded" in loaded and "request /" not in loaded and 'value="model"' in loaded
-    part = browser.get("/log?part=list&kind=request&user=pat").text
-    assert "<html" not in part and 'hx-get="/log?part=list&amp;kind=request&amp;user=pat&amp;limit=100&amp;selected=' in part and ">jordan<" not in part
-    back = browser.get("/log?before=1&kind=request&complete=1").text
-    assert "Nothing on record that fits." in back and "hx-get" not in back.split('id="log"')[1].split(">")[0]  # gone back, it stays as it is
+    assert browser.get("/api/v1/log/choices").json()["may_choose_user"] is True
+    assert "pat" in {event["user"] for event in browser.get("/api/v1/log").json()["events"]}  # jordan only signed in, and sign-ins are on record at the control node
+    loaded = {event["title"] for event in browser.get("/api/v1/log?kind=model").json()["events"]}
+    assert "model / loaded" in loaded and not any(title.startswith("request /") for title in loaded)
+    assert {event["user"] for event in browser.get("/api/v1/log?kind=request&user=pat").json()["events"]} == {"pat"}
+    back = browser.get("/api/v1/log?before=1&kind=request").json()
+    assert back["events"] == [] and back["going_back"] is True  # gone back, the page stops refreshing
 
     # Reading what someone else's request said is on record, and shown on its page.
     theirs = browser.get(f"/requests/{number}").text
@@ -937,21 +937,19 @@ def test_a_failure_has_a_page_with_what_was_printed_and_a_model_can_be_asked_abo
 
     # The request's own page says why it was turned away.
     sign_in(browser, "jordan")
-    listed = browser.get("/log?kind=request&what=refused&complete=1").text
-    its = browser.get("/requests/" + re.search(r'href="/requests/(\d+)"', listed).group(1)).text
+    listed = browser.get("/api/v1/log?kind=request&what=refused").json()["events"]
+    its = browser.get(listed[0]["record_url"]).text
     assert "The request ended with an error." in its and "cudaMalloc failed: out of memory" in its
 
     # The model's failure has a page: everything llama-server printed before it gave up, and where to look next.
-    number = re.search(r'data-event-id="(\d+)"', browser.get("/log?kind=model&what=failed&complete=1").text).group(1)
+    number = browser.get("/api/v1/log?kind=model&what=failed").json()["events"][0]["id"]
     entry = browser.get(f"/log/{number}").text
     assert "model failed" in entry and "What llama-server printed last" in entry and "exiting due to model loading error" in entry and "fake: starting with" in entry
     assert "Ask a model about this" in entry and "<option>small</option>" in entry and "<option>broken</option>" in entry and 'hx-post="/ask"' in entry
     assert "/output?at=" in entry  # spotter is always reached through turnstile's machine port, so the way to the lines is offered
     # An entry about a request leads to the request's one page. The entry has the control node's number; the request is known by compute's.
-    asked_log = browser.get("/log?kind=request&what=asked&complete=1").text
-    entry_id = re.search(r'data-event-id="(\d+)"', asked_log).group(1)
-    asked_entry = re.search(r'href="/requests/(\d+)"', asked_log).group(1)
-    assert str(browser.get(f"/log/{entry_id}").url).endswith(f"/requests/{asked_entry}")
+    asked = browser.get("/api/v1/log?kind=request&what=asked").json()["events"][0]
+    assert str(browser.get(f"/log/{asked['id']}").url).endswith(asked["record_url"])
     assert browser.get("/log/99999").status_code == 404
 
     # Asked about it. The stand-in for a model gives no chat answer, so what is checked is what it was sent, and under whose name.
@@ -1262,7 +1260,7 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     browser, _, _, users, _ = desk_with_machine
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
-    pieces = {"/log?complete=1": "log-view", "/account/logs": "usage", "/output?source=loadcoach": "page-content", "/fingerprints": "found", "/hub": "hub-found",
+    pieces = {"/account/logs": "usage", "/output?source=loadcoach": "page-content", "/fingerprints": "found", "/hub": "hub-found",
               "/benchmarks/runs": "benchmark-choice", "/benchmarks/compare": "compare-content", "/cloud-apis": "page-content", "/roles": "page-content", "/settings": "page-content",
               "/users/pat": "page-content", "/groups/plain": "page-content"}  # fmt: skip
     for address, piece in pieces.items():
@@ -1270,10 +1268,10 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
         named = set(re.findall(r'hx-select="#([^"]+)"', page.text))
         assert page.status_code == 200 and piece in named and all(f'id="{name}"' in page.text for name in named), address
     # A form that changes something leaves the address bar alone. One that shows something puts what was asked for in it.
-    assert 'hx-push-url="false"' in browser.get("/users/pat").text and 'hx-push-url="false"' not in browser.get("/log?complete=1").text
+    assert 'hx-push-url="false"' in browser.get("/users/pat").text and 'hx-push-url="false"' not in browser.get("/fingerprints").text
     # Removing an account leads to another page, so that form is sent the usual way.
     assert "hx-" not in browser.get("/users/pat").text.split('value="remove"')[0].rsplit("<form", 1)[1]
-    assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/log?complete=1").text
+    assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/fingerprints").text
 
 
 def test_every_button_result_uses_the_shared_temporary_notice():

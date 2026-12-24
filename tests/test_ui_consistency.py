@@ -233,6 +233,10 @@ def ui_console(ui_host, desk_with_machine, tmp_path, backup_keys):
     paths = (*PAGES, f'/responses/{saved_response["id"]}', '/responses?q=no-such-input', f'/benchmarks/run/{run}', f'/collections/{collection}',
              f'/collections/{collection}/sources/{chunk}', f'/chat/{conversation}', f'/chat/{comparison}',
              '/file?path=' + quote(file, safe=''), f'/log/{number}', f'/requests/{number}', f'/workflows/{workflow}')
+    # These sweeps measure the Jinja frame. A page that has moved to the React console (phase 11) has
+    # the suite's frame instead; its own browser tests check it fits and that its controls are named.
+    from weightroom import web_console
+    paths = tuple(path for path in paths if path.split('?', 1)[0] not in web_console.MIGRATED)
     yield server, paths
     assert not store.db.execute("SELECT id FROM benchmark_runs WHERE state IN ('queued','running')").fetchall()
 

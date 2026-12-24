@@ -18,6 +18,8 @@ Follow a trace through chronological events or a compact table.
 
 Double-click or press Enter to inspect a compact row. **Group → (unknown)** selects retained events whose named account has no current membership, including deleted accounts. Historical paging uses timestamps. Refresh preserves the selected event, scroll position and chosen view.
 
+Filters apply when you select **Apply filters**; until then a refresh never changes what you have typed. **From** and **Through** are in your own time zone (My account → Workspace), like every time on the page, and the address keeps them as exact instants, so a shared link means the same moment for everyone. **Copy view link** copies the address, which holds the filters, the view and the selected event. The page needs JavaScript.
+
 ## Limits and troubleshooting
 
 Counts and export remain permission-scoped. Trace/batch/task context is exact; similar text is not proof that two events belong to the same request. Retention can remove older events.

@@ -20,13 +20,13 @@ def test_time_zone_updates_templates_and_resets_without_restart(desk):
     for zone in ('America/Toronto', 'America/Vancouver'):
         response = browser.post('/settings/weightroom', data={'value-timezone': json.dumps(zone)})
         assert response.status_code == 200 and 'Saved.' in response.text
-        assert f'data-input-zone="{zone}"' in browser.get('/log?part=page').text
         assert f'data-input-zone="{zone}"' in browser.get('/requests?part=page').text
     invalid = browser.post('/settings/weightroom', data={'value-timezone': '"Unknown/Invalid"'})
     assert invalid.status_code == 400
-    assert 'data-input-zone="America/Vancouver"' in browser.get('/log?part=page').text
+    assert 'data-input-zone="America/Vancouver"' in browser.get('/requests?part=page').text
     assert browser.post('/settings/weightroom', data={'reset': 'timezone'}).status_code == 200
-    assert 'data-input-zone="UTC"' in browser.get('/log?part=page').text
+    from weightroom.display import server_zone
+    assert f'data-input-zone="{server_zone()}"' in browser.get('/requests?part=page').text  # back to the default: the host's zone
 
 
 def test_mock_rates_apply_to_usage_defaults_and_reject_out_of_range_values(desk):

@@ -1,9 +1,10 @@
-import { getSession, useSession } from '@jpkell/auth-client';
+import { useSession } from '@jpkell/auth-client';
 import { Alert, Badge, Button, cn, Drawer, DropdownMenu, Icon, IconButton, Modal, ThemePicker, useTheme, type IconName } from '@jpkell/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { shellQuery, type Category, type NavLink, type Shell, type UnavailableNode } from '../api';
 import { usePolling } from '../hooks/polling';
+import { SessionForm } from '../components/SessionForm';
 import { TelemetryStrip } from './TelemetryStrip';
 import { accountChoice, signedIn } from './theme';
 
@@ -26,7 +27,8 @@ export function ConsoleShell({ path, children }: { path: string; children: React
 
   useEffect(() => {
     if (!data) return;
-    document.title = data.site_name;
+    const page = data.links.flatMap((link) => [link, ...link.children]).find((link) => link.href === data.active);
+    document.title = page ? `${page.label} · ${data.site_name}` : data.site_name;
     signedIn(data.person.identity);
     // The Jinja pages hold this account's theme until every page has moved: follow it when it differs.
     const chosen = accountChoice(data.person.identity);
@@ -199,14 +201,10 @@ export function NodeNotices({ nodes, path }: { nodes: UnavailableNode[]; path: s
 
 /** The existing Wake form (POST /telemetry/nodes/NAME/wake), sent with this session's safety token. */
 function WakeButton({ name, path }: { name: string; path: string }) {
-  const [token, setToken] = useState('');
-  useEffect(() => { void getSession().then((session) => setToken(session?.csrf_token ?? '')); }, []);
   return (
-    <form method="post" action={`/telemetry/nodes/${encodeURIComponent(name)}/wake`}>
-      <input type="hidden" name="return_to" value={path} />
-      <input type="hidden" name="csrf_token" value={token} />
-      <Button type="submit" variant="secondary" icon="wake" disabled={!token}>Wake {name}</Button>
-    </form>
+    <SessionForm action={`/telemetry/nodes/${encodeURIComponent(name)}/wake`} fields={{ return_to: path }}>
+      {(ready) => <Button type="submit" variant="secondary" icon="wake" disabled={!ready}>Wake {name}</Button>}
+    </SessionForm>
   );
 }
 
