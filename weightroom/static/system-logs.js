@@ -19,8 +19,13 @@
     const state = remembered.get(key) || {search:read('find') || '', level:read('level') || 'all', order:read('order') || 'newest',
       wrap:read('wrap') !== '0', page:Math.max(0, (parseInt(read('page'), 10) || 1) - 1), selected:null};
     let filtered = [], page = state.page, selected = state.selected;
-    const clock = new Intl.DateTimeFormat(undefined, {hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'});
-    const fullTime = new Intl.DateTimeFormat(undefined, {year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', timeZoneName:'short'});
+    // The account's zone and clock (My account → Workspace), as every other recorded time is shown.
+    const choices = window.suiteTimeChoices || {timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, date_format: 'readable', clock: {hourCycle:'h23'}};
+    const timeZone = choices.timeZone;
+    const clock = new Intl.DateTimeFormat(undefined, {timeZone, hour:'2-digit', minute:'2-digit', second:'2-digit', ...choices.clock});
+    const fullTime = new Intl.DateTimeFormat(choices.date_format === 'iso' ? 'en-CA' : undefined, {timeZone, year:'numeric',
+      month: {readable:'short', iso:'2-digit'}[choices.date_format] || 'numeric', day: choices.date_format === 'iso' ? '2-digit' : 'numeric',
+      hour:'2-digit', minute:'2-digit', second:'2-digit', ...choices.clock, timeZoneName:'short'});
     const clockText = row => row.epoch === null ? '—' : clock.format(new Date(row.epoch * 1000));
     const levelText = level => level[0].toUpperCase() + level.slice(1);
     const words = () => $('search').value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -29,7 +34,8 @@
     const setLevel = (element, value) => { element.textContent = levelText(value); element.dataset.level = value; };
     const scroll = () => $('journal-scroll');
     const localInput = epoch => {
-      const parts = new Intl.DateTimeFormat('en-CA', {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(epoch * 1000));
+      if (window.suiteLocalInput) return window.suiteLocalInput(new Date(epoch * 1000));
+      const parts = new Intl.DateTimeFormat('en-CA', {timeZone, year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(epoch * 1000));
       const values = Object.fromEntries(parts.map(part => [part.type,part.value]));
       return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}:${values.second}`;
     };
@@ -103,7 +109,7 @@
       $('empty-title').textContent = entries.length ? 'No matching entries' : root.dataset.offline === 'true' ? 'No saved journal entries' : 'No journal entries';
       $('empty-description').textContent = entries.length ? 'Try another phrase or choose a different level.' : 'Choose another source or time window.';
       $('empty-reset').hidden = !entries.length;
-      $('visible-count').textContent = (filtered.length === entries.length ? `${entries.length} entries` : `${filtered.length} / ${entries.length} entries`) + ` · ${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
+      $('visible-count').textContent = (filtered.length === entries.length ? `${entries.length} entries` : `${filtered.length} / ${entries.length} entries`) + ` · ${timeZone}`;
       $('page-summary').textContent = filtered.length ? `${page * pageSize + 1}–${Math.min((page + 1) * pageSize,filtered.length)} of ${filtered.length}` : '0 entries';
       $('previous').disabled = page === 0; $('next').disabled = (page + 1) * pageSize >= filtered.length;
       $('export').disabled = !filtered.length;
@@ -156,7 +162,7 @@
       });
       $('chart-start').textContent = clockText(rows[0]); $('chart-end').textContent = clockText(rows.at(-1));
       $('time-range-note').textContent = `${clockText(rows[0])}–${clockText(rows.at(-1))}`;
-      $('volume-chart').title = `Times in ${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
+      $('volume-chart').title = `Times in ${timeZone}`;
     }
     $('search').value = state.search; $('level').value = state.level;
     $('sort').value = state.order; $('wrap').checked = state.wrap;

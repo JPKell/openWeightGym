@@ -233,6 +233,9 @@ window.suiteNodeLabel = name => name === 'front' ? 'Control node' : name;
   };
   /** Format an instant with the account's time zone, clock and date preferences (for script-built text such as options). */
   window.suiteFormatTime = format;
+  /** The account's zone and clock, for scripts that build their own Intl formatters (seconds, clock-only times). */
+  window.suiteTimeChoices = {timeZone: zone, date_format: preferences.date_format || 'readable',
+    clock: preferences.clock === '12' ? {hour12:true} : {hourCycle:'h23'}};
   /** An Intl formatter's text for an instant, its zone name shown as the UTC offset. */
   window.suiteWithOffset = (formatter, date) => withOffset(formatter, date, formatter.resolvedOptions().timeZone);
   const localInput = (date, timeZone = zone) => {
@@ -241,6 +244,8 @@ window.suiteNodeLabel = name => name === 'front' ? 'Control node' : name;
     const part = name => parts.find(p => p.type === name).value;
     return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}:${part('second')}`;
   };
+  /** An instant as a datetime-local value in the account's zone, as `data-input-zone` fields are filled. */
+  window.suiteLocalInput = date => localInput(date);
   function localize(root = document) {
     for (const input of root.querySelectorAll?.('input[data-input-zone]:not([data-localized-input])') || []) {
       if (input.dataset.instant) input.value = localInput(new Date(input.dataset.instant));
