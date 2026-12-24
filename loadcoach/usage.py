@@ -13,6 +13,8 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from loadcoach.schedule_time import utc_offset
+
 
 DIMENSIONS = ("user", "group", "model", "source", "outcome", "level")
 HOUR = 3600
@@ -257,7 +259,7 @@ def report(db, params, owner: str | None = None, groups: dict[str, str] | None =
         short_labels = [moment.strftime("%H:%M") for moment in moments]
         repeated = {label for label in short_labels if short_labels.count(label) > 1}
         hourly_rows = [{"at": moment.isoformat(timespec="minutes"),
-                        "label": moment.strftime("%H:%M %Z") if label in repeated else label,
+                        "label": f"{moment:%H:%M} {utc_offset(moment)}" if label in repeated else label,
                         **hourly[index]}
                        for index, (moment, label) in enumerate(zip(moments, short_labels))]
     return {

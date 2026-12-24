@@ -5176,7 +5176,7 @@
    "method": "GET",
    "path": "/alerts",
    "handler": "alert_page",
-   "source": "weightroom/app.py:6430",
+   "source": "weightroom/app.py:6434",
    "abilities": [
     "manage-settings"
    ],
@@ -7254,7 +7254,7 @@
    "method": "POST",
    "path": "/alerts/{identifier}",
    "handler": "alert_action",
-   "source": "weightroom/app.py:6447",
+   "source": "weightroom/app.py:6451",
    "abilities": [
     "manage-settings"
    ],
@@ -8300,7 +8300,7 @@
    "method": "POST",
    "path": "/schedules",
    "handler": "schedule_create",
-   "source": "weightroom/app.py:6349",
+   "source": "weightroom/app.py:6353",
    "abilities": [
     "manage-settings"
    ],
@@ -8314,7 +8314,7 @@
    "method": "POST",
    "path": "/schedules/{identifier}",
    "handler": "schedule_action",
-   "source": "weightroom/app.py:6397",
+   "source": "weightroom/app.py:6401",
    "abilities": [
     "manage-settings"
    ],
@@ -8328,7 +8328,7 @@
    "method": "POST",
    "path": "/schedules/{identifier}/edit",
    "handler": "schedule_edit",
-   "source": "weightroom/app.py:6369",
+   "source": "weightroom/app.py:6373",
    "abilities": [
     "manage-settings"
    ],

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatInstant, fromLocalInput, toLocalInput } from '../../time';
+import { formatInstant, fromLocalInput, toLocalInput, utcOffset } from '../../time';
 import type { LogEvent, LogPage } from './api';
 import { EventTable, Inspector, Timeline } from './Evidence';
 import { Filters } from './Filters';
@@ -33,6 +33,14 @@ describe('times', () => {
     expect(fromLocalInput('2026-12-24T09:13:00', { timezone: 'America/Los_Angeles' })).toBe('2026-12-24T17:13:00Z');
     expect(formatInstant(null)).toBe('—');
     expect(fromLocalInput('')).toBe('');
+  });
+
+  it('names the zone by its offset, not an abbreviation sources disagree on', () => {
+    const at = new Date('2026-12-11T19:59:00Z');
+    expect(formatInstant(at.toISOString(), { timezone: 'America/Vancouver', clock: '24' })).toMatch(/12:59 UTC\u22127$/);
+    expect(utcOffset(at, 'America/Los_Angeles')).toBe('UTC\u22128');
+    expect(utcOffset(at, 'Asia/Kolkata')).toBe('UTC+5:30');
+    expect(utcOffset(at, 'Europe/London')).toBe('UTC');
   });
 });
 

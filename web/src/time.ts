@@ -20,7 +20,14 @@ export function zoneOf(preferences: TimePreferences = {}): string {
 const clock = (preferences: TimePreferences): Intl.DateTimeFormatOptions =>
   preferences.clock === '12' ? { hour12: true } : { hourCycle: 'h23' };
 
-/** "24 Dec 2026, 09:13 GMT", or "2026-12-24, 09:13 · Europe/London" in ISO style; a dash for no time. */
+/** The zone's offset at that instant as "UTC−7" or "UTC+5:30": abbreviations such as MST or PDT disagree between sources. */
+export function utcOffset(date: Date, timeZone: string): string {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' }).formatToParts(date)
+    .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT';
+  return name.replace(/^GMT/, 'UTC').replace(/^UTC[+-]0$/, 'UTC').replace('-', '\u2212');
+}
+
+/** "24 Dec 2026, 09:13 UTC", or "2026-12-24, 09:13 · Europe/London" in ISO style; a dash for no time. */
 export function formatInstant(instant: string | null | undefined, preferences: TimePreferences = {}, withZone = true): string {
   if (!instant) return '—';
   const date = new Date(instant);
@@ -34,7 +41,7 @@ export function formatInstant(instant: string | null | undefined, preferences: T
   return new Intl.DateTimeFormat(undefined, {
     timeZone, year: 'numeric', month: preferences.date_format === 'device' ? 'numeric' : 'short', day: 'numeric',
     hour: '2-digit', minute: '2-digit', ...clock(preferences), ...(withZone ? { timeZoneName: 'short' } : {}),
-  }).format(date);
+  }).formatToParts(date).map((part) => part.type === 'timeZoneName' ? utcOffset(date, timeZone) : part.value).join('');
 }
 
 function wallClock(date: Date, timeZone: string): string {

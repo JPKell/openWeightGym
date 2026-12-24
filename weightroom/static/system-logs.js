@@ -64,7 +64,7 @@
       setLevel($('detail-level'),row.level);
       $('detail-id').textContent = `Line ${row.index + 1}`;
       $('detail-message').textContent = row.message;
-      $('detail-at').textContent = row.epoch === null ? 'Not recorded' : fullTime.format(new Date(row.epoch * 1000));
+      $('detail-at').textContent = row.epoch === null ? 'Not recorded' : (date => window.suiteWithOffset?.(fullTime, date) ?? fullTime.format(date))(new Date(row.epoch * 1000));
       $('detail-node').textContent = window.suiteNodeLabel(row.node); $('detail-source').textContent = row.source;
       $('detail-raw').textContent = row.raw;
       $('around-entry').disabled = row.epoch === null || root.dataset.offline === 'true';

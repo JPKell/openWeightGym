@@ -5,6 +5,17 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
+def utc_offset(moment: datetime) -> str:
+    """A zone-aware moment's offset as "UTC−7", "UTC+5:30" or "UTC"; abbreviations such as MST or PDT disagree between sources."""
+    offset = moment.utcoffset()
+    minutes = round(offset.total_seconds() / 60) if offset is not None else 0
+    if not minutes:
+        return 'UTC'
+    hours, rest = divmod(abs(minutes), 60)
+    sign = '+' if minutes > 0 else '\N{MINUS SIGN}'
+    return f'UTC{sign}{hours}' + (f':{rest:02d}' if rest else '')
+
+
 def validate(spec):
     """Validate and normalize a daily or weekday schedule specification."""
     optional = {'machine', 'model_ids', 'benchmarks', 'nodes'}

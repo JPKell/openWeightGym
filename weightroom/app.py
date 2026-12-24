@@ -126,7 +126,7 @@ from weightroom.notify import NotificationKeys, Notifications, account_owner
 from weightroom.notification_views import context as notification_context, routes as notification_routes
 from weightroom.schedules import BUILTIN_BACKUP, Schedules, ScheduleWorker
 from weightroom import schedule_views
-from loadcoach.schedule_time import validate as validate_schedule
+from loadcoach.schedule_time import utc_offset, validate as validate_schedule
 from weightroom.pagination import controls, pagination
 from engines import engine_for
 from engines.llama_cpp.model import FIRST_PLACE
@@ -6285,7 +6285,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             row.pop('grant_token')
             row['can_edit'] = bool(not row['builtin'] and person.key and row['owner_id'] == person.me.get('identity'))
             row['model_name'] = next((model['id'] for model in catalogue if model['model_id'] == row['spec']['model_id']), row['model_name'])
-            row['next_display'] = datetime.fromtimestamp(row['next_at'], ZoneInfo(row['spec']['timezone'])).strftime('%Y-%m-%d %H:%M %Z') if row['enabled'] else 'Paused'
+            row['next_display'] = 'Paused'
+            if row['enabled']:
+                next_moment = datetime.fromtimestamp(row['next_at'], ZoneInfo(row['spec']['timezone']))
+                row['next_display'] = f'{next_moment:%Y-%m-%d %H:%M} {utc_offset(next_moment)}'
             latest = schedules.db.execute('SELECT state,message FROM schedule_occurrences WHERE schedule_id=? ORDER BY due_at DESC LIMIT 1', (row['id'],)).fetchone()
             row['last'] = dict(zip(('state', 'message'), latest)) if latest else None
             schedule_views.decorate(row, now)
@@ -6312,7 +6315,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             row.pop('grant_token')
             row.pop('task_token')
             row['name'] = names.get(row['schedule_id'], row['schedule_id'])
-            row['due_display'] = datetime.fromtimestamp(row['due_at'], ZoneInfo(row['spec']['timezone'])).strftime('%Y-%m-%d %H:%M %Z')
+            due_moment = datetime.fromtimestamp(row['due_at'], ZoneInfo(row['spec']['timezone']))
+            row['due_display'] = f'{due_moment:%Y-%m-%d %H:%M} {utc_offset(due_moment)}'
             if row['spec']['kind'] in ('benchmark','outstanding'):
                 row['href'] = '/benchmarks/run/' + row['id'] if benchmarks.state.store.get(row['id']) else ''
             else:

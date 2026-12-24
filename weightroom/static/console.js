@@ -209,13 +209,22 @@ window.suiteNodeLabel = name => name === 'front' ? 'Control node' : name;
     catch { return deviceZone; }
   };
   const zone = resolveZone(preferences.timezone);
+  /** The zone's offset at that instant as "UTC−7" or "UTC+5:30": abbreviations such as MST or PDT disagree between sources. */
+  const offset = (date, timeZone) => {
+    const name = new Intl.DateTimeFormat('en-US', {timeZone, timeZoneName:'shortOffset'}).formatToParts(date)
+      .find(part => part.type === 'timeZoneName')?.value || 'GMT';
+    return name.replace(/^GMT/, 'UTC').replace(/^UTC[+-]0$/, 'UTC').replace('-', '\u2212');
+  };
+  /** A formatter's text with its zone name replaced by the offset. */
+  const withOffset = (formatter, date, timeZone) => formatter.formatToParts(date)
+    .map(part => part.type === 'timeZoneName' ? offset(date, timeZone) : part.value).join('');
   const format = (instant, withZone = true, overrides = {}) => {
     const choices = {...preferences, ...overrides}, timeZone = resolveZone(choices.timezone);
     const date = new Date(instant);
     const options = {timeZone, year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit',
       ...(choices.clock === '12' ? {hour12:true} : {hourCycle:'h23'}), ...(withZone ? {timeZoneName:'short'} : {})};
     if (choices.date_format === 'device') options.month = 'numeric';
-    if (choices.date_format !== 'iso') return new Intl.DateTimeFormat(undefined, options).format(date);
+    if (choices.date_format !== 'iso') return withOffset(new Intl.DateTimeFormat(undefined, options), date, timeZone);
     const parts = new Intl.DateTimeFormat('en-CA', {timeZone, year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);
     const part = key => parts.find(item => item.type === key).value;
     const time = new Intl.DateTimeFormat(undefined, {timeZone, hour:'2-digit', minute:'2-digit',
@@ -224,6 +233,8 @@ window.suiteNodeLabel = name => name === 'front' ? 'Control node' : name;
   };
   /** Format an instant with the account's time zone, clock and date preferences (for script-built text such as options). */
   window.suiteFormatTime = format;
+  /** An Intl formatter's text for an instant, its zone name shown as the UTC offset. */
+  window.suiteWithOffset = (formatter, date) => withOffset(formatter, date, formatter.resolvedOptions().timeZone);
   const localInput = (date, timeZone = zone) => {
     const parts = new Intl.DateTimeFormat('en-CA', {timeZone, year:'numeric',month:'2-digit',day:'2-digit',
       hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date);

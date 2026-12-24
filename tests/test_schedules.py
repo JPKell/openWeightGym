@@ -519,3 +519,11 @@ def test_scheduled_benchmark_delegation_uses_stable_model_and_current_permission
     task_status=caller.get('/loadcoach/tasks/'+first.json()['id'],headers={'x-loadcoach-task':'y'*40})
     assert task_status.status_code == 200 and not task_status.json()['allowed']
     models.db.close(); caller.__exit__(None, None, None)
+
+
+def test_a_zone_is_named_by_its_utc_offset():
+    from loadcoach.schedule_time import utc_offset
+    at = datetime(2026, 12, 11, 19, 59, tzinfo=UTC)
+    assert [utc_offset(at.astimezone(ZoneInfo(zone))) for zone in
+            ('America/Vancouver', 'America/Los_Angeles', 'Asia/Kolkata', 'America/St_Johns', 'UTC')] == [
+        'UTC\N{MINUS SIGN}7', 'UTC\N{MINUS SIGN}8', 'UTC+5:30', 'UTC\N{MINUS SIGN}3:30', 'UTC']
