@@ -22,6 +22,7 @@ from test_app import add_user, fake_llama_server, gateway  # noqa: F401
 from test_two_machines import Two
 from test_weightroom import desk, sign_in  # noqa: F401
 from turnstile.app import Settings as FrontConfig, build_app as build_front
+from weightroom import web_console
 
 
 def told(**units) -> dict:
@@ -229,36 +230,31 @@ def test_the_console_page_shows_every_machine_with_each_component_installed_or_n
     systemd["user"] = told(**{"turnstile.service": ("loaded", "active", "running"), "loadcoach.service": ("loaded", "active", "running")})
     sign_in(browser, "pat")
     assert browser.get("/system/components").status_code == 403
+    assert browser.get("/api/v1/components").json()["error"]["code"] == "forbidden"
     sign_in(browser, "jordan")
-    shell = browser.get("/system/components")
-    assert shell.status_code == 200 and 'id="components-report"' in shell.text and "data-deferred-loader" in shell.text
-    assert 'href="/system/components" aria-current="page"' in shell.text  # listed under System, and the page shown
-    part = browser.get("/system/components?part=page")
-    assert part.status_code == 200 and part.text.lstrip().startswith('<div id="components-report" ')
-    assert 'hx-get="/system/components?part=page" hx-trigger="every 30s" hx-swap="outerHTML"' in part.text
-    cards = re.findall(r'<article class="card mb-3 component-card" aria-label="([^"]+)">(.*?)</article>', part.text, re.S)
-    assert [title for title, _ in cards] == ["Control node", "compute"]
+    assert browser.get("/system/components").status_code in (200, 503)  # the React console (503 until it is built)
+    assert browser.get("/system/components?part=page").status_code in (200, 503)
+    answer = browser.get("/api/v1/components")
+    assert answer.status_code == 200 and answer.headers["cache-control"] == "no-store"
+    body = answer.json()
+    assert [node["name"] for node in body["nodes"]] == ["front", "compute"]
+    assert body["may_restart"] is True and "turnstile" in body["control_restarts"]
     missing = {}
-    for title, body in cards:
-        rows = re.findall(r'<tr class="([^"]*)">\s*<th scope="row" class="fw-normal"><span class="component-name">([^<]+)</span>', body)
+    expected = [label for _, label, _ in components.SERVICES] + ["llama.cpp", "Strata", "stable-diffusion.cpp", "audio.cpp", "whisper.cpp"]
+    for node in body["nodes"]:
+        rows = node["services"] + node["engines"] + (node.get("tools") or [])
         # Every service and every engine is listed on every machine, installed or not.
-        expected = [label for _, label, _ in components.SERVICES] + ["llama.cpp", "Strata", "stable-diffusion.cpp", "audio.cpp", "whisper.cpp"]
-        assert [name for _, name in rows] == expected + (["Classifier conversion tools"] if title == 'compute' else [])
-        missing[title] = {name for kind, name in rows if "component-missing" in kind}
-        assert body.count("Not installed") == len(missing[title]) and body.count("Installed<") == len(rows) - len(missing[title])
+        assert [row["label"] for row in rows] == expected + (["Classifier conversion tools"] if node["name"] == "compute" else [])
+        missing[node["name"]] = {row["label"] for row in rows if not row["installed"]}
+    front, compute = body["nodes"]
     # Control node's console is the one showing this page; compute's model runner is the one that answered.
-    assert {"Voice", "Monitor", "Tools", "Voice gateway"} <= missing["Control node"] and not {"Web console", "API gateway", "Model runner"} & missing["Control node"]
+    assert {"Voice", "Monitor", "Tools", "Voice gateway"} <= missing["front"] and not {"Web console", "API gateway", "Model runner"} & missing["front"]
     assert "Model runner" not in missing["compute"] and "Web console" in missing["compute"] and "llama.cpp" not in missing["compute"]
-    front, compute = (body for _, body in cards)
-    assert 'Version: v1.2.3 (abcdef123456)' in front
-    assert 'Version: b999 (&lt;build&gt;)' in compute
-    assert "Same machine as the control node" in compute and "3 of 7 installed" in front and "2 of 7 installed" in compute
-    assert 'action="/machine/services/turnstile/restart"' in front
-    assert 'name="control_node" value="1"' in front
-    assert 'action="/machine/services/loadcoach/restart"' in compute
-    assert 'name="node" value="compute"' in compute
-    whole = browser.get("/system/components?complete=1")
-    assert whole.status_code == 200 and "data-deferred-loader" not in whole.text and "component-card" in whole.text
+    assert {row["version"] for row in front["services"] if row["installed"]} == {"v1.2.3 (abcdef123456)"}
+    assert "b999 (<build>)" in {row.get("version") for row in compute["engines"]}  # sent as text; the page never reads it as markup
+    assert compute["with_front"] is True and compute["state_words"] == {"ready": "available", "unknown": "status not reported"}[compute["state"]]
+    assert sum(row["installed"] for row in front["services"]) == 3 and sum(row["installed"] for row in compute["services"]) == 2
+    assert len(front["services"]) == len(compute["services"]) == 7
 
 
 def test_missing_classifier_tools_remain_visible_without_web_install_action(desk, monkeypatch):
@@ -273,15 +269,13 @@ def test_missing_classifier_tools_remain_visible_without_web_install_action(desk
 
     monkeypatch.setattr(components, 'here', report)
     sign_in(browser, 'jordan')
-    for query in ('?complete=1', '?part=page'):
-        result = browser.get('/system/components' + query)
-        assert result.status_code == 200
-        assert 'Classifier conversion tools' in result.text and 'Not installed' in result.text
-        assert 'Install Classifier conversion tools' not in result.text
-        assert 'action="/system/components"' not in result.text
+    tools = {node["name"]: node.get("tools") for node in browser.get("/api/v1/components").json()["nodes"]}
+    assert any(row and row[0]["label"] == "Classifier conversion tools" and row[0]["installed"] is False for row in tools.values())
+    assert browser.post("/api/v1/components").status_code == 405  # nothing to install from here
     assert browser.post('/system/components', data={'machine': 'compute'}).status_code == 405
 
 
+@pytest.mark.skipif(not (web_console.WEB_DIR / "index.html").exists(), reason="the React console is not built (make web)")
 @pytest.mark.parametrize("width", [1440, 390])
 def test_component_versions_fit_and_survive_fragment_replacement(desk, systemd, monkeypatch, width):
     from test_console_browser import browser_context, playwright

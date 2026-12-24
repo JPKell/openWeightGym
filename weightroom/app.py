@@ -4839,16 +4839,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     CHAT_REF = web_console.CONVERSATION_REF  # a kept conversation's number, or a temporary one's after "t"
 
-    def chat_refusal(answer: httpx.Response) -> JSONResponse:
-        """A conversation service refusal in the suite's error shape: its 400 is 422 `validation_failed`, 5xx is 503."""
+    def service_refusal(answer: httpx.Response, dependency: str, unclear: str = "The service did not answer as expected; try again.") -> JSONResponse:
+        """A service's refusal in the suite's error shape, for the console's JSON: its 400 is 422 `validation_failed`,
+        and 5xx is 503 `dependency_unavailable` naming `dependency`."""
         try:
             message = answer.json()["error"]["message"]
         except (ValueError, KeyError, TypeError):
-            message = "The conversation service did not answer as expected; try again."
+            message = unclear
         if answer.status_code >= 500:
-            return suite_errors.error_response(503, "dependency_unavailable", message, {"dependency": "chat"})
+            return suite_errors.error_response(503, "dependency_unavailable", message, {"dependency": dependency})
         status = 422 if answer.status_code == 400 else answer.status_code
         return suite_errors.error_response(status, API_CODES.get(status, "bad_request"), message)
+
+    def chat_refusal(answer: httpx.Response) -> JSONResponse:
+        """A conversation service refusal in the suite's error shape."""
+        return service_refusal(answer, "chat", "The conversation service did not answer as expected; try again.")
 
     def utc_text(instant: str) -> str:
         """A conversation's `updated`, kept as the control node's local time without a zone, as UTC with its offset."""
@@ -6184,19 +6189,27 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                         row.update(installed=True, state="running", detail="running without a systemd unit")
         return found, None
 
-    async def components_page(request: Request, person: Person) -> Response:
-        """Every service and engine on the control node and on each compute node, installed or not. Changes nothing and wakes nothing."""
+    async def components_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/components`: every service and engine on the control node and on each compute node, installed or not.
+
+        Each node has `name`, `state` and `state_words` (as the Jinja `node_state` said it), `hostname`, `with_front`,
+        `answering`, `why`, the install `receipt` and its `services`, `engines` and `tools` rows; `services` and `engines` at the
+        top are the full lists, shown as unknown for a node that did not answer. `may_restart` is whether the caller holds
+        `restart-services`, and `control_restarts` names the control-node services Weight Room may restart. Changes nothing
+        and wakes nothing. Needs `manage-settings`.
+        """
+        from weightroom.settings_views import node_state
+
         if "manage-settings" not in person.can:
-            return page(request, "refused.html", person, status=403, why="Seeing what each machine has installed requires manage-settings.")
-        if initial_page(request):
-            return page(request, "components.html", person, deferred=True, fragment_url=fragment_url(request, "page"))
-        part = request.query_params.get("part") == "page" and request.query_params.get("complete") != "1"
+            return suite_errors.error_response(403, "forbidden", "Seeing what each machine has installed requires manage-settings.")
         found, answer = await component_inventory(person)
         if answer is not None:
-            if part:
-                return fragment_error(request, person, "components-report", "page", answer)
-            return page(request, "refused.html", person, status=answer.status_code, why=answer.json()["error"]["message"])
-        return page(request, "components_content.html" if part else "components.html", person, found=found, deferred=False)
+            return service_refusal(answer, "turnstile")
+        for node in found.get("nodes") or []:
+            node["state_words"] = node_state(str(node.get("state") or "unknown"))
+        return JSONResponse({**found, "may_restart": "restart-services" in person.can,
+                             "control_restarts": ["weightroom", "turnstile", "toollocker", "voice-gateway"]},
+                            headers={"cache-control": "no-store"})
 
     async def act_on_service(request: Request, person: Person) -> Response:
         """Authorize control-node restarts or delegate node actions to Spotter's allowlist."""
@@ -6616,7 +6629,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/settings/{section}', settings_page),
             Route("/guide", guide_moved),
             route("/docs", docs_page),
-            route("/system/components", components_page),
             route("/docs/{section}", docs_page),
             route("/docs/{section}/{topic}", docs_page),
             Route("/backups", for_people(backups_page)),
@@ -6727,6 +6739,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/shell", for_api(shell_api)),
             Route("/api/v1/strip/stream", for_api(strip_api)),
             Route("/api/v1/apps", for_api(apps_api)),
+            Route("/api/v1/components", for_api(components_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),
             Route("/api/v1/log", for_api(log_api)),

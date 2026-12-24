@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { Apps } from './pages/Apps';
 import { Chat } from './pages/Chat';
+import { Components } from './pages/Components';
 import { EventLog } from './pages/EventLog';
 import { Settings } from './pages/Settings';
 import { VoiceDesktop } from './pages/VoiceDesktop';
@@ -15,6 +16,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/chat': Chat,
   '/log': EventLog,
   '/settings': Settings,
+  '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/voice/desktop': VoiceDesktop,
 };

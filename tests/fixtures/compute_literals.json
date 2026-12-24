@@ -17,7 +17,6 @@
  "turnstile/nodes.py": 3,
  "voice/service.py": 1,
  "weightroom/bootstrap.py": 2,
- "weightroom/pages/components_content.html": 2,
  "weightroom/pages/entry.html": 1,
  "weightroom/pairing.py": 5,
  "weightroom/static/database-designs.js": 1,

@@ -45,6 +45,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Apps | `/apps` | `web/src/pages/Apps.tsx` | `GET /api/v1/apps` (rows, counts by state, catalogue problems; needs `manage-settings`) |
 | Voice status | `/system/voice/status` | `web/src/pages/VoiceStatus.tsx` | `GET /api/v1/voice/status` (ways in, calls, profiles, latency, recent turns, numbers, facts), `POST /api/v1/voice/calls/{call_id}/end`; both need `manage-settings` |
 | Voice desktop app | `/voice/desktop` | `web/src/pages/VoiceDesktop.tsx` | none: the guide is static, the download is `/static/LoadCoach-Voice.zip`; `front-voice` or `superuser` (`REQUIRES` names either as `front-voice\|superuser`) |
+| Components | `/system/components` | `web/src/pages/Components.tsx` | `GET /api/v1/components` (nodes with their services, engines and tools, `may_restart`, `control_restarts`; needs `manage-settings`); restarts post to the existing `/machine/services/{name}/restart` through `TwoClickSubmit` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.
