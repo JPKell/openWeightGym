@@ -234,7 +234,7 @@
  "turnstile/roles.py": 87,
  "turnstile/settings.py": 27,
  "turnstile/sso.py": 127,
- "turnstile/sso_routes.py": 36,
+ "turnstile/sso_routes.py": 33,
  "turnstile/tasks.py": 120,
  "turnstile/telephone.py": 48,
  "turnstile/tool_loop.py": 56,

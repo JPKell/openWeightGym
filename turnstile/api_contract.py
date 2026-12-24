@@ -28,6 +28,7 @@ NOT_FOR_APPS = {
     ('POST', '/owg/sso/adopt'): 'single sign-on: the issuer (weightroom) takes over a console sign-in',
     ('POST', '/owg/sso/console'): 'single sign-on: the console\'s silent sign-in, between weightroom\'s two hosts',
     ('POST', '/owg/sso/console/redeem'): 'single sign-on: the console\'s silent sign-in, between weightroom\'s two hosts',
+    ('POST', '/owg/sso/console/client'): 'single sign-on: Weight Room fetches the console\'s own client secret as it starts',
     ('GET', '/owg/sso/apps'): 'single sign-on: administrators register apps on the Users page',
     ('GET', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',
     ('POST', '/owg/sso/apps/{id}'): 'single sign-on: administrators register apps on the Users page',

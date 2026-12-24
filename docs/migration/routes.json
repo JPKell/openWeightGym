@@ -1707,7 +1707,7 @@
    "method": "DELETE",
    "path": "/loadcoach/services/{name}",
    "handler": "Hosted.service_remove",
-   "source": "turnstile/app.py:4110",
+   "source": "turnstile/app.py:4123",
    "abilities": [
     "manage-hosted"
    ],
@@ -1826,7 +1826,7 @@
    "method": "DELETE",
    "path": "/owg/extraction-assets/{asset}",
    "handler": "source",
-   "source": "turnstile/extractions.py:288",
+   "source": "turnstile/extractions.py:289",
    "abilities": [],
    "returns": [
     "other"
@@ -1837,7 +1837,7 @@
    "method": "DELETE",
    "path": "/owg/extraction-presets/{preset}",
    "handler": "presets",
-   "source": "turnstile/extractions.py:351",
+   "source": "turnstile/extractions.py:352",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1848,7 +1848,7 @@
    "method": "DELETE",
    "path": "/owg/extractions/{job}",
    "handler": "one",
-   "source": "turnstile/extractions.py:310",
+   "source": "turnstile/extractions.py:311",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1859,7 +1859,7 @@
    "method": "DELETE",
    "path": "/owg/jobs/{identifier}",
    "handler": "media_job",
-   "source": "turnstile/media_jobs.py:265",
+   "source": "turnstile/media_jobs.py:266",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1870,7 +1870,7 @@
    "method": "DELETE",
    "path": "/owg/sso/apps/{name}",
    "handler": "app_remove",
-   "source": "turnstile/sso_routes.py:335",
+   "source": "turnstile/sso_routes.py:340",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1881,7 +1881,7 @@
    "method": "DELETE",
    "path": "/owg/sso/sessions/{sid}",
    "handler": "session_end",
-   "source": "turnstile/sso_routes.py:426",
+   "source": "turnstile/sso_routes.py:431",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1892,7 +1892,7 @@
    "method": "DELETE",
    "path": "/soundroom/assets/{identifier}",
    "handler": "asset",
-   "source": "soundroom/front.py:352",
+   "source": "soundroom/front.py:353",
    "abilities": [],
    "returns": [
     "JSON",
@@ -1904,7 +1904,7 @@
    "method": "DELETE",
    "path": "/soundroom/voices/{identifier}",
    "handler": "voices",
-   "source": "soundroom/front.py:528",
+   "source": "soundroom/front.py:529",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1915,7 +1915,7 @@
    "method": "DELETE",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3564",
+   "source": "turnstile/app.py:3566",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1926,7 +1926,7 @@
    "method": "DELETE",
    "path": "/v1/audio/transcriptions/jobs/{identifier}",
    "handler": "transcription_job_one",
-   "source": "soundroom/front.py:604",
+   "source": "soundroom/front.py:605",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1937,7 +1937,7 @@
    "method": "DELETE",
    "path": "/v1/files/{number}",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4116",
    "abilities": [],
    "returns": [
     "other"
@@ -1971,7 +1971,7 @@
    "method": "DELETE",
    "path": "/v1/videos/{identifier}",
    "handler": "item",
-   "source": "mirrorwall/video_api.py:178",
+   "source": "mirrorwall/video_api.py:179",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1982,7 +1982,7 @@
    "method": "DELETE",
    "path": "/v1/voices/{identifier}",
    "handler": "public_voice_one",
-   "source": "soundroom/front.py:661",
+   "source": "soundroom/front.py:662",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1993,7 +1993,7 @@
    "method": "GET",
    "path": "/.well-known/openid-configuration",
    "handler": "discovery",
-   "source": "turnstile/sso_routes.py:121",
+   "source": "turnstile/sso_routes.py:120",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2051,7 +2051,7 @@
    "method": "GET",
    "path": "/loadcoach/batches",
    "handler": "batches_listed",
-   "source": "turnstile/app.py:3123",
+   "source": "turnstile/app.py:3125",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2259,7 +2259,7 @@
    "method": "GET",
    "path": "/loadcoach/services",
    "handler": "Hosted.service_list",
-   "source": "turnstile/app.py:4110",
+   "source": "turnstile/app.py:4123",
    "abilities": [
     "manage-hosted"
    ],
@@ -2272,7 +2272,7 @@
    "method": "GET",
    "path": "/loadcoach/services/{name}/models",
    "handler": "Hosted.service_offers",
-   "source": "turnstile/app.py:4110",
+   "source": "turnstile/app.py:4123",
    "abilities": [
     "manage-hosted"
    ],
@@ -2468,7 +2468,7 @@
    "method": "GET",
    "path": "/oauth/jwks",
    "handler": "jwks",
-   "source": "turnstile/sso_routes.py:128",
+   "source": "turnstile/sso_routes.py:127",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2479,7 +2479,7 @@
    "method": "GET",
    "path": "/oauth/userinfo",
    "handler": "userinfo",
-   "source": "turnstile/sso_routes.py:153",
+   "source": "turnstile/sso_routes.py:152",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2524,7 +2524,7 @@
    "method": "GET",
    "path": "/owg/extraction-assets/{asset}",
    "handler": "source",
-   "source": "turnstile/extractions.py:288",
+   "source": "turnstile/extractions.py:289",
    "abilities": [],
    "returns": [
     "other"
@@ -2535,7 +2535,7 @@
    "method": "GET",
    "path": "/owg/extraction-models",
    "handler": "models",
-   "source": "turnstile/extractions.py:261",
+   "source": "turnstile/extractions.py:262",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2546,7 +2546,7 @@
    "method": "GET",
    "path": "/owg/extraction-presets",
    "handler": "presets",
-   "source": "turnstile/extractions.py:351",
+   "source": "turnstile/extractions.py:352",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2557,7 +2557,7 @@
    "method": "GET",
    "path": "/owg/extractions",
    "handler": "jobs",
-   "source": "turnstile/extractions.py:301",
+   "source": "turnstile/extractions.py:302",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2568,7 +2568,7 @@
    "method": "GET",
    "path": "/owg/extractions/{job}",
    "handler": "one",
-   "source": "turnstile/extractions.py:310",
+   "source": "turnstile/extractions.py:311",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2579,7 +2579,7 @@
    "method": "GET",
    "path": "/owg/extractions/{job}/export",
    "handler": "export",
-   "source": "turnstile/extractions.py:336",
+   "source": "turnstile/extractions.py:337",
    "abilities": [],
    "returns": [
     "file"
@@ -2590,7 +2590,7 @@
    "method": "GET",
    "path": "/owg/jobs",
    "handler": "list_media_jobs",
-   "source": "turnstile/media_jobs.py:343",
+   "source": "turnstile/media_jobs.py:344",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2601,7 +2601,7 @@
    "method": "GET",
    "path": "/owg/jobs/{identifier}",
    "handler": "media_job",
-   "source": "turnstile/media_jobs.py:265",
+   "source": "turnstile/media_jobs.py:266",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2612,7 +2612,7 @@
    "method": "GET",
    "path": "/owg/jobs/{identifier}/events",
    "handler": "media_job_events",
-   "source": "turnstile/media_jobs.py:300",
+   "source": "turnstile/media_jobs.py:301",
    "abilities": [],
    "returns": [
     "JSON",
@@ -2625,7 +2625,7 @@
    "method": "GET",
    "path": "/owg/sso/access/accounts/{name}",
    "handler": "account_access",
-   "source": "turnstile/sso_routes.py:357",
+   "source": "turnstile/sso_routes.py:362",
    "abilities": [
     "superuser"
    ],
@@ -2638,7 +2638,7 @@
    "method": "GET",
    "path": "/owg/sso/access/groups/{name}",
    "handler": "group_access",
-   "source": "turnstile/sso_routes.py:380",
+   "source": "turnstile/sso_routes.py:385",
    "abilities": [
     "manage-groups",
     "superuser"
@@ -2652,7 +2652,7 @@
    "method": "GET",
    "path": "/owg/sso/apps",
    "handler": "app_list",
-   "source": "turnstile/sso_routes.py:292",
+   "source": "turnstile/sso_routes.py:297",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2663,7 +2663,7 @@
    "method": "GET",
    "path": "/owg/sso/apps/{name}",
    "handler": "app_one",
-   "source": "turnstile/sso_routes.py:299",
+   "source": "turnstile/sso_routes.py:304",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2674,7 +2674,7 @@
    "method": "GET",
    "path": "/owg/sso/challenges/{challenge}",
    "handler": "challenge",
-   "source": "turnstile/sso_routes.py:169",
+   "source": "turnstile/sso_routes.py:168",
    "abilities": [],
    "returns": [
     "other"
@@ -2685,7 +2685,7 @@
    "method": "GET",
    "path": "/owg/sso/config",
    "handler": "config",
-   "source": "turnstile/sso_routes.py:209",
+   "source": "turnstile/sso_routes.py:208",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2696,7 +2696,7 @@
    "method": "GET",
    "path": "/owg/sso/my-apps",
    "handler": "my_apps",
-   "source": "turnstile/sso_routes.py:347",
+   "source": "turnstile/sso_routes.py:352",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2707,7 +2707,7 @@
    "method": "GET",
    "path": "/owg/sso/sessions",
    "handler": "sessions",
-   "source": "turnstile/sso_routes.py:413",
+   "source": "turnstile/sso_routes.py:418",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2718,7 +2718,7 @@
    "method": "GET",
    "path": "/soundroom/assets/{identifier}/content",
    "handler": "asset",
-   "source": "soundroom/front.py:352",
+   "source": "soundroom/front.py:353",
    "abilities": [],
    "returns": [
     "JSON",
@@ -2730,7 +2730,7 @@
    "method": "GET",
    "path": "/soundroom/preferences",
    "handler": "preferences",
-   "source": "soundroom/front.py:849",
+   "source": "soundroom/front.py:850",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2741,7 +2741,7 @@
    "method": "GET",
    "path": "/soundroom/state",
    "handler": "state",
-   "source": "soundroom/front.py:282",
+   "source": "soundroom/front.py:283",
    "abilities": [
     "manage-models",
     "unlogged"
@@ -2755,7 +2755,7 @@
    "method": "GET",
    "path": "/soundroom/voices",
    "handler": "voice_list",
-   "source": "soundroom/front.py:828",
+   "source": "soundroom/front.py:829",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2766,7 +2766,7 @@
    "method": "GET",
    "path": "/soundroom/voices/{identifier}/reference",
    "handler": "voice_reference",
-   "source": "soundroom/front.py:833",
+   "source": "soundroom/front.py:834",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2777,7 +2777,7 @@
    "method": "GET",
    "path": "/turnstile/accounts",
    "handler": "accounts_list",
-   "source": "turnstile/app.py:1589",
+   "source": "turnstile/app.py:1591",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2788,7 +2788,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/distributions",
    "handler": "distribution_list",
-   "source": "turnstile/app.py:2948",
+   "source": "turnstile/app.py:2950",
    "abilities": [
     "manage-models"
    ],
@@ -2801,7 +2801,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/files",
    "handler": "artifact_files",
-   "source": "turnstile/app.py:2836",
+   "source": "turnstile/app.py:2838",
    "abilities": [
     "manage-models"
    ],
@@ -2814,7 +2814,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/settings",
    "handler": "front_file_settings",
-   "source": "turnstile/app.py:3313",
+   "source": "turnstile/app.py:3315",
    "abilities": [
     "manage-settings"
    ],
@@ -2827,7 +2827,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/{suffix:path}",
    "handler": "artifact_proxy",
-   "source": "turnstile/app.py:2766",
+   "source": "turnstile/app.py:2768",
    "abilities": [
     "manage-models"
    ],
@@ -2840,7 +2840,7 @@
    "method": "GET",
    "path": "/turnstile/components",
    "handler": "components_list",
-   "source": "turnstile/app.py:3530",
+   "source": "turnstile/app.py:3532",
    "abilities": [
     "manage-settings"
    ],
@@ -2879,7 +2879,7 @@
    "method": "GET",
    "path": "/turnstile/log-facts",
    "handler": "log_facts",
-   "source": "turnstile/app.py:1564",
+   "source": "turnstile/app.py:1566",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2890,7 +2890,7 @@
    "method": "GET",
    "path": "/turnstile/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1493",
+   "source": "turnstile/app.py:1495",
    "abilities": [
     "manage-settings"
    ],
@@ -2903,7 +2903,7 @@
    "method": "GET",
    "path": "/turnstile/machines",
    "handler": "machines_list",
-   "source": "turnstile/app.py:3156",
+   "source": "turnstile/app.py:3158",
    "abilities": [
     "manage-settings"
    ],
@@ -2916,7 +2916,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/cards",
    "handler": "machine_cards",
-   "source": "turnstile/app.py:3779",
+   "source": "turnstile/app.py:3781",
    "abilities": [
     "manage-settings"
    ],
@@ -2929,7 +2929,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/control/loadouts",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3920",
+   "source": "turnstile/app.py:3922",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2940,7 +2940,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/control/{action}",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3920",
+   "source": "turnstile/app.py:3922",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2951,7 +2951,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/databases/{operation:path}",
    "handler": "machine_databases",
-   "source": "turnstile/app.py:3795",
+   "source": "turnstile/app.py:3797",
    "abilities": [
     "manage-settings"
    ],
@@ -2965,7 +2965,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/download-credentials",
    "handler": "machine_download_credentials",
-   "source": "turnstile/app.py:3386",
+   "source": "turnstile/app.py:3388",
    "abilities": [
     "manage-settings"
    ],
@@ -2978,7 +2978,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/engines",
    "handler": "machine_engines",
-   "source": "turnstile/app.py:3515",
+   "source": "turnstile/app.py:3517",
    "abilities": [
     "manage-models",
     "manage-settings"
@@ -2992,7 +2992,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1493",
+   "source": "turnstile/app.py:1495",
    "abilities": [
     "manage-settings"
    ],
@@ -3005,7 +3005,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3564",
+   "source": "turnstile/app.py:3566",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3016,7 +3016,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/probe-environment",
    "handler": "machine_probe_environment",
-   "source": "turnstile/app.py:3902",
+   "source": "turnstile/app.py:3904",
    "abilities": [
     "benchmark",
     "manage-models"
@@ -3030,7 +3030,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/settings",
    "handler": "machine_settings",
-   "source": "turnstile/app.py:3423",
+   "source": "turnstile/app.py:3425",
    "abilities": [
     "manage-settings"
    ],
@@ -3043,7 +3043,7 @@
    "method": "GET",
    "path": "/turnstile/models",
    "handler": "logical_models",
-   "source": "turnstile/app.py:3196",
+   "source": "turnstile/app.py:3198",
    "abilities": [
     "manage-models"
    ],
@@ -3056,7 +3056,7 @@
    "method": "GET",
    "path": "/turnstile/models/files",
    "handler": "model_files_available",
-   "source": "turnstile/app.py:2374",
+   "source": "turnstile/app.py:2376",
    "abilities": [
     "manage-models"
    ],
@@ -3069,7 +3069,7 @@
    "method": "GET",
    "path": "/turnstile/models/upscalers",
    "handler": "image_upscalers",
-   "source": "turnstile/app.py:2383",
+   "source": "turnstile/app.py:2385",
    "abilities": [
     "manage-models",
     "manage-workflows"
@@ -3097,7 +3097,7 @@
    "method": "GET",
    "path": "/turnstile/pick",
    "handler": "pick_for",
-   "source": "turnstile/app.py:1596",
+   "source": "turnstile/app.py:1598",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3108,7 +3108,7 @@
    "method": "GET",
    "path": "/turnstile/ready",
    "handler": "ready",
-   "source": "turnstile/app.py:1621",
+   "source": "turnstile/app.py:1623",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3132,7 +3132,7 @@
    "method": "GET",
    "path": "/turnstile/telemetry/{fingerprint}/history",
    "handler": "telemetry_history",
-   "source": "turnstile/app.py:3948",
+   "source": "turnstile/app.py:3950",
    "abilities": [
     "see-log"
    ],
@@ -3145,7 +3145,7 @@
    "method": "GET",
    "path": "/v1/audio/transcriptions/jobs",
    "handler": "transcription_jobs",
-   "source": "soundroom/front.py:587",
+   "source": "soundroom/front.py:588",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3156,7 +3156,7 @@
    "method": "GET",
    "path": "/v1/audio/transcriptions/jobs/{identifier}",
    "handler": "transcription_job_one",
-   "source": "soundroom/front.py:604",
+   "source": "soundroom/front.py:605",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3167,7 +3167,7 @@
    "method": "GET",
    "path": "/v1/audio/transcriptions/jobs/{identifier}/content",
    "handler": "transcription_job_one",
-   "source": "soundroom/front.py:604",
+   "source": "soundroom/front.py:605",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3178,7 +3178,7 @@
    "method": "GET",
    "path": "/v1/batches",
    "handler": "batches_listed",
-   "source": "turnstile/app.py:3123",
+   "source": "turnstile/app.py:3125",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3189,7 +3189,7 @@
    "method": "GET",
    "path": "/v1/batches/{number}",
    "handler": "batch_one",
-   "source": "turnstile/app.py:3117",
+   "source": "turnstile/app.py:3119",
    "abilities": [],
    "returns": [
     "other"
@@ -3200,7 +3200,7 @@
    "method": "GET",
    "path": "/v1/files",
    "handler": "FrontBatches.uploads",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4116",
    "abilities": [],
    "returns": [
     "other"
@@ -3211,7 +3211,7 @@
    "method": "GET",
    "path": "/v1/files/{number}",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4116",
    "abilities": [],
    "returns": [
     "other"
@@ -3222,7 +3222,7 @@
    "method": "GET",
    "path": "/v1/files/{number}/content",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4116",
    "abilities": [],
    "returns": [
     "other"
@@ -3255,7 +3255,7 @@
    "method": "GET",
    "path": "/v1/openapi.json",
    "handler": "public_openapi",
-   "source": "turnstile/app.py:2112",
+   "source": "turnstile/app.py:2114",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3301,7 +3301,7 @@
    "method": "GET",
    "path": "/v1/videos",
    "handler": "listing",
-   "source": "mirrorwall/video_api.py:143",
+   "source": "mirrorwall/video_api.py:144",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3312,7 +3312,7 @@
    "method": "GET",
    "path": "/v1/videos/{identifier}",
    "handler": "item",
-   "source": "mirrorwall/video_api.py:178",
+   "source": "mirrorwall/video_api.py:179",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3323,7 +3323,7 @@
    "method": "GET",
    "path": "/v1/videos/{identifier}/content",
    "handler": "content",
-   "source": "mirrorwall/video_api.py:202",
+   "source": "mirrorwall/video_api.py:203",
    "abilities": [],
    "returns": [
     "other"
@@ -3334,7 +3334,7 @@
    "method": "GET",
    "path": "/v1/voices",
    "handler": "public_voices",
-   "source": "soundroom/front.py:642",
+   "source": "soundroom/front.py:643",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3345,7 +3345,7 @@
    "method": "GET",
    "path": "/v1/voices/{identifier}",
    "handler": "public_voice_one",
-   "source": "soundroom/front.py:661",
+   "source": "soundroom/front.py:662",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3380,7 +3380,7 @@
    "method": "PATCH",
    "path": "/owg/extractions/{job}/review",
    "handler": "review",
-   "source": "turnstile/extractions.py:322",
+   "source": "turnstile/extractions.py:323",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3493,7 +3493,7 @@
    "method": "POST",
    "path": "/loadcoach/services/{name}",
    "handler": "Hosted.service_put",
-   "source": "turnstile/app.py:4110",
+   "source": "turnstile/app.py:4123",
    "abilities": [
     "manage-hosted"
    ],
@@ -3506,7 +3506,7 @@
    "method": "POST",
    "path": "/loadcoach/services/{name}/key",
    "handler": "Hosted.service_key",
-   "source": "turnstile/app.py:4110",
+   "source": "turnstile/app.py:4123",
    "abilities": [
     "manage-hosted"
    ],
@@ -3713,7 +3713,7 @@
    "method": "POST",
    "path": "/oauth/revoke",
    "handler": "revoke",
-   "source": "turnstile/sso_routes.py:143",
+   "source": "turnstile/sso_routes.py:142",
    "abilities": [],
    "returns": [
     "other"
@@ -3724,7 +3724,7 @@
    "method": "POST",
    "path": "/oauth/token",
    "handler": "token",
-   "source": "turnstile/sso_routes.py:134",
+   "source": "turnstile/sso_routes.py:133",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3735,7 +3735,7 @@
    "method": "POST",
    "path": "/oauth/userinfo",
    "handler": "userinfo",
-   "source": "turnstile/sso_routes.py:153",
+   "source": "turnstile/sso_routes.py:152",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3746,7 +3746,7 @@
    "method": "POST",
    "path": "/owg/account/password",
    "handler": "own_password",
-   "source": "turnstile/sso_routes.py:457",
+   "source": "turnstile/sso_routes.py:462",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3757,7 +3757,7 @@
    "method": "POST",
    "path": "/owg/account/second-step",
    "handler": "own_second_step",
-   "source": "turnstile/sso_routes.py:480",
+   "source": "turnstile/sso_routes.py:485",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3779,7 +3779,7 @@
    "method": "POST",
    "path": "/owg/classifier-tools/classify",
    "handler": "classify",
-   "source": "turnstile/classifier.py:14",
+   "source": "turnstile/classifier.py:15",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3790,7 +3790,7 @@
    "method": "POST",
    "path": "/owg/extraction-assets",
    "handler": "assets",
-   "source": "turnstile/extractions.py:265",
+   "source": "turnstile/extractions.py:266",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3801,7 +3801,7 @@
    "method": "POST",
    "path": "/owg/extraction-presets",
    "handler": "presets",
-   "source": "turnstile/extractions.py:351",
+   "source": "turnstile/extractions.py:352",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3812,7 +3812,7 @@
    "method": "POST",
    "path": "/owg/extraction-tools/{tool}",
    "handler": "tool",
-   "source": "turnstile/extractions.py:367",
+   "source": "turnstile/extractions.py:368",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3823,7 +3823,7 @@
    "method": "POST",
    "path": "/owg/extractions",
    "handler": "jobs",
-   "source": "turnstile/extractions.py:301",
+   "source": "turnstile/extractions.py:302",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3834,7 +3834,7 @@
    "method": "POST",
    "path": "/owg/extractions/{job}/cancel",
    "handler": "cancel",
-   "source": "turnstile/extractions.py:318",
+   "source": "turnstile/extractions.py:319",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3845,7 +3845,7 @@
    "method": "POST",
    "path": "/owg/jobs/{identifier}/cancel",
    "handler": "cancel_media_job",
-   "source": "turnstile/media_jobs.py:283",
+   "source": "turnstile/media_jobs.py:284",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3856,7 +3856,7 @@
    "method": "POST",
    "path": "/owg/sso/access/accounts/{name}",
    "handler": "account_access",
-   "source": "turnstile/sso_routes.py:357",
+   "source": "turnstile/sso_routes.py:362",
    "abilities": [
     "superuser"
    ],
@@ -3869,7 +3869,7 @@
    "method": "POST",
    "path": "/owg/sso/access/groups/{name}",
    "handler": "group_access",
-   "source": "turnstile/sso_routes.py:380",
+   "source": "turnstile/sso_routes.py:385",
    "abilities": [
     "manage-groups",
     "superuser"
@@ -3883,7 +3883,7 @@
    "method": "POST",
    "path": "/owg/sso/adopt",
    "handler": "adopt",
-   "source": "turnstile/sso_routes.py:253",
+   "source": "turnstile/sso_routes.py:252",
    "abilities": [],
    "returns": [
     "other"
@@ -3894,7 +3894,7 @@
    "method": "POST",
    "path": "/owg/sso/apps/{name}",
    "handler": "app_put",
-   "source": "turnstile/sso_routes.py:307",
+   "source": "turnstile/sso_routes.py:312",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3905,7 +3905,7 @@
    "method": "POST",
    "path": "/owg/sso/apps/{name}/secret",
    "handler": "app_secret",
-   "source": "turnstile/sso_routes.py:323",
+   "source": "turnstile/sso_routes.py:328",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3916,7 +3916,7 @@
    "method": "POST",
    "path": "/owg/sso/authorize",
    "handler": "authorize",
-   "source": "turnstile/sso_routes.py:226",
+   "source": "turnstile/sso_routes.py:225",
    "abilities": [],
    "returns": [
     "other"
@@ -3927,7 +3927,7 @@
    "method": "POST",
    "path": "/owg/sso/challenges/{challenge}/cancel",
    "handler": "challenge_cancel",
-   "source": "turnstile/sso_routes.py:201",
+   "source": "turnstile/sso_routes.py:200",
    "abilities": [],
    "returns": [
     "other"
@@ -3938,7 +3938,7 @@
    "method": "POST",
    "path": "/owg/sso/challenges/{challenge}/sign-in",
    "handler": "challenge_sign_in",
-   "source": "turnstile/sso_routes.py:175",
+   "source": "turnstile/sso_routes.py:174",
    "abilities": [
     "sign-in-page"
    ],
@@ -3951,7 +3951,7 @@
    "method": "POST",
    "path": "/owg/sso/consent",
    "handler": "consent",
-   "source": "turnstile/sso_routes.py:240",
+   "source": "turnstile/sso_routes.py:239",
    "abilities": [],
    "returns": [
     "other"
@@ -3962,7 +3962,18 @@
    "method": "POST",
    "path": "/owg/sso/console",
    "handler": "console",
-   "source": "turnstile/sso_routes.py:257",
+   "source": "turnstile/sso_routes.py:256",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/console/client",
+   "handler": "console_client",
+   "source": "turnstile/sso_routes.py:264",
    "abilities": [],
    "returns": [
     "other"
@@ -3973,7 +3984,7 @@
    "method": "POST",
    "path": "/owg/sso/console/redeem",
    "handler": "console_redeem",
-   "source": "turnstile/sso_routes.py:261",
+   "source": "turnstile/sso_routes.py:260",
    "abilities": [],
    "returns": [
     "other"
@@ -3984,7 +3995,7 @@
    "method": "POST",
    "path": "/owg/sso/end-session",
    "handler": "end_session",
-   "source": "turnstile/sso_routes.py:245",
+   "source": "turnstile/sso_routes.py:244",
    "abilities": [],
    "returns": [
     "other"
@@ -3995,7 +4006,7 @@
    "method": "POST",
    "path": "/owg/sso/resume",
    "handler": "resume",
-   "source": "turnstile/sso_routes.py:236",
+   "source": "turnstile/sso_routes.py:235",
    "abilities": [],
    "returns": [
     "other"
@@ -4006,7 +4017,7 @@
    "method": "POST",
    "path": "/soundroom/assets",
    "handler": "upload",
-   "source": "soundroom/front.py:332",
+   "source": "soundroom/front.py:333",
    "abilities": [
     "unlogged"
    ],
@@ -4019,7 +4030,7 @@
    "method": "POST",
    "path": "/soundroom/assets/{identifier}",
    "handler": "asset",
-   "source": "soundroom/front.py:352",
+   "source": "soundroom/front.py:353",
    "abilities": [],
    "returns": [
     "JSON",
@@ -4031,7 +4042,7 @@
    "method": "POST",
    "path": "/soundroom/jobs",
    "handler": "start",
-   "source": "soundroom/front.py:428",
+   "source": "soundroom/front.py:429",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4042,7 +4053,7 @@
    "method": "POST",
    "path": "/soundroom/jobs/{identifier}",
    "handler": "control",
-   "source": "soundroom/front.py:509",
+   "source": "soundroom/front.py:510",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4053,7 +4064,7 @@
    "method": "POST",
    "path": "/soundroom/lyrics",
    "handler": "lyrics",
-   "source": "soundroom/front.py:900",
+   "source": "soundroom/front.py:901",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4064,7 +4075,7 @@
    "method": "POST",
    "path": "/soundroom/preferences",
    "handler": "preferences",
-   "source": "soundroom/front.py:849",
+   "source": "soundroom/front.py:850",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4075,7 +4086,7 @@
    "method": "POST",
    "path": "/soundroom/transcribe",
    "handler": "transcribe",
-   "source": "soundroom/front.py:856",
+   "source": "soundroom/front.py:857",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4086,7 +4097,7 @@
    "method": "POST",
    "path": "/soundroom/voices",
    "handler": "voices",
-   "source": "soundroom/front.py:528",
+   "source": "soundroom/front.py:529",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4097,7 +4108,7 @@
    "method": "POST",
    "path": "/soundroom/voices/{identifier}/share",
    "handler": "share_voice",
-   "source": "soundroom/front.py:841",
+   "source": "soundroom/front.py:842",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4108,7 +4119,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/arrange",
    "handler": "arrange",
-   "source": "turnstile/app.py:2996",
+   "source": "turnstile/app.py:2998",
    "abilities": [
     "manage-models"
    ],
@@ -4121,7 +4132,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/distribute",
    "handler": "distribute",
-   "source": "turnstile/app.py:2917",
+   "source": "turnstile/app.py:2919",
    "abilities": [
     "manage-models"
    ],
@@ -4134,7 +4145,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/distributions/clear",
    "handler": "distribution_clear",
-   "source": "turnstile/app.py:2974",
+   "source": "turnstile/app.py:2976",
    "abilities": [
     "manage-models"
    ],
@@ -4147,7 +4158,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/settings",
    "handler": "front_file_settings",
-   "source": "turnstile/app.py:3313",
+   "source": "turnstile/app.py:3315",
    "abilities": [
     "manage-settings"
    ],
@@ -4160,7 +4171,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/{suffix:path}",
    "handler": "artifact_proxy",
-   "source": "turnstile/app.py:2766",
+   "source": "turnstile/app.py:2768",
    "abilities": [
     "manage-models"
    ],
@@ -4186,7 +4197,7 @@
    "method": "POST",
    "path": "/turnstile/log",
    "handler": "log_from_compute",
-   "source": "turnstile/app.py:1550",
+   "source": "turnstile/app.py:1552",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4197,7 +4208,7 @@
    "method": "POST",
    "path": "/turnstile/log/prune",
    "handler": "prune_log",
-   "source": "turnstile/app.py:1574",
+   "source": "turnstile/app.py:1576",
    "abilities": [
     "manage-settings"
    ],
@@ -4210,7 +4221,7 @@
    "method": "POST",
    "path": "/turnstile/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1493",
+   "source": "turnstile/app.py:1495",
    "abilities": [
     "manage-settings"
    ],
@@ -4223,7 +4234,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/cards",
    "handler": "machine_cards",
-   "source": "turnstile/app.py:3779",
+   "source": "turnstile/app.py:3781",
    "abilities": [
     "manage-settings"
    ],
@@ -4236,7 +4247,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/control/loadouts",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3920",
+   "source": "turnstile/app.py:3922",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4247,7 +4258,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/control/{action}",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3920",
+   "source": "turnstile/app.py:3922",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4258,7 +4269,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/databases/{operation:path}",
    "handler": "machine_databases",
-   "source": "turnstile/app.py:3795",
+   "source": "turnstile/app.py:3797",
    "abilities": [
     "manage-settings"
    ],
@@ -4272,7 +4283,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/download-credentials",
    "handler": "machine_download_credentials",
-   "source": "turnstile/app.py:3386",
+   "source": "turnstile/app.py:3388",
    "abilities": [
     "manage-settings"
    ],
@@ -4285,7 +4296,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/lifecycle",
    "handler": "machine_lifecycle",
-   "source": "turnstile/app.py:3172",
+   "source": "turnstile/app.py:3174",
    "abilities": [
     "manage-settings"
    ],
@@ -4298,7 +4309,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1493",
+   "source": "turnstile/app.py:1495",
    "abilities": [
     "manage-settings"
    ],
@@ -4311,7 +4322,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3564",
+   "source": "turnstile/app.py:3566",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4322,7 +4333,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/model-lock",
    "handler": "machine_model_lock",
-   "source": "turnstile/app.py:3888",
+   "source": "turnstile/app.py:3890",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4333,7 +4344,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/settings/{program}",
    "handler": "machine_settings",
-   "source": "turnstile/app.py:3423",
+   "source": "turnstile/app.py:3425",
    "abilities": [
     "manage-settings"
    ],
@@ -4346,7 +4357,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/wake",
    "handler": "machine_wake",
-   "source": "turnstile/app.py:3135",
+   "source": "turnstile/app.py:3137",
    "abilities": [
     "front-wake",
     "superuser"
@@ -4360,7 +4371,7 @@
    "method": "POST",
    "path": "/turnstile/models/configure",
    "handler": "configure_models",
-   "source": "turnstile/app.py:3714",
+   "source": "turnstile/app.py:3716",
    "abilities": [
     "manage-models"
    ],
@@ -4373,7 +4384,7 @@
    "method": "POST",
    "path": "/turnstile/models/image-check",
    "handler": "image_model_check",
-   "source": "turnstile/app.py:2412",
+   "source": "turnstile/app.py:2414",
    "abilities": [
     "manage-models"
    ],
@@ -4386,7 +4397,7 @@
    "method": "POST",
    "path": "/turnstile/models/install",
    "handler": "install_model",
-   "source": "turnstile/app.py:2579",
+   "source": "turnstile/app.py:2581",
    "abilities": [
     "manage-models"
    ],
@@ -4399,7 +4410,7 @@
    "method": "POST",
    "path": "/turnstile/models/install/{number}/retry",
    "handler": "retry_installation",
-   "source": "turnstile/app.py:2637",
+   "source": "turnstile/app.py:2639",
    "abilities": [
     "manage-models"
    ],
@@ -4412,7 +4423,7 @@
    "method": "POST",
    "path": "/turnstile/models/location",
    "handler": "model_location",
-   "source": "turnstile/app.py:3233",
+   "source": "turnstile/app.py:3235",
    "abilities": [
     "manage-models"
    ],
@@ -4425,7 +4436,7 @@
    "method": "POST",
    "path": "/turnstile/models/rename",
    "handler": "rename_model",
-   "source": "turnstile/app.py:3253",
+   "source": "turnstile/app.py:3255",
    "abilities": [
     "manage-models"
    ],
@@ -4438,7 +4449,7 @@
    "method": "POST",
    "path": "/turnstile/power",
    "handler": "power_notice",
-   "source": "turnstile/app.py:1606",
+   "source": "turnstile/app.py:1608",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4449,7 +4460,7 @@
    "method": "POST",
    "path": "/turnstile/tool-app-assertion",
    "handler": "tool_app_assertion",
-   "source": "turnstile/app.py:2082",
+   "source": "turnstile/app.py:2084",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4460,7 +4471,7 @@
    "method": "POST",
    "path": "/v1/audio/transcriptions/jobs",
    "handler": "transcription_jobs",
-   "source": "soundroom/front.py:587",
+   "source": "soundroom/front.py:588",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4471,7 +4482,7 @@
    "method": "POST",
    "path": "/v1/audio/transcriptions/jobs/{identifier}/cancel",
    "handler": "transcription_job_one",
-   "source": "soundroom/front.py:604",
+   "source": "soundroom/front.py:605",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4493,7 +4504,7 @@
    "method": "POST",
    "path": "/v1/batches",
    "handler": "batch_start",
-   "source": "turnstile/app.py:3113",
+   "source": "turnstile/app.py:3115",
    "abilities": [],
    "returns": [
     "other"
@@ -4504,7 +4515,7 @@
    "method": "POST",
    "path": "/v1/batches/{number}/cancel",
    "handler": "batch_one",
-   "source": "turnstile/app.py:3117",
+   "source": "turnstile/app.py:3119",
    "abilities": [],
    "returns": [
     "other"
@@ -4560,7 +4571,7 @@
    "method": "POST",
    "path": "/v1/files",
    "handler": "FrontBatches.file_upload",
-   "source": "turnstile/app.py:4103",
+   "source": "turnstile/app.py:4116",
    "abilities": [],
    "returns": [
     "other"
@@ -4650,7 +4661,7 @@
    "method": "POST",
    "path": "/v1/videos",
    "handler": "create",
-   "source": "mirrorwall/video_api.py:135",
+   "source": "mirrorwall/video_api.py:136",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4661,7 +4672,7 @@
    "method": "POST",
    "path": "/v1/videos/{identifier}/cancel",
    "handler": "cancel",
-   "source": "mirrorwall/video_api.py:252",
+   "source": "mirrorwall/video_api.py:253",
    "abilities": [],
    "returns": [
     "other"
@@ -4672,7 +4683,7 @@
    "method": "POST",
    "path": "/v1/videos/{identifier}/poster",
    "handler": "poster",
-   "source": "mirrorwall/video_api.py:233",
+   "source": "mirrorwall/video_api.py:234",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4683,7 +4694,7 @@
    "method": "POST",
    "path": "/v1/voices",
    "handler": "public_voices",
-   "source": "soundroom/front.py:642",
+   "source": "soundroom/front.py:643",
    "abilities": [],
    "returns": [
     "JSON"

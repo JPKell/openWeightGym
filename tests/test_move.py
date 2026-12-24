@@ -16,6 +16,7 @@ from db.connection import Connection
 from db.database import Database
 from db.models_source import streams
 from db.move import MoveError, canonical, move
+from db.alembic_history import upgrade as alembic_upgrade
 from db.transfer import create_schema
 
 
@@ -61,6 +62,7 @@ def accounts_store(path: Path) -> Database:
     database = Database.sqlite(path)
     with database.connection() as connection:
         create_schema(database, connection, streams("accounts"))
+    alembic_upgrade(database, streams("accounts"))  # every stream current, as its programs leave it when they open it
     users = Users(database, {"members": read_group("members", {"can": ["load"]})})
     for name in ("owner", "other", "third.one"):
         users.add(name, "members")
@@ -93,7 +95,7 @@ def accounts_store(path: Path) -> Database:
 def test_a_filled_store_moves_and_proves_equal(target, tmp_path):
     from sqlalchemy import text
 
-    from db.alembic_history import base_revision, current, engine
+    from db.alembic_history import current, engine, heads
     from loadcoach.log import Log
 
     source = tmp_path / "accounts.db"
@@ -104,7 +106,7 @@ def test_a_filled_store_moves_and_proves_equal(target, tmp_path):
     assert report["after"]["events"]["rows"] >= 250 and report["chain"]["checked"] >= 249
     assert report["after"]["sso_console"]["rows"] == 1  # the seed row came from the source, not twice
     assert source.read_bytes() == before and not Path(f"{source}-wal").stat().st_size  # read only
-    assert current(target) == {stream: base_revision(stream) for stream in streams("accounts")}  # each stream at its newest
+    assert current(target) == {stream: heads()[stream] for stream in streams("accounts")}  # each stream at its newest
     json.dumps(report)  # nothing in it but counts, digests and names
     log = Log(target)
     log.add("request", "done", "owner", "10.0.0.1", model="m")  # the chain and the identity carry on
@@ -292,7 +294,7 @@ def test_pending_migrations_wait_for_the_migrate_role(suite_roles, tmp_path):
 
 def test_a_phase_8_store_is_converted_by_db_upgrade_before_the_programs_open_it(suite_roles, tmp_path):
     """k-srv's path on the phase 13 deploy: one '0001' row, refused by the data-only role, converted by the owner."""
-    from db.alembic_history import base_revision, current
+    from db.alembic_history import current, heads
     from db.upgrade import upgrade
     from loadcoach.users import Users
 
@@ -316,7 +318,7 @@ def test_a_phase_8_store_is_converted_by_db_upgrade_before_the_programs_open_it(
     )
     report = upgrade([settings], say=lambda _: None)["accounts"]
     assert sorted(report) == sorted(streams("accounts")) and all(len(steps) == 1 for steps in report.values())
-    assert current(owner) == {stream: base_revision(stream) for stream in streams("accounts")}
+    assert current(owner) == {stream: heads()[stream] for stream in streams("accounts")}
     Users(runtime, {}).db.close()
 
 

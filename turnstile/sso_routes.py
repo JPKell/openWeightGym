@@ -103,7 +103,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
             return (request.headers.get("x-loadcoach-from") or address(request))[:100], request.headers.get("x-loadcoach-agent", "")[:300]
         return address(request), request.headers.get("user-agent", "")[:300]
 
-    def issuer_only(request: Request):
+    def issuer_only(request: Request) -> Response | None:
         """The 403 unless the caller is weightroom, the issuer's face."""
         user = who(request)
         return None if user and user.can("sign-in") else error(403, "Only the sign-in service itself may ask this.")
@@ -260,6 +260,13 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
     async def console_redeem(request: Request) -> Response:
         """Turn a console ticket into a console session."""
         return await issuer_call(request, api.SsoTicket, lambda asked: sso.console_session(str(asked.get("ticket"))))
+
+    async def console_client(request: Request) -> Response:
+        """A new secret for the console's own OAuth client, for Weight Room as it starts (phase 10). It takes no body."""
+        if denied := issuer_only(request):
+            return denied
+        answer: Response = decided(sso.console_secret)
+        return answer
 
     # ---- registering apps ---------------------------------------------------------------------
 
@@ -521,6 +528,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         Route("/owg/sso/adopt", adopt, methods=["POST"]),
         Route("/owg/sso/console", console, methods=["POST"]),
         Route("/owg/sso/console/redeem", console_redeem, methods=["POST"]),
+        Route("/owg/sso/console/client", console_client, methods=["POST"]),
         Route("/owg/sso/apps", app_list),
         Route("/owg/sso/apps/{name}", app_one),
         Route("/owg/sso/apps/{name}", app_put, methods=["POST"]),
@@ -541,7 +549,8 @@ class SsoScope:
 
     Without `owg-models` it reaches only userinfo, revocation and the person's own app list, and with `owg-account` one's own
     password and authenticator. With `owg-models` it reaches what any session made through the
-    app may, limited by both the person and the app's account. Every other key passes untouched.
+    app may, limited by both the person and the app's account. The console's own client alone is given `owg-console`,
+    which reaches everything the person may, as a console session key does. Every other key passes untouched.
     """
 
     ALWAYS = ("/oauth/userinfo", "/oauth/revoke", "/owg/sso/my-apps")
@@ -562,8 +571,8 @@ class SsoScope:
         return query.get("key", "")
 
     def allowed(self, path: str, granted: set[str]) -> bool:
-        """Whether a token with these scopes may reach this path."""
-        if path in self.ALWAYS:
+        """Whether a token with these scopes may reach this path. The console's `owg-console` reaches everything its person may."""
+        if path in self.ALWAYS or "owg-console" in granted:
             return True
         if path.startswith("/owg/account/"):
             return "owg-account" in granted

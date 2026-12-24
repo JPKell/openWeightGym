@@ -48,6 +48,7 @@ SCOPES = {
     "groups": "See which group you are in",
     "owg-models": "Use the models you may use, on your behalf",
     "owg-account": "Change your password and authenticator",
+    "owg-console": "Use the console as yourself",  # the console's own client alone (phase 10)
     "offline_access": "Let this app act on your behalf after you sign out",
 }
 CHALLENGE_SECONDS = 600  # time to sign in on the sign-in page
@@ -108,11 +109,14 @@ class App:
     removed: tuple[str, ...] = ()  # identities of accounts that may not, although their group may
     icon: str = ""  # a picture's address for launchers; empty when it has none
     description: str = ""  # a line about the app for launchers
+    everyone: bool = False  # the console's sign-in client: every account may sign in, as at the console's own form
 
     def admits(self, person) -> bool:
         """Whether a person may sign in to this app: their group may, unless taken away from them; or given to them alone."""
         if person is None:
             return False
+        if self.everyone:
+            return True
         identity = getattr(person, "identity", None)
         if identity in self.removed:
             return False
@@ -124,6 +128,8 @@ class App:
             return self.models
         if scope == "owg-account":
             return self.sign_in_page
+        if scope == "owg-console":
+            return self.client_id == CONSOLE
         if scope == "offline_access":
             return self.offline
         return scope in SCOPES
@@ -131,7 +137,10 @@ class App:
 
 APP_COLUMNS = ("client_id,account,title,kind,secret,redirects,logout_redirects,trusted,sign_in_page,groups,models,enabled,offline,"
                "home,accounts_added,accounts_removed,icon,description")
-# The console's entry in app lists. It is not an OAuth client: it only answers which apps a person is shown.
+# The console's client ID. In app lists it is the console's entry, which decides who is shown it. Since phase 10 it is
+# also the console's own OAuth client (`console_client`), once the console's address is set and Weight Room has asked
+# for its secret: any account may sign in through it, and its access tokens carry the `owg-console` scope, which
+# reaches what the person's account may do, as a console session key does.
 CONSOLE = "console"
 DESCRIPTION_MAX = 200
 
@@ -254,7 +263,9 @@ class SingleSignOn:
     # ---- apps ---------------------------------------------------------------------------------
 
     def app(self, client_id: str) -> App | None:
-        """A registered app by client ID, or None."""
+        """A registered app by client ID, or None. `console` is the console's own client, when it is set up."""
+        if client_id == CONSOLE:
+            return self.console_client()
         row = self.db.execute(f"SELECT {APP_COLUMNS} FROM sso_apps WHERE client_id = ?", (client_id,)).fetchone()
         return app_of(row) if row else None
 
@@ -275,6 +286,36 @@ class SingleSignOn:
         return App(CONSOLE, "", text("sso_console_title") or "openWeightGym", "console", None, (), (), True, False,
                    tuple(groups), True, True, False, text("sso_console_home") or text("sso_console_address"),
                    tuple(added), tuple(removed), text("sso_console_icon"), text("sso_console_description"))
+
+    def console_address(self) -> str:
+        """The console's public address, without a trailing slash; empty when it is not set."""
+        return (self.setting("sso_console_address") or "").strip().rstrip("/")
+
+    def console_client(self) -> App | None:
+        """The console as an OAuth client: confidential and trusted, for every account, back to `<console>/auth/callback`.
+
+        None until the console's address is set and Weight Room has asked for the client's secret (`console_secret`).
+        """
+        address = self.console_address()
+        row = self.db.execute("SELECT secret FROM sso_console WHERE id = 1").fetchone()
+        if not address or not row or not row[0]:
+            return None
+        entry = self.console_entry()
+        return App(CONSOLE, "", entry.title, "confidential", row[0], (address + "/auth/callback",),
+                   (address + "/", address + "/sign-in"), True, False, entry.groups, False, True, False,
+                   entry.home, entry.added, entry.removed, entry.icon, entry.description, everyone=True)
+
+    def console_secret(self) -> dict[str, str]:
+        """A new secret for the console's client, for Weight Room as it starts. The old one stops working at once."""
+        self.on()
+        address = self.console_address()
+        if not address:
+            raise Refused("temporarily_unavailable", "Set the console's address in Settings → Security first.", 503)
+        secret = "owgs_" + secrets.token_urlsafe(32)
+        with self.db:
+            self.db.execute("UPDATE sso_console SET secret = ? WHERE id = 1", (digest(secret),))
+        return {"client_id": CONSOLE, "client_secret": secret, "issuer": self.issuer, "redirect_uri": address + "/auth/callback",
+                "scope": "openid profile email groups owg-console"}
 
     def listed(self) -> list[App]:
         """Every registered app and the console, by title: what a person's app list chooses from."""
@@ -835,13 +876,14 @@ class SingleSignOn:
               offline: str | None) -> dict:
         """Write the token pair and bind its access key within the code or refresh transaction."""
         person = self.person_for(app, session)
-        account = self.users.by_identity(app.account)
-        if account is None or any(not app.allows(one) for one in scope.split()):
+        account = None if app.client_id == CONSOLE else self.users.by_identity(app.account)
+        if (account is None and app.client_id != CONSOLE) or any(not app.allows(one) for one in scope.split()):
             raise Refused("invalid_grant", "This account may no longer use this app with these scopes.")
         if offline and (not app.offline or not person.group.offline_days):
             raise Refused("invalid_grant", "This account may no longer use offline access.")
         seconds = min(self.access_seconds(), max(1, int(session["expires"] - time.time())))
-        access = self.users.new_key(person.name, f"single sign-on: {app.title}", seconds / 3600, via=account.name,
+        # The console's tokens are capped by the person alone, as its session keys are; any other app's by its account too.
+        access = self.users.new_key(person.name, f"single sign-on: {app.title}", seconds / 3600, via=account.name if account else None,
                                     connection=self.db)
         refresh = "owgr_" + secrets.token_urlsafe(32)
         now = time.time()
@@ -903,8 +945,11 @@ class SingleSignOn:
                 self.db.execute("DELETE FROM sso_offline_grants WHERE id=?", (row[1],))
             elif row:
                 self.db.execute("DELETE FROM sso_refresh WHERE family=?", (row[0],))
-            self.db.execute("DELETE FROM keys WHERE hash=? AND scope IS NOT NULL AND via=(SELECT name FROM users WHERE identity=?)",
-                            (digest(token), app.account))
+            if app.client_id == CONSOLE:
+                self.db.execute("DELETE FROM keys WHERE hash=? AND scope IS NOT NULL AND via IS NULL", (digest(token),))
+            else:
+                self.db.execute("DELETE FROM keys WHERE hash=? AND scope IS NOT NULL AND via=(SELECT name FROM users WHERE identity=?)",
+                                (digest(token), app.account))
 
     def scope_of(self, key: str) -> str | None:
         """The scopes of a single sign-on access token, or None for any other key."""

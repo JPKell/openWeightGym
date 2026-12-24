@@ -775,6 +775,7 @@ Table(
     Column("groups", TEXT(), server_default=text("'[]'::text"), nullable=False),
     Column("accounts_added", TEXT(), server_default=text("'[]'::text"), nullable=False),
     Column("accounts_removed", TEXT(), server_default=text("'[]'::text"), nullable=False),
+    Column("secret", TEXT(), nullable=True),
     PrimaryKeyConstraint("id", name="sso_console_pkey"),
     CheckConstraint("id = 1", name="sso_console_id_check"),
 )

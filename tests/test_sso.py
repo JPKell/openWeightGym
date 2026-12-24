@@ -619,3 +619,38 @@ def test_each_sso_body_refuses_any_other_field_and_names_the_fields_it_may_set(f
     for path, _, fields in cases:
         assert answers[path].status_code == 400, path
         assert answers[path].json()["error"]["message"] == f"The body may set {fields}, nothing else.", path
+
+
+CONSOLE = "https://console.example"
+
+
+def test_the_console_is_its_own_client_and_its_tokens_reach_what_the_person_may(fake_llama_server):
+    """Phase 10: the console signs in through its issuer; `owg-console` tokens reach what the person may, and only it gets them."""
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        caller.front.state.sso.setting = {"sso_issuer": ISSUER, "sso_access_minutes": 5, "sso_console_address": CONSOLE}.get
+        by_pat = caller.post("/owg/sso/console/client", headers=it.pat)
+        first = caller.post("/owg/sso/console/client", headers=it.front).json()
+        client = caller.post("/owg/sso/console/client", headers=it.front).json()  # each start makes a new secret
+        params = {"client_id": "console", "redirect_uri": CONSOLE + "/auth/callback", "response_type": "code",
+                  "scope": client["scope"], "state": "s1", "nonce": "n1", "code_challenge": CHALLENGE, "code_challenge_method": "S256"}
+        challenge = caller.post("/owg/sso/authorize", headers=it.front, json={"params": params, "flow": "f"}).json()["challenge"]
+        assert it.sign_in(challenge, "lee").status_code == 200  # lee's group may use no app: the console admits everyone
+        back = caller.post("/owg/sso/resume", headers=it.front, json={"challenge": challenge, "flow": "f"}).json()
+        code = parse_qs(urlsplit(back["redirect"]).query)["code"][0]
+        token_form = {"grant_type": "authorization_code", "code": code, "redirect_uri": CONSOLE + "/auth/callback", "code_verifier": VERIFIER}
+        stale = caller.post("/oauth/token", headers=basic("console", first["client_secret"]), data=token_form)
+        tokens = caller.post("/oauth/token", headers=basic("console", client["client_secret"]), data=token_form).json()
+        as_console = caller.get("/owg/sso/apps", headers=bearer(tokens["access_token"]))
+        kitchen = {**it.params(), "scope": "openid owg-console"}
+        asked_by_kitchen = caller.post("/owg/sso/authorize", headers=it.front, json={"params": kitchen, "flow": "k"}).json()
+        apps_token = it.exchange(it.through()["redirect"]).json()["access_token"]
+        as_kitchen = caller.get("/owg/sso/apps", headers=bearer(apps_token))
+        listed = caller.get("/owg/sso/apps", headers=it.admin).json()["apps"]
+
+    assert by_pat.status_code == 403
+    assert client["client_id"] == "console" and client["redirect_uri"] == CONSOLE + "/auth/callback" and "owg-console" in client["scope"]
+    assert stale.status_code == 401 and tokens["scope"] == client["scope"]
+    assert as_console.status_code == 200  # an administrators' route: lee may, so the console's token may
+    assert "invalid_scope" in asked_by_kitchen.get("redirect", "") and as_kitchen.status_code == 403
+    assert all(app["client_id"] != "console" for app in listed)  # the console is not a registered app

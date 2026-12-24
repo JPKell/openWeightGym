@@ -12,7 +12,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
   "Ported" with the commit, "Verified live" with the date checked on k-srv or the node, and a bug
   that is not fixed during the move as "known, unchanged" in Notes (rule 1).
 
-1409 features; 16 without a test that names them.
+1410 features; 16 without a test that names them.
 
 ## Summary
 
@@ -25,7 +25,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | Routes: plugin-worker | 10 | 0 |
 | Routes: spotter | 8 | 0 |
 | Routes: toollocker | 6 | 0 |
-| Routes: turnstile | 254 | 0 |
+| Routes: turnstile | 255 | 0 |
 | Routes: voice | 8 | 0 |
 | Routes: voice-gateway | 13 | 0 |
 | Routes: weightroom | 306 | 0 |
@@ -39,7 +39,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `page /chat` | Interact → Chat & analysis: `/chat` | weightroom | fake_llama_server, test_account_settings, test_alert_guidance +78 | React page (11) |  |  |  |
+| `page /chat` | Interact → Chat & analysis: `/chat` | weightroom | fake_llama_server, test_account_settings, test_alembic_history +79 | React page (11) |  |  |  |
 | `page /chat/tools` | Interact → Chat & analysis: `/chat/tools` | weightroom | test_tool_chat_browser | React page (11) |  |  |  |
 | `page /voice` | Interact → Chat & analysis: `/voice` | weightroom | test_account_settings, test_api_guide, test_audio_install_targets +60 | React page (11) |  |  |  |
 | `page /chat/classifier` | Interact → Chat & analysis: `/chat/classifier` | weightroom | test_classifier_browser, test_classifiers, test_ui_consistency | React page (11) |  |  |  |
@@ -51,7 +51,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `page /chat/music` | Interact → Audio: `/chat/music` | weightroom | test_account_settings, test_platform_services, test_setting_display +4 | React page (11) |  |  |  |
 | `page /chat/sounds` | Interact → Audio: `/chat/sounds` | weightroom | test_platform_services, test_setting_display, test_soundroom +3 | React page (11) |  |  |  |
 | `page /voice/desktop` | Interact → Desktop apps: `/voice/desktop` | weightroom | test_benchmark_pages, test_platform_services, test_ui_consistency +2 | React page (11) |  |  |  |
-| `page /models` | Models → Catalogue: `/models` | weightroom | fake_hub, fake_llama_server, test_account_settings +158 | React page (11) |  |  |  |
+| `page /models` | Models → Catalogue: `/models` | weightroom | fake_hub, fake_llama_server, test_account_settings +159 | React page (11) |  |  |  |
 | `page /models/images` | Models → Catalogue: `/models/images` | weightroom | test_gpu_inventory, test_image_install_docker, test_image_studio +5 | React page (11) |  |  |  |
 | `page /models/video` | Models → Catalogue: `/models/video` | weightroom | test_alert_guidance, test_ui_consistency, test_video_pages | React page (11) |  |  |  |
 | `page /models/audio` | Models → Catalogue: `/models/audio` | weightroom | test_audio_model_install_browser, test_audio_models_browser, test_console_polish +9 | React page (11) |  |  |  |
@@ -60,7 +60,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `page /models/image-workflows` | Models → Image setup: `/models/image-workflows` | weightroom | test_image_workflow_page | React page (11) |  |  |  |
 | `page /roles` | Models → Routing & capacity: `/roles` | weightroom | test_backups, test_database_consolidation, test_database_migration +14 | React page (11) |  |  |  |
 | `page /dry-fit` | Models → Routing & capacity: `/dry-fit` | weightroom | test_fit_browser, test_fit_page, test_loadouts_browser +4 | React page (11) |  |  |  |
-| `page /files` | Models → Files & provenance: `/files` | weightroom | test_app, test_audio_model_install_browser, test_audio_models_browser +51 | React page (11) |  |  |  |
+| `page /files` | Models → Files & provenance: `/files` | weightroom | test_app, test_audio_model_install_browser, test_audio_models_browser +52 | React page (11) |  |  |  |
 | `page /fingerprints` | Models → Files & provenance: `/fingerprints` | weightroom | test_app, test_benchmark_pages, test_bookmarkable_views +6 | React page (11) |  |  |  |
 | `page /hub` | Models → Downloads: `/hub` | weightroom | test_app, test_front_artifacts, test_mirrorwall +8 | React page (11) |  |  |  |
 | `page /civitai` | Models → Downloads: `/civitai` | weightroom | test_front_artifacts, test_mirrorwall, test_model_discovery +5 | React page (11) |  |  |  |
@@ -78,7 +78,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `page /responses` | Logs → Model activity: `/responses` | weightroom | test_api_guide, test_database_operations, test_docs_help +12 | React page (11) |  |  |  |
 | `page /log` | Logs → Diagnostics: `/log` | weightroom | test_alert_guidance, test_app, test_batch_history +27 | React page (11) |  |  |  |
 | `page /plugins/activity` | Logs → Diagnostics: `/plugins/activity` | weightroom | test_console_pages, test_plugin_activity, test_plugin_front +2 | React page (11) |  |  |  |
-| `page /output` | Logs → Diagnostics: `/output` | weightroom | plugin_helpers, test_alert_guidance, test_app +41 | React page (11) |  |  |  |
+| `page /output` | Logs → Diagnostics: `/output` | weightroom | plugin_helpers, test_alert_guidance, test_app +42 | React page (11) |  |  |  |
 | `page /status` | System → Monitoring: `/status` | weightroom | fake_llama_server, front_helpers, test_account_settings +115 | React page (11) |  |  |  |
 | `page /telemetry` | System → Monitoring: `/telemetry` | weightroom | test_alert_guidance, test_backups, test_console_pages +13 | React page (11) |  |  |  |
 | `page /alerts` | System → Monitoring: `/alerts` | weightroom | test_alert_desk, test_alert_guidance, test_alerts +6 | React page (11) |  |  |  |
@@ -88,7 +88,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `page /schedules` | System → Automation: `/schedules` | weightroom | test_bookmarkable_views, test_front_tasks, test_installer +7 | React page (11) |  |  |  |
 | `page /databases` | System → Data & recovery: `/databases` | weightroom | test_data_fingerprint, test_database_admin, test_database_console +7 | React page (11) |  |  |  |
 | `page /backups` | System → Data & recovery: `/backups` | weightroom | test_alerts, test_backups, test_console_browser +15 | React page (11) |  |  |  |
-| `page /apps` | Apps → Monitoring: `/apps` | weightroom | test_sso, test_sso_issuer, test_suite_apps +1 | React page (11) |  |  |  |
+| `page /apps` | Apps → Monitoring: `/apps` | weightroom | test_compose_mode, test_sso, test_sso_issuer +2 | React page (11) |  |  |  |
 | `page /settings` | Settings → Platform: `/settings` | weightroom | plugin_helpers, test_alerts, test_app +124 | React page (11) |  |  |  |
 | `page /settings/requests` | Settings → Platform: `/settings/requests` | weightroom | test_node_choice, test_setting_admission, test_settings_restart +2 | React page (11) |  |  |  |
 | `page /settings/retention` | Settings → Platform: `/settings/retention` | weightroom | test_event_log_prune, test_setting_chat_retention, test_settings_workspace +1 | React page (11) |  |  |  |
@@ -144,7 +144,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
 | `image-runtime GET /health` | `GET /health` (JSON) | mirrorwall/runtime.py:760 | fake_llama_server, test_app, test_database_admin +14 | FastAPI router, same path (7) |  |  |  |
-| `image-runtime POST /load` | `POST /load` (JSON) | mirrorwall/runtime.py:764 | fake_llama_server, test_alerts, test_app +73 | FastAPI router, same path (7) |  |  |  |
+| `image-runtime POST /load` | `POST /load` (JSON) | mirrorwall/runtime.py:764 | fake_llama_server, test_alerts, test_app +74 | FastAPI router, same path (7) |  |  |  |
 | `image-runtime POST /v1/images/edits` | `POST /v1/images/edits` (JSON, stream) | mirrorwall/runtime.py:781 | test_api_guide, test_generation_canvas, test_image_workflow_run +3 | FastAPI router, same path (7) |  |  |  |
 | `image-runtime POST /v1/images/generations` | `POST /v1/images/generations` (JSON, stream) | mirrorwall/runtime.py:781 | test_generation_canvas, test_image_job_order, test_image_workflow_run +8 | FastAPI router, same path (7) |  |  |  |
 | `image-runtime POST /v1/videos/generations` | `POST /v1/videos/generations` (JSON, stream) | mirrorwall/runtime.py:781 | test_qualification, test_video_api, test_video_requests | FastAPI router, same path (7) |  |  |  |
@@ -300,7 +300,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 |---|---|---|---|---|---|---|---|
 | `turnstile DELETE /loadcoach/groups/{name}` | `DELETE /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:568 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /loadcoach/roles/{name}` | `DELETE /loadcoach/roles/{name}` (JSON; needs manage-models) | turnstile/roles.py:582 | test_batches, test_docs_help, test_model_parallel +10 | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /loadcoach/services/{name}` | `DELETE /loadcoach/services/{name}` (other; needs manage-hosted) | turnstile/app.py:4110 | test_classifiers, test_hosted_front, test_outside +3 | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /loadcoach/services/{name}` | `DELETE /loadcoach/services/{name}` (other; needs manage-hosted) | turnstile/app.py:4123 | test_classifiers, test_hosted_front, test_outside +3 | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /loadcoach/sessions/{identifier}` | `DELETE /loadcoach/sessions/{identifier}` (JSON) | turnstile/accounts.py:274 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /loadcoach/users/{name}` | `DELETE /loadcoach/users/{name}` (JSON; needs manage-users) | turnstile/accounts.py:485 | test_app, test_benchmarks, test_front_chat +11 | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /loadcoach/users/{name}/keys/{key_id}` | `DELETE /loadcoach/users/{name}/keys/{key_id}` (JSON) | turnstile/accounts.py:632 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
@@ -310,27 +310,27 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile DELETE /mirrorwall/jobs/{identifier}` | `DELETE /mirrorwall/jobs/{identifier}` (JSON) | mirrorwall/front.py:572 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /mirrorwall/presets/{identifier}` | `DELETE /mirrorwall/presets/{identifier}` (JSON; needs manage-models) | mirrorwall/front.py:676 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /owg/assets/{identifier}` | `DELETE /owg/assets/{identifier}` (JSON) | turnstile/assets.py:250 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /owg/extraction-assets/{asset}` | `DELETE /owg/extraction-assets/{asset}` (other) | turnstile/extractions.py:288 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /owg/extraction-presets/{preset}` | `DELETE /owg/extraction-presets/{preset}` (JSON) | turnstile/extractions.py:351 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /owg/extractions/{job}` | `DELETE /owg/extractions/{job}` (JSON) | turnstile/extractions.py:310 | test_app_view, test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /owg/jobs/{identifier}` | `DELETE /owg/jobs/{identifier}` (JSON) | turnstile/media_jobs.py:265 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /owg/sso/apps/{name}` | `DELETE /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:335 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /owg/sso/sessions/{sid}` | `DELETE /owg/sso/sessions/{sid}` (JSON) | turnstile/sso_routes.py:426 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /soundroom/assets/{identifier}` | `DELETE /soundroom/assets/{identifier}` (JSON, file) | soundroom/front.py:352 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /soundroom/voices/{identifier}` | `DELETE /soundroom/voices/{identifier}` (JSON) | soundroom/front.py:528 | test_parity_characterisation, test_voice_gateway | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /turnstile/machines/{name}/model-api/{operation:path}` | `DELETE /turnstile/machines/{name}/model-api/{operation:path}` (JSON) | turnstile/app.py:3564 | test_benchmarks, test_file_model_helpers, test_model_install +2 | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /v1/audio/transcriptions/jobs/{identifier}` | `DELETE /v1/audio/transcriptions/jobs/{identifier}` (JSON) | soundroom/front.py:604 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /v1/files/{number}` | `DELETE /v1/files/{number}` (other) | turnstile/app.py:4103 | test_batches, test_hosted_front | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /owg/extraction-assets/{asset}` | `DELETE /owg/extraction-assets/{asset}` (other) | turnstile/extractions.py:289 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /owg/extraction-presets/{preset}` | `DELETE /owg/extraction-presets/{preset}` (JSON) | turnstile/extractions.py:352 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /owg/extractions/{job}` | `DELETE /owg/extractions/{job}` (JSON) | turnstile/extractions.py:311 | test_app_view, test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /owg/jobs/{identifier}` | `DELETE /owg/jobs/{identifier}` (JSON) | turnstile/media_jobs.py:266 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /owg/sso/apps/{name}` | `DELETE /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:340 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /owg/sso/sessions/{sid}` | `DELETE /owg/sso/sessions/{sid}` (JSON) | turnstile/sso_routes.py:431 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /soundroom/assets/{identifier}` | `DELETE /soundroom/assets/{identifier}` (JSON, file) | soundroom/front.py:353 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /soundroom/voices/{identifier}` | `DELETE /soundroom/voices/{identifier}` (JSON) | soundroom/front.py:529 | test_parity_characterisation, test_voice_gateway | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /turnstile/machines/{name}/model-api/{operation:path}` | `DELETE /turnstile/machines/{name}/model-api/{operation:path}` (JSON) | turnstile/app.py:3566 | test_benchmarks, test_file_model_helpers, test_model_install +2 | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /v1/audio/transcriptions/jobs/{identifier}` | `DELETE /v1/audio/transcriptions/jobs/{identifier}` (JSON) | soundroom/front.py:605 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /v1/files/{number}` | `DELETE /v1/files/{number}` (other) | turnstile/app.py:4116 | test_batches, test_hosted_front | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /v1/holds/{id}` | `DELETE /v1/holds/{id}` (JSON) | turnstile/api_contract.py | test_model_residency | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /v1/responses/{identifier}` | `DELETE /v1/responses/{identifier}` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation, test_suite_events | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /v1/videos/{identifier}` | `DELETE /v1/videos/{identifier}` (JSON) | mirrorwall/video_api.py:178 | test_parity_characterisation, test_qualification, test_video_api +1 | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /v1/voices/{identifier}` | `DELETE /v1/voices/{identifier}` (JSON) | soundroom/front.py:661 | test_voices_api | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | turnstile/sso_routes.py:121 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /v1/videos/{identifier}` | `DELETE /v1/videos/{identifier}` (JSON) | mirrorwall/video_api.py:179 | test_parity_characterisation, test_qualification, test_video_api +1 | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /v1/voices/{identifier}` | `DELETE /v1/voices/{identifier}` (JSON) | soundroom/front.py:662 | test_voices_api | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | turnstile/sso_routes.py:120 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/account-events` | `GET /loadcoach/account-events` (JSON) | turnstile/events.py:284 | test_account_settings, test_dashboard | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/account-notices` | `GET /loadcoach/account-notices` (JSON) | turnstile/accounts.py:288 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/alert-evidence` | `GET /loadcoach/alert-evidence` (JSON; needs manage-settings, mirror-users) | turnstile/roles.py:731 | test_alerts, test_turnstile, test_weightroom | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/allowances` | `GET /loadcoach/allowances` (other) | turnstile/allowances.py:228 | test_allowances | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/batches` | `GET /loadcoach/batches` (JSON) | turnstile/app.py:3123 | test_batches | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/batches` | `GET /loadcoach/batches` (JSON) | turnstile/app.py:3125 | test_batches | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/event-choices` | `GET /loadcoach/event-choices` (JSON; needs see-log) | turnstile/events.py:131 | test_console_pages, test_deferred_pages | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/events` | `GET /loadcoach/events` (JSON; needs see-capture, see-log) | turnstile/events.py:60 | test_app, test_chat_restart, test_console_pages +10 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/events/{entry:int}` | `GET /loadcoach/events/{entry:int}` (JSON; needs see-capture, see-log) | turnstile/events.py:143 | test_app | FastAPI router, same path (7) |  |  |  |
@@ -346,8 +346,8 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile GET /loadcoach/requests/{entry:int}` | `GET /loadcoach/requests/{entry:int}` (JSON; needs see-capture, see-log, stop) | turnstile/events.py:198 | test_app, test_front_chat, test_log_front +7 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/requests/{entry:int}/feedback` | `GET /loadcoach/requests/{entry:int}/feedback` (JSON; needs rate-answers) | turnstile/roles.py:685 | test_reliability | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/roles` | `GET /loadcoach/roles` (JSON; needs manage-models) | turnstile/roles.py:527 | test_role_evidence, test_roles | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/services` | `GET /loadcoach/services` (other; needs manage-hosted) | turnstile/app.py:4110 | test_hosted_front, test_outside | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/services/{name}/models` | `GET /loadcoach/services/{name}/models` (other; needs manage-hosted) | turnstile/app.py:4110 | test_outside | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/services` | `GET /loadcoach/services` (other; needs manage-hosted) | turnstile/app.py:4123 | test_hosted_front, test_outside | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/services/{name}/models` | `GET /loadcoach/services/{name}/models` (other; needs manage-hosted) | turnstile/app.py:4123 | test_outside | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/sessions` | `GET /loadcoach/sessions` (JSON) | turnstile/accounts.py:274 | test_account_settings, test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/usage` | `GET /loadcoach/usage` (JSON; needs see-summaries) | turnstile/events.py:260 | test_dashboard, test_deferred_pages, test_turnstile_hardening +1 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/users` | `GET /loadcoach/users` (JSON; needs manage-users) | turnstile/accounts.py:333 | test_app, test_postgresql, test_sso | FastAPI router, same path (7) |  |  |  |
@@ -363,84 +363,84 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile GET /mirrorwall/presets/{identifier}` | `GET /mirrorwall/presets/{identifier}` (JSON) | mirrorwall/front.py:692 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /mirrorwall/state` | `GET /mirrorwall/state` (JSON; needs manage-models, unlogged) | mirrorwall/front.py:272 | test_two_machines | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /mirrorwall/workflows` | `GET /mirrorwall/workflows` (JSON; needs manage-models) | mirrorwall/front.py:668 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /oauth/jwks` | `GET /oauth/jwks` (JSON) | turnstile/sso_routes.py:128 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /oauth/userinfo` | `GET /oauth/userinfo` (JSON) | turnstile/sso_routes.py:153 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /oauth/jwks` | `GET /oauth/jwks` (JSON) | turnstile/sso_routes.py:127 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /oauth/userinfo` | `GET /oauth/userinfo` (JSON) | turnstile/sso_routes.py:152 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /owg/assets` | `GET /owg/assets` (JSON) | turnstile/assets.py:148 | test_video_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /owg/assets/{identifier}` | `GET /owg/assets/{identifier}` (JSON) | turnstile/assets.py:250 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /owg/assets/{identifier}/content` | `GET /owg/assets/{identifier}/content` (JSON, file) | turnstile/assets.py:267 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/extraction-assets/{asset}` | `GET /owg/extraction-assets/{asset}` (other) | turnstile/extractions.py:288 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/extraction-models` | `GET /owg/extraction-models` (JSON) | turnstile/extractions.py:261 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/extraction-presets` | `GET /owg/extraction-presets` (JSON) | turnstile/extractions.py:351 | test_extraction | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/extractions` | `GET /owg/extractions` (JSON) | turnstile/extractions.py:301 | test_extraction, test_extraction_browser, test_source_docs | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/extractions/{job}` | `GET /owg/extractions/{job}` (JSON) | turnstile/extractions.py:310 | test_app_view, test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/extractions/{job}/export` | `GET /owg/extractions/{job}/export` (file) | turnstile/extractions.py:336 | test_app_view | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/jobs` | `GET /owg/jobs` (JSON) | turnstile/media_jobs.py:343 | test_video_api | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/jobs/{identifier}` | `GET /owg/jobs/{identifier}` (JSON) | turnstile/media_jobs.py:265 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/jobs/{identifier}/events` | `GET /owg/jobs/{identifier}/events` (JSON, stream, file) | turnstile/media_jobs.py:300 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/access/accounts/{name}` | `GET /owg/sso/access/accounts/{name}` (JSON; needs superuser) | turnstile/sso_routes.py:357 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/access/groups/{name}` | `GET /owg/sso/access/groups/{name}` (JSON; needs manage-groups, superuser) | turnstile/sso_routes.py:380 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/apps` | `GET /owg/sso/apps` (JSON) | turnstile/sso_routes.py:292 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/apps/{name}` | `GET /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:299 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/challenges/{challenge}` | `GET /owg/sso/challenges/{challenge}` (other) | turnstile/sso_routes.py:169 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/config` | `GET /owg/sso/config` (JSON) | turnstile/sso_routes.py:209 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/my-apps` | `GET /owg/sso/my-apps` (JSON) | turnstile/sso_routes.py:347 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/sessions` | `GET /owg/sso/sessions` (JSON) | turnstile/sso_routes.py:413 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /soundroom/assets/{identifier}/content` | `GET /soundroom/assets/{identifier}/content` (JSON, file) | soundroom/front.py:352 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /soundroom/preferences` | `GET /soundroom/preferences` (JSON) | soundroom/front.py:849 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /soundroom/state` | `GET /soundroom/state` (JSON; needs manage-models, unlogged) | soundroom/front.py:282 | test_two_machines | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /soundroom/voices` | `GET /soundroom/voices` (JSON) | soundroom/front.py:828 | test_voice_gateway | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /soundroom/voices/{identifier}/reference` | `GET /soundroom/voices/{identifier}/reference` (JSON) | soundroom/front.py:833 | test_voice_gateway | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/accounts` | `GET /turnstile/accounts` (JSON) | turnstile/app.py:1589 | test_turnstile, test_turnstile_tls, test_two_machines | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/artifacts/distributions` | `GET /turnstile/artifacts/distributions` (JSON; needs manage-models) | turnstile/app.py:2948 | test_audio_install_targets, test_image_install_docker, test_install_progress +2 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/artifacts/files` | `GET /turnstile/artifacts/files` (JSON; needs manage-models) | turnstile/app.py:2836 | test_deferred_pages, test_file_model_helpers, test_two_machines | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/artifacts/settings` | `GET /turnstile/artifacts/settings` (JSON; needs manage-settings) | turnstile/app.py:3313 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/artifacts/{suffix:path}` | `GET /turnstile/artifacts/{suffix:path}` (JSON; needs manage-models) | turnstile/app.py:2766 | test_audio_install_targets, test_deferred_pages, test_file_model_helpers +10 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/components` | `GET /turnstile/components` (JSON; needs manage-settings) | turnstile/app.py:3530 | test_components | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/docs/gaps` | `GET /turnstile/docs/gaps` (JSON; needs manage-settings) | turnstile/docs_help.py:110 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/docs/status` | `GET /turnstile/docs/status` (JSON; needs use-tools) | turnstile/docs_help.py:101 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/log-facts` | `GET /turnstile/log-facts` (JSON) | turnstile/app.py:1564 | test_turnstile_hardening | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machine-key` | `GET /turnstile/machine-key` (JSON; needs manage-settings) | turnstile/app.py:1493 | test_machine_key | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines` | `GET /turnstile/machines` (JSON; needs manage-settings) | turnstile/app.py:3156 | test_benchmark_lanes, test_components, test_deferred_pages +7 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/cards` | `GET /turnstile/machines/{name}/cards` (JSON; needs manage-settings) | turnstile/app.py:3779 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/control/loadouts` | `GET /turnstile/machines/{name}/control/loadouts` (JSON) | turnstile/app.py:3920 | test_fit_browser, test_fit_designs, test_loadouts +1 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/control/{action}` | `GET /turnstile/machines/{name}/control/{action}` (JSON) | turnstile/app.py:3920 | test_fit_browser, test_fit_designs, test_loadouts +3 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/databases/{operation:path}` | `GET /turnstile/machines/{name}/databases/{operation:path}` (JSON, stream; needs manage-settings) | turnstile/app.py:3795 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/download-credentials` | `GET /turnstile/machines/{name}/download-credentials` (JSON; needs manage-settings) | turnstile/app.py:3386 | test_setting_downloads | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/engines` | `GET /turnstile/machines/{name}/engines` (JSON; needs manage-models, manage-settings) | turnstile/app.py:3515 | test_deferred_pages, test_image_inventory, test_inference_engines | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/machine-key` | `GET /turnstile/machines/{name}/machine-key` (JSON; needs manage-settings) | turnstile/app.py:1493 | test_machine_key | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/model-api/{operation:path}` | `GET /turnstile/machines/{name}/model-api/{operation:path}` (JSON) | turnstile/app.py:3564 | test_benchmarks, test_file_model_helpers, test_model_install +2 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/probe-environment` | `GET /turnstile/machines/{name}/probe-environment` (JSON; needs benchmark, manage-models) | turnstile/app.py:3902 | test_benchmarks | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/machines/{name}/settings` | `GET /turnstile/machines/{name}/settings` (JSON; needs manage-settings) | turnstile/app.py:3423 | test_host_settings, test_integrated_gpus, test_setting_retention +2 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/models` | `GET /turnstile/models` (JSON; needs manage-models) | turnstile/app.py:3196 | test_deferred_pages, test_file_model_helpers, test_image_inventory +2 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/models/files` | `GET /turnstile/models/files` (JSON; needs manage-models) | turnstile/app.py:2374 | test_deferred_pages, test_deferred_pages_browser | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/models/upscalers` | `GET /turnstile/models/upscalers` (JSON; needs manage-models, manage-workflows) | turnstile/app.py:2383 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/extraction-assets/{asset}` | `GET /owg/extraction-assets/{asset}` (other) | turnstile/extractions.py:289 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/extraction-models` | `GET /owg/extraction-models` (JSON) | turnstile/extractions.py:262 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/extraction-presets` | `GET /owg/extraction-presets` (JSON) | turnstile/extractions.py:352 | test_extraction | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/extractions` | `GET /owg/extractions` (JSON) | turnstile/extractions.py:302 | test_extraction, test_extraction_browser, test_source_docs | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/extractions/{job}` | `GET /owg/extractions/{job}` (JSON) | turnstile/extractions.py:311 | test_app_view, test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/extractions/{job}/export` | `GET /owg/extractions/{job}/export` (file) | turnstile/extractions.py:337 | test_app_view | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/jobs` | `GET /owg/jobs` (JSON) | turnstile/media_jobs.py:344 | test_video_api | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/jobs/{identifier}` | `GET /owg/jobs/{identifier}` (JSON) | turnstile/media_jobs.py:266 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/jobs/{identifier}/events` | `GET /owg/jobs/{identifier}/events` (JSON, stream, file) | turnstile/media_jobs.py:301 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/access/accounts/{name}` | `GET /owg/sso/access/accounts/{name}` (JSON; needs superuser) | turnstile/sso_routes.py:362 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/access/groups/{name}` | `GET /owg/sso/access/groups/{name}` (JSON; needs manage-groups, superuser) | turnstile/sso_routes.py:385 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/apps` | `GET /owg/sso/apps` (JSON) | turnstile/sso_routes.py:297 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/apps/{name}` | `GET /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:304 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/challenges/{challenge}` | `GET /owg/sso/challenges/{challenge}` (other) | turnstile/sso_routes.py:168 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/config` | `GET /owg/sso/config` (JSON) | turnstile/sso_routes.py:208 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/my-apps` | `GET /owg/sso/my-apps` (JSON) | turnstile/sso_routes.py:352 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/sessions` | `GET /owg/sso/sessions` (JSON) | turnstile/sso_routes.py:418 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /soundroom/assets/{identifier}/content` | `GET /soundroom/assets/{identifier}/content` (JSON, file) | soundroom/front.py:353 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /soundroom/preferences` | `GET /soundroom/preferences` (JSON) | soundroom/front.py:850 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /soundroom/state` | `GET /soundroom/state` (JSON; needs manage-models, unlogged) | soundroom/front.py:283 | test_two_machines | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /soundroom/voices` | `GET /soundroom/voices` (JSON) | soundroom/front.py:829 | test_voice_gateway | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /soundroom/voices/{identifier}/reference` | `GET /soundroom/voices/{identifier}/reference` (JSON) | soundroom/front.py:834 | test_voice_gateway | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/accounts` | `GET /turnstile/accounts` (JSON) | turnstile/app.py:1591 | test_turnstile, test_turnstile_tls, test_two_machines | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/artifacts/distributions` | `GET /turnstile/artifacts/distributions` (JSON; needs manage-models) | turnstile/app.py:2950 | test_audio_install_targets, test_image_install_docker, test_install_progress +2 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/artifacts/files` | `GET /turnstile/artifacts/files` (JSON; needs manage-models) | turnstile/app.py:2838 | test_deferred_pages, test_file_model_helpers, test_two_machines | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/artifacts/settings` | `GET /turnstile/artifacts/settings` (JSON; needs manage-settings) | turnstile/app.py:3315 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/artifacts/{suffix:path}` | `GET /turnstile/artifacts/{suffix:path}` (JSON; needs manage-models) | turnstile/app.py:2768 | test_audio_install_targets, test_deferred_pages, test_file_model_helpers +10 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/components` | `GET /turnstile/components` (JSON; needs manage-settings) | turnstile/app.py:3532 | test_components | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/docs/gaps` | `GET /turnstile/docs/gaps` (JSON; needs manage-settings) | turnstile/docs_help.py:108 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/docs/status` | `GET /turnstile/docs/status` (JSON; needs use-tools) | turnstile/docs_help.py:99 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/log-facts` | `GET /turnstile/log-facts` (JSON) | turnstile/app.py:1566 | test_turnstile_hardening | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machine-key` | `GET /turnstile/machine-key` (JSON; needs manage-settings) | turnstile/app.py:1495 | test_machine_key | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines` | `GET /turnstile/machines` (JSON; needs manage-settings) | turnstile/app.py:3158 | test_benchmark_lanes, test_components, test_deferred_pages +7 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/cards` | `GET /turnstile/machines/{name}/cards` (JSON; needs manage-settings) | turnstile/app.py:3781 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/control/loadouts` | `GET /turnstile/machines/{name}/control/loadouts` (JSON) | turnstile/app.py:3922 | test_fit_browser, test_fit_designs, test_loadouts +1 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/control/{action}` | `GET /turnstile/machines/{name}/control/{action}` (JSON) | turnstile/app.py:3922 | test_fit_browser, test_fit_designs, test_loadouts +3 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/databases/{operation:path}` | `GET /turnstile/machines/{name}/databases/{operation:path}` (JSON, stream; needs manage-settings) | turnstile/app.py:3797 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/download-credentials` | `GET /turnstile/machines/{name}/download-credentials` (JSON; needs manage-settings) | turnstile/app.py:3388 | test_setting_downloads | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/engines` | `GET /turnstile/machines/{name}/engines` (JSON; needs manage-models, manage-settings) | turnstile/app.py:3517 | test_deferred_pages, test_image_inventory, test_inference_engines | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/machine-key` | `GET /turnstile/machines/{name}/machine-key` (JSON; needs manage-settings) | turnstile/app.py:1495 | test_machine_key | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/model-api/{operation:path}` | `GET /turnstile/machines/{name}/model-api/{operation:path}` (JSON) | turnstile/app.py:3566 | test_benchmarks, test_file_model_helpers, test_model_install +2 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/probe-environment` | `GET /turnstile/machines/{name}/probe-environment` (JSON; needs benchmark, manage-models) | turnstile/app.py:3904 | test_benchmarks | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/machines/{name}/settings` | `GET /turnstile/machines/{name}/settings` (JSON; needs manage-settings) | turnstile/app.py:3425 | test_host_settings, test_integrated_gpus, test_setting_retention +2 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/models` | `GET /turnstile/models` (JSON; needs manage-models) | turnstile/app.py:3198 | test_deferred_pages, test_file_model_helpers, test_image_inventory +2 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/models/files` | `GET /turnstile/models/files` (JSON; needs manage-models) | turnstile/app.py:2376 | test_deferred_pages, test_deferred_pages_browser | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/models/upscalers` | `GET /turnstile/models/upscalers` (JSON; needs manage-models, manage-workflows) | turnstile/app.py:2385 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /turnstile/notification-feed` | `GET /turnstile/notification-feed` (JSON; needs manage-settings, mirror-users) | turnstile/accounts.py:293 | test_setting_notifications | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/pick` | `GET /turnstile/pick` (JSON) | turnstile/app.py:1596 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/ready` | `GET /turnstile/ready` (JSON) | turnstile/app.py:1621 | test_turnstile, test_voice_gateway, test_voice_latency +3 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/pick` | `GET /turnstile/pick` (JSON) | turnstile/app.py:1598 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/ready` | `GET /turnstile/ready` (JSON) | turnstile/app.py:1623 | test_turnstile, test_voice_gateway, test_voice_latency +3 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /turnstile/settings/history` | `GET /turnstile/settings/history` (JSON; needs manage-settings) | turnstile/events.py:113 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/telemetry/{fingerprint}/history` | `GET /turnstile/telemetry/{fingerprint}/history` (JSON; needs see-log) | turnstile/app.py:3948 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/audio/transcriptions/jobs` | `GET /v1/audio/transcriptions/jobs` (JSON) | soundroom/front.py:587 | test_transcription_jobs | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/audio/transcriptions/jobs/{identifier}` | `GET /v1/audio/transcriptions/jobs/{identifier}` (JSON) | soundroom/front.py:604 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/audio/transcriptions/jobs/{identifier}/content` | `GET /v1/audio/transcriptions/jobs/{identifier}/content` (JSON) | soundroom/front.py:604 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/batches` | `GET /v1/batches` (JSON) | turnstile/app.py:3123 | test_batches, test_front_tasks, test_hosted_front +3 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/batches/{number}` | `GET /v1/batches/{number}` (other) | turnstile/app.py:3117 | test_app, test_batches, test_hosted_front +2 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/files` | `GET /v1/files` (other) | turnstile/app.py:4103 | test_batches, test_front_tasks, test_hosted_front +4 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/files/{number}` | `GET /v1/files/{number}` (other) | turnstile/app.py:4103 | test_batches, test_hosted_front | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/files/{number}/content` | `GET /v1/files/{number}/content` (other) | turnstile/app.py:4103 | test_batches | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/telemetry/{fingerprint}/history` | `GET /turnstile/telemetry/{fingerprint}/history` (JSON; needs see-log) | turnstile/app.py:3950 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/audio/transcriptions/jobs` | `GET /v1/audio/transcriptions/jobs` (JSON) | soundroom/front.py:588 | test_transcription_jobs | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/audio/transcriptions/jobs/{identifier}` | `GET /v1/audio/transcriptions/jobs/{identifier}` (JSON) | soundroom/front.py:605 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/audio/transcriptions/jobs/{identifier}/content` | `GET /v1/audio/transcriptions/jobs/{identifier}/content` (JSON) | soundroom/front.py:605 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/batches` | `GET /v1/batches` (JSON) | turnstile/app.py:3125 | test_batches, test_front_tasks, test_hosted_front +3 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/batches/{number}` | `GET /v1/batches/{number}` (other) | turnstile/app.py:3119 | test_app, test_batches, test_hosted_front +2 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/files` | `GET /v1/files` (other) | turnstile/app.py:4116 | test_batches, test_front_tasks, test_hosted_front +4 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/files/{number}` | `GET /v1/files/{number}` (other) | turnstile/app.py:4116 | test_batches, test_hosted_front | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/files/{number}/content` | `GET /v1/files/{number}/content` (other) | turnstile/app.py:4116 | test_batches | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/holds` | `GET /v1/holds` (JSON) | turnstile/api_contract.py | test_model_residency, test_realtime | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/holds/{id}` | `GET /v1/holds/{id}` (JSON) | turnstile/api_contract.py | test_model_residency | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/openapi.json` | `GET /v1/openapi.json` (JSON) | turnstile/app.py:2112 | test_api_guide | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/openapi.json` | `GET /v1/openapi.json` (JSON) | turnstile/app.py:2114 | test_api_guide | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/responses` | `GET /v1/responses` (JSON) | turnstile/responses.py:878 | test_api_guide, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/responses/{identifier}` | `GET /v1/responses/{identifier}` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation, test_suite_events | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/responses/{identifier}/input_items` | `GET /v1/responses/{identifier}/input_items` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/videos` | `GET /v1/videos` (JSON) | mirrorwall/video_api.py:143 | test_qualification, test_video_api | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/videos/{identifier}` | `GET /v1/videos/{identifier}` (JSON) | mirrorwall/video_api.py:178 | test_parity_characterisation, test_qualification, test_video_api +1 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/videos/{identifier}/content` | `GET /v1/videos/{identifier}/content` (other) | mirrorwall/video_api.py:202 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/voices` | `GET /v1/voices` (JSON) | soundroom/front.py:642 | test_voices_api | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/voices/{identifier}` | `GET /v1/voices/{identifier}` (JSON) | soundroom/front.py:661 | test_voices_api | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/videos` | `GET /v1/videos` (JSON) | mirrorwall/video_api.py:144 | test_qualification, test_video_api | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/videos/{identifier}` | `GET /v1/videos/{identifier}` (JSON) | mirrorwall/video_api.py:179 | test_parity_characterisation, test_qualification, test_video_api +1 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/videos/{identifier}/content` | `GET /v1/videos/{identifier}/content` (other) | mirrorwall/video_api.py:203 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/voices` | `GET /v1/voices` (JSON) | soundroom/front.py:643 | test_voices_api | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/voices/{identifier}` | `GET /v1/voices/{identifier}` (JSON) | soundroom/front.py:662 | test_voices_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/workflows` | `GET /v1/workflows` (JSON) | turnstile/api_contract.py | test_api_guide, test_image_workflow_run | FastAPI router, same path (7) |  |  |  |
 | `turnstile PATCH /loadcoach/groups/{name}` | `PATCH /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:532 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
-| `turnstile PATCH /owg/extractions/{job}/review` | `PATCH /owg/extractions/{job}/review` (JSON) | turnstile/extractions.py:322 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile PATCH /owg/extractions/{job}/review` | `PATCH /owg/extractions/{job}/review` (JSON) | turnstile/extractions.py:323 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/allowances` | `POST /loadcoach/allowances` (other) | turnstile/allowances.py:228 | test_allowances | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/groups/{name}` | `POST /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:532 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/groups/{name}/members` | `POST /loadcoach/groups/{name}/members` (JSON; needs manage-users) | turnstile/accounts.py:584 | test_app | FastAPI router, same path (7) |  |  |  |
@@ -449,8 +449,8 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile POST /loadcoach/requests/{entry:int}/feedback` | `POST /loadcoach/requests/{entry:int}/feedback` (JSON; needs rate-answers) | turnstile/roles.py:685 | test_reliability | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/role-evidence` | `POST /loadcoach/role-evidence` (JSON; needs manage-models) | turnstile/roles.py:538 | test_role_evidence | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/roles/{name}` | `POST /loadcoach/roles/{name}` (JSON; needs manage-models) | turnstile/roles.py:559 | test_batches, test_docs_help, test_model_parallel +10 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/services/{name}` | `POST /loadcoach/services/{name}` (other; needs manage-hosted) | turnstile/app.py:4110 | test_classifiers, test_hosted_front, test_outside +3 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/services/{name}/key` | `POST /loadcoach/services/{name}/key` (other; needs manage-hosted) | turnstile/app.py:4110 | test_outside, test_source_docs | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/services/{name}` | `POST /loadcoach/services/{name}` (other; needs manage-hosted) | turnstile/app.py:4123 | test_classifiers, test_hosted_front, test_outside +3 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/services/{name}/key` | `POST /loadcoach/services/{name}/key` (other; needs manage-hosted) | turnstile/app.py:4123 | test_outside, test_source_docs | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/sessions/end-others` | `POST /loadcoach/sessions/end-others` (JSON) | turnstile/accounts.py:274 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/sign-in` | `POST /loadcoach/sign-in` (JSON; needs sign-in) | turnstile/accounts.py:152 | test_app, test_app_view, test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/sign-out` | `POST /loadcoach/sign-out` (JSON) | turnstile/accounts.py:209 | test_app, test_sso, test_voice_phone_registration | FastAPI router, same path (7) |  |  |  |
@@ -467,79 +467,80 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile POST /mirrorwall/jobs/{identifier}` | `POST /mirrorwall/jobs/{identifier}` (JSON) | mirrorwall/front.py:594 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /mirrorwall/preferences` | `POST /mirrorwall/preferences` (JSON) | mirrorwall/front.py:630 | test_mirrorwall | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /mirrorwall/presets` | `POST /mirrorwall/presets` (JSON; needs manage-models) | mirrorwall/front.py:643 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /oauth/revoke` | `POST /oauth/revoke` (other) | turnstile/sso_routes.py:143 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /oauth/token` | `POST /oauth/token` (JSON) | turnstile/sso_routes.py:134 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /oauth/userinfo` | `POST /oauth/userinfo` (JSON) | turnstile/sso_routes.py:153 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/account/password` | `POST /owg/account/password` (JSON) | turnstile/sso_routes.py:457 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/account/second-step` | `POST /owg/account/second-step` (JSON) | turnstile/sso_routes.py:480 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /oauth/revoke` | `POST /oauth/revoke` (other) | turnstile/sso_routes.py:142 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /oauth/token` | `POST /oauth/token` (JSON) | turnstile/sso_routes.py:133 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /oauth/userinfo` | `POST /oauth/userinfo` (JSON) | turnstile/sso_routes.py:152 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/account/password` | `POST /owg/account/password` (JSON) | turnstile/sso_routes.py:462 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/account/second-step` | `POST /owg/account/second-step` (JSON) | turnstile/sso_routes.py:485 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/assets` | `POST /owg/assets` (JSON) | turnstile/assets.py:206 | test_video_api | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/classifier-tools/classify` | `POST /owg/classifier-tools/classify` (JSON) | turnstile/classifier.py:14 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/extraction-assets` | `POST /owg/extraction-assets` (JSON) | turnstile/extractions.py:265 | test_extraction, test_source_docs | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/extraction-presets` | `POST /owg/extraction-presets` (JSON) | turnstile/extractions.py:351 | test_extraction | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/extraction-tools/{tool}` | `POST /owg/extraction-tools/{tool}` (JSON) | turnstile/extractions.py:367 | test_extraction | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/extractions` | `POST /owg/extractions` (JSON) | turnstile/extractions.py:301 | test_extraction, test_extraction_browser, test_source_docs | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/extractions/{job}/cancel` | `POST /owg/extractions/{job}/cancel` (JSON) | turnstile/extractions.py:318 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/jobs/{identifier}/cancel` | `POST /owg/jobs/{identifier}/cancel` (JSON) | turnstile/media_jobs.py:283 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/access/accounts/{name}` | `POST /owg/sso/access/accounts/{name}` (JSON; needs superuser) | turnstile/sso_routes.py:357 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/access/groups/{name}` | `POST /owg/sso/access/groups/{name}` (JSON; needs manage-groups, superuser) | turnstile/sso_routes.py:380 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/adopt` | `POST /owg/sso/adopt` (other) | turnstile/sso_routes.py:253 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/apps/{name}` | `POST /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:307 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/apps/{name}/secret` | `POST /owg/sso/apps/{name}/secret` (JSON) | turnstile/sso_routes.py:323 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/authorize` | `POST /owg/sso/authorize` (other) | turnstile/sso_routes.py:226 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/challenges/{challenge}/cancel` | `POST /owg/sso/challenges/{challenge}/cancel` (other) | turnstile/sso_routes.py:201 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/challenges/{challenge}/sign-in` | `POST /owg/sso/challenges/{challenge}/sign-in` (JSON; needs sign-in-page) | turnstile/sso_routes.py:175 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/consent` | `POST /owg/sso/consent` (other) | turnstile/sso_routes.py:240 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/console` | `POST /owg/sso/console` (other) | turnstile/sso_routes.py:257 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/console/redeem` | `POST /owg/sso/console/redeem` (other) | turnstile/sso_routes.py:261 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/end-session` | `POST /owg/sso/end-session` (other) | turnstile/sso_routes.py:245 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/resume` | `POST /owg/sso/resume` (other) | turnstile/sso_routes.py:236 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/assets` | `POST /soundroom/assets` (JSON; needs unlogged) | soundroom/front.py:332 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/assets/{identifier}` | `POST /soundroom/assets/{identifier}` (JSON, file) | soundroom/front.py:352 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/jobs` | `POST /soundroom/jobs` (JSON) | soundroom/front.py:428 | test_platform_services | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/jobs/{identifier}` | `POST /soundroom/jobs/{identifier}` (JSON) | soundroom/front.py:509 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/lyrics` | `POST /soundroom/lyrics` (JSON) | soundroom/front.py:900 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/preferences` | `POST /soundroom/preferences` (JSON) | soundroom/front.py:849 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/transcribe` | `POST /soundroom/transcribe` (JSON) | soundroom/front.py:856 | test_audio_translations | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/voices` | `POST /soundroom/voices` (JSON) | soundroom/front.py:528 | test_voice_gateway | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /soundroom/voices/{identifier}/share` | `POST /soundroom/voices/{identifier}/share` (JSON) | soundroom/front.py:841 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/artifacts/arrange` | `POST /turnstile/artifacts/arrange` (JSON; needs manage-models) | turnstile/app.py:2996 | test_source_docs | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/artifacts/distribute` | `POST /turnstile/artifacts/distribute` (JSON; needs manage-models) | turnstile/app.py:2917 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/artifacts/distributions/clear` | `POST /turnstile/artifacts/distributions/clear` (JSON; needs manage-models) | turnstile/app.py:2974 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/artifacts/settings` | `POST /turnstile/artifacts/settings` (JSON; needs manage-settings) | turnstile/app.py:3313 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/artifacts/{suffix:path}` | `POST /turnstile/artifacts/{suffix:path}` (JSON; needs manage-models) | turnstile/app.py:2766 | test_audio_install_targets, test_deferred_pages, test_file_model_helpers +10 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/docs/gaps` | `POST /turnstile/docs/gaps` (JSON; needs manage-settings) | turnstile/docs_help.py:110 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/log` | `POST /turnstile/log` (JSON) | turnstile/app.py:1550 | test_alert_guidance, test_two_machines | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/log/prune` | `POST /turnstile/log/prune` (JSON; needs manage-settings) | turnstile/app.py:1574 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machine-key` | `POST /turnstile/machine-key` (JSON; needs manage-settings) | turnstile/app.py:1493 | test_machine_key | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/cards` | `POST /turnstile/machines/{name}/cards` (JSON; needs manage-settings) | turnstile/app.py:3779 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/control/loadouts` | `POST /turnstile/machines/{name}/control/loadouts` (JSON) | turnstile/app.py:3920 | test_fit_browser, test_fit_designs, test_loadouts +1 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/control/{action}` | `POST /turnstile/machines/{name}/control/{action}` (JSON) | turnstile/app.py:3920 | test_fit_browser, test_fit_designs, test_loadouts +3 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/databases/{operation:path}` | `POST /turnstile/machines/{name}/databases/{operation:path}` (JSON, stream; needs manage-settings) | turnstile/app.py:3795 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/download-credentials` | `POST /turnstile/machines/{name}/download-credentials` (JSON; needs manage-settings) | turnstile/app.py:3386 | test_setting_downloads | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/lifecycle` | `POST /turnstile/machines/{name}/lifecycle` (JSON; needs manage-settings) | turnstile/app.py:3172 | test_node_lifecycle | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/machine-key` | `POST /turnstile/machines/{name}/machine-key` (JSON; needs manage-settings) | turnstile/app.py:1493 | test_machine_key | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/model-api/{operation:path}` | `POST /turnstile/machines/{name}/model-api/{operation:path}` (JSON) | turnstile/app.py:3564 | test_benchmarks, test_file_model_helpers, test_model_install +2 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/model-lock` | `POST /turnstile/machines/{name}/model-lock` (JSON) | turnstile/app.py:3888 | test_two_machines | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/settings/{program}` | `POST /turnstile/machines/{name}/settings/{program}` (JSON; needs manage-settings) | turnstile/app.py:3423 | test_setting_downloads, test_setting_retention, test_setting_wake | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/machines/{name}/wake` | `POST /turnstile/machines/{name}/wake` (JSON; needs front-wake, superuser) | turnstile/app.py:3135 | test_node_lifecycle, test_setting_requests, test_setting_wake +1 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/models/configure` | `POST /turnstile/models/configure` (JSON; needs manage-models) | turnstile/app.py:3714 | test_shared_model_settings | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/models/image-check` | `POST /turnstile/models/image-check` (JSON; needs manage-models) | turnstile/app.py:2412 | test_image_library_check | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/models/install` | `POST /turnstile/models/install` (JSON; needs manage-models) | turnstile/app.py:2579 | test_file_model_helpers, test_install_progress, test_model_install +4 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/models/install/{number}/retry` | `POST /turnstile/models/install/{number}/retry` (other; needs manage-models) | turnstile/app.py:2637 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/models/location` | `POST /turnstile/models/location` (JSON; needs manage-models) | turnstile/app.py:3233 | test_two_machines | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/models/rename` | `POST /turnstile/models/rename` (JSON; needs manage-models) | turnstile/app.py:3253 | test_image_inventory, test_shared_model_settings | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/power` | `POST /turnstile/power` (JSON) | turnstile/app.py:1606 | test_turnstile | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /turnstile/tool-app-assertion` | `POST /turnstile/tool-app-assertion` (JSON) | turnstile/app.py:2082 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/audio/transcriptions/jobs` | `POST /v1/audio/transcriptions/jobs` (JSON) | soundroom/front.py:587 | test_transcription_jobs | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/audio/transcriptions/jobs/{identifier}/cancel` | `POST /v1/audio/transcriptions/jobs/{identifier}/cancel` (JSON) | soundroom/front.py:604 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/classifier-tools/classify` | `POST /owg/classifier-tools/classify` (JSON) | turnstile/classifier.py:15 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/extraction-assets` | `POST /owg/extraction-assets` (JSON) | turnstile/extractions.py:266 | test_extraction, test_source_docs | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/extraction-presets` | `POST /owg/extraction-presets` (JSON) | turnstile/extractions.py:352 | test_extraction | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/extraction-tools/{tool}` | `POST /owg/extraction-tools/{tool}` (JSON) | turnstile/extractions.py:368 | test_extraction | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/extractions` | `POST /owg/extractions` (JSON) | turnstile/extractions.py:302 | test_extraction, test_extraction_browser, test_source_docs | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/extractions/{job}/cancel` | `POST /owg/extractions/{job}/cancel` (JSON) | turnstile/extractions.py:319 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/jobs/{identifier}/cancel` | `POST /owg/jobs/{identifier}/cancel` (JSON) | turnstile/media_jobs.py:284 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/access/accounts/{name}` | `POST /owg/sso/access/accounts/{name}` (JSON; needs superuser) | turnstile/sso_routes.py:362 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/access/groups/{name}` | `POST /owg/sso/access/groups/{name}` (JSON; needs manage-groups, superuser) | turnstile/sso_routes.py:385 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/adopt` | `POST /owg/sso/adopt` (other) | turnstile/sso_routes.py:252 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/apps/{name}` | `POST /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:312 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/apps/{name}/secret` | `POST /owg/sso/apps/{name}/secret` (JSON) | turnstile/sso_routes.py:328 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/authorize` | `POST /owg/sso/authorize` (other) | turnstile/sso_routes.py:225 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/challenges/{challenge}/cancel` | `POST /owg/sso/challenges/{challenge}/cancel` (other) | turnstile/sso_routes.py:200 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/challenges/{challenge}/sign-in` | `POST /owg/sso/challenges/{challenge}/sign-in` (JSON; needs sign-in-page) | turnstile/sso_routes.py:174 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/consent` | `POST /owg/sso/consent` (other) | turnstile/sso_routes.py:239 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/console` | `POST /owg/sso/console` (other) | turnstile/sso_routes.py:256 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/console/client` | `POST /owg/sso/console/client` (other) | turnstile/sso_routes.py:264 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/console/redeem` | `POST /owg/sso/console/redeem` (other) | turnstile/sso_routes.py:260 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/end-session` | `POST /owg/sso/end-session` (other) | turnstile/sso_routes.py:244 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/resume` | `POST /owg/sso/resume` (other) | turnstile/sso_routes.py:235 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/assets` | `POST /soundroom/assets` (JSON; needs unlogged) | soundroom/front.py:333 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/assets/{identifier}` | `POST /soundroom/assets/{identifier}` (JSON, file) | soundroom/front.py:353 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/jobs` | `POST /soundroom/jobs` (JSON) | soundroom/front.py:429 | test_platform_services | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/jobs/{identifier}` | `POST /soundroom/jobs/{identifier}` (JSON) | soundroom/front.py:510 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/lyrics` | `POST /soundroom/lyrics` (JSON) | soundroom/front.py:901 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/preferences` | `POST /soundroom/preferences` (JSON) | soundroom/front.py:850 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/transcribe` | `POST /soundroom/transcribe` (JSON) | soundroom/front.py:857 | test_audio_translations | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/voices` | `POST /soundroom/voices` (JSON) | soundroom/front.py:529 | test_voice_gateway | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /soundroom/voices/{identifier}/share` | `POST /soundroom/voices/{identifier}/share` (JSON) | soundroom/front.py:842 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/artifacts/arrange` | `POST /turnstile/artifacts/arrange` (JSON; needs manage-models) | turnstile/app.py:2998 | test_source_docs | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/artifacts/distribute` | `POST /turnstile/artifacts/distribute` (JSON; needs manage-models) | turnstile/app.py:2919 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/artifacts/distributions/clear` | `POST /turnstile/artifacts/distributions/clear` (JSON; needs manage-models) | turnstile/app.py:2976 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/artifacts/settings` | `POST /turnstile/artifacts/settings` (JSON; needs manage-settings) | turnstile/app.py:3315 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/artifacts/{suffix:path}` | `POST /turnstile/artifacts/{suffix:path}` (JSON; needs manage-models) | turnstile/app.py:2768 | test_audio_install_targets, test_deferred_pages, test_file_model_helpers +10 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/docs/gaps` | `POST /turnstile/docs/gaps` (JSON; needs manage-settings) | turnstile/docs_help.py:108 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/log` | `POST /turnstile/log` (JSON) | turnstile/app.py:1552 | test_alert_guidance, test_two_machines | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/log/prune` | `POST /turnstile/log/prune` (JSON; needs manage-settings) | turnstile/app.py:1576 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machine-key` | `POST /turnstile/machine-key` (JSON; needs manage-settings) | turnstile/app.py:1495 | test_machine_key | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/cards` | `POST /turnstile/machines/{name}/cards` (JSON; needs manage-settings) | turnstile/app.py:3781 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/control/loadouts` | `POST /turnstile/machines/{name}/control/loadouts` (JSON) | turnstile/app.py:3922 | test_fit_browser, test_fit_designs, test_loadouts +1 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/control/{action}` | `POST /turnstile/machines/{name}/control/{action}` (JSON) | turnstile/app.py:3922 | test_fit_browser, test_fit_designs, test_loadouts +3 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/databases/{operation:path}` | `POST /turnstile/machines/{name}/databases/{operation:path}` (JSON, stream; needs manage-settings) | turnstile/app.py:3797 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/download-credentials` | `POST /turnstile/machines/{name}/download-credentials` (JSON; needs manage-settings) | turnstile/app.py:3388 | test_setting_downloads | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/lifecycle` | `POST /turnstile/machines/{name}/lifecycle` (JSON; needs manage-settings) | turnstile/app.py:3174 | test_node_lifecycle | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/machine-key` | `POST /turnstile/machines/{name}/machine-key` (JSON; needs manage-settings) | turnstile/app.py:1495 | test_machine_key | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/model-api/{operation:path}` | `POST /turnstile/machines/{name}/model-api/{operation:path}` (JSON) | turnstile/app.py:3566 | test_benchmarks, test_file_model_helpers, test_model_install +2 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/model-lock` | `POST /turnstile/machines/{name}/model-lock` (JSON) | turnstile/app.py:3890 | test_two_machines | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/settings/{program}` | `POST /turnstile/machines/{name}/settings/{program}` (JSON; needs manage-settings) | turnstile/app.py:3425 | test_setting_downloads, test_setting_retention, test_setting_wake | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/machines/{name}/wake` | `POST /turnstile/machines/{name}/wake` (JSON; needs front-wake, superuser) | turnstile/app.py:3137 | test_node_lifecycle, test_setting_requests, test_setting_wake +1 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/models/configure` | `POST /turnstile/models/configure` (JSON; needs manage-models) | turnstile/app.py:3716 | test_shared_model_settings | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/models/image-check` | `POST /turnstile/models/image-check` (JSON; needs manage-models) | turnstile/app.py:2414 | test_image_library_check | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/models/install` | `POST /turnstile/models/install` (JSON; needs manage-models) | turnstile/app.py:2581 | test_file_model_helpers, test_install_progress, test_model_install +4 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/models/install/{number}/retry` | `POST /turnstile/models/install/{number}/retry` (other; needs manage-models) | turnstile/app.py:2639 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/models/location` | `POST /turnstile/models/location` (JSON; needs manage-models) | turnstile/app.py:3235 | test_two_machines | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/models/rename` | `POST /turnstile/models/rename` (JSON; needs manage-models) | turnstile/app.py:3255 | test_image_inventory, test_shared_model_settings | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/power` | `POST /turnstile/power` (JSON) | turnstile/app.py:1608 | test_turnstile | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /turnstile/tool-app-assertion` | `POST /turnstile/tool-app-assertion` (JSON) | turnstile/app.py:2084 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/audio/transcriptions/jobs` | `POST /v1/audio/transcriptions/jobs` (JSON) | soundroom/front.py:588 | test_transcription_jobs | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/audio/transcriptions/jobs/{identifier}/cancel` | `POST /v1/audio/transcriptions/jobs/{identifier}/cancel` (JSON) | soundroom/front.py:605 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/audio/translations` | `POST /v1/audio/translations` (JSON) | turnstile/api_contract.py | test_audio_translations | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/batches` | `POST /v1/batches` (other) | turnstile/app.py:3113 | test_batches, test_front_tasks, test_hosted_front +3 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/batches/{number}/cancel` | `POST /v1/batches/{number}/cancel` (other) | turnstile/app.py:3117 | test_app, test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/chat/completions` | `POST /v1/chat/completions` (JSON, stream) | turnstile/docs_help.py:129 | fake_llama_server, test_allowances, test_api_guide +68 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/batches` | `POST /v1/batches` (other) | turnstile/app.py:3115 | test_batches, test_front_tasks, test_hosted_front +3 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/batches/{number}/cancel` | `POST /v1/batches/{number}/cancel` (other) | turnstile/app.py:3119 | test_app, test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/chat/completions` | `POST /v1/chat/completions` (JSON, stream) | turnstile/docs_help.py:127 | fake_llama_server, test_allowances, test_api_guide +68 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/classifier` | `POST /v1/classifier` (JSON) | turnstile/api_contract.py | test_classifiers | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/completions` | `POST /v1/completions` (JSON) | turnstile/api_contract.py | test_model_tools, test_strata_integration | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/embeddings` | `POST /v1/embeddings` (JSON) | turnstile/api_contract.py | fake_llama_server, test_api_guide, test_batches +8 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/files` | `POST /v1/files` (other) | turnstile/app.py:4103 | test_batches, test_front_tasks, test_hosted_front +4 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/files` | `POST /v1/files` (other) | turnstile/app.py:4116 | test_batches, test_front_tasks, test_hosted_front +4 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/holds` | `POST /v1/holds` (JSON) | turnstile/api_contract.py | test_model_residency, test_realtime | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/holds/{id}` | `POST /v1/holds/{id}` (JSON) | turnstile/api_contract.py | test_model_residency | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/realtime/sessions` | `POST /v1/realtime/sessions` (JSON; needs unlogged) | turnstile/realtime.py:467 | test_realtime | FastAPI router, same path (7) |  |  |  |
@@ -547,10 +548,10 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile POST /v1/responses` | `POST /v1/responses` (JSON) | turnstile/responses.py:620 | test_api_guide, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/responses/{identifier}/cancel` | `POST /v1/responses/{identifier}/cancel` (JSON) | turnstile/responses.py:848 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /v1/systemone` | `POST /v1/systemone` (JSON) | turnstile/api_contract.py | fake_llama_server, test_classifier_benchmarks, test_classifiers | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/videos` | `POST /v1/videos` (JSON) | mirrorwall/video_api.py:135 | test_qualification, test_video_api | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/videos/{identifier}/cancel` | `POST /v1/videos/{identifier}/cancel` (other) | mirrorwall/video_api.py:252 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/videos/{identifier}/poster` | `POST /v1/videos/{identifier}/poster` (JSON) | mirrorwall/video_api.py:233 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /v1/voices` | `POST /v1/voices` (JSON) | soundroom/front.py:642 | test_voices_api | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/videos` | `POST /v1/videos` (JSON) | mirrorwall/video_api.py:136 | test_qualification, test_video_api | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/videos/{identifier}/cancel` | `POST /v1/videos/{identifier}/cancel` (other) | mirrorwall/video_api.py:253 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/videos/{identifier}/poster` | `POST /v1/videos/{identifier}/poster` (JSON) | mirrorwall/video_api.py:234 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /v1/voices` | `POST /v1/voices` (JSON) | soundroom/front.py:643 | test_voices_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile WS /v1/realtime` | `WS /v1/realtime` (websocket) | turnstile/realtime.py:554 | test_realtime | FastAPI router, same path (7) |  |  |  |
 
 ## Routes: voice
@@ -596,7 +597,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom DELETE /mirrorwall-api/{action:path}` | `DELETE /mirrorwall-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:144 | test_generation_canvas, test_image_compare, test_image_studio +8 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /soundroom-api/{action:path}` | `DELETE /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:123 | test_account_settings, test_audio_translations, test_audio_translations_browser +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /video-api/{action:path}` | `DELETE /video-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:91 | test_video_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /` | `GET /` (redirect) | weightroom/app.py:1385 | api_shapes, benchmark_clients, chat_clients +390 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /` | `GET /` (redirect) | weightroom/app.py:1385 | api_shapes, benchmark_clients, chat_clients +391 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | weightroom/sso_views.py:283 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /account` | `GET /account` (page; needs front-phone) | weightroom/app.py:1647 | test_account_designs, test_account_settings, test_console_browser +24 | React page (11) |  |  |  |
 | `weightroom GET /account/appearance` | `GET /account/appearance` (page) | weightroom/app.py:1699 | test_account_settings, test_console_browser, test_console_pages +9 | React page (11) |  |  |  |
@@ -609,7 +610,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /account/workspace` | `GET /account/workspace` (page; needs manage-models, manage-settings) | weightroom/account_views.py:63 | test_account_settings, test_console_pages, test_mirrorwall +1 | React page (11) |  |  |  |
 | `weightroom GET /alerts` | `GET /alerts` (page, stream, file; needs manage-settings) | weightroom/app.py:6105 | test_alert_desk, test_alert_guidance, test_alerts +6 | React page (11) |  |  |  |
 | `weightroom GET /allowances` | `GET /allowances` (page, redirect; needs manage-settings) | weightroom/app.py:4656 | test_allowances, test_console_pages, test_setting_spending +2 | React page (11) |  |  |  |
-| `weightroom GET /apps` | `GET /apps` (fragment, page; needs manage-settings) | weightroom/app.py:1436 | test_sso, test_sso_issuer, test_suite_apps +1 | React page (11) |  |  |  |
+| `weightroom GET /apps` | `GET /apps` (fragment, page; needs manage-settings) | weightroom/app.py:1436 | test_compose_mode, test_sso, test_sso_issuer +2 | React page (11) |  |  |  |
 | `weightroom GET /backups` | `GET /backups` (fragment, page; needs manage-settings) | weightroom/app.py:3078 | test_alerts, test_backups, test_console_browser +15 | React page (11) |  |  |  |
 | `weightroom GET /backups/{backup_id}` | `GET /backups/{backup_id}` (page; needs manage-settings) | weightroom/app.py:3191 | test_alerts, test_backups, test_console_browser +6 | React page (11) |  |  |  |
 | `weightroom GET /batches` | `GET /batches` (fragment, page, file) | weightroom/app.py:2807 | test_batch_designs, test_batch_history, test_batches +14 | React page (11) |  |  |  |
@@ -618,7 +619,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /benchmarks/run/{number}` | `GET /benchmarks/run/{number}` (fragment, page, redirect; needs benchmark, manage-settings, superuser) | weightroom/app.py:1868 | test_benchmark_pages, test_benchmark_run_browser, test_ui_consistency +1 | React page (11) |  |  |  |
 | `weightroom GET /benchmarks/{section}` | `GET /benchmarks/{section}` (fragment, page, redirect; needs benchmark, manage-settings, superuser) | weightroom/app.py:1868 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_manage_browser +29 | React page (11) |  |  |  |
 | `weightroom GET /cards` | `GET /cards` (redirect; needs manage-settings) | weightroom/app.py:4173 | test_alerts, test_app, test_audio_models_browser +51 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /chat` | `GET /chat` (fragment, page) | weightroom/app.py:4339 | fake_llama_server, test_account_settings, test_alert_guidance +78 | React page (11) |  |  |  |
+| `weightroom GET /chat` | `GET /chat` (fragment, page) | weightroom/app.py:4339 | fake_llama_server, test_account_settings, test_alembic_history +79 | React page (11) |  |  |  |
 | `weightroom GET /chat/classifier` | `GET /chat/classifier` (page) | weightroom/classifier_views.py:41 | test_classifier_browser, test_classifiers, test_ui_consistency | React page (11) |  |  |  |
 | `weightroom GET /chat/classifier/api/{action}` | `GET /chat/classifier/api/{action}` (JSON; needs manage-models) | weightroom/classifier_views.py:45 | test_classifier_browser, test_classifiers, test_qa_followthrough | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /chat/extraction` | `GET /chat/extraction` (page) | weightroom/extraction_views.py:17 | test_extraction_browser, test_platform_services | React page (11) |  |  |  |
@@ -654,13 +655,13 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /downloads` | `GET /downloads` (page) | weightroom/app.py:5635 | fake_hub, test_app, test_classifier_browser +10 | React page (11) |  |  |  |
 | `weightroom GET /dry-fit` | `GET /dry-fit` (fragment, page) | weightroom/app.py:2298 | test_fit_browser, test_fit_page, test_loadouts_browser +4 | React page (11) |  |  |  |
 | `weightroom GET /file` | `GET /file` (page, JSON) | weightroom/app.py:5495 | fake_hub, test_app, test_audio_translations +55 | React page (11) |  |  |  |
-| `weightroom GET /files` | `GET /files` (fragment, page; needs manage-models) | weightroom/app.py:5321 | test_app, test_audio_model_install_browser, test_audio_models_browser +51 | React page (11) |  |  |  |
+| `weightroom GET /files` | `GET /files` (fragment, page; needs manage-models) | weightroom/app.py:5321 | test_app, test_audio_model_install_browser, test_audio_models_browser +52 | React page (11) |  |  |  |
 | `weightroom GET /fingerprints` | `GET /fingerprints` (page) | weightroom/app.py:3347 | test_app, test_benchmark_pages, test_bookmarkable_views +6 | React page (11) |  |  |  |
 | `weightroom GET /groups` | `GET /groups` (page) | weightroom/app.py:5119 | test_app, test_benchmark_pages, test_console_pages +25 | React page (11) |  |  |  |
 | `weightroom GET /groups/{name}` | `GET /groups/{name}` (fragment, page; needs manage-groups, manage-users) | weightroom/app.py:5152 | test_app, test_benchmark_pages, test_bookmarkable_views +10 | React page (11) |  |  |  |
 | `weightroom GET /guide` | `GET /guide` (redirect) | weightroom/app.py:5812 | test_baseline_capture, test_collection_designs, test_doc_markdown +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /health` | `GET /health` (JSON) | loadcoach/suite_health.py:71 | fake_llama_server, test_app, test_database_admin +14 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /health/ready` | `GET /health/ready` (JSON) | loadcoach/suite_health.py:75 | test_host_settings, test_suite_app, test_suite_apps +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /health/ready` | `GET /health/ready` (JSON) | loadcoach/suite_health.py:75 | test_compose_mode, test_host_settings, test_suite_app +4 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /hub` | `GET /hub` (page, JSON) | weightroom/app.py:5590 | test_app, test_front_artifacts, test_mirrorwall +8 | React page (11) |  |  |  |
 | `weightroom GET /loadcoach/collections` | `GET /loadcoach/collections` (JSON) | weightroom/knowledge.py:358 | test_collections, test_default_node_inventory | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /loadcoach/collections/{collection}` | `GET /loadcoach/collections/{collection}` (JSON) | weightroom/knowledge.py:374 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -682,7 +683,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /mirrorwall-models` | `GET /mirrorwall-models` (JSON; needs manage-models) | mirrorwall/ui.py:189 | test_gpu_inventory, test_image_install_docker, test_image_install_targets +4 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /mirrorwall-static/{path}` | `GET /mirrorwall-static/{path}` (file) | StaticFiles | test_mirrorwall | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /model-files` | `GET /model-files` (JSON; needs manage-models) | weightroom/app.py:2291 | test_audio_models_browser, test_console_polish, test_file_index +6 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /models` | `GET /models` (fragment, page; needs manage-models) | weightroom/app.py:2156 | fake_hub, fake_llama_server, test_account_settings +158 | React page (11) |  |  |  |
+| `weightroom GET /models` | `GET /models` (fragment, page; needs manage-models) | weightroom/app.py:2156 | fake_hub, fake_llama_server, test_account_settings +159 | React page (11) |  |  |  |
 | `weightroom GET /models/audio` | `GET /models/audio` (page; needs manage-models) | soundroom/ui.py:113 | test_audio_model_install_browser, test_audio_models_browser, test_console_polish +9 | React page (11) |  |  |  |
 | `weightroom GET /models/image-workflows` | `GET /models/image-workflows` (page; needs manage-workflows) | mirrorwall/ui.py:62 | test_image_workflow_page | React page (11) |  |  |  |
 | `weightroom GET /models/images` | `GET /models/images` (page; needs manage-models, manage-workflows) | mirrorwall/ui.py:76 | test_gpu_inventory, test_image_install_docker, test_image_studio +5 | React page (11) |  |  |  |
@@ -696,7 +697,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /oauth/end-session` | `GET /oauth/end-session` (page, redirect) | weightroom/sso_views.py:237 | test_parity_characterisation | React page (11) |  |  |  |
 | `weightroom GET /oauth/jwks` | `GET /oauth/jwks` (JSON) | weightroom/sso_views.py:283 | test_sso | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /oauth/userinfo` | `GET /oauth/userinfo` (JSON) | weightroom/sso_views.py:283 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /output` | `GET /output` (page, JSON; needs restart-services) | weightroom/app.py:4842 | plugin_helpers, test_alert_guidance, test_app +41 | React page (11) |  |  |  |
+| `weightroom GET /output` | `GET /output` (page, JSON; needs restart-services) | weightroom/app.py:4842 | plugin_helpers, test_alert_guidance, test_app +42 | React page (11) |  |  |  |
 | `weightroom GET /outside` | `GET /outside` (redirect) | weightroom/app.py:2948 | test_backups, test_database_consolidation, test_database_operations +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/abilities` | `GET /owg/docs/abilities` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:291 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/article` | `GET /owg/docs/article` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:291 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -723,7 +724,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /schedules` | `GET /schedules` (fragment, page; needs manage-settings) | weightroom/app.py:5933 | test_bookmarkable_views, test_front_tasks, test_installer +7 | React page (11) |  |  |  |
 | `weightroom GET /settings` | `GET /settings` (page; needs manage-settings) | weightroom/app.py:3750 | plugin_helpers, test_alerts, test_app +124 | React page (11) |  |  |  |
 | `weightroom GET /settings/image` | `GET /settings/image` (page, redirect; needs manage-settings) | weightroom/app.py:3841 | test_front_artifacts, test_model_image_settings, test_model_image_settings_browser +3 | React page (11) |  |  |  |
-| `weightroom GET /settings/{section}` | `GET /settings/{section}` (page; needs manage-settings) | weightroom/app.py:3750 | test_alerts, test_app, test_backups +75 | React page (11) |  |  |  |
+| `weightroom GET /settings/{section}` | `GET /settings/{section}` (page; needs manage-settings) | weightroom/app.py:3750 | test_alerts, test_app, test_backups +76 | React page (11) |  |  |  |
 | `weightroom GET /sign-in` | `GET /sign-in` (page) | weightroom/app.py:1316 | test_app, test_app_view, test_collection_status_browser +18 | React page (11) |  |  |  |
 | `weightroom GET /soundroom-api/{action:path}` | `GET /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:123 | test_account_settings, test_audio_translations, test_audio_translations_browser +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /soundroom-installations` | `GET /soundroom-installations` (JSON; needs manage-models) | soundroom/ui.py:185 | test_audio_install_targets, test_audio_models_browser, test_model_install_browser | console API on FastAPI (7) |  |  |  |
@@ -779,7 +780,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /batches` | `POST /batches` (page, redirect; needs stop) | weightroom/app.py:2829 | test_batch_designs, test_batch_history, test_batches +14 | React page (11) |  |  |  |
 | `weightroom POST /benchmarks/{section}` | `POST /benchmarks/{section}` (redirect) | weightroom/app.py:2073 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_manage_browser +29 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /cards` | `POST /cards` (page, redirect) | weightroom/app.py:4180 | test_alerts, test_app, test_audio_models_browser +51 | React page (11) |  |  |  |
-| `weightroom POST /chat` | `POST /chat` (page, redirect, file) | weightroom/app.py:4563 | fake_llama_server, test_account_settings, test_alert_guidance +78 | React page (11) |  |  |  |
+| `weightroom POST /chat` | `POST /chat` (page, redirect, file) | weightroom/app.py:4563 | fake_llama_server, test_account_settings, test_alembic_history +79 | React page (11) |  |  |  |
 | `weightroom POST /chat/classifier/api/{action}` | `POST /chat/classifier/api/{action}` (JSON; needs manage-models) | weightroom/classifier_views.py:45 | test_classifier_browser, test_classifiers, test_qa_followthrough | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /chat/extraction/api/{path:path}` | `POST /chat/extraction/api/{path:path}` (JSON) | weightroom/extraction_views.py:21 | test_qa_followthrough | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /chat/tools/api/{operation:path}` | `POST /chat/tools/api/{operation:path}` (JSON) | weightroom/app.py:4318 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -804,7 +805,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /downloads` | `POST /downloads` (other) | weightroom/app.py:5639 | fake_hub, test_app, test_classifier_browser +10 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /dry-fit` | `POST /dry-fit` (page, JSON, redirect) | weightroom/app.py:2355 | test_fit_browser, test_fit_page, test_loadouts_browser +4 | React page (11) |  |  |  |
 | `weightroom POST /file` | `POST /file` (page, redirect; needs manage-models) | weightroom/app.py:5517 | fake_hub, test_app, test_audio_translations +55 | React page (11) |  |  |  |
-| `weightroom POST /files` | `POST /files` (redirect) | weightroom/app.py:5366 | test_app, test_audio_model_install_browser, test_audio_models_browser +51 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /files` | `POST /files` (redirect) | weightroom/app.py:5366 | test_app, test_audio_model_install_browser, test_audio_models_browser +52 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /groups` | `POST /groups` (page, redirect) | weightroom/app.py:5136 | test_app, test_benchmark_pages, test_console_pages +25 | React page (11) |  |  |  |
 | `weightroom POST /groups/{name}` | `POST /groups/{name}` (page, redirect) | weightroom/app.py:5184 | test_app, test_benchmark_pages, test_bookmarkable_views +10 | React page (11) |  |  |  |
 | `weightroom POST /hub` | `POST /hub` (page, redirect) | weightroom/app.py:5622 | test_app, test_front_artifacts, test_mirrorwall +8 | React page (11) |  |  |  |
@@ -835,7 +836,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /mirrorwall-models/check` | `POST /mirrorwall-models/check` (JSON; needs manage-models) | mirrorwall/ui.py:260 | test_image_library_check, test_image_studio, test_model_install_browser +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /mirrorwall-models/rename` | `POST /mirrorwall-models/rename` (JSON; needs manage-models) | mirrorwall/ui.py:245 | test_image_inventory, test_image_studio | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /model-installations/{number}/retry` | `POST /model-installations/{number}/retry` (page, redirect; needs manage-models) | weightroom/app.py:1850 | test_parity_characterisation | React page (11) |  |  |  |
-| `weightroom POST /models` | `POST /models` (page, redirect) | weightroom/app.py:2388 | fake_hub, fake_llama_server, test_account_settings +158 | React page (11) |  |  |  |
+| `weightroom POST /models` | `POST /models` (page, redirect) | weightroom/app.py:2388 | fake_hub, fake_llama_server, test_account_settings +159 | React page (11) |  |  |  |
 | `weightroom POST /models/{name:path}` | `POST /models/{name:path}` (page, JSON, redirect) | weightroom/app.py:2639 | fake_hub, test_alert_guidance, test_api_guide +71 | React page (11) |  |  |  |
 | `weightroom POST /oauth/consent` | `POST /oauth/consent` (other) | weightroom/sso_views.py:187 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /oauth/end-session` | `POST /oauth/end-session` (page, redirect) | weightroom/sso_views.py:237 | test_parity_characterisation | React page (11) |  |  |  |
@@ -868,7 +869,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /settings/machine-key` | `POST /settings/machine-key` (page, redirect) | weightroom/app.py:4078 | test_parity_characterisation | React page (11) |  |  |  |
 | `weightroom POST /settings/model-files` | `POST /settings/model-files` (page, redirect) | weightroom/app.py:3861 | test_file_index, test_file_library, test_front_artifacts +2 | React page (11) |  |  |  |
 | `weightroom POST /settings/retention/prune-log` | `POST /settings/retention/prune-log` (page, redirect; needs manage-settings) | weightroom/app.py:3175 | test_event_log_prune | React page (11) |  |  |  |
-| `weightroom POST /settings/{program}` | `POST /settings/{program}` (page, redirect) | weightroom/app.py:4206 | test_alerts, test_app, test_backups +75 | React page (11) |  |  |  |
+| `weightroom POST /settings/{program}` | `POST /settings/{program}` (page, redirect) | weightroom/app.py:4206 | test_alerts, test_app, test_backups +76 | React page (11) |  |  |  |
 | `weightroom POST /sign-in` | `POST /sign-in` (page) | weightroom/app.py:1326 | test_app, test_app_view, test_collection_status_browser +18 | React page (11) |  |  |  |
 | `weightroom POST /sign-out` | `POST /sign-out` (redirect) | weightroom/app.py:1370 | test_app, test_batch_history, test_benchmark_run_browser +12 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /soundroom-api/{action:path}` | `POST /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:123 | test_account_settings, test_audio_translations, test_audio_translations_browser +3 | console API on FastAPI (7) |  |  |  |
@@ -912,23 +913,23 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting loadcoach.civitai_token` | `loadcoach.civitai_token`: Civitai token | loadcoach/setting_catalog.py (downloads) | test_front_artifacts, test_setting_downloads | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.civitai_token_file` | `loadcoach.civitai_token_file`: Civitai token file | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.cpu_idle_minutes` | `loadcoach.cpu_idle_minutes`: CPU model idle timeout | loadcoach/setting_catalog.py (nodes) | test_cpu_admission | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.data` | `loadcoach.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +241 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.databases` | `loadcoach.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +21 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.data` | `loadcoach.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +242 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.databases` | `loadcoach.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.disable_ram_offload` | `loadcoach.disable_ram_offload`: Disable RAM offload | loadcoach/setting_catalog.py (nodes) | test_app, test_cpu_admission, test_cpu_benchmarks +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.disabled_gpus` | `loadcoach.disabled_gpus`: Disabled gpus | loadcoach/setting_catalog.py (machine) | test_cards, test_gpu_inventory, test_integrated_gpus +2 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.downloads_at_once` | `loadcoach.downloads_at_once`: Downloads at once | loadcoach/setting_catalog.py (downloads) | test_setting_downloads | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.engine_gpus` | `loadcoach.engine_gpus`: Engine gpus | loadcoach/setting_catalog.py (machine) | test_gpu_inventory, test_integrated_gpus, test_setting_catalog | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.engines` | `loadcoach.engines`: Engines | loadcoach/setting_catalog.py (machine) | test_api_guide, test_audio_model_install_browser, test_audio_models_browser +52 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.former_machine_name` | `loadcoach.former_machine_name`: Former machine name | loadcoach/setting_catalog.py (machine) | test_node_choice, test_suite_settings | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.front` | `loadcoach.front`: Control node URL | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_account_settings +162 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.front` | `loadcoach.front`: Control node URL | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_account_settings +164 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.front_tls_name` | `loadcoach.front_tls_name`: Control node certificate name | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.gpus` | `loadcoach.gpus`: Gpus | loadcoach/setting_catalog.py (machine) | test_account_settings, test_alerts, test_app +76 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.host` | `loadcoach.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +80 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.host` | `loadcoach.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +81 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.host_ram_headroom_mib` | `loadcoach.host_ram_headroom_mib`: Host RAM headroom | loadcoach/setting_catalog.py (nodes) | test_compute_nodes_browser, test_cpu_admission, test_engine_resources +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.host_ram_limit_mib` | `loadcoach.host_ram_limit_mib`: Host RAM limit | loadcoach/setting_catalog.py (nodes) | test_cpu_admission, test_cpu_benchmarks, test_embedding_benchmarks +2 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.hub_token` | `loadcoach.hub_token`: Hugging Face token | loadcoach/setting_catalog.py (downloads) | test_front_artifacts, test_setting_downloads | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.hub_token_file` | `loadcoach.hub_token_file`: Hub token file | loadcoach/setting_catalog.py (machine) | test_app | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.keep_days` | `loadcoach.keep_days`: Event retention | loadcoach/setting_catalog.py (retention) | test_app, test_batch_history, test_deferred_pages +10 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.keep_days` | `loadcoach.keep_days`: Event retention | loadcoach/setting_catalog.py (retention) | test_app, test_batch_history, test_deferred_pages +11 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.keep_text` | `loadcoach.keep_text`: Request text retention | loadcoach/setting_catalog.py (retention) | test_app, test_compute_nodes_browser, test_database_migration +10 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.llama_server` | `loadcoach.llama_server`: Llama server | loadcoach/setting_catalog.py (machine) | fake_llama_server, test_app, test_cards +20 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.load_timeout` | `loadcoach.load_timeout`: Model load timeout | loadcoach/setting_catalog.py (requests) | test_engine_resources, test_settings_history | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -940,13 +941,13 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting loadcoach.max_wait` | `loadcoach.max_wait`: Queue wait limit | loadcoach/setting_catalog.py (requests) | test_app, test_cards, test_context +7 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.model_defaults` | `loadcoach.model_defaults`: Inherited loading flags | loadcoach/setting_catalog.py (nodes) | test_app, test_compute_nodes_browser, test_model_order +4 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.model_idle_minutes` | `loadcoach.model_idle_minutes`: GPU model idle timeout | loadcoach/setting_catalog.py (nodes) | test_app, test_cards, test_context +5 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.models` | `loadcoach.models`: Models | loadcoach/setting_catalog.py (machine) | fake_hub, fake_llama_server, front_helpers +223 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.models` | `loadcoach.models`: Models | loadcoach/setting_catalog.py (machine) | fake_hub, fake_llama_server, front_helpers +224 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.models_folder` | `loadcoach.models_folder`: Model storage | loadcoach/setting_catalog.py (general) | test_app, test_audio_model_install_browser, test_compute_nodes_browser +8 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.models_storage_folder` | `loadcoach.models_storage_folder`: Former second model folder | loadcoach/setting_catalog.py (general) | test_app, test_audio_model_install_browser, test_compute_nodes_browser +7 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.nvidia_smi` | `loadcoach.nvidia_smi`: Nvidia smi | loadcoach/setting_catalog.py (machine) | conftest, front_helpers, test_alerts +29 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.places` | `loadcoach.places`: Places | loadcoach/setting_catalog.py (machine) | test_app, test_audio_model_install_browser, test_cpu_admission +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.plain_hosts` | `loadcoach.plain_hosts`: Plain HTTP addresses | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting loadcoach.port` | `loadcoach.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +48 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting loadcoach.port` | `loadcoach.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +50 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.storage_mount` | `loadcoach.storage_mount`: Model storage mounted here | loadcoach/setting_catalog.py (general) | test_app, test_file_library, test_nas_mount +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.tls_cert_dir` | `loadcoach.tls_cert_dir`: TLS certificate folder | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting loadcoach.tls_client_names` | `loadcoach.tls_client_names`: Allowed client certificates | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -958,21 +959,21 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting spotter.busy_gpu` | `spotter.busy_gpu`: GPU activity threshold | loadcoach/setting_catalog.py (nodes) | test_spotter | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.busy_processor` | `spotter.busy_processor`: CPU activity threshold | loadcoach/setting_catalog.py (nodes) | test_spotter | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.component_versions_every` | `spotter.component_versions_every`: Component version check interval | loadcoach/setting_catalog.py (alerts) | test_component_versions, test_settings, test_spotter | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.compute` | `spotter.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +156 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.data` | `spotter.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +241 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.databases` | `spotter.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +21 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.compute` | `spotter.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +157 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.data` | `spotter.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +242 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.databases` | `spotter.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.disks` | `spotter.disks`: Watched disk paths | loadcoach/setting_catalog.py (nodes) | test_audio_model_install_browser, test_file_library, test_integrated_gpus +8 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.files_every` | `spotter.files_every`: Check model files every | loadcoach/setting_catalog.py (retention) | test_compute_nodes_browser, test_file_index | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.host` | `spotter.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +80 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.keep_days` | `spotter.keep_days`: Telemetry retention | loadcoach/setting_catalog.py (retention) | test_app, test_batch_history, test_deferred_pages +10 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.loadcoach` | `spotter.loadcoach`: Loadcoach | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, conftest +264 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.host` | `spotter.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +81 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.keep_days` | `spotter.keep_days`: Telemetry retention | loadcoach/setting_catalog.py (retention) | test_app, test_batch_history, test_deferred_pages +11 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.loadcoach` | `spotter.loadcoach`: Loadcoach | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, conftest +266 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.machine_key_file` | `spotter.machine_key_file`: Machine key file | loadcoach/setting_catalog.py (machine) | front_helpers, test_app, test_audio_model_install_browser +43 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.machine_name` | `spotter.machine_name`: Machine name | loadcoach/setting_catalog.py (machine) | test_database_console, test_installer, test_media_loadouts +6 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.places` | `spotter.places`: Places | loadcoach/setting_catalog.py (machine) | test_app, test_audio_model_install_browser, test_cpu_admission +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.plain_hosts` | `spotter.plain_hosts`: Plain HTTP addresses | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.port` | `spotter.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +48 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.port` | `spotter.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +50 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.sample_every` | `spotter.sample_every`: Sampling interval | loadcoach/setting_catalog.py (alerts) | test_compute_nodes_browser, test_settings, test_settings_machine +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.services` | `spotter.services`: Services | loadcoach/setting_catalog.py (machine) | test_account_designs, test_alembic_history, test_alert_designs +72 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.services` | `spotter.services`: Services | loadcoach/setting_catalog.py (machine) | test_account_designs, test_alert_designs, test_alert_guidance +71 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.sleep_after` | `spotter.sleep_after`: Sleep after idle | loadcoach/setting_catalog.py (nodes) | test_app, test_compute_nodes_browser, test_host_settings +2 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.system_services` | `spotter.system_services`: System services | loadcoach/setting_catalog.py (machine) | test_spotter, test_weightroom | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.tls_cert_dir` | `spotter.tls_cert_dir`: TLS certificate folder | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -980,14 +981,14 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting spotter.tls_host` | `spotter.tls_host`: TLS address | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.turnstile_notice` | `spotter.turnstile_notice`: Turnstile notice | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.call_timeout` | `toollocker.call_timeout`: Tool call timeout | loadcoach/setting_catalog.py (tools) | test_console_pages, test_console_polish, test_front_toollocker +4 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting toollocker.databases` | `toollocker.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +21 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting toollocker.databases` | `toollocker.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.docs_url` | `toollocker.docs_url`: Documentation console URL | loadcoach/setting_catalog.py (machine) | test_docs_tools | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.extraction_url` | `toollocker.extraction_url`: Extraction url | loadcoach/setting_catalog.py (machine) | test_setting_remote_mcp | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting toollocker.front` | `toollocker.front`: Front | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_account_settings +162 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting toollocker.host` | `toollocker.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +80 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting toollocker.loadcoach` | `toollocker.loadcoach`: Loadcoach | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, conftest +264 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting toollocker.front` | `toollocker.front`: Front | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_account_settings +164 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting toollocker.host` | `toollocker.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +81 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting toollocker.loadcoach` | `toollocker.loadcoach`: Loadcoach | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, conftest +266 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.machine_key_file` | `toollocker.machine_key_file`: Machine key file | loadcoach/setting_catalog.py (machine) | front_helpers, test_app, test_audio_model_install_browser +43 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting toollocker.port` | `toollocker.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +48 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting toollocker.port` | `toollocker.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +50 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.remote_server_key` | `toollocker.remote_server_key`: Remote MCP server key | loadcoach/setting_catalog.py (tools) | test_setting_remote_mcp | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.remote_servers` | `toollocker.remote_servers`: Remote MCP servers | loadcoach/setting_catalog.py (tools) | test_setting_catalog, test_setting_remote_mcp | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting toollocker.servers` | `toollocker.servers`: Servers | loadcoach/setting_catalog.py (machine) | test_app, test_batches, test_benchmark_server_cleanup +36 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1014,17 +1015,17 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting turnstile.batch_tries` | `turnstile.batch_tries`: Batch cut-off attempts | loadcoach/setting_catalog.py (requests) | test_setting_admission | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.busy_retry_seconds` | `turnstile.busy_retry_seconds`: Busy retry delay | loadcoach/setting_catalog.py (requests) | test_setting_requests, test_turnstile | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.component_versions_every` | `turnstile.component_versions_every`: Component version check interval | loadcoach/setting_catalog.py (alerts) | test_component_versions, test_settings, test_spotter | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting turnstile.compute` | `turnstile.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +156 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting turnstile.compute` | `turnstile.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +157 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.compute_offset` | `turnstile.compute_offset`: Compute offset | loadcoach/setting_catalog.py (machine) | test_turnstile | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting turnstile.data` | `turnstile.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +241 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting turnstile.databases` | `turnstile.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +21 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting turnstile.data` | `turnstile.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +242 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting turnstile.databases` | `turnstile.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.files_every` | `turnstile.files_every`: Check model files every | loadcoach/setting_catalog.py (retention) | test_compute_nodes_browser, test_file_index | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting turnstile.groups` | `turnstile.groups`: Groups | loadcoach/setting_catalog.py (machine) | front_helpers, test_alert_guidance, test_alerts +97 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting turnstile.host` | `turnstile.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +80 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting turnstile.groups` | `turnstile.groups`: Groups | loadcoach/setting_catalog.py (machine) | front_helpers, test_alert_guidance, test_alerts +98 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting turnstile.host` | `turnstile.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +81 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.hosted_keys` | `turnstile.hosted_keys`: Hosted keys | loadcoach/setting_catalog.py (machine) | front_helpers, test_app | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.image_adult_previews` | `turnstile.image_adult_previews`: Image adult previews | loadcoach/setting_catalog.py (machine) | test_mirrorwall, test_model_image_settings, test_settings | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.keep_console_settings_on_front` | `turnstile.keep_console_settings_on_front`: Keep console settings on control node | loadcoach/setting_catalog.py (machine) | test_database_console, test_default_node_inventory, test_docs_tools +10 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting turnstile.keep_days` | `turnstile.keep_days`: Event log retention | loadcoach/setting_catalog.py (retention) | test_app, test_batch_history, test_deferred_pages +10 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting turnstile.keep_days` | `turnstile.keep_days`: Event log retention | loadcoach/setting_catalog.py (retention) | test_app, test_batch_history, test_deferred_pages +11 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.machine_key_file` | `turnstile.machine_key_file`: Machine key file | loadcoach/setting_catalog.py (machine) | front_helpers, test_app, test_audio_model_install_browser +43 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.machines` | `turnstile.machines`: Machines | loadcoach/setting_catalog.py (machine) | conftest, front_helpers, test_alerts +66 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.machines_poll_seconds` | `turnstile.machines_poll_seconds`: Node polling interval | loadcoach/setting_catalog.py (requests) | test_components, test_compute_nodes_browser, test_inference_engines +4 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1073,13 +1074,13 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting turnstile.wait` | `turnstile.wait`: Wait for a node | loadcoach/setting_catalog.py (requests) | fake_tool_server, front_helpers, test_app +69 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.wake_address` | `turnstile.wake_address`: Wake address | loadcoach/setting_catalog.py (machine) | test_machines, test_pairing, test_schedule_wake +8 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting turnstile.wake_mac` | `turnstile.wake_mac`: Wake mac | loadcoach/setting_catalog.py (machine) | test_front_toollocker, test_host_settings, test_machines +14 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice.compute` | `voice.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +156 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice.data` | `voice.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +241 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice.compute` | `voice.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +157 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice.data` | `voice.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +242 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.greetings` | `voice.greetings`: Greetings | loadcoach/setting_catalog.py (machine) | test_setting_catalog, test_voice_admin, test_voice_admin_workspace +2 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.hold_after_last_call` | `voice.hold_after_last_call`: Hold after the last call | loadcoach/setting_catalog.py (voice) | test_parity_jobs, test_voice | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.hold_every` | `voice.hold_every`: Renew model hold every | loadcoach/setting_catalog.py (voice) | test_parity_jobs, test_voice | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.hold_seconds` | `voice.hold_seconds`: Model hold duration | loadcoach/setting_catalog.py (voice) | test_observability | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice.host` | `voice.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +80 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice.host` | `voice.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +81 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.idle_seconds` | `voice.idle_seconds`: Idle session timeout | loadcoach/setting_catalog.py (voice) | test_host_settings, test_settings, test_weightroom | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.key_file` | `voice.key_file`: Key file | loadcoach/setting_catalog.py (machine) | plugin_helpers, test_app_view, test_classifiers +34 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.machine_key_file` | `voice.machine_key_file`: Machine key file | loadcoach/setting_catalog.py (machine) | front_helpers, test_app, test_audio_model_install_browser +43 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1089,7 +1090,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting voice.model_parallel` | `voice.model_parallel`: Model request capacity | loadcoach/setting_catalog.py (voice) | test_settings | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.observability_enabled` | `voice.observability_enabled`: Observability enabled | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.observability_export_url` | `voice.observability_export_url`: Observability export url | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice.port` | `voice.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +48 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice.port` | `voice.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +50 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.profiles` | `voice.profiles`: Profiles | loadcoach/setting_catalog.py (machine) | test_image_runtime_comparison, test_model_image_settings_browser, test_parity_characterisation +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.profiles.default.max_context_tokens` | `voice.profiles.default.max_context_tokens`: Context limit | loadcoach/setting_catalog.py (voice) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice.profiles.default.max_output_tokens` | `voice.profiles.default.max_output_tokens`: Output limit | loadcoach/setting_catalog.py (voice) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1111,7 +1112,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting voice-gateway.browser_key_file` | `voice-gateway.browser_key_file`: Browser key file | loadcoach/setting_catalog.py (machine) | test_voice_gateway | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.context_key_file` | `voice-gateway.context_key_file`: Context key file | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.conversations_url` | `voice-gateway.conversations_url`: Conversations url | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice-gateway.data` | `voice-gateway.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +241 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice-gateway.data` | `voice-gateway.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +242 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.desktop_host` | `voice-gateway.desktop_host`: Desktop host | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.desktop_port` | `voice-gateway.desktop_port`: Desktop port | loadcoach/setting_catalog.py (machine) | test_voice_admin, test_voice_gateway, test_voice_latency +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.hermes` | `voice-gateway.hermes`: Hermes | loadcoach/setting_catalog.py (machine) | plugin_helpers, test_backups, test_chat_controls +28 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1123,7 +1124,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting voice-gateway.hermes_model` | `voice-gateway.hermes_model`: Model | loadcoach/setting_catalog.py (voice) | test_database_consolidation, test_voice_hermes, test_weightroom | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.hermes_reasoning_effort` | `voice-gateway.hermes_reasoning_effort`: Reasoning effort | loadcoach/setting_catalog.py (voice) | test_plugin_reasoning, test_voice_hermes, test_weightroom | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.hermes_system_prompt` | `voice-gateway.hermes_system_prompt`: Instructions | loadcoach/setting_catalog.py (voice) | test_voice_hermes, test_weightroom | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice-gateway.host` | `voice-gateway.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +80 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice-gateway.host` | `voice-gateway.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +81 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.key_file` | `voice-gateway.key_file`: Key file | loadcoach/setting_catalog.py (machine) | plugin_helpers, test_app_view, test_classifiers +34 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.max_active_sessions` | `voice-gateway.max_active_sessions`: Active sessions | loadcoach/setting_catalog.py (voice) | test_setting_catalog, test_voice, test_voice_language_options +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.max_starting_sessions` | `voice-gateway.max_starting_sessions`: Starting sessions | loadcoach/setting_catalog.py (voice) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1131,14 +1132,14 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting voice-gateway.observability_enabled` | `voice-gateway.observability_enabled`: Observability enabled | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.observability_export_url` | `voice-gateway.observability_export_url`: Observability export url | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.origins` | `voice-gateway.origins`: Origins | loadcoach/setting_catalog.py (machine) | test_image_compare, test_sampler_comparison, test_suite_settings +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice-gateway.port` | `voice-gateway.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +48 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice-gateway.port` | `voice-gateway.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +50 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.profile` | `voice-gateway.profile`: Conversation profile | loadcoach/setting_catalog.py (voice) | plugin_helpers, test_audio_translations, test_backups +38 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.public_host` | `voice-gateway.public_host`: Public host | loadcoach/setting_catalog.py (machine) | test_voice_telephone | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.public_port` | `voice-gateway.public_port`: Public port | loadcoach/setting_catalog.py (machine) | test_suite_settings, test_voice_admin, test_voice_gateway +4 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.soundroom_profile` | `voice-gateway.soundroom_profile`: Audio model | loadcoach/setting_catalog.py (voice) | test_voice_gateway | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.startup_seconds` | `voice-gateway.startup_seconds`: Startup timeout | loadcoach/setting_catalog.py (voice) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.telephone` | `voice-gateway.telephone`: Telephone | loadcoach/setting_catalog.py (machine) | test_postgresql, test_schema_streams, test_setting_catalog +14 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice-gateway.turnstile` | `voice-gateway.turnstile`: Turnstile | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, plugin_helpers +145 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice-gateway.turnstile` | `voice-gateway.turnstile`: Turnstile | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, plugin_helpers +147 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.twilio` | `voice-gateway.twilio`: Twilio | loadcoach/setting_catalog.py (machine) | test_settings, test_source_docs, test_twilio_api +5 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.voice` | `voice-gateway.voice`: Voice | loadcoach/setting_catalog.py (machine) | test_account_settings, test_api_guide, test_audio_install_targets +79 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.voice_turnstile` | `voice-gateway.voice_turnstile`: Voice turnstile | loadcoach/setting_catalog.py (machine) | test_voice_admin, test_voice_phone_registration, test_voice_telephone_setup | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1175,9 +1176,9 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting weightroom.chunks_per_collection` | `weightroom.chunks_per_collection`: Chunks per collection | loadcoach/setting_catalog.py (limits) | test_setting_limits | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.chunks_per_source` | `weightroom.chunks_per_source`: Chunks per source | loadcoach/setting_catalog.py (limits) | test_setting_limits | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.collections_per_account` | `weightroom.collections_per_account`: Collections per account | loadcoach/setting_catalog.py (limits) | test_setting_limits | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.compute` | `weightroom.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +156 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.data` | `weightroom.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +241 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.databases` | `weightroom.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +21 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.compute` | `weightroom.compute`: Compute | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +157 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.data` | `weightroom.data`: Data | loadcoach/setting_catalog.py (machine) | fake_llama_server, front_helpers, plugin_helpers +242 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.databases` | `weightroom.databases`: Databases | loadcoach/setting_catalog.py (machine) | test_alembic_history, test_alerts, test_audio_model_install_browser +22 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.default_appearance` | `weightroom.default_appearance`: Default appearance | loadcoach/setting_catalog.py (general) | test_setting_site | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.default_chat_model` | `weightroom.default_chat_model`: Default chat model or role | loadcoach/setting_catalog.py (general) | test_setting_site | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.default_palette` | `weightroom.default_palette`: Default color palette | loadcoach/setting_catalog.py (general) | test_setting_site, test_suite_palettes | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1186,8 +1187,8 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting weightroom.documents_per_collection` | `weightroom.documents_per_collection`: Documents per collection | loadcoach/setting_catalog.py (limits) | test_setting_limits | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.door` | `weightroom.door`: Door | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, test_app +45 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.extraction_max_mib` | `weightroom.extraction_max_mib`: Extraction image upload | loadcoach/setting_catalog.py (limits) | test_setting_limits | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.groups` | `weightroom.groups`: Groups | loadcoach/setting_catalog.py (machine) | front_helpers, test_alert_guidance, test_alerts +97 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.host` | `weightroom.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +80 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.groups` | `weightroom.groups`: Groups | loadcoach/setting_catalog.py (machine) | front_helpers, test_alert_guidance, test_alerts +98 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.host` | `weightroom.host`: Host | loadcoach/setting_catalog.py (machine) | api_shapes, chat_clients, conftest +81 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.image_max_megapixels` | `weightroom.image_max_megapixels`: Image pixels | loadcoach/setting_catalog.py (limits) | test_setting_limits | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.key_file` | `weightroom.key_file`: Key file | loadcoach/setting_catalog.py (machine) | plugin_helpers, test_app_view, test_classifiers +34 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.machines` | `weightroom.machines`: Machines | loadcoach/setting_catalog.py (machine) | conftest, front_helpers, test_alerts +66 | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1221,19 +1222,19 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting weightroom.observation_window_seconds` | `weightroom.observation_window_seconds`: Observation window | loadcoach/setting_catalog.py (alerts) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.origins` | `weightroom.origins`: Origins | loadcoach/setting_catalog.py (machine) | test_image_compare, test_sampler_comparison, test_suite_settings +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.plugins_dir` | `weightroom.plugins_dir`: Plugins dir | loadcoach/setting_catalog.py (machine) | test_database_migration, test_plugin_turnstile, test_postgresql +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.port` | `weightroom.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +48 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.port` | `weightroom.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +50 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.responses_max_mib` | `weightroom.responses_max_mib`: Stored Responses per account size | loadcoach/setting_catalog.py (limits) | test_setting_limits | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.responses_max_records` | `weightroom.responses_max_records`: Stored Responses per account | loadcoach/setting_catalog.py (limits) | test_response_storage, test_setting_limits | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.secure` | `weightroom.secure`: Secure | loadcoach/setting_catalog.py (machine) | test_settings_machine, test_setup_recovery, test_sso_issuer +3 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.site_banner` | `weightroom.site_banner`: Site announcement | loadcoach/setting_catalog.py (general) | test_setting_catalog, test_setting_site, test_settings_history | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.site_name` | `weightroom.site_name`: Site name | loadcoach/setting_catalog.py (general) | test_data_fingerprint, test_setting_site, test_suite_palettes | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.spotter` | `weightroom.spotter`: Spotter | loadcoach/setting_catalog.py (machine) | front_helpers, test_alerts, test_app +46 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.spotter` | `weightroom.spotter`: Spotter | loadcoach/setting_catalog.py (machine) | front_helpers, test_alembic_history, test_alerts +47 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.third_party_services` | `weightroom.third_party_services`: Third-party services to track | loadcoach/setting_catalog.py (alerts) | test_setting_catalog, test_weightroom | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.timezone` | `weightroom.timezone`: Time zone | loadcoach/setting_catalog.py (general) | test_account_designs, test_account_settings, test_console_pages +21 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.toollocker` | `weightroom.toollocker`: Toollocker | loadcoach/setting_catalog.py (machine) | fake_tool_server, test_api_guide, test_app +36 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.toollocker_runs_on_front` | `weightroom.toollocker_runs_on_front`: ToolLocker runs on control node | loadcoach/setting_catalog.py (machine) | test_front_toollocker, test_node_choice | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.trusted_proxies` | `weightroom.trusted_proxies`: Trusted proxies | loadcoach/setting_catalog.py (security) | test_setting_security, test_setup_recovery | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting weightroom.turnstile` | `weightroom.turnstile`: Turnstile | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, plugin_helpers +145 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting weightroom.turnstile` | `weightroom.turnstile`: Turnstile | loadcoach/setting_catalog.py (machine) | benchmark_clients, front_helpers, plugin_helpers +147 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.video_max_height` | `weightroom.video_max_height`: Maximum landscape height | loadcoach/setting_catalog.py (video) | test_video_requests | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.video_max_seconds` | `weightroom.video_max_seconds`: Maximum clip length | loadcoach/setting_catalog.py (video) | test_video_requests | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting weightroom.video_max_width` | `weightroom.video_max_width`: Maximum landscape width | loadcoach/setting_catalog.py (video) | test_video_requests | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1262,7 +1263,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `ability high` | `high` | loadcoach/groups.py | test_app, test_benchmark_manage_designs, test_benchmark_pages +20 | suite-auth abilities (10) |  |  |  |
 | `ability hold` | `hold` | loadcoach/groups.py | test_app, test_cards, test_component_versions +25 | suite-auth abilities (10) |  |  |  |
 | `ability hosted` | `hosted` | loadcoach/groups.py | test_app, test_app_view, test_classifiers +18 | suite-auth abilities (10) |  |  |  |
-| `ability load` | `load` | loadcoach/groups.py | conftest, fake_llama_server, test_alerts +89 | suite-auth abilities (10) |  |  |  |
+| `ability load` | `load` | loadcoach/groups.py | conftest, fake_llama_server, test_alerts +90 | suite-auth abilities (10) |  |  |  |
 | `ability lock` | `lock` | loadcoach/groups.py | plugin_helpers, test_app, test_backups +36 | suite-auth abilities (10) |  |  |  |
 | `ability manage-groups` | `manage-groups` | loadcoach/groups.py | test_app, test_console_pages, test_setting_spending +2 | suite-auth abilities (10) |  |  |  |
 | `ability manage-hosted` | `manage-hosted` | loadcoach/groups.py | test_hosted_front, test_navigation, test_setting_spending | suite-auth abilities (10) |  |  |  |
@@ -1281,7 +1282,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `ability see-summaries` | `see-summaries` | loadcoach/groups.py | test_usage | suite-auth abilities (10) |  |  |  |
 | `ability sign-in` | `sign-in` | loadcoach/groups.py | test_api_guide, test_app, test_app_view +24 | suite-auth abilities (10) |  |  |  |
 | `ability sign-in-page` | `sign-in-page` | loadcoach/groups.py | test_app, test_sso, test_sso_issuer | suite-auth abilities (10) |  |  |  |
-| `ability stop` | `stop` | loadcoach/groups.py | fake_llama_server, test_app, test_benchmark_server_cleanup +61 | suite-auth abilities (10) |  |  |  |
+| `ability stop` | `stop` | loadcoach/groups.py | fake_llama_server, test_app, test_benchmark_server_cleanup +62 | suite-auth abilities (10) |  |  |  |
 | `ability superuser` | `superuser` | loadcoach/groups.py | test_account_settings, test_app, test_benchmark_pages +19 | suite-auth abilities (10) |  |  |  |
 | `ability unload` | `unload` | loadcoach/groups.py | test_app, test_cards, test_console_browser +13 | suite-auth abilities (10) |  |  |  |
 | `ability unlogged` | `unlogged` | loadcoach/groups.py | test_app, test_chat_controls, test_console_browser +12 | suite-auth abilities (10) |  |  |  |
@@ -1292,53 +1293,53 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:680 | api_shapes, conftest, fake_hub +136 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:686 | conftest, test_abstention, test_account_settings +141 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:680 | api_shapes, conftest, fake_hub +138 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:686 | conftest, test_abstention, test_account_settings +142 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach locks` | `loadcoach locks` | loadcoach/cli.py:692 | test_model_install, test_setting_security, test_weightroom | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach unlock` | `loadcoach unlock` | loadcoach/cli.py:704 | test_app, test_cards, test_database_migration +3 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach group` | `loadcoach group` | loadcoach/cli.py:717 | front_helpers, test_alerts, test_allowances +86 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach enable` | `loadcoach enable` | loadcoach/cli.py:723 | fake_llama_server, plugin_helpers, test_app +11 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach disable` | `loadcoach disable` | loadcoach/cli.py:729 | test_app, test_chat_scroll_browser, test_installer_distros +4 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:735 | test_account_settings, test_allowances, test_api_guide +49 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:735 | test_account_settings, test_allowances, test_api_guide +50 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach key` | `loadcoach key` | loadcoach/cli.py:741 | api_shapes, chat_clients, conftest +193 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach unkey` | `loadcoach unkey` | loadcoach/cli.py:747 | test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach password` | `loadcoach password` | loadcoach/cli.py:753 | test_account_designs, test_account_settings, test_app +39 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach temporary` | `loadcoach temporary` | loadcoach/cli.py:763 | test_app, test_chat_controls, test_database_console +16 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach password` | `loadcoach password` | loadcoach/cli.py:753 | test_account_designs, test_account_settings, test_app +40 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach temporary` | `loadcoach temporary` | loadcoach/cli.py:763 | test_app, test_chat_controls, test_database_console +17 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach forget-code` | `loadcoach forget-code` | loadcoach/cli.py:769 | test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach seeds` | `loadcoach seeds` | loadcoach/cli.py:775 | test_suite_crypto | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:797 | fake_nvidia_smi, test_app, test_batch_history +16 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach adjust` | `loadcoach adjust` | loadcoach/cli.py:803 | test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:842 | api_shapes, conftest, fake_hub +136 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:842 | api_shapes, conftest, fake_hub +138 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:848 | fake_nvidia_smi, test_app, test_batch_history +16 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:854 | test_alert_designs, test_app, test_app_view +29 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:860 | conftest, test_abstention, test_account_settings +141 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:860 | conftest, test_abstention, test_account_settings +142 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:866 | api_shapes, conftest, fake_hub +169 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:872 | test_account_settings, test_allowances, test_api_guide +49 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach import` | `loadcoach import` | loadcoach/cli.py:878 | api_shapes, benchmark_clients, chat_clients +390 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:900 | api_shapes, conftest, fake_hub +136 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:872 | test_account_settings, test_allowances, test_api_guide +50 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach import` | `loadcoach import` | loadcoach/cli.py:878 | api_shapes, benchmark_clients, chat_clients +391 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:900 | api_shapes, conftest, fake_hub +138 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:906 | fake_nvidia_smi, test_app, test_batch_history +16 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:912 | test_alert_designs, test_app, test_app_view +29 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:918 | conftest, test_abstention, test_account_settings +141 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:918 | conftest, test_abstention, test_account_settings +142 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:924 | api_shapes, conftest, fake_hub +169 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach order` | `loadcoach order` | loadcoach/cli.py:930 | test_app, test_audio_models_browser, test_batches +38 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach order` | `loadcoach order` | loadcoach/cli.py:930 | test_app, test_audio_models_browser, test_batches +39 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach rename` | `loadcoach rename` | loadcoach/cli.py:936 | test_allowances, test_app, test_chat_controls +27 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach forget-measure` | `loadcoach forget-measure` | loadcoach/cli.py:942 | test_app, test_weightroom | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:948 | test_account_settings, test_allowances, test_api_guide +49 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:948 | test_account_settings, test_allowances, test_api_guide +50 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach verify` | `loadcoach verify` | loadcoach/cli.py:973 | test_allowances, test_app, test_backups +30 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach settings` | `loadcoach settings` | loadcoach/cli.py:1000 | front_helpers, plugin_helpers, test_account_settings +227 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:1028 | api_shapes, conftest, fake_hub +136 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach save` | `loadcoach save` | loadcoach/cli.py:1034 | test_account_settings, test_allowances, test_audio_translations +69 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach settings` | `loadcoach settings` | loadcoach/cli.py:1000 | front_helpers, plugin_helpers, test_account_settings +229 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:1028 | api_shapes, conftest, fake_hub +138 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach save` | `loadcoach save` | loadcoach/cli.py:1034 | test_account_settings, test_allowances, test_audio_translations +70 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach preview` | `loadcoach preview` | loadcoach/cli.py:1047 | test_account_designs, test_alert_designs, test_audio_install_targets +69 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach apply` | `loadcoach apply` | loadcoach/cli.py:1053 | test_app, test_database_consolidation, test_discard_install +19 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach request` | `loadcoach request` | loadcoach/cli.py:1059 | api_shapes, chat_clients, fake_hub +251 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach request` | `loadcoach request` | loadcoach/cli.py:1059 | api_shapes, chat_clients, fake_hub +252 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach renew` | `loadcoach renew` | loadcoach/cli.py:1065 | test_loadouts, test_media_loadouts, test_node_tls +2 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach release` | `loadcoach release` | loadcoach/cli.py:1071 | test_app, test_asgi_stream, test_benchmark_server_cleanup +35 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach delete` | `loadcoach delete` | loadcoach/cli.py:1077 | test_app, test_batches, test_cards +46 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach release` | `loadcoach release` | loadcoach/cli.py:1071 | test_app, test_asgi_stream, test_benchmark_server_cleanup +36 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach delete` | `loadcoach delete` | loadcoach/cli.py:1077 | test_app, test_batches, test_cards +47 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach status` | `loadcoach status` | loadcoach/cli.py:1083 | api_shapes, fake_llama_server, front_helpers +172 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach drain` | `loadcoach drain` | loadcoach/cli.py:1089 | test_app, test_batches, test_console_browser +8 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach unlock` | `loadcoach unlock` | loadcoach/cli.py:1095 | test_app, test_cards, test_database_migration +3 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach clear` | `loadcoach clear` | loadcoach/cli.py:1101 | test_abstention, test_app, test_audio_models_browser +67 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach stop` | `loadcoach stop` | loadcoach/cli.py:1107 | fake_llama_server, test_app, test_benchmark_server_cleanup +61 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach stop` | `loadcoach stop` | loadcoach/cli.py:1107 | fake_llama_server, test_app, test_benchmark_server_cleanup +62 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach peek` | `loadcoach peek` | loadcoach/cli.py:1113 | test_app, test_bookmarkable_views, test_default_node_inventory +5 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach search` | `loadcoach search` | loadcoach/cli.py:1119 | conftest, fake_hub, fake_llama_server +76 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach download` | `loadcoach download` | loadcoach/cli.py:1125 | test_alert_designs, test_app, test_classifier_browser +26 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1346,7 +1347,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach fingerprints` | `loadcoach fingerprints` | loadcoach/cli.py:1149 | test_app, test_benchmark_pages, test_bookmarkable_views +12 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command spotter serve` | `spotter serve` | spotter/app.py:864 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command toollocker serve` | `toollocker serve` | toollocker/door.py:595 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command turnstile serve` | `turnstile serve` | turnstile/app.py:4183 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command turnstile serve` | `turnstile serve` | turnstile/app.py:4196 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1293 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice serve` | `voice serve` | voice/service.py:840 | conftest, fake_tool_server, test_alert_desk +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command weightroom pair` | `weightroom pair` | weightroom/app.py:6469 | test_benchmark_results, test_database_consolidation, test_model_image_settings +6 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1357,12 +1358,12 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command weightroom log-from` | `weightroom log-from` | weightroom/app.py:6591 | test_log_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg status` | `owg status` | scripts/owg | fake_llama_server, front_helpers, test_app +73 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg start` | `owg start` | scripts/owg | test_alert_desk, test_app, test_arithmetic_hardening +22 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command owg stop` | `owg stop` | scripts/owg | fake_llama_server, test_app, test_benchmark_server_cleanup +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command owg stop` | `owg stop` | scripts/owg | fake_llama_server, test_app, test_benchmark_server_cleanup +25 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg restart` | `owg restart` | scripts/owg | test_app, test_compose_mode, test_engine_upgrades +14 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg logs` | `owg logs` | scripts/owg | test_account_designs, test_compose_mode, test_image_install_docker +2 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg update` | `owg update` | scripts/owg | test_engine_build_tools, test_installer_update, test_llamacpp_setup +4 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg rollback` | `owg rollback` | scripts/owg | test_compose_mode | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command owg upgrade` | `owg upgrade` | scripts/owg | test_engine_upgrades | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command owg upgrade` | `owg upgrade` | scripts/owg | test_compose_mode, test_engine_upgrades | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg repair` | `owg repair` | scripts/owg | test_installer, test_setup_recovery | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg install` | `owg install` | scripts/owg | test_audio_models_browser, test_discard_install, test_documentation +7 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg discard-install` | `owg discard-install` | scripts/owg | test_discard_install | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1457,7 +1458,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `installer install.sh --no-backup` | install.sh --no-backup: used by neither | install.sh | test_setup_recovery | kept (owner, 2026-12-21) |  |  |  |
 | `installer install.sh -h` | install.sh -h: used by both | install.sh | fake_llama_server, test_app, test_installer +1 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install.sh --help` | install.sh --help: used by both | install.sh | fake_llama_server, test_app, test_identity_bundle +4 | kept (owner, 2026-12-21) |  |  |  |
-| `installer install-suite.sh --check` | install-suite.sh --check: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_engine_upgrades, test_env_example, test_installer +2 | kept (owner, 2026-12-21) |  |  |  |
+| `installer install-suite.sh --check` | install-suite.sh --check: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_alembic_history, test_engine_upgrades, test_env_example +3 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --dry-run` | install-suite.sh --dry-run: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_install_components, test_installer, test_sdcpp +2 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --services` | install-suite.sh --services: used by both, through install.sh | scripts/install-suite.sh | test_install_components, test_installer, test_installer_distros +3 | kept (owner, 2026-12-21) |  |  |  |
 | `installer install-suite.sh --preset` | install-suite.sh --preset: used by neither (direct runs of install-suite.sh only) | scripts/install-suite.sh | test_installer | kept (owner, 2026-12-21) |  |  |  |

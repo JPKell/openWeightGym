@@ -161,6 +161,7 @@ issuer shows the error on its own page.
 | `groups` | `groups`: a list with the account's openWeightGym group |
 | `owg-models` | The access token also works as an API key on the model API, if the app is allowed it |
 | `owg-account` | The registered sign-in page only: change the person's own password and authenticator |
+| `owg-console` | openWeightGym's own console only (client ID `console`); any other app that asks for it is refused with `invalid_scope` |
 | `offline_access` | Keep refreshing after shared sign-out. Requires **Allows offline access** on the app registration and a group that allows offline grants |
 
 People are asked to agree to an app's scopes the first time, unless the administrator marked the

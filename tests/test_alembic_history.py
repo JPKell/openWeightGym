@@ -29,7 +29,7 @@ from db.database import Database
 from db.migrations import Migration, apply_frozen, run
 from db.models_source import FRONT_STORES, NODE_STORES, streams
 from db.schemas import SPOTTER, STREAMS
-from db.transfer import create_schema
+from db.transfer import create_schema, creation_order
 
 ROOT = Path(__file__).resolve().parent.parent
 ALL_STORES = sorted({**FRONT_STORES, **NODE_STORES})
@@ -49,8 +49,9 @@ def ledger_of(path: Path) -> list[tuple[str, int, str]]:
 
 def test_the_history_is_one_linear_branch_per_frozen_stream():
     found = check()
-    assert found == {stream: base_revision(stream) for stream in STREAMS}  # nothing after the bases yet
-    for stream in STREAMS:
+    assert set(found) == set(STREAMS)
+    for stream in STREAMS:  # each branch runs from its frozen base to its newest revision
+        assert base_revision(stream) in [one.revision for one in scripts().iterate_revisions(found[stream], "base")]
         module = scripts().get_revision(base_revision(stream)).module
         assert module.FROZEN_VERSIONS == len(STREAMS[stream]) and module.branch_labels == (stream,)
 
@@ -61,10 +62,16 @@ def test_alembic_makes_the_schema_the_services_made_before_it(store, tmp_path):
     with before.connection() as connection:
         create_schema(before, connection, streams(store))
     made = Database.sqlite(tmp_path / "alembic.db")
-    newest = heads()
-    assert upgrade(made, streams(store)) == {stream: newest[stream] for stream in streams(store)} == current(made)
+    with made.connection() as connection:  # the base revisions alone make what the frozen streams made
+        for stream in creation_order({name: len(STREAMS[name]) for name in streams(store)}):
+            migrate_stream(made, connection, stream, destination=base_revision(stream))
+        connection.commit()
     assert schema_of(tmp_path / "alembic.db") == schema_of(tmp_path / "before.db")
     assert ledger_of(tmp_path / "alembic.db") == ledger_of(tmp_path / "before.db")
+    newest = heads()  # and a store from before, stamped and upgraded, matches a new one at the newest revisions
+    assert upgrade(made, streams(store)) == {stream: newest[stream] for stream in streams(store)} == current(made)
+    assert upgrade(before, streams(store)) == current(made)
+    assert schema_of(tmp_path / "alembic.db") == schema_of(tmp_path / "before.db")
     assert upgrade(made, streams(store)) == current(made)  # again: nothing changes
 
 
@@ -239,7 +246,13 @@ def test_the_models_name_every_table_and_column_of_each_store(store, tmp_path):
     database = Database.sqlite(tmp_path / "store.db")
     with database.connection() as connection:
         create_schema(database, connection, streams(store))
-        tables = {name: {row[1] for row in connection.execute(f'PRAGMA table_info("{name}")')} for name in database.tables(connection)}
+    upgrade(database, streams(store))  # the models describe each stream at its newest revision
+    with database.connection() as connection:
+        tables = {
+            name: {row[1] for row in connection.execute(f'PRAGMA table_info("{name}")')}
+            for name in database.tables(connection)
+            if name != "alembic_version"
+        }
     assert {table.name: {column.name for column in table.columns} for table in STORES[store].tables.values()} == tables
 
 
