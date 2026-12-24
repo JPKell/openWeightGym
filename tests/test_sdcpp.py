@@ -90,7 +90,7 @@ def test_component_placement_shares_only_a_qualified_workflow_of_this_or_an_earl
     library=Models(':memory:');library.put('flux',settings)
     runner=Runner(Config(gpus=('CUDA0','CUDA1'),card_margin=256),None,models=library)
     runner.builds[('sdcpp','sd-server')]=(None,'sdcpp:current')
-    monkeypatch.setattr(runner,'cpu_room',lambda *a:[])
+    monkeypatch.setattr(runner,'cpu_room',lambda *a,**k:[])
     resident=Server('text',('CUDA1',),{'flags':{'model':'text.gguf','ctx-size':512}},ready=True,mib=[3000],process=SimpleNamespace(pid=123))
     runner.servers['text']=resident;runner.holds[('text','owner')]=time.monotonic()+60
     runner.seen={'cards':{0:{'total':16000,'used':0},1:{'total':16000,'used':3000}},'pids':{123:{1:3000}}}

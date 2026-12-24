@@ -100,7 +100,8 @@ db = ["alembic/*.py", "alembic/*.mako", "alembic/versions/*.py"]
     # Ship only the shared observation/signature/storage dependencies, never openWeightGym settings.
     for name in ('__init__.py', 'observability.py', 'observation_store.py', 'log.py', 'statement.py',
                  'client_origin.py', 'users.py', 'groups.py', 'machine_identity.py', 'usage.py',
-                 'preferences.py', 'setting_catalog.py', 'suite_crypto.py', 'suite_settings.py', 'setting_names.py'):
+                 'preferences.py', 'schedule_time.py', 'setting_catalog.py', 'suite_crypto.py', 'suite_settings.py',
+                 'setting_names.py'):
         files['loadcoach/'+name] = (shared.parent/'loadcoach'/name).read_bytes()
     # The shared schema catalogue also names the media ledgers, so their schema modules travel with it.
     for package in ('mirrorwall', 'soundroom'):
