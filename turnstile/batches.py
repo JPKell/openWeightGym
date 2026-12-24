@@ -20,6 +20,7 @@ from loadcoach.batches import ENDPOINTS, Batches, lines_of, uploaded
 from loadcoach.users import User
 from loadcoach.setting_catalog import default_for
 from turnstile.accounts import address, error, read_json
+from turnstile import api
 
 
 class Pins:
@@ -393,7 +394,7 @@ class FrontBatches:
 
     async def batch_start(self, request: Request, user: User, user_for) -> Response:
         """Validate the uploaded lines and create a durable batch."""
-        asked = await read_json(request, {"input_file_id", "endpoint", "completion_window", "metadata"})
+        asked = await read_json(request, api.names(api.Batch))
         if isinstance(asked, Response):
             return asked
         file = self.theirs(user, self.store.file(str(asked.get("input_file_id", ""))))

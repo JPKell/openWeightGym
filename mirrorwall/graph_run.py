@@ -17,10 +17,10 @@ import secrets
 from PIL import Image
 
 from mirrorwall import graph
+from mirrorwall import api
 
 # The fields an image API caller may send with a workflow:<name> model.
-CALLER_FIELDS = {'model', 'prompt', 'negative_prompt', 'size', 'seed', 'n', 'image', 'workflow_inputs', 'stream', 'user',
-                 'response_format', 'output_format', 'quality', 'background', 'moderation'}
+CALLER_FIELDS = api.names(api.WorkflowCall)
 MAX_ITEMS = 16
 ASSET_ID = re.compile(r'image_[0-9a-f]{32}')
 WORKFLOW_MODEL = re.compile(r'workflow:([a-z0-9][a-z0-9._-]{0,79})(?:@([1-9][0-9]{0,8}))?')

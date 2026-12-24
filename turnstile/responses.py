@@ -20,6 +20,7 @@ from weightroom.extraction import MAX_BODY, Problem, image_upload, schema_checke
 from weightroom.response_store import normalized_input, owner_of, response_object
 from loadcoach.groups import LEVELS
 from loadcoach.observability import LABEL
+from turnstile import api
 
 
 FUNCTION_NAME = re.compile(r'^[a-zA-Z0-9_-]{1,64}$')
@@ -116,8 +117,7 @@ def append_input(messages, item):
 
 def chat_request(body):
     """Validate Responses input and build an ordinary chat request."""
-    allowed = {'model', 'input', 'instructions', 'text', 'store', 'stream', 'max_output_tokens', 'temperature', 'top_p', 'previous_response_id', 'background', 'truncation', 'tools', 'tool_choice', 'parallel_tool_calls', 'project', 'conversation', 'operation'}
-    if body.keys() - allowed:
+    if body.keys() - api.names(api.Responses):
         raise Problem('Unsupported Responses parameter.', 400, 'unsupported_parameter')
     for field in ('project', 'conversation', 'operation'):
         if field in body and (not isinstance(body[field], str) or not LABEL.fullmatch(body[field])):

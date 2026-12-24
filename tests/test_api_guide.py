@@ -126,8 +126,9 @@ def test_thinking_section_matches_the_code():
     """Each claim of the Thinking section rests on one source fact; this fails when one changes."""
     written = text()
     assert '"chat_template_kwargs": {"enable_thinking": false}' in written and '"reasoning_effort"' in written
-    # Responses builds its chat request from an allowlist without `reasoning`, so the brief says it is refused.
-    assert 'reasoning' not in literal_set(function('turnstile/responses.py', 'chat_request'), 'model')
+    # The Responses body model has no `reasoning` field, so the brief says it is refused.
+    from turnstile import api
+    assert 'reasoning' not in api.names(api.Responses)
     assert '`reasoning` output item' in written and 'reasoning_tokens' in written
     responses = (ROOT / 'turnstile/responses.py').read_text(encoding='utf-8')
     assert "message.get('reasoning_content')" in responses and "'reasoning_tokens'" in responses

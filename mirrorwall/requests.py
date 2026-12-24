@@ -8,6 +8,7 @@ import email
 import email.policy
 
 from mirrorwall import model
+from mirrorwall import api
 
 MAX_IMAGE_BYTES=20*1024*1024
 MAX_REQUEST_BYTES=60*1024*1024
@@ -248,11 +249,7 @@ def checked_request(asked,settings=None):
     """Normalize supported OpenAI fields and explicit openWeightGym image extensions."""
     if not isinstance(asked,dict):
         raise ValueError("Image request must be an object.")
-    allowed={"model","prompt","negative_prompt","n","size","width","height","steps","seed","guidance","cfg_scale",
-             "sampler","scheduler","references","image","mask","strength","loras","upscale","stream","partial_images",
-             "response_format","output_format","user","quality","background","moderation","metadata","live_previews","reference_megapixels","detail_resize",
-             "advanced","upscale_with","control"}
-    unknown=asked.keys()-allowed
+    unknown=asked.keys()-api.names(api.Image)
     if unknown:
         raise ValueError("Unsupported image settings: "+", ".join(sorted(unknown)))
     if not isinstance(asked.get("model"),str) or not asked["model"]:

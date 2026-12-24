@@ -4,10 +4,10 @@ import binascii
 import math
 
 from soundroom import model
+from soundroom import api
 
 MAX_REQUEST_BYTES = 96 * 1024 * 1024
-GENERATION_FIELDS = {"model", "prompt", "lyrics", "instrumental", "duration", "seed", "n", "mode", "audio",
-                     "repaint_start", "repaint_end", "options", "loop", "stream", "user"}
+GENERATION_FIELDS = api.names(api.Generation)
 
 
 def number(value, label, low, high):
@@ -90,10 +90,10 @@ def checked_generation(asked, settings):
     return resolved
 
 
-SPEECH_FIELDS = {"model", "input", "voice", "voice_id", "voice_audio", "voice_text", "instructions", "response_format", "speed", "seed", "options", "stream_format", "user"}
-SCRIPT_FIELDS = {"model", "script", "seed", "gap", "options", "stream", "user"}
+SPEECH_FIELDS = api.names(api.Speech)
+SCRIPT_FIELDS = api.names(api.Script)
 LINE_FIELDS = {"text", "voice", "voice_audio", "voice_text", "instructions"}
-TRANSCRIPTION_FIELDS = {"model", "file", "language", "prompt", "response_format", "timestamp_granularities", "temperature", "user"}
+TRANSCRIPTION_FIELDS = api.names(api.Transcription)
 SPEECH_FORMATS = ("wav", "mp3", "flac", "opus", "pcm")
 STREAM_FORMATS = ("audio", "sse")
 TRANSCRIPT_FORMATS = ("json", "text", "srt", "vtt", "verbose_json")

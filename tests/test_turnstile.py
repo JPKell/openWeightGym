@@ -363,7 +363,7 @@ def test_turnstile_routes_are_fastapi_routes_that_read_their_own_requests(tmp_pa
 
 
 def test_turnstile_owg_bodies_are_models_that_describe_their_routes(tmp_path):
-    """Phase 7 step 2: each /owg JSON body is a model in turnstile/api.py, with the fields its literal set had."""
+    """Phase 7 step 2: each /owg and /v1 JSON body Turnstile checks is a model in turnstile/api.py."""
     from fastapi.routing import APIRoute
 
     from turnstile import api
@@ -376,7 +376,7 @@ def test_turnstile_owg_bodies_are_models_that_describe_their_routes(tmp_path):
         schema = route.openapi_extra["requestBody"]["content"]["application/json"]["schema"]
         assert schema["title"] == model.__name__ and schema["additionalProperties"] is False
         assert set(schema["properties"]) == api.names(model), path
-    assert set(api.BODIES.values()) == set(api.Body.__subclasses__())
+    assert set(api.BODIES.values()) == set(api.Body.__subclasses__()) - set(api.NO_ROUTE)
     assert sum(bool(route.openapi_extra) for route in routes) == len(api.BODIES)
     # The fields each handler accepted before the models, so no answer changes.
     assert api.names(api.OwnPassword) == {"password", "new_password"}

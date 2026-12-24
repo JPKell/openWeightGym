@@ -16,6 +16,7 @@ from turnstile.accounts import address, key_of, signed_in
 from turnstile.app_view import without_identity
 from turnstile.extractions import PRIVATE
 from weightroom.extraction import Problem
+from turnstile import api
 
 
 # Both media frontends keep their owners in the same logical store as the batch executor.
@@ -30,7 +31,7 @@ JOBS = """
 """
 
 ACTIVE = frozenset({'validating', 'in_progress', 'finalizing', 'paused', 'cancelling'})
-BACKGROUND_FIELDS = ('background', 'project', 'conversation', 'operation')
+BACKGROUND_FIELDS = tuple(api.Background.model_fields)  # in order: `background` first
 
 
 def app_context(request, user, body, users, sso, *, background=True):

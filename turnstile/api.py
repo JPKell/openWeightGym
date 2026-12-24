@@ -6,7 +6,9 @@ Every field is `Any`, because each handler checks its own values and answers wit
 a typed field here would refuse what is accepted today. The models keep the field lists in one place, and
 `turnstile/api_contract.py` reads them for the app-builder brief and the public OpenAPI document.
 
-`/v1` bodies come later (the plan's "/v1 last").
+The `/v1` bodies Turnstile checks itself are here too. Those checked by the images, video and audio services
+are in `mirrorwall/api.py` and `soundroom/api.py`, rerank and Classifier in `loadcoach/api.py`; the OpenAI-compatible
+chat, completions and embeddings bodies are passed to LoadCoach unchanged and have no model.
 """
 
 from __future__ import annotations
@@ -175,6 +177,58 @@ class ClassifierTool(Body):
     sensitivity: Any = None
 
 
+# ---- /v1 bodies Turnstile checks itself -----------------------------------------------------------------
+
+
+class Responses(Body):
+    """POST /v1/responses: a Responses request."""
+
+    model: Any = None
+    input: Any = None
+    instructions: Any = None
+    text: Any = None
+    store: Any = None
+    stream: Any = None
+    max_output_tokens: Any = None
+    temperature: Any = None
+    top_p: Any = None
+    previous_response_id: Any = None
+    background: Any = None
+    truncation: Any = None
+    tools: Any = None
+    tool_choice: Any = None
+    parallel_tool_calls: Any = None
+    project: Any = None
+    conversation: Any = None
+    operation: Any = None
+
+
+class Batch(Body):
+    """POST /v1/batches: start a batch from an uploaded file."""
+
+    input_file_id: Any = None
+    endpoint: Any = None
+    completion_window: Any = None
+    metadata: Any = None
+
+
+class Hold(Body):
+    """POST /v1/holds and /v1/holds/{id}: keep local models loaded on a node."""
+
+    models: Any = None
+    seconds: Any = None
+    node: Any = None
+
+
+class Background(Body):
+    """The fields a media request adds to run as a background job with app context (`turnstile/media_jobs.py`)."""
+
+    background: Any = None
+    project: Any = None
+    conversation: Any = None
+    operation: Any = None
+
+
 # The routes each model describes in Turnstile's OpenAPI document, as (METHOD, path) in Starlette's path syntax.
 BODIES: dict[tuple[str, str], type[Body]] = {
     ("POST", "/owg/sso/challenges/{challenge}/sign-in"): SignIn,
@@ -195,4 +249,10 @@ BODIES: dict[tuple[str, str], type[Body]] = {
     ("POST", "/owg/extractions"): Extraction,
     ("PATCH", "/owg/extractions/{job}/review"): ExtractionReview,
     ("POST", "/owg/classifier-tools/classify"): ClassifierTool,
+    ("POST", "/v1/responses"): Responses,
+    ("POST", "/v1/batches"): Batch,
 }
+
+# Models with no route of their own: holds are answered inside the catch-all route, and the background fields
+# are added to the image and audio bodies.
+NO_ROUTE = (Hold, Background)

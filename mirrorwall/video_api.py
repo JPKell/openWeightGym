@@ -14,6 +14,7 @@ from starlette.routing import Route
 from loadcoach import observability as observation
 from mirrorwall.front import error
 from mirrorwall.video import checked_request
+from mirrorwall import api
 
 
 async def prepare(front,request,user,body):
@@ -239,7 +240,7 @@ class Videos:
             observation.silence()
         try:
             body=await self.front.read_json(request)
-            if body.keys()!={'b64_json'}:
+            if body.keys()!=api.names(api.VideoPoster):
                 raise ValueError('Supply only a base64 poster image.')
             self.front.store.poster(user.identity,row['asset_id'],base64.b64decode(body['b64_json'],validate=True))
             return JSONResponse({'id':row['id'],'poster_available':True},201)

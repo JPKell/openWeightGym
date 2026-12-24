@@ -5,6 +5,7 @@ import re
 from loadcoach.platform_services import VIDEO_FAMILIES as FAMILIES
 from mirrorwall import model
 from mirrorwall.requests import encoded_image
+from mirrorwall import api
 
 COMPONENTS=('vae','text_encoder','high_noise_diffusion_model','audio_vae','embeddings_connectors',
             'byt5','clip_vision','latent_upscaler','tae')
@@ -109,10 +110,7 @@ def checked_request(asked, settings=None, *, capabilities=None, account_limits=N
     """
     if not isinstance(asked,dict):
         raise ValueError('Video request must be an object.')
-    allowed={'model','prompt','negative_prompt','size','width','height','seconds','fps','frames','seed','steps',
-             'guidance','sampler','scheduler','flow_shift','high_noise_steps','high_noise_guidance','moe_boundary',
-             'input_reference','init_image','end_image','reference_images','control_video','vace_strength',
-             'loras','soundtrack','vae_tiling','temporal_tiling','hires','output_format','metadata','stream','live_previews'}
+    allowed=api.names(api.Video)
     if asked.keys()-allowed:
         raise ValueError('Unsupported video settings: '+', '.join(sorted(asked.keys()-allowed)))
     if not isinstance(asked.get('model'),str) or not asked['model']:

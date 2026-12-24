@@ -94,7 +94,7 @@ from loadcoach.platform_services import PlatformServices, PlatformServiceGate, S
 
 # Headers that belong to one connection, not to the request. They are made afresh on each side.
 HOP_HEADERS = {"connection", "content-length", "host", "keep-alive", "te", "trailer", "transfer-encoding", "upgrade"}
-HOLD_FIELDS = {"models", "seconds", "node"}  # POST /v1/holds
+HOLD_FIELDS = api.names(api.Hold)  # POST /v1/holds
 HOLD_WAIT = 900  # seconds a new set hold may take to load its models
 NODE_HEADER = "x-suite-node"  # names the node a request is for, as ?node= does
 NO_WAKE = "x-turnstile-no-wake"  # a request with this header is never held to wake compute

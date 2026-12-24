@@ -17,6 +17,7 @@ import re
 import secrets
 import time
 import wave
+from soundroom import api
 
 RATE = 16000
 MOST_SECONDS = 4 * 3600
@@ -27,8 +28,7 @@ UNFINISHED_PER_OWNER = 4
 KEPT_PER_OWNER = 50
 RUNNING_AT_ONCE = 2
 FORMATS = ("json", "text", "srt", "vtt", "verbose_json")
-JOB_FIELDS = {"model", "file", "language", "prompt", "response_format", "temperature", "user",
-              "async", "diarization_model", "chunk_seconds"}
+JOB_FIELDS = api.names(api.TranscriptionJob)
 
 
 async def decoded(content):

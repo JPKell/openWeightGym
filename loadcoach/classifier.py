@@ -6,6 +6,7 @@ import secrets
 import time
 from functools import lru_cache
 from pathlib import Path
+from loadcoach import api
 
 MAX_BODY = 65536
 NATIVE_PATHS = ('/v1/systemone', '/v1/classifier')
@@ -55,7 +56,7 @@ def _payload(value):
 
 def validate(body, choice_limit=255):
     """Normalize chat state and reject malformed work before model admission."""
-    if not isinstance(body, dict) or body.keys() - {'model', 'state', 'messages', 'questions', 'files', 'images', 'node'}:
+    if not isinstance(body, dict) or body.keys() - api.names(api.Classifier):
         raise Invalid('Use model, state (or messages), questions and optional images/files and node.')
     if not isinstance(body.get('model'), str) or not body['model'].strip():
         raise Invalid('Choose a classifier model.')

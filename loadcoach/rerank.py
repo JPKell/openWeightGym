@@ -1,9 +1,11 @@
 """Bounded Jina/Cohere-shaped rerank requests and the public short-path alias."""
 
+from loadcoach import api
+
 
 def checked(body):
     """Validate the text-only public contract while preserving the forwarded fields exactly."""
-    if not isinstance(body, dict) or body.keys() - {'model', 'query', 'documents', 'top_n', 'return_documents'}:
+    if not isinstance(body, dict) or body.keys() - api.names(api.Rerank):
         raise ValueError('Rerank accepts model, query, documents, top_n and return_documents.')
     if not isinstance(body.get('query'), str) or not body['query'].strip():
         raise ValueError('query must be nonempty text.')

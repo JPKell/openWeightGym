@@ -276,3 +276,32 @@ class AudioPackage(Body):
     action: Any = None
     family: Any = None
     package: Any = None
+
+
+# ---- /v1 bodies read inside the `/v1/{path:path}` route, on compute nodes and the control node alike ----------
+
+
+class Rerank(Body):
+    """POST /v1/rerank: rank documents against a query (`loadcoach/rerank.py`)."""
+
+    model: Any = None
+    query: Any = None
+    documents: Any = None
+    top_n: Any = None
+    return_documents: Any = None
+
+
+class Classifier(Body):
+    """POST /v1/classifier and /v1/systemone: typed questions about a conversation (`loadcoach/classifier.py`)."""
+
+    model: Any = None
+    state: Any = None
+    messages: Any = None
+    questions: Any = None
+    files: Any = None
+    images: Any = None
+    node: Any = None
+
+
+# The models above that describe no route of their own: they are read inside `/v1/{path:path}`.
+V1 = (Rerank, Classifier)

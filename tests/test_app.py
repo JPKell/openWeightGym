@@ -3412,7 +3412,7 @@ def test_loadcoach_routes_are_fastapi_routes_that_read_their_own_requests(fake_l
     paths = [route.path for route in routes]
     assert paths[-1] == "/v1/{path:path}" and paths.index("/v1/batches/{number}/cancel") < paths.index("/v1/{path:path}")
     described = {route.openapi_extra["requestBody"]["content"]["application/json"]["schema"]["title"] for route in routes if route.openapi_extra}
-    assert described == {model.__name__ for model in api.Body.__subclasses__()}
+    assert described == {model.__name__ for model in api.Body.__subclasses__()} - {model.__name__ for model in api.V1}
     with TestClient(app) as caller:
         refused = caller.post("/loadcoach/hold", json={"model": "x", "seconds": 1, "extra": 1})
         assert refused.status_code == 400 and refused.json()["error"]["message"] == "The body may set ['model', 'seconds'], nothing else."

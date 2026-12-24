@@ -96,5 +96,5 @@ warn_unused_configs = true
 # New modules are listed below with strict checking and must stay at zero.
 
 [[tool.mypy.overrides]]
-module = ["loadcoach.suite_log", "loadcoach.suite_health", "loadcoach.suite_errors", "loadcoach.data_fingerprint", "loadcoach.suite_settings", "loadcoach.suite_crypto", "turnstile.asgi_stream", "turnstile.node_backups", "loadcoach.suite_app", "loadcoach.suite_events", "spotter.api", "toollocker.api", "voice.api", "loadcoach.api", "turnstile.api", "db.move", "db.alembic_history", "db.models_source", "db.upgrade"]
+module = ["loadcoach.suite_log", "loadcoach.suite_health", "loadcoach.suite_errors", "loadcoach.data_fingerprint", "loadcoach.suite_settings", "loadcoach.suite_crypto", "turnstile.asgi_stream", "turnstile.node_backups", "loadcoach.suite_app", "loadcoach.suite_events", "spotter.api", "toollocker.api", "voice.api", "loadcoach.api", "turnstile.api", "mirrorwall.api", "soundroom.api", "db.move", "db.alembic_history", "db.models_source", "db.upgrade"]
 strict = true

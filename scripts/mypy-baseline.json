@@ -200,7 +200,7 @@
  "turnstile/accesses.py": 3,
  "turnstile/accounts.py": 36,
  "turnstile/allowances.py": 33,
- "turnstile/api_contract.py": 93,
+ "turnstile/api_contract.py": 70,
  "turnstile/app.py": 590,
  "turnstile/app_view.py": 8,
  "turnstile/artifacts.py": 68,

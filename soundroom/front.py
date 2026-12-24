@@ -15,12 +15,13 @@ from loadcoach import observability as observation
 from soundroom import stream
 from soundroom.requests import MAX_REQUEST_BYTES
 from loadcoach.content_limits import value as limit_value
+from soundroom import api
 
 GENERATION = "/v1/audio/generations"
 FORMATS = {"wav": ("audio/wav", ["-c:a", "pcm_s16le", "-f", "wav"]), "flac": ("audio/flac", ["-c:a", "flac", "-f", "flac"]),
            "mp3": ("audio/mpeg", ["-c:a", "libmp3lame", "-q:a", "2", "-f", "mp3"]), "opus": ("audio/ogg", ["-c:a", "libopus", "-b:a", "160k", "-f", "ogg"])}
 OUTPUT_KIND = {"music": "take", "sound": "sound", "speech": "speech", "clone": "speech", "design": "speech"}
-VOICE_FIELDS = {"name", "description", "reference_audio", "asset", "reference_text", "transcription_model", "model", "consent", "metadata"}
+VOICE_FIELDS = api.names(api.Voice)
 CONSENT_FIELDS = {"speaker_name", "statement", "recorded_at", "method", "evidence_audio"}
 CONSENT_REQUIRED = CONSENT_FIELDS - {"evidence_audio"}
 VOICE_SECONDS = 60

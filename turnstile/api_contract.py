@@ -5,6 +5,9 @@ from functools import lru_cache
 from pathlib import Path
 import re
 
+from loadcoach import api as model_api
+from mirrorwall import api as images_api
+from soundroom import api as audio_api
 from turnstile import api
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,16 +94,17 @@ def realtime_fields():
 
 
 def code_fields():
-    """Each field list in the brief, read from its validator's allowlist or, for `/owg` bodies, its model."""
+    """Each field list in the brief: a body's from its model, a nested object's from its validator's allowlist."""
     soundroom = 'soundroom/requests.py'
     responses, images = 'turnstile/responses.py', 'mirrorwall/requests.py'
     inputs = function(responses, 'append_input')
     advanced = function(images, 'checked_advanced')
     classifier, shim = function('loadcoach/classifier.py', 'validate'), function('loadcoach/classifier.py', 'shim_request')
+    background = api.names(api.Background)
     return {
         'Strata chat': literal_set(function('engines/strata/runtime.py', 'checked_request'), 'min_p'),
         'Agent chat': literal_set(function('plugins/_runtime.py', 'chat'), 'reasoning_effort', ast.Tuple),
-        'Responses': literal_set(function(responses, 'chat_request'), 'previous_response_id'),
+        'Responses': api.names(api.Responses),
         'Responses message item': literal_set(inputs, 'role'),
         'Responses image part': literal_set(inputs, 'image_url'),
         'Responses function_call item': literal_set(inputs, 'arguments'),
@@ -120,26 +124,26 @@ def code_fields():
         'Image hires': literal_set(advanced, 'denoising_strength'),
         'Image control': literal_set(function(images, 'checked_control'), 'edges'),
         'Image upscale_with': literal_set(function(images, 'checked_upscale_with'), 'tile'),
-        'Workflow call': set(constant('mirrorwall/graph_run.py', 'CALLER_FIELDS')),
+        'Workflow call': images_api.names(images_api.WorkflowCall),
         'Script line': set(constant(soundroom, 'LINE_FIELDS')),
-        'Video poster': literal_set(function('mirrorwall/video_api.py', 'poster'), 'b64_json'),
+        'Video poster': images_api.names(images_api.VideoPoster),
         'File upload form': subscripts(function('turnstile/batches.py', 'file_upload'), 'form'),
         'Extraction preset': api.names(api.ExtractionPreset),
         'Extraction review': api.names(api.ExtractionReview),
-        'Image': literal_set(function('mirrorwall/requests.py', 'checked_request'), 'prompt') | set(constant('turnstile/media_jobs.py', 'BACKGROUND_FIELDS')),
-        'Video': literal_set(function('mirrorwall/video.py', 'checked_request'), 'prompt'),
-        'Speech': set(constant(soundroom, 'SPEECH_FIELDS')),
-        'Transcription': set(constant(soundroom, 'TRANSCRIPTION_FIELDS')),
-        'Music and sound': set(constant(soundroom, 'GENERATION_FIELDS')) | set(constant('turnstile/media_jobs.py', 'BACKGROUND_FIELDS')),
-        'Script': set(constant(soundroom, 'SCRIPT_FIELDS')) | set(constant('turnstile/media_jobs.py', 'BACKGROUND_FIELDS')),
-        'Voice': set(constant('soundroom/front.py', 'VOICE_FIELDS')),
-        'Hold': set(constant('turnstile/app.py', 'HOLD_FIELDS')),
-        'Transcription job': set(constant('soundroom/longform.py', 'JOB_FIELDS')),
+        'Image': images_api.names(images_api.Image) | background,
+        'Video': images_api.names(images_api.Video),
+        'Speech': audio_api.names(audio_api.Speech),
+        'Transcription': audio_api.names(audio_api.Transcription),
+        'Music and sound': audio_api.names(audio_api.Generation) | background,
+        'Script': audio_api.names(audio_api.Script) | background,
+        'Voice': audio_api.names(audio_api.Voice),
+        'Hold': api.names(api.Hold),
+        'Transcription job': audio_api.names(audio_api.TranscriptionJob),
         **realtime_fields(),
         'Voice consent': set(constant('soundroom/front.py', 'CONSENT_FIELDS')),
-        'Rerank': literal_set(function('loadcoach/rerank.py', 'checked'), 'query'),
-        'Classifier': literal_set(function('loadcoach/classifier.py', 'validate'), 'questions'),
-        'Batch': literal_set(function('turnstile/batches.py', 'batch_start'), 'input_file_id'),
+        'Rerank': model_api.names(model_api.Rerank),
+        'Classifier': model_api.names(model_api.Classifier),
+        'Batch': api.names(api.Batch),
         'Extraction': api.names(api.Extraction),
         'Batch endpoints': set(constant('loadcoach/batches.py', 'ENDPOINTS')),
         'Sign-in page sign-in': api.names(api.SignIn),
