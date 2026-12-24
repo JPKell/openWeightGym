@@ -71,7 +71,7 @@ build-backend = "setuptools.build_meta"
 name = "suite-adapter-runtime"
 version = "1.0.0"
 requires-python = ">=3.11"
-dependencies = ["starlette", "uvicorn", "httpx", "jsonschema==4.26.0", "sqlalchemy==2.1.10", "alembic==1.20.1"]
+dependencies = ["starlette", "uvicorn", "httpx", "jsonschema==4.26.0", "sqlalchemy==2.0.59", "alembic==1.20.1"]
 [project.scripts]
 suite-adapter = "plugins._runtime:main"
 [tool.setuptools]

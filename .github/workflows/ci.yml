@@ -27,7 +27,7 @@ jobs:
         with: {version: "0.13.6", python-version: "3.13"}  # what k-srv and the nodes run
       - name: System programs the tests use (backup encryption, audio and video)
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends age ffmpeg
-      - run: uv sync --extra dev --extra benchmarks --extra postgresql --extra knowledge --group lint
+      - run: uv sync --extra dev --extra benchmarks --extra postgresql --extra knowledge --extra console --group lint
       - name: Lint and format
         run: uv run scripts/lint.sh
       - name: mypy (no file worse than its baseline)

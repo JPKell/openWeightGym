@@ -3,7 +3,7 @@
 SHELL := bash
 # A separate environment, so the one a service runs from (.venv) is never touched by a check.
 export UV_PROJECT_ENVIRONMENT := .venv-ci
-EXTRAS := --extra dev --extra benchmarks --extra postgresql --extra knowledge --group lint
+EXTRAS := --extra dev --extra benchmarks --extra postgresql --extra knowledge --extra console --group lint
 
 .PHONY: help sync lint typecheck history test browser audit check docs ci
 help:

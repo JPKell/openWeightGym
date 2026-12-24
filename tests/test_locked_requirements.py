@@ -70,7 +70,7 @@ def test_without_the_lock_pip_resolves_from_pyproject(tmp_path):
     "services,postgresql,extras",
     [
         ("loadcoach,spotter", False, []),
-        ("weightroom,turnstile,toollocker", False, ["benchmarks", "knowledge"]),
+        ("weightroom,turnstile,toollocker", False, ["benchmarks", "knowledge", "console"]),
         ("turnstile", True, ["postgresql", "benchmarks"]),
         ("loadcoach,voice,voice-gateway", False, ["voice", "voice-gateway"]),
     ],
@@ -146,7 +146,7 @@ def checkout(tmp_path, receipt="services=weightroom,turnstile\ndatabase=sqlite\n
 def test_an_update_installs_only_the_locked_packages_that_differ(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path / "no-uv-here"))  # so pip installs, as on a machine without uv
     root = checkout(tmp_path)
-    wanted = helper().locked(tomllib.loads((root / "uv.lock").read_text()), ["benchmarks", "knowledge"])
+    wanted = helper().locked(tomllib.loads((root / "uv.lock").read_text()), ["benchmarks", "knowledge", "console"])
     installed = dict(wanted, pypdf="6.20.1")
     del installed["idna"]
     calls = []
@@ -176,7 +176,7 @@ def test_a_dry_run_changes_nothing(tmp_path, capsys):
     root = checkout(tmp_path)
     calls = []
     helper().refresh(root, lambda command, **options: calls.append(command), {}.get, dry_run=True)
-    assert calls == [] and "would change to match uv.lock (benchmarks, knowledge)" in capsys.readouterr().out
+    assert calls == [] and "would change to match uv.lock (benchmarks, knowledge, console)" in capsys.readouterr().out
     assert not (root / ".venv/.owg-project-metadata").exists()
 
 

@@ -62,7 +62,7 @@ def extras_for(services, postgresql: bool) -> list[str]:
     if services & {"weightroom", "turnstile"}:
         found.append("benchmarks")
     if "weightroom" in services:
-        found.append("knowledge")
+        found += ["knowledge", "console"]
     found += [name for name in ("voice", "voice-gateway") if name in services]
     return found
 

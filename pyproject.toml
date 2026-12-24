@@ -10,12 +10,15 @@ readme = "docs/README.md"
 requires-python = ">=3.13"
 # sqlalchemy, alembic: every store, SQLite on nodes included, is migrated by Alembic (ADR 0004).
 # tzdata: time zones for zoneinfo where the system has no /usr/share/zoneinfo (minimal Debian and Ubuntu).
-dependencies = ["starlette==1.10.0", "fastapi==0.168.4", "suite-backend-common==0.2.1", "httpx==0.28.1", "uvicorn==0.54.0", "jinja2==3.1.6", "typer==0.29.2", "markdown-it-py==4.3.0", "Pillow==13.0.0", "jsonschema==4.26.0", "cryptography==50.0.2", "tzdata==2026.6", "websockets==16.1.1", "sqlalchemy==2.1.10", "alembic==1.20.1"]
+dependencies = ["starlette==1.10.0", "fastapi==0.168.4", "suite-backend-common==0.2.1", "httpx==0.28.1", "uvicorn==0.54.0", "jinja2==3.1.6", "typer==0.29.2", "markdown-it-py==4.3.0", "Pillow==13.0.0", "jsonschema==4.26.0", "cryptography==50.0.2", "tzdata==2026.6", "websockets==16.1.1", "sqlalchemy==2.0.59", "alembic==1.20.1"]
 
 [project.optional-dependencies]
 knowledge = ["pypdf==7.2.0"]
 benchmarks = ["jsonschema==4.26.0", "absl-py==2.3.1", "langdetect==1.0.9", "nltk==3.10.3", "immutabledict==4.2.2"]
 postgresql = ["psycopg[binary]==3.3.7"]
+# The console signs in through its own issuer with suite-auth (phase 10): sessions in the accounts store, through
+# SQLAlchemy's async engine (aiosqlite for a SQLite store, psycopg for PostgreSQL). The control node image installs it.
+console = ["suite-auth==0.2.0", "sqlalchemy[asyncio]==2.0.59", "aiosqlite==0.22.1"]
 # The suite's events (phase 12): the control node publishes its outbox to NATS JetStream.
 events = ["nats-py[nkeys]==2.17.0"]
 dev = ["nats-py[nkeys]==2.17.0", "pypdf==7.2.0", "pywebrtc-audio==0.2.0", "pytest==9.2.0", "pytest-xdist==3.8.0", "playwright==1.64.1", "numpy==2.5.4", "psycopg[binary]==3.3.7", "websockets==16.1.1", "audioop-lts==0.3.1; python_version >= '3.13'"]
@@ -59,8 +62,17 @@ plugins = ["README.md"]
 "plugins.hermes" = ["manifest.json", "schema.json", "README.md"]
 
 # The suite's shared FastAPI foundation, from the public release repository (galaxy-standards publishes it).
+[tool.uv]
+# suite-auth's own path link to backend-common resolves to the copy in auth's tag; this pins the one copy everyone
+# uses, as Email Desk does. Keep it on the backend-common tag of the source below. Extras still come from each
+# requirement: compute nodes install it without `db`.
+override-dependencies = [
+  "suite-backend-common @ git+https://github.com/JPKell/suite-packages@backend-common-v0.2.1#subdirectory=packages/backend-common/python",
+]
+
 [tool.uv.sources]
 suite-backend-common = { git = "https://github.com/JPKell/suite-packages", tag = "backend-common-v0.2.1", subdirectory = "packages/backend-common/python" }
+suite-auth = { git = "https://github.com/JPKell/suite-packages", tag = "auth-v0.2.0", subdirectory = "packages/auth-client/python" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
