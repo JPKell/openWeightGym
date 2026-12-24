@@ -43,7 +43,7 @@ def test_documentation_index_covers_maintained_readmes_and_status_files():
         if path.suffix == ".log":  # Diagnostic captures are not maintained documentation.
             continue
         relative = path.relative_to(ROOT).as_posix()
-        if relative.startswith("benchmarks/suites/ifeval/vendor/"):
+        if relative.startswith(("benchmarks/suites/ifeval/vendor/", "db/alembic/versions/")):  # revisions, not documents
             continue
         lowered = path.name.lower()
         indexed_kind = lowered.startswith("readme") or any(

@@ -13,6 +13,7 @@ from test_app import fake_llama_server, gateway, in_an_empty_folder, model  # no
 from test_model_setup import configuration, native  # noqa: F401
 from test_postgresql import postgres  # noqa: F401
 from test_weightroom import gguf
+from db.migrations import apply_frozen
 
 
 def quant(tmp_path, filename, name='Example 8B', size='8B', architecture='qwen'):
@@ -132,7 +133,7 @@ def test_file_and_entry_presets_remain_accessible_when_metadata_becomes_availabl
 
 def legacy_contract(database, tmp_path, fail=False):
     connection = database.connect()
-    migrate(database, connection, 'loadcoach.models', MODELS[:5])
+    apply_frozen(database, connection, 'loadcoach.models', MODELS[:5])
     with connection:
         for index in (1, 2):
             settings = quant(tmp_path, f'quant-{index}.gguf')

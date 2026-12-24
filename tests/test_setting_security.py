@@ -309,11 +309,12 @@ def test_legacy_short_passwords_still_authenticate_and_idle_default_is_off(accou
 
 
 def test_old_keys_migrate_without_replacing_credentials_or_expiry(tmp_path):
-    from db import Database,migrate
+    from db import Database
+    from db.migrations import apply_frozen
     from db.schemas import USERS
     source = Database.sqlite(tmp_path/'legacy.db')
     connection = source.connect()
-    migrate(source,connection,'loadcoach.users',tuple(step for step in USERS if step.version<8))
+    apply_frozen(source,connection,'loadcoach.users',tuple(step for step in USERS if step.version<8))
     with connection:
         connection.execute('INSERT INTO users(name,grp) VALUES(?,?)',('pat','plain'))
         for key,expiry in [('old-api',None),('old-session',time.time()+3600)]:

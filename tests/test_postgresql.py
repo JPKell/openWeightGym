@@ -35,6 +35,7 @@ from weightroom.chat_store import Conversations
 from weightroom.alerts import Alerts
 from weightroom.schedules import Schedules
 from loadcoach.schedule_grants import ScheduleGrants
+from db.migrations import apply_frozen
 
 
 def test_postgresql_responses_clearance_retention_backup_and_transfer(postgres, tmp_path):
@@ -78,7 +79,7 @@ def test_postgresql_offline_grant_survives_transfer_and_is_revoked_with_its_keys
     users = Users(postgres, {'members': read_group('members', {'offline_days': 3})})
     users.add('person', 'members')
     users.add('app', 'members')
-    migrate(postgres, users.db, 'turnstile.sso', SSO[:1])
+    apply_frozen(postgres, users.db, 'turnstile.sso', SSO[:1])
     with users.db:
         users.db.execute("INSERT INTO sso_apps (client_id,account,title,kind,redirects,logout_redirects,trusted,groups,created) "
                          "VALUES (?,?,?,?,?,?,?,?,?)",

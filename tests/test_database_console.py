@@ -132,7 +132,8 @@ def test_node_scoped_dump_lazy_details_and_reviewed_purge(fleet):
     cpu = next(row for row in snapshot['databases'] if row['machine'] == 'cpu' and row['id'] == 'spotter.db')
     assert cpu['records'] is None and cpu['tables'] == []
     detail = browser.get(cpu['detail_url'])
-    assert detail.status_code == 200 and detail.json()['tables'][0]['records'] == 3
+    assert detail.status_code == 200
+    assert next(table for table in detail.json()['tables'] if table['name'] == 'readings')['records'] == 3
     dumped = browser.get(cpu['dump_url'] + '?table=readings')
     assert dumped.status_code == 200 and 'CREATE TABLE readings' in dumped.text
     missing = browser.get(cpu['dump_url'] + '?table=qa-no-such-table')  # the node's own answer, not an outage (QA-050)
@@ -226,7 +227,7 @@ def test_live_operations_desk_filters_expands_and_previews_at_narrow_widths(flee
                 row = page.locator(f'[data-database="{cpu["key"]}"]')
                 row.locator('[data-expand]').click()
                 playwright.expect(page.get_by_role('table', name='Tables in spotter.db on cpu', exact=True)).to_be_visible()
-                playwright.expect(page.locator(f'#detail-{cpu["key"]} [data-records]').first).to_have_text('3')
+                playwright.expect(page.locator(f'#detail-{cpu["key"]} tr', has_text='readings').locator('[data-records]')).to_have_text('3')
                 row.locator('[data-select]').check()
                 page.locator('#node-filter').select_option('front')
                 playwright.expect(page.locator('#selection')).to_contain_text('1 selected across all filters')

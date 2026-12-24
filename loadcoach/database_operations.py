@@ -37,10 +37,14 @@ def revision(source):
             rows += connection.execute("SELECT c.conname, c.conrelid::text, pg_get_constraintdef(c.oid) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname NOT LIKE 'pg_%' ORDER BY c.conrelid,c.conname").fetchall()
             if connection.execute("SELECT to_regclass('suite_schema_migrations')").fetchone()[0]:
                 rows += connection.execute('SELECT stream,version FROM suite_schema_migrations ORDER BY stream,version').fetchall()
+            if connection.execute("SELECT to_regclass('alembic_version')").fetchone()[0]:
+                rows += connection.execute('SELECT version_num FROM alembic_version ORDER BY version_num').fetchall()
         else:
             rows = connection.execute('SELECT name,sql FROM sqlite_schema ORDER BY name').fetchall()
             if any(row[0] == 'suite_schema_migrations' for row in rows):
                 rows += connection.execute('SELECT stream,version FROM suite_schema_migrations ORDER BY stream,version').fetchall()
+            if any(row[0] == 'alembic_version' for row in rows):
+                rows += connection.execute('SELECT version_num FROM alembic_version ORDER BY version_num').fetchall()
     return hashlib.sha256(json.dumps(rows, default=str).encode()).hexdigest()
 
 

@@ -1,4 +1,4 @@
-"""Versioned, transactional schema migrations shared by openWeightGym repositories."""
+"""Schema migrations: Alembic runs them (`db.alembic_history`); the streams from before Alembic are frozen here."""
 
 from __future__ import annotations
 
@@ -80,66 +80,106 @@ RENAMED_STREAMS = {"turnstile.benchmark_tasks": "turnstile.tasks"}
 
 
 def run(database: Database, connection, stream: str, migrations: Iterable[Migration]) -> None:
-    """Apply missing migrations in order while holding the engine's migration lock.
+    """Bring one stream of the store to its newest Alembic revision (ADR 0004); a current store is left alone.
 
-    History recorded under a stream's former key (RENAMED_STREAMS) or a migration's former name
-    (`Migration.formerly`) is moved to the current key and name first.
+    Every component calls this when it opens its store. `migrations` is the stream's list from before
+    Alembic, which is frozen: it must be `db.schemas.STREAMS[stream]` (a data migration may bring its
+    own body for a step), and a schema change is an Alembic revision on the stream's branch. Whether
+    the stream is current is read with plain SELECTs, so a PostgreSQL role with data rights only
+    (suite DATA-001) opens a current store; anything to apply needs the migrate role (`db.upgrade`).
     """
+    from db.alembic_history import is_current, migrate_stream
+    from db.schemas import STREAMS
+
+    ordered = _ordered(stream, migrations)
+    frozen = STREAMS.get(stream)
+    if frozen is None:
+        raise ValueError(f"{stream} is not a stream of db.schemas.STREAMS: a new stream starts an Alembic branch (ADR 0004)")
+    if [(one.version, one.name) for one in ordered] != [(one.version, one.name) for one in frozen]:
+        raise ValueError(
+            f"{stream}: its migrations from before Alembic are frozen; "
+            "write an Alembic revision on its branch instead (docs/database-storage.md)"
+        )
+    if is_current(connection, stream):
+        return
+
+    def upgrade() -> None:
+        """Under the stream's lock, so programs starting together migrate it once."""
+        with database.migration_lock(connection, stream):
+            if not is_current(connection, stream):
+                migrate_stream(database, connection, stream, ordered)
+
+    if database.engine != "postgresql":
+        return upgrade()
+    try:
+        upgrade()
+    except Exception as problem:
+        if "InsufficientPrivilege" not in (type(problem).__name__, type(getattr(problem, "orig", None)).__name__):
+            raise
+        raise PermissionError(
+            f"{stream}: schema migrations are pending and this role may not apply them; "
+            "run python -m db.upgrade with the store's migrate_dsn_file (owg restart does)"
+        ) from None
+
+
+def _ordered(stream: str, migrations: Iterable[Migration]) -> list[Migration]:
+    """The migrations as a list, checked to be numbered 1, 2, ... in order."""
     ordered = list(migrations)
     versions = [migration.version for migration in ordered]
     if versions != sorted(set(versions)) or any(version < 1 for version in versions):
         raise ValueError(f"{stream}: migration versions must be unique positive numbers in order")
-    if database.engine == "postgresql":
-        if current(connection, stream, ordered):
-            return
-        try:
-            return _apply(database, connection, stream, ordered)
-        except Exception as problem:
-            if type(problem).__name__ != "InsufficientPrivilege":
-                raise
-            raise PermissionError(
-                f"{stream}: schema migrations are pending and this role may not apply them; "
-                "run python -m db.upgrade with the store's migrate_dsn_file (owg restart does)"
-            ) from None
-    _apply(database, connection, stream, ordered)
+    return ordered
 
 
-def _apply(database: Database, connection: Any, stream: str, ordered: list[Migration]) -> None:
-    """Apply what the ledger lacks, under the engine's migration lock."""
+def apply_frozen(database: Database, connection: Any, stream: str, migrations: Iterable[Migration]) -> None:
+    """Apply a stream's pre-Alembic migrations as listed, under its lock, without Alembic.
+
+    For what must make a store at a stream's older versions (`db.transfer` copies a store as its source
+    holds it); services open their stores with `run`. History recorded under a stream's former key
+    (RENAMED_STREAMS) or a migration's former name (`Migration.formerly`) is moved first.
+    """
+    ordered = _ordered(stream, migrations)
+    if database.engine == "postgresql" and current(connection, stream, ordered):
+        return
     with database.migration_lock(connection, stream):
+        apply_ledger(database, connection, stream, ordered)
+
+
+def apply_ledger(database: Database, connection: Any, stream: str, ordered: list[Migration]) -> None:
+    """Apply what the stream's ledger lacks; the caller holds the stream's migration lock."""
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS suite_schema_migrations ("
+        "stream TEXT NOT NULL, version INTEGER NOT NULL, name TEXT NOT NULL, applied DOUBLE PRECISION NOT NULL, "
+        "PRIMARY KEY(stream, version))"
+    )
+    former = RENAMED_STREAMS.get(stream)
+    if former and not connection.execute(
+            "SELECT 1 FROM suite_schema_migrations WHERE stream = ?", (stream,)).fetchone():
+        connection.execute("UPDATE suite_schema_migrations SET stream = ? WHERE stream = ?", (stream, former))
+    applied = {version: name for version, name in connection.execute(
+        "SELECT version, name FROM suite_schema_migrations WHERE stream = ?", (stream,)
+    )}
+    for migration in ordered:
+        if migration.version in applied and migration.formerly and applied[migration.version] == migration.formerly:
+            connection.execute("UPDATE suite_schema_migrations SET name = ? WHERE stream = ? AND version = ?",
+                               (migration.name, stream, migration.version))
+            applied[migration.version] = migration.name
+        if migration.version in applied:
+            if applied[migration.version] != migration.name:
+                raise RuntimeError(
+                    f"{stream} migration {migration.version} was {applied[migration.version]!r}, "
+                    f"not {migration.name!r}"
+                )
+            continue
+        body = migration.body(database.engine)
+        if callable(body):
+            body(database, connection)
+        else:
+            connection.executescript(body)
         connection.execute(
-            "CREATE TABLE IF NOT EXISTS suite_schema_migrations ("
-            "stream TEXT NOT NULL, version INTEGER NOT NULL, name TEXT NOT NULL, applied DOUBLE PRECISION NOT NULL, "
-            "PRIMARY KEY(stream, version))"
+            "INSERT INTO suite_schema_migrations(stream, version, name, applied) VALUES (?, ?, ?, ?)",
+            (stream, migration.version, migration.name, time.time()),
         )
-        former = RENAMED_STREAMS.get(stream)
-        if former and not connection.execute(
-                "SELECT 1 FROM suite_schema_migrations WHERE stream = ?", (stream,)).fetchone():
-            connection.execute("UPDATE suite_schema_migrations SET stream = ? WHERE stream = ?", (stream, former))
-        applied = {version: name for version, name in connection.execute(
-            "SELECT version, name FROM suite_schema_migrations WHERE stream = ?", (stream,)
-        )}
-        for migration in ordered:
-            if migration.version in applied and migration.formerly and applied[migration.version] == migration.formerly:
-                connection.execute("UPDATE suite_schema_migrations SET name = ? WHERE stream = ? AND version = ?",
-                                   (migration.name, stream, migration.version))
-                applied[migration.version] = migration.name
-            if migration.version in applied:
-                if applied[migration.version] != migration.name:
-                    raise RuntimeError(
-                        f"{stream} migration {migration.version} was {applied[migration.version]!r}, "
-                        f"not {migration.name!r}"
-                    )
-                continue
-            body = migration.body(database.engine)
-            if callable(body):
-                body(database, connection)
-            else:
-                connection.executescript(body)
-            connection.execute(
-                "INSERT INTO suite_schema_migrations(stream, version, name, applied) VALUES (?, ?, ?, ?)",
-                (stream, migration.version, migration.name, time.time()),
-            )
 
 
 def current(connection: Any, stream: str, migrations: list[Migration]) -> bool:

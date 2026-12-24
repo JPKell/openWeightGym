@@ -17,6 +17,7 @@ from test_app import add_user, fake_cards, fake_llama_server, in_an_empty_folder
 from test_front_tasks import legacy_task, task_gateway
 from test_tasks import create
 from test_weightroom import desk, sign_in  # noqa: F401  (desk is a fixture)
+from db.migrations import apply_frozen
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -246,7 +247,7 @@ def test_task_tables_and_stream_are_renamed_once_and_again_after_restoring_an_ol
     connection = database.connect()
     # The deployed history: the first three migrations, recorded under the old stream key and names.
     old_names = {1: 'front-owned external tasks and evidence outbox', 2: 'immutable front task ownership'}
-    migrate(database, connection, 'turnstile.tasks',
+    apply_frozen(database, connection, 'turnstile.tasks',
             [Migration(one.version, old_names.get(one.version, one.name), one.sqlite) for one in TASK_RECORDS[:3]])
     with connection:
         connection.execute("INSERT INTO external_tasks(id,token_hash,model,fingerprint,subject,environment,machine) VALUES('batch_old','h','m','f','{}','{}','compute')")
@@ -280,7 +281,7 @@ def test_a_nodes_own_older_task_table_is_renamed_and_keeps_its_rows(tmp_path):
     database = Database.sqlite(tmp_path / 'loadcoach.db')
     connection = database.connect()
     try:
-        migrate(database, connection, 'loadcoach.tasks', TASKS[:2])
+        apply_frozen(database, connection, 'loadcoach.tasks', TASKS[:2])
         with connection:
             connection.execute("INSERT INTO external_tasks(id,token_hash,model,fingerprint,subject,environment) VALUES('batch_node','h','m','f','{}','{}')")
         migrate(database, connection, 'loadcoach.tasks', TASKS)

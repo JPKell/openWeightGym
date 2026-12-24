@@ -7,11 +7,12 @@ from db.transfer import copy_store
 from db.recovery import RecoveryStore, backup_store
 from weightroom.chat_store import Conversations
 from test_postgresql import postgres  # noqa: F401
+from db.migrations import apply_frozen
 
 
 def check_storage(source,tmp_path):
     with source.connection() as connection:
-        migrate(source,connection,'weightroom.chat',CHAT[:-1])
+        apply_frozen(source,connection,'weightroom.chat',CHAT[:-1])
         connection.execute('INSERT INTO conversations (user,title,system,thinking,updated) VALUES (?,?,?,?,?)',('owner','Legacy','',1,1))
         connection.commit()
     kept=Conversations(source)

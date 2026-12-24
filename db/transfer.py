@@ -12,10 +12,11 @@ import re
 import shutil
 import sqlite3
 from contextlib import contextmanager
+from typing import Any
 from pathlib import Path
 
 from .database import Database
-from .migrations import run
+from .migrations import apply_frozen
 from .schemas import STREAMS, RETIRED_COMPUTE_STREAMS
 
 
@@ -54,7 +55,7 @@ def column_info(connection, table):
         "WHERE c.table_schema='public' AND c.table_name=? ORDER BY c.ordinal_position", (table,))]
 
 
-def tables(connection):
+def tables(connection: Any) -> list[str]:
     """List transferable tables while excluding internal engine bookkeeping."""
     if connection.engine == "postgresql":
         # Repositories use unqualified names. Non-public schemas would be ambiguous.
@@ -86,7 +87,22 @@ def schema_streams(connection):
     for stream, version in selected.items():
         if [v for s, v, _ in ledger if s == stream] != list(range(1, version + 1)):
             raise MigrationError("Source schema ledger has missing versions")
+    if "alembic_version" in tables(connection):  # ADR 0004: each stream at its newest revision, or none recorded
+        from .alembic_history import base_revision, heads, recorded, revisions
+
+        newest, found = heads(), recorded(connection) - {"0001"}  # 0001: phase 8's one revision, converted on open
+        if found - {revision for stream in newest for revision in revisions(stream)}:
+            raise MigrationError("Source has an Alembic revision this code does not know")
+        for stream in selected:  # a stream not yet stamped is at its base: its program has not opened it since
+            mine = found & set(revisions(stream))
+            if (mine and newest[stream] not in mine) or (not mine and newest[stream] != base_revision(stream)):
+                raise MigrationError("Source schema is outdated; upgrade its owning services before migration")
     return selected
+
+
+def has_alembic(connection: Any) -> bool:
+    """Whether a store records Alembic revisions (a store opened by its services since ADR 0004)."""
+    return "alembic_version" in tables(connection)
 
 
 CREATED = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?\"?(\w+)", re.I)
@@ -116,19 +132,30 @@ def creation_order(streams: dict[str, int]) -> list[str]:
     return ordered
 
 
-def create_schema(database, connection, streams):
+def create_schema(database, connection, streams, alembic=False):
     # Retired source stores retain their old ledger entries. Reproduce the final
     # schema after creating those legacy streams, so no later stream resurrects them.
-    """Apply the store's portable migrations to an empty destination."""
+    """Apply the store's portable migrations to an empty destination.
+
+    With `alembic` (the source records Alembic revisions), each stream at its full frozen version is
+    then brought to its newest revision, as the source's services left it (ADR 0004).
+    """
     for stream in creation_order(streams):
-        run(database, connection, stream, STREAMS[stream][:streams[stream]])
+        apply_frozen(database, connection, stream, STREAMS[stream][:streams[stream]])
+    if alembic:
+        from .alembic_history import migrate_stream
+
+        for stream in creation_order(streams):
+            if streams[stream] == len(STREAMS[stream]):
+                migrate_stream(database, connection, stream, STREAMS[stream])
+        connection.commit()
 
 
 def check_schema(connection, streams):
     """Reject incompatible source and destination table layouts."""
     scratch = Database.sqlite(":memory:")
     with scratch.connection() as expected:
-        create_schema(scratch, expected, streams)
+        create_schema(scratch, expected, streams, has_alembic(connection))
         if tables(connection) != tables(expected):
             raise MigrationError("Source contains unrecognized or missing application tables")
         for table in tables(expected):
@@ -330,7 +357,7 @@ def copy_store(source, target, extra_artifacts=()):
             descriptor = os.open(target.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
             os.close(descriptor)
         with reader(source) as original, target.connection() as destination:
-            create_schema(target, destination, checked["streams"])
+            create_schema(target, destination, checked["streams"], has_alembic(original))
             source_tables = tables(original)
             if source_tables != tables(destination):
                 raise MigrationError("Target schema tables differ from source")

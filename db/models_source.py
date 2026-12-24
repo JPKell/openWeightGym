@@ -1,6 +1,6 @@
 """Writes `db/models.py`: SQLAlchemy 2 tables for the front's stores, reflected from PostgreSQL (phase 8).
 
-Each store is made empty on PostgreSQL by Alembic revision 0001 (its own migration streams), reflected,
+Each store is made empty on PostgreSQL by Alembic (each of its streams to its newest revision), reflected,
 and rendered as plain `Table` definitions. `scripts/sqlalchemy-models.py` writes the module; a test makes
 it again and compares, so the models are always today's schema.
 """
@@ -28,10 +28,20 @@ FRONT_STORES: dict[str, tuple[str, ...]] = {
     "schedules": ("weightroom.schedules",),
 }  # fmt: skip
 
+# A compute node's own SQLite stores and their streams (jpk-main's ledgers, 2026-12-24). They have no
+# SQLAlchemy models: only Alembic's history covers them (ADR 0002, ADR 0004).
+NODE_STORES: dict[str, tuple[str, ...]] = {
+    "loadcoach": (
+        "components.versions", "loadcoach.batches", "loadcoach.log", "loadcoach.models", "loadcoach.schedules",
+        "loadcoach.settings", "loadcoach.tasks",
+    ),
+    "spotter": ("spotter.history",),
+}  # fmt: skip
+
 HEADER = '''"""SQLAlchemy 2 tables of the front's stores, as PostgreSQL holds them (generated: do not edit).
 
-Made by scripts/sqlalchemy-models.py from Alembic revision 0001, which runs each store's own migration
-streams (db/models_source.py lists them). tests/test_alembic_history.py fails when this file is not current.
+Made by scripts/sqlalchemy-models.py from Alembic: each store's streams (db/models_source.py lists them)
+at their newest revisions. tests/test_alembic_history.py fails when this file is not current.
 """
 
 from sqlalchemy import (
@@ -55,10 +65,10 @@ from sqlalchemy.dialects.postgresql import BYTEA, DOUBLE_PRECISION, JSONB
 
 
 def streams(store: str) -> dict[str, int]:
-    """The store's streams at their newest versions."""
+    """The store's streams at their newest versions (a front store, or a node's `loadcoach` or `spotter`)."""
     from db.schemas import STREAMS
 
-    return {name: len(STREAMS[name]) for name in FRONT_STORES[store]}
+    return {name: len(STREAMS[name]) for name in {**FRONT_STORES, **NODE_STORES}[store]}
 
 
 def reflected(database: Any) -> MetaData:
@@ -155,7 +165,7 @@ def generate(database_for: Any) -> str:
     made = {}
     for store in FRONT_STORES:
         database = database_for(store)
-        upgrade(database, streams(store), "0001")
+        upgrade(database, streams(store))
         made[store] = reflected(database)
         made[store].remove(made[store].tables["alembic_version"])
     return render(made)

@@ -1,7 +1,7 @@
 """The phase 8 move: one SQLite store into an empty PostgreSQL database, with SQLAlchemy, and proven.
 
 `move` reads the source read-only in one snapshot and refuses a target that holds any table. It makes the
-target's schema with Alembic revision 0001 (the source's own streams) and copies every table in foreign-key
+target's schema with Alembic (each of the source's streams at its newest revision) and copies every table in foreign-key
 order in one transaction. It then checks from fresh connections that each table has the same row count and the
 same SHA-256 over a canonical encoding of its rows, that the event log's hash chain is intact and anchored
 where the source's is, that every identity continues past the source's high-water mark and that the schema
@@ -27,7 +27,7 @@ from sqlalchemy import MetaData, Table, func, inspect, select, text
 from sqlalchemy.exc import SAWarning
 from sqlalchemy.dialects.postgresql import JSONB
 
-from db.alembic_history import current, engine, upgrade
+from db.alembic_history import current, engine, heads, upgrade
 
 BATCH = 2000
 
@@ -163,6 +163,8 @@ def move(source_path: Path, target: Any, batch: int = BATCH, say: Callable[[str]
         with warnings.catch_warnings():  # the source is only read: an expression index it cannot describe is no loss
             warnings.filterwarnings("ignore", "Skipped unsupported reflection of expression-based index", SAWarning)
             held.reflect(original)
+        if "alembic_version" in held.tables:  # Alembic gives the target its own
+            held.remove(held.tables["alembic_version"])
         names = set(held.tables)
         say(f"{source_path.name}: {len(names)} tables, streams {', '.join(sorted(streams))}")
         with engine(target).connect() as destination:
@@ -177,16 +179,16 @@ def move(source_path: Path, target: Any, batch: int = BATCH, say: Callable[[str]
             ).scalar_one()
             if present:
                 raise MoveError("The target must be empty: it already holds tables, views or sequences")
-        upgrade(target, streams, "0001")
+        upgrade(target, streams)
         made = MetaData()
         with engine(target).connect() as destination:
             made.reflect(destination)
         made.remove(made.tables["alembic_version"])
         if set(made.tables) != names:
-            raise MoveError("Revision 0001 made different tables from the source's: " + ", ".join(sorted(set(made.tables) ^ names)))
+            raise MoveError("Alembic made different tables from the source's: " + ", ".join(sorted(set(made.tables) ^ names)))
         for name in names:
             if {c.name for c in held.tables[name].columns} != {c.name for c in made.tables[name].columns}:
-                raise MoveError(f"Revision 0001 made {name} with different columns from the source's")
+                raise MoveError(f"Alembic made {name} with different columns from the source's")
         json_columns = _json_columns(made)
         report["chain"] = chain(original, names)
         report["before"] = evidence(original, held, json_columns)
@@ -221,8 +223,9 @@ def move(source_path: Path, target: Any, batch: int = BATCH, say: Callable[[str]
             ledger = "SELECT stream, version, name FROM suite_schema_migrations ORDER BY stream, version"
             if list(restored.exec_driver_sql(ledger)) != list(original.exec_driver_sql(ledger)):
                 raise MoveError("The schema ledgers differ")
-    if current(target) != "0001":
-        raise MoveError("The target is not at Alembic revision 0001")
+    newest = heads()
+    if current(target) != {stream: newest[stream] for stream in streams}:
+        raise MoveError("The target's streams are not all at their newest Alembic revisions")
     report.update(state="verified", streams=streams, high_water=water, seconds=round(time.monotonic() - started, 1))
     return report
 

@@ -2,8 +2,8 @@
 
 The programs connect to a PostgreSQL store with a role that may read and write rows only (suite
 DATA-001), so they cannot apply a migration. `owg restart` on a control node in Docker runs this first:
-for each PostgreSQL store with a `migrate_dsn_file`, every stream its ledger records is brought to the
-newest migration, connected as that file's role (the database owner). A store already current is left
+for each PostgreSQL store with a `migrate_dsn_file`, every stream its ledger records is brought to its
+newest Alembic revision (ADR 0004), connected as that file's role (the database owner). A store already current is left
 untouched; SQLite stores are skipped, because their programs still migrate them as they open.
 
     python -m db.upgrade --config settings/weightroom.toml [--config ...]
@@ -23,6 +23,7 @@ from typing import Any, Callable
 
 from .config import DatabaseRegistry
 from .database import Database, Store
+from .alembic_history import heads, is_current, recorded, revisions
 from .migrations import run
 from .schemas import STREAMS
 from .transfer import creation_order
@@ -59,12 +60,16 @@ def upgrade_store(database: Database, expected: frozenset[str] | set[str] = froz
             raise RuntimeError(f"{database.store.name}: unknown schema streams {', '.join(unknown)}")
         for stream in set(expected) - set(ledger):
             ledger[stream] = 0
+        found = recorded(connection)
+        connection.commit()
         for stream in creation_order({name: len(STREAMS[name]) for name in ledger}):
+            if is_current(connection, stream):
+                continue
             pending = [migration.name for migration in STREAMS[stream] if migration.version > ledger[stream]]
-            if pending:
-                run(database, connection, stream, STREAMS[stream])
-                connection.commit()
-                applied[stream] = pending
+            run(database, connection, stream, STREAMS[stream])
+            connection.commit()
+            was = sorted(found & set(revisions(stream)))
+            applied[stream] = [*pending, f"Alembic {was[0] if was else 'none'} → {heads()[stream]}"]
     return applied
 
 

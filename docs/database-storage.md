@@ -715,23 +715,43 @@ client tools are required for them. See
 The owner chose SQLAlchemy 2 and Alembic for the front's stores on suite PostgreSQL (2026-12-22). They come in the
 `postgresql` extra; the services still read and write through `db/`.
 
-- **Alembic** (`db/alembic/`, `db/alembic_history.py`): one linear history, an `alembic_version` table in each store.
-  Revision 0001 is today's schema exactly: it runs the store's own migration streams in foreign-key order, so tables,
-  indexes, seed rows and the `suite_schema_migrations` ledger are those the services make and check at startup.
-  `tests/test_alembic_history.py` compares it with the services' schema (`sqlite3 .schema`) for each front store.
-  SQLAlchemy connects through the store's own driver and owner-only DSN file; no URL holds a password.
+- **Alembic** (`db/alembic/`, `db/alembic_history.py`, ADR 0004) runs every store's migrations, the nodes' SQLite
+  included: one linear branch per stream, labelled with the stream's name, and in each store's `alembic_version`
+  one row per stream it holds. Each branch starts at `<stream>_0001`, which applies the stream's migrations from
+  before Alembic (`db/schemas.py`, frozen) and stamps the store. `tests/test_alembic_history.py` checks that Alembic
+  makes each front and node store exactly as the streams did. SQLAlchemy connects through the store's own driver
+  and owner-only DSN file; no URL holds a password.
 - **Models** (`db/models.py`, generated): a `MetaData` per front store (`STORES`), reflected from PostgreSQL after
-  revision 0001. `db/models_source.py` lists each store's streams; `scripts/sqlalchemy-models.py --dsn-file FILE`
+  Alembic made it. `db/models_source.py` lists each front store's streams, and each node store's (`NODE_STORES`); `scripts/sqlalchemy-models.py --dsn-file FILE`
   writes the file (`--check` compares). The tests check the names always, and with `SUITE_TEST_POSTGRES_DSN_FILE`
   that the file is current and that `create_all` from it reflects back to the same file.
 - **The move** (`db/move.py`, `python -m db.move --source data/accounts.db --target-dsn-file FILE --report FILE`):
   reads the SQLite store in one read-only snapshot and checks its ledger, integrity and foreign keys. It refuses a
-  target holding any table, view or sequence, makes the schema with revision 0001, and copies every table in
+  target holding any table, view or sequence, makes the schema with Alembic (each stream at its newest revision),
+  and copies every table in
   foreign-key order in one transaction. Seed rows are replaced by the source's, and each identity continues past
   the source's AUTOINCREMENT high-water mark. From fresh connections it then compares each table's row count and
   SHA-256 over sorted canonical row digests (numbers by value, bytes as hex, JSONB as data, duplicate JSON keys
   refused), re-checks the event log's hash chain entry by entry, and compares the schema ledgers. Any difference
   is an error before the store is used. Reports hold names, counts and digests only.
+
+### Changing a schema
+
+The streams in `db/schemas.py` are frozen: adding a `Migration` to one is refused at startup and by CI. A change
+to a component's tables is an Alembic revision on its stream's branch:
+
+```
+alembic revision --head loadcoach.users@head -m "users gain a display colour"
+```
+
+writes `db/alembic/versions/<id>.py` after the stream's newest revision. Write `upgrade()` for both engines (compute
+nodes run SQLite, the front PostgreSQL; SQLite changes a table through `op.batch_alter_table`) and a `downgrade()`
+that undoes it, or that raises with a note on restoring the store's backup when it cannot. The store's `Database` is
+`context.config.attributes["database"]`. Nothing else changes: the component's `migrate(...)` call brings each
+store to the new revision when it opens it (on the front, `owg restart` runs `python -m db.upgrade` first).
+`python -m db.alembic_history --check` (`make history`, and CI) checks that each stream stays linear and that each
+revision after a base has a documented downgrade. A new component starts its own branch: a first revision with
+`down_revision = None` and its stream's name as its one `branch_labels` entry.
 
 ### The front's stores on the suite server
 
@@ -752,11 +772,11 @@ verify_database = "openweightgym_verify"
 ```
 
 - **Two roles.** The programs connect with `dsn_file`, a role that may read and write rows and change nothing else
-  (suite DATA-001). A store whose ledger is current opens without any DDL: `db/migrations.py` checks the ledger with
-  plain SELECTs first. A pending migration is refused with a `PermissionError` naming `db.upgrade`.
+  (suite DATA-001). A store whose streams are current opens without any DDL: `db/migrations.py` reads
+  `alembic_version` with plain SELECTs first. A pending migration is refused with a `PermissionError` naming `db.upgrade`.
 - **Migrations** (`db/upgrade.py`, `python -m db.upgrade --config settings/weightroom.toml`): connected with each
-  store's `migrate_dsn_file`, it brings every stream the store's ledger records to its newest migration and leaves a
-  current store alone. On a control node in Docker, `owg restart` runs it in a one-off Turnstile container before
+  store's `migrate_dsn_file`, it brings every stream the store's ledger records to its newest Alembic revision and
+  leaves a current store alone. On a control node in Docker, `owg restart` runs it in a one-off Turnstile container before
   the programs start, for every settings file that names a `migrate_dsn_file`, and starts nothing if it fails. A
   stream a store has never had is made by its program, so a release adding one to a PostgreSQL store says so.
 - **Addresses.** The suite writes `postgresql+asyncpg://…`; `db/drivers/postgresql.py` `read_dsn` drops the driver

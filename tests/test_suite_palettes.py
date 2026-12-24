@@ -8,6 +8,7 @@ from db import migrate
 from db.database import Database
 from db.schemas import SETTINGS
 from loadcoach.setting_catalog import LEGACY_PALETTES, PALETTES, get
+from db.migrations import apply_frozen
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,7 +17,7 @@ def test_a_saved_site_default_moves_once_to_the_theme_it_became(tmp_path):
     """Migration 3 maps old values by the approved table, including old IDs that are also suite IDs."""
     database = Database.sqlite(tmp_path / "accounts.db", "accounts")
     connection = database.connect()
-    migrate(database, connection, "loadcoach.settings", SETTINGS[:2])
+    apply_frozen(database, connection, "loadcoach.settings", SETTINGS[:2])
     for program, value in (("weightroom", "slate"), ("frontdesk", "carbon-cyan")):
         connection.execute("INSERT INTO settings_changed VALUES (?,?,?,?,?)", (program, "default_palette", json.dumps(value), "admin", 1.0))
     connection.execute("INSERT INTO settings_changed VALUES (?,?,?,?,?)", ("weightroom", "site_name", json.dumps("W"), "admin", 1.0))

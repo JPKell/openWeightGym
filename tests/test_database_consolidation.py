@@ -298,8 +298,8 @@ def test_deployed_task_record_schema_upgrades_without_inheriting_recreated_names
     connection = database.connect()
     # The first deployed schema predates the explicit ownership column.
     initial = TASK_RECORDS[0]
-    from db.migrations import Migration
-    migrate(database, connection, 'turnstile.benchmark_tasks', (
+    from db.migrations import Migration, apply_frozen
+    apply_frozen(database, connection, 'turnstile.benchmark_tasks', (
         Migration(initial.version, initial.name, initial.sqlite.replace(', owner_id TEXT', '')),
     ))
     with connection:

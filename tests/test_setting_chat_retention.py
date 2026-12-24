@@ -17,6 +17,7 @@ from weightroom.schedules import BUILTIN_BACKUP, Schedules, ScheduleWorker
 from test_weightroom import desk, sign_in  # noqa: F401
 from test_postgresql import postgres  # noqa: F401
 from test_console_browser import browser_context, playwright
+from db.migrations import apply_frozen
 
 NOW = int(time.time())
 DAY = 86400
@@ -73,7 +74,7 @@ def test_existing_chat_schema_preserves_history_and_seeds_activity(tmp_path):
     from db import database
     source=database(tmp_path/'old.db')
     with source.connection() as db:
-        migrate(source,db,'weightroom.chat',CHAT[:-1])
+        apply_frozen(source,db,'weightroom.chat',CHAT[:-1])
         with db:
             db.execute('INSERT INTO conversations(user,title,system,thinking,updated) VALUES(?,?,?,?,?)',('one','old','',1,12345))
     chats=Conversations(source)

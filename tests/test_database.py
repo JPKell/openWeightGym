@@ -8,6 +8,7 @@ import pytest
 
 from db import Database, DatabaseConfigurationError, DatabaseRegistry, DriverUnavailable, Migration, migrate, schema_version
 from loadcoach.config import kept_by_loadcoach
+from db.migrations import apply_frozen
 
 
 def test_sqlite_facade_owns_connections_transactions_and_schema(tmp_path):
@@ -53,7 +54,7 @@ def test_a_migration_waits_for_another_programs_write_lock(tmp_path, monkeypatch
     released.start()
     started = time.monotonic()
     with database.connection(timeout=0.05, isolation_level=None) as connection:
-        migrate(database, connection, "shared.waiting", [Migration(1, "create", "CREATE TABLE waited (id INTEGER)")])
+        apply_frozen(database, connection, "shared.waiting", [Migration(1, "create", "CREATE TABLE waited (id INTEGER)")])
         assert connection.execute("SELECT count(*) FROM waited").fetchone() == (0,)
     assert time.monotonic() - started >= 0.5
     released.join()
@@ -63,7 +64,7 @@ def test_a_migration_waits_for_another_programs_write_lock(tmp_path, monkeypatch
     try:
         with database.connection(timeout=0.05, isolation_level=None) as connection:
             with pytest.raises(sqlite3.OperationalError, match="locked"):
-                migrate(database, connection, "shared.gives_up", [Migration(1, "create", "CREATE TABLE never (id INTEGER)")])
+                apply_frozen(database, connection, "shared.gives_up", [Migration(1, "create", "CREATE TABLE never (id INTEGER)")])
     finally:
         holder.rollback()
         holder.close()
@@ -165,8 +166,8 @@ def test_versioned_migrations_are_idempotent_transactional_and_detect_drift(tmp_
         Migration(1, "create items", "CREATE TABLE items(id INTEGER PRIMARY KEY, value TEXT NOT NULL);"),
         Migration(2, "seed items", "INSERT INTO items VALUES(1, 'kept');"),
     )
-    migrate(database, connection, "test.items", migrations)
-    migrate(database, connection, "test.items", migrations)
+    apply_frozen(database, connection, "test.items", migrations)
+    apply_frozen(database, connection, "test.items", migrations)
     assert schema_version(connection, "test.items") == 2
     assert connection.execute("SELECT * FROM items").fetchall() == [(1, "kept")]
 
@@ -175,11 +176,11 @@ def test_versioned_migrations_are_idempotent_transactional_and_detect_drift(tmp_
         raise RuntimeError("stop")
 
     with pytest.raises(RuntimeError, match="stop"):
-        migrate(database, connection, "test.items", (*migrations, Migration(3, "broken", broken)))
+        apply_frozen(database, connection, "test.items", (*migrations, Migration(3, "broken", broken)))
     assert schema_version(connection, "test.items") == 2
     assert connection.execute("SELECT id FROM items ORDER BY id").fetchall() == [(1,)]
     with pytest.raises(RuntimeError, match="was 'seed items'"):
-        migrate(database, connection, "test.items", (migrations[0], Migration(2, "changed name", "SELECT 1;")))
+        apply_frozen(database, connection, "test.items", (migrations[0], Migration(2, "changed name", "SELECT 1;")))
 
 
 def test_suite_database_urls_and_the_migrate_role_are_settings(tmp_path):

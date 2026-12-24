@@ -17,6 +17,7 @@ from loadcoach.users import Users
 from turnstile.responses import routes
 from weightroom.response_store import Responses
 from test_responses import Source, events, frame
+from db.migrations import apply_frozen
 
 
 @pytest.fixture
@@ -132,7 +133,7 @@ def test_response_migrations_preserve_existing_records_and_clear_default_expiry(
     source = Database.sqlite(tmp_path/'accounts.db')
     now = time.time()
     with source.connection() as connection:
-        migrate(source, connection, 'turnstile.responses', RESPONSES[:1])
+        apply_frozen(source, connection, 'turnstile.responses', RESPONSES[:1])
         with connection:
             connection.execute('INSERT INTO responses VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                 ('resp_old', 'owner', 'alice', 'normal', now, now+3600, 'completed', 'test', None, None,

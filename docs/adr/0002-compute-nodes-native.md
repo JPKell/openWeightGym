@@ -27,3 +27,7 @@ it makes `/` read-only but not `/home`, where the checkout, data, keys and model
 `NoNewPrivileges=yes` and `ProtectSystem=full` instead. Tested on jpk-main with both directives: GPU access, the
 journal, `systemctl --user` and system-bus queries, `/tmp`, data writes and cgroup creation under `Delegate=memory`
 all still work, and nothing in the services uses sudo, pkexec or setuid helpers.
+
+## Migrations on nodes (phase 13, 2026-12-24)
+
+The nodes' SQLite stores are migrated by Alembic like the front's, as each service starts (ADR 0004).

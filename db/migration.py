@@ -256,8 +256,9 @@ def code_version():
     # Require identical maintenance/copy/schema implementations on every host.
     """Return the current source revision for migration evidence."""
     root = Path(__file__).parent.parent
+    history = tuple(str(path.relative_to(root)) for path in sorted((root / "db/alembic/versions").glob("*.py")))
     return digest({name: hashlib.sha256((root / name).read_bytes()).hexdigest()
-                   for name in ("db/migration.py", "db/transfer.py", "db/maintenance.py", "db/schemas.py",
+                   for name in (*history, "db/alembic_history.py", "db/migration.py", "db/transfer.py", "db/maintenance.py", "db/schemas.py",
                                 "db/drivers/postgresql.py", "db/config.py", "db/connection.py", "db/migrations.py",
                                 "db/recovery.py", "db/postgresql_tools.py", "db/text_codec.py", "loadcoach/app.py", "loadcoach/log.py",
                                 "weightroom/app.py", "toollocker/door.py", "spotter/app.py", "turnstile/app.py", "benchmarks/worker.py", "benchmarks/store.py")})

@@ -1,7 +1,7 @@
 """SQLAlchemy 2 tables of the front's stores, as PostgreSQL holds them (generated: do not edit).
 
-Made by scripts/sqlalchemy-models.py from Alembic revision 0001, which runs each store's own migration
-streams (db/models_source.py lists them). tests/test_alembic_history.py fails when this file is not current.
+Made by scripts/sqlalchemy-models.py from Alembic: each store's streams (db/models_source.py lists them)
+at their newest revisions. tests/test_alembic_history.py fails when this file is not current.
 """
 
 from sqlalchemy import (

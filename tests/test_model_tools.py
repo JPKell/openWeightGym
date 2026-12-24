@@ -12,6 +12,7 @@ from loadcoach.users import Users
 from test_app import add_user, fake_llama_server, gateway, in_an_empty_folder  # noqa: F401
 from test_batches import answers, hand_in, lines, until
 from test_hosted_front import rig  # noqa: F401
+from db.migrations import apply_frozen
 
 TOOLS = [{'type': 'function', 'function': {'name': 'lookup', 'parameters': {'type': 'object', 'properties': {}}}}]
 
@@ -19,7 +20,7 @@ TOOLS = [{'type': 'function', 'function': {'name': 'lookup', 'parameters': {'typ
 def check_group_migration(source):
     source = database(source)
     with source.connection() as connection:
-        migrate(source, connection, 'loadcoach.groups', GROUP_MIGRATIONS[:1])
+        apply_frozen(source, connection, 'loadcoach.groups', GROUP_MIGRATIONS[:1])
         with connection:
             for name, section in [('old', {'can': ['load'], 'models': ['small']}), ('empty', {}), ('system', {'can': ['follow-settings']})]:
                 connection.execute('INSERT INTO groups VALUES(?,?)', (name, json.dumps(section)))

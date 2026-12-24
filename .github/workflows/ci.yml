@@ -39,6 +39,34 @@ jobs:
       - name: Documentation coverage
         run: uv run python scripts/docs-coverage.py
 
+  migrations:
+    # DATA-002/003 (ADR 0004): the Alembic history's shape, and the stores Alembic makes and migrates on
+    # PostgreSQL 18, as the front runs them (the SQLite cases, as the nodes run them, are in the tests above).
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env: {POSTGRES_USER: owg, POSTGRES_DB: owgtest, POSTGRES_HOST_AUTH_METHOD: trust}  # a throwaway server
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U owg" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with: {version: "0.13.6", python-version: "3.13"}
+      - name: PostgreSQL 18 client tools (a backup's trial restore refuses older ones)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq --no-install-recommends postgresql-client-18 age
+      - run: uv sync --extra dev --extra postgresql
+      - name: The history is one linear branch per stream, each frozen stream at its base
+        run: uv run python -m db.alembic_history --check
+      - name: Stores made and migrated by Alembic on PostgreSQL (serially; the fixtures reset the server)
+        run: |
+          export SUITE_TEST_POSTGRES_DSN_FILE="$RUNNER_TEMP/test.dsn"
+          printf 'host=localhost port=5432 user=owg dbname=owgtest\n' > "$SUITE_TEST_POSTGRES_DSN_FILE"
+          chmod 600 "$SUITE_TEST_POSTGRES_DSN_FILE"
+          uv run pytest -q -n 0 tests/test_alembic_history.py tests/test_move.py tests/test_postgresql.py tests/test_database.py tests/test_suite_events.py
+
   scan:
     runs-on: ubuntu-24.04
     steps:

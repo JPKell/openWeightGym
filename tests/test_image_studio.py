@@ -11,6 +11,7 @@ from mirrorwall.store import Store
 from mirrorwall import model
 from test_console_browser import browser_context, playwright
 from test_weightroom import desk, gguf, sign_in
+from db.migrations import apply_frozen
 
 
 @pytest.fixture
@@ -186,7 +187,7 @@ def test_existing_latest_revision_is_migrated_without_inventing_old_settings(tmp
     from db import migrate
     from mirrorwall.schema import MIRRORWALL
     batches=Batches(str(tmp_path/'accounts.db'))
-    migrate(batches.db.database,batches.db,'mirrorwall.front',MIRRORWALL[:2])
+    apply_frozen(batches.db.database,batches.db,'mirrorwall.front',MIRRORWALL[:2])
     identifier='workflow_'+'a'*24
     with batches.db:
         batches.db.execute('INSERT INTO mirrorwall_presets VALUES (?,?,?,?,?,?,?,?)',

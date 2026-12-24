@@ -5,7 +5,7 @@ SHELL := bash
 export UV_PROJECT_ENVIRONMENT := .venv-ci
 EXTRAS := --extra dev --extra benchmarks --extra postgresql --extra knowledge --group lint
 
-.PHONY: help sync lint typecheck test browser audit check docs ci
+.PHONY: help sync lint typecheck history test browser audit check docs ci
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*?## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
@@ -17,6 +17,9 @@ lint: sync ## ruff check and format check (old files are in scripts/format-basel
 
 typecheck: sync ## mypy: no file worse than scripts/mypy-baseline.json
 	uv run --frozen python scripts/mypy-baseline.py
+
+history: sync ## the Alembic history: one linear branch per stream (ADR 0004)
+	uv run --frozen python -m db.alembic_history --check
 
 test: sync ## the tests, without the browser ones
 	uv run --frozen pytest -q
@@ -34,4 +37,4 @@ audit: ## pip-audit on the locked runtime dependencies
 check: ## suite conformance (reports where the move stands; needs read access to galaxy-standards)
 	uvx --from "git+https://github.com/JPKell/galaxy-standards@conformance-v0.1.10#subdirectory=tools/conformance" suite-conformance .
 
-ci: lint typecheck test docs audit ## the CI steps, locally: run before every push (CI-002)
+ci: lint typecheck history test docs audit ## the CI steps, locally: run before every push (CI-002)

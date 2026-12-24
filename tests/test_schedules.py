@@ -21,6 +21,7 @@ from loadcoach.users import Users
 from weightroom.schedules import Schedules, ScheduleWorker
 from test_weightroom import GROUPS, desk, sign_in  # noqa: F401
 from front_helpers import front_of
+from db.migrations import apply_frozen
 
 
 ZONE = ZoneInfo('America/Vancouver')
@@ -134,7 +135,7 @@ def test_existing_schedule_schema_migrates_without_losing_saved_work(tmp_path):
     from db.schemas import SCHEDULES
     target = database(tmp_path/'schedules.db')
     connection = target.connect()
-    migrate(target, connection, 'weightroom.schedules', SCHEDULES[:1])
+    apply_frozen(target, connection, 'weightroom.schedules', SCHEDULES[:1])
     with connection:
         connection.execute('INSERT INTO recurring_schedules VALUES(?,?,?,?,?,?,?,?,?)',
             ('a'*32, 'Existing', 'stable-owner', 'owner', '', json.dumps(spec()), 'saved-token', 1, next_at(spec(), NOW)))

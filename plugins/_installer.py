@@ -71,13 +71,14 @@ build-backend = "setuptools.build_meta"
 name = "suite-adapter-runtime"
 version = "1.0.0"
 requires-python = ">=3.11"
-dependencies = ["starlette", "uvicorn", "httpx", "jsonschema==4.26.0"]
+dependencies = ["starlette", "uvicorn", "httpx", "jsonschema==4.26.0", "sqlalchemy==2.1.10", "alembic==1.20.1"]
 [project.scripts]
 suite-adapter = "plugins._runtime:main"
 [tool.setuptools]
 packages = ["plugins", "db", "db.drivers", "loadcoach", "mirrorwall", "soundroom"]
 [tool.setuptools.package-data]
 plugins = ["**/*"]
+db = ["alembic/*.py", "alembic/*.mako", "alembic/versions/*.py"]
 '''
     shared = Path(__file__).parent
     readme = (shared / "INSTALLER-README.md").read_text().replace("@PLUGIN@", plugin).replace("@INSTANCE@", instance)
@@ -88,8 +89,12 @@ plugins = ["**/*"]
     for name in ("__init__.py", "_sdk.py", "_runtime.py"):
         files["plugins/" + name] = (shared / name).read_bytes()
     database = shared.parent / "db"
-    for name in ("__init__.py", "config.py", "database.py", "connection.py", "migrations.py", "schemas.py"):
+    for name in ("__init__.py", "config.py", "database.py", "connection.py", "migrations.py", "schemas.py", "alembic_history.py"):
         files["db/" + name] = (database / name).read_bytes()
+    # Alembic migrates the runtime's store too (ADR 0004): its history travels with the runtime.
+    for path in sorted((database / "alembic").glob("*.py")) + sorted((database / "alembic").glob("*.mako")) + sorted(
+            (database / "alembic" / "versions").glob("*.py")):
+        files["db/" + str(path.relative_to(database))] = path.read_bytes()
     for name in ("__init__.py", "sqlite.py", "postgresql.py"):
         files["db/drivers/" + name] = (database / "drivers" / name).read_bytes()
     # Ship only the shared observation/signature/storage dependencies, never openWeightGym settings.

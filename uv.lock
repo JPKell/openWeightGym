@@ -1217,6 +1217,7 @@ name = "openweightgym"
 version = "0.3.2"
 source = { editable = "." }
 dependencies = [
+    { name = "alembic" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -1224,6 +1225,7 @@ dependencies = [
     { name = "jsonschema" },
     { name = "markdown-it-py" },
     { name = "pillow" },
+    { name = "sqlalchemy" },
     { name = "starlette" },
     { name = "suite-backend-common" },
     { name = "typer" },
@@ -1241,7 +1243,6 @@ benchmarks = [
     { name = "nltk" },
 ]
 dev = [
-    { name = "alembic" },
     { name = "audioop-lts" },
     { name = "nats-py", extra = ["nkeys"] },
     { name = "numpy" },
@@ -1251,7 +1252,6 @@ dev = [
     { name = "pytest" },
     { name = "pytest-xdist" },
     { name = "pywebrtc-audio" },
-    { name = "sqlalchemy" },
     { name = "websockets" },
 ]
 events = [
@@ -1261,9 +1261,7 @@ knowledge = [
     { name = "pypdf" },
 ]
 postgresql = [
-    { name = "alembic" },
     { name = "psycopg", extra = ["binary"] },
-    { name = "sqlalchemy" },
 ]
 voice = [
     { name = "numpy" },
@@ -1292,8 +1290,7 @@ lint = [
 [package.metadata]
 requires-dist = [
     { name = "absl-py", marker = "extra == 'benchmarks'", specifier = "==2.3.1" },
-    { name = "alembic", marker = "extra == 'dev'", specifier = "==1.20.1" },
-    { name = "alembic", marker = "extra == 'postgresql'", specifier = "==1.20.1" },
+    { name = "alembic", specifier = "==1.20.1" },
     { name = "audioop-lts", marker = "python_full_version >= '3.13' and extra == 'dev'", specifier = "==0.3.1" },
     { name = "audioop-lts", marker = "python_full_version >= '3.13' and extra == 'voice-desktop'", specifier = "==0.3.1" },
     { name = "audioop-lts", marker = "python_full_version >= '3.13' and extra == 'voice-gateway'", specifier = "==0.3.1" },
@@ -1324,8 +1321,7 @@ requires-dist = [
     { name = "pywebrtc-audio", marker = "extra == 'voice-gateway'", specifier = "==0.2.0" },
     { name = "sherpa-onnx", marker = "extra == 'voice'", specifier = "==1.13.8" },
     { name = "sounddevice", marker = "extra == 'voice-desktop'", specifier = "==0.5.6" },
-    { name = "sqlalchemy", marker = "extra == 'dev'", specifier = "==2.1.10" },
-    { name = "sqlalchemy", marker = "extra == 'postgresql'", specifier = "==2.1.10" },
+    { name = "sqlalchemy", specifier = "==2.1.10" },
     { name = "starlette", specifier = "==1.10.0" },
     { name = "suite-backend-common", git = "https://github.com/JPKell/suite-packages?subdirectory=packages%2Fbackend-common%2Fpython&tag=backend-common-v0.2.0" },
     { name = "typer", specifier = "==0.29.2" },

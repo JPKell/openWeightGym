@@ -204,5 +204,6 @@ Commands (`make help`): `make ci` runs lint, the mypy baseline, the tests, the A
 audit with the locked dependencies (`uv.lock`) in `.venv-ci`, never in the `.venv` a service runs from.
 Pin every runtime dependency exactly in `pyproject.toml` and run `uv lock` with it; `scripts/format-baseline.txt`
 and `scripts/mypy-baseline.json` list old files and only shrink (new and touched code must be clean).
-Logs are JSON lines from `loadcoach/suite_log.py`; every program answers `/health` and `/health/ready` through
+Schema changes are Alembic revisions on their stream's branch (ADR 0004, `docs/database-storage.md` "Changing a schema");
+the migration streams in `db/schemas.py` are frozen. Logs are JSON lines from `loadcoach/suite_log.py`; every program answers `/health` and `/health/ready` through
 `loadcoach/suite_health.py`; new console JSON and new `/owg/*` routes use `loadcoach/suite_errors.py`.

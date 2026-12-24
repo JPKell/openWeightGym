@@ -27,6 +27,7 @@ from loadcoach.settings import Changes
 from weightroom.chat_store import Conversations
 from benchmarks.store import Benchmarks
 from test_weightroom import desk, sign_in  # noqa: F401
+from db.migrations import apply_frozen
 
 
 def test_host_inventory_includes_front_identity_stores_with_partial_bindings(tmp_path, monkeypatch):
@@ -132,7 +133,7 @@ def test_legacy_local_event_source_migration_preserves_audit_payload(tmp_path):
     from db.transfer import check_chain
     source = Database.sqlite(tmp_path / "old.db")
     with source.connection() as connection:
-        migrate(source, connection, "loadcoach.log", LOG[:5])
+        apply_frozen(source, connection, "loadcoach.log", LOG[:5])
     # Reproduce the historical schema without running today's Log constructor.
     with source.transaction() as connection:
         from loadcoach.log import chain_hash
@@ -156,7 +157,7 @@ def test_legacy_benchmark_nul_migration_preserves_decoded_text_and_idempotent_re
     from db.schemas import BENCHMARKS
     source = Database.sqlite(tmp_path / 'old-benchmarks.db')
     with source.connection() as connection:
-        migrate(source, connection, 'weightroom.benchmarks', BENCHMARKS[:5])
+        apply_frozen(source, connection, 'weightroom.benchmarks', BENCHMARKS[:5])
         with connection:
             connection.execute('INSERT INTO benchmark_samples VALUES(?,?,?,?,?,?)',
                                ('old', 'sample', 1., '{}', 'raw\0música', 'log\0tail'))

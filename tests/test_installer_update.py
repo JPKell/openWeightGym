@@ -17,6 +17,7 @@ from starlette.testclient import TestClient
 
 from test_setup_recovery import ROOT, one_function, script_functions, shell
 from test_postgresql import postgres  # noqa: F401
+from db.migrations import apply_frozen
 
 
 def git(*args):
@@ -520,7 +521,7 @@ def test_multi_service_restart_releases_old_postgresql_readers_before_migration(
     from db import migrate
     from db.schemas import USERS
     with postgres.connection() as connection:
-        migrate(postgres,connection,'loadcoach.users',USERS[:7])
+        apply_frozen(postgres,connection,'loadcoach.users',USERS[:7])
     reader=postgres.connect()
     reader.execute('SELECT * FROM keys').fetchall()
     backend=reader.execute('SELECT pg_backend_pid()').fetchone()[0]

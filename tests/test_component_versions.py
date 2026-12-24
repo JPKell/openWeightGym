@@ -10,6 +10,7 @@ import pytest
 from loadcoach.component_versions import EVERY, Versions, git_version, interval_seconds, reported_version, update_installation
 from test_setup_recovery import ROOT, one_function, shell
 from test_postgresql import postgres  # noqa: F401
+from db.migrations import apply_frozen
 
 
 def program(tmp_path, name, output, status=0):
@@ -169,7 +170,7 @@ def test_update_version_step_finishes_with_old_postgresql_readers(postgres, tmp_
     from db import migrate
     from db.schemas import SETTINGS
     with postgres.connection() as connection:
-        migrate(postgres, connection, 'loadcoach.settings', SETTINGS[:1])
+        apply_frozen(postgres, connection, 'loadcoach.settings', SETTINGS[:1])
     settings = tmp_path / 'settings'
     settings.mkdir()
     executable = program(tmp_path, 'version-engine', 'version: b-postgresql')

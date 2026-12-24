@@ -13,6 +13,7 @@ from mirrorwall.front import Front
 from mirrorwall.schema import MIRRORWALL
 from mirrorwall.store import Store
 from test_weightroom import desk, sign_in  # noqa: F401
+from db.migrations import apply_frozen
 
 MODELS = [{'id': 'klein-4b', 'family': 'flux2-klein'}, {'id': 'flux2-dev', 'family': 'flux2-dev'}, {'id': 'sdxl-base', 'family': 'sdxl'},
           {'id': 'sdxl-photo', 'family': 'sdxl'}, {'id': 'krea2-turbo', 'family': 'krea2'}, {'id': 'qwen-image', 'family': 'qwen-image'}]
@@ -192,7 +193,7 @@ def test_migration_adds_graph_tables_to_an_existing_store_without_touching_prese
     path = tmp_path / 'accounts.db'
     source = database(str(path))
     with source.connect() as connection:
-        migrate(source, connection, 'mirrorwall.front', MIRRORWALL[:3])
+        apply_frozen(source, connection, 'mirrorwall.front', MIRRORWALL[:3])
         connection.execute("INSERT INTO mirrorwall_presets VALUES ('workflow_'||'a'||'0000000000000000000000a','owner','Daily',2,'m','klein','{\"steps\":6}',1)")
         connection.execute("INSERT INTO mirrorwall_preset_versions VALUES ('workflow_a0000000000000000000000a',2,'Daily','m','klein','{\"steps\":6}',1)")
     store = Store(Batches(str(path)).db, tmp_path)
