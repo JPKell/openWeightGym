@@ -9,6 +9,10 @@
     <p class="text-secondary">The sign-in service is not answering. Try again shortly.</p>
     {% endif %}
     {% if why %}{% call alert('danger', tag='p', role='alert') %}{{ why }}{% endcall %}{% endif %}
+    {% if sso_restart %}
+    {# Signing in happens at the issuer; this page only says why the last attempt came back without a sign-in. #}
+    <p><a class="btn btn-primary main" href="{{ sso_restart }}">Sign in</a></p>
+    {% else %}
 
     {# The single sign-on issuer shows this same form, with its challenge along, when the sign-in page is not answering. #}
     <form method="post" action="{{ action|default('/sign-in') }}" class="row g-3">
@@ -59,5 +63,6 @@
         {% elif wants %}<a href="/sign-in">Start again</a>{% endif %}
       </div>
     </form>
+    {% endif %}
   {% endcall %}
 {% endblock %}

@@ -59,7 +59,7 @@ from starlette.applications import Starlette
 from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException
 from starlette.middleware.exceptions import ExceptionMiddleware
-from starlette.requests import Request
+from starlette.requests import HTTPConnection, Request
 from starlette.websockets import WebSocket
 from loadcoach.client_origin import ClientOrigin, forward as forward_origin, sign_site
 from loadcoach.request_filters import FIELDS as REQUEST_FILTER_FIELDS, parse as parse_request_filters
@@ -93,6 +93,7 @@ from loadcoach.database_operations import DatabaseOperations
 from weightroom.database_console import DatabaseConsole, NodeRefused, owner_of
 from weightroom.conversations import build_app as build_conversations
 from weightroom import pairing
+from weightroom import console_auth as console_auth_module
 from weightroom.plugin_pages import build_routes as plugin_routes
 from weightroom.benchmark_views import latest_results, comparison_ranks, history_page, run_lanes, run_model_rows, measurement_matrix, run_briefing, results_workspace, model_kind as benchmark_model_kind
 from benchmarks.identity import variant
@@ -137,6 +138,20 @@ from turnstile.app import NO_WAKE, front_stores, wake
 
 HERE = Path(__file__).parent
 COOKIE = "weightroom"
+# Why a sign-in through the issuer came back without one: suite-auth's `auth_error` values.
+AUTH_ERRORS = {
+    "sign_in_cancelled": "The sign-in was cancelled.",
+    "sign_in_expired": "The sign-in took too long or was started in another tab. Sign in again.",
+    "sign_in_failed": "The sign-in could not be completed. Sign in again, or tell your administrator if it keeps failing.",
+}
+POST_FORM = re.compile(rb"<form\b(?=[^>]*\bmethod\s*=\s*[\"']?post\b)[^>]*>", re.IGNORECASE)
+
+
+def with_csrf_fields(html: bytes, token: str) -> bytes:
+    """Every POST form in a page carries the session's CSRF token, so it works without scripts too."""
+    from html import escape
+    field = f'<input type="hidden" name="{console_auth_module.CSRF_FIELD}" value="{escape(token)}">'.encode()
+    return POST_FORM.sub(lambda found: found.group(0) + field, html)
 LEGACY_COOKIE = "frontdesk"
 # What the control node itself lets people do, in the words LoadCoach uses for its own. Someone who can do everything can do these.
 FRONT_ABILITIES = {"front-wake": "wake an unavailable compute node from the site", "front-voice": "use voice conversations",
@@ -1035,11 +1050,14 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         Turnstile answers /loadcoach/me from the accounts, which are on this machine, so this holds
         while compute is off. Only what compute adds to it, such as the models, is missing then.
         """
-        cookie = request.cookies.get(COOKIE, request.cookies.get(LEGACY_COOKIE, ""))
+        through_issuer = await console_auth.configured() is not None
+        cookie = await browser_key(request)
         if not cookie:
             return None
         me = await ask("GET", "/loadcoach/me", cookie)
         if me.status_code != 200:
+            if through_issuer and me.status_code == 401:
+                await console_auth.forget(request)  # Turnstile ended the token: the session has ended with it
             return None
         info = plugins.enrich(me.json())
         if "unavailable_machines" in info:
@@ -1075,7 +1093,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         api = urlsplit(settings.door + ':8442')
         api_host = request.url.hostname if api.hostname in ('localhost', '127.0.0.1', '::1') else api.hostname
         api_base_url = f'{api.scheme}://{pairing.url_host(api_host or request.url.hostname)}:{api.port}'
-        response = pages.TemplateResponse(request, template, {"person": person, "api_base_url": api_base_url, "front_state": front_state, "strip": strip, "spotter_available": bool(spotter), "wake_button": bool(settings.wake_mac), "nav": nav, "error_status": status, "error_request_id": error_request_id, "content_limits": content_limits.for_user(person), "settings_surface": bool(person and "manage-settings" in person.can and settings_views.surface(nav_path)), **more}, status_code=status)
+        csrf_token = console_auth.csrf(request)
+        response = pages.TemplateResponse(request, template, {"person": person, "csrf_token": csrf_token, "api_base_url": api_base_url, "front_state": front_state, "strip": strip, "spotter_available": bool(spotter), "wake_button": bool(settings.wake_mac), "nav": nav, "error_status": status, "error_request_id": error_request_id, "content_limits": content_limits.for_user(person), "settings_surface": bool(person and "manage-settings" in person.can and settings_views.surface(nav_path)), **more}, status_code=status)
+        if csrf_token:
+            response.body = with_csrf_fields(bytes(response.body), csrf_token)
+            response.headers['content-length'] = str(len(response.body))
         if error_request_id:
             response.headers['x-request-id'] = error_request_id
         response.headers['cache-control'] = 'no-store'
@@ -1176,6 +1198,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             values = parse_qs(body.decode('utf-8'), keep_blank_values=True, max_num_fields=4096, errors='strict')
         except (UnicodeError, ValueError):
             raise HTTPException(400, "Use a UTF-8 form with at most 4096 fields.") from None
+        values.pop(console_auth_module.CSRF_FIELD, None)
         request.state.form_values = values
         return values
 
@@ -1197,6 +1220,38 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         told = await issuer.config()
         return told if told.get('issuer') and told.get('console') else {}
 
+    async def console_client() -> dict[str, str]:
+        """The console's OAuth client and a new secret for it, from Turnstile (weightroom's own key)."""
+        answer = await issuer.call("POST", "/owg/sso/console/client")
+        if answer.status_code != 200:
+            raise ServiceUnavailable("Turnstile did not register the console as a client of its issuer.")
+        registered: dict[str, str] = answer.json()
+        return registered
+
+    console_auth = console_auth_module.ConsoleAuth(
+        shared=shared_sign_in, client=console_client, store=lambda: database_registry.database('weightroom.accounts'),
+        keys_folder=lambda: notification_folder, app=lambda: app)
+
+    async def browser_key(request: HTTPConnection) -> str:
+        """The key a browser's request carries: its console session's access token, or without single sign-on its cookie.
+
+        Phase 10: once the console signs in through its issuer, its old session cookies no longer count.
+        """
+        if await console_auth.configured() is None:
+            return request.cookies.get(COOKIE, request.cookies.get(LEGACY_COOKIE, ""))
+        from suite_common.errors import DependencyUnavailable
+        try:
+            return await console_auth.key(request) or ""
+        except DependencyUnavailable:
+            raise ServiceUnavailable("The issuer did not answer a token refresh.") from None
+
+    async def console_address(request: Request) -> str | None:
+        """Where the console answers when it signs in through its issuer and this request came to another address; else None."""
+        shared = await console_auth.configured()
+        if shared is None or request.headers.get('host') == urlsplit(shared.console).netloc:
+            return None
+        return shared.console + request.url.path + ('?' + request.url.query if request.url.query else '')
+
     def ours(request: Request) -> bool:
         """True unless another site made the browser send this. A browser says where a form came from."""
         origin = request.headers.get("origin")
@@ -1209,13 +1264,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             """Authenticate the browser, enforce form origin and retain failed submissions."""
             if request.method not in ("GET", "HEAD", "OPTIONS") and not ours(request):
                 return Response("This form was not sent from weightroom's own page.", status_code=403)
+            if elsewhere := await console_address(request):  # the console's session cookie belongs to its own address
+                return browser_redirect(request, elsewhere)
             try:
                 person = await who(request)
             except ServiceUnavailable:
                 # Their sign-in is turnstile's to confirm, and turnstile is not answering.
                 return page(request, "off.html", status=503)
             if person is None:
+                if await console_auth.configured():
+                    if 'auth_error' in request.query_params:  # back from the issuer without a sign-in: say so, never loop
+                        return go('/sign-in?' + urlencode({'auth_error': request.query_params['auth_error']}))
+                    return browser_redirect(request, '/auth/login?' + urlencode({'return_to': return_path(request)}))
                 return browser_redirect(request, await silent_sign_in(request) or sign_in_url(request))
+            if not await console_auth.csrf_ok(request):
+                return Response("This page's safety token has expired. Reload the page and try again.", status_code=403)
             try:
                 if not platform().path_enabled(request.url.path, request.method, request.query_params):
                     why = 'This service is disabled in General settings → Platform services.'
@@ -1302,6 +1365,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     def sign_in_url(request: Request) -> str:
         """Keep deep links; background fragments return to their current console page."""
+        path = return_path(request)
+        return '/sign-in' + ('?next=' + quote(path, safe='') if path != '/status' else '')
+
+    def return_path(request: Request) -> str:
+        """Where a sign-in returns to: this page, or for a background fragment or a form the page it came from."""
         path = request.url.path + ('?' + request.url.query if request.url.query else '')
         if request.headers.get('hx-request') == 'true' or request.method != 'GET':
             current = urlsplit(request.headers.get('hx-current-url') or request.headers.get('referer', ''))
@@ -1310,14 +1378,24 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             path = '/'
         parsed = urlsplit(path)
         query = [(name, value) for name, value in parse_qsl(parsed.query) if name != 'part']
-        path = sign_in_next(parsed.path + ('?' + urlencode(query) if query else ''))
-        return '/sign-in' + ('?next=' + quote(path, safe='') if path != '/status' else '')
+        return sign_in_next(parsed.path + ('?' + urlencode(query) if query else ''))
 
     async def sign_in_page(request: Request) -> Response:
         """Render the sign-in form without retaining its response in caches.
 
         Back from the issuer with no shared sign-in (`sso=none`), it is not asked again for a minute.
+        When the console signs in through its issuer, this address sends the browser there instead, and says
+        why a sign-in came back without one (`auth_error`).
         """
+        if await console_auth.configured():
+            if elsewhere := await console_address(request):
+                return go(elsewhere)
+            wanted = sign_in_next(request.query_params.get('next', '/status'))
+            restart = '/auth/login?' + urlencode({'return_to': wanted})
+            if 'auth_error' not in request.query_params:
+                return go(restart)
+            why = AUTH_ERRORS.get(request.query_params['auth_error'], AUTH_ERRORS['sign_in_failed'])
+            return page(request, "sign_in.html", status=401, why=why, sso_restart=restart)
         answer = page(request, "sign_in.html", back="back" in request.query_params, next=sign_in_next(request.query_params['next']) if 'next' in request.query_params else '')
         if request.query_params.get('sso') == 'none':
             answer.set_cookie('owg_sso_tried', '1', max_age=60, httponly=True, samesite='lax', secure=settings.secure)
@@ -1327,6 +1405,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Validate the browser form and request a session from the control node account authority."""
         if not ours(request):
             return Response("This form was not sent from weightroom's own page.", status_code=403)
+        if await console_auth.configured():  # the issuer signs people in; its own form is the fallback there
+            form = await typed(request)
+            return go('/auth/login?' + urlencode({'return_to': sign_in_next(form.get('next', '/status'))}))
         form = await typed(request)
         name, password = form.get("name", "").strip(), form.get("password", "")
         again = lambda why, status=401, **more: page(request, "sign_in.html", name=name, password=password, why=why, next=sign_in_next(form['next']) if form.get('next') else '', status=status, **more)  # noqa: E731
@@ -1368,7 +1449,19 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return again(why.get("message", f"The sign-in service returned status {answer.status_code}."))
 
     async def sign_out(request: Request) -> Response:
-        """Revoke the browser's session key and clear its authentication cookies."""
+        """Revoke the browser's session key and clear its authentication cookies.
+
+        Signed in through the issuer, the console session ends and the browser goes on to the issuer,
+        which ends the shared sign-in and the console's tokens with it, and comes back here.
+        """
+        shared = await console_auth.configured()
+        if shared is not None:
+            where = await console_auth.sign_out(request, shared.console + '/') if ours(request) else None
+            answer = go(where or '/sign-in')
+            answer.delete_cookie(console_auth_module.SESSION_COOKIE, path='/', secure=True, httponly=True)
+            answer.delete_cookie(COOKIE)
+            answer.delete_cookie(LEGACY_COOKIE)
+            return answer
         cookie = request.cookies.get(COOKIE, request.cookies.get(LEGACY_COOKIE, ""))
         if ours(request) and cookie:
             try:
@@ -6192,7 +6285,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     docs_key_file = str(notification_folder / 'machine.key')
     if settings.path:
         docs_key_file = str((Path(settings.path).parent / read_settings(Path(settings.path)).get('turnstile', {}).get('machine_key_file', '../keys/machine.key')).resolve())
-    docs_api = DocsAPI(pages.env, ask, source_reference, api_reference, docs_search_cache, docs_key_file)
+    docs_api = DocsAPI(pages.env, ask, source_reference, api_reference, docs_search_cache, docs_key_file, browser_key)
     from weightroom.docs_help import routes as docs_help_routes
     from weightroom import sso_views
 
@@ -6225,6 +6318,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *sso_views.routes(issuer, page, ours, typed, browser_address, console_cookie),
             Route("/sign-in", sign_in_page),
             Route("/sign-in", sign_in, methods=["POST"]),
+            Mount(console_auth_module.PREFIX, app=console_auth.endpoint()),  # suite-auth: login, callback, session, logout
             Route("/sign-out", sign_out, methods=["POST"]),
             Route("/pulse", pulse),
             Route("/pair", pair_node, methods=["POST"]),
@@ -6392,6 +6486,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     app.state.alerts = alerts
     app.state.schedules, app.state.schedule_worker = schedules, schedule_worker
     app.state.issuer = issuer
+    app.state.console_auth = console_auth
     app.add_middleware(sso_views.IssuerHost, issuer=issuer)  # on the issuer's host name, only signing in answers
     app.add_middleware(ClientOrigin)
     from loadcoach.client_address import ProxyAddress

@@ -20,7 +20,7 @@ You need [account-management access](/docs/system/abilities#ability-manage-users
 In **Settings → Security → Single sign-on**:
 
 1. Set **Issuer address** to the issuer host's HTTPS address. Empty turns single sign-on off.
-2. Set **Console address** to the console's public address. The console then signs in silently when someone is already signed in elsewhere, and its own sign-in form starts the shared sign-in.
+2. Set **Console address** to the console's public HTTPS address. The console then signs people in through the issuer, as any app does (see [How the console signs in](#how-the-console-signs-in)). Everyone signed in to the console before signs in once more.
 3. Optionally set **Sign-in page** and its **Sign-in page health check** to use your own page instead of the issuer's form. When the health check fails, people see the issuer's form instead.
 4. **Access token lifetime** decides how soon a disabled account, a changed group or a removed app stops working in apps (5 by default).
 
@@ -46,7 +46,20 @@ Apps can show each person their own list through [`GET /owg/sso/my-apps`](/docs/
 
 The console can appear in that list as well, with `console` as its client ID. It is chosen the same way: tick **openWeightGym** (marked **list only**) on a group's page or a person's. It starts ticked for no one. Its title, home, icon and description are in **Settings → Security → Single sign-on**: **Console title in app lists**, **Console home in app lists** (empty uses **Console address**), **Console icon in app lists** and **Console description in app lists**.
 
-The ticks only decide whether the list shows the console. They do not stop anyone signing in to it: every account may still sign in to the console with its password.
+The ticks only decide whether the list shows the console. They do not stop anyone signing in to it: every account may sign in to the console.
+
+## How the console signs in
+
+Once the issuer and the console address are both set, the console is an ordinary client of its own issuer, with the client ID `console`. Weight Room registers it with Turnstile when it starts and keeps the client secret in memory alone; nothing needs registering by hand.
+
+- A page asked for without a sign-in goes to `/auth/login`, then to the issuer. Someone already signed in there comes straight back; anyone else sees the sign-in page, or the issuer's own form when the page's health check fails.
+- The console keeps a server-side session: the browser holds only a `__Host-session` cookie, and its tokens are sealed in the accounts store's `suite_sessions` table with a key in the keys folder (`console-session.key`, made on first use). A session lasts 7 days without use and 30 days at most.
+- The session's access tokens carry the `owg-console` scope, which no other app may ask for, and reach what the person's account may do. They last the **Access token lifetime** and are refreshed one at a time.
+- Every form and request that changes something carries the session's safety token: a `csrf_token` field in the console's forms, and the `X-CSRF-Token` header for its scripts. One without it is refused with 403 "This page's safety token has expired"; reloading the page fixes it.
+- **Sign out** ends the console session and the shared sign-in, with every app's tokens it reached, and comes back to the console. Ending a shared sign-in on a person's account or in **My account** signs the console out too.
+- The console answers people only on the console address: another address, such as a LAN address, sends the browser there. Its own sign-in form at `/sign-in` sends people to the issuer too, so console keys made by that form, and console cookies from before, no longer sign anyone in.
+
+Without an issuer or a console address, the console signs people in with its own form, as before. The issuer's sign-in form remains the fallback for your sign-in page.
 
 ## Use your own sign-in page
 
@@ -55,6 +68,8 @@ Register the sign-in page as an app as above, tick **This is the sign-in page**,
 ## Limits and troubleshooting
 
 The **Single sign-on** card on a person's account lists shared sign-ins and offline grants. Use **End** to sign out of every app reached by that shared sign-in. Use **Revoke** to separately end an app's offline grant and its access tokens. Disabling an account or changing its password ends offline access. Everyone can see and revoke their own grants in **My account**. Sign-in and grant activity appear in the Event log.
+
+A console sign-in that comes back without one (cancelled, too slow, or refused by the issuer) shows why on `/sign-in` with a **Sign in** button; it never retries on its own.
 
 An app shown `access_denied` is not open to the person (their group may not use it, or it was taken away from them), or the person declined. `invalid_request` usually means the redirect address differs from the registered one in any character.
 

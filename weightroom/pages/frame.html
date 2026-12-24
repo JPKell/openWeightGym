@@ -23,6 +23,7 @@ catch { document.documentElement.dataset.sidebar = "closed"; }
 <link rel="stylesheet" href="/static/preferences.css?v=1">
 {# htmx keeps no copy of a page for the Back button: going back loads the page again, so nothing that was shown is kept in the browser. #}
 <meta name="htmx-config" content='{"historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
+{% if csrf_token %}<meta name="csrf-token" content="{{ csrf_token }}"><script src="/static/csrf.js?v=1"></script>{% endif %}
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/pieces.js?v=13" defer></script>
 <script src="/static/deferred.js?v=1" defer></script>

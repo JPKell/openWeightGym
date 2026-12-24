@@ -86,6 +86,8 @@ Resume the caller's adapter session in persistent mode; incompatible with fresh 
 
 `X-LoadCoach-Task` is a scoped external-task token, not general API access. `X-LoadCoach-Probe-ID` identifies one probe attempt of a benchmark task the control node dispatched. `X-ToolLocker-Sets` is a comma-separated tool-set filter, further restricted by caller permissions. MCP accepts `X-LoadCoach-Sensitivity` and `X-LoadCoach-Trace`; absent a trace, `Mcp-Session-Id` supplies its work grouping.
 
+`X-CSRF-Token` carries the console sign-in session's safety token from the console's own pages, as its forms' `csrf_token` field does; it is not part of the API.
+
 `X-MirrorWall-Job`/`X-MirrorWall-Line` and `X-SoundRoom-Job`/`X-SoundRoom-Line` associate internal batch output capture with its job/line; they are not authentication or general job-creation APIs.
 
 `X-Suite-Statement`, `X-Suite-Client-Origin`, `X-Suite-Schedule`, `X-LoadCoach-For`, `X-LoadCoach-Role`, `X-LoadCoach-Because`, `X-LoadCoach-Role-Context`, `X-LoadCoach-From`, `X-Suite-User-ID`, `X-Suite-Instance` and `X-Suite-Model` belong to trusted inter-service or adapter traffic. A header alone cannot impersonate another user or bypass a signed statement, grant or token. Clients select roles using the JSON `model` field.

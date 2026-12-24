@@ -5,6 +5,7 @@ from html import escape
 from html.parser import HTMLParser
 
 from markupsafe import Markup
+from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 
 from weightroom import system_docs
@@ -188,8 +189,12 @@ async def documentation_page(request, person, page, environment, source_reader, 
 class DocsAPI:
     """Read the same authorized library through account keys or caller-bound machine proof."""
 
-    def __init__(self, environment, ask, source_reader, api_reader, cache, key_file=''):
-        """Bind shared renderers and a replay cache; never create an independent identity store."""
+    def __init__(self, environment, ask, source_reader, api_reader, cache, key_file='', browser_key=None):
+        """Bind shared renderers and a replay cache; never create an independent identity store.
+
+        `browser_key(request)` gives a signed-in browser's key; by default its console cookie.
+        """
+        self.browser_key = browser_key or (lambda request: _cookie_key(request))
         from loadcoach.statement import Nonces
         self.environment, self.ask = environment, ask
         self.source_reader, self.api_reader, self.cache = source_reader, api_reader, cache
@@ -224,7 +229,7 @@ class DocsAPI:
                 raise PermissionError('Missing or invalid documentation caller proof.') from None
         else:
             authorization = request.headers.get('authorization', '')
-            key = authorization[7:] if authorization.startswith('Bearer ') else request.cookies.get('weightroom', '')
+            key = authorization[7:] if authorization.startswith('Bearer ') else await self.browser_key(request)
             if not key:
                 raise PermissionError('Use an account key or signed documentation caller proof.')
             answer = await self.ask('GET', '/loadcoach/me', key)
@@ -389,3 +394,8 @@ class SectionText(HTMLParser):
         """Keep only readable text inside the selected rendered subtree."""
         if self.depth:
             self.text.append(value)
+
+
+async def _cookie_key(request: Request) -> str:
+    """The console's own session cookie, when it signs people in itself."""
+    return str(request.cookies.get('weightroom', ''))

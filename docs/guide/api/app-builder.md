@@ -1447,7 +1447,8 @@ clients, or they need a signature an app cannot make; sending one does nothing u
 `X-Forwarded-Proto` (set by a reverse proxy; the realtime `ws_url` follows them). Roles are chosen
 with the `model` field, never a header. ToolLocker sends `X-Subscription-Token` only to the
 configured hosted search provider. `X-OWG-On-Behalf-Of` is issued by OWG for outbound
-registered MCP tool calls; client requests to OWG must omit it.
+registered MCP tool calls; client requests to OWG must omit it. `X-CSRF-Token` is the console's own:
+its pages send their sign-in session's safety token with it, and the API takes no such header.
 
 [Headers](/docs/api/headers) explains each in more depth.
 
