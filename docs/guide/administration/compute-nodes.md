@@ -18,6 +18,17 @@ Inspect and configure the exact node that owns a model or service.
 
 A permitted superuser can use **+ Add compute node → Make a pairing code**. Follow the command shown by the existing installation workflow; [Installation](/docs/operations/installation) is its maintained operating guide. When the console listens only on 127.0.0.1 behind its HTTPS proxy, the command joins at the HTTPS address you opened this page at, and the node is told to reach the gateway at the console's network address on port 8442.
 
+### GPU & RAM policy
+
+Each node keeps its own memory rules, under **GPU & RAM policy**:
+
+- **GPU memory headroom** is kept free on every card, on top of what the models there were measured to use.
+- **Host RAM headroom** is kept free in system memory.
+- **Host RAM per GPU model** (512 MiB unless changed) is charged in system memory for each model running on cards. A model process keeps its CUDA context, buffers and runtime in system memory beside its weights; on this suite's node that is about 0.2 to 0.6 GiB per process. A model with its own **Host RAM budget** (hybrid language models, image and audio engines) is charged that budget instead. Set 0 to charge nothing.
+- **Host RAM limit** caps what models may hold in system memory together: CPU models, host RAM budgets and the per-GPU-model charge.
+
+A GPU model is not loaded unless its host charge fits. Idle CPU models are unloaded to make room for it.
+
 ### TLS between the control node and its nodes
 
 The control node and each node can talk over TLS with certificates from the suite's own authority.

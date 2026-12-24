@@ -41,7 +41,10 @@ def workspace(known, status, fit_line, fit_cpu_mib):
     ram = status.get('system_memory') or {}
     total = ram.get('total')
     headroom = ram.get('headroom') or 0
-    loaded = sum(one.get('rss_mib') or 0 for one in status.get('loaded', []) if not one.get('gpus'))
+    # The host charge admission holds for each GPU model (none from a node that predates it).
+    gpu_charge = ram.get('gpu_model_mib') or 0
+    # What loaded models hold is planned again from the selection: CPU RSS, host budgets and GPU charges.
+    loaded = sum(one.get('rss_mib') or 0 for one in status.get('loaded', []) if not one.get('gpus')) + (ram.get('gpu_reserved') or 0)
     budget = None
     physical_room = None
     if total and ram.get('free') is not None:
@@ -88,8 +91,8 @@ def workspace(known, status, fit_line, fit_cpu_mib):
         spill = bool(model.get('engine', 'llama_cpp') == 'llama_cpp' and (known.get('memory_policy') or {}).get('ram_offload') and need)
         # Host RAM is charged as admission charges it: an engine's declared budget (audio, image,
         # hybrid llama.cpp), a CPU model's resident memory, or a spill that unified memory allows.
-        # A model wholly on its cards reserves none: its load-time RSS is mostly the mapped model
-        # file in page cache, which the kernel takes back.
+        # A model wholly on its cards is charged only the node's fixed GPU-process amount: its
+        # load-time RSS is mostly the mapped model file in page cache, which the kernel takes back.
         if budget_ram:
             ram_points = [[0, budget_ram]]
             ram_note = 'Fixed host RAM reservation'
@@ -101,9 +104,10 @@ def workspace(known, status, fit_line, fit_cpu_mib):
             ram_points = [[0, amount]] if amount else []
             ram_note = 'Provisional fixed first-load bound; measure context growth'
         else:
-            ram_points = []
+            # Its process still keeps a CUDA context, buffers and runtime in system memory: admission's fixed charge.
+            ram_points = [[0, gpu_charge]] if gpu_charge else []
             peak = max((point['rss_mib'] for point in rss), default=0)
-            ram_note = 'On its cards; no host RAM reserved' + (
+            ram_note = (f'On its cards; {gpu_charge} MiB host RAM for its GPU process' if gpu_charge else 'On its cards; no host RAM reserved') + (
                 f' (its {peak / 1024:.1f} GiB load-time RSS is mostly the mapped model file)' if peak else '')
         gpu_points = line['points']
         unknown = (not placements or (need > 0 and not gpu_points and not line.get('automatic')) or (need == 0 and not ram_points))

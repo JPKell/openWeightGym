@@ -76,6 +76,7 @@ class Config:
     auto_qualify: bool = True  # re-qualify image/video models left stale by a runtime change, only while idle
     host_ram_headroom_mib: int = 512  # reserve host RAM; systemd memory ceilings still apply
     host_ram_limit_mib: int = 0  # optional CPU-model RAM budget; 0 uses host/service limits
+    gpu_host_ram_mib: int = 512  # host RAM charged to each GPU model process (CUDA context, buffers) beside its cards
     disable_ram_offload: bool = True  # disable CUDA unified-memory spill for GPU model servers
     cpu_idle_minutes: float = 15  # unload idle CPU models; 0 disables the timer
     load_timeout: int = 300

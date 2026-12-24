@@ -4210,7 +4210,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         for program in found["programs"]:
             if program["program"] == "loadcoach":
                 for setting in program["settings"]:
-                    if setting["name"] in ("card_margin", "disable_ram_offload", "host_ram_headroom_mib", "host_ram_limit_mib"):
+                    if setting["name"] in ("card_margin", "disable_ram_offload", "host_ram_headroom_mib", "host_ram_limit_mib", "gpu_host_ram_mib"):
                         resources[setting["name"]] = setting
                     elif setting['name'] == 'model_defaults':
                         llama_settings.append(setting)

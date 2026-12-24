@@ -719,6 +719,19 @@ class Runner:
         """Return whether the server consumes tracked CPU or hybrid host memory."""
         return not server.cards or bool(self.hybrid_budget(server.settings))
 
+    def gpu_host_mib(self, cards: Any, settings: dict[str, Any]) -> int:
+        """Host RAM charged to a model on cards that has no host RAM budget of its own.
+
+        Its CUDA context, pinned buffers and runtime keep some system memory beside the weights.
+        Its RSS cannot show that apart from the mapped model file, so a fixed charge stands for it.
+        """
+        return self.config.gpu_host_ram_mib if cards and not self.hybrid_budget(settings) else 0
+
+    def gpu_host_used(self, without: tuple[Server, ...] | list[Server] = ()) -> int:
+        """What the GPU models still owning their reservations are charged in host RAM."""
+        return sum(self.gpu_host_mib(server.cards, server.settings) for server in self.reservations()
+                   if server not in without and (not server.dead() or server in self.retiring))
+
     def host_memory(self, without: tuple[Server, ...] | list[Server] = (), *, cache_admission: bool = False) -> dict:
         """Keep legacy CPU RSS accounting; hybrid models reserve their entire RAM cap.
 
@@ -735,23 +748,29 @@ class Runner:
         live = [server for server in self.reservations() if server not in without and
                 (not server.dead() or server.owned_group and not server.owned_group.closed)]
         hybrid = sum(self.hybrid_budget(server.settings) for server in live)
-        configured_used = hybrid + sum(server.rss_mib or 0 for server in live if not server.cards)
+        gpu = sum(self.gpu_host_mib(server.cards, server.settings) for server in live)
+        configured_used = hybrid + gpu + sum(server.rss_mib or 0 for server in live if not server.cards)
         reserved = hybrid
         for server in live:
+            if server.cards and not server.ready:
+                # A loading GPU model has yet to take its host charge; a ready one's is already gone from availability.
+                reserved += self.gpu_host_mib(server.cards, server.settings)
             if server.ready or server.cards:
                 continue
             measured = self.models.resident_measure(server.model, server.settings)
             reserved += max(0, self.ram_required(server.model, server.settings) - (server.rss_mib or 0)) if measured else available
         free = max(0, available - reserved)
         if self.config.host_ram_limit_mib:
-            free = min(free, max(0, self.config.host_ram_limit_mib - configured_used - (reserved - hybrid)))
+            loading_gpu = sum(self.gpu_host_mib(server.cards, server.settings) for server in live if server.cards and not server.ready)
+            free = min(free, max(0, self.config.host_ram_limit_mib - configured_used - (reserved - hybrid - loading_gpu)))
         service_free = None if service_available is None else max(0, service_available - reserved)
         if hybrid:
             free = min(free, service_free or 0)
         return {**memory, 'headroom': self.config.host_ram_headroom_mib,
                 'configured_limit': self.config.host_ram_limit_mib or None,
                 'configured_used': configured_used,
-                'reserved': reserved, 'hybrid_reserved': hybrid, 'service_free': service_free, 'free': free}
+                'reserved': reserved, 'hybrid_reserved': hybrid, 'gpu_reserved': gpu, 'gpu_model_mib': self.config.gpu_host_ram_mib,
+                'service_free': service_free, 'free': free}
 
     def ram_required(self, model: str, settings: dict) -> int:
         """Measured resident peak plus growth room; first load uses a conservative file bound.
@@ -768,17 +787,18 @@ class Runner:
         size = sum(os.path.getsize(path) for path in paths if path and os.path.isfile(path))
         return max(256, math.ceil(size / 2**20) + 256)
 
-    def cpu_room(self, model: str, settings: dict, leave: list[Server]) -> list[Server] | None:
+    def cpu_room(self, model: str, settings: dict, leave: list[Server], *, required: int | None = None) -> list[Server] | None:
         """Evict idle unheld/unlocked residents that hold host RAM, oldest first, to fit within it.
 
         Those are CPU models and engines that reserve a host-RAM budget beside their cards (hybrid,
         image and audio engines); an idle one would otherwise block a CPU load until it timed out.
         """
         budget = self.hybrid_budget(settings)
-        # A cold unmeasured load reserves all current room until it has an observation.
-        if any(not server.ready and self.manages_ram(server) and server not in leave for server in self.reservations()):
+        # A cold unmeasured load reserves all current room until it has an observation. A GPU model's
+        # fixed charge (`required`) need not wait: host_memory already holds back what a loading one may take.
+        if required is None and any(not server.ready and self.manages_ram(server) and server not in leave for server in self.reservations()):
             return None
-        required, gone = self.ram_required(model, settings), list(leave)
+        required, gone = self.ram_required(model, settings) if required is None else required, list(leave)
 
         def fits():
             """Check whether the candidate placement fits after the proposed removals."""
@@ -789,8 +809,9 @@ class Runner:
                 return False  # unknown/insufficient cgroup room never qualifies a hybrid load
             used = sum(self.hybrid_budget(server.settings) or server.rss_mib or 0
                        for server in self.reservations() if server not in gone and self.manages_ram(server)
-                       and (not server.dead() or server in self.retiring))
+                       and (not server.dead() or server in self.retiring)) + self.gpu_host_used(gone)
             reclaimed = sum(server.rss_mib or 0 for server in gone if not server.cards)
+            reclaimed += sum(self.gpu_host_mib(server.cards, server.settings) for server in gone if server.ready)
             return memory['free'] + reclaimed >= required and (not self.config.host_ram_limit_mib or
                     required + used <= self.config.host_ram_limit_mib)
         idle = sorted((server for server in self.servers.values() if self.manages_ram(server) and server not in gone
@@ -838,6 +859,7 @@ class Runner:
             raise ConfiguredRamCapacity(503, f"{server.model} exceeded its engine host RAM budget.", 10)
         others = sum(self.hybrid_budget(other.settings) or other.rss_mib or 0 for other in self.reservations()
                      if other is not server and self.manages_ram(other) and (not other.dead() or other in self.retiring))
+        others += self.gpu_host_used([server])
         limit = self.config.host_ram_limit_mib
         if limit and (budget or server.rss_mib) + others > limit:
             raise ConfiguredRamCapacity(503, f"{server.model} exceeded the configured host RAM limit.", 10)
@@ -906,8 +928,9 @@ class Runner:
                 if not calibrating and measured and len(measured["mib"]) == len(cards):
                     if any(self.known(card) and size > self.free(card, gone) for card, size in zip(cards, measured["mib"])):
                         continue
-                if self.hybrid_budget(settings):
-                    host_gone = self.cpu_room(model, settings, gone)
+                if self.hybrid_budget(settings) or self.gpu_host_mib(cards, settings):
+                    # A GPU model without a host budget still needs its fixed host charge, evicting idle CPU models for it.
+                    host_gone = self.cpu_room(model, settings, gone, required=None if self.hybrid_budget(settings) else self.gpu_host_mib(cards, settings))
                     if host_gone is None:
                         continue
                     gone.extend(host_gone)

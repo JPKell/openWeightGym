@@ -99,6 +99,20 @@ def test_a_model_on_its_cards_reserves_no_host_ram_from_its_mapped_file():
     assert render({'cards': ['GPU0'], 'models': [model]})['models'][0]['ram_points'] == [[0, 4096]]
 
 
+def test_a_model_on_its_cards_is_charged_the_nodes_gpu_process_host_ram():
+    model = {'name': 'language', 'engine': 'llama_cpp', 'gpus': 1, 'flags': {'ctx-size': 8192},
+             'measurements': [{'context': 8192, 'mib': [15840]}], 'resident_measurements': [{'context': 8192, 'rss_mib': 12570}]}
+    status = {'system_memory': {'total': 32768, 'headroom': 1024, 'free': 20000, 'available': 21512,
+                                'gpu_reserved': 512, 'gpu_model_mib': 512},
+              'loaded': [{'gpus': ['GPU0'], 'rss_mib': 12570}]}
+    data = render({'cards': ['GPU0'], 'models': [model]}, status)
+    one = data['models'][0]
+    assert one['ram_points'] == [[0, 512]] and '512 MiB host RAM for its GPU process' in one['ram_note']
+    assert data['resources'][-1]['budget'] == 20512  # the loaded model's charge is planned again from the selection
+    model['host_ram_budget_mib'] = 4096
+    assert render({'cards': ['GPU0'], 'models': [model]}, status)['models'][0]['ram_points'] == [[0, 4096]]
+
+
 def test_an_automatic_model_offers_each_card_and_a_split_through_their_own_curves():
     model = {'name': 'language', 'engine': 'llama_cpp', 'gpus': 'any', 'allow_split': False, 'placement_gpus': 1,
              'flags': {'ctx-size': 8192}, 'measurements': [{'context': 8192, 'mib': [9000]}],

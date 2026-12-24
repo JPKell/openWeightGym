@@ -370,3 +370,36 @@ def test_runtime_cpu_settings_report_the_applied_value_and_reset(fake_llama_serv
         assert values(restored)['host_ram_headroom_mib']['value']==512
         assert values(restored)['host_ram_headroom_mib']['changed'] is None
         assert values(restored)['cpu_idle_minutes']['value']==15
+
+
+def test_gpu_models_are_charged_their_fixed_host_ram(monkeypatch):
+    runner = runner_with_cpu(monkeypatch, free=6000)
+    runner.config.host_ram_headroom_mib = 0
+    runner.config.gpu_host_ram_mib = 512
+    ready = Server('gpu', ('GPU0',), runner.models.get('gpu'), ready=True, rss_mib=5000)
+    runner.servers = {'gpu': ready}
+    memory = runner.host_memory()
+    # A ready one's charge is already out of availability; it counts toward the limit and Dry fit.
+    assert memory['gpu_reserved'] == 512 and memory['reserved'] == 0 and memory['configured_used'] == 512
+    ready.ready = False
+    assert runner.host_memory()['reserved'] == 512  # a loading one has yet to take it
+    ready.ready = True
+    runner.config.host_ram_limit_mib = 1000
+    assert runner.host_memory()['free'] == 488
+    settings = runner.models.get('next')
+    runner.models.resident_measure('next', settings, 400)
+    assert runner.cpu_room('next', settings, []) is None  # 504 MiB needed beside the GPU model's 512
+    runner.config.gpu_host_ram_mib = 0
+    assert runner.cpu_room('next', settings, []) == []
+
+
+def test_a_gpu_load_evicts_an_idle_cpu_model_for_its_host_charge(monkeypatch):
+    runner = runner_with_cpu(monkeypatch, free=900)
+    runner.config.gpu_host_ram_mib = 512
+    old = Server('first', (), runner.models.get('first'), ready=True, rss_mib=400)
+    runner.servers = {'first': old}
+    settings = runner.models.get('gpu')
+    assert runner.cpu_room('gpu', settings, [], required=runner.gpu_host_mib(('GPU0',), settings)) == [old]
+    runner.config.gpu_host_ram_mib = 300
+    assert runner.cpu_room('gpu', settings, [], required=runner.gpu_host_mib(('GPU0',), settings)) == []
+    assert runner.gpu_host_mib((), settings) == 0

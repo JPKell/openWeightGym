@@ -9379,7 +9379,8 @@ An unavailable explicit placement gets 503 instead of blocking unrelated request
 CUDA children see exactly their assigned cards through `CUDA_VISIBLE_DEVICES`; llama.cpp
 receives the corresponding local device numbers. CPU-only launches see no CUDA device.
 The raw `gpus`, `disabled_gpus` and `engine_gpus` fields are not repeated in the generic settings renderer.
-The same section owns `card_margin`, `disable_ram_offload`, `host_ram_headroom_mib` and `host_ram_limit_mib`.
+The same section owns `card_margin`, `disable_ram_offload`, `host_ram_headroom_mib`, `gpu_host_ram_mib` and `host_ram_limit_mib`.
+`gpu_host_ram_mib` (512 MiB) is the host RAM charged to each model on cards without a host RAM budget of its own: a loading one's is held back from host room, a ready one's counts toward `host_ram_limit_mib`, and a GPU load evicts idle CPU models when its charge does not fit.
 Old `/cards` bookmarks redirect to `/compute-nodes#manage-gpus`, and old GPU form posts remain compatible.
 
 The page also omits the one-time `models` seed, front-ownership cutover flags, and the
