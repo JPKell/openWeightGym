@@ -211,7 +211,6 @@ scripts/preview-music-designs.py
 scripts/preview-node-designs.py
 scripts/preview-node-measurement-designs.py
 scripts/preview-operations-designs.py
-scripts/preview-plugin-log-designs.py
 scripts/preview-reliability-designs.py
 scripts/preview-request-designs.py
 scripts/preview-role-designs.py
@@ -468,7 +467,6 @@ tests/test_pairing.py
 tests/test_platform_services.py
 tests/test_plugin_activity.py
 tests/test_plugin_front.py
-tests/test_plugin_log_designs.py
 tests/test_plugin_reasoning.py
 tests/test_plugin_runtime.py
 tests/test_plugins.py
@@ -733,7 +731,6 @@ weightroom/notification_views.py
 weightroom/notify.py
 weightroom/pagination.py
 weightroom/pairing.py
-weightroom/plugin_activity.py
 weightroom/plugin_pages.py
 weightroom/reliability_views.py
 weightroom/remote_views.py

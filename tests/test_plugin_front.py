@@ -102,16 +102,15 @@ def test_plugin_activity_shared_rows_keep_retained_values_escaped(desk):
                     'hermes:<research>', 'hermes', 'jeeves', 'default', 'completed',
                     'private-session', 'private-request')
     sign_in(browser, 'jordan')
-    response = browser.get('/plugins/activity')
+    response = browser.get('/api/v1/plugins/activity')
     assert response.status_code == 200
-    assert all(value in response.text for value in ('hermes:&lt;research&gt;', 'jeeves', 'default', 'completed'))
-    assert 'hermes:<research>' not in response.text
-    assert 'private-session' in response.text and 'private-request' in response.text
-    assert 'OBSERVE / PLUGINS' not in response.text
-    record = browser.get('/plugins/activity?record=1&export=json')
+    shown = response.json()['records'][0]
+    # Retained values travel as JSON strings; the React page draws them as text, never as markup.
+    assert (shown['model'], shown['instance'], shown['profile'], shown['outcome']) == ('hermes:<research>', 'jeeves', 'default', 'completed')
+    assert shown['session'] == 'private-session' and shown['request'] == 'private-request' and 'owner' not in shown
+    record = browser.get('/api/v1/plugins/activity?record=1&export=json')
     assert record.status_code == 200 and record.json()['session'] == 'private-session'
     assert 'owner' not in record.json()
-    assert 'name="limit"' in response.text and 'id="plugin-logs"' in response.text
 
 
 def test_adapter_models_remain_in_web_chat_when_compute_service_is_off(desk_with_machine):

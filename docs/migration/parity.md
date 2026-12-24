@@ -12,7 +12,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
   "Ported" with the commit, "Verified live" with the date checked on k-srv or the node, and a bug
   that is not fixed during the move as "known, unchanged" in Notes (rule 1).
 
-1428 features; 16 without a test that names them.
+1429 features; 16 without a test that names them.
 
 ## Summary
 
@@ -28,7 +28,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | Routes: turnstile | 255 | 0 |
 | Routes: voice | 8 | 0 |
 | Routes: voice-gateway | 13 | 0 |
-| Routes: weightroom | 323 | 0 |
+| Routes: weightroom | 324 | 0 |
 | Settings | 346 | 0 |
 | Abilities | 38 | 0 |
 | Commands | 80 | 0 |
@@ -598,7 +598,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom DELETE /mirrorwall-api/{action:path}` | `DELETE /mirrorwall-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:144 | test_generation_canvas, test_image_compare, test_image_studio +8 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /soundroom-api/{action:path}` | `DELETE /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:123 | test_account_settings, test_audio_translations, test_audio_translations_browser +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /video-api/{action:path}` | `DELETE /video-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:91 | test_video_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /` | `GET /` (redirect) | weightroom/app.py:1537 | api_shapes, benchmark_clients, chat_clients +390 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /` | `GET /` (redirect) | weightroom/app.py:1537 | api_shapes, benchmark_clients, chat_clients +389 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | weightroom/sso_views.py:283 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /account` | `GET /account` (page; needs front-phone) | weightroom/app.py:1808 | test_account_designs, test_account_settings, test_console_browser +23 | React page (11) |  |  |  |
 | `weightroom GET /account/appearance` | `GET /account/appearance` (page) | weightroom/app.py:1860 | test_account_settings, test_console_browser, test_console_pages +9 | React page (11) |  |  |  |
@@ -618,6 +618,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /api/v1/components` | `GET /api/v1/components` (JSON; needs manage-settings, restart-services) | weightroom/app.py:6192 | test_components | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/log` | `GET /api/v1/log` (JSON, file; needs stop) | weightroom/app.py:5004 | test_batch_history, test_collection_pages, test_log_workspace +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/log/choices` | `GET /api/v1/log/choices` (JSON; needs see-log) | weightroom/app.py:5075 | test_log_workspace, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/plugins/activity` | `GET /api/v1/plugins/activity` (JSON, stream, file; needs front-manage-plugins) | weightroom/plugin_pages.py:134 | test_plugin_activity, test_plugin_front | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/settings` | `GET /api/v1/settings` (JSON; needs manage-settings, restart-services) | weightroom/app.py:3982 | front_helpers, test_settings_workspace, test_two_machines +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/shell` | `GET /api/v1/shell` (JSON) | weightroom/app.py:5998 | test_platform_services, test_reliability_pages, test_web_console | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/strip/stream` | `GET /api/v1/strip/stream` (JSON, stream) | weightroom/app.py:6010 | front_helpers, test_console_browser, test_web_console | console API on FastAPI (7) |  |  |  |
@@ -721,7 +722,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /owg/sso/challenges/{rest:path}` | `GET /owg/sso/challenges/{rest:path}` (JSON) | weightroom/sso_views.py:283 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/sso/my-apps` | `GET /owg/sso/my-apps` (JSON) | weightroom/sso_views.py:283 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /plugins` | `GET /plugins` (page) | weightroom/plugin_pages.py:37 | plugin_helpers, test_api_guide, test_backups +13 | React page (11) |  |  |  |
-| `weightroom GET /plugins/activity` | `GET /plugins/activity` (page, JSON, stream, file) | weightroom/plugin_pages.py:134 | test_console_pages, test_plugin_activity, test_plugin_front +2 | React page (11) |  |  |  |
+| `weightroom GET /plugins/activity` | `GET /plugins/activity` (page) | weightroom/app.py:6033 | test_console_pages, test_plugin_activity, test_plugin_front +2 | React page (11) |  |  |  |
 | `weightroom GET /plugins/{plugin}` | `GET /plugins/{plugin}` (page) | weightroom/plugin_pages.py:42 | test_app, test_backups, test_console_pages +8 | React page (11) |  |  |  |
 | `weightroom GET /plugins/{plugin}/instances/new` | `GET /plugins/{plugin}/instances/new` (page) | weightroom/plugin_pages.py:56 | test_plugin_front | React page (11) |  |  |  |
 | `weightroom GET /plugins/{plugin}/instances/{instance}` | `GET /plugins/{plugin}/instances/{instance}` (page) | weightroom/plugin_pages.py:56 | test_plugin_front, test_ui_consistency | React page (11) |  |  |  |
@@ -991,7 +992,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting spotter.plain_hosts` | `spotter.plain_hosts`: Plain HTTP addresses | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.port` | `spotter.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +50 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.sample_every` | `spotter.sample_every`: Sampling interval | loadcoach/setting_catalog.py (alerts) | test_compute_nodes_browser, test_settings, test_settings_machine +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting spotter.services` | `spotter.services`: Services | loadcoach/setting_catalog.py (machine) | test_account_designs, test_alert_designs, test_alert_guidance +71 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting spotter.services` | `spotter.services`: Services | loadcoach/setting_catalog.py (machine) | test_account_designs, test_alert_designs, test_alert_guidance +70 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.sleep_after` | `spotter.sleep_after`: Sleep after idle | loadcoach/setting_catalog.py (nodes) | test_app, test_compute_nodes_browser, test_host_settings +2 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.system_services` | `spotter.system_services`: System services | loadcoach/setting_catalog.py (machine) | test_spotter, test_weightroom | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting spotter.tls_cert_dir` | `spotter.tls_cert_dir`: TLS certificate folder | loadcoach/setting_catalog.py (machine) | test_node_tls, test_turnstile_tls | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1151,7 +1152,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `setting voice-gateway.observability_export_url` | `voice-gateway.observability_export_url`: Observability export url | loadcoach/setting_catalog.py (machine) | test_parity_characterisation | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.origins` | `voice-gateway.origins`: Origins | loadcoach/setting_catalog.py (machine) | test_image_compare, test_sampler_comparison, test_suite_settings +1 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.port` | `voice-gateway.port`: Port | loadcoach/setting_catalog.py (machine) | benchmark_clients, chat_clients, front_helpers +50 | settings store; secrets as `*_FILE` (6) |  |  |  |
-| `setting voice-gateway.profile` | `voice-gateway.profile`: Conversation profile | loadcoach/setting_catalog.py (voice) | plugin_helpers, test_audio_translations, test_backups +38 | settings store; secrets as `*_FILE` (6) |  |  |  |
+| `setting voice-gateway.profile` | `voice-gateway.profile`: Conversation profile | loadcoach/setting_catalog.py (voice) | plugin_helpers, test_audio_translations, test_backups +39 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.public_host` | `voice-gateway.public_host`: Public host | loadcoach/setting_catalog.py (machine) | test_voice_telephone | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.public_port` | `voice-gateway.public_port`: Public port | loadcoach/setting_catalog.py (machine) | test_suite_settings, test_voice_admin, test_voice_gateway +4 | settings store; secrets as `*_FILE` (6) |  |  |  |
 | `setting voice-gateway.soundroom_profile` | `voice-gateway.soundroom_profile`: Audio model | loadcoach/setting_catalog.py (voice) | test_voice_gateway | settings store; secrets as `*_FILE` (6) |  |  |  |
@@ -1311,7 +1312,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:680 | api_shapes, conftest, fake_hub +138 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:680 | api_shapes, conftest, fake_hub +137 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:686 | conftest, test_abstention, test_account_settings +141 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach locks` | `loadcoach locks` | loadcoach/cli.py:692 | test_model_install, test_setting_security, test_weightroom | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach unlock` | `loadcoach unlock` | loadcoach/cli.py:704 | test_app, test_cards, test_database_migration +3 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1327,16 +1328,16 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach seeds` | `loadcoach seeds` | loadcoach/cli.py:775 | test_suite_crypto | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:797 | fake_nvidia_smi, front_helpers, test_app +18 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach adjust` | `loadcoach adjust` | loadcoach/cli.py:803 | test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:842 | api_shapes, conftest, fake_hub +138 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:842 | api_shapes, conftest, fake_hub +137 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:848 | fake_nvidia_smi, front_helpers, test_app +18 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:854 | test_alert_designs, test_app, test_app_view +28 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:854 | test_alert_designs, test_app, test_app_view +27 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:860 | conftest, test_abstention, test_account_settings +141 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:866 | api_shapes, conftest, fake_hub +174 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:872 | test_account_settings, test_allowances, test_api_guide +50 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach import` | `loadcoach import` | loadcoach/cli.py:878 | api_shapes, benchmark_clients, chat_clients +390 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:900 | api_shapes, conftest, fake_hub +138 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach import` | `loadcoach import` | loadcoach/cli.py:878 | api_shapes, benchmark_clients, chat_clients +389 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:900 | api_shapes, conftest, fake_hub +137 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach show` | `loadcoach show` | loadcoach/cli.py:906 | fake_nvidia_smi, front_helpers, test_app +18 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:912 | test_alert_designs, test_app, test_app_view +28 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach export` | `loadcoach export` | loadcoach/cli.py:912 | test_alert_designs, test_app, test_app_view +27 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach add` | `loadcoach add` | loadcoach/cli.py:918 | conftest, test_abstention, test_account_settings +141 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach set` | `loadcoach set` | loadcoach/cli.py:924 | api_shapes, conftest, fake_hub +174 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach order` | `loadcoach order` | loadcoach/cli.py:930 | test_app, test_audio_models_browser, test_batches +39 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
@@ -1345,35 +1346,35 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command loadcoach remove` | `loadcoach remove` | loadcoach/cli.py:948 | test_account_settings, test_allowances, test_api_guide +50 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach verify` | `loadcoach verify` | loadcoach/cli.py:973 | test_allowances, test_app, test_backups +30 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach settings` | `loadcoach settings` | loadcoach/cli.py:1000 | front_helpers, plugin_helpers, test_account_settings +230 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:1028 | api_shapes, conftest, fake_hub +138 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach list` | `loadcoach list` | loadcoach/cli.py:1028 | api_shapes, conftest, fake_hub +137 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach save` | `loadcoach save` | loadcoach/cli.py:1034 | test_account_settings, test_allowances, test_audio_translations +70 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach preview` | `loadcoach preview` | loadcoach/cli.py:1047 | test_account_designs, test_alert_designs, test_audio_install_targets +67 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach preview` | `loadcoach preview` | loadcoach/cli.py:1047 | test_account_designs, test_alert_designs, test_audio_install_targets +66 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach apply` | `loadcoach apply` | loadcoach/cli.py:1053 | test_app, test_database_consolidation, test_discard_install +19 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach request` | `loadcoach request` | loadcoach/cli.py:1059 | api_shapes, chat_clients, fake_hub +251 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach request` | `loadcoach request` | loadcoach/cli.py:1059 | api_shapes, chat_clients, fake_hub +250 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach renew` | `loadcoach renew` | loadcoach/cli.py:1065 | test_loadouts, test_media_loadouts, test_node_tls +2 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach release` | `loadcoach release` | loadcoach/cli.py:1071 | test_app, test_asgi_stream, test_benchmark_server_cleanup +37 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach delete` | `loadcoach delete` | loadcoach/cli.py:1077 | test_app, test_batches, test_cards +47 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach status` | `loadcoach status` | loadcoach/cli.py:1083 | api_shapes, fake_llama_server, front_helpers +175 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach status` | `loadcoach status` | loadcoach/cli.py:1083 | api_shapes, fake_llama_server, front_helpers +174 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach drain` | `loadcoach drain` | loadcoach/cli.py:1089 | test_app, test_batches, test_console_browser +8 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach unlock` | `loadcoach unlock` | loadcoach/cli.py:1095 | test_app, test_cards, test_database_migration +3 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach clear` | `loadcoach clear` | loadcoach/cli.py:1101 | test_abstention, test_app, test_audio_models_browser +67 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach clear` | `loadcoach clear` | loadcoach/cli.py:1101 | test_abstention, test_app, test_audio_models_browser +66 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach stop` | `loadcoach stop` | loadcoach/cli.py:1107 | fake_llama_server, test_app, test_benchmark_server_cleanup +62 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach peek` | `loadcoach peek` | loadcoach/cli.py:1113 | test_app, test_bookmarkable_views, test_chat_controls +8 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command loadcoach search` | `loadcoach search` | loadcoach/cli.py:1119 | conftest, fake_hub, fake_llama_server +75 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command loadcoach search` | `loadcoach search` | loadcoach/cli.py:1119 | conftest, fake_hub, fake_llama_server +73 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach download` | `loadcoach download` | loadcoach/cli.py:1125 | test_alert_designs, test_app, test_classifier_browser +24 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach downloads` | `loadcoach downloads` | loadcoach/cli.py:1137 | fake_hub, test_app, test_classifier_browser +13 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command loadcoach fingerprints` | `loadcoach fingerprints` | loadcoach/cli.py:1149 | test_app, test_benchmark_pages, test_bookmarkable_views +12 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command spotter serve` | `spotter serve` | spotter/app.py:864 | conftest, fake_tool_server, test_alert_desk +23 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command toollocker serve` | `toollocker serve` | toollocker/door.py:595 | conftest, fake_tool_server, test_alert_desk +23 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command turnstile serve` | `turnstile serve` | turnstile/app.py:4196 | conftest, fake_tool_server, test_alert_desk +23 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1293 | conftest, fake_tool_server, test_alert_desk +23 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command voice serve` | `voice serve` | voice/service.py:840 | conftest, fake_tool_server, test_alert_desk +23 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom pair` | `weightroom pair` | weightroom/app.py:6850 | test_benchmark_results, test_database_consolidation, test_model_image_settings +6 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom accounts-from` | `weightroom accounts-from` | weightroom/app.py:6872 | test_allowances, test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom roles-from` | `weightroom roles-from` | weightroom/app.py:6896 | test_app, test_roles | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom outside-from` | `weightroom outside-from` | weightroom/app.py:6921 | test_hosted_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom batches-from` | `weightroom batches-from` | weightroom/app.py:6939 | test_hosted_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom log-from` | `weightroom log-from` | weightroom/app.py:6972 | test_log_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command spotter serve` | `spotter serve` | spotter/app.py:864 | conftest, fake_tool_server, test_alert_desk +22 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command toollocker serve` | `toollocker serve` | toollocker/door.py:595 | conftest, fake_tool_server, test_alert_desk +22 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command turnstile serve` | `turnstile serve` | turnstile/app.py:4196 | conftest, fake_tool_server, test_alert_desk +22 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1293 | conftest, fake_tool_server, test_alert_desk +22 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command voice serve` | `voice serve` | voice/service.py:840 | conftest, fake_tool_server, test_alert_desk +22 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom pair` | `weightroom pair` | weightroom/app.py:6851 | test_benchmark_results, test_database_consolidation, test_model_image_settings +6 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom accounts-from` | `weightroom accounts-from` | weightroom/app.py:6873 | test_allowances, test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom roles-from` | `weightroom roles-from` | weightroom/app.py:6897 | test_app, test_roles | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom outside-from` | `weightroom outside-from` | weightroom/app.py:6922 | test_hosted_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom batches-from` | `weightroom batches-from` | weightroom/app.py:6940 | test_hosted_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom log-from` | `weightroom log-from` | weightroom/app.py:6973 | test_log_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg status` | `owg status` | scripts/owg | fake_llama_server, front_helpers, test_app +75 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg start` | `owg start` | scripts/owg | test_alert_desk, test_app, test_arithmetic_hardening +22 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg stop` | `owg stop` | scripts/owg | fake_llama_server, test_app, test_benchmark_server_cleanup +25 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |

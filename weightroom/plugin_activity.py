@@ -1,10 +1,9 @@
-"""Bookmarkable Plugin logs filters, retained-record exports and view links."""
+"""Plugin logs filters, retained-record views and CSV exports."""
 
 import csv
 import io
 import time
 from datetime import UTC, datetime
-from urllib.parse import urlencode
 
 from plugins._registry import ACTIVITY_SORTS
 
@@ -25,15 +24,6 @@ def options(params, now=None):
     if period != "all":
         query["since"] = (time.time() if now is None else now) - int(period) * 3600
     return values, query
-
-
-def activity_url(params, **changes):
-    """Retain filters across links while dropping transient selection and export controls."""
-    query = {key: params[key] for key in ("q", "user", "instance", "outcome", "session", "period", "sort", "direction", "limit", "page")
-             if params.get(key) not in (None, "", "all")}
-    query.update(changes)
-    query = {key: value for key, value in query.items() if value is not None and value != ""}
-    return "/plugins/activity" + ("?" + urlencode(query) if query else "")
 
 
 def public_record(record):

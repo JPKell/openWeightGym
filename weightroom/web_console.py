@@ -30,7 +30,16 @@ BASE = "/web/"  # Vite's `base`: the built files are served under /web/assets/
 NONCE_PLACEHOLDER = "__CSP_NONCE__"
 
 # Routes the React app answers; web/src/routes.tsx lists the same addresses. Each wave adds its pages here.
-MIGRATED: tuple[str, ...] = ("/apps", "/chat", "/log", "/settings", "/system/components", "/system/voice/status", "/voice/desktop")
+MIGRATED: tuple[str, ...] = (
+    "/apps",
+    "/chat",
+    "/log",
+    "/plugins/activity",
+    "/settings",
+    "/system/components",
+    "/system/voice/status",
+    "/voice/desktop",
+)
 # Text chat's conversations: `/chat/NUMBER`, or `/chat/tNUMBER` for a temporary one (web/src/routes.tsx `CONVERSATION`).
 # The other words after /chat/ are the studios, which keep their own pages.
 CONVERSATION_REF = re.compile(r"t?[0-9]{1,18}")
@@ -52,6 +61,7 @@ def allowed(path: str, can: Iterable[str]) -> bool:
 # its `/api/v1` data checks the same ability. `a|b` accepts either ability.
 REQUIRES: dict[str, tuple[str, str]] = {
     "/apps": ("manage-settings", "You may not see the suite's apps."),
+    "/plugins/activity": ("front-plugins|front-manage-plugins|see-log", "You may not read adaptor activity."),
     "/settings": ("manage-settings", "Your account may not manage settings."),
     "/system/components": ("manage-settings", "Seeing what each machine has installed requires manage-settings."),
     "/system/voice/status": ("manage-settings", "Your account may not manage voice."),

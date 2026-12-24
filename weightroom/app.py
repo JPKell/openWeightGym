@@ -6585,7 +6585,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *account_routes(for_people, page, ask, typed, go, platform, conversations.state.workflows,
                             notifications=notifications, notification_note=notification_note, keys_page=account),
             *notification_routes('/settings/alerts',for_people,typed,go,notifications,notification_render,notification_note),
-            *plugin_routes(plugins, plugin_controller, for_people, page, go, typed),
+            route('/plugins/activity', web_page),  # moved to the React console; before `/plugins/{plugin}`, which would take it
+            *plugin_routes(plugins, plugin_controller, for_people, page, go, typed, for_api),
             *conversations.routes,
             route('/chat/tools', tool_chat_page),
             route('/chat/tools/api/{operation:path}', tool_chat_api),

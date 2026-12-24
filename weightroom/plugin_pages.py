@@ -13,7 +13,7 @@ from plugins._registry import LEVELS
 from plugins._sdk import AdapterError
 
 
-def build_routes(registry, controller, for_people, page, go, typed):
+def build_routes(registry, controller, for_people, page, go, typed, for_api=None):
     """Bind plugin UI actions to WeightRoom authentication, CSRF checks and page rendering."""
 
     def manager(person):
@@ -131,19 +131,26 @@ def build_routes(registry, controller, for_people, page, go, typed):
         return Response(bundle(registry, plugin, instance), media_type="application/gzip",
             headers={"content-disposition": f'attachment; filename="suite-{plugin}-{instance}-linux.tar.gz"', "cache-control": "no-store"})
 
-    async def activity(request, person):
-        """Show the activity desk and export only the caller's authorized retained metadata."""
-        if not set(person.can) & {"front-plugins", "front-manage-plugins", "see-log"}:
-            raise AdapterError("You may not read adaptor activity.", 403, "permission_denied")
+    async def activity_api(request, person):
+        """`GET /api/v1/plugins/activity`: retained plugin activity the caller may read, for the React Plugin logs.
+
+        Reads the page's own address: `q`, `user`, `instance`, `outcome`, `session`, `period` (`all`, `24`, `168` hours),
+        `sort`, `direction`, `limit`, `page` and `record` (the inspected record; the newest on the page when absent or
+        not found). Answers `records`, `selected`, `filters`, `choices`, `summary` (`total`, `completed`, `failed`,
+        `interrupted`), `retained` and `paging` (`limit`, `page`, `pages`, `total`, `sizes`). `export=csv` streams the
+        whole filtered set; `export=json` downloads the inspected record. Needs `front-plugins`, `front-manage-plugins`
+        or `see-log`; every filter runs inside the registry's ownership scope.
+        """
+        from loadcoach import suite_errors
         from weightroom.pagination import controls, pagination
-        from weightroom.plugin_activity import options, activity_url, public_record, csv_lines
-        from plugins._registry import ACTIVITY_SORTS
+        from weightroom.plugin_activity import options, public_record, csv_lines
+
+        if not set(person.can) & {"front-plugins", "front-manage-plugins", "see-log"}:
+            return suite_errors.error_response(403, "forbidden", "You may not read adaptor activity.")
         limit, current = controls(request.query_params)
         user = principal(person)
         values, filters = options(request.query_params)
         ordering = {key: values[key] for key in ("sort", "direction")}
-        params = {key: value for key, value in values.items() if value and value != 'all'}
-        params.update(limit=limit, page=current)
         if request.query_params.get('export') == 'csv':
             async def exported():
                 """Stream authorized plugin activity through the shared CSV formatter."""
@@ -164,29 +171,23 @@ def build_routes(registry, controller, for_people, page, go, typed):
             selected = found[0] if found else None
         if request.query_params.get('export') == 'json':
             if not selected:
-                raise AdapterError('Plugin record not found.', 404, 'record_not_found')
+                return suite_errors.error_response(404, "not_found", "Plugin record not found.")
             return JSONResponse(public_record(selected), headers={'cache-control': 'no-store',
                 'content-disposition': 'attachment; filename="plugin-record.json"', 'x-content-type-options': 'nosniff'})
         summary = registry.activity_summary(user, filters)
         total = summary['total']
         current = min(current, max(1, (total + limit - 1) // limit))
-        params['page'] = current
         uses = registry.activity(user, limit, (current - 1) * limit, filters=filters, **ordering)
         selected = selected or (uses[0] if uses else None)
-        sort_urls = {}
-        for field in ACTIVITY_SORTS:
-            direction = ('asc' if values['direction'] == 'desc' else 'desc') if values['sort'] == field else ('desc' if field == 'at' else 'asc')
-            sort_urls[field] = activity_url(params, sort=field, direction=direction, page=None)
-        return page(request, "plugin_activity.html", person, uses=uses, selected=selected,
-                    selected_record=public_record(selected) if selected else None, filters=values,
-                    choices=registry.activity_choices(user), summary=summary, retained=registry.activity_count(user),
-                    record_url=lambda record: activity_url(params, record=record['id']),
-                    sort_urls=sort_urls,
-                    export_url=activity_url(params, export='csv', page=None),
-                    session_url=activity_url(params, session=selected['session'], page=None) if selected and selected['session'] else '',
-                    json_url=activity_url(params, record=selected['id'], export='json') if selected else '',
-                    clear_session_url=activity_url(params, session=None, page=None),
-                    paging=pagination('/plugins/activity', params, total, limit, current))
+        paging = pagination('/plugins/activity', {}, total, limit, current)
+        return JSONResponse({
+            "records": [public_record(use) for use in uses],
+            "selected": public_record(selected) if selected else None,
+            "filters": values, "choices": registry.activity_choices(user), "summary": summary,
+            "retained": registry.activity_count(user),
+            "paging": {key: paging[key] for key in ("limit", "page", "pages", "total", "sizes")},
+            "may_manage": "front-manage-plugins" in person.can,
+        }, headers={'cache-control': 'no-store'})
 
     def route(path, handler, methods=None):
         """Retain WeightRoom's cookie/CSRF checks and make authorized plugin management work offline."""
@@ -204,7 +205,7 @@ def build_routes(registry, controller, for_people, page, go, typed):
                 return page(request, "refused.html", person, status=problem.status, why=str(problem))
         return Route(path, for_people(checked), methods=methods or ["GET"])
 
-    return [route("/plugins", home), route("/plugins/activity", activity),
+    return [route("/plugins", home), *([Route("/api/v1/plugins/activity", for_api(activity_api))] if for_api else []),
             route("/plugins/{plugin}", plugin_page), route("/plugins/{plugin}", plugin_do, ["POST"]),
             route("/plugins/{plugin}/instances/new", instance_page), route("/plugins/{plugin}/instances/new", instance_do, ["POST"]),
             route("/plugins/{plugin}/instances/{instance}", instance_page), route("/plugins/{plugin}/instances/{instance}", instance_do, ["POST"]),

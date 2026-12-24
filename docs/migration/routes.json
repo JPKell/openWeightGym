@@ -5304,6 +5304,21 @@
   {
    "program": "weightroom",
    "method": "GET",
+   "path": "/api/v1/plugins/activity",
+   "handler": "build_routes.<locals>.activity_api",
+   "source": "weightroom/plugin_pages.py:134",
+   "abilities": [
+    "front-manage-plugins"
+   ],
+   "returns": [
+    "JSON",
+    "stream",
+    "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
    "path": "/api/v1/settings",
    "handler": "general_settings_api",
    "source": "weightroom/app.py:3982",
@@ -6559,14 +6574,11 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/plugins/activity",
-   "handler": "build_routes.<locals>.activity",
-   "source": "weightroom/plugin_pages.py:134",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6033",
    "abilities": [],
    "returns": [
-    "page",
-    "JSON",
-    "stream",
-    "file"
+    "page"
    ]
   },
   {
