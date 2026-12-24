@@ -51,7 +51,7 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
     server,wire,users=desk;sign_in(server,'jordan')
     name='Owner <img src=x onerror=alert(1)>'
     save(server,site_name=name,site_banner={'text':'<script>alert(1)</script> Maintenance','level':'danger','ends_at':''})
-    for path in ('/settings/requests','/status','/chat','/sign-in','/no-such-page'):
+    for path in ('/settings/requests','/status','/collections','/sign-in','/no-such-page'):
         reply=server.get(path)
         assert 'Owner &lt;img' in reply.text and '<img src=x' not in reply.text,path
         assert '&lt;script&gt;alert(1)&lt;/script&gt; Maintenance' in reply.text,path
@@ -76,20 +76,16 @@ def test_global_chat_model_or_role_yields_to_personal_explicit_and_permission_sc
     roles.put('chat',{'models':{'preferred':1}})
     users.change('pat',own={'models':['first','preferred']})
     sign_in(server,'jordan');save(server,default_chat_model='preferred');sign_in(server,'pat')
-    assert 'value="preferred" data-plugin-model="false" selected' in server.get('/chat').text
+    preferred=lambda: server.get('/api/v1/chat').json()['preferred_model']  # Text chat picks it for a new conversation
+    assert preferred()=='preferred'
     users.choose('pat',{'chat_model':'first'})
-    assert 'value="first" data-plugin-model="false" selected' in server.get('/chat').text
-    assert 'value="preferred" data-plugin-model="false" selected' in server.get('/chat?model=preferred').text
-    chats=server.app.state.conversations.state.chats
-    number=chats.start(users.identity('pat'),'Existing conversation')
-    chats.say(number,'user','old question');chats.say(number,'assistant','old answer',model='first')
-    assert 'value="first" data-plugin-model="false" selected' in server.get('/chat/'+str(number)).text
+    assert preferred()=='first'
     users.choose('pat',{'chat_model':''});sign_in(server,'jordan');save(server,default_chat_model='chat:fast');sign_in(server,'pat')
-    assert 'value="chat:fast" data-plugin-model="false" selected' in server.get('/chat').text
+    assert preferred()=='chat:fast'
     sign_in(server,'jordan');save(server,default_chat_model='private');sign_in(server,'pat')
-    assert 'value="private"' not in server.get('/chat').text
+    assert preferred()=='' and 'private' not in [model['id'] for model in server.get('/api/v1/chat').json()['models']]
     sign_in(server,'jordan');save(server,default_chat_model='unknown-later');sign_in(server,'pat')
-    assert 'value="unknown-later"' not in server.get('/chat').text
+    assert preferred()==''
     models.db.close();roles.db.close()
 
 
@@ -147,7 +143,7 @@ def test_native_display_refusals_preserve_effective_policy_and_permissions(desk)
                    {'value-site_banner':'text = "Maintenance"\nlevel = "success"'}):
         response=server.post('/settings/weightroom',data={'return_to':'/settings',**fields})
         assert response.status_code==200 and 'failed=1' in str(response.url) and said(response)  # General shows why
-        assert '<span>Training room</span>' in server.get('/chat').text
+        assert '<span>Training room</span>' in server.get('/collections').text
     sign_in(server,'pat')
     assert server.post('/settings/weightroom',data={'value-site_name':'Unauthorized'}).status_code==403
-    assert '<span>Training room</span>' in server.get('/chat').text
+    assert '<span>Training room</span>' in server.get('/collections').text

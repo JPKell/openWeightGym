@@ -9,6 +9,7 @@ the Jinja frame uses, so abilities and platform switches are still decided here.
 
 from __future__ import annotations
 
+import re
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,7 +29,17 @@ BASE = "/web/"  # Vite's `base`: the built files are served under /web/assets/
 NONCE_PLACEHOLDER = "__CSP_NONCE__"
 
 # Routes the React app answers; web/src/routes.tsx lists the same addresses. Each wave adds its pages here.
-MIGRATED: tuple[str, ...] = ("/log", "/settings")
+MIGRATED: tuple[str, ...] = ("/chat", "/log", "/settings")
+# Text chat's conversations: `/chat/NUMBER`, or `/chat/tNUMBER` for a temporary one (web/src/routes.tsx `CONVERSATION`).
+# The other words after /chat/ are the studios, which keep their own pages.
+CONVERSATION_REF = re.compile(r"t?[0-9]{1,18}")
+CONVERSATION = re.compile(r"/chat/(" + CONVERSATION_REF.pattern + ")")
+
+
+def moved(path: str) -> bool:
+    """Whether the React app answers this address: a page in `MIGRATED`, or one of Text chat's conversations."""
+    return path in MIGRATED or CONVERSATION.fullmatch(path) is not None
+
 
 # A moved page that needs an ability is refused with the shared Access denied page, as its Jinja page was;
 # its `/api/v1` data checks the same ability.

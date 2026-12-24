@@ -236,7 +236,7 @@ def ui_console(ui_host, desk_with_machine, tmp_path, backup_keys):
     # These sweeps measure the Jinja frame. A page that has moved to the React console (phase 11) has
     # the suite's frame instead; its own browser tests check it fits and that its controls are named.
     from weightroom import web_console
-    paths = tuple(path for path in paths if path.split('?', 1)[0] not in web_console.MIGRATED)
+    paths = tuple(path for path in paths if not web_console.moved(path.split('?', 1)[0]))
     yield server, paths
     assert not store.db.execute("SELECT id FROM benchmark_runs WHERE state IN ('queued','running')").fetchall()
 
@@ -954,40 +954,33 @@ def test_sign_in_keeps_safe_deep_links_and_rejects_external_destinations(desk):
         assert refused.status_code == 303 and refused.headers['location'] == '/status'
 
 
-def test_mobile_menu_has_both_levels_keyboard_return_and_desktop_rail(desk):
+def test_mobile_menu_keyboard_return_and_desktop_rail(desk):
+    # The Jinja frame's menu, on a Jinja page. Tool chat's two-level menu is tested with Tool chat;
+    # Text chat and the other React pages have the suite's frame (web/src/shell).
     from test_console_browser import browser_context, playwright
     server, _, _ = desk
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.set_viewport_size({'width': 390, 'height': 844})
-        page.goto('http://console.test/chat')
+        page.goto('http://console.test/collections')
         menu = page.get_by_role('button', name='Menu', exact=True)
         playwright.expect(menu).to_be_visible()
         playwright.expect(page.locator('#sidebar-toggle')).not_to_be_visible()
         menu.click()
-        dialog = page.get_by_role('dialog', name='Chat options', exact=True)
-        playwright.expect(dialog).to_be_visible()
-        playwright.expect(dialog.get_by_role('searchbox', name='Find a conversation')).to_be_visible()
-        dialog.get_by_role('button', name='Show main menu', exact=True).click()
         dialog = page.get_by_role('dialog', name='Navigation', exact=True)
+        playwright.expect(dialog).to_be_visible()
         assert dialog.locator('summary').all_text_contents() == ['Interact','Models','Benchmark','Logs','System','Apps','Settings','Docs']
         dialog.locator('summary').filter(has_text='Settings').click()
         playwright.expect(dialog.get_by_role('link', name='General', exact=True)).to_be_visible()
-        assert dialog.locator('.chat-sidebar').count() == 1
         page.keyboard.press('Escape')
         playwright.expect(menu).to_be_focused()
         page.set_viewport_size({'width': 1440, 'height': 1000})
         playwright.expect(menu).not_to_be_visible()
         playwright.expect(page.locator('#site-sidebar')).to_be_visible()
-        assert page.locator('[data-desktop-conversations] .chat-sidebar').count() == 1
         category = page.locator('.category-links a[href="/chat"]')
         playwright.expect(category).to_have_text('Interact')
-        playwright.expect(category).to_have_attribute('aria-current', 'true')
         playwright.expect(category.locator('use')).to_have_attribute('href', '/static/icons.svg?v=3#chat')
-        links = page.locator('#site-sidebar nav').bounding_box()
-        history = page.locator('.chat-sidebar').bounding_box()
-        assert links['x'] + links['width'] < history['x']
         control = page.locator('#sidebar-toggle')
         assert control.bounding_box()['y'] > 800
         control.click()
@@ -1006,15 +999,17 @@ def test_chat_keeps_answering_model_visible_and_explains_no_access(desk):
         for width in (1440,390):
             page.set_viewport_size({'width':width,'height':1000})
             page.goto('http://console.test/chat')
-            playwright.expect(page.get_by_role('button',name='Model',exact=True)).to_be_visible()
+            playwright.expect(page.get_by_role('combobox',name='Model',exact=True)).to_be_visible()
             playwright.expect(page.get_by_role('textbox',name='Message',exact=True)).to_be_visible()
             assert page.locator('[data-composer-options]').get_attribute('open') is None
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        users.change('pat', own={'models': []})
+        page.goto('http://console.test/chat')
+        playwright.expect(page.get_by_text('No models are available to your account.')).to_be_visible()
+        send = page.get_by_role('button', name='Send', exact=True)
+        playwright.expect(send).to_be_disabled()
+        playwright.expect(send).to_have_attribute('aria-describedby', 'chat-no-models')
         browser.close()
-    users.change('pat', own={'models': []})
-    empty = server.get('/chat')
-    assert 'No models are available to your account' in empty.text
-    assert 'disabled aria-describedby=chat-no-models' in empty.text
-
 
 def test_user_facing_product_name_does_not_rename_runtime_identity(desk):
     server, _, _ = desk
@@ -1033,7 +1028,7 @@ def test_status_and_empty_state_copy_is_plain(desk):
     server, _, _ = desk
     sign_in(server,'jordan')
     assert 'Every fingerprint there has been' not in server.get('/models?complete=1').text
-    assert 'No conversations yet.' in server.get('/chat').text
+    assert 'No conversations yet.' in (ROOT/'web/src/pages/chat/Rail.tsx').read_text()  # Text chat's empty rail
     status=(ROOT/'weightroom/pages/status_nodes.html').read_text()
     assert 'No GPUs are reserved exclusively' in status and 'Nobody holds' not in status
 
@@ -1212,45 +1207,6 @@ def test_a_closed_stream_after_the_session_ended_offers_sign_in(desk):
         bar = page.locator('#connection-status')
         playwright.expect(bar).to_have_text('Your session has ended. Sign in again')
         playwright.expect(bar.get_by_role('link', name='Sign in again')).to_have_attribute('href', '/sign-in')
-        browser.close()
-
-
-def test_chat_refresh_recovers_without_losing_the_finished_reply():
-    from test_console_browser import playwright
-    attempts = []
-    markup = """<html><meta charset="utf-8"><body>
-      <div id="connection-status" hidden></div>
-      <div class="chat-main" id="chat-main"><div data-stream="/stream">Original streamed answer</div></div>
-      <script>window.EventSource = class {
-        constructor() { window.stream = this; this.listeners = {}; }
-        addEventListener(name, fn) { this.listeners[name] = fn; }
-        close() {}
-      };</script>"""
-    for name in ('console', 'chat'):
-        markup += '<script>' + (ROOT / f'weightroom/static/{name}.js').read_text() + '</script>'
-    markup += '</body></html>'
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        page = browser.new_page()
-        errors = []
-        page.on('pageerror', lambda error: errors.append(str(error)))
-
-        def serve(route):
-            if 'part=main' in route.request.url:
-                attempts.append(True)
-                route.fulfill(status=503 if len(attempts) == 1 else 200,
-                              content_type='text/html', body='<p>Finished answer</p>')
-            else:
-                route.fulfill(content_type='text/html', body=markup)
-
-        page.route('http://reply.test/**', serve)
-        page.goto('http://reply.test/chat/1')
-        page.evaluate('window.stream.listeners.done()')
-        playwright.expect(page.locator('#connection-status')).to_have_text('Connection lost — retrying')
-        playwright.expect(page.locator('[data-stream]')).to_have_text('Original streamed answer')
-        playwright.expect(page.locator('.chat-main')).to_have_text('Finished answer')
-        playwright.expect(page.locator('#connection-status')).not_to_be_visible()
-        assert len(attempts) == 2 and not errors, errors
         browser.close()
 
 

@@ -41,6 +41,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 |---|---|---|---|
 | Event log | `/log` | `web/src/pages/EventLog.tsx`, `web/src/pages/event-log/` | `GET /api/v1/log` (the result window, the selected event and its trace; `export=csv` or `json`), `GET /api/v1/log/choices` (filter values) |
 | General settings | `/settings` | `web/src/pages/Settings.tsx`, `web/src/pages/settings/` | `GET /api/v1/settings` (sections, rows, Model file locations for `file_machine`), `POST /api/v1/settings/{program}` (`values`, `services` or `reset`), `POST /api/v1/settings/model-files` |
+| Text chat | `/chat`, `/chat/NUMBER` (`tNUMBER` for a temporary one) | `web/src/pages/Chat.tsx`, `web/src/pages/chat/` | `GET /api/v1/chat` (the rail, offered models and roles, preferred model, Temporary, attachment limits), `POST /api/v1/chat` (start), `GET`/`POST`/`DELETE /api/v1/chat/{ref}` (read with `peek=1`, options or title, delete), `POST /api/v1/chat/{ref}/messages` (`do`: say, again, edit, continue), `POST /api/v1/chat/{ref}/stop`, `GET /api/v1/chat/{ref}/stream` (server-sent events) |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.
@@ -48,8 +49,8 @@ Parts it needed that `@jpkell/ui` lacks are in `web/src/components/` (decision P
 the next ui release: `NativeSelect` (grouped options and an empty "All" choice), `Labelled` (Field's
 label for a control that keeps its own id), `ButtonLink`, `ViewLink` and `Pills` (links that change
 the view in place), `SessionForm` (a plain form posted to a Jinja handler with the safety token),
-`TwoClickSubmit` (such a form whose button asks once more), and `DisclosureCard` (a Card that folds
-away). A page that needs an ability names it in `web_console.REQUIRES`, so someone without it gets the
+`TwoClickSubmit` (such a form whose button asks once more), `TwoClickButton` (a button that asks once
+more before it calls the page, as `confirm_two` did), and `DisclosureCard` (a Card that folds away). A page that needs an ability names it in `web_console.REQUIRES`, so someone without it gets the
 shared Access denied page, as on the Jinja page.
 
 General settings is the editor pattern: a draft per field (`program:name`), kept across refetches and
@@ -57,6 +58,19 @@ in other sections until that section is saved; only changed fields are sent; the
 refuses gets its message (`details.fields`); filters live in the address; native limits (`min`,
 `max`, `step`) are checked before anything is sent. The settings pages still on Jinja (wave 3) post
 to the same handlers, which share their checks with the API.
+Text chat is the streaming pattern. The chat API passes the conversation service's own bodies through
+(`weightroom/conversations.py`), with its refusals in the suite's shape; its stream is the service's
+stream unchanged, JSON with all of the answer so far at each step and `event: done` when it is kept.
+The page follows it with `EventSource` while the conversation says an answer is `pending`, keeps the
+reader at the end only when they were there, and reads the conversation again (`peek=1`, so it keeps its
+place in the rail) on `done`. Markdown is made in the browser by `@jpkell/ui` `Markdown` (GitHub-flavoured,
+sanitised, no raw HTML), so each step is sent as text. Moving between conversations changes the address
+in place (Back and Forward follow); each conversation keeps its unsent message, model and options while
+others are open, and options are saved to the conversation a moment after they change. A page that
+changes its own path keeps the shell's query by naming `SHELL_PATH` (`web/src/shell/path.ts`).
+The Markdown renderer sits in `@jpkell/ui`'s `data` module with Badge and the other data parts, so it is
+in the console's main bundle; splitting Text chat into its own chunk saved only 30 kB. A separate
+`Markdown` module is a note for the next ui release.
 Times are shown in the account's zone, clock and date style (`web/src/time.ts`, from the shell's
 `preferences`), as `console.js` shows them on the Jinja pages.
 

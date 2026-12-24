@@ -313,7 +313,6 @@ tests/test_cards.py
 tests/test_chat_controls.py
 tests/test_chat_migration.py
 tests/test_chat_restart.py
-tests/test_chat_scroll_browser.py
 tests/test_classifier_benchmarks.py
 tests/test_classifier_browser.py
 tests/test_classifier_conversion.py

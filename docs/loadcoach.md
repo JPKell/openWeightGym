@@ -5703,6 +5703,11 @@ its licence asks that its branding is kept.
 
 ### In the code
 
+Since phase 11 the page is the React console's Text chat: the browser follows the stream at
+`/api/v1/chat/ID/stream`, which is the stream described above, unchanged, and makes the Markdown itself.
+[The phase 11 notes](migration/phase11-web-console.md#moved-pages) describe it; the page files named
+below were removed then.
+
 - **`weightroom/chat_store.py`**: `Conversations`, two tables, `conversations` and `messages`. What
   is particular to an answer is kept beside it as JSON: the model, the thinking, the
   request's number, the figures, how it ended, how many messages were left out, an error.

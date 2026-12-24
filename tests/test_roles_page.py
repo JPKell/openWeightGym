@@ -36,8 +36,8 @@ def test_the_roles_page_makes_a_role_weights_its_models_and_shows_what_it_would_
     assert shown.count('<a href="/models/strong">strong</a>') == 4 and "the top of the list" in shown and "nothing in the list is warm, so the top of it" in shown
 
     # A role is among what the chat page offers, each way of asking for it.
-    chat = browser.get("/chat").text
-    assert '<option value="chat">chat</option>' in chat.replace(" selected", "") and ">chat:best</option>" in chat and ">chat:fast</option>" in chat
+    offered = [model["id"] for model in browser.get("/api/v1/chat").json()["models"]]
+    assert {"chat", "chat:best", "chat:available", "chat:fast"} <= set(offered)
     browser.post("/roles", data={"do": "save", "name": "chat", "model": ["quick", "strong"], "weight": ["", "0"]})  # a weight emptied takes a model out; 0 keeps it listed and out of the picking
     assert roles.get("chat") == {"models": {"strong": 0}} and "Paused · weight is 0" in browser.get("/roles").text
     removed = browser.post("/roles", data={"do": "remove", "name": "chat"})

@@ -181,11 +181,12 @@ def test_retention_and_backup_policy_take_effect_in_running_process(desk):
 def test_authorized_opening_renews_activity_but_polling_and_other_accounts_do_not(desk):
     browser,wire,users=desk; sign_in(browser,'jordan'); chats=browser.app.state.conversations.state.chats
     owner=users.identity('jordan'); number=chats.start(owner,'opened chat'); age(chats,number)
-    assert browser.get('/chat/'+str(number)+'?part=main').status_code==200
+    # Text chat reads a conversation again after an answer with peek=1, and the first time it is opened without.
+    assert browser.get('/api/v1/chat/'+str(number)+'?peek=1').status_code==200
     assert chats.db.execute('SELECT last_activity FROM conversations WHERE id=?',(number,)).fetchone()[0]==NOW-10*DAY
-    sign_in(browser,'pat'); assert browser.get('/chat/'+str(number)).status_code==404
+    sign_in(browser,'pat'); assert browser.get('/api/v1/chat/'+str(number)).status_code==404
     assert chats.db.execute('SELECT last_activity FROM conversations WHERE id=?',(number,)).fetchone()[0]==NOW-10*DAY
-    sign_in(browser,'jordan'); assert browser.get('/chat/'+str(number)).status_code==200
+    sign_in(browser,'jordan'); assert browser.get('/api/v1/chat/'+str(number)).status_code==200
     assert chats.db.execute('SELECT last_activity FROM conversations WHERE id=?',(number,)).fetchone()[0]>time.time()-10
 
 

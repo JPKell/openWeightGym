@@ -131,9 +131,8 @@ def test_adapter_models_remain_in_web_chat_when_compute_service_is_off(desk_with
     compute.off = True
     for spotter_off in (False, True):
         machine.off = spotter_off
-        chat = browser.get('/chat').text
-        assert 'hermes:gandalf' in chat and '· Plugin' in chat and 'Plugin conversation' in chat
-        assert 'data-plugin-model="true"' in chat and 'Adaptor conversation' not in chat
+        offered = browser.get('/api/v1/chat').json()['models']  # Text chat marks it "· Plugin" and offers Plugin conversation for it
+        assert {'id': 'hermes:gandalf', 'plugin': True} in offered
         page = browser.get('/models?complete=1')  # the list is loaded after the page
         assert page.status_code == 200 and 'hermes:gandalf' in page.text and 'Adaptor' in page.text
 

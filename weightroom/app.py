@@ -37,7 +37,7 @@ import sys
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
 from functools import cache
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Annotated, Any
@@ -1312,7 +1312,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             if request.method == 'POST' and answer.status_code == 303:
                 destination = urlsplit(urljoin(str(request.url), answer.headers.get('location', '')))
                 # A Jinja page is drawn in place, keeping what was typed; a React page shows `said` itself, at its own address.
-                if destination.netloc == request.url.netloc and 'failed' in parse_qs(destination.query) and destination.path not in web_console.MIGRATED:
+                if destination.netloc == request.url.netloc and 'failed' in parse_qs(destination.query) and not web_console.moved(destination.path):
                     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=observation.internal(app), client=tuple(request.client) if request.client else ('unknown', 0)), base_url=str(request.base_url)) as here:
                         returned = await here.get(destination.path + '?' + destination.query,
                                                   headers={'cookie': request.headers.get('cookie', ''), 'x-weightroom-form-return': '1'})
@@ -4617,25 +4617,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         answer = await ask('POST', '/loadcoach/tool-conversations/'+quote(request.path_params['ref'],safe=''), person.key, json=body)
         return JSONResponse(answer.json(), answer.status_code,headers=PRIVATE)
 
-    async def chat_page(request: Request, person: Person, said: str = "", typed_in: dict | None = None) -> Response:
-        """The list of one's conversations beside one of them, or beside the box that starts a new one."""
-        listed = await fetch(request, person, "/loadcoach/conversations")
-        ref = request.path_params.get("ref")
-        talk = await fetch(request, person, f"/loadcoach/conversations/{quote(ref, safe='')}", params={"peek":"1"} if request.query_params.get("part") == "main" else {}) if ref and not isinstance(listed, Response) else None
-        for answer in (listed, talk):
-            if isinstance(answer, Response):
-                return answer
-        # The page asking for its middle again, once an answer has ended. It is a page of its own in everything but its frame.
-        template = "chat_main.html" if request.query_params.get("part") == "main" else "chat.html"
-        draft = dict(typed_in or {})
-        allowed = chat_models(person)
-        preferred = next((name for name in (person.me.get('choices', {}).get('chat_model'), settings.default_chat_model) if name in allowed), '')
-        if not ref and not request.query_params.get('model') and preferred:
-            draft.setdefault('model', preferred)
-        return page(request, template, person, status=400 if said else 200, conversations=listed["conversations"], talk=talk,
-                    models=allowed, said=said, typed_in=draft,
-                    adaptor_names={row["id"] for row in plugins.models(person.me)})  # fmt: skip
-
     async def collections_page(request: Request, person: Person, said='', result=None, form=None, failed=False, diagnostics=None) -> Response:
         """Render owner-private collections and the selected source/index state."""
         listing = await fetch(request,person,'/loadcoach/collections')
@@ -4835,83 +4816,110 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             destination='/workflows/'+response.json()['id']
         return go(destination)
 
-    def tuning_from(form: dict) -> dict:
-        """How a conversation is to be answered, as the box under the message gives it: the instructions, whether to think first, and the numbers that were filled in."""
-        sampling = {name: read(form[name].strip()) for name in ("temperature", "top_k", "top_p", "min_p") if form.get(name, "").strip()}
-        return {"system": form.get("system", ""), "thinking": "thinking" in form, "sampling": sampling,
-                "session_mode": form.get("session_mode", "fresh")}
+    CHAT_REF = web_console.CONVERSATION_REF  # a kept conversation's number, or a temporary one's after "t"
 
-    async def chat_start(request: Request, person: Person) -> Response:
-        """Create a caller-owned saved or temporary conversation from the browser form."""
-        form = await typed(request)
-        asked = {"content": form.get("content", ""), "model": form.get("model", ""), "compare_model": form.get("compare_model", ""), "temporary": "temporary" in form, **tuning_from(form)}
+    def chat_refusal(answer: httpx.Response) -> JSONResponse:
+        """A conversation service refusal in the suite's error shape: its 400 is 422 `validation_failed`, 5xx is 503."""
         try:
-            asked["attachments"] = json.loads(form.get("attachments") or "[]")
-        except ValueError:
-            return await chat_page(request, person, "The attachment data was invalid. Select the files again.", form)
-        answer = await ask("POST", "/loadcoach/conversations", person.key, json=asked)
-        if answer.status_code != 201:
-            return await chat_page(request, person, answer.json()["error"]["message"], form)
-        return go(f"/chat/{answer.json()['id']}")
+            message = answer.json()["error"]["message"]
+        except (ValueError, KeyError, TypeError):
+            message = "The conversation service did not answer as expected; try again."
+        if answer.status_code >= 500:
+            return suite_errors.error_response(503, "dependency_unavailable", message, {"dependency": "chat"})
+        status = 422 if answer.status_code == 400 else answer.status_code
+        return suite_errors.error_response(status, API_CODES.get(status, "bad_request"), message)
 
-    async def chat_do(request: Request, person: Person) -> Response:
-        """Every form on a conversation's page comes here. `do` says which."""
-        ref, form = request.path_params["ref"], await typed(request)
-        do, where = form.get("do", "say"), f"/loadcoach/conversations/{quote(request.path_params['ref'], safe='')}"
-        if do == "delete":
-            answer = await ask("DELETE", where, person.key)
-            if answer.status_code == 200 and 'application/json' not in request.headers.get('accept', ''):
-                return go("/chat")
-        elif do == "stop":
-            answer = await ask("POST", where + "/stop", person.key)
-        elif do == "rename":
-            answer = await ask("POST", where, person.key, json={"title": form.get("title", "").strip()})
-        elif do == 'options':
-            answer = await ask('POST', where, person.key, json=tuning_from(form))
-            if answer.is_success:
-                return JSONResponse({'saved': True})
-            return Response(answer.content, status_code=answer.status_code, media_type='application/json')
-        else:  # say, again, edit or continue: the local conversation handler knows these actions
-            sent = {"do": do, "model": form.get("model", "")} | ({"content": form["content"]} if "content" in form else {})
+    def utc_text(instant: str) -> str:
+        """A conversation's `updated`, kept as the control node's local time without a zone, as UTC with its offset."""
+        try:
+            return datetime.fromisoformat(instant).astimezone(timezone.utc).isoformat(timespec="seconds")
+        except (TypeError, ValueError):
+            return instant
+
+    async def chat_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/chat`: Text chat's conversation rail, newest first, and what its composer offers.
+
+        `models` are the text models and roles this account may chat with (`plugin` marks a plugin agent),
+        `preferred_model` the account's or the site's default chat model, `temporary` whether a conversation
+        that is not kept may be started, and `limits` the account's attachment limits."""
+        listed = await ask("GET", "/loadcoach/conversations", person.key)
+        if not listed.is_success:
+            return chat_refusal(listed)
+        allowed = chat_models(person)
+        plugin_ids = {row["id"] for row in plugins.models(person.me)}
+        preferred = next((name for name in (person.me.get("choices", {}).get("chat_model"), settings.default_chat_model) if name in allowed), "")
+        limits = content_limits.for_user(person)
+        return JSONResponse({
+            "conversations": [{"id": one["id"], "title": one["title"], "updated": utc_text(one["updated"]), "temporary": bool(one.get("temporary"))}
+                              for one in listed.json()["conversations"]],
+            "models": [{"id": name, "plugin": name in plugin_ids} for name in allowed],
+            "preferred_model": preferred,
+            "temporary": "unlogged" in person.can and bool(person.me.get("chat", {}).get("unlogged", False)),
+            "limits": {name: limits[name] for name in ("chat_max_files", "chat_max_file_mib", "chat_max_total_mib", "chat_max_text_kib")},
+        }, headers={"cache-control": "no-store"})
+
+    async def chat_start_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/chat`: start a conversation with its first message and set the answer going; 201 `{id}`.
+
+        The body is the conversation service's: `content`, `model`, and optionally `compare_model`, `system`,
+        `thinking`, `sampling`, `session_mode`, `temporary` and `attachments` (`[{name, data}]`, base64)."""
+        answer = await ask("POST", "/loadcoach/conversations", person.key, content=await request.body(), headers={"content-type": "application/json"})
+        if not answer.is_success:
+            return chat_refusal(answer)
+        return JSONResponse(answer.json(), status_code=201, headers={"cache-control": "no-store"})
+
+    async def chat_conversation_api(request: Request, person: Person) -> Response:
+        """One conversation of one's own: `GET` it (`peek=1` leaves it where it is in the rail), `POST` a new
+        title or how it is answered, `DELETE` it; `POST …/messages` says more, asks again, edits the last
+        message or continues (`do`), and `POST …/stop` stops the answer on its way, keeping what has come."""
+        ref = request.path_params["ref"]
+        if not CHAT_REF.fullmatch(ref):
+            return suite_errors.error_response(404, "not_found", "You have no such conversation.")
+        action = request.url.path.rsplit("/", 1)[-1] if request.url.path.endswith(("/messages", "/stop")) else ""
+        target = "/loadcoach/conversations/" + ref + ("/" + action if action else "")
+        sending = request.method == "POST"
+        answer = await ask(request.method, target, person.key,
+                           params={"peek": "1"} if request.method == "GET" and request.query_params.get("peek") == "1" else {},
+                           **({"content": await request.body(), "headers": {"content-type": "application/json"}} if sending else {}))
+        if not answer.is_success:
+            return chat_refusal(answer)
+        return JSONResponse(answer.json(), status_code=answer.status_code, headers={"cache-control": "no-store"})
+
+    async def chat_stream_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/chat/{ref}/stream`: the answer on its way, as server-sent events, each with all of it so far.
+
+        Each event holds `state`, `content`, `reasoning` (and `plugin_events` from a plugin agent), or for a
+        comparison `answers`, one per model with its `model` and `done`. An event named `done` says the answer
+        is kept and the conversation can be read again; with no answer on its way it comes at once."""
+        ref = request.path_params["ref"]
+        if not CHAT_REF.fullmatch(ref):
+            return suite_errors.error_response(404, "not_found", "You have no such conversation.")
+        # ASGITransport buffers a StreamingResponse, so the hosted stream is read directly.
+        scope = {**request.scope, "path_params": {"ref": ref}, "headers": [(b"authorization", f"Bearer {person.key}".encode())]}
+        coming = await conversations.state.follow(Request(scope))
+        if not isinstance(coming, StreamingResponse):
+            return chat_refusal(httpx.Response(coming.status_code, content=bytes(coming.body)))
+
+        async def events() -> AsyncIterator[str]:
+            """Pass each step on as it is written; if the stream breaks, say done so the page reads the conversation again."""
+            ended = False
             try:
-                sent["attachments"] = json.loads(form.get("attachments") or "[]")
-            except ValueError:
-                return await chat_page(request, person, "The attachment data was invalid. Select the files again.", form)
-            # The box under the message says how the conversation is to be answered. That is kept first, so that it holds for this answer already.
-            answer = await ask("POST", where, person.key, json=tuning_from(form)) if "tuning" in form else None
-            if answer is None or answer.status_code == 200:
-                answer = await ask("POST", where + "/messages", person.key, json=sent)
-        if do in ('rename', 'delete') and 'application/json' in request.headers.get('accept', ''):
-            return Response(answer.content, status_code=answer.status_code, media_type='application/json')
-        if answer.status_code >= 300 and not (do == "stop" and answer.status_code == 409):  # stopping what has just ended is no failure
-            return await chat_page(request, person, answer.json()["error"]["message"], form)
-        return go(f"/chat/{quote(ref, safe='')}")
-
-    async def chat_stream(request: Request, person: Person) -> Response:
-        """An answer while it is written, for the browser: the local stream, with each step made into the HTML the page shows."""
-        piece = pages.get_template("chat_live.html")
-
-        async def events():
-            """Forward current service updates as browser server-sent events."""
-            try:
-                # ASGITransport buffers a StreamingResponse. Read this hosted iterator
-                # directly so the browser receives each step while it is being written.
-                scope = {**request.scope, "headers": [(b"authorization", f"Bearer {person.key}".encode())]}
-                coming = await conversations.state.follow(Request(scope))
-                if isinstance(coming, StreamingResponse):
-                    named = ""
-                    async for frame in coming.body_iterator:
-                        for line in (frame.decode() if isinstance(frame, bytes) else frame).splitlines():
-                            if line.startswith("event:"):
-                                named = line[6:].strip()
-                            elif line.startswith("data:") and not named:
-                                made = piece.render(answer=json.loads(line[5:]), live=True)
-                                yield "".join(f"data: {row}\n" for row in made.splitlines()) + "\n"
+                async for frame in coming.body_iterator:
+                    text = frame.decode() if isinstance(frame, bytes) else str(frame)
+                    ended = ended or text.startswith("event: done")
+                    yield text
             except (httpx.HTTPError, ValueError):
-                pass  # compute went away, or said something that is no step. Either way the page asks for itself again
-            yield "event: done\ndata:\n\n"
+                pass
+            if not ended:
+                yield "event: done\ndata: {}\n\n"
 
-        return StreamingResponse(events(), media_type="text/event-stream", headers={"cache-control": "no-cache"})
+        return StreamingResponse(events(), media_type="text/event-stream", headers={"cache-control": "no-cache, no-store", "x-accel-buffering": "no"})
+
+    async def chat_web_page(request: Request, person: Person) -> Response:
+        """A conversation's own address, `/chat/NUMBER` (or `tNUMBER`), answered by the console's Text chat."""
+        if not CHAT_REF.fullmatch(request.path_params["ref"]):
+            return page(request, "refused.html", person, status=404, why="There is no such page.")
+        return web_console.index(request)
 
     # ---- the event log ----------------------------------------------------------------------
 
@@ -6631,11 +6639,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/collections/{collection}',collections_do,'POST'),
             route('/collections/{collection}/sources/{chunk}',collection_source),
             route('/collections/{collection}/documents/{document}/download',collection_download),
-            route("/chat", chat_page),
-            route("/chat", chat_start, "POST"),
-            route("/chat/{ref}", chat_page),
-            route("/chat/{ref}", chat_do, "POST"),
-            route("/chat/{ref}/stream", chat_stream),
+            route("/chat/{ref}", chat_web_page),
             route("/benchmarks", benchmark_page),
             route("/benchmarks/run/{number}", benchmark_page),
             route("/benchmarks/{section}", benchmark_page),
@@ -6707,6 +6711,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/strip/stream", for_api(strip_api)),
             Route("/api/v1/log", for_api(log_api)),
             Route("/api/v1/log/choices", for_api(log_choices_api)),
+            Route("/api/v1/chat", for_api(chat_api)),
+            Route("/api/v1/chat", for_api(chat_start_api), methods=["POST"]),
+            Route("/api/v1/chat/{ref}", for_api(chat_conversation_api), methods=["GET", "POST", "DELETE"]),
+            Route("/api/v1/chat/{ref}/messages", for_api(chat_conversation_api), methods=["POST"]),
+            Route("/api/v1/chat/{ref}/stop", for_api(chat_conversation_api), methods=["POST"]),
+            Route("/api/v1/chat/{ref}/stream", for_api(chat_stream_api)),
             Route("/api/v1/settings", for_api(general_settings_api)),
             Route("/api/v1/settings/model-files", for_api(model_files_api), methods=["POST"]),
             Route("/api/v1/settings/{program}", for_api(settings_save_api), methods=["POST"]),

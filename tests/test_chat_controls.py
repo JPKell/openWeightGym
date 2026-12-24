@@ -1,15 +1,20 @@
-"""Chat rail actions and shared prompt controls without using a model or GPU."""
+"""Text chat (the React page): its rail, options, composer and following an answer, without a model or GPU.
 
+The browser checks need the built page (`web/dist`, made by `make web` or `npx vite build`) and are skipped without it."""
+
+import json
 import shutil
-from pathlib import Path
-from urllib.parse import parse_qs
 
 import pytest
 
 from loadcoach.models import Models
 from plugin_helpers import SOURCE
 from weightroom.chat_store import Conversations
+from test_console_browser import browser_context, playwright
 from test_weightroom import desk, sign_in  # noqa: F401
+from weightroom import web_console
+
+built = pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
 
 
 def history(desk, tmp_path):
@@ -35,424 +40,347 @@ def history(desk, tmp_path):
     return store, numbers
 
 
-def lined_up(row, *controls):
-    """The controls sit left to right on one line, the opened options reach both of its ends, and
-    Reasoning comes before Temporary on one line. Measured at once, so a scroll cannot skew it."""
-    found = row.evaluate("""(row, controls) => {
-      const box = selector => { const r = row.querySelector(selector).getBoundingClientRect(); return [r.left, r.right, (r.top + r.bottom) / 2]; };
-      return {controls: controls.map(box), system: box('[name=system]'), temperature: box('[name=temperature]'), min_p: box('[name=min_p]'),
-              thinking: box('[name=thinking]'), temporary: box('[name=temporary]')};
-    }""", list(controls))
-    boxes = found['controls']
-    for before, after in zip(boxes, boxes[1:]):
-        assert before[1] < after[0] and abs(before[2] - after[2]) < 2, found
-    start, end = boxes[0][0], boxes[-1][1]
-    assert abs(found['system'][0] - start) < 1 and abs(found['system'][1] - end) < 1, found
-    assert abs(found['temperature'][0] - start) < 1 and abs(found['min_p'][1] - end) < 1, found
-    assert found['thinking'][1] < found['temporary'][0] and abs(found['thinking'][2] - found['temporary'][2]) < 1, found
-
-
-def test_chat_option_save_and_sidebar_actions_preserve_owner_checks(desk, tmp_path):
+def test_chat_api_saves_options_and_keeps_each_conversation_to_its_owner(desk, tmp_path):
     server, _, _ = desk
     store, numbers = history(desk, tmp_path)
     ref = numbers[-1]
     owner = desk[2].by_name('jordan').identity
     sign_in(server, 'jordan')
-    page = server.get(f'/chat/{ref}')
-    assert page.status_code == 200 and 'chat-side"' not in page.text and 'chat-settings' not in page.text
-    assert 'Plugin conversation' in page.text and 'data-plugin-conversation' in page.text
-    assert 'd-none" data-plugin-conversation data-plugin-active="false" hidden' in page.text
-    assert page.text.index('>Text chat</a>') < page.text.index('>Voice chat</a>') < page.text.index('aria-label="Your conversations"')
-    for path in ('/collections', '/workflows', '/voice'):
-        section = server.get(path)
-        assert 'aria-label="Your conversations"' not in section.text and 'Find a conversation' not in section.text
+    listed = server.get('/api/v1/chat').json()
+    assert listed['conversations'][0]['id'] == str(ref) and len(listed['conversations']) == 24
+    assert {'id': 'hermes:gandalf', 'plugin': True} in listed['models'] and {'id': 'small', 'plugin': False} in listed['models']
+    assert server.get(f'/api/v1/chat/{ref}').status_code == 200  # read once: the service gives each message's model its stable id
     before = store.get(ref, owner)['messages']
-    saved = server.post(f'/chat/{ref}', data={'do': 'options', 'system': 'Use short sentences.', 'temperature': '2', 'thinking': 'on'})
-    assert saved.status_code == 200 and saved.json() == {'saved': True}
-    assert store.get(ref, owner)['sampling'] == {'temperature': 2}
-    assert store.get(ref, owner)['messages'] == before
-    invalid = server.post(f'/chat/{ref}', data={'do': 'options', 'temperature': '2.01'})
-    assert invalid.status_code == 400 and '0 to 2' in invalid.json()['error']['message']
+    saved = server.post(f'/api/v1/chat/{ref}', json={'system': 'Use short sentences.', 'sampling': {'temperature': 2}, 'thinking': True})
+    assert saved.status_code == 200 and saved.json()['system'] == 'Use short sentences.'
+    assert store.get(ref, owner)['sampling'] == {'temperature': 2} and store.get(ref, owner)['messages'] == before
+    invalid = server.post(f'/api/v1/chat/{ref}', json={'sampling': {'temperature': 2.01}})
+    assert invalid.status_code == 422 and '0 to 2' in invalid.json()['error']['message']
     assert store.get(ref, owner)['system'] == 'Use short sentences.'
-    renamed = server.post(f'/chat/{ref}', data={'do': 'rename', 'title': 'New title'}, headers={'accept': 'application/json'})
+    unknown = server.post(f'/api/v1/chat/{ref}', json={'owner': 'pat'})
+    assert unknown.status_code == 422
+    renamed = server.post(f'/api/v1/chat/{ref}', json={'title': 'New title'})
     assert renamed.status_code == 200 and renamed.json()['title'] == 'New title'
     sign_in(server, 'pat')
-    for values in [{'do': 'options', 'system': 'tampered'}, {'do': 'rename', 'title': 'tampered'}, {'do': 'delete'}]:
-        result = server.post(f'/chat/{ref}', data=values, headers={'accept': 'application/json'})
-        assert result.status_code == 404
+    for method, path, body in [('POST', '', {'system': 'tampered'}), ('POST', '', {'title': 'tampered'}), ('DELETE', '', None),
+                               ('POST', '/messages', {'do': 'say', 'content': 'hi', 'model': 'small'}), ('POST', '/stop', {}), ('GET', '/stream', None)]:
+        result = server.request(method, f'/api/v1/chat/{ref}{path}', **({'json': body} if body is not None else {}))
+        assert result.status_code == 404 and result.json()['error']['code'] == 'not_found', (method, path)
     assert store.get(ref, owner)['title'] == 'New title'
     sign_in(server, 'jordan')
-    deleted = server.post(f'/chat/{ref}', data={'do': 'delete'}, headers={'accept': 'application/json'})
+    deleted = server.delete(f'/api/v1/chat/{ref}')
     assert deleted.status_code == 200 and store.get(ref, owner) is None
     assert store.get(numbers[0], owner) is not None
+    elsewhere = server.post(f'/api/v1/chat/{numbers[0]}', json={'title': 'x'}, headers={'origin': 'http://evil.example'})
+    assert elsewhere.status_code == 403 and store.get(numbers[0], owner)['title'] == 'Conversation 00'
 
 
+def no_stream(page):
+    """Nothing is on its way in these conversations; a stand-in keeps the page from opening real streams."""
+    page.add_init_script("""window.streams = [];
+    window.EventSource = class { constructor(url) { this.url = url; this.readyState = 1; window.streams.push(this); }
+      addEventListener(name, listener) { this['on' + name] = listener; } close() { this.readyState = 2; } };""")
+
+
+def rail_of(page, width):
+    """The conversation rail: beside the conversation on a wide screen, in the Conversations drawer on a narrow one."""
+    if width < 1280:
+        page.get_by_role('button', name='Conversations', exact=True).click()
+        return page.get_by_role('dialog')
+    return page.locator('aside[aria-label="Conversation controls"]')
+
+
+@built
 @pytest.mark.parametrize('width', [1440, 390])
-def test_chat_heading_rename_saves_cancels_and_syncs_with_sidebar(desk, tmp_path, width):
-    from playwright.sync_api import sync_playwright, expect
-
+def test_chat_heading_rename_saves_cancels_and_syncs_with_the_rail(desk, tmp_path, width):
     server, _, users = desk
     store, numbers = history(desk, tmp_path)
     ref = numbers[-1]
     owner = users.by_name('jordan').identity
     sign_in(server, 'jordan')
-    with sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        page = browser.new_page(viewport={'width': width, 'height': 1000})
-        page.add_init_script('window.EventSource = class { addEventListener() {} close() {} };')
+    with playwright.sync_playwright() as engine:
+        def refuse(route, path):
+            if route.request.method == 'POST' and json.loads(route.request.post_data or '{}').get('title') == 'Retry this name':
+                route.fulfill(status=503, content_type='application/json', body='{"error":{"code":"dependency_unavailable","message":"Please try again."}}')
+                return True
+            return False
+        browser, page = browser_context(engine, server, capture=refuse)
+        no_stream(page)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-
-        def serve(route):
-            request = route.request
-            path = request.url.replace('http://chat.test', '')
-            if request.method == 'POST' and parse_qs(request.post_data or '').get('title') == ['Retry this name']:
-                return route.fulfill(status=503, content_type='application/json',
-                                     body='{"error":{"message":"Please try again."}}')
-            response = server.request(request.method, path, content=request.post_data_buffer,
-                                      headers={name: request.headers[name] for name in ('accept', 'content-type') if name in request.headers})
-            route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content)
-
-        page.route('http://chat.test/**', serve)
-        page.goto(f'http://chat.test/chat/{ref}')
-        before = store.get(ref, owner)
+        page.set_viewport_size({'width': width, 'height': 1000})
+        page.goto(f'http://console.test/chat/{ref}')
         heading = page.locator('[data-conversation-heading]')
-        form = page.locator('#chat-main > [data-chat-rename]')
-        field = form.get_by_role('textbox', name='Conversation name')
+        playwright.expect(heading).to_be_visible()
+        before = store.get(ref, owner)
+        field = page.locator('#chat-main [data-chat-rename] [name=title]')
         heading.dblclick()
-        expect(field).to_be_focused()
-        expect(field).to_have_value(before['title'])
+        playwright.expect(field).to_be_focused()
+        playwright.expect(field).to_have_value(before['title'])
         assert field.evaluate('el => el.selectionEnd - el.selectionStart') == len(before['title'])
         field.fill('Discard this name')
         field.press('Escape')
-        expect(form).not_to_be_visible()
-        expect(heading).to_be_focused()
+        playwright.expect(field).to_have_count(0)
+        playwright.expect(heading).to_be_focused()
         assert store.get(ref, owner)['title'] == before['title']
         heading.press('F2')
-        expect(field).to_have_value(before['title'])
+        playwright.expect(field).to_have_value(before['title'])
         field.fill('Retry this name')
         field.press('Enter')
-        expect(page.locator('[data-chat-rename-error]')).to_have_text('Please try again.')
-        expect(form.get_by_role('button', name='Save conversation name')).to_be_enabled()
-        expect(field).to_have_value('Retry this name')
+        playwright.expect(page.locator('#chat-main [data-chat-rename-error]')).to_have_text('Please try again.')
+        playwright.expect(field).to_have_value('Retry this name')
         title = '<b>My renamed chat</b> & notes'
         field.fill(title)
         field.press('Enter')
-        expect(heading).to_have_text(title)
-        expect(heading.locator('b')).to_have_count(0)
-        expect(page).to_have_title(title + ' · openWeightGym')
-        expect(form).not_to_be_visible()
-        row = page.locator(f'[data-conversation="{ref}"]')
-        expect(row.locator('[data-chat-title]')).to_have_text(title)
-        assert store.get(ref, owner)['title'] == title
-        assert store.get(ref, owner)['messages'] == before['messages']
+        playwright.expect(heading).to_have_text(title)
+        playwright.expect(heading.locator('b')).to_have_count(0)
+        playwright.expect(page).to_have_title(title + ' · openWeightGym')
+        assert store.get(ref, owner)['title'] == title and store.get(ref, owner)['messages'] == before['messages']
         heading.press('Enter')
         field.fill('A' * 120)
-        form.get_by_role('button', name='Save conversation name').click()
-        expect(heading).to_have_text('A' * 120)
+        page.locator('#chat-main').get_by_role('button', name='Save conversation name').click()
+        playwright.expect(heading).to_have_text('A' * 120)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        if width == 390:
-            page.get_by_role('button', name='Menu', exact=True).click()
+        rail = rail_of(page, width)
+        row = rail.locator(f'[data-conversation="{ref}"]')
+        playwright.expect(row.locator('[data-chat-title]')).to_have_text('A' * 120)
         row.locator('[data-chat-title]').dblclick()
-        rail_form = row.locator('[data-chat-rename]')
-        expect(rail_form.locator('[name=title]')).to_have_value('A' * 120)
-        rail_form.locator('[name=title]').fill('Renamed from the sidebar')
-        rail_form.get_by_role('button', name='Save conversation name').click()
-        expect(heading).to_have_text('Renamed from the sidebar')
-        expect(page).to_have_title('Renamed from the sidebar · openWeightGym')
+        row.locator('[name=title]').fill('Renamed from the rail')
+        row.get_by_role('button', name='Save conversation name').click()
+        playwright.expect(row.locator('[data-chat-title]')).to_be_focused()
+        if width < 1280:
+            page.keyboard.press('Escape')
+        playwright.expect(heading).to_have_text('Renamed from the rail')
+        playwright.expect(page).to_have_title('Renamed from the rail · openWeightGym')
         page.reload()
-        expect(heading).to_have_text('Renamed from the sidebar')
-        heading.dblclick()
-        expect(field).to_have_value('Renamed from the sidebar')
-        field.press('Escape')
+        playwright.expect(heading).to_have_text('Renamed from the rail')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors, errors
         browser.close()
 
 
+@built
 @pytest.mark.parametrize('width', [1440, 390])
-def test_chat_delete_requires_two_clicks_and_recovers_after_failure(desk, tmp_path, width):
-    from playwright.sync_api import sync_playwright, expect
-
+def test_chat_delete_needs_two_clicks_and_recovers_after_a_failure(desk, tmp_path, width):
     server, _, users = desk
     store, numbers = history(desk, tmp_path)
     ref = numbers[-1]
     owner = users.by_name('jordan').identity
     sign_in(server, 'jordan')
     attempts = []
-    with sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        page = browser.new_page(viewport={'width': width, 'height': 1000})
-        page.add_init_script('window.EventSource = class { addEventListener() {} close() {} };')
-
-        def serve(route):
-            request = route.request
-            path = request.url.replace('http://chat.test', '')
-            if request.method == 'POST':
-                attempts.append(parse_qs(request.post_data or ''))
-                if len(attempts) == 1:
-                    return route.fulfill(status=503, content_type='application/json',
-                                         body='{"error":{"message":"Please try again."}}')
-            response = server.request(request.method, path, content=request.post_data_buffer,
-                                      headers={name: request.headers[name] for name in ('accept', 'content-type') if name in request.headers})
-            route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content)
-
-        page.route('http://chat.test/**', serve)
-        page.goto(f'http://chat.test/chat/{ref}')
-        if width == 390:
-            page.get_by_role('button', name='Menu', exact=True).click()
-        button = page.locator(f'[data-conversation="{ref}"] [data-chat-delete] button')
-        original = button.get_attribute('aria-label')
+    with playwright.sync_playwright() as engine:
+        def first_fails(route, path):
+            if route.request.method != 'DELETE':
+                return False
+            attempts.append(path)
+            if len(attempts) == 1:
+                route.fulfill(status=503, content_type='application/json', body='{"error":{"code":"dependency_unavailable","message":"Please try again."}}')
+                return True
+            return False
+        browser, page = browser_context(engine, server, capture=first_fails)
+        no_stream(page)
+        page.set_viewport_size({'width': width, 'height': 1000})
+        page.goto(f'http://console.test/chat/{ref}')
+        playwright.expect(page.locator('[data-conversation-heading]')).to_be_visible()
+        rail = rail_of(page, width)
+        original = f'Delete {store.get(ref, owner)["title"]}'
+        button = rail.get_by_role('button', name=original, exact=True)
         page.clock.install()
         button.click()
-        expect(button).to_have_text('Del?')
-        expect(button).to_have_attribute('aria-label', 'Del? ' + original)
-        expect(page.locator('#danger-confirmation')).not_to_be_visible()
+        armed = rail.get_by_role('button', name='Del? ' + original, exact=True)
+        playwright.expect(armed).to_have_text('Del?')
         assert not attempts and store.get(ref, owner) is not None
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        page.keyboard.press('Escape')
-        if width == 390:
-            page.get_by_role('button', name='Menu', exact=True).click()
-        expect(button.locator('svg')).to_have_count(1)
-        expect(button).to_have_attribute('aria-label', original)
+        armed.press('Escape')
+        if width < 1280:  # Escape also closes the drawer
+            rail = rail_of(page, width)
+            button = rail.get_by_role('button', name=original, exact=True)
+            armed = rail.get_by_role('button', name='Del? ' + original, exact=True)
+        playwright.expect(button).to_be_visible()
+        playwright.expect(button.locator('svg')).to_have_count(1)
         button.press('Enter')
-        expect(button).to_have_text('Del?')
+        playwright.expect(armed).to_be_visible()
         page.clock.run_for(10001)
-        expect(button.locator('svg')).to_have_count(1)
+        playwright.expect(button).to_be_visible()
         assert not attempts
         button.click()
-        button.click()
-        expect(page.locator('[data-sidebar-error]')).to_have_text('Please try again.')
-        expect(button).to_be_enabled()
-        expect(button.locator('svg')).to_have_count(1)
+        armed.click()
+        playwright.expect(rail.locator('[data-sidebar-error]')).to_have_text('Please try again.')
+        playwright.expect(button).to_be_enabled()
         assert len(attempts) == 1 and store.get(ref, owner) is not None
         button.click()
-        expect(button).to_have_text('Del?')
+        playwright.expect(armed).to_be_visible()
         assert len(attempts) == 1
-        button.press('Enter')
-        expect(page).to_have_url('http://chat.test/chat')
-        assert attempts == [{'do': ['delete']}, {'do': ['delete']}]
-        assert store.get(ref, owner) is None
-        assert store.get(numbers[0], owner) is not None
+        armed.press('Enter')
+        playwright.expect(page).to_have_url('http://console.test/chat')  # the open conversation went, so a new one is begun
+        assert attempts == [f'/api/v1/chat/{ref}'] * 2
+        assert store.get(ref, owner) is None and store.get(numbers[0], owner) is not None
         browser.close()
 
 
+@built
 @pytest.mark.loadcoach_config(unlogged=True)  # Temporary is offered only where policy allows it
-def test_chat_sidebar_options_and_scroll_in_chromium(desk, tmp_path):
-    from playwright.sync_api import sync_playwright, expect
+def test_chat_options_models_layout_and_composer_in_chromium(desk, tmp_path):
     server, _, _ = desk
     store, numbers = history(desk, tmp_path)
     ref = numbers[-1]
     owner = desk[2].by_name('jordan').identity
+    users = desk[2]
+    users.change('jordan', own={'add': ['unlogged']})
     sign_in(server, 'jordan')
     submitted = []
-    with sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=["--disable-gpu"])
-        context = browser.new_context(viewport={'width': 1440, 'height': 1000})
-        page = context.new_page()
-        page.add_init_script("""window.eventSources = [];
-        window.EventSource = class {
-          constructor() { window.eventSources.push(this); } addEventListener() {} close() {}
-        };""")
-        errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        def serve(route):
-            request = route.request
-            path = request.url.replace('http://chat.test', '')
-            values = parse_qs(request.post_data or '', keep_blank_values=True)
-            if request.method == 'POST' and values.get('do') == ['again']:
-                submitted.append(values)
-                response = server.get(f'/chat/{ref}')  # inspect the form without generating an answer
-            else:
-                headers = {name: request.headers[name] for name in ('accept', 'content-type', 'hx-request') if name in request.headers}
-                response = server.request(request.method, path, content=request.post_data_buffer, headers=headers)
-            route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content)
-        context.route('http://chat.test/**', serve)
-        page.goto(f'http://chat.test/chat/{ref}')
-        rail = page.locator('[data-desktop-conversations]')
-        scroll = rail.locator('.chat-conversations-scroll')
-        expect(page.locator('#site-sidebar .chat-sidebar')).to_have_count(0)
-        for width in (1200, 1440, 1920):
+    with playwright.sync_playwright() as engine:
+        def keep_again(route, path):
+            if route.request.method == 'POST' and path == f'/api/v1/chat/{ref}/messages':
+                submitted.append(json.loads(route.request.post_data))
+                route.fulfill(status=202, content_type='application/json', body=json.dumps({'id': str(ref)}))  # no answer is generated
+                return True
+            return False
+        browser, page = browser_context(engine, server, capture=keep_again)
+        no_stream(page)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(f'http://console.test/chat/{ref}')
+        playwright.expect(page.locator('[data-conversation-heading]')).to_be_visible()
+        rail = page.locator('aside[aria-label="Conversation controls"]')
+        scroll = rail.locator('ul')
+        for width in (1280, 1440, 1920):
             page.set_viewport_size({'width': width, 'height': 1000})
-            for _ in range(2):
-                bounds = page.evaluate('''() => {
-                  const page = document.querySelector('#page-content').getBoundingClientRect();
-                  const chat = document.querySelector('#chat-main').getBoundingClientRect();
-                  const rail = document.querySelector('[data-desktop-conversations]').getBoundingClientRect();
-                  return {pageCenter: (page.left + page.right) / 2, chatCenter: (chat.left + chat.right) / 2,
-                          railRight: rail.right, chatLeft: chat.left};
-                }''')
-                assert abs(bounds['pageCenter'] - bounds['chatCenter']) < 1, bounds
-                assert bounds['railRight'] < bounds['chatLeft'], bounds
-                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                page.locator('#sidebar-toggle').click()
-        assert scroll.evaluate('el => el.scrollHeight > el.clientHeight')
-        for height in (1000, 720):
-            page.set_viewport_size({'width': 1440, 'height': height})
-            bounds = rail.evaluate('''rail => {
-              const history = rail.querySelector('.chat-sidebar');
-              const bottom = rail.getBoundingClientRect().bottom - parseFloat(getComputedStyle(rail).paddingBottom);
-              return {bottom, historyBottom: history.getBoundingClientRect().bottom + parseFloat(getComputedStyle(history).marginBottom),
-                      outerOverflow: rail.scrollHeight > rail.clientHeight};
-            }''')
-            assert abs(bounds['bottom'] - bounds['historyBottom']) < 1, bounds
-            assert not bounds['outerOverflow'], bounds
-        page.set_viewport_size({'width': 1440, 'height': 1000})
-        list_height = scroll.evaluate('el => el.clientHeight')
-        search = page.get_by_role('searchbox', name='Find a conversation')
+            bounds = page.evaluate("""() => {
+              const chat = document.querySelector('#chat-main').getBoundingClientRect();
+              const rail = document.querySelector('aside[aria-label="Conversation controls"]').getBoundingClientRect();
+              return {railRight: rail.right, chatLeft: chat.left, chatWidth: chat.width};
+            }""")
+            assert bounds['railRight'] < bounds['chatLeft'] and bounds['chatWidth'] <= 800.5, bounds
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert scroll.evaluate('el => el.scrollHeight > el.clientHeight')  # the rail scrolls by itself, not the page
+        assert rail.evaluate('el => el.getBoundingClientRect().bottom <= innerHeight')
+        search = rail.get_by_role('searchbox', name='Find a conversation')
         search.fill('save')  # hidden rename buttons must not become search matches
-        expect(page.locator('[data-conversation]:visible')).to_have_count(0)
+        playwright.expect(rail.locator('[data-conversation]')).to_have_count(0)
         search.fill('Conversation 00')
-        expect(page.locator('[data-conversation]:visible')).to_have_count(1)
-        assert scroll.evaluate('el => el.scrollHeight === el.clientHeight')
-        assert scroll.evaluate('el => el.clientHeight') == list_height
-        link = page.locator(f'[data-conversation="{numbers[0]}"] [data-chat-title]')
-        link.dblclick()
-        rename = page.locator(f'[data-conversation="{numbers[0]}"] [data-chat-rename]')
-        expect(rename).to_be_visible()
-        rename.locator('[name=title]').fill('Renamed from the rail')
-        rename.get_by_role('button', name='Save conversation name').click()
-        expect(link).to_have_text('Renamed from the rail')
+        playwright.expect(rail.locator('[data-conversation]')).to_have_count(1)
         search.fill('')
-        delete = page.get_by_role('button', name='Delete Renamed from the rail', exact=True)
-        delete.click()
-        expect(page.get_by_role('button', name='Del? Delete Renamed from the rail', exact=True)).to_have_text('Del?')
-        expect(page.get_by_role('dialog')).not_to_be_visible()
-        assert store.get(numbers[0], owner) is not None
-        page.get_by_role('button', name='Del? Delete Renamed from the rail', exact=True).click()
-        expect(page.locator(f'[data-conversation="{numbers[0]}"]')).to_have_count(0)
-        assert page.url.endswith(f'/chat/{ref}')
-        main = page.locator('.composer')
-        main.locator('[data-composer-options] > summary').click()
-        lined_up(main.locator('.composer-actions'), '.chat-primary-model', 'summary', 'button[value=say]')
-        model_select = main.locator('[name=model]')
-        picker = main.get_by_role('button', name='Model', exact=True)
+
+        composer = page.get_by_role('form', name='Say more')
+        composer.locator('[data-composer-options] > summary').click()
+        temporary = composer.get_by_role('checkbox', name='Temporary')
+        playwright.expect(temporary).to_be_disabled()  # a kept conversation stays kept
+        picker = composer.get_by_role('combobox', name='Model')
+        playwright.expect(picker).to_have_text('small')
         picker.click()
-        menu = page.get_by_role('listbox').filter(visible=True)
-        expect(menu).to_be_visible()
-        page.evaluate("""() => {
-          window.eventSources[0].onmessage({data: JSON.stringify('<span data-test-streamed>changed</span>')});
-        }""")
-        expect(page.locator('#strip [data-test-streamed]')).to_be_visible()
-        expect(menu).to_be_visible()
-        menu.get_by_role('option', name='second', exact=True).click()
-        expect(menu).not_to_be_visible()
-        expect(model_select).to_have_value('second')
-        plugin_conversation = main.locator('[data-plugin-conversation]')
-        expect(plugin_conversation).not_to_be_visible()
+        page.get_by_role('option', name='second', exact=True).click()
+        playwright.expect(picker).to_have_text('second')
+        session = composer.get_by_label('Plugin conversation')
+        playwright.expect(session).to_have_count(0)
         picker.click()
-        page.get_by_role('listbox').filter(visible=True).get_by_role('option', name='hermes:gandalf · Plugin', exact=True).click()
-        expect(plugin_conversation).to_be_visible()
-        expect(plugin_conversation.locator('[name=session_mode]')).to_be_enabled()
+        page.get_by_role('option', name='hermes:gandalf · Plugin', exact=True).click()
+        playwright.expect(session).to_be_visible()
         picker.click()
-        page.get_by_role('listbox').filter(visible=True).get_by_role('option', name='small', exact=True).click()
-        expect(plugin_conversation).not_to_be_visible()
-        main.locator('[name=system]').fill('Persisted without sending a message.')
-        main.locator('[name=temperature]').fill('1.25')
-        main.locator('[name=thinking]').uncheck()
-        expect(main.locator('[data-options-status]')).to_have_text('Saved.')
+        page.get_by_role('option', name='second', exact=True).click()
+        playwright.expect(session).to_have_count(0)
+        composer.get_by_label('System prompt').fill('Persisted without sending a message.')
+        composer.get_by_label('temperature 0–2').fill('1.25')
+        composer.get_by_role('checkbox', name='Reasoning').click()
+        playwright.expect(composer.locator('[data-options-status]')).to_have_text('Saved.')
         assert store.get(ref, owner)['system'] == 'Persisted without sending a message.'
-        main.locator('[data-composer-options] > summary').click()
-        again = page.locator('.retry-options')
-        expect(again.locator('[name=system]')).not_to_be_visible()
+        assert store.get(ref, owner)['sampling'] == {'temperature': 1.25} and store.get(ref, owner)['thinking'] is False
+
+        # Ask again's Options edit the same draft, and open and close by themselves.
+        again = page.locator('[data-retry-options]')
+        playwright.expect(again.get_by_label('System prompt')).to_be_hidden()
         again.locator('[data-composer-options] > summary').click()
-        lined_up(again, '.chat-primary-model', 'button[value=again]', 'summary')
-        expect(again.locator('[name=system]')).to_have_value('Persisted without sending a message.')
-        expect(again.locator('[name=thinking]')).not_to_be_checked()
-        again.locator('[name=system]').fill('Changed beside Ask again.')
-        again.get_by_role('button', name='Model', exact=True).click()
-        page.get_by_role('listbox').filter(visible=True).get_by_role('option', name='second', exact=True).click()
-        expect(main.locator('[name=system]')).to_have_value('Changed beside Ask again.')
-        expect(main.locator('[name=model]')).to_have_value('second')
-        # Telemetry swaps restore saved details state globally. These two panels share
-        # settings but must keep independent open/closed state and the focused draft.
-        field = again.locator('[name=system]')
-        field.focus()
-        field.evaluate('el => el.setSelectionRange(0, 7)')
-        page.evaluate("""() => {
-          const property = Object.getOwnPropertyDescriptor(HTMLDetailsElement.prototype, 'open');
-          window.detailsOpenWrites = 0;
-          Object.defineProperty(HTMLDetailsElement.prototype, 'open', {
-            configurable: property.configurable,
-            get: property.get,
-            set(value) { window.detailsOpenWrites += 1; property.set.call(this, value); }
-          });
-        }""")
-        for _ in range(2):
-            page.evaluate("async () => { await htmx.ajax('GET', '/strip', {target: '#strip', swap: 'innerHTML'}); }")
-            expect(again.locator('[data-composer-options]')).to_have_attribute('open', '')
-            expect(main.locator('[data-composer-options]')).not_to_have_attribute('open', '')
-            expect(field).to_be_focused()
-            expect(field).to_have_value('Changed beside Ask again.')
-            expect(again.locator('[name=model]')).to_have_value('second')
-            expect(again.locator('[name=thinking]')).not_to_be_checked()
-            assert field.evaluate('el => [el.selectionStart, el.selectionEnd]') == [0, 7]
-        assert page.evaluate('window.detailsOpenWrites') == 0
-        with page.expect_navigation():
-            again.get_by_role('button', name='Ask again', exact=True).click()
-        expect(page.locator('.retry-options [name=system]')).to_have_value('Changed beside Ask again.')
-        assert submitted[-1]['system'] == ['Changed beside Ask again.'] and submitted[-1]['temperature'] == ['1.25']
+        playwright.expect(again.get_by_label('System prompt')).to_have_value('Persisted without sending a message.')
+        playwright.expect(again.get_by_role('checkbox', name='Reasoning')).to_have_attribute('aria-checked', 'false')
+        playwright.expect(again.get_by_role('combobox', name='Model')).to_have_text('second')
+        again.get_by_label('System prompt').fill('Changed beside Ask again.')
+        playwright.expect(composer.get_by_label('System prompt')).to_have_value('Changed beside Ask again.')
+        again.get_by_role('button', name='Ask again', exact=True).click()
+        for _ in range(50):
+            if submitted:
+                break
+            page.wait_for_timeout(100)
+        assert submitted == [{'do': 'again', 'model': 'second'}]
+        assert store.get(ref, owner)['system'] == 'Changed beside Ask again.'  # saved before it was asked again
+
         page.reload()
-        page.locator('.composer [data-composer-options] > summary').click()
-        expect(page.locator('.composer [name=system]')).to_have_value('Changed beside Ask again.')
-        expect(page.locator('.composer [name=model]')).to_have_value('second')
-        assert store.get(ref, owner)['system'] == 'Changed beside Ask again.'
-        # A small scroll cannot hide the bubble; sustained upward movement can.
-        page.locator('.composer [data-composer-options] > summary').click()
+        composer = page.get_by_role('form', name='Say more')
+        playwright.expect(composer.get_by_role('combobox', name='Model')).to_have_text('second')  # remembered for this conversation in this browser
+        composer.locator('[data-composer-options] > summary').click()
+        playwright.expect(composer.get_by_label('System prompt')).to_have_value('Changed beside Ask again.')
+        composer.locator('[data-composer-options] > summary').click()
+
+        # A small scroll cannot hide the composer; scrolling back up to read can, and scrolling down brings it back.
+        box = page.locator('[data-composer]')
         page.evaluate('scrollTo(0, document.body.scrollHeight)')
         page.wait_for_timeout(100)
         page.evaluate('scrollBy(0, -40)')
         page.wait_for_timeout(100)
-        expect(page.locator('.composer')).not_to_have_class('composer composer-hidden')
+        playwright.expect(box).not_to_have_attribute('inert', '')
         page.evaluate('scrollBy(0, -220)')
-        expect(page.locator('.composer')).to_have_class('composer composer-hidden')
+        playwright.expect(box).to_have_attribute('inert', '')
         page.evaluate('scrollBy(0, 40)')
         page.wait_for_timeout(100)
-        expect(page.locator('.composer')).to_have_class('composer composer-hidden')
+        playwright.expect(box).to_have_attribute('inert', '')
         page.evaluate('scrollBy(0, 220)')
-        expect(page.locator('.composer')).not_to_have_class('composer composer-hidden')
-        images = Path('data/chat-controls-previews'); images.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(images / 'desktop.png'))
+        playwright.expect(box).not_to_have_attribute('inert', '')
+
         page.set_viewport_size({'width': 390, 'height': 844})
-        page.screenshot(path=str(images / 'mobile-before-check.png'))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        page.get_by_role('button', name='Menu', exact=True).click()
-        expect(page.locator('#mobile-navigation .chat-conversations-scroll')).to_be_visible()
-        expect(page.locator('#mobile-site-navigation')).not_to_be_visible()
-        search.fill('Conversation 01')
-        page.get_by_role('button', name='Show main menu', exact=True).click()
-        expect(page.locator('#mobile-site-navigation')).to_be_visible()
-        expect(search).not_to_be_visible()
-        page.get_by_role('button', name='Show chat options', exact=True).click()
-        expect(search).to_have_value('Conversation 01')
-        expect(page.locator('[data-conversation]:visible')).to_have_count(1)
-        page.keyboard.press('Escape')
-        expect(page.get_by_role('button', name='Menu', exact=True)).to_be_focused()
-        page.set_viewport_size({'width': 1024, 'height': 844})
-        chat_toggle = page.get_by_role('button', name='Chat options', exact=True)
-        chat_toggle.click()
-        expect(search).to_be_visible()
-        page.set_viewport_size({'width': 1440, 'height': 1000})
-        expect(page.locator('#mobile-navigation')).not_to_be_visible()
-        expect(rail.locator('.chat-sidebar')).to_be_visible()
-        expect(search).to_have_value('Conversation 01')
-        page.set_viewport_size({'width': 390, 'height': 844})
-        page.get_by_role('button', name='Menu', exact=True).click()
-        page.screenshot(path=str(images / 'mobile-rail.png'))
-        page.get_by_role('button', name='Show main menu', exact=True).click()
-        page.get_by_role('link', name='Voice chat', exact=True).click()
-        expect(page.get_by_role('button', name='Start conversation', exact=True)).to_be_visible()
-        page.get_by_role('button', name='Menu', exact=True).click()
-        expect(page.get_by_role('searchbox', name='Find a conversation')).to_have_count(0)
-        page.goto('http://chat.test/chat')
-        page.locator('[data-composer-options] > summary').click()
-        expect(page.get_by_role('button', name='Choose', exact=True)).to_be_visible()
-        lined_up(page.locator('.composer-actions'), '.chat-primary-model', 'summary', 'button:not([type=button])')
-        assert page.locator('.option-fields').evaluate('el => el.scrollWidth <= el.clientWidth'), page.locator('.option-fields').evaluate(
-            "el => [...el.querySelectorAll('*')].filter(node => node.getBoundingClientRect().right > el.getBoundingClientRect().right + 1).map(node => node.className)")
-        page.locator('[data-files]').set_input_files({'name': 'notes.txt', 'mimeType': 'text/plain', 'buffer': b'Private attachment'})
-        expect(page.locator('[data-file-list]')).to_contain_text('notes.txt')
-        assert page.get_by_label('Temporary', exact=True).is_enabled()
-        assert page.get_by_label('Reasoning', exact=True).is_enabled()
-        page.screenshot(path=str(images / 'mobile-new.png'))
+        playwright.expect(rail).to_be_hidden()
+        drawer = rail_of(page, 390)
+        drawer.locator(f'[data-conversation="{numbers[0]}"] [data-chat-title]').click()
+        playwright.expect(page).to_have_url(f'http://console.test/chat/{numbers[0]}')
+        playwright.expect(page.locator('[data-conversation-heading]')).to_have_text('Conversation 00')
+        playwright.expect(page.get_by_role('dialog')).to_have_count(0)
+        page.go_back()
+        playwright.expect(page.locator('[data-conversation-heading]')).to_have_text(store.get(ref, owner)['title'])
         assert not errors, errors
+        browser.close()
+
+
+@built
+def test_chat_follows_an_answer_only_while_the_reader_is_at_its_end(desk, tmp_path):
+    server, _, _ = desk
+    store, numbers = history(desk, tmp_path)
+    ref = numbers[-1]
+    sign_in(server, 'jordan')
+    state = {'pending': True, 'refused': 0}
+    with playwright.sync_playwright() as engine:
+        def on_its_way(route, path):
+            if path == f'/api/v1/chat/{ref}?peek=1' and not state['pending'] and not state['refused']:
+                state['refused'] += 1  # the first read once it is kept fails: the finished answer must stay
+                route.fulfill(status=503, content_type='application/json', body='{"error":{"code":"dependency_unavailable","message":"Retrying."}}')
+                return True
+            if path.split('?')[0] == f'/api/v1/chat/{ref}' and state['pending']:
+                talk = server.get(path).json()
+                talk['pending'] = {'state': 'in line'}
+                route.fulfill(status=200, content_type='application/json', body=json.dumps(talk))
+                return True
+            return False
+        browser, page = browser_context(engine, server, capture=on_its_way)
+        no_stream(page)
+        page.set_viewport_size({'width': 1440, 'height': 700})
+        page.goto(f'http://console.test/chat/{ref}')
+        playwright.expect(page.get_by_text('Waiting in line…')).to_be_visible()
+        playwright.expect(page.get_by_role('button', name='Stop', exact=True)).to_be_visible()
+        chat = f"window.streams.find(one => one.url === '/api/v1/chat/{ref}/stream')"
+        page.wait_for_function(f'Boolean({chat})')  # the telemetry strip has a stream of its own
+        # Near the end, as the page itself judges it: a notice that appears above can move the end a little.
+        at_end = 'document.scrollingElement.scrollHeight - innerHeight - scrollY < 100'
+        page.wait_for_function(at_end)  # a conversation opens at its latest words
+        grown = lambda text: page.evaluate(f"text => {chat}.onmessage({{data: JSON.stringify({{state: 'answering', content: text}})}})", text)
+        grown('A first step. ' * 40 + '\n\nA longer step. ' * 60)
+        page.wait_for_function(at_end)  # followed while the reader is at the end, by far more than the margin
+        page.evaluate('scrollBy(0, -600)')
+        reading = page.evaluate('scrollY')
+        grown('A first step. ' * 40 + '\n\nA longer step. ' * 60 + '\n\nMore. ' * 200)
+        page.wait_for_timeout(150)
+        assert abs(page.evaluate('scrollY') - reading) < 2  # someone who scrolled up to read is left where they are
+        state['pending'] = False
+        page.evaluate(f"{chat}.ondone()")
+        playwright.expect(page.get_by_text('More.', exact=False).first).to_be_visible()  # still shown while the read is retried
+        playwright.expect(page.get_by_role('form', name='Say more')).to_be_visible()
+        playwright.expect(page.get_by_text('Waiting in line…')).to_have_count(0)
+        assert state['refused'] == 1
         browser.close()

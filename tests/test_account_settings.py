@@ -215,11 +215,11 @@ def test_default_model_is_selected_only_for_new_chat_and_allowed_models(desk, tm
     sign_in(server, 'pat')
     key = server.cookies['weightroom']
     assert api(server, switch, key, 'POST', '/loadcoach/me', json={'chat_model':'private-model'}).status_code == 200
-    assert 'value="private-model"' not in server.get('/chat').text
+    offered = server.get('/api/v1/chat').json()
+    assert offered['preferred_model'] == '' and 'private-model' not in [model['id'] for model in offered['models']]
     assert api(server, switch, key, 'POST', '/loadcoach/me', json={'chat_model':'preferred-model'}).status_code == 200
-    assert 'value="preferred-model" data-plugin-model="false" selected' in server.get('/chat').text
-    explicit = server.get('/chat?model=first-model').text
-    assert 'value="first-model" data-plugin-model="false" selected' in explicit
+    assert server.get('/api/v1/chat').json()['preferred_model'] == 'preferred-model'
+    # A model named in the address (/chat?model=…) is chosen by the page itself: web/src/pages/chat/chat.test.tsx.
 
 
 def test_spending_notice_uses_only_owned_advisory_policies(desk):

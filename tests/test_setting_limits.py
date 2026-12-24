@@ -222,8 +222,8 @@ def test_native_group_save_inherit_validation_and_authoritative_me(desk):
     users.groups.put('plain',{**users.groups.stored('plain'),'limits':{'chat_max_files':1}})
     # Move the existing test account; both its current session and direct API resolve current policy.
     users.change('jordan',group='plain')
-    answer=browser.get('/chat')
-    assert answer.status_code==200 and 'up to 1,' in answer.text
+    answer=browser.get('/api/v1/chat')
+    assert answer.status_code==200 and answer.json()['limits']['chat_max_files']==1
     import httpx
     async def me():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=switch.front),base_url='http://front:8442') as client:
@@ -268,17 +268,17 @@ def test_global_limits_save_and_reset_without_restart(desk):
     import time
     until=time.monotonic()+3
     while time.monotonic()<until:
-        view=browser.get('/chat')
-        if 'up to 6,' in view.text:break
+        view=browser.get('/api/v1/chat').json()['limits']
+        if view['chat_max_files']==6:break
         time.sleep(.02)
-    assert 'up to 6,' in view.text
+    assert view['chat_max_files']==6
     browser.post('/settings/weightroom',data={'program':'weightroom','return_to':'/settings/limits','reset':'chat_max_files'})
     until=time.monotonic()+3
     while time.monotonic()<until:
-        view=browser.get('/chat')
-        if 'up to 4,' in view.text:break
+        view=browser.get('/api/v1/chat').json()['limits']
+        if view['chat_max_files']==4:break
         time.sleep(.02)
-    assert 'up to 4,' in view.text
+    assert view['chat_max_files']==4
 
 
 def test_postgresql_group_policy_and_collection_limits(postgres):

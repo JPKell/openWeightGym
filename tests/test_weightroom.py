@@ -972,81 +972,91 @@ def test_a_failure_has_a_page_with_what_was_printed_and_a_model_can_be_asked_abo
     assert "does not exist" in nobody.text and "alert-danger" in nobody.text  # refused in LoadCoach's words
 
 
-def test_the_chat_page_holds_a_conversation_and_shows_an_answer_while_it_is_written(live_desk):
+def test_text_chat_holds_a_conversation_and_follows_an_answer_while_it_is_written(live_desk):
     browser, compute, users = live_desk
 
     def once_answered(ref):
-        """The conversation's page, asked for until no answer is on its way."""
+        """The conversation, asked for until no answer is on its way."""
         until = time.monotonic() + 10
-        while "data-stream" in (text := browser.get(f"/chat/{ref}").text) and time.monotonic() < until:
+        while (talk := browser.get(f"/api/v1/chat/{ref}?peek=1").json())["pending"] and time.monotonic() < until:
             time.sleep(0.05)
-        return text
+        return talk
 
-    empty = sign_in(browser, "pat") and browser.get("/chat").text
-    assert 'href="/chat"' in empty and "New conversation" in empty and re.search(r'<option value="small"[^>]*>small</option>', empty) and "No conversations yet." in empty
-    assert 'name="temporary"' not in empty and versioned_script("chat.html", "chat") in empty  # pat may not send unlogged, so is not offered it
+    def answers(talk):
+        return [message for message in talk["messages"] if message["role"] == "assistant"]
 
-    refused = browser.post("/chat", data={"content": "hello", "model": "no-such-model"})
-    assert refused.status_code == 400 and "does not exist" in refused.text and ">hello</textarea>" in refused.text  # LoadCoach's words, and what was typed kept
-    started = browser.post("/chat", data={"content": "Make **tea** <b>now</b> and think", "model": "small", "thinking": "on", "system": "Be brief."})
-    ref = str(started.url).rsplit("/", 1)[1]
-    its = once_answered(ref)
-    # The person's words as they typed them. The answer's Markdown made into HTML, and HTML a model wrote shown, never run.
-    assert '<div class="said-user">Make **tea** &lt;b&gt;now&lt;/b&gt; and think</div>' in its
-    assert "<p>You said: Make <strong>tea</strong> &lt;b&gt;now&lt;/b&gt; and think</p>" in its and "<b>now</b>" not in its
-    assert "Thought first" in its and "Let me think. Done thinking." in its and "<details class=\"thinking\" >" in its  # folded away once the answer is there
-    assert '<div class="kept"><pre>Let me think. Done thinking.</pre>' in its  # and opened, it is no taller than the others and scrolls
-    assert "tokens in" in its and re.search(r'<a href="/requests/\d+">request \d+</a>', its) and 'data-copy="answer"' in its
-    assert f'<a class="chat-link active" href="/chat/{ref}"' in its and 'value="again">Ask again</button>' in its and ">Edit</summary>" in its
-    assert re.search(r'<option value="small"[^>]* selected>small</option>', its) and ">Be brief.</textarea>" in its
+    sign_in(browser, "pat")
+    page = browser.get("/chat")
+    assert page.status_code == 200 and '<div id="root"' in page.text and "content-security-policy" in page.headers  # the console's Text chat
+    empty = browser.get("/api/v1/chat").json()
+    assert empty["conversations"] == [] and {"id": "small", "plugin": False} in empty["models"] and empty["limits"]["chat_max_files"] > 0
+    assert empty["temporary"] is False  # pat may not send unlogged, so is not offered it
 
-    # While an answer is written the page names where to follow it, and that gives each step as HTML ready to show.
-    browser.post(f"/chat/{ref}", data={"do": "say", "content": "answer slowly one *two* three", "model": "small"})
-    waiting = browser.get(f"/chat/{ref}").text
-    assert f'data-stream="/chat/{ref}/stream"' in waiting and 'value="stop" data-confirm-two>Stop</button>' in waiting and 'value="say">Send</button>' not in waiting
-    steps = browser.get(f"/chat/{ref}/stream").text
-    assert steps.count('data: <div class="answer">') > 2 and "<em>two</em>" in steps and steps.rstrip().endswith("event: done\ndata:")
-    middle = browser.get(f"/chat/{ref}?part=main").text
-    assert "<html" not in middle and "<em>two</em> three" in middle and 'value="say">Send</button>' in middle  # the middle of the page alone, once it is over
+    refused = browser.post("/api/v1/chat", json={"content": "hello", "model": "no-such-model"})
+    assert refused.status_code == 404 and "does not exist" in refused.json()["error"]["message"]  # LoadCoach's words, in the suite's shape
+    started = browser.post("/api/v1/chat", json={"content": "Make **tea** <b>now</b> and think", "model": "small", "thinking": True, "system": "Be brief."})
+    assert started.status_code == 201
+    ref = started.json()["id"]
+    talk = once_answered(ref)
+    # The person's words as they typed them, and the model's answer as it wrote it: the page makes the Markdown, and never runs HTML in it.
+    assert talk["messages"][0]["content"] == "Make **tea** <b>now</b> and think" and talk["system"] == "Be brief."
+    kept = answers(talk)[-1]
+    assert kept["content"].strip() == "You said: Make **tea** <b>now</b> and think" and kept["reasoning"] == "Let me think. Done thinking."
+    assert kept["prompt_tokens"] and kept["request"] and kept["model"] == "small"
+    listed = browser.get("/api/v1/chat").json()["conversations"]
+    assert [row["id"] for row in listed] == [ref] and listed[0]["updated"].endswith("+00:00")  # in UTC, with its offset
 
-    # Thinking, while it is written, is shown whole and open, in a box with nothing to scroll inside.
-    browser.post(f"/chat/{ref}", data={"do": "say", "content": "think slowly about it", "model": "small"})
-    thinking = browser.get(f"/chat/{ref}/stream").text
-    assert '<details class="thinking" open>' in thinking and '<div class="growing"><pre>Let me think. Done thinking.</pre>' in thinking
+    # While an answer is written its stream gives all of it so far at each step, then says it is done.
+    browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "say", "content": "answer slowly one *two* three", "model": "small"})
+    assert browser.get(f"/api/v1/chat/{ref}?peek=1").json()["pending"]
+    busy = browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "say", "content": "and more", "model": "small"})
+    assert busy.status_code == 409 and busy.json()["error"]["code"] == "conflict"
+    steps = browser.get(f"/api/v1/chat/{ref}/stream").text
+    contents = [json.loads(line[5:])["content"] for line in steps.splitlines() if line.startswith("data: {") and '"content"' in line]
+    assert len(contents) > 2 and contents[-1].rstrip().endswith("one *two* three") and steps.rstrip().endswith("event: done\ndata: {}")
+    assert answers(once_answered(ref))[-1]["content"].rstrip().endswith("one *two* three")
+
+    # Thinking is in the steps while it is written.
+    browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "say", "content": "think slowly about it", "model": "small"})
+    thinking = browser.get(f"/api/v1/chat/{ref}/stream").text
+    assert '"reasoning": "Let me think. Done thinking."' in thinking
     once_answered(ref)
 
     # Stopped part-way: what came is kept, and more of it can be asked for.
-    browser.post(f"/chat/{ref}", data={"do": "say", "content": "count slowly one two three four five six seven eight nine ten", "model": "small"})
+    browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "say", "content": "count slowly one two three four five six seven eight nine ten", "model": "small"})
     time.sleep(0.7)
-    browser.post(f"/chat/{ref}", data={"do": "stop"})
-    cut = once_answered(ref)
-    assert "This answer ended before it was finished." in cut and 'value="continue">Continue</button>' in cut
-    browser.post(f"/chat/{ref}", data={"do": "continue", "model": "small"})
-    assert "and so on." in once_answered(ref)
-    browser.post(f"/chat/{ref}", data={"do": "edit", "content": "something else", "model": "small"})
+    assert browser.post(f"/api/v1/chat/{ref}/stop", json={}).status_code == 200
+    cut = answers(once_answered(ref))[-1]
+    assert cut["content"] and cut.get("finish") != "stop"  # the page says it ended before it was finished, and offers Continue
+    assert browser.post(f"/api/v1/chat/{ref}/stop", json={}).status_code == 409  # nothing on its way: the page takes this as no failure
+    browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "continue", "model": "small"})
+    assert answers(once_answered(ref))[-1]["content"].rstrip().endswith("and so on.")
+    browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "edit", "content": "something else", "model": "small"})
     edited = once_answered(ref)
-    assert "You said: something else" in edited and "count slowly" not in edited
+    assert answers(edited)[-1]["content"].strip() == "You said: something else" and "count slowly" not in json.dumps(edited)
 
-    # How it is to be answered is under the message box all through the conversation: the instructions, shown in short, and four numbers.
-    assert 'data-composer-options' in edited and "System prompt</label>" in edited and all(f'name="{name}"' in edited for name in ("temperature", "top_k", "top_p", "min_p"))
-    wrong = browser.post(f"/chat/{ref}", data={"do": "say", "content": "hello", "model": "small", "tuning": "1", "system": "Be kind.", "temperature": "hot"})
-    assert wrong.status_code == 400 and "temperature is a number from 0 to 2." in wrong.text and 'value="hot"' in wrong.text and ">Be kind.</textarea>" in wrong.text
-    browser.post(f"/chat/{ref}", data={"do": "say", "content": "hello again", "model": "small", "tuning": "1", "system": "Be kind.", "temperature": "0.2", "top_k": "20", "thinking": "on"})
-    tuned = once_answered(ref)
-    assert 'name="temperature" type="number" min="0" max="2" step="any" class="form-control form-control-sm" inputmode="decimal" value="0.2"' in tuned and ">Be kind.</textarea>" in tuned and 'name="top_p" type="number" min="0" max="1" step="any" class="form-control form-control-sm" inputmode="decimal" value=""' in tuned
+    # How it is to be answered: the instructions and four numbers, checked before they are kept.
+    wrong = browser.post(f"/api/v1/chat/{ref}", json={"system": "Be kind.", "sampling": {"temperature": 7}})
+    assert wrong.status_code == 422 and "temperature is a number from 0 to 2." in wrong.json()["error"]["message"]
+    tuned = browser.post(f"/api/v1/chat/{ref}", json={"system": "Be kind.", "thinking": True, "sampling": {"temperature": 0.2, "top_k": 20}})
+    assert tuned.status_code == 200 and tuned.json()["sampling"] == {"temperature": 0.2, "top_k": 20} and tuned.json()["system"] == "Be kind."
+    browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "say", "content": "hello again", "model": "small"})
+    number = answers(once_answered(ref))[-1]["request"]
     # It was sent with that very message: the model was told so, and given the numbers.
-    number = re.findall(r'<a href="/requests/(\d+)">request', tuned)[-1]
     sent = httpx.get(f"{compute}/loadcoach/requests/{number}", headers={"authorization": "Bearer " + users.new_key("pat")}).json()["text"]["asked"]
     assert sent["messages"][0] == {"role": "system", "content": "Be kind."} and (sent["temperature"], sent["top_k"]) == (0.2, 20) and "top_p" not in sent
 
-    # Its name is changed from its page, which leaves the rest as it is. Nobody else can open it. Deleted, it is gone.
-    renamed = browser.post(f"/chat/{ref}", data={"do": "rename", "title": "Tea & cake"}).text
-    assert "Tea &amp; cake" in renamed and ">Be kind.</textarea>" in renamed
+    # Its name is changed, which leaves the rest as it is. Nobody else can open it. Deleted, it is gone.
+    renamed = browser.post(f"/api/v1/chat/{ref}", json={"title": "Tea & cake"}).json()
+    assert renamed["title"] == "Tea & cake" and renamed["system"] == "Be kind."
     sign_in(browser, "cam")
-    assert browser.get(f"/chat/{ref}").status_code == 404 and "Tea" not in browser.get("/chat").text
+    assert browser.get(f"/api/v1/chat/{ref}").status_code == 404 and "Tea" not in browser.get("/api/v1/chat").text
+    assert browser.get(f"/api/v1/chat/{ref}/stream").status_code == 404
     sign_in(browser, "pat")
-    gone = browser.post(f"/chat/{ref}", data={"do": "delete"})
-    assert str(gone.url).endswith("/chat") and "Tea" not in gone.text and browser.get(f"/chat/{ref}").status_code == 404
+    assert browser.delete(f"/api/v1/chat/{ref}").json() == {"removed": ref}
+    assert browser.get(f"/api/v1/chat/{ref}").status_code == 404 and browser.get("/api/v1/chat").json()["conversations"] == []
+    # A word after /chat/ that is no conversation is no page; the studios keep their own addresses.
+    assert browser.get("/chat/nothing").status_code == 404 and browser.get("/api/v1/chat/nothing").status_code == 404
 
 
 def test_model_file_locations_are_selected_and_saved_per_machine(live_desk, tmp_path):
@@ -1671,21 +1681,26 @@ def test_a_button_measures_every_model_that_has_no_measure(live_desk):
     assert browser.post("/measure-models", data={"do": "start"}).status_code == 403
 
 
-def test_chat_upload_form_previews_text_and_keeps_failed_input(live_desk):
+def test_chat_attachments_are_kept_as_sent_and_a_refusal_keeps_nothing(live_desk):
     import base64
     browser, compute, users = live_desk
     sign_in(browser, "pat")
-    assert "data-files" in browser.get("/chat").text
-    files = json.dumps([{"name": "<notes>.txt", "data": base64.b64encode(b"<script>alert(1)</script> cedar").decode()}])
-    sent = browser.post("/chat", data={"content": "Read this", "model": "small", "attachments": files})
-    ref = str(sent.url).rsplit("/", 1)[-1]
-    until = time.monotonic() + 10
-    while "data-stream" in (page := browser.get(f"/chat/{ref}").text) and time.monotonic() < until:
-        time.sleep(.05)
-    assert "&lt;notes&gt;.txt" in page and "&lt;script&gt;alert(1)&lt;/script&gt; cedar" in page
-    assert "<script>alert(1)</script>" not in page
-    failed = browser.post("/chat", data={"content": "Read this", "model": "missing", "attachments": files})
-    assert failed.status_code == 400 and "&lt;notes&gt;.txt" in failed.text and "Read this</textarea>" in failed.text
+
+    def once_answered(ref):
+        until = time.monotonic() + 10
+        while (talk := browser.get(f"/api/v1/chat/{ref}?peek=1").json())["pending"] and time.monotonic() < until:
+            time.sleep(.05)
+        return talk
+
+    files = [{"name": "<notes>.txt", "data": base64.b64encode(b"<script>alert(1)</script> cedar").decode()}]
+    sent = browser.post("/api/v1/chat", json={"content": "Read this", "model": "small", "attachments": files})
+    kept = once_answered(sent.json()["id"])["messages"][0]["attachments"][0]
+    # Kept as text, as it came: the page shows it as text (web/src/pages/chat/chat.test.tsx), so it is never run.
+    assert kept["name"] == "<notes>.txt" and kept["mime"] == "text/plain" and kept["text"] == "<script>alert(1)</script> cedar"
+    failed = browser.post("/api/v1/chat", json={"content": "Read this", "model": "missing", "attachments": files})
+    assert failed.status_code == 404 and len(browser.get("/api/v1/chat").json()["conversations"]) == 1
+    too_many = browser.post("/api/v1/chat", json={"content": "Read this", "model": "small", "attachments": files * 40})
+    assert too_many.status_code == 422 and too_many.json()["error"]["code"] == "validation_failed"
 
 
 def test_chat_comparison_has_two_columns_and_shared_followups(live_desk):
@@ -1698,14 +1713,15 @@ def test_chat_comparison_has_two_columns_and_shared_followups(live_desk):
     body = {k: settings[k] for k in ["flags", "gpus"] if k in settings}
     made = httpx.post(compute + "/loadcoach/models/second?node=compute", headers=token, json=body)
     assert made.status_code == 201, made.text
-    page = browser.post("/chat", data={"content": "hello", "model": "small", "compare_model": "second"})
-    ref = str(page.url).rsplit("/", 1)[-1]
+    ref = browser.post("/api/v1/chat", json={"content": "hello", "model": "small", "compare_model": "second"}).json()["id"]
+    steps = browser.get(f"/api/v1/chat/{ref}/stream").text
+    assert '"answers": [' in steps and '"model": "second"' in steps  # one answer per model while they are written
     until = time.monotonic() + 10
-    while "data-stream" in (page := browser.get(f"/chat/{ref}").text) and time.monotonic() < until:
+    while (talk := browser.get(f"/api/v1/chat/{ref}?peek=1").json())["pending"] and time.monotonic() < until:
         time.sleep(.05)
-    assert 'class="chat-main compare"' in page and page.count('class="turn comparison-answer frame"') == 2
-    assert "Ask both again" in page and 'Models: small · second' in page
-    assert browser.post(f"/chat/{ref}", data={"do": "say", "content": "next"}).status_code == 200
+    assert talk["compare"] == ["small", "second"] and all(answer and answer["content"] for answer in talk["exchanges"][0]["answers"])
+    assert browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "say", "content": "next"}).status_code == 202
+    assert browser.post(f"/api/v1/chat/{ref}/messages", json={"do": "continue"}).status_code in (409, 422)
 
 
 def test_adapters_and_projectors_are_listed_with_the_model_each_is_for_and_put_onto_one_from_lists(desk, tmp_path):

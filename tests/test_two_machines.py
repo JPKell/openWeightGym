@@ -182,7 +182,7 @@ def test_offline_navigation_reuses_metadata_without_retrying_workers(metadata_fr
         data=str(tmp_path / 'web')), door(front.app, 8442)))
     browser.cookies.set('weightroom', key)
     for path in ('/docs/web-app', '/account/appearance', '/status', '/status?part=status', '/status?part=requests',
-                 '/chat', '/models', '/compute-nodes', '/settings/requests', '/benchmarks/runs',
+                 '/models', '/compute-nodes', '/settings/requests', '/benchmarks/runs',
                  '/usage?part=report', '/requests?part=page', '/log?part=page'):
         response = browser.get(path)
         assert response.status_code == 200
@@ -190,6 +190,7 @@ def test_offline_navigation_reuses_metadata_without_retrying_workers(metadata_fr
             assert 'compute is not answering' in response.text and 'rig is not answering' in response.text
         assert wire.calls == before, (path, wire.calls[len(before):])
     assert browser.get('/api/v1/settings').status_code == 200  # General, now read by the React page
+    assert browser.get('/api/v1/chat').status_code == 200  # and Text chat's rail and composer
     assert wire.calls == before
     # Explicit reads still probe a node without the page's passive-read header.
     front.get('/v1/models', headers={'authorization': 'Bearer ' + key})
