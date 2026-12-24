@@ -43,6 +43,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | General settings | `/settings` | `web/src/pages/Settings.tsx`, `web/src/pages/settings/` | `GET /api/v1/settings` (sections, rows, Model file locations for `file_machine`), `POST /api/v1/settings/{program}` (`values`, `services` or `reset`), `POST /api/v1/settings/model-files` |
 | Text chat | `/chat`, `/chat/NUMBER` (`tNUMBER` for a temporary one) | `web/src/pages/Chat.tsx`, `web/src/pages/chat/` | `GET /api/v1/chat` (the rail, offered models and roles, preferred model, Temporary, attachment limits), `POST /api/v1/chat` (start), `GET`/`POST`/`DELETE /api/v1/chat/{ref}` (read with `peek=1`, options or title, delete), `POST /api/v1/chat/{ref}/messages` (`do`: say, again, edit, continue), `POST /api/v1/chat/{ref}/stop`, `GET /api/v1/chat/{ref}/stream` (server-sent events) |
 | Apps | `/apps` | `web/src/pages/Apps.tsx` | `GET /api/v1/apps` (rows, counts by state, catalogue problems; needs `manage-settings`) |
+| Voice status | `/system/voice/status` | `web/src/pages/VoiceStatus.tsx` | `GET /api/v1/voice/status` (ways in, calls, profiles, latency, recent turns, numbers, facts), `POST /api/v1/voice/calls/{call_id}/end`; both need `manage-settings` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

@@ -263,7 +263,7 @@
  "weightroom/alert_guidance.py": 24,
  "weightroom/alert_views.py": 14,
  "weightroom/alerts.py": 34,
- "weightroom/app.py": 879,
+ "weightroom/app.py": 878,
  "weightroom/batch_views.py": 7,
  "weightroom/benchmark_views.py": 58,
  "weightroom/bootstrap.py": 4,
@@ -315,7 +315,6 @@
  "weightroom/telemetry_workspace.py": 30,
  "weightroom/tool_chat.py": 97,
  "weightroom/voice_settings.py": 34,
- "weightroom/voice_status_views.py": 4,
  "weightroom/workflow_store.py": 38,
  "weightroom/workflows.py": 94
 }

@@ -3711,12 +3711,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 problem = f'Voice gateway administration is unavailable (HTTP {reply.status_code}).'
         except (httpx.HTTPError, ValueError):
             problem = 'Voice gateway is not answering. Check voice-gateway.service on the control node and its private address in Settings.'
-        if request.url.path == '/system/voice/status' or request.url.path.startswith('/system/voice/calls/'):
-            from weightroom.voice_status_views import normalized, workspace
-            status = normalized(status)
-            return page(request, 'voice_status_content.html' if request.query_params.get('part') == 'content' else 'voice_status.html',
-                person, status=400 if failed else 200, voice_status=status, voice_workspace=workspace(status, problem),
-                voice_problem=problem, said=said or request.query_params.get('said', ''), failed=failed)
         try:
             found = await ask('GET', '/loadcoach/settings', person.key)
             if selected_machine:
@@ -3740,7 +3734,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         except ServiceUnavailable:
             problem += ' Compute is unavailable; settings cannot be read or changed.'
         synthesis = next((program['settings'] for program in programs if program['program'] == 'voice'), [])
-        return page(request, 'voice_status.html' if request.url.path == '/system/voice/status' else 'voice_admin.html', person, status=400 if failed else 200,
+        return page(request, 'voice_admin.html', person, status=400 if failed else 200,
             voice_admin=True, voice_status=status, voice_problem=problem, speakers=voice_settings.speaker_choices(synthesis),
             voice_editor=voice_settings.workspace(programs),
             programs=programs, said=said or request.query_params.get('said', ''), failed=failed,
@@ -3748,21 +3742,45 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             typed_in=typed_in or {}, opened=opened or request.query_params.get('open', 'voice'),
             greeting_names=list(voice_settings.TEXTS))
 
-    async def voice_end_call(request: Request, person: Person) -> Response:
-        """End a selected voice call only for an authorized settings manager."""
+    async def voice_status_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/voice/status`: each voice way in and whether a call can start there, the active calls, profile
+        readiness, latency percentiles against their references, recent turns, telephone activity and gateway facts.
+
+        Read-only: the gateway is asked for status, which never wakes compute. When it does not answer, `problem`
+        says so and the rest is empty. Needs `manage-settings`.
+        """
+        from weightroom.voice_status_views import api_view
+
         if 'manage-settings' not in person.can:
-            return Response('Your account may not end voice calls.', status_code=403)
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage voice.")
+        status, problem = {}, ''
+        try:
+            reply = await voice_admin_request(person, 'status', timeout=10)
+            if reply.is_success:
+                status = reply.json()
+            else:
+                problem = f'Voice gateway administration is unavailable (HTTP {reply.status_code}).'
+        except (httpx.HTTPError, ValueError):
+            problem = 'Voice gateway is not answering. Check voice-gateway.service on the control node and its private address in Settings.'
+        return JSONResponse(api_view(status, problem), headers={'cache-control': 'no-store'})
+
+    async def voice_end_call_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/voice/calls/{call_id}/end`: end one active voice call and release its compute session.
+
+        Answers `{"message": …}`: "Call ended.", "Call is ending." (202 from the gateway) or "That call has already ended."
+        (404). A gateway that refuses or does not answer is a 503 `dependency_unavailable`. Needs `manage-settings`.
+        """
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Your account may not end voice calls.")
         try:
             result = await voice_admin_request(person, 'calls/' + quote(request.path_params['call_id'], safe='') + '/end', 'POST', timeout=10)
-            if result.status_code == 404:
-                message = 'That call has already ended.'
-            elif result.status_code in (200, 202):
-                message = 'Call ended.' if result.status_code == 200 else 'Call is ending.'
-            else:
-                return await voice_admin_page(request, person, 'The call could not be ended. Check the gateway and your permissions.', failed=True)
         except httpx.HTTPError:
-            return await voice_admin_page(request, person, 'The gateway is not answering. Refresh status before retrying.', failed=True)
-        return go('/system/voice/status?said=' + quote(message))
+            return suite_errors.error_response(503, "dependency_unavailable", "The gateway is not answering. Refresh status before retrying.")
+        if result.status_code == 404:
+            return JSONResponse({"message": "That call has already ended."})
+        if result.status_code in (200, 202):
+            return JSONResponse({"message": "Call ended." if result.status_code == 200 else "Call is ending."})
+        return suite_errors.error_response(503, "dependency_unavailable", "The call could not be ended. Check the gateway and your permissions.")
 
     async def voice_admin_do(request: Request, person: Person) -> Response:
         """Validate and submit an authorized voice administration operation."""
@@ -6593,10 +6611,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/voice/browser/sessions', voice_start, 'POST'),
             WebSocketRoute('/voice/browser/sessions/{sid}/stream', voice_stream),
             route('/system/voice', voice_admin_page),
-            route('/system/voice/status', voice_admin_page),
-            route('/system/voice/calls/{call_id}/end', voice_end_call, 'POST'),
             route('/system/voice/telephone', voice_telephone_page),
             route('/system/voice/telephone/{action}', voice_telephone_do, 'POST'),
+            route('/system/voice/status', web_page),  # moved to the React console; before `{action}`, which would take it
             route('/system/voice/{action}', voice_admin_do),
             route('/system/voice/{action}', voice_admin_do, 'POST'),
             route("/compute-nodes", compute_nodes_page),
@@ -6718,6 +6735,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/shell", for_api(shell_api)),
             Route("/api/v1/strip/stream", for_api(strip_api)),
             Route("/api/v1/apps", for_api(apps_api)),
+            Route("/api/v1/voice/status", for_api(voice_status_api)),
+            Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),
             Route("/api/v1/log", for_api(log_api)),
             Route("/api/v1/log/choices", for_api(log_choices_api)),
             Route("/api/v1/chat", for_api(chat_api)),

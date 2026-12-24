@@ -10,9 +10,9 @@
 {% endmacro %}
 
 {% macro voice_header(selected, status={}, verdict={}) %}
-{{ page_header({'settings':'Voice settings', 'telephone':'Telephone', 'status':'Voice status'}[selected], help='/docs/operations/telephone' if selected == 'telephone' else '/docs/modules/voice') }}
+{{ page_header({'settings':'Voice settings', 'telephone':'Telephone'}[selected], help='/docs/operations/telephone' if selected == 'telephone' else '/docs/modules/voice') }}
 {{ voice_tabs(selected) }}
-{% if selected != 'status' %}{{ voice_overview(status, verdict) }}{% endif %}
+{{ voice_overview(status, verdict) }}
 {% endmacro %}
 
 {% macro voice_overview(status={}, verdict={}) %}
@@ -30,15 +30,6 @@
 {% call alert('success' if verdict.state in ['Ready', 'Receiving calls'] else 'secondary', role='status') %}
 <strong>{{ verdict.state }}</strong> · {{ verdict.reason }}
 {% endcall %}
-{% endmacro %}
-
-{% macro readiness_badge(ready, yes='Ready', no='Needs attention') %}
-<span class="badge bg-{{ 'green' if ready else 'orange' }}-lt">{{ yes if ready else no }}</span>
-{% endmacro %}
-
-{% macro latency_cell(cell) %}
-<td class="text-end text-nowrap">{% if cell.value is not none %}<span{% if cell.within is not none %} class="badge bg-{{ 'green' if cell.within else 'orange' }}-lt"{% endif %}>{{ cell.value }}</span>{% else %}—{% endif %}
-{% if cell.target is not none and cell.value is not none %}<meter class="voice-latency-reference" min="0" max="{{ cell.target * 2 }}" low="0" high="{{ cell.target }}" optimum="0" value="{{ cell.value }}" aria-label="{{ cell.value }} ms against {{ cell.target }} ms target"></meter><small class="d-block text-secondary">{{ 'Within' if cell.within else 'Over' }} target ≤{{ cell.target }}</small>{% endif %}</td>
 {% endmacro %}
 
 {% macro telephone_activity(numbers) %}

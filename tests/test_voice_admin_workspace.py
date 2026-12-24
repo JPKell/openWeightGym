@@ -98,7 +98,7 @@ def test_all_voice_pages_palettes_widths_poll_replacements_and_screenshots(tmp_p
     with TestClient(app) as server,playwright.sync_playwright() as engine:
         sign_in(server,'jordan');browser,page=browser_context(engine,server)
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
-        for name,path in [('settings','/system/voice'),('telephone','/system/voice/telephone'),('status','/system/voice/status')]:
+        for name,path in [('settings','/system/voice'),('telephone','/system/voice/telephone')]:
             page.goto('http://console.test'+path)
             assert page.get_by_role('navigation',name='Voice administration').is_visible()
             for theme in ('light','dark'):
@@ -109,15 +109,6 @@ def test_all_voice_pages_palettes_widths_poll_replacements_and_screenshots(tmp_p
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(name,theme,width)
                     if width!=320:
                         page.screenshot(path=str(images/f'p9-{name}-{state}-{theme}-{width}.png'),full_page=False)
-            if name=='status':
-                if isinstance(status,dict):
-                    status['calls']=[{'id':'new-call','source':'desktop','account':'pat','mode':'direct','profile':'default','model':'small','turns':0,'state':'listening'}]
-                page.get_by_role('link',name='Phone',exact=True).click()
-                page.evaluate("htmx.ajax('GET','/system/voice/status?part=content',{target:'#voice-status-content',swap:'outerHTML'})")
-                playwright.expect(page.locator('[data-voice-choice="telephone"]')).to_have_attribute('aria-current','page')
-                playwright.expect(page.locator('[data-voice-panel="telephone"]')).to_be_visible()
-                if isinstance(status,dict):
-                    playwright.expect(page.locator('.voice-verdict')).to_contain_text('1 active call')
         assert not errors
         browser.close()
 

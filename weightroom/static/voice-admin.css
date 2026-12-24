@@ -12,7 +12,6 @@
 .voice-admin pre { max-width: 100%; overflow: auto; }
 .voice-admin audio { width: 100%; max-width: 20rem; }
 .voice-verdict { display: flex !important; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.voice-latency-reference { width: 100%; max-width: 8rem; height: .35rem; accent-color: var(--tblr-primary); }
 @media (max-width: 991.98px) {
   .voice-workspace { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .voice-navigator { position: static; display: flex; flex-wrap: wrap; }

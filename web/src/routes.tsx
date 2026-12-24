@@ -3,6 +3,7 @@ import { Apps } from './pages/Apps';
 import { Chat } from './pages/Chat';
 import { EventLog } from './pages/EventLog';
 import { Settings } from './pages/Settings';
+import { VoiceStatus } from './pages/VoiceStatus';
 
 /**
  * The pages that have moved to React, by address. The server answers these addresses with this app
@@ -13,6 +14,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/chat': Chat,
   '/log': EventLog,
   '/settings': Settings,
+  '/system/voice/status': VoiceStatus,
 };
 
 /** A conversation's own address: its number, or a temporary one's after "t". The other /chat/… pages are studios. */

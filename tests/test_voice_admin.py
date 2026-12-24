@@ -248,10 +248,7 @@ def test_voice_admin_browser_preview_edit_and_mobile_layout(tmp_path):
                                       content=request.post_data_buffer, headers=headers)
             route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content)
         context.route('http://voice.test/**', serve)
-        page.goto('http://voice.test/system/voice/status')
-        assert page.get_by_role('table',name='Voice latency percentiles').is_visible()
-        assert '250.0' in page.locator('#voice-latency').inner_text()
-        assert page.locator('#voice-latency script').count() == 0
+        assert '250.0' in server.get('/api/v1/voice/status').text  # Voice status is the React console's; its timings come from here
         page.goto('http://voice.test/system/voice')
         page.select_option('#preview-speaker', '20')
         page.fill('#preview-text', 'A different preview.')
