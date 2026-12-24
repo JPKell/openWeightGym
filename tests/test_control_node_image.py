@@ -20,6 +20,12 @@ def test_base_images_are_pinned_by_digest():
     assert images and all("@sha256:" in image for image in images)
 
 
+def test_the_runtime_can_sign_node_certificates():
+    """Turnstile runs `step ca sign` for each compute node's certificate: the runtime stage carries the binary."""
+    runtime = DOCKERFILE.split("# ---- 2. Runtime", 1)[1]
+    assert re.search(r"^COPY --from=smallstep/step-cli:\S+@sha256:\S+ /usr/local/bin/step /usr/local/bin/step$", runtime, re.M)
+
+
 def test_runtime_runs_unprivileged_without_pip_or_git():
     """The final stage drops root, the package installer and git; the build records the commit instead."""
     runtime = DOCKERFILE.split("# ---- 2. Runtime", 1)[1]

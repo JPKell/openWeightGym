@@ -54,6 +54,9 @@ RUN apt-get update && apt-get upgrade -y \
               /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
     && groupadd -g 10001 app && useradd -u 10001 -g app -M -s /usr/sbin/nologin app
 COPY --from=deps ${ROOT} ${ROOT}
+# step: Turnstile signs each compute node's TLS certificate with the suite CA's owg-nodes provisioner
+# (turnstile/node_certificates.py runs `step ca sign`). A static binary, the release the host carries.
+COPY --from=smallstep/step-cli:0.31.0@sha256:107e8497646c0e7c06cc5b6fd6fa13b5d2001909df6d7da3706b8541ed42bddf /usr/local/bin/step /usr/local/bin/step
 ENV PATH=${ROOT}/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_VERSION=${APP_VERSION} OWG_ROOT=${ROOT} \
     OWG_COMMIT=${OWG_COMMIT} OWG_TAG=${OWG_TAG}
 WORKDIR ${ROOT}
