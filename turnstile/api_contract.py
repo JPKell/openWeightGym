@@ -5,6 +5,8 @@ from functools import lru_cache
 from pathlib import Path
 import re
 
+from turnstile import api
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # Declared routes deliberately left out of the brief, each with the reason. A stale entry fails.
@@ -89,7 +91,7 @@ def realtime_fields():
 
 
 def code_fields():
-    """Each field list in the brief, read from its validator's allowlist."""
+    """Each field list in the brief, read from its validator's allowlist or, for `/owg` bodies, its model."""
     soundroom = 'soundroom/requests.py'
     responses, images = 'turnstile/responses.py', 'mirrorwall/requests.py'
     inputs = function(responses, 'append_input')
@@ -122,8 +124,8 @@ def code_fields():
         'Script line': set(constant(soundroom, 'LINE_FIELDS')),
         'Video poster': literal_set(function('mirrorwall/video_api.py', 'poster'), 'b64_json'),
         'File upload form': subscripts(function('turnstile/batches.py', 'file_upload'), 'form'),
-        'Extraction preset': literal_set(function('turnstile/extractions.py', 'presets'), 'spec'),
-        'Extraction review': literal_set(function('turnstile/extractions.py', 'review'), 'reviewed'),
+        'Extraction preset': api.names(api.ExtractionPreset),
+        'Extraction review': api.names(api.ExtractionReview),
         'Image': literal_set(function('mirrorwall/requests.py', 'checked_request'), 'prompt') | set(constant('turnstile/media_jobs.py', 'BACKGROUND_FIELDS')),
         'Video': literal_set(function('mirrorwall/video.py', 'checked_request'), 'prompt'),
         'Speech': set(constant(soundroom, 'SPEECH_FIELDS')),
@@ -138,11 +140,11 @@ def code_fields():
         'Rerank': literal_set(function('loadcoach/rerank.py', 'checked'), 'query'),
         'Classifier': literal_set(function('loadcoach/classifier.py', 'validate'), 'questions'),
         'Batch': literal_set(function('turnstile/batches.py', 'batch_start'), 'input_file_id'),
-        'Extraction': literal_set(function('weightroom/extraction.py', 'specification'), 'asset_id'),
+        'Extraction': api.names(api.Extraction),
         'Batch endpoints': set(constant('loadcoach/batches.py', 'ENDPOINTS')),
-        'Sign-in page sign-in': set(constant('turnstile/sso_routes.py', 'SIGN_IN_FIELDS')),
-        'Own password': set(constant('turnstile/sso_routes.py', 'PASSWORD_FIELDS')),
-        'Own authenticator': set(constant('turnstile/sso_routes.py', 'SECOND_STEP_FIELDS')),
+        'Sign-in page sign-in': api.names(api.SignIn),
+        'Own password': api.names(api.OwnPassword),
+        'Own authenticator': api.names(api.OwnSecondStep),
         'Token request': set(constant('turnstile/sso_routes.py', 'TOKEN_FIELDS')),
     }
 

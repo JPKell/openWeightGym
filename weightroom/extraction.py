@@ -12,6 +12,7 @@ import re
 from decimal import Decimal, InvalidOperation, localcontext
 
 from loadcoach.content_limits import value as limit_value
+from turnstile import api  # the specification's fields are Turnstile's /owg/extractions body
 
 from jsonschema import Draft202012Validator, ValidationError
 from markdown_it import MarkdownIt
@@ -126,9 +127,7 @@ def schema_checked(schema, *, require_all=True):
 
 def specification(value):
     """Normalize an API/browser spec without trusting caller ownership or backend flags."""
-    allowed = {'asset_id', 'task', 'model', 'node', 'output_format', 'instructions', 'detail', 'schema',
-               'keep_breaks', 'mark_unclear', 'temporary', 'retry_of'}
-    if not isinstance(value, dict) or value.keys() - allowed:
+    if not isinstance(value, dict) or value.keys() - api.names(api.Extraction):
         raise Problem('Send an extraction specification with supported fields.')
     result = {'task': 'text', 'output_format': 'plain', 'detail': 'concise', 'instructions': '', 'node': '',
               'keep_breaks': True, 'mark_unclear': True, 'temporary': False, **value}

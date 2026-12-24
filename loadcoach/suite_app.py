@@ -15,10 +15,11 @@ body limit's `request_id` comes from OWG's observation, through `RequestIds`.
 from __future__ import annotations
 
 import inspect
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, cast
 
 from fastapi import FastAPI
+from pydantic import BaseModel
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.concurrency import run_in_threadpool
@@ -163,12 +164,14 @@ def plain(handler: Callable[[Request], Any]) -> Callable[[Request], Awaitable[Re
     return endpoint
 
 
-def api_routes(routes: Sequence[BaseRoute]) -> list[BaseRoute]:
+def api_routes(routes: Sequence[BaseRoute], bodies: Mapping[tuple[str, str], type[BaseModel]] | None = None) -> list[BaseRoute]:
     """Starlette routes as FastAPI routes, in the same order, each handed only the `Request` (phase 7 step 2).
 
     A `Route` to a function or method becomes an `APIRoute` with the same path, methods (HEAD included where
     Starlette added it) and name. Anything else, such as a mount, a websocket or an ASGI endpoint, is kept as it
     is. Handlers still read their own requests and return their own responses, so every answer is unchanged.
+    `bodies` maps `(METHOD, path)` to the Pydantic model that describes that route's JSON body in the OpenAPI
+    document; the handler still reads the body itself.
     """
     from fastapi.routing import APIRoute
 
@@ -176,13 +179,17 @@ def api_routes(routes: Sequence[BaseRoute]) -> list[BaseRoute]:
     for route in routes:
         endpoint = getattr(route, "endpoint", None)
         if type(route) is Route and (inspect.isfunction(endpoint) or inspect.ismethod(endpoint)):
+            methods = sorted(route.methods or ())
+            body = next((model for (method, path), model in (bodies or {}).items() if path == route.path and method in methods), None)
+            schema = body.model_json_schema(by_alias=True) if body else None
             converted.append(
                 APIRoute(
                     route.path,
                     plain(route.endpoint),
-                    methods=sorted(route.methods or ()),
+                    methods=methods,
                     name=route.name,
                     include_in_schema=route.include_in_schema,
+                    openapi_extra={"requestBody": {"content": {"application/json": {"schema": schema}}}} if schema else None,
                 )
             )
         else:

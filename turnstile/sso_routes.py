@@ -32,14 +32,13 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from loadcoach.users import SignInRefused, check_password
+from turnstile import api
 from turnstile.accounts import address, error, key_of, read_json
 from turnstile.sso import SCOPES, Refused, SingleSignOn
 
 NO_STORE = {"cache-control": "no-store", "pragma": "no-cache"}
-# The request bodies the sign-in page sends. The app-builder brief lists each, and a test holds it to these.
-SIGN_IN_FIELDS = ("name", "password", "code", "new_password")
-PASSWORD_FIELDS = ("password", "new_password")
-SECOND_STEP_FIELDS = ("action", "password", "code")
+# The JSON bodies the handlers below read are the models in turnstile/api.py; the app-builder brief lists the
+# client-facing ones (sign-in, own password, own authenticator), and a test holds it to them.
 # What the token endpoint reads. OAuth asks that anything else be ignored, not refused.
 TOKEN_FIELDS = ("grant_type", "code", "redirect_uri", "code_verifier", "client_id", "client_secret", "refresh_token", "scope")
 
@@ -176,7 +175,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         """Check what was typed on the sign-in page; on success, where to send the browser."""
         if denied := sign_in_page(request):
             return denied
-        asked = await read_json(request, set(SIGN_IN_FIELDS))
+        asked = await read_json(request, api.names(api.SignIn))
         if isinstance(asked, Response):
             return asked
         name, password = asked.get("name"), asked.get("password")
@@ -214,11 +213,11 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
                              "sign_in_page_health": sso.setting("sso_sign_in_page_health") or "",
                              "console": (sso.setting("sso_console_address") or "").rstrip("/")})
 
-    async def issuer_call(request: Request, fields: set[str], work) -> Response:
+    async def issuer_call(request: Request, shape: type[api.Body], work) -> Response:
         """Read one of the issuer's calls and run its decision."""
         if denied := issuer_only(request):
             return denied
-        asked = await read_json(request, fields)
+        asked = await read_json(request, api.names(shape))
         if isinstance(asked, Response):
             return asked
         return decided(lambda: work(asked))
@@ -231,15 +230,15 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
             if not isinstance(params, dict):
                 raise Refused("invalid_request", "params must be an object.")
             return sso.authorize({str(key): str(value) for key, value in params.items()}, asked.get("session"), str(asked.get("flow") or ""))
-        return await issuer_call(request, {"params", "session", "flow"}, work)
+        return await issuer_call(request, api.SsoAuthorize, work)
 
     async def resume(request: Request) -> Response:
         """Carry on after the sign-in page."""
-        return await issuer_call(request, {"challenge", "flow"}, lambda asked: sso.resume(str(asked.get("challenge")), str(asked.get("flow") or "")))
+        return await issuer_call(request, api.SsoResume, lambda asked: sso.resume(str(asked.get("challenge")), str(asked.get("flow") or "")))
 
     async def consent(request: Request) -> Response:
         """The person's answer on the consent page."""
-        return await issuer_call(request, {"challenge", "flow", "allow"},
+        return await issuer_call(request, api.SsoConsent,
                                  lambda asked: sso.consent(str(asked.get("challenge")), str(asked.get("flow") or ""), asked.get("allow") is True))
 
     async def end_session(request: Request) -> Response:
@@ -248,19 +247,19 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
             """End the shared sign-in, returning to the app's after-sign-out address if registered."""
             params = asked.get("params") if isinstance(asked.get("params"), dict) else {}
             return sso.end_session(asked.get("session"), {str(key): str(value) for key, value in params.items()})
-        return await issuer_call(request, {"session", "params"}, work)
+        return await issuer_call(request, api.SsoEndSession, work)
 
     async def adopt(request: Request) -> Response:
         """The issuer takes over a shared sign-in the console's form started."""
-        return await issuer_call(request, {"ticket"}, lambda asked: sso.adopt(str(asked.get("ticket"))))
+        return await issuer_call(request, api.SsoTicket, lambda asked: sso.adopt(str(asked.get("ticket"))))
 
     async def console(request: Request) -> Response:
         """For the console's silent sign-in: a ticket for this browser's shared sign-in, or null."""
-        return await issuer_call(request, {"session"}, lambda asked: {"ticket": sso.console_ticket(asked.get("session"))})
+        return await issuer_call(request, api.SsoConsole, lambda asked: {"ticket": sso.console_ticket(asked.get("session"))})
 
     async def console_redeem(request: Request) -> Response:
         """Turn a console ticket into a console session."""
-        return await issuer_call(request, {"ticket"}, lambda asked: sso.console_session(str(asked.get("ticket"))))
+        return await issuer_call(request, api.SsoTicket, lambda asked: sso.console_session(str(asked.get("ticket"))))
 
     # ---- registering apps ---------------------------------------------------------------------
 
@@ -309,7 +308,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         name = request.path_params["name"]
         if denied := manager(request, name):
             return denied
-        asked = await read_json(request, {"title", "kind", "redirects", "logout_redirects", "trusted", "sign_in_page", "groups", "models", "enabled", "offline", "home", "icon", "description"})
+        asked = await read_json(request, api.names(api.SsoApp))
         if isinstance(asked, Response):
             return asked
         existed = sso.app_for(users.identity(name) or "") is not None
@@ -365,7 +364,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         try:
             if request.method == "GET":
                 return JSONResponse({"apps": sso.account_access(name)})
-            asked = await read_json(request, {"apps"})
+            asked = await read_json(request, api.names(api.AppAccess))
             if isinstance(asked, Response):
                 return asked
             if not isinstance(asked.get("apps"), list) or not all(isinstance(one, str) for one in asked["apps"]):
@@ -396,7 +395,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         try:
             if request.method == "GET":
                 return JSONResponse({"apps": sso.group_access(name)})
-            asked = await read_json(request, {"apps"})
+            asked = await read_json(request, api.names(api.AppAccess))
             if isinstance(asked, Response):
                 return asked
             if not isinstance(asked.get("apps"), list) or not all(isinstance(one, str) for one in asked["apps"]):
@@ -459,7 +458,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         user, denied = account_token(request)
         if denied:
             return denied
-        asked = await read_json(request, set(PASSWORD_FIELDS))
+        asked = await read_json(request, api.names(api.OwnPassword))
         if isinstance(asked, Response):
             return asked
         stored = users.password_hash(user.name)
@@ -482,7 +481,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         user, denied = account_token(request)
         if denied:
             return denied
-        asked = await read_json(request, set(SECOND_STEP_FIELDS))
+        asked = await read_json(request, api.names(api.OwnSecondStep))
         if isinstance(asked, Response):
             return asked
         stored = users.password_hash(user.name)

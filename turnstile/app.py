@@ -51,7 +51,7 @@ from starlette.requests import Request
 from loadcoach.client_origin import ClientOrigin
 from turnstile.accesses import ClientAccesses
 from turnstile.asgi_stream import StreamingASGITransport
-from turnstile import sso_routes
+from turnstile import api, sso_routes
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
@@ -4142,7 +4142,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
                             *sso_routes.routes(sso, users, log, caller),
                             *allowances.routes(users, log, caller, ask_all, service=spending),
                             *routing.routes(),
-                            Route("/{path:path}", pass_on, methods=methods)]))
+                            Route("/{path:path}", pass_on, methods=methods)], bodies=api.BODIES))
     app.state.plugins, app.state.users, app.state.log, app.state.routing = plugins, users, log, routing
     app.state.machines = machines
     app.add_middleware(PassiveReads, current=passive_reads)

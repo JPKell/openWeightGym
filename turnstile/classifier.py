@@ -7,6 +7,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from loadcoach.classifier import Invalid, validate, MAX_BODY
+from turnstile import api
 
 
 def routes(delegate, routing):
@@ -20,7 +21,7 @@ def routes(delegate, routing):
             raw = await request.body()
             user, authorization, proof = delegate(request, raw)
             body = json.loads(raw)
-            if body.keys() - {'arguments', 'sensitivity'}:
+            if body.keys() - api.names(api.ClassifierTool):
                 raise Invalid('Unknown Classifier tool fields.')
             sent = validate(body.get('arguments'))
             headers = [(k, v) for k, v in request.scope['headers'] if k not in (b'authorization', b'content-length', b'x-loadcoach-sensitivity')]

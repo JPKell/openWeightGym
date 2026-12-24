@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from loadcoach.content_limits import ContentLimits, body_bytes
+from turnstile import api
 from weightroom.extraction import (MAX_BODY, MAX_OUTPUT, MIMES, MARKDOWN, Problem, image_upload, render_output,
                                   request_body, specification, validate_output, warnings_for)
 from weightroom.extraction_store import Extractions, ACTIVE
@@ -277,7 +278,7 @@ class ExtractionService:
             else:
                 try:
                     payload = json.loads(raw)
-                    if not isinstance(payload, dict) or set(payload) != {'name', 'data'} or not isinstance(payload['data'], str):
+                    if not isinstance(payload, dict) or set(payload) != api.names(api.ExtractionUpload) or not isinstance(payload['data'], str):
                         raise ValueError()
                     name, data = payload['name'], base64.b64decode(payload['data'], validate=True)
                 except (ValueError, TypeError, binascii.Error):
@@ -323,7 +324,7 @@ class ExtractionService:
             """Validate corrections and save them against the expected revision."""
             job = self.owned(user, request.path_params['job'])
             body = await read_json(request, MAX_OUTPUT + 1024)
-            if set(body) != {'revision', 'data', 'reviewed'} or type(body['revision']) is not int or type(body['reviewed']) is not bool:
+            if set(body) != api.names(api.ExtractionReview) or type(body['revision']) is not int or type(body['reviewed']) is not bool:
                 raise Problem('Review requires revision, data and a reviewed boolean.')
             try:
                 data = validate_output(job['spec'], body['data'])
@@ -358,7 +359,7 @@ class ExtractionService:
                     self.store.db.execute('DELETE FROM extraction_presets WHERE id=? AND owner=?', (request.path_params['preset'], owner))
                 return Response(status_code=204, headers=PRIVATE)
             body = await read_json(request)
-            if set(body) != {'name', 'spec'} or not isinstance(body['spec'], dict):
+            if set(body) != api.names(api.ExtractionPreset) or not isinstance(body['spec'], dict):
                 raise Problem('Preset requires name and spec.')
             spec = specification({**body['spec'], 'asset_id': 'preset'})
             identifier = self.store.save_preset(owner, body['name'], spec)

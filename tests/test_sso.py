@@ -596,3 +596,26 @@ def test_an_account_taken_off_an_app_cannot_sign_in_to_it_or_keep_its_tokens(fak
     assert refreshed.status_code == 400 and refreshed.json()["error"] == "invalid_grant"
     assert parse_qs(urlsplit(again["redirect"]).query)["error"] == ["access_denied"]
     assert "code" in parse_qs(urlsplit(lee["redirect"]).query)  # given to lee, although the owner group may not
+
+
+def test_each_sso_body_refuses_any_other_field_and_names_the_fields_it_may_set(fake_llama_server):
+    """Phase 7: the bodies are Pydantic models in turnstile/api.py, and each answer is what the literal sets gave."""
+    apps = ["description", "enabled", "groups", "home", "icon", "kind", "logout_redirects", "models", "offline",
+            "redirects", "sign_in_page", "title", "trusted"]
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        cases = [("/owg/sso/challenges/x/sign-in", it.page, ["code", "name", "new_password", "password"]),
+                 ("/owg/sso/authorize", it.front, ["flow", "params", "session"]),
+                 ("/owg/sso/resume", it.front, ["challenge", "flow"]),
+                 ("/owg/sso/consent", it.front, ["allow", "challenge", "flow"]),
+                 ("/owg/sso/end-session", it.front, ["params", "session"]),
+                 ("/owg/sso/adopt", it.front, ["ticket"]),
+                 ("/owg/sso/console", it.front, ["session"]),
+                 ("/owg/sso/console/redeem", it.front, ["ticket"]),
+                 ("/owg/sso/apps/kitchen", it.admin, apps),
+                 ("/owg/sso/access/accounts/pat", it.admin, ["apps"]),
+                 ("/owg/sso/access/groups/plain", it.admin, ["apps"])]
+        answers = {path: caller.post(path, headers=headers, json={"other": 1}) for path, headers, _ in cases}
+    for path, _, fields in cases:
+        assert answers[path].status_code == 400, path
+        assert answers[path].json()["error"]["message"] == f"The body may set {fields}, nothing else.", path

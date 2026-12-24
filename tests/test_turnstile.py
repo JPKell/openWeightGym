@@ -360,3 +360,30 @@ def test_turnstile_routes_are_fastapi_routes_that_read_their_own_requests(tmp_pa
     assert inferred_inputs(app) == []
     assert sum(isinstance(route, APIRoute) for route in routes) > 200
     assert routes[-1].path == "/{path:path}"
+
+
+def test_turnstile_owg_bodies_are_models_that_describe_their_routes(tmp_path):
+    """Phase 7 step 2: each /owg JSON body is a model in turnstile/api.py, with the fields its literal set had."""
+    from fastapi.routing import APIRoute
+
+    from turnstile import api
+
+    app = build_app(Settings(compute="compute", data=str(tmp_path), machine_key_file=str(tmp_path / "machine.key")),
+                    users=Users(str(tmp_path / "accounts.db"), {}))
+    routes = [route for route in app.router.routes if isinstance(route, APIRoute)]
+    for (method, path), model in api.BODIES.items():
+        route = next(route for route in routes if route.path == path and method in route.methods)
+        schema = route.openapi_extra["requestBody"]["content"]["application/json"]["schema"]
+        assert schema["title"] == model.__name__ and schema["additionalProperties"] is False
+        assert set(schema["properties"]) == api.names(model), path
+    assert set(api.BODIES.values()) == set(api.Body.__subclasses__())
+    assert sum(bool(route.openapi_extra) for route in routes) == len(api.BODIES)
+    # The fields each handler accepted before the models, so no answer changes.
+    assert api.names(api.OwnPassword) == {"password", "new_password"}
+    assert api.names(api.OwnSecondStep) == {"action", "password", "code"}
+    assert api.names(api.ExtractionUpload) == {"name", "data"}
+    assert api.names(api.ExtractionPreset) == {"name", "spec"}
+    assert api.names(api.ExtractionReview) == {"revision", "data", "reviewed"}
+    assert api.names(api.ClassifierTool) == {"arguments", "sensitivity"}
+    assert api.names(api.Extraction) == {"asset_id", "task", "model", "node", "output_format", "instructions", "detail",
+                                         "schema", "keep_breaks", "mark_unclear", "temporary", "retry_of"}
