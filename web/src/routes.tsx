@@ -3,6 +3,7 @@ import { Apps } from './pages/Apps';
 import { Chat } from './pages/Chat';
 import { Components } from './pages/Components';
 import { EventLog } from './pages/EventLog';
+import { Fingerprints } from './pages/Fingerprints';
 import { PluginLogs } from './pages/PluginLogs';
 import { Settings } from './pages/Settings';
 import { VoiceDesktop } from './pages/VoiceDesktop';
@@ -15,6 +16,7 @@ import { VoiceStatus } from './pages/VoiceStatus';
 export const ROUTES: Record<string, ComponentType> = {
   '/apps': Apps,
   '/chat': Chat,
+  '/fingerprints': Fingerprints,
   '/log': EventLog,
   '/plugins/activity': PluginLogs,
   '/settings': Settings,

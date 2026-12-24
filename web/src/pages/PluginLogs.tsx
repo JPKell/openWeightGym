@@ -129,7 +129,8 @@ export function PluginLogs() {
     const next = address(params, changes);
     return { href: next.href, go: () => setAddress(next.values) };
   };
-  const filter = (changes: Record<string, string | null>) => link({ ...changes, page: null, record: null }).go();
+  // A filter reads the address as it is now, not as it was drawn: a search still waiting to be applied must not undo another filter.
+  const filter = (changes: Record<string, string | null>) => setAddress(address(new URLSearchParams(location.search), { ...changes, page: null, record: null }).values);
   const typed = (value: string) => {
     setQuery(value);
     window.clearTimeout(typing.current);

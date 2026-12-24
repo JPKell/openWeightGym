@@ -3,10 +3,8 @@
 from urllib.parse import parse_qs, urlsplit
 
 from test_weightroom import desk, sign_in  # noqa: F401
-from test_fingerprints import archive  # noqa: F401
 from test_schedule_studio import studio  # noqa: F401
 from test_console_browser import browser_context, playwright
-from weightroom.fingerprint_views import directory_url
 
 expect = playwright.expect
 
@@ -21,48 +19,6 @@ def fresh(page):
     other = page.context.new_page()
     other.goto(page.url)
     return other
-
-
-def test_the_fingerprint_archive_keeps_its_rows_page_and_sort_and_a_record_returns_to_them(archive):
-    server, _, records = archive
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/fingerprints')
-        page.locator('#page-size').select_option('12')
-        page.locator('#fingerprints-table th', has_text='Context').click()
-        page.locator('#fingerprints-table th', has_text='Context').click()
-        page.locator('[data-fingerprint-page-step="1"]').click()
-        expect(page.locator('#page-summary')).to_contain_text('Showing 13–')
-        assert asked(page) == {'sort': '5', 'page': '2'}  # Rows at 12 is how the page came, so it stays out
-        page.locator('#page-size').select_option('all')
-        assert asked(page)['rows'] == 'all' and 'page' not in asked(page)
-        page.locator('#page-size').select_option('12')
-        page.locator('[data-fingerprint-page-step="1"]').click()
-        shown = page.locator('#fingerprint-rows [data-record]:not([hidden])').evaluate_all('rows => rows.map(row => row.dataset.fingerprint)')
-        other = fresh(page)
-        expect(other.locator('#page-summary')).to_contain_text('Showing 13–')
-        expect(other.locator('#fingerprints-table th', has_text='Context')).to_have_attribute('data-mark', '▲')
-        assert other.locator('#fingerprint-rows [data-record]:not([hidden])').evaluate_all('rows => rows.map(row => row.dataset.fingerprint)') == shown
-        # A record opened from page two returns to page two, in the same order.
-        with other.expect_navigation():
-            other.locator('#record-peek a', has_text='Open complete record').click()
-        back = other.locator('a', has_text='All fingerprints')
-        assert {'page': '2', 'sort': '5'}.items() <= parse_qs_one(back.get_attribute('href')).items()
-        with other.expect_navigation():
-            back.click()
-        expect(other.locator('#page-summary')).to_contain_text('Showing 13–')
-        assert not errors
-        browser.close()
-
-
-def parse_qs_one(href):
-    return {name: values[0] for name, values in parse_qs(urlsplit(href).query).items()}
-
-
-def test_a_return_link_keeps_the_archive_view_and_nothing_else():
-    target = directory_url('/fingerprints?start=ab&rows=all&page=3&sort=-2,5&return=/elsewhere&peek=x')
-    assert parse_qs_one(target) == {'start': 'ab', 'rows': 'all', 'page': '3', 'sort': '-2,5', 'view': 'directory'}
 
 
 def test_users_groups_and_cloud_accounts_keep_their_directory_filters(desk):

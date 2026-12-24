@@ -1,6 +1,7 @@
 import { Alert, Button } from '@jpkell/ui';
 import { useState, type ReactNode } from 'react';
-import { Answer, copied, copyText } from './Answer';
+import { copied, copyText } from '../../clipboard';
+import { Answer } from './Answer';
 import { PromptInput } from './Composer';
 import type { Attachment, Conversation, LiveAnswer, LiveStep, Memory, Message } from './api';
 

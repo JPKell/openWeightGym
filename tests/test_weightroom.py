@@ -1273,7 +1273,7 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     browser, _, _, users, _ = desk_with_machine
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
-    pieces = {"/account/logs": "usage", "/output?source=loadcoach": "page-content", "/fingerprints": "found", "/hub": "hub-found",
+    pieces = {"/account/logs": "usage", "/output?source=loadcoach": "page-content", "/hub": "hub-found",
               "/benchmarks/runs": "benchmark-choice", "/benchmarks/compare": "compare-content", "/cloud-apis": "page-content", "/roles": "page-content",
               "/users/pat": "page-content", "/groups/plain": "page-content"}  # fmt: skip
     for address, piece in pieces.items():
@@ -1281,10 +1281,10 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
         named = set(re.findall(r'hx-select="#([^"]+)"', page.text))
         assert page.status_code == 200 and piece in named and all(f'id="{name}"' in page.text for name in named), address
     # A form that changes something leaves the address bar alone. One that shows something puts what was asked for in it.
-    assert 'hx-push-url="false"' in browser.get("/users/pat").text and 'hx-push-url="false"' not in browser.get("/fingerprints").text
+    assert 'hx-push-url="false"' in browser.get("/users/pat").text and 'hx-push-url="false"' not in browser.get("/hub").text
     # Removing an account leads to another page, so that form is sent the usual way.
     assert "hx-" not in browser.get("/users/pat").text.split('value="remove"')[0].rsplit("<form", 1)[1]
-    assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/fingerprints").text
+    assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/hub").text
 
 
 def test_every_button_result_uses_the_shared_temporary_notice():
@@ -1637,20 +1637,24 @@ def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read
     asked = browser.get(f"/requests/{answer.headers['x-loadcoach-request-id']}").text
     assert f"<code>{mark[:12]}</code>" in asked and "1 (fake)" in asked
 
-    everything = browser.get("/fingerprints").text
-    assert f"<code>{mark[:12]}</code>" in everything and "small.gguf" in everything and "tiny.gguf" in everything
-    one = browser.get("/fingerprints?start=" + mark[:12]).text
-    assert f"<code>{mark}</code>" in one and f"<code>{nothing}</code>" in one and "Its settings, as they were used" in one and "ctx-size" in one
-    assert "No fingerprint begins so." in browser.get("/fingerprints?start=zzzz").text
+    def archived(start=""):
+        return [one for one in browser.get("/api/v1/fingerprints").json()["fingerprints"] if one["fingerprint"].startswith(start)]
+
+    everything = archived()
+    paths = {file["path"].rsplit("/", 1)[-1] for one in everything for file in one["files"].values()}
+    assert mark in {one["fingerprint"] for one in everything} and {"small.gguf", "tiny.gguf"} <= paths
+    (one,) = archived(mark[:12])
+    assert one["files"]["model"]["sha256"] == nothing and "ctx-size" in one["settings"]["flags"]
+    assert not archived("zzzz")
 
     # The model is removed and its file deleted. What the fingerprint stood for can still be read.
     browser.post("/models/small", data={"do": "remove"})
     (tmp_path / "small.gguf").unlink()
-    after = browser.get("/fingerprints?start=" + mark).text
-    assert f"<code>{mark}</code>" in after and "small.gguf" in after and "/models/small" not in browser.get("/models?part=list").text
+    (after,) = archived(mark)
+    assert after["files"]["model"]["path"].endswith("small.gguf") and "/models/small" not in browser.get("/models?part=list").text
     browser.post("/sign-out")
     sign_in(browser, "pat")
-    assert browser.get("/fingerprints").status_code == 403
+    assert browser.get("/api/v1/fingerprints").status_code == 403
 
 
 def test_a_button_measures_every_model_that_has_no_measure(live_desk):

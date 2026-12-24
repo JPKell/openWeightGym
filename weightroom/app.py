@@ -3522,15 +3522,23 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         except (ValueError, httpx.HTTPError):
             return Response('The owning node cannot export this database.', status_code=503)
 
-    async def fingerprints_page(request: Request, person: Person) -> Response:
-        """Browse archived configurations, preview their files, or inspect a permanent snapshot."""
-        from .fingerprint_views import fingerprint_context
-
-        found = await fetch(request, person, "/loadcoach/fingerprints")
+    async def fingerprints_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/fingerprints`: every archived fingerprint the caller may see, as LoadCoach keeps them, for the React
+        Fingerprints page, which filters, sorts and pages them itself. A record is a fingerprint on one node: `fingerprint`,
+        `node`, `model` (as first recorded), `first`, `files` (by role: `path`, `size`, `sha256`, `says`)
+        and `settings` (with `flags`). `first` is a UTC instant (the archive keeps it as the recording
+        server's local time, without a zone). `may_see_log` says whether the record may link to the Event log.
+        """
+        found = await api_fetch(person, "/loadcoach/fingerprints")
         if isinstance(found, Response):
             return found
-        context = fingerprint_context(found["fingerprints"], request.query_params)
-        return page(request, "fingerprint_peek.html" if context['peek_requested'] else "fingerprints.html", person, **context)
+        def instant(recorded: object) -> str | None:
+            """A recorded time as an ISO instant in UTC; a time without a zone is read in this server's."""
+            seen = display.moment(recorded)
+            return seen.isoformat() if seen else None
+
+        records = [{**one, "first": instant(one.get("first"))} for one in found["fingerprints"]]
+        return JSONResponse({"fingerprints": records, "may_see_log": "see-log" in person.can}, headers={"cache-control": "no-store"})
 
     # ---- settings ---------------------------------------------------------------------------
     #
@@ -6720,7 +6728,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/files", files_do, "POST"),
             route("/file", file_page),
             route("/file", change_file, "POST"),
-            route("/fingerprints", fingerprints_page),
             route("/roles", roles_page),
             route("/roles", roles_do, "POST"),
             route("/cloud-apis", cloud_apis_page),
@@ -6741,6 +6748,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/strip/stream", for_api(strip_api)),
             Route("/api/v1/apps", for_api(apps_api)),
             Route("/api/v1/components", for_api(components_api)),
+            Route("/api/v1/fingerprints", for_api(fingerprints_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),
             Route("/api/v1/log", for_api(log_api)),

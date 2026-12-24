@@ -287,7 +287,6 @@
  "weightroom/extraction_store.py": 51,
  "weightroom/extraction_views.py": 6,
  "weightroom/file_views.py": 1,
- "weightroom/fingerprint_views.py": 3,
  "weightroom/fit.py": 3,
  "weightroom/forms.py": 38,
  "weightroom/knowledge.py": 178,

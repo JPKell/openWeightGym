@@ -1,27 +1,11 @@
 import { Markdown } from '@jpkell/ui';
 import { useEffect, useRef } from 'react';
+import { copied, copyText } from '../../clipboard';
 import type { AnswerText } from './api';
 
 const STATES: Record<string, string> = {
   starting: 'Starting', 'in line': 'Waiting in line', 'sent, nothing back yet': 'The model is reading', 'being answered': 'Being answered', answering: 'Being answered',
 };
-
-/** Copy text; a page not served over HTTPS has no clipboard, so there the older way is used. */
-export async function copyText(text: string): Promise<void> {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text);
-  const box = Object.assign(document.createElement('textarea'), { value: text });
-  document.body.append(box);
-  box.select();
-  document.execCommand('copy');
-  box.remove();
-}
-
-/** Say "Copied" on a button for a moment. */
-export function copied(button: HTMLButtonElement) {
-  const was = button.textContent;
-  button.textContent = 'Copied';
-  setTimeout(() => { button.textContent = was; }, 1200);
-}
 
 /**
  * One answer of a model: its thinking, folded away once the answer itself has begun, a plugin agent's

@@ -33,6 +33,7 @@ NONCE_PLACEHOLDER = "__CSP_NONCE__"
 MIGRATED: tuple[str, ...] = (
     "/apps",
     "/chat",
+    "/fingerprints",
     "/log",
     "/plugins/activity",
     "/settings",

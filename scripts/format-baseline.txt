@@ -200,7 +200,6 @@ scripts/preview-docs-designs.py
 scripts/preview-extraction-designs.py
 scripts/preview-file-designs.py
 scripts/preview-files-designs.py
-scripts/preview-fingerprint-designs.py
 scripts/preview-fit-designs.py
 scripts/preview-generation-designs.py
 scripts/preview-image-designs.py
@@ -372,9 +371,6 @@ tests/test_file_library.py
 tests/test_file_model_helpers.py
 tests/test_files_designs.py
 tests/test_files_locations.py
-tests/test_fingerprint_designs.py
-tests/test_fingerprint_nodes.py
-tests/test_fingerprints.py
 tests/test_fit_browser.py
 tests/test_fit_designs.py
 tests/test_fit_page.py
@@ -718,7 +714,6 @@ weightroom/extraction.py
 weightroom/extraction_store.py
 weightroom/extraction_views.py
 weightroom/file_views.py
-weightroom/fingerprint_views.py
 weightroom/fit.py
 weightroom/forms.py
 weightroom/knowledge.py

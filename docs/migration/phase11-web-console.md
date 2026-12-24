@@ -47,6 +47,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Voice desktop app | `/voice/desktop` | `web/src/pages/VoiceDesktop.tsx` | none: the guide is static, the download is `/static/LoadCoach-Voice.zip`; `front-voice` or `superuser` (`REQUIRES` names either as `front-voice\|superuser`) |
 | Components | `/system/components` | `web/src/pages/Components.tsx` | `GET /api/v1/components` (nodes with their services, engines and tools, `may_restart`, `control_restarts`; needs `manage-settings`); restarts post to the existing `/machine/services/{name}/restart` through `TwoClickSubmit` |
 | Plugin logs | `/plugins/activity` | `web/src/pages/PluginLogs.tsx` | `GET /api/v1/plugins/activity` (the page's own query: records, the inspected record, filters, choices, summary, paging; `export=csv` or `json`); `front-plugins`, `front-manage-plugins` or `see-log` |
+| Fingerprints | `/fingerprints` | `web/src/pages/Fingerprints.tsx`, `web/src/pages/fingerprints/archive.ts` | `GET /api/v1/fingerprints` (every archived record on every node the caller may see, and `may_see_log`); the page searches, filters, sorts, pages and exports in the browser, with the rules `fingerprint_views.py` had |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.
