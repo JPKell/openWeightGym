@@ -30,7 +30,7 @@ from loadcoach.models import Models
 from loadcoach.runner import free_port
 from loadcoach.groups import ABILITIES, OWN_KEY, Group, read_group
 from loadcoach.users import Users, code_at
-from front_helpers import Later, door, machine_key, own_copy, turnstile_to
+from front_helpers import Later, door, general_settings, machine_key, own_copy, said, setting_rows, turnstile_to
 from turnstile.app import Settings as TurnstileSettings, build_app as build_turnstile
 
 GROUPS = {
@@ -1052,12 +1052,13 @@ def test_the_chat_page_holds_a_conversation_and_shows_an_answer_while_it_is_writ
 def test_model_file_locations_are_selected_and_saved_per_machine(live_desk, tmp_path):
     browser, _, _ = live_desk
     sign_in(browser, "jordan")
-    page = browser.get("/settings").text
-    assert 'id="model-files"' in page and 'name="file_machine"' in page
+    files = general_settings(browser)["model_files"]
+    assert [node["name"] for node in files["nodes"]] == ["front", "compute"] and files["node"] == "front"
     # One model storage folder; the retired second folder is offered only where one is still set.
-    assert 'name="models_folder"' in page and 'name="models_storage_folder"' not in page
+    assert files["locations"]["models_storage_folder"] == ""
     locations = browser.post("/settings/model-files", data={"file_machine": "compute", "models_folder": str(tmp_path / "storage")})
-    assert "Saved. Restart LoadCoach on that machine" in locations.text
+    assert said(locations).startswith("Saved. Restart LoadCoach on that machine")
+    assert general_settings(browser, "compute")["model_files"]["locations"]["models_folder"] == str(tmp_path / "storage")
     storage = str(tmp_path / "storage")
     compute_page = browser.get('/compute-nodes').text
     assert f'name="value-models_folder" class="form-control font-monospace" value="{storage}"' in compute_page
@@ -1074,13 +1075,14 @@ def test_model_file_locations_are_selected_and_saved_per_machine(live_desk, tmp_
 
 def test_the_settings_page_shows_every_program_and_changes_what_may_be_changed(live_desk, tmp_path):
     browser, _, _ = live_desk
-    assert 'href="/settings"' not in sign_in(browser, "pat").text and browser.get("/settings").status_code == 403
+    assert 'href="/settings"' not in sign_in(browser, "pat").text and browser.get("/api/v1/settings").status_code == 403
     sign_in(browser, 'jordan')
-    assert 'href="/settings"' in browser.get('/settings').text
+    assert 'href="/settings"' in browser.get('/compute-nodes').text
     until = time.monotonic() + 5
-    while 'action="/settings/weightroom"' not in (page := browser.get("/settings").text) and time.monotonic() < until:  # weightroom says what it runs with at its next look at compute
+    shown = lambda found: {program["program"] for section in found["sections"] for program in section["programs"]}  # noqa: E731
+    while 'weightroom' not in (programs := shown(found := general_settings(browser))) and time.monotonic() < until:  # weightroom says what it runs with at its next look at compute
         time.sleep(0.05)
-    assert ">loadcoach</summary>" not in page and ">spotter</summary>" not in page and 'action="/settings/weightroom"' in page and "Display and costs" in page
+    assert programs == {"weightroom"} and "Display and costs" in [section["title"] for section in found["sections"]]
     # Node-owned programs and hardware policy are grouped by purpose in the navigator.
     compute_page = browser.get('/compute-nodes').text
     assert compute_page.index('id="manage-gpus"') < compute_page.index('id="inference-engines"') < compute_page.index('id="machine-key"')
@@ -1092,8 +1094,8 @@ def test_the_settings_page_shows_every_program_and_changes_what_may_be_changed(l
     assert 'href="/settings/machine?machine=compute"' in compute_page
     inspected = browser.get('/settings/machine?machine=compute').text
     assert 'aria-label="loadcoach file values"' in inspected and "port" in inspected
-    assert 'name="value-mock_input_rate" class="form-control font-monospace" value="2.0"' in page
-    assert 'name="value-mock_output_rate" class="form-control font-monospace" value="10.0"' in page
+    rows = setting_rows(found)
+    assert (rows["mock_input_rate"]["value"], rows["mock_output_rate"]["value"], rows["mock_input_rate"]["control"]) == ("2.0", "10.0", "number")
     monitoring = browser.get('/settings/alerts').text
     assert "Third-party services to track" in monitoring
     for name in ("ollama", "docker"):
@@ -1110,19 +1112,20 @@ def test_the_settings_page_shows_every_program_and_changes_what_may_be_changed(l
     back = browser.post("/settings/loadcoach", data={"machine": "compute", "reset": "keep_text"})
     assert 'name="value-keep_text" class="form-control font-monospace" value="50"' in back.text and back.text.count("Changed here by jordan") == 1
 
-    assert "From the file." not in page and "A change holds at once." not in page
+    assert "From the file." not in compute_page and "A change holds at once." not in compute_page
     assert "The file says" not in saved.text and "Back to the file" not in saved.text
 
     # The control node applies display time zones immediately.
-    front = browser.post("/settings/weightroom", data={"value-timezone": '"Europe/Paris"'})
-    assert 'Saved.' in front.text and 'Needs restart · weightroom' not in front.text
+    front = browser.post("/api/v1/settings/weightroom", json={"values": {"timezone": '"Europe/Paris"'}})
+    assert front.json() == {"said": "Saved.", "changed": ["timezone"]}
+    assert setting_rows(general_settings(browser))["timezone"]["when"] == "now"
     copy = tmp_path / "data" / "settings.json"
     while (not copy.exists() or "Paris" not in copy.read_text()) and time.monotonic() < until + 5:
         time.sleep(0.05)
     assert json.loads(copy.read_text())["weightroom"] == {"timezone": "Europe/Paris"}
-    assert "Nothing was changed." in browser.post("/settings/weightroom", data={"value-timezone": '"Europe/Paris"'}).text
-    services = browser.post("/settings/weightroom", data={"third-party-services-present": "1", "third-party-apache": "on"})
-    assert "Saved." in services.text
+    assert browser.post("/api/v1/settings/weightroom", json={"values": {"timezone": '"Europe/Paris"'}}).json()["said"] == "Nothing was changed."
+    services = browser.post("/api/v1/settings/weightroom", json={"values": {}, "services": ["apache"]})
+    assert services.json() == {"said": "Saved.", "changed": ["third_party_services"]}
     while (not copy.exists() or json.loads(copy.read_text()).get("weightroom", {}).get("third_party_services") != ["apache"]) and time.monotonic() < until + 5:
         time.sleep(0.05)
     assert json.loads(copy.read_text())["weightroom"]["third_party_services"] == ["apache"]
@@ -1261,7 +1264,7 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
     pieces = {"/account/logs": "usage", "/output?source=loadcoach": "page-content", "/fingerprints": "found", "/hub": "hub-found",
-              "/benchmarks/runs": "benchmark-choice", "/benchmarks/compare": "compare-content", "/cloud-apis": "page-content", "/roles": "page-content", "/settings": "page-content",
+              "/benchmarks/runs": "benchmark-choice", "/benchmarks/compare": "compare-content", "/cloud-apis": "page-content", "/roles": "page-content",
               "/users/pat": "page-content", "/groups/plain": "page-content"}  # fmt: skip
     for address, piece in pieces.items():
         page = browser.get(address)
@@ -1336,10 +1339,10 @@ def test_compute_service_actions_and_system_logs(desk_with_machine):
     hidden = browser.get("/output?source=apache")
     assert hidden.status_code == 400 and "apache is not selected under WeightRoom settings." in hidden.text
     deadline = time.monotonic() + 5
-    while 'id="third-party-apache"' not in browser.get("/settings?open=weightroom").text and time.monotonic() < deadline:
+    while 'id="third-party-apache"' not in browser.get("/settings/alerts").text and time.monotonic() < deadline:
         time.sleep(0.05)
     changed = browser.post("/settings/weightroom", data={"third-party-services-present": "1", "third-party-apache": "on"})
-    assert "Saved." in changed.text
+    assert said(changed) == "Saved."
     deadline = time.monotonic() + 5
     while "<option >apache</option>" not in (changed_logs := browser.get("/output").text) and time.monotonic() < deadline:
         time.sleep(0.05)

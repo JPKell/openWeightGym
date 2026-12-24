@@ -1,6 +1,7 @@
 """Live span policy changes reach the shared store without rebuilding the app."""
 import pytest
 
+from front_helpers import said
 from loadcoach.log import Log
 from loadcoach.observation_store import kept, policy
 from loadcoach.setting_catalog import validate
@@ -50,11 +51,10 @@ def test_invalid_span_policy_is_refused_before_runtime_application(name, value):
 def test_settings_post_publishes_the_policy_in_the_same_running_app(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
-    browser.get('/settings')
     response = browser.post('/settings/weightroom', data={
         'value-observation_keep_days': '8', 'value-observation_success_percent': '0',
         'value-observation_max_spans': '100', 'value-observation_quiet_routes': '["/poll"]',
     })
-    assert response.status_code == 200 and 'Saved.' in response.text
+    assert response.status_code == 200 and said(response) == 'Saved.'
     with browser.app.state.databases.database('weightroom.accounts').connection() as connection:
         assert policy(connection) == {'keep_days': 8, 'success_percent': 0, 'max_spans': 100, 'quiet_routes': ['/poll']}

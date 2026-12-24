@@ -11,6 +11,7 @@ import httpx
 
 from test_weightroom import desk, gguf, sign_in  # noqa: F401
 from test_console_browser import browser_context, playwright
+from front_helpers import general_settings, said as said_in
 from loadcoach.settings import Changes, said
 from loadcoach.models import Models
 
@@ -29,8 +30,8 @@ def test_cold_settings_and_files_are_accessible_without_compute(desk, front_sett
     files = browser.get('/files?complete=1').text
     assert 'Set up optional control node model storage' in files
     assert 'store (compute)' not in files
-    settings = browser.get('/settings').text
-    assert 'id="models-folder"' in settings and 'Save file locations' in settings
+    files = general_settings(browser)['model_files']
+    assert files['node'] == 'front' and not files['error'] and files['locations']['models_folder'] == ''
 
 
 def test_front_locations_work_without_compute_and_persist(desk, tmp_path):
@@ -39,7 +40,7 @@ def test_front_locations_work_without_compute_and_persist(desk, tmp_path):
     sign_in(browser, 'jordan')
     storage = tmp_path / 'front-storage'
     saved = browser.post('/settings/model-files', data={'file_machine': 'front', 'models_folder': str(storage)})
-    assert saved.status_code == 200 and 'Control node file locations are available now' in saved.text, saved.text[saved.text.find('said-box'):][:600]
+    assert saved.status_code == 200 and 'Control node file locations are available now' in said_in(saved), saved.url
     assert (storage / 'llm').is_dir() and (storage / 'image').is_dir()
     file = gguf(storage / 'llm' / 'front-model.gguf', general__name='Control node model', general__architecture='qwen')
     listing = browser.get('/files?complete=1')
@@ -209,16 +210,17 @@ def test_offline_node_locations_are_queued_then_delivered_only_to_that_node(desk
     sign_in(browser, 'jordan')
     storage = str(tmp_path / 'node-storage')
     response = browser.post('/settings/model-files', data={'file_machine': 'compute', 'models_folder': storage})
-    assert response.status_code == 200 and 'Locations saved on the control node' in response.text
+    assert response.status_code == 200 and 'Saved on the control node' in said_in(response)
+    assert general_settings(browser, 'compute')['model_files']['pending']
     pending = compute.front.state.console_settings.changes.of('node-files:compute')['pending']
     assert pending['locations'] == {'models_folder': storage}  # the retired second folder is left as it is
     assert compute.front.state.console_settings.changes.of('turnstile').get('models_folder', '') == ''
     compute.off = False
     Changes(str(tmp_path / 'loadcoach.db')).seen('loadcoach', said(
         {'models_folder': '', 'models_storage_folder': ''}, {}, {}))
-    response = browser.get('/settings?file_machine=compute')
-    assert response.status_code == 200 and 'Locations saved on the control node' not in response.text, compute.front.state.log.db.execute("SELECT what, detail FROM events WHERE kind='settings'").fetchall()
-    assert storage in response.text and 'name="models_storage_folder"' not in response.text
+    files = general_settings(browser, 'compute')['model_files']
+    assert not files['pending'], compute.front.state.log.db.execute("SELECT what, detail FROM events WHERE kind='settings'").fetchall()
+    assert files['locations'] == {'models_folder': storage, 'models_storage_folder': ''}
     assert not compute.front.state.console_settings.changes.of('node-files:compute')
 
 
@@ -228,8 +230,9 @@ def test_front_paths_validate_before_creating_or_saving_folders(desk, tmp_path):
     sign_in(browser, 'jordan')
     # A relative path, and a retired second folder inside model storage, are refused before anything is made.
     for form in ({'models_folder': 'relative'}, {'models_folder': str(tmp_path / 'nested'), 'models_storage_folder': str(tmp_path / 'nested' / 'llm')}):
-        response = browser.post('/settings/model-files', data={'file_machine': 'front', **form})
-        assert response.status_code == 400
+        response = browser.post('/api/v1/settings/model-files', json={'node': 'front', **form})
+        assert response.status_code == 422 and response.json()['error']['code'] == 'validation_failed'
+        assert 'failed=1' in str(browser.post('/settings/model-files', data={'file_machine': 'front', **form}).url)
     assert not (tmp_path / 'nested').exists()
     assert compute.front.state.console_settings.changes.of('turnstile').get('models_folder', '') == ''
 
@@ -238,7 +241,7 @@ def former_folder(browser, storage, former):
     """Control node model storage, beside a retired second folder an older installation still has."""
     saved = browser.post('/settings/model-files', data={'file_machine': 'front', 'models_folder': str(storage),
                                                        'models_storage_folder': str(former)})
-    assert saved.status_code == 200, saved.text[saved.text.find('said-box'):][:400]
+    assert saved.status_code == 200 and 'failed' not in str(saved.url), saved.url
 
 
 def test_a_former_folders_file_copies_into_model_storage_without_overwriting_and_disabling_preserves_files(desk, tmp_path):
@@ -375,7 +378,7 @@ def test_offline_node_folder_reset_preserves_other_queued_locations(desk, tmp_pa
     local.seen('loadcoach', said({'models_folder': '', 'models_storage_folder': ''}, {}, {}))
     local.put('loadcoach', 'models_folder', str(tmp_path / 'old-storage'), 'jordan')
     compute.off = False
-    browser.get('/settings?file_machine=compute')
+    general_settings(browser, 'compute')
     assert local.of('loadcoach') == {'models_storage_folder': storage}
     assert not compute.front.state.console_settings.changes.of('node-files:compute')
 
@@ -564,7 +567,7 @@ def test_offline_storage_setup_and_model_list_spacing_in_browser(desk, tmp_path,
         playwright.expect(page.get_by_label('Former second model folder', exact=True)).to_have_count(0)
         page.get_by_label('Model storage path', exact=True).fill(str(tmp_path / 'storage'))
         page.get_by_role('button', name='Save file locations', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Control node file locations are available now')
+        playwright.expect(page.locator('#model-files [role=status]')).to_contain_text('Control node file locations are available now')
         page.goto('http://console.test/files')
         page.locator('#files-places').wait_for()  # the file data comes after the page
         assert not page.get_by_text('No model-file locations are available yet.', exact=False).count()

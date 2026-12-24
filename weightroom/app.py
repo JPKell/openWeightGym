@@ -1311,7 +1311,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                               why=answer.body.decode('utf-8'))
             if request.method == 'POST' and answer.status_code == 303:
                 destination = urlsplit(urljoin(str(request.url), answer.headers.get('location', '')))
-                if destination.netloc == request.url.netloc and 'failed' in parse_qs(destination.query):
+                # A Jinja page is drawn in place, keeping what was typed; a React page shows `said` itself, at its own address.
+                if destination.netloc == request.url.netloc and 'failed' in parse_qs(destination.query) and destination.path not in web_console.MIGRATED:
                     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=observation.internal(app), client=tuple(request.client) if request.client else ('unknown', 0)), base_url=str(request.base_url)) as here:
                         returned = await here.get(destination.path + '?' + destination.query,
                                                   headers={'cookie': request.headers.get('cookie', ''), 'x-weightroom-form-return': '1'})
@@ -1322,6 +1323,19 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return answer
 
         return checked
+
+    async def own_session(request: Request) -> Response:
+        """`GET /auth/session` while the console signs people in itself: who is signed in, in suite-auth's shape.
+
+        No CSRF token is checked without an issuer session (only the request's origin), so `csrf_token` is empty."""
+        try:
+            person = await who(request)
+        except ServiceUnavailable:
+            return suite_errors.error_response(503, "dependency_unavailable", "Turnstile is not answering; retrying.", {"dependency": "turnstile"})
+        if person is None:
+            return web_console.unauthenticated()
+        user: dict[str, Any] = {"sub": person.name, "name": person.name, "email": None, "groups": [], "is_admin": "superuser" in person.can}
+        return JSONResponse({"user": user, "csrf_token": "", "expires_at": ""}, headers={"Cache-Control": "no-store"})
 
     def for_api(handler: Callable[[Request, Person], Awaitable[Response]]) -> Callable[[Request], Awaitable[Response]]:
         """`for_people` for the React console's JSON (`/api/v1`, phase 11): refusals in the suite's shape (API-003).
@@ -3902,6 +3916,155 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     machine_choices=choices, selected_machine=selected, machine_problem=problem,
                     settings_return_to='/settings/machine', typed_in={}, opened='')
 
+    def control_node_programs(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The control node's programs as the settings pages show them: no node or voice programs (their own pages
+        edit those), no image consent (Image settings), no stored model folders (Model file locations) and no audio
+        defaults (Audio settings)."""
+        kept = [program for program in programs if program["program"] not in ("loadcoach", "spotter", "voice", "voice-gateway")]
+        return [{**program, 'settings': [row for row in program['settings'] if row['name'] != 'image_adult_previews'
+                 and not (program['program'] == 'turnstile' and row['name'] in ('models_folder', 'models_storage_folder'))
+                 and not (program['program'] == 'weightroom' and row['name'].startswith('audio_') and row['name'].endswith('_model'))]}
+                for program in kept]
+
+    async def model_file_locations(person: Person, node: str) -> dict[str, Any]:
+        """General's Model file locations: the nodes to choose from and the chosen one's model storage paths."""
+        machines_answer = await ask("GET", "/turnstile/machines", person.key)
+        report = machines_answer.json() if machines_answer.status_code == 200 else {}
+        nodes = [{'name': 'front', 'state': 'ready'}, *report.get("machines", [])]
+        names = {row.get("name") for row in nodes}
+        node = node or 'front'
+        found: dict[str, Any] = {'nodes': [{'name': row['name'], 'label': 'Control node' if row['name'] == 'front' else row['name'],
+                                            'state': settings_views.node_state(row.get('state') or 'unknown')} for row in nodes],
+                                 'node': node, 'locations': {}, 'error': '', 'pending': False, 'offline': False, 'delivery_error': ''}
+        if node not in names:
+            found['error'] = "That model-file machine is not configured."
+        elif node == 'front':
+            answer = await ask('GET', '/turnstile/artifacts/settings', person.key)
+            if answer.is_success:
+                found['locations'] = answer.json()['locations']
+            else:
+                found['error'] = 'Control node file locations could not be read. Refresh this page to try again.'
+        else:
+            answer = await ask("GET", "/turnstile/machines/" + quote(node, safe="") + "/settings", person.key)
+            if answer.status_code == 200:
+                body = answer.json()
+                found.update(pending=body.get('pending', False), delivery_error=body.get('pending_error', ''), offline=body.get('unavailable', False))
+                rows: list[dict[str, Any]] = next((row["settings"] for row in body["programs"] if row["program"] == "loadcoach"), [])
+                for name in ("models_folder", "models_storage_folder"):
+                    setting = next((row for row in rows if row["name"] == name), {})
+                    found['locations'][name] = setting.get("changed", {}).get("value") if setting.get("changed") else setting.get("value", "")
+            else:
+                found['error'] = f"LoadCoach {node} is not answering; its file paths cannot be changed now."
+        found['locations'] = {name: found['locations'].get(name) or '' for name in ("models_folder", "models_storage_folder")}
+        return found
+
+    async def general_settings_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/settings`: General settings for the React console, in purpose sections, with Model file locations.
+
+        `file_machine` chooses the node whose model storage is shown (the control node by default). Secret fields are
+        never reported; each row carries what the page needs to draw and check its control."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage settings.")
+        found = await api_fetch(person, "/loadcoach/settings")
+        if isinstance(found, Response):
+            return found
+        programs = settings_views.filtered(control_node_programs(found['programs']), 'general')
+        files = await model_file_locations(person, request.query_params.get('file_machine', ''))
+        return JSONResponse({'title': settings_views.PAGES['general'][0], 'groups': settings_views.GENERAL_LINKS,
+                             'references': settings_views.REFERENCE_LINKS,
+                             'sections': settings_views.sections_view(programs, THIRD_PARTY_SERVICES),
+                             'may_restart': 'restart-services' in person.can, 'model_files': files},
+                            headers={'Cache-Control': 'no-store'})
+
+    async def settings_save_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/settings/{program}`: save one program's typed values, or take one change away.
+
+        The body is `{"values": {name: text or true/false}, "services": [names], "reset": name}`; only values that
+        differ from what holds now are sent on, as the settings forms do. A value the setting cannot take is 422
+        `validation_failed` with `details.fields`."""
+        program = request.path_params["program"]
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage settings.")
+        if program in ('loadcoach', 'spotter', 'voice', 'voice-gateway', 'machines'):
+            return suite_errors.error_response(400, "bad_request", "That program's settings are saved on its own page.")
+        try:
+            body = json.loads(await request.body() or b'{}')
+        except ValueError:
+            body = None
+        values, services, reset = (body.get('values', {}), body.get('services'), body.get('reset', '')) if isinstance(body, dict) else (None, None, None)
+        if not isinstance(values, dict) or not isinstance(reset, str) or services is not None and not isinstance(services, list) \
+                or not all(isinstance(value, str | bool) for value in values.values()):
+            return suite_errors.error_response(400, "bad_request", "Send values as an object of text or true/false, services as a list and reset as a name.")
+        form = {f"value-{name}": ('true' if value else 'false') if isinstance(value, bool) else value for name, value in values.items()}
+        if services is not None:
+            form['third-party-services-present'] = '1'
+            form.update({f"third-party-{name}": 'on' for name in services if isinstance(name, str)})
+        if reset:
+            form['reset'] = reset
+        found = await api_fetch(person, "/loadcoach/settings")
+        if isinstance(found, Response):
+            return found
+        settings = next((one["settings"] for one in found["programs"] if one["program"] == program), None)
+        if settings is None:
+            return suite_errors.error_response(404, "not_found", "No service by that name reports settings here.")
+        try:
+            asked = settings_asked(program, settings, form, [])
+        except settings_views.BadSetting as why:
+            return suite_errors.error_response(422, "validation_failed", str(why), {"fields": {why.field: why.why}})
+        except ValueError as why:
+            return suite_errors.error_response(422, "validation_failed", str(why))
+        if not asked:
+            return JSONResponse({'said': 'Nothing was changed.', 'changed': []})
+        answer = await ask("POST", "/loadcoach/settings/" + quote(program, safe=""), person.key, json=asked)
+        if answer.status_code not in (200, 202):
+            try:
+                message = answer.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                message = "The service did not answer as expected; try again."
+            if answer.status_code >= 500:
+                return suite_errors.error_response(503, "dependency_unavailable", message, {"dependency": "loadcoach"})
+            code = 422 if answer.status_code == 400 else answer.status_code
+            return suite_errors.error_response(code, API_CODES.get(code, "bad_request"), message)
+        if program == 'weightroom':
+            await in_step()
+        said = 'Saved on the control node. The node will receive these locations when it reconnects.' if answer.status_code == 202 else 'Saved.'
+        return JSONResponse({'said': said, 'changed': sorted(asked)})
+
+    async def model_files_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/settings/model-files`: save one node's model storage path, `{"node", "models_folder"}`, and
+        `models_storage_folder` only to change or clear the retired second folder."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage settings.")
+        try:
+            body = json.loads(await request.body() or b'{}')
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or not isinstance(body.get('node'), str) or not all(
+                isinstance(body.get(name, ''), str) for name in ('models_folder', 'models_storage_folder')):
+            return suite_errors.error_response(400, "bad_request", "Send node and models_folder as text.")
+        saved = await save_file_locations(person, body['node'], {name: body[name] for name in ('models_folder', 'models_storage_folder') if name in body})
+        if saved[0] != 200:
+            return suite_errors.error_response(422, "validation_failed", saved[1], {"fields": {"models_folder": saved[1]}}) if saved[0] == 422 \
+                else suite_errors.error_response(saved[0], API_CODES.get(saved[0], "bad_request"), saved[1])
+        return JSONResponse({'said': saved[1]})
+
+    async def save_file_locations(person: Person, machine: str, typed: dict[str, str]) -> tuple[int, str]:
+        """Check and send one node's model storage paths: `(200, what to say)`, or a status and why not."""
+        locations = {name: typed[name].strip() for name in ("models_folder", "models_storage_folder") if name in typed}
+        locations.setdefault("models_folder", "")
+        if any(path and not path.startswith("/") for path in locations.values()):
+            return 422, "The model storage path must be a full path, or empty."
+        endpoint = '/turnstile/artifacts/settings' if machine == 'front' else "/turnstile/machines/" + quote(machine, safe="") + "/settings/loadcoach"
+        answer = await ask("POST", endpoint, person.key, json=locations)
+        if answer.status_code not in (200, 202):
+            try:
+                return (422 if answer.status_code == 400 else answer.status_code), answer.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                return 503, "The service did not answer as expected; try again."
+        return 200, ('Saved. Control node file locations are available now.' if machine == 'front' else
+                     'Saved on the control node. The node will receive these paths when it reconnects; restart its compute service to apply them.' if answer.status_code == 202 else
+                     'Saved. Restart LoadCoach on that machine to apply the file paths.')
+
     async def settings_page(request: Request, person: Person, said: str = "", failed: bool = False, typed_in: dict | None = None, opened: str = "", settings_section: str = "", **unused) -> Response:
         """Render program settings with secret fields removed."""
         if 'manage-settings' not in person.can:
@@ -3913,6 +4076,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return await machine_configuration_page(request, person)
         if section == 'history':
             return await settings_history_page(request, person)
+        if section == 'general':  # the React console's page now (phase 11): a failed save lands there with its message
+            query = {'said': said or request.query_params.get('said', ''), 'failed': '1' if failed else '',
+                     'file_machine': (typed_in or {}).get('file_machine', '') or request.query_params.get('file_machine', '')}
+            return go('/settings?' + urlencode({name: value for name, value in query.items() if value}))
         try:
             found = await fetch(request, person, "/loadcoach/settings")
         except ServiceUnavailable:
@@ -3921,77 +4088,37 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return found
         security_programs = [{**program, 'settings':[row for row in program['settings'] if row['name'] in ('secure', 'origins', 'trusted_proxies')]}
                              for program in found['programs'] if any(row['name'] in ('secure', 'origins', 'trusted_proxies') for row in program['settings'])] if section == 'security' else []
-        found["programs"] = [program for program in found["programs"] if program["program"] not in ("loadcoach", "spotter")]
-        found['programs'] = [program for program in found['programs'] if program['program'] not in ('voice', 'voice-gateway')]
-        for program in found['programs']:
-            program['settings'] = [row for row in program['settings'] if row['name'] != 'image_adult_previews'
-                                   and not (program['program'] == 'turnstile' and row['name'] in ('models_folder', 'models_storage_folder'))
-                                   and not (program['program'] == 'weightroom' and row['name'].startswith('audio_') and row['name'].endswith('_model'))]
-        found['programs'] = settings_views.filtered(found['programs'], section)
-        if section != 'general':
-            nodes = await ask('GET', '/turnstile/machines', person.key)
-            summaries = []
-            node_programs = {}
-            unavailable = []
-            choices = nodes.json().get('machines', []) if nodes.is_success else []
-            responses = await asyncio.gather(*(ask('GET', '/turnstile/machines/' + quote(machine['name'], safe='') + '/settings', person.key) for machine in choices))
-            for machine, response in zip(choices, responses):
-                if response.is_success:
-                    body = response.json()
-                    node_programs[machine['name']] = body.get('programs', [])
-                    summaries.extend(settings_views.node_rows(machine['name'], body.get('programs', []), section))
-                    if body.get('unavailable'): unavailable.append(machine['name'])
-                else:
-                    unavailable.append(machine['name'])
-            download_context, selected = {}, ''
-            if section == 'downloads':
-                from weightroom.download_views import context as download_context_for
-                choices = [*choices, {'name': 'front', 'state': 'ready'}]
-                selected = (typed_in or {}).get('machine') or request.query_params.get('machine') or (choices[0]['name'] if choices else '')
-                download_context = await download_context_for(ask, person, choices, selected, getattr(request.state, 'download_refused', ''))
-                found['programs'] = settings_views.filtered(node_programs.get(selected, []), 'downloads')
-            return page(request, 'settings_group.html', person, status=400 if failed else 200,
-                        settings_title=settings_views.PAGES[section][0], settings_section=section,
-                        settings_return_to=settings_views.PAGES[section][1], programs=found['programs'],
-                        node_settings=summaries, unavailable_nodes=unavailable, selected_machine=selected, **download_context,
-                        security_programs=security_programs,
-                        proxy_warning=not settings.trusted_proxies and found.get('security_status',{}).get('proxy_warning',False),
-                        said=said or request.query_params.get('said', ''), failed=failed,
-                        typed_in=typed_in or {}, opened=opened or request.query_params.get('open', ''),
-                        **(notification_context(notifications,refused=getattr(request.state,'notification_refused','')) if section=='alerts' else {}))
-        asked = request.query_params
-        machines_answer = await ask("GET", "/turnstile/machines", person.key)
-        machine_report = machines_answer.json() if machines_answer.status_code == 200 else {}
-        machine_choices = [{'name': 'front', 'state': 'ready'}, *machine_report.get("machines", [])]
-        names = {row.get("name") for row in machine_choices}
-        default_machine = machine_report.get("artifact_machine", "front_cpu" if "front_cpu" in names else first_node(person) or "front")
-        selected_machine = (typed_in or {}).get("file_machine") or asked.get("file_machine", 'front')
-        file_locations, location_error, file_pending, file_offline, file_delivery_error = {}, "", False, False, ''
-        if selected_machine not in names:
-            location_error = "That model-file machine is not configured."
-        elif selected_machine == 'front':
-            location_answer = await ask('GET', '/turnstile/artifacts/settings', person.key)
-            if location_answer.is_success:
-                file_locations = location_answer.json()['locations']
+        found['programs'] = settings_views.filtered(control_node_programs(found['programs']), section)
+        nodes = await ask('GET', '/turnstile/machines', person.key)
+        summaries = []
+        node_programs = {}
+        unavailable = []
+        choices = nodes.json().get('machines', []) if nodes.is_success else []
+        responses = await asyncio.gather(*(ask('GET', '/turnstile/machines/' + quote(machine['name'], safe='') + '/settings', person.key) for machine in choices))
+        for machine, response in zip(choices, responses):
+            if response.is_success:
+                body = response.json()
+                node_programs[machine['name']] = body.get('programs', [])
+                summaries.extend(settings_views.node_rows(machine['name'], body.get('programs', []), section))
+                if body.get('unavailable'): unavailable.append(machine['name'])
             else:
-                location_error = 'Control node file locations could not be read. Refresh this page to try again.'
-        else:
-            location_answer = await ask("GET", "/turnstile/machines/" + quote(selected_machine, safe="") + "/settings", person.key)
-            if location_answer.status_code == 200:
-                file_pending = location_answer.json().get('pending', False)
-                file_delivery_error = location_answer.json().get('pending_error', '')
-                file_offline = location_answer.json().get('unavailable', False)
-                file_settings = next((row["settings"] for row in location_answer.json()["programs"] if row["program"] == "loadcoach"), [])
-                for name in ("models_folder", "models_storage_folder"):
-                    setting = next((row for row in file_settings if row["name"] == name), {})
-                    file_locations[name] = setting.get("changed", {}).get("value") if setting.get("changed") else setting.get("value", "")
-            else:
-                location_error = f"LoadCoach {selected_machine} is not answering; its file paths cannot be changed now."
-        return page(request, "settings.html", person, status=400 if failed else 200, programs=found["programs"], said=said or asked.get("said", ""), failed=failed,
-                    typed_in=typed_in or {}, opened=opened or asked.get("open", ""), third_party_services=THIRD_PARTY_SERVICES,
-                    selected_machine="", machine_choices=[], file_machine=selected_machine, file_machine_choices=machine_choices,
-                    file_artifact_machine=default_machine, file_locations=file_locations, location_error=location_error,
-                    file_pending=file_pending, file_offline=file_offline, file_delivery_error=file_delivery_error)  # fmt: skip
+                unavailable.append(machine['name'])
+        download_context, selected = {}, ''
+        if section == 'downloads':
+            from weightroom.download_views import context as download_context_for
+            choices = [*choices, {'name': 'front', 'state': 'ready'}]
+            selected = (typed_in or {}).get('machine') or request.query_params.get('machine') or (choices[0]['name'] if choices else '')
+            download_context = await download_context_for(ask, person, choices, selected, getattr(request.state, 'download_refused', ''))
+            found['programs'] = settings_views.filtered(node_programs.get(selected, []), 'downloads')
+        return page(request, 'settings_group.html', person, status=400 if failed else 200,
+                    settings_title=settings_views.PAGES[section][0], settings_section=section,
+                    settings_return_to=settings_views.PAGES[section][1], programs=found['programs'],
+                    node_settings=summaries, unavailable_nodes=unavailable, selected_machine=selected, **download_context,
+                    security_programs=security_programs,
+                    proxy_warning=not settings.trusted_proxies and found.get('security_status',{}).get('proxy_warning',False),
+                    said=said or request.query_params.get('said', ''), failed=failed,
+                    typed_in=typed_in or {}, opened=opened or request.query_params.get('open', ''),
+                    **(notification_context(notifications,refused=getattr(request.state,'notification_refused','')) if section=='alerts' else {}))
 
     async def image_settings_page(request: Request, person: Person) -> Response:
         """Edit the existing platform image policy without changing personal consent."""
@@ -4014,23 +4141,15 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     said=request.query_params.get('said', ''))
 
     async def change_file_locations(request: Request, person: Person) -> Response:
-        """Validate and save the selected node's model storage root.
+        """Validate and save the selected node's model storage root, from a form (scripts and tests; the page uses the API).
 
         The retired second folder is sent only when the form shows it, so that it can be cleared."""
+        if 'manage-settings' not in person.can:
+            return page(request, 'refused.html', person, status=403, why='Your account may not manage settings.')
         form = await typed(request)
         machine = form.get("file_machine", "")
-        locations = {name: form[name].strip() for name in ("models_folder", "models_storage_folder") if name in form}
-        locations.setdefault("models_folder", "")
-        if any(path and not path.startswith("/") for path in locations.values()):
-            return await settings_page(request, person, "The model storage path must be a full path, or empty.", True, typed_in=form)
-        endpoint = '/turnstile/artifacts/settings' if machine == 'front' else "/turnstile/machines/" + quote(machine, safe="") + "/settings/loadcoach"
-        answer = await ask("POST", endpoint, person.key, json=locations)
-        if answer.status_code not in (200, 202):
-            return await settings_page(request, person, answer.json()["error"]["message"], True, typed_in=form)
-        message = ('Saved. Control node file locations are available now.' if machine == 'front' else
-                   'Saved on the control node. The node will receive these paths when it reconnects; restart its compute service to apply them.' if answer.status_code == 202 else
-                   'Saved. Restart LoadCoach on that machine to apply the file paths.')
-        return go("/settings?file_machine=" + quote(machine, safe="") + "&said=" + quote(message))
+        status, message = await save_file_locations(person, machine, form)
+        return go("/settings?file_machine=" + quote(machine, safe="") + ("&failed=1" if status != 200 else "") + "&said=" + quote(message))
 
     async def compute_nodes_page(request: Request, person: Person, said: str = "", failed: bool = False,
                                  typed_in: dict | None = None, opened: str = "", gpu_disabled: list | None = None,
@@ -4358,6 +4477,43 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return go("/compute-nodes?machine=" + quote(machine, safe="") + "&said=" + quote(
             "Saved. GPU assignments apply to all models and benchmarks on this node.") + '#manage-gpus')
 
+    def settings_asked(program: str, settings: list[dict[str, Any]], form: dict[str, str], models: list[str]) -> dict[str, Any]:
+        """What one program's typed form changes: only what differs from what holds now, or the one setting `reset` takes away.
+
+        Raises ValueError saying why; a `settings_views.BadSetting` also names the setting."""
+        profile_reset = program == "voice" and form.get("reset", "").startswith(("profiles.", voice_settings.GREETING_PREFIX))
+        asked = voice_settings.profile_change(settings, form, models) if program == "voice" else {}
+        if program == 'voice':
+            asked.update(voice_settings.greeting_change(settings, form))
+        if program == "voice-gateway":
+            asked = voice_settings.gateway_change(settings, form, models)
+        if form.get("reset") and not profile_reset:
+            asked = {form["reset"]: None}
+        elif program == "weightroom" and "third-party-services-present" in form:
+            selected = [name for name, _ in THIRD_PARTY_SERVICES if f"third-party-{name}" in form]
+            current = next((setting for setting in settings if setting["name"] == "third_party_services"), None)
+            holds = current and (current["changed"]["value"] if current["changed"] else current["value"])
+            if current and selected != list(holds):
+                asked["third_party_services"] = selected
+        for setting in settings if not form.get("reset") else []:
+            if program == "voice" and setting["name"] == "profiles":
+                continue
+            if program == "voice-gateway" and setting["name"] in voice_settings.HERMES_FIELDS:
+                continue
+            if program == "weightroom" and setting["name"] == "third_party_services":
+                continue
+            holds = setting["changed"]["value"] if setting["changed"] else setting["value"]
+            typed_value = form.get("value-" + setting["name"])
+            plain_text = setting_labels.describe(setting, program)["editor"] == "text"
+            unchanged = typed_value == holds if plain_text else typed_value is not None and typed_value.strip() == written(holds).strip()
+            if setting["when"] == "file" or typed_value is None or unchanged:
+                continue
+            try:
+                asked[setting["name"]] = typed_value if plain_text else read_value(typed_value, isinstance(holds, dict))
+            except ValueError as why:
+                raise settings_views.BadSetting(setting["name"], str(why)) from why
+        return asked
+
     async def change_settings(request: Request, person: Person) -> Response:
         """Save what was typed for one program's settings, or take one change away. Only what differs from what holds now is sent."""
         program, submitted = request.path_params["program"], await typed_lists(request)
@@ -4398,40 +4554,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             if isinstance(catalog, Response):
                 return catalog
             models = [model["id"] for model in catalog["data"]]
-        profile_reset = program == "voice" and form.get("reset", "").startswith(("profiles.", voice_settings.GREETING_PREFIX))
         try:
-            asked = voice_settings.profile_change(settings, form, models) if program == "voice" else {}
-            if program == 'voice':
-                asked.update(voice_settings.greeting_change(settings, form))
-            if program == "voice-gateway":
-                asked = voice_settings.gateway_change(settings, form, models)
+            asked = settings_asked(program, settings, form, models)
         except ValueError as why:
             return await render_settings(request, person, str(why), failed=True, typed_in=form, opened=program)
-        if form.get("reset") and not profile_reset:
-            asked = {form["reset"]: None}
-        elif program == "weightroom" and "third-party-services-present" in form:
-            selected = [name for name, _ in THIRD_PARTY_SERVICES if f"third-party-{name}" in form]
-            current = next((setting for setting in settings if setting["name"] == "third_party_services"), None)
-            holds = current and (current["changed"]["value"] if current["changed"] else current["value"])
-            if current and selected != list(holds):
-                asked["third_party_services"] = selected
-        for setting in settings if not form.get("reset") else []:
-            if program == "voice" and setting["name"] == "profiles":
-                continue
-            if program == "voice-gateway" and setting["name"] in voice_settings.HERMES_FIELDS:
-                continue
-            if program == "weightroom" and setting["name"] == "third_party_services":
-                continue
-            holds = setting["changed"]["value"] if setting["changed"] else setting["value"]
-            typed_value = form.get("value-" + setting["name"])
-            plain_text = setting_labels.describe(setting, program)["editor"] == "text"
-            unchanged = typed_value == holds if plain_text else typed_value is not None and typed_value.strip() == written(holds).strip()
-            if setting["when"] == "file" or typed_value is None or unchanged:
-                continue
-            try:
-                asked[setting["name"]] = typed_value if plain_text else read_value(typed_value, isinstance(holds, dict))
-            except ValueError as why:
-                return await render_settings(request, person, f"{setting['name']}: {why}", failed=True, typed_in=form, opened=program)
         if not asked:
             return go(f"{destination}?{destination_query}open={quote(program)}&said=" + quote("Nothing was changed."))
         if program == 'voice-gateway' and asked.get('telephone') is not None:
@@ -5872,6 +5998,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     async def web_page(request: Request, person: Person) -> Response:
         """A page that has moved to the React console: its app, which draws the shell and the page."""
+        ability, why = web_console.REQUIRES.get(request.url.path, ("", ""))
+        if ability and ability not in person.can:
+            return page(request, 'refused.html', person, status=403, why=why)
         return web_console.index(request)
 
     async def wake_node(request: Request, person: Person) -> Response:
@@ -6421,7 +6550,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *sso_views.routes(issuer, page, ours, typed, browser_address, console_cookie),
             Route("/sign-in", sign_in_page),
             Route("/sign-in", sign_in, methods=["POST"]),
-            Mount(console_auth_module.PREFIX, app=console_auth.endpoint()),  # suite-auth: login, callback, session, logout
+            Mount(console_auth_module.PREFIX, app=console_auth.endpoint(own_session)),  # suite-auth: login, callback, session, logout
             Route("/sign-out", sign_out, methods=["POST"]),
             Route("/pulse", pulse),
             Route("/pair", pair_node, methods=["POST"]),
@@ -6451,7 +6580,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/system/voice/{action}', voice_admin_do),
             route('/system/voice/{action}', voice_admin_do, 'POST'),
             route("/compute-nodes", compute_nodes_page),
-            route("/settings", settings_page),
             route('/settings/image', image_settings_page),
             route('/settings/image', image_settings_page, 'POST'),
             route('/settings/history', settings_history_page, 'POST'),
@@ -6575,6 +6703,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/strip/stream", for_api(strip_api)),
             Route("/api/v1/log", for_api(log_api)),
             Route("/api/v1/log/choices", for_api(log_choices_api)),
+            Route("/api/v1/settings", for_api(general_settings_api)),
+            Route("/api/v1/settings/model-files", for_api(model_files_api), methods=["POST"]),
+            Route("/api/v1/settings/{program}", for_api(settings_save_api), methods=["POST"]),
             *(Route(path, for_people(web_page)) for path in web_console.MIGRATED),
             Mount("/web/assets", StaticFiles(directory=web_console.assets_dir(), check_dir=False)),
             Mount("/mirrorwall-static", StaticFiles(directory=HERE.parent / "mirrorwall" / "static")),

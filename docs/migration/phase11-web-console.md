@@ -28,7 +28,8 @@ A `MIGRATED` address answers with `web/dist/index.html`, with a fresh style nonc
 style attributes. Jinja pages keep no policy until they move. Links between the two kinds of page
 are ordinary links. Sign-in is phase 10's: the session cookie, `/auth/*`, and the safety token
 that `apiFetch` reads from `/auth/session`. A plain form posted from a React page (the Wake button)
-carries it as `csrf_token`.
+carries it as `csrf_token`. Without single sign-on, `/auth/session` answers for the console's own
+sign-in with an empty token: no token is checked then, only where the request came from.
 
 Themes: the Jinja pages keep each account's choice in `weightroom-theme-v2:<identity>`; the React
 pages use the suite's `suite-theme:weight-room`. The shell follows the account's choice when it
@@ -39,13 +40,23 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Page | Address | React | Its API |
 |---|---|---|---|
 | Event log | `/log` | `web/src/pages/EventLog.tsx`, `web/src/pages/event-log/` | `GET /api/v1/log` (the result window, the selected event and its trace; `export=csv` or `json`), `GET /api/v1/log/choices` (filter values) |
+| General settings | `/settings` | `web/src/pages/Settings.tsx`, `web/src/pages/settings/` | `GET /api/v1/settings` (sections, rows, Model file locations for `file_machine`), `POST /api/v1/settings/{program}` (`values`, `services` or `reset`), `POST /api/v1/settings/model-files` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.
 Parts it needed that `@jpkell/ui` lacks are in `web/src/components/` (decision P5), to promote with
 the next ui release: `NativeSelect` (grouped options and an empty "All" choice), `Labelled` (Field's
 label for a control that keeps its own id), `ButtonLink`, `ViewLink` and `Pills` (links that change
-the view in place), and `SessionForm` (a plain form posted to a Jinja handler with the safety token).
+the view in place), `SessionForm` (a plain form posted to a Jinja handler with the safety token),
+`TwoClickSubmit` (such a form whose button asks once more), and `DisclosureCard` (a Card that folds
+away). A page that needs an ability names it in `web_console.REQUIRES`, so someone without it gets the
+shared Access denied page, as on the Jinja page.
+
+General settings is the editor pattern: a draft per field (`program:name`), kept across refetches and
+in other sections until that section is saved; only changed fields are sent; the field a service
+refuses gets its message (`details.fields`); filters live in the address; native limits (`min`,
+`max`, `step`) are checked before anything is sent. The settings pages still on Jinja (wave 3) post
+to the same handlers, which share their checks with the API.
 Times are shown in the account's zone, clock and date style (`web/src/time.ts`, from the shell's
 `preferences`), as `console.js` shows them on the Jinja pages.
 

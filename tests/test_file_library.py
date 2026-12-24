@@ -14,7 +14,7 @@ from starlette.testclient import TestClient
 
 import spotter.app as spotter
 from fake_hub import FakeHub
-from front_helpers import Later, door, loadcoach_through, machine_key, turnstile_to
+from front_helpers import Later, door, general_settings, loadcoach_through, machine_key, said, turnstile_to
 from loadcoach.app import build_app as build_loadcoach
 from loadcoach.config import Config, model_places
 from loadcoach.files import SPARE
@@ -157,7 +157,7 @@ def library_desk(tmp_path, monkeypatch, request):
         sign_in(browser, "jordan")
         storage = tmp_path / "storage"
         saved = browser.post("/settings/model-files", data={"file_machine": "front", "models_folder": str(storage)})
-        assert "Control node file locations are available now" in saved.text
+        assert "Control node file locations are available now" in said(saved)
         yield browser, compute, storage, node
 
 
@@ -271,11 +271,10 @@ def test_control_node_model_storage_is_one_folder_with_no_cache_to_clear(desk, t
     compute.off = True
     sign_in(browser, "jordan")
     one = tmp_path / "models"
-    settings = browser.get("/settings?file_machine=front").text
-    assert 'name="models_folder"' in settings and 'name="models_storage_folder"' not in settings  # no second folder to set
-    assert ">Model storage path<" in settings and "cache" not in settings.split('id="model-files"', 1)[1].split("</form>", 2)[1].lower()
-    saved = browser.post("/settings/model-files", data={"file_machine": "front", "models_folder": str(one)})
-    assert saved.status_code == 200 and "Control node file locations are available now" in saved.text
+    files = general_settings(browser, "front")["model_files"]
+    assert files["locations"] == {"models_folder": "", "models_storage_folder": ""}  # no second folder to set
+    saved = browser.post("/api/v1/settings/model-files", json={"node": "front", "models_folder": str(one)})
+    assert saved.status_code == 200 and "Control node file locations are available now" in saved.json()["said"]
     model = Path(gguf(one / "llm" / "both.gguf", general__name="Both", general__architecture="tiny"))
     browser.post("/files", data={"do": "refresh-files", "back": "/files?"})
 
@@ -306,14 +305,13 @@ def test_a_former_second_folder_shows_until_it_is_cleared_and_its_files_stay_usa
     saved = browser.post("/settings/model-files", data={"file_machine": "front", "models_folder": str(one)})
     assert saved.status_code == 200
     kept = Path(gguf(former / "llm" / "kept.gguf", general__name="Kept", general__architecture="tiny"))
-    settings = browser.get("/settings?file_machine=front").text
-    assert f'name="models_storage_folder" class="form-control font-monospace" value="{former}"' in settings and "Former second model folder" in settings
+    assert general_settings(browser, "front")["model_files"]["locations"]["models_storage_folder"] == str(former)
     listed = browser.portal.call(store.request, owner, "GET", "/loadcoach/files?refresh=1", b"").json()
     assert {"llm", "storage_llm"} <= {place["name"] for place in listed["places"]}
     assert [file["path"] for file in listed["files"]] == [str(kept)]
     cleared = browser.post("/settings/model-files", data={"file_machine": "front", "models_folder": str(one), "models_storage_folder": ""})
     assert cleared.status_code == 200
-    assert 'name="models_storage_folder"' not in browser.get("/settings?file_machine=front").text
+    assert general_settings(browser, "front")["model_files"]["locations"]["models_storage_folder"] == ""
     listed = browser.portal.call(store.request, owner, "GET", "/loadcoach/files?refresh=1", b"").json()
     assert not any(place["name"].startswith("storage_") for place in listed["places"]) and kept.is_file()
 

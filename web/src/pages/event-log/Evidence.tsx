@@ -1,7 +1,7 @@
 import { Badge, Button, Card, cn, ProgressBar, type Tone } from '@jpkell/ui';
-import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { ButtonLink, ViewLink } from '../../components/links';
-import { SessionForm } from '../../components/SessionForm';
+import { TwoClickSubmit } from '../../components/TwoClickSubmit';
 import { formatInstant, type TimePreferences } from '../../time';
 import type { BatchRecord, LogEvent, LogPage, TraceChoice } from './api';
 
@@ -214,7 +214,6 @@ export function EventTable({ page, open, preferences, hold }: { page: LogPage; o
 
 /** A batch trace with no events left: its saved state, files for its owner, and Cancel while it runs (which returns to Batches). */
 export function BatchCard({ batch, preferences }: { batch: BatchRecord; preferences: TimePreferences }) {
-  const [armed, setArmed] = useState(false);
   const done = batch.counts.completed + batch.counts.failed;
   return (
     <div id="batch-history-record" className="mb-4">
@@ -234,11 +233,8 @@ export function BatchCard({ batch, preferences }: { batch: BatchRecord; preferen
           {batch.output_file && <ButtonLink href={`/batches/${encodeURIComponent(batch.output_file)}`}>Answers</ButtonLink>}
           {batch.error_file && <ButtonLink href={`/batches/${encodeURIComponent(batch.error_file)}`}>Errors</ButtonLink>}
           {batch.may_cancel && (
-            <SessionForm action="/batches" fields={{ batch: batch.id, return_to: '/batches', ...(batch.node ? { node: batch.node } : {}) }}>
-              {(ready) => armed
-                ? <Button type="submit" name="do" value="cancel" variant="danger" disabled={!ready}>Confirm cancel</Button>
-                : <Button onClick={() => setArmed(true)} aria-label={`Cancel ${batch.name}`}>Cancel</Button>}
-            </SessionForm>
+            <TwoClickSubmit action="/batches" fields={{ batch: batch.id, return_to: '/batches', ...(batch.node ? { node: batch.node } : {}) }}
+              name="do" value="cancel" label="Cancel" confirm="Confirm cancel" ariaLabel={`Cancel ${batch.name}`} />
           )}
           {!batch.owner ? <span className="text-sm text-text-muted">Files visible to owner</span>
             : !batch.output_file && !batch.error_file && (

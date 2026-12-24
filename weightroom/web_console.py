@@ -28,7 +28,11 @@ BASE = "/web/"  # Vite's `base`: the built files are served under /web/assets/
 NONCE_PLACEHOLDER = "__CSP_NONCE__"
 
 # Routes the React app answers; web/src/routes.tsx lists the same addresses. Each wave adds its pages here.
-MIGRATED: tuple[str, ...] = ("/log",)
+MIGRATED: tuple[str, ...] = ("/log", "/settings")
+
+# A moved page that needs an ability is refused with the shared Access denied page, as its Jinja page was;
+# its `/api/v1` data checks the same ability.
+REQUIRES: dict[str, tuple[str, str]] = {"/settings": ("manage-settings", "Your account may not manage settings.")}
 
 # The strict policy for React pages: the suite's own (SECURITY-006), plus `<style>` elements that carry
 # this response's nonce (decision 39). Jinja pages keep no policy until they move.

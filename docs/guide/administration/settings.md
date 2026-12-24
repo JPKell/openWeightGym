@@ -32,7 +32,15 @@ Use [settings-management access](/docs/system/abilities#ability-manage-settings)
 | **Machine configuration** | Read-only connection/source evidence and compatibility information. |
 | **Settings history** | Recorded changes, guarded revert and secret-free transfer. |
 
-**Downloads and credentials → Download node** lists the control node and every configured compute node. Choose a node, then save its provider credentials. To download onto the control node, first set its storage folder under **General settings → Model files**; download destinations come from configured storage.
+On **General settings**, what you type in **Find a setting** and the **Changed only** switch are kept in
+the page's address, so a bookmark or a shared link opens the same filtered view. Each section saves its
+own settings with its **Save** button; a field you have changed and not saved is marked **Not saved**,
+and stays as you typed it while you work in other sections. **Changed only** shows those fields too. A
+value outside a field's limits is pointed out before anything is sent, and a value a service refuses is
+shown under its field. **Model file locations** sets each node's model storage path: choose the node,
+then save. An empty time zone shows as **Not set · the default**. The page needs JavaScript.
+
+**Downloads and credentials → Download node** lists the control node and every configured compute node. Choose a node, then save its provider credentials. To download onto the control node, first set its storage folder under **General settings → Model file locations**; download destinations come from configured storage.
 
 **Security and sign-in → Connection security** shows how Turnstile listens. These settings are
 file-only (`[turnstile]` in the control node's `settings/weightroom.toml`) and need a Turnstile

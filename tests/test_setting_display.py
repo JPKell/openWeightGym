@@ -18,13 +18,13 @@ def test_time_zone_updates_templates_and_resets_without_restart(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
     for zone in ('America/Toronto', 'America/Vancouver'):
-        response = browser.post('/settings/weightroom', data={'value-timezone': json.dumps(zone)})
-        assert response.status_code == 200 and 'Saved.' in response.text
+        response = browser.post('/api/v1/settings/weightroom', json={'values': {'timezone': json.dumps(zone)}})
+        assert response.status_code == 200 and response.json()['said'] == 'Saved.'
         assert f'data-input-zone="{zone}"' in browser.get('/requests?part=page').text
-    invalid = browser.post('/settings/weightroom', data={'value-timezone': '"Unknown/Invalid"'})
-    assert invalid.status_code == 400
+    invalid = browser.post('/api/v1/settings/weightroom', json={'values': {'timezone': '"Unknown/Invalid"'}})
+    assert invalid.status_code == 422 and invalid.json()['error']['code'] == 'validation_failed'
     assert 'data-input-zone="America/Vancouver"' in browser.get('/requests?part=page').text
-    assert browser.post('/settings/weightroom', data={'reset': 'timezone'}).status_code == 200
+    assert browser.post('/api/v1/settings/weightroom', json={'reset': 'timezone'}).status_code == 200
     from weightroom.display import server_zone
     assert f'data-input-zone="{server_zone()}"' in browser.get('/requests?part=page').text  # back to the default: the host's zone
 
@@ -39,8 +39,10 @@ def test_mock_rates_apply_to_usage_defaults_and_reject_out_of_range_values(desk)
     page = browser.get('/usage?part=page').text
     assert rate(page, 'input_rate') == 3.25 and rate(page, 'output_rate') == 12.5
     for name, value in [('mock_input_rate', '-1'), ('mock_output_rate', '1000001')]:
-        refused = browser.post('/settings/weightroom', data={'value-' + name: value})
-        assert refused.status_code == 400
+        refused = browser.post('/api/v1/settings/weightroom', json={'values': {name: value}})
+        assert refused.status_code == 422
+        form = browser.post('/settings/weightroom', data={'value-' + name: value})  # the form handler, for scripts
+        assert 'failed=1' in str(form.url)
     for name in ('mock_input_rate', 'mock_output_rate'):
         assert browser.post('/settings/weightroom', data={'reset': name}).status_code == 200
     page = browser.get('/usage?part=page').text

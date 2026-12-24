@@ -47,7 +47,7 @@ def test_desktop_and_mobile_render_the_same_menus(desk):
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         for path, section in [('/chat','Interact'),('/fingerprints','Models'),('/benchmarks/runs','Benchmark'),
-                              ('/usage','Logs'),('/status','System'),('/settings','Settings'),('/docs','Docs'),
+                              ('/usage','Logs'),('/status','System'),('/settings/requests','Settings'),('/docs','Docs'),
                               ('/account/appearance','My account')]:
             page.set_viewport_size({'width':1440, 'height':1000})
             page.goto('http://console.test' + path)

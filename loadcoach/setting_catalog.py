@@ -277,7 +277,7 @@ def _add(program: str, name: str, kind: str, **metadata: Any) -> None:
     CATALOG[program, name] = entry
 
 
-def get(program, name):
+def get(program: str, name: str) -> Setting | None:
     """Find a contract, including machine-owned per-node override namespaces."""
     return CATALOG.get(('machines' if program.startswith('machines:') else program, name))
 

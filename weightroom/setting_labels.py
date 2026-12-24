@@ -1,6 +1,7 @@
 """Presentation metadata only; services retain their settings and validation contracts."""
 
 import json
+from typing import Any
 from zoneinfo import available_timezones
 
 TIMEZONES = [(json.dumps(name), name) for name in sorted(available_timezones())]
@@ -13,7 +14,7 @@ LABELS = {entry.name: (entry.label, entry.section, entry.unit, entry.control)
           for entry in entries()}
 
 
-def describe(setting, program=None):
+def describe(setting: dict[str, Any], program: str | None = None) -> dict[str, Any]:
     """Friendly metadata and editor choice without altering setting values."""
     name = setting['name']
     fallback = (setting.get('label', name.replace('_', ' ').capitalize()), 'Additional settings', '', '')
@@ -31,7 +32,7 @@ def describe(setting, program=None):
             **({'choices': [(written(value), dict(entry.choice_labels).get(value, value)) for entry in entries() if entry.name == name for value in entry.choices]} if any(entry.name == name and entry.choices for entry in entries()) else {})}
 
 
-def sections(programs, *, compute_node=False):
+def sections(programs: list[dict[str, Any]], *, compute_node: bool = False) -> list[dict[str, Any]]:
     """Group editable rows by purpose while preserving one program POST per fragment."""
     result = {}
     for program in programs:

@@ -1,58 +1,81 @@
-"""Real settings filters keep native forms, scoped state and refresh behavior."""
+"""General settings filters and saves (the React page), and the Jinja settings rows other pages still use.
+
+The browser checks need the built page (`web/dist`, made by `make web` or `npx vite build`) and are skipped without it."""
 import pytest
 from test_console_browser import browser_context, playwright
 from test_weightroom import desk, sign_in
+from weightroom import web_console
+
+built = pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
 
 
+@built
 @pytest.mark.parametrize('width', [1440, 390])
 def test_search_changed_only_empty_state_and_saved_filter_survive_navigation(desk, width):
     server, _, _ = desk
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
+        errors = []
+        page.on('console', lambda message: errors.append(message.text) if message.type == 'error' else None)
         page.set_viewport_size({'width':width, 'height':1000})
         page.goto('http://console.test/settings')
         search = page.get_by_label('Find a setting', exact=True)
-        playwright.expect(search).to_be_enabled()
         search.fill('mock input')
         rate = page.locator('[name="value-mock_input_rate"]')
-        playwright.expect(rate).to_be_visible()
+        playwright.expect(rate).to_be_visible()  # its section opens while a filter is on
         playwright.expect(page.locator('[name="value-timezone"]')).to_be_hidden()
-        page.get_by_label('Changed only', exact=True).check()
+        playwright.expect(page.get_by_text('1 setting shown', exact=True)).to_be_visible()
+        page.get_by_label('Changed only', exact=True).click()
         playwright.expect(page.locator('[data-settings-no-match]')).to_be_visible()
+        assert 'q=mock+input' in page.url and 'changed=1' in page.url
         page.get_by_role('button', name='Clear filters', exact=True).click()
+        assert page.url == 'http://console.test/settings'
+        page.locator('#settings-section-display-and-costs > summary').click()
         rate.fill('3.5')
         search.fill('mock input')
-        page.get_by_label('Changed only', exact=True).check()
+        page.get_by_label('Changed only', exact=True).click()
         playwright.expect(rate).to_be_visible()  # Unsent fields count as changed.
+        playwright.expect(page.get_by_text('Not saved', exact=True)).to_be_visible()
         page.get_by_role('button', name='Save display and costs', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Saved.')
+        section = page.locator('#settings-section-display-and-costs')
+        playwright.expect(section.get_by_role('status')).to_have_text('Saved.')
         playwright.expect(search).to_have_value('mock input')
-        playwright.expect(page.get_by_label('Changed only', exact=True)).to_be_checked()
         playwright.expect(rate).to_have_value('3.5')
+        playwright.expect(rate).to_be_visible()  # now a saved change
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.reload()
         playwright.expect(search).to_have_value('mock input')
-        playwright.expect(page.get_by_label('Changed only', exact=True)).to_be_checked()
-        playwright.expect(rate).to_be_visible()
-        assert page.locator('[aria-label="Settings sections"] a').count() >= 1
+        playwright.expect(page.get_by_label('Changed only', exact=True)).to_have_attribute('aria-checked', 'true')
+        playwright.expect(rate).to_have_value('3.5')
+        playwright.expect(page.get_by_text('Changed here by jordan', exact=False)).to_be_visible()
+        assert page.locator('[aria-label="Settings sections"] a').count() >= 2
+        page.get_by_role('button', name='Revert to file', exact=True).click()
+        playwright.expect(page.locator('[data-settings-no-match]')).to_be_visible()  # nothing changed is left
+        page.get_by_role('button', name='Clear filters', exact=True).click()
+        playwright.expect(rate).to_have_value('2.0')
+        assert not errors, errors
         browser.close()
 
 
-def test_filters_reapply_to_poll_replacements_without_touching_the_input(desk):
+@built
+def test_a_value_out_of_bounds_is_pointed_out_before_anything_is_sent(desk):
     server, _, _ = desk
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        page.goto('http://console.test/settings')
+        sent = []
+        page.on('request', lambda request: sent.append(request.url) if request.method == 'POST' else None)
+        page.goto('http://console.test/settings?q=mock+output')
+        output = page.locator('[name="value-mock_output_rate"]')
+        output.fill('-1')
         page.get_by_label('Find a setting', exact=True).fill('mock input')
-        page.evaluate('''() => {
-            const row = document.querySelector('[name="value-mock_output_rate"]').closest('.settings-row');
-            row.replaceWith(row.cloneNode(true));
-        }''')
-        playwright.expect(page.locator('[name="value-mock_output_rate"]')).to_be_hidden()
-        playwright.expect(page.locator('[name="value-mock_input_rate"]')).to_be_visible()
-        playwright.expect(page.get_by_label('Find a setting', exact=True)).to_have_value('mock input')
+        playwright.expect(output).to_be_hidden()
+        page.get_by_role('button', name='Save display and costs', exact=True).click()
+        playwright.expect(output).to_be_visible()  # the filters are cleared to show it
+        playwright.expect(output).to_be_focused()
+        assert page.evaluate("document.querySelector('[name=value-mock_output_rate]').validity.rangeUnderflow")
+        assert not sent and page.url == 'http://console.test/settings'
         browser.close()
 
 
@@ -67,18 +90,3 @@ def test_audio_defaults_reuse_rows_and_reset_through_the_original_form(desk):
     reset = server.post('/system/audio', data={'reset':'audio_lyrics_model'})
     assert reset.status_code == 200 and 'Applied immediately.' in reset.text
     assert 'value="chat" selected' in reset.text
-
-
-def test_no_javascript_keeps_the_native_settings_forms(desk):
-    server, _, _ = desk
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True)
-        page = browser.new_page(java_script_enabled=False)
-        from front_helpers import serve_browser_request
-        page.route('http://console.test/**', lambda route: serve_browser_request(server, 'http://console.test', route))
-        page.goto('http://console.test/settings')
-        playwright.expect(page.get_by_label('Find a setting', exact=True)).to_be_disabled()
-        playwright.expect(page.locator('form[action="/settings/weightroom"] button').first).to_be_visible()
-        assert 'value-mock_input_rate' in page.content()
-        browser.close()

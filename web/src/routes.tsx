@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { EventLog } from './pages/EventLog';
+import { Settings } from './pages/Settings';
 
 /**
  * The pages that have moved to React, by address. The server answers these addresses with this app
@@ -7,6 +8,7 @@ import { EventLog } from './pages/EventLog';
  */
 export const ROUTES: Record<string, ComponentType> = {
   '/log': EventLog,
+  '/settings': Settings,
 };
 
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */

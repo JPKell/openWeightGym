@@ -262,3 +262,24 @@ def caller(name: str, can=(), models=None) -> dict:
 
     group = replace(Group(), can=frozenset(can), models=None if models is None else tuple(models))
     return statement.caller_of(User(name, "group", group, identity=name + "-id"))
+
+
+def general_settings(browser, file_machine: str = "") -> dict:
+    """General settings as the React page reads them (`GET /api/v1/settings`)."""
+    from urllib.parse import quote
+
+    found = browser.get("/api/v1/settings" + (f"?file_machine={quote(file_machine, safe='')}" if file_machine else ""))
+    assert found.status_code == 200, found.text
+    return found.json()
+
+
+def setting_rows(found: dict) -> dict:
+    """General's rows by setting name."""
+    return {row["name"]: row for section in found["sections"] for program in section["programs"] for row in program["settings"]}
+
+
+def said(response) -> str:
+    """What a form handler said, from the address it sent the browser to (`?said=`), as the React pages show it."""
+    from urllib.parse import parse_qs, urlsplit
+
+    return parse_qs(urlsplit(str(response.url)).query).get("said", [""])[0]

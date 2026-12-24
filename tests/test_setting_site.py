@@ -1,4 +1,5 @@
 """Live site identity, escaped announcements and personal-first presentation defaults."""
+from front_helpers import said
 import json
 import time
 from datetime import UTC, datetime
@@ -50,7 +51,7 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
     server,wire,users=desk;sign_in(server,'jordan')
     name='Owner <img src=x onerror=alert(1)>'
     save(server,site_name=name,site_banner={'text':'<script>alert(1)</script> Maintenance','level':'danger','ends_at':''})
-    for path in ('/settings','/status','/chat','/sign-in','/no-such-page'):
+    for path in ('/settings/requests','/status','/chat','/sign-in','/no-such-page'):
         reply=server.get(path)
         assert 'Owner &lt;img' in reply.text and '<img src=x' not in reply.text,path
         assert '&lt;script&gt;alert(1)&lt;/script&gt; Maintenance' in reply.text,path
@@ -62,7 +63,7 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
     server.post('/settings/weightroom',data={'reset':'site_name'})
     assert '<span>openWeightGym</span>' in server.get('/status').text
     save(server,site_banner={'text':''})
-    assert 'id="site-banner"' not in server.get('/settings').text
+    assert 'id="site-banner"' not in server.get('/status').text
 
 
 def test_global_chat_model_or_role_yields_to_personal_explicit_and_permission_scope(desk,tmp_path):
@@ -145,8 +146,8 @@ def test_native_display_refusals_preserve_effective_policy_and_permissions(desk)
     for fields in ({'value-site_name':''}, {'value-default_palette':'"invented"'},
                    {'value-site_banner':'text = "Maintenance"\nlevel = "success"'}):
         response=server.post('/settings/weightroom',data={'return_to':'/settings',**fields})
-        assert response.status_code==400
-        assert '<span>Training room</span>' in response.text and 'said-box' in response.text
+        assert response.status_code==200 and 'failed=1' in str(response.url) and said(response)  # General shows why
+        assert '<span>Training room</span>' in server.get('/chat').text
     sign_in(server,'pat')
     assert server.post('/settings/weightroom',data={'value-site_name':'Unauthorized'}).status_code==403
     assert '<span>Training room</span>' in server.get('/chat').text

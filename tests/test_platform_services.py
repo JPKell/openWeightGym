@@ -12,6 +12,7 @@ from starlette.testclient import TestClient
 
 from loadcoach.platform_services import PlatformServices, SERVICE_SETTINGS
 from weightroom.navigation import navigation
+from front_helpers import general_settings, said, setting_rows
 from weightroom.app import load_settings
 from test_weightroom import desk, sign_in
 from test_setup_recovery import ROOT, one_function, script_functions, shell
@@ -45,9 +46,14 @@ def test_every_service_combination_keeps_navigation_consistent(images, speech, a
     assert ('/account/audio' in dict(account['links']).values()) == (speech or audio)
 
 
+def navigation_of(server):
+    """The console's navigation as its shell reads it, as text to look for links in."""
+    return server.get('/api/v1/shell?path=/settings').text
+
+
 def save_services(server, **choices):
     deadline = time.monotonic() + 5
-    while 'name="value-allow_image_generation"' not in server.get('/settings').text:
+    while 'allow_image_generation' not in setting_rows(general_settings(server)):
         assert time.monotonic() < deadline, 'WeightRoom did not report its settings'
         time.sleep(.02)
     return server.post('/settings/weightroom', data={'value-' + name: str(value).lower() for name, value in choices.items()})
@@ -57,10 +63,10 @@ def test_general_switches_apply_immediately_to_links_fragments_and_api_requests(
     server, wire, _ = desk
     sign_in(server, 'jordan')
     saved = save_services(server, **dict.fromkeys(SERVICE_SETTINGS, False))
-    assert saved.status_code == 200 and 'Platform services' in saved.text
+    assert saved.status_code == 200 and said(saved) == 'Saved.'
     for url in ('/chat/images', '/chat/music', '/chat/sounds', '/chat/speech', '/chat/transcribe', '/models/images',
                 '/models/audio', '/hub', '/civitai', '/voice', '/system/voice', '/account/audio'):
-        assert f'href="{url}"' not in saved.text, url
+        assert f'"{url}"' not in navigation_of(server), url
         assert server.get(url).status_code == 403, url
     models = server.get('/models?kind=all').text
     assert '?kind=image' not in models and '?kind=audio' not in models
@@ -74,7 +80,7 @@ def test_general_switches_apply_immediately_to_links_fragments_and_api_requests(
     assert api.get('/turnstile/artifacts/hub', headers=headers).status_code == 403
     # Re-enabling downloads keeps Hugging Face available and Civitai hidden while Images is off.
     restored = save_services(server, allow_model_downloads=True)
-    assert restored.status_code == 200 and 'href="/hub"' in restored.text and 'href="/civitai"' not in restored.text
+    assert restored.status_code == 200 and '"/hub"' in navigation_of(server) and '"/civitai"' not in navigation_of(server)
     hub = server.get('/hub')
     assert hub.status_code == 200 and 'href="/civitai"' not in hub.text
     assert api.post('/turnstile/artifacts/downloads', json={'repository': 'civitai/123/456'}, headers=headers).status_code == 403
@@ -83,8 +89,8 @@ def test_general_switches_apply_immediately_to_links_fragments_and_api_requests(
     invalid = api.post('/loadcoach/settings/weightroom', json={'allow_speech': 1}, headers=headers)
     assert invalid.status_code == 400, (invalid.json(), bool(wire.front.state.users.by_key(server.cookies['weightroom'])))
     # Reset uses the initial file/default value immediately, rather than retaining the previous false.
-    reset = server.post('/settings/weightroom', data={'reset': 'allow_image_generation'})
-    assert reset.status_code == 200 and 'href="/civitai"' in reset.text
+    reset = server.post('/api/v1/settings/weightroom', json={'reset': 'allow_image_generation'})
+    assert reset.status_code == 200 and '"/civitai"' in server.get('/api/v1/shell?path=/settings').text
 
 
 def test_file_defaults_and_saved_service_overrides_survive_restart(tmp_path):
@@ -107,9 +113,9 @@ def test_platform_services_remain_editable_with_compute_offline(desk):
     wire.off = True
     sign_in(server, 'jordan')
     saved = save_services(server, allow_image_generation=False)
-    assert saved.status_code == 200 and 'href="/chat/images"' not in saved.text
+    assert saved.status_code == 200 and '"/chat/images"' not in navigation_of(server)
     restored = save_services(server, allow_image_generation=True)
-    assert restored.status_code == 200 and 'href="/chat/images"' in restored.text
+    assert restored.status_code == 200 and '"/chat/images"' in navigation_of(server)
 
 
 @pytest.mark.parametrize('speech,audio', [(False, True), (True, False)])
@@ -201,11 +207,11 @@ def test_browser_save_refreshes_navigation_and_dynamic_audio_options(studio, wid
     page, _ = studio
     page.set_viewport_size({'width': width, 'height': 1000})
     page.goto('http://console.test/settings')
-    section = page.locator('[data-card-key="settings:Platform services"]')
-    section.locator('[name="value-allow_image_generation"][type="checkbox"]').uncheck()
-    section.locator('[name="value-allow_speech"][type="checkbox"]').uncheck()
+    section = page.locator('#settings-section-platform-services')
+    section.locator('#setting-weightroom-allow_image_generation').uncheck()
+    section.locator('#setting-weightroom-allow_speech').uncheck()
     section.get_by_role('button', name='Save platform services', exact=True).click()
-    playwright.expect(page).to_have_url('http://console.test/settings?said=Saved.')
+    playwright.expect(section.get_by_role('status')).to_have_text('Saved.')
     playwright.expect(page.locator('a[href="/chat/images"]')).to_have_count(0)
     playwright.expect(page.locator('a[href="/chat/speech"]')).to_have_count(0)
     playwright.expect(page.locator('a[href="/civitai"]')).to_have_count(0)

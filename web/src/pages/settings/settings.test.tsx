@@ -1,0 +1,116 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Settings } from '../Settings';
+import { dirty, saveBody, shown, type GeneralSettings, type SettingRow } from './api';
+
+// Radix measures its switches; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); history.replaceState(null, '', '/settings'); });
+
+const row = (name: string, more: Partial<SettingRow> = {}): SettingRow => ({
+  name, program: 'weightroom', id: `setting-weightroom-${name}`, label: name.replace(/_/g, ' '), show_key: true, when: 'now',
+  control: 'text', value: '', help: '', unit: '', placeholder: '', disabled: false, changed: null, refused: '', pending_since: null, ...more,
+});
+
+const general = (more: Partial<GeneralSettings> = {}): GeneralSettings => ({
+  title: 'General settings', groups: [{ label: 'Requests and queue', href: '/settings/requests' }],
+  references: [{ label: 'Settings history', href: '/settings/history' }], may_restart: true,
+  model_files: { nodes: [{ name: 'front', label: 'Control node', state: 'available' }], node: 'front',
+    locations: { models_folder: '/models', models_storage_folder: '' }, error: '', pending: false, offline: false, delivery_error: '' },
+  sections: [
+    { key: 'platform-services', title: 'Platform services', open: true, needs_restart: false, programs: [{ program: 'weightroom', restart_control: true, pending_since: null,
+      settings: [row('allow_speech', { control: 'switch', value: 'true', label: 'Speech' })] }] },
+    { key: 'display-and-costs', title: 'Display and costs', open: false, needs_restart: false, programs: [{ program: 'weightroom', restart_control: true, pending_since: null,
+      settings: [row('mock_input_rate', { control: 'number', value: '2.0', min: 0, max: 1000000, step: 'any', unit: '$ / M tokens', label: 'Input cost' }),
+        row('site_name', { value: 'openWeightGym', label: 'Site name', changed: { by: 'jordan', at: '2026-12-24T09:13:00Z' } })] }] },
+  ],
+  ...more,
+});
+
+/** The page against a stubbed server: answers GETs from `pages` and records each POST. */
+function serve(pages: Record<string, unknown>, answers: Record<string, { status: number; body: unknown }> = {}) {
+  const posts: { url: string; body: unknown }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    const path = String(url);
+    const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    if (path.startsWith('/auth/session')) return reply(200, { csrf_token: 'token', user: {} });
+    if (init.method === 'POST') {
+      posts.push({ url: path, body: JSON.parse(String(init.body)) });
+      const answer = answers[path] ?? { status: 200, body: { said: 'Saved.', changed: [] } };
+      return reply(answer.status, answer.body);
+    }
+    const key = Object.keys(pages).find((prefix) => path.startsWith(prefix));
+    return key ? reply(200, pages[key]) : reply(404, { error: { code: 'not_found', message: 'none' } });
+  }));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Settings /></QueryClientProvider>);
+  return posts;
+}
+const shell = { preferences: { timezone: 'UTC' } };
+
+describe('settings drafts', () => {
+  it('counts only real changes, and sends only those', () => {
+    const rate = row('mock_input_rate', { control: 'number', value: '2.0' });
+    const speech = row('allow_speech', { control: 'switch', value: 'true' });
+    expect(dirty(rate, { 'weightroom:mock_input_rate': '2.0' })).toBe(false);
+    expect(dirty(speech, { 'weightroom:allow_speech': false })).toBe(true);
+    expect(saveBody([rate, speech], { 'weightroom:mock_input_rate': '2.0', 'weightroom:allow_speech': false })).toEqual({ values: { allow_speech: false } });
+  });
+
+  it('finds a row by its words, and under Changed only by a saved, waiting, refused or unsent change', () => {
+    const rate = row('mock_input_rate', { help: 'What a mock input token costs.' });
+    expect(shown(rate, {}, ['mock', 'input'], false)).toBe(true);
+    expect(shown(rate, {}, ['timezone'], false)).toBe(false);
+    expect(shown(rate, {}, [], true)).toBe(false);
+    expect(shown(rate, { 'weightroom:mock_input_rate': '3' }, [], true)).toBe(true);
+    expect(shown(row('a', { refused: 'no' }), {}, [], true)).toBe(true);
+  });
+});
+
+describe('General settings page', () => {
+  it('saves a section with only what was typed, then says so', async () => {
+    const posts = serve({ '/api/v1/settings': general(), '/api/v1/shell': shell });
+    const rate = await screen.findByLabelText('Input cost');
+    fireEvent.change(rate, { target: { value: '3.5' } });
+    expect(screen.getByText('Not saved')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save display and costs' }));
+    await screen.findByText('Saved.');
+    expect(posts).toEqual([{ url: '/api/v1/settings/weightroom', body: { values: { mock_input_rate: '3.5' } } }]);
+  });
+
+  it('filters sections and keeps the filters in the address', async () => {
+    serve({ '/api/v1/settings': general(), '/api/v1/shell': shell });
+    const search = await screen.findByLabelText('Find a setting');
+    fireEvent.change(search, { target: { value: 'site' } });
+    expect(location.search).toBe('?q=site');
+    expect(document.getElementById('settings-section-platform-services')?.closest('[hidden]')).toBeTruthy();
+    expect((screen.getByLabelText('Site name') as HTMLInputElement).closest('[hidden]')).toBeNull();
+    expect(screen.getByText('1 setting shown')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(location.search).toBe('');
+  });
+
+  it('shows a refused value beside its setting and keeps what was typed', async () => {
+    serve({ '/api/v1/settings': general(), '/api/v1/shell': shell }, {
+      '/api/v1/settings/weightroom': { status: 422, body: { error: { code: 'validation_failed', message: 'site_name: too long', details: { fields: { site_name: 'too long' } } } } },
+    });
+    const name = await screen.findByLabelText('Site name');
+    fireEvent.change(name, { target: { value: 'x'.repeat(90) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save display and costs' }));
+    await screen.findByText('too long');
+    expect((screen.getByLabelText('Site name') as HTMLInputElement).value).toBe('x'.repeat(90));
+    expect(screen.getByText('site_name: too long')).toBeTruthy();
+  });
+
+  it('takes a change away with Revert to file', async () => {
+    const posts = serve({ '/api/v1/settings': general(), '/api/v1/shell': shell });
+    fireEvent.click(await screen.findByRole('button', { name: 'Revert to file' }));
+    await waitFor(() => expect(posts).toEqual([{ url: '/api/v1/settings/weightroom', body: { reset: 'site_name' } }]));
+  });
+
+  it('says when nothing has been reported yet', async () => {
+    serve({ '/api/v1/settings': general({ sections: [] }), '/api/v1/shell': shell });
+    expect(await screen.findByText('No settings reported yet')).toBeTruthy();
+  });
+});

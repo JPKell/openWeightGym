@@ -226,22 +226,29 @@ class ConsoleAuth:
         except Exception:  # noqa: BLE001 - the issuer not answering: the console session has still ended
             return None
 
-    def endpoint(self) -> AuthRoutes:
-        """An ASGI app to mount at /auth: suite-auth's /auth/login, /auth/callback, /auth/session and /auth/logout."""
-        return AuthRoutes(self)
+    def endpoint(self, own_session: Callable[[Request], Awaitable[Response]] | None = None) -> AuthRoutes:
+        """An ASGI app to mount at /auth: suite-auth's /auth/login, /auth/callback, /auth/session and /auth/logout.
+
+        Without an issuer, `own_session` answers `GET /auth/session` for the console's own sign-in, so the React
+        console reads who is signed in the same way either way."""
+        return AuthRoutes(self, own_session)
 
 
 class AuthRoutes:
     """suite-auth's routes while the console signs in through its issuer; 404 otherwise. Rebuilt when the settings change."""
 
-    def __init__(self, console: ConsoleAuth) -> None:
+    def __init__(self, console: ConsoleAuth, own_session: Callable[[Request], Awaitable[Response]] | None = None) -> None:
         """Serve `console`'s suite-auth."""
         self.console = console
+        self.own_session = own_session
         self.mounted: tuple[Any, Any] | None = None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Answer one request."""
         auth = await self.console.auth()
+        if auth is None and self.own_session and scope["type"] == "http" and scope["path"].rstrip("/").endswith(PREFIX + "/session"):
+            await (await self.own_session(Request(scope, receive)))(scope, receive, send)
+            return
         if auth is None:
             await Response(
                 "Single sign-on is not set up, so the console signs people in itself.", status_code=404, media_type="text/plain"
