@@ -2,8 +2,29 @@
 
 from itertools import combinations
 import math
+from typing import Any
 
 from loadcoach.gpu_type import is_integrated
+
+
+def automatic_placements(layouts: list[dict[str, Any]], eligible: list[str], allow_split: object) -> list[dict[str, Any]]:
+    """Every card choice for an automatic model: each single card, and each pair as a split.
+
+    As in admission, an automatic split needs its cards to itself, and a layout not yet measured
+    reserves its cards whole while it calibrates. Each placement carries its own curve.
+    """
+    placements = []
+    for layout in layouts:
+        split, measured = layout['need'] > 1, bool(layout['points'])
+        note = ' · '.join(filter(None, [
+            'Automatic split: needs these cards to itself' if split else '',
+            '' if not split or allow_split else 'automatic loading does not split this model; a saved set pins it',
+            '' if measured else 'Unmeasured at this placement: admission reserves whole cards to calibrate']))
+        for group in combinations(eligible, layout['need']):
+            placements.append({'cards': list(group), 'label': ' + '.join(group) + (' · split' if split else '') + ('' if measured else ' · unmeasured'),
+                               'points': layout['points'], 'guessed': layout['guessed'], 'exclusive': split or not measured,
+                               'whole': not measured, 'note': note})
+    return placements[:64]
 
 
 def workspace(known, status, fit_line, fit_cpu_mib):
@@ -55,29 +76,37 @@ def workspace(known, status, fit_line, fit_cpu_mib):
         placements = [{'cards': list(group), 'label': ' + '.join(group)} for group in combinations(eligible, need)][:64] if type(need) is int and need > 0 else []
         if need == 0:
             placements = [{'cards': [], 'label': 'System RAM'}]
+        if line.get('automatic'):
+            placements = automatic_placements(line['layouts'], eligible, model.get('allow_split'))
         original = model.get('cards') or (model.get('gpus') if isinstance(model.get('gpus'), list) else [])
         chosen = next((index for index, place in enumerate(placements) if place['cards'] == original), 0)
         rss = model.get('resident_measurements') or []
         if not rss:
             rss = [{'context': point['context'], 'rss_mib': point['rss_mib']} for point in model.get('measurements', []) if point.get('rss_mib') is not None]
         budget_ram = model.get('host_ram_budget_mib') or 0
+        # Unified-memory policy alone does not establish a measurable spill envelope.
+        spill = bool(model.get('engine', 'llama_cpp') == 'llama_cpp' and (known.get('memory_policy') or {}).get('ram_offload') and need)
+        # Host RAM is charged as admission charges it: an engine's declared budget (audio, image,
+        # hybrid llama.cpp), a CPU model's resident memory, or a spill that unified memory allows.
+        # A model wholly on its cards reserves none: its load-time RSS is mostly the mapped model
+        # file in page cache, which the kernel takes back.
         if budget_ram:
             ram_points = [[0, budget_ram]]
             ram_note = 'Fixed host RAM reservation'
-        elif rss:
+        elif rss and (need == 0 or spill):
             ram_points = [[point['context'], math.ceil(point['rss_mib'] * 1.1) + 64] for point in rss]
-            ram_note = 'Measured RSS plus admission growth margin' if need == 0 else 'Measured host RSS plus margin'
+            ram_note = 'Measured RSS plus admission growth margin' if need == 0 else 'Measured host RSS plus margin; unified memory may spill'
         elif need == 0:
             amount, _ = fit_cpu_mib(model)
             ram_points = [[0, amount]] if amount else []
             ram_note = 'Provisional fixed first-load bound; measure context growth'
         else:
             ram_points = []
-            ram_note = 'Host allocation unmeasured'
+            peak = max((point['rss_mib'] for point in rss), default=0)
+            ram_note = 'On its cards; no host RAM reserved' + (
+                f' (its {peak / 1024:.1f} GiB load-time RSS is mostly the mapped model file)' if peak else '')
         gpu_points = line['points']
-        unknown = (not placements or (need > 0 and not gpu_points) or (need == 0 and not ram_points))
-        # Unified-memory policy alone does not establish a measurable spill envelope.
-        spill = bool(model.get('engine', 'llama_cpp') == 'llama_cpp' and (known.get('memory_policy') or {}).get('ram_offload') and need)
+        unknown = (not placements or (need > 0 and not gpu_points and not line.get('automatic')) or (need == 0 and not ram_points))
         if spill and not ram_points:
             unknown = True
         if fixed and kind in ('image','video') and not (model.get('image_profile') or {}).get('qualified'):

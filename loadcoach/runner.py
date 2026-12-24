@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from dataclasses import dataclass, field
 from itertools import combinations
-from typing import Callable
+from typing import Any, Callable
 
 import httpx
 
@@ -320,6 +320,16 @@ class Runner:
     def layouts(self, settings: dict) -> list[dict]:
         """Keep explicit placements; for any, try one card and optionally a two-card split."""
         return engine_for(settings).model.layouts(settings, self.engine_cards(settings))
+
+    def planning_layouts(self, settings: dict[str, Any]) -> list[dict[str, Any]]:
+        """Automatic placement's one-card and two-card layouts, the split offered even when automatic loading does not split.
+
+        Each keeps the model's own allow_split, which is part of what its measurements are kept under."""
+        if settings.get("gpus") != "any":
+            return []
+        own = {key: value for key, value in settings.items() if key == "allow_split"}
+        found = self.layouts({**settings, "allow_split": True})
+        return [{**{key: value for key, value in layout.items() if key != "allow_split"}, **own} for layout in found]
 
     def measured_settings(self, model: str, settings: dict | None = None) -> dict:
         """Select one memory curve for display and measuring, keeping different layouts apart."""

@@ -1663,6 +1663,10 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
                     "sha256": library.file_hash(settings["flags"]["model"]),
                     # What it was seen to use on each of its cards, in MiB, and when. None until it has loaded once with these settings.
                     "placement_gpus": runner.needs(memory_settings),
+                    # Automatic placement's curves at one card and at a two-card split, for Dry fit.
+                    "layout_measurements": [{"gpus": layout["gpus"], "measurements": [
+                        {"context": point["context"], "mib": point["mib"]} for point in library.measurements(name, layout) if point["mib"]]}
+                        for layout in runner.planning_layouts(library.get(name) or {})],
                     "measured": (seen := library.measure(name, memory_settings)) and {"mib": seen["mib"], "at": datetime.fromtimestamp(seen["at"]).isoformat(timespec="seconds")},
                     "image_profile": (server.image_profile if server else None) or (seen or {}).get('image_profile'),
                     "context_loaded": server.settings["flags"]["ctx-size"] if server else None,

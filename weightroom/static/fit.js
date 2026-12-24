@@ -19,6 +19,9 @@
   const selected = () => models.filter(model => model.selected);
   const placement = model => model.placements[model.placement];
   const needed = resource => resource.id === '__cpu__' || selected().some(model => placement(model)?.cards.includes(resource.id));
+  // An automatic model's placement brings its own curve; an unmeasured one reserves its cards whole, as admission does.
+  const unknown = model => model.unknown || Boolean(placement(model)?.unknown);
+  const exclusiveOf = model => model.exclusive || Boolean(placement(model)?.exclusive);
   const account = document.documentElement.dataset.themeUser || 'anonymous';
   const storageKey = `weightroom-fit-v1:${account}:${data.machine}`;
   const message = value => {$('#fit-message').textContent = value;};
@@ -35,12 +38,16 @@
 
   function allocation(model) {
     const on = {};
-    (placement(model)?.cards || []).forEach((card, index) => {on[card] = interpolate(model.points, model.context || 0, index);});
+    const place = placement(model), points = place?.points || model.points;
+    (place?.cards || []).forEach((card, index) => {
+      const resource = resources.find(one => one.id === card);
+      on[card] = place.whole ? (resource?.budget ?? resource?.total ?? 0) : interpolate(points, model.context || 0, index);
+    });
     if (model.ram_points.length) on.__cpu__ = interpolate(model.ram_points, model.context || 0);
     return on;
   }
-  const memoryText = model => model.unknown ? 'Unknown / unqualified' : Object.entries(allocation(model))
-    .map(([id, amount]) => `${size(amount)} ${id === '__cpu__' ? 'RAM' : id}`).join(' + ');
+  const memoryText = model => unknown(model) ? 'Unknown / unqualified' : Object.entries(allocation(model))
+    .map(([id, amount]) => `${size(amount)} ${id === '__cpu__' ? 'RAM' : id}${id !== '__cpu__' && placement(model)?.whole ? ' (whole card)' : ''}`).join(' + ');
   const definition = () => selected().map(model => ({id: model.id, placement: placement(model)?.cards || [], context: model.context, locked: model.locked, override_limits: Boolean(model.override_limits)}));
   function keepDraft() {
     if (!data.available) return;
@@ -79,12 +86,12 @@
     let detail = 'No model is loaded. A fresh server review checks actual resources, holds and protected work.';
     const over = resources.filter(resource => resource.budget !== null && used[resource.id] > resource.budget + .001);
     const exclusive = resources.filter(resource => resource.id !== '__cpu__' && selected().filter(model => placement(model)?.cards.includes(resource.id)).length > 1 &&
-      selected().some(model => model.exclusive && placement(model)?.cards.includes(resource.id)));
+      selected().some(model => exclusiveOf(model) && placement(model)?.cards.includes(resource.id)));
     if (!data.available) {state = 'unknown'; title = 'Node unavailable'; detail = 'Capacity is unknown. Your browser draft is retained until this node reconnects.';}
     else if (!selected().length) {state = 'empty'; title = 'Choose a combination'; detail = 'Select models from the catalogue to plan them together.';}
     else if (invalid.size) {state = 'blocked'; title = 'Review context values'; detail = 'Use positive whole-number contexts. Enable Override limits for values outside a model’s configured range.';}
     else if (exclusive.length) {state = 'blocked'; title = 'Exclusive placement conflict'; detail = `A selected model requires ${exclusive.map(resource => resource.name).join(', ')} to itself.`;}
-    else if (selected().some(model => model.unknown) || resources.some(resource => needed(resource) && resource.budget === null)) {
+    else if (selected().some(unknown) || resources.some(resource => needed(resource) && resource.budget === null)) {
       state = 'unknown'; title = 'Combined fit is unknown'; detail = 'A selected profile or memory pool is unmeasured. Known reservations are shown without assuming missing values are zero.';
     } else if (over.length) {state = 'over'; title = 'Over the memory budget'; detail = over.map(resource => `${resource.name}: ${size(used[resource.id] - resource.budget)} over`).join(' · ');}
     return {state, title, detail, used};
@@ -134,8 +141,9 @@
         context.setAttribute('aria-describedby', bounds.id); override.setAttribute('aria-describedby', bounds.id);
       }
       row.querySelector('[data-memory]').textContent = memoryText(model);
-      row.querySelector('[data-memory]').title = model.ram_note + (model.guessed ? '; interpolated/estimated VRAM curve' : '');
-      row.querySelector('[data-evidence]').textContent = model.ram_note;
+      const guessed = placement(model)?.guessed ?? model.guessed;
+      row.querySelector('[data-memory]').title = model.ram_note + (guessed ? '; interpolated/estimated VRAM curve' : '');
+      row.querySelector('[data-evidence]').textContent = [placement(model)?.note, model.ram_note].filter(Boolean).join(' · ');
       return row;
     }));
     const shown = $$('#fit-picks tr').filter(row => !row.hidden).length;
@@ -147,7 +155,7 @@
   function renderCatalogue() {
     const query = $('#catalogue-search').value.toLowerCase(), filter = $('#catalogue-kind').value, order = $('#catalogue-sort').value;
     const visible = models.filter(model => (filter === 'all' || model.kind === filter) && `${model.name} ${model.engine}`.toLowerCase().includes(query));
-    const total = model => model.unknown ? Infinity : Object.values(allocation(model)).reduce((a, b) => a + b, 0);
+    const total = model => unknown(model) ? Infinity : Object.values(allocation(model)).reduce((a, b) => a + b, 0);
     visible.sort((a, b) => (order === 'memory' ? total(a) - total(b) : order === 'selected' ? Number(b.selected) - Number(a.selected) : 0) || a.name.localeCompare(b.name));
     const scroll = $('#catalogue-list').scrollTop;
     $('#catalogue-list').replaceChildren(...visible.map(model => {
@@ -159,7 +167,7 @@
       item.querySelector('[data-detail]').textContent = model.engine+(model.observed_gpu_mib?.length?' · observed '+model.observed_gpu_mib.map(value=>size(value)).join(' + ')+'; full bounds unqualified':'');
       item.title = model.enabled ? `${model.engine} · ${memoryText(model)}` : 'This model location is disabled.';
       item.querySelector('[data-catalogue-kind]').textContent = (KINDS[model.kind] || KINDS.llm).label;
-      item.querySelector('[data-catalogue-memory]').textContent = model.unknown ? 'Unknown' : size(total(model));
+      item.querySelector('[data-catalogue-memory]').textContent = unknown(model) ? 'Unknown' : size(total(model));
       return item;
     }));
     if (!visible.length) $('#catalogue-list').textContent = models.length ? 'No matches. Clear the search or change type.' : 'No local models. Add a model on this node first.';
@@ -201,7 +209,7 @@
       return row;
     }));
     $('#memory-notes').textContent = resources.filter(r => r.service_limit).map(r => `Service memory ceiling: ${size(r.service_limit)}; current cgroup room: ${r.service_available === null ? 'unknown' : size(r.service_available)}. RSS planning does not replace cgroup admission.`).join(' ');
-    $('#fit-auto').disabled = !data.available || invalid.size > 0 || !selected().some(model => !model.fixed && !model.locked) || selected().some(model => model.unknown) || resources.some(resource => needed(resource) && resource.budget === null);
+    $('#fit-auto').disabled = !data.available || invalid.size > 0 || !selected().some(model => !model.fixed && !model.locked) || selected().some(unknown) || resources.some(resource => needed(resource) && resource.budget === null);
     const submit = $('#fit-save button[value="save"]');
     if (submit) submit.disabled = !data.available || !selected().length || invalid.size > 0 || selected().length > data.max_members || selected().some(model => model.fixed && !model.profile);
     if ($('#fit-selection-message')) $('#fit-selection-message').textContent = selected().length > data.max_members ? `A named set supports up to ${data.max_members} models; reduce the selection before saving.` :

@@ -563,6 +563,13 @@ def fit_line(model: dict, cards: list[str]) -> dict:
     need = len(wanted) if isinstance(wanted, list) else wanted
     points = [[point["context"], point["mib"]] for point in model.get("measurements", []) if point["mib"] and len(point["mib"]) == need]
     fixed = model.get('engine') in ('sdcpp', 'audiocpp', 'whispercpp')
+    if model.get("gpus") == "any" and model.get("layout_measurements") and not fixed:
+        # Automatic placement: one card or a two-card split, each through its own measured curve.
+        layouts = [{"need": one["gpus"], **llm_curve(model, [[point["context"], point["mib"]] for point in one["measurements"]
+                                                             if point["mib"] and len(point["mib"]) == one["gpus"]])}
+                   for one in model["layout_measurements"]]
+        layouts.sort(key=lambda one: one["need"] != need)  # the layout automatic loading measured first
+        return {"cards": cards, "need": need, **llm_curve(model, points), "automatic": True, "layouts": layouts}
     if fixed:
         profile = model.get('image_profile') or {}
         if model.get('engine') == 'sdcpp' and not profile.get('qualified'):
@@ -571,12 +578,18 @@ def fit_line(model: dict, cards: list[str]) -> dict:
             points = [[0, [max(point[1][index] for point in points) for index in range(need)]]]
         return {'cards': wanted if isinstance(wanted, list) else cards, 'need': need,
                 'points': points, 'guessed': False, 'fixed': True}
+    return {"cards": wanted if isinstance(wanted, list) else cards, "need": need, **llm_curve(model, points)}
+
+
+def llm_curve(model: dict[str, Any], points: list[Any]) -> dict[str, Any]:
+    """A language model's measured points, with a second guessed from its file when only one was measured."""
+    points = [list(point) for point in points]
     guessed = len(points) == 1 and bool(model.get("size"))
     if guessed:
         # A file larger than what was measured is partly on the processor. Then a smaller context is taken to free nothing.
         share = min(1, model["size"] / 2**20 / sum(points[0][1]))
         points.insert(0, [0, [round(one * share) for one in points[0][1]]])
-    return {"cards": wanted if isinstance(wanted, list) else cards, "need": need, "points": points, "guessed": guessed}
+    return {"points": points, "guessed": guessed}
 
 
 def fit_cpu_mib(model: dict) -> tuple[int, bool]:

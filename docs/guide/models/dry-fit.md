@@ -20,7 +20,11 @@ Use an account with [model management](/docs/system/abilities#ability-manage-mod
 
 ## Options
 
-VRAM and system RAM are separate budgets. Image/audio profiles have fixed resource costs. **Apply settings** changes configuration without inference. **Apply, load and hold 10 minutes** additionally requests the reviewed set; its admission checks still protect active work and independent holds.
+VRAM and system RAM are separate budgets, charged as admission charges them. A language model wholly on its cards reserves no system RAM: the resident memory seen while it loads is mostly its mapped model file, which the system takes back. System RAM is reserved for CPU models (their measured resident memory), for a model with a **Host RAM budget** (hybrid and native MoE caching), and for GPU models when RAM offload is enabled. Image and audio profiles have fixed costs: their measured VRAM plus their whole host RAM cap, which their engines need beside the card.
+
+A model with automatic placement offers each card and, with two or more cards, each pair as a split. Every placement uses what was measured at that layout. A split needs its cards to itself. A placement not yet measured reserves its cards whole, because the first load there calibrates on empty cards. A split saved in a set loads at those cards even when the model's **Allow split across GPUs** is off; automatic loading then still uses one card.
+
+**Apply settings** changes configuration without inference. **Apply, load and hold 10 minutes** additionally requests the reviewed set; its admission checks still protect active work and independent holds.
 
 ## Limits and troubleshooting
 
