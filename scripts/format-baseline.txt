@@ -209,7 +209,6 @@ scripts/preview-models-designs.py
 scripts/preview-music-designs.py
 scripts/preview-node-designs.py
 scripts/preview-node-measurement-designs.py
-scripts/preview-operations-designs.py
 scripts/preview-reliability-designs.py
 scripts/preview-request-designs.py
 scripts/preview-role-designs.py
@@ -455,7 +454,6 @@ tests/test_node_measurement_designs.py
 tests/test_node_measurements.py
 tests/test_node_tls.py
 tests/test_observability.py
-tests/test_operations_designs.py
 tests/test_outside_page.py
 tests/test_outside.py
 tests/test_paired_json.py
@@ -552,7 +550,6 @@ tests/test_system_logs_designs.py
 tests/test_system_logs.py
 tests/test_table_benchmark.py
 tests/test_tasks.py
-tests/test_telemetry_design.py
 tests/test_telemetry_log_links.py
 tests/test_telemetry_workspace.py
 tests/test_themes.py

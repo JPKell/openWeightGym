@@ -3842,11 +3842,13 @@ shows its name, reading age and uptime. Its right column holds model pills, inst
 and engines from the same authorized inventory as Components, device capacity and Wake. The
 right column ends at Wake; service and power action buttons are removed. Engine pills show
 readiness/configuration, not inferred running processes. Graph range, hardware tabs and zoom survive polling.
+The page is the React console's (`web/src/pages/Telemetry.tsx`), reading `GET /api/v1/telemetry`.
 
 `history_groups()` in `weightroom/telemetry_workspace.py` arranges device series; `chart()` in
-`weightroom/app.py` prepares samples, units and heat limits. `telemetry-workspace.js` draws them
-with ECharts. Chart labels use the browser's timezone and tooltips include UTC. Missing samples
-remain absent while lines connect surrounding readings; low usage is green and high usage red.
+`weightroom/app.py` prepares samples, units and heat limits. `LineChart` in
+`web/src/components/LineChart.tsx` draws them as SVG. Chart times use the account's zone and the
+readout adds UTC. Missing samples remain absent while lines connect surrounding readings; low usage
+is the palette's success colour and high usage its danger colour.
 
 Power actions require `power`. Unless forced, LoadCoach first
 stops taking new requests and finishes its current work before a power change. Models unload before
@@ -4125,8 +4127,7 @@ HTTP 200; the active user-service process predates the deployment backup, confir
 restart during delivery. These live checks verify delivery, while
 the interaction checks used isolated apps in Chromium.
 
-Two things follow from pieces being put in after the page was loaded. `telemetry-workspace.js` redraws
-charts when fresh readings arrive and disposes of the old charts. `benchmarks.js` finds the tick
+One thing follows from pieces being put in after the page was loaded. `benchmarks.js` finds the tick
 boxes each time they are used, not once when the page opens. And htmx keeps no copy of a page
 for the Back button, which one line in `frame.html` tells it: going back loads the page again,
 so nothing that was on a page is left in the browser's store.
@@ -4140,7 +4141,6 @@ A table wider than a phone scrolls inside its own box. The page itself never scr
 | `echarts.min.js` | Apache ECharts 6.1.0, as fetched: 1,121,883 bytes. Not ours. Loaded only by a page that has charts |
 | `style.css` | Console layout and shared form styling |
 | `sort.js` | Sorting tables, and finding rows in one as you type, about seventy lines |
-| `telemetry-workspace.js` | Physical-host graphs, selection, zoom and refreshed readings |
 | `pieces.js` | What to do with the page that comes back when a form changes one piece, about twenty lines |
 
 ### In `app.py`

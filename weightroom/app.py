@@ -6091,12 +6091,15 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         name = request.path_params["name"]
         form = await typed(request)
         destination = form.get("return_to", "/telemetry")
-        # Back to the page the Wake button was on: telemetry, or any page's node notice. Only a local path.
-        if not re.fullmatch(r"/(?:[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.%-]+)*)?", destination):
+        # Back to the page the Wake button was on, with its query (a host's history range): telemetry, or any page's
+        # node notice. Only a local path; an earlier outcome in the query is replaced.
+        if not re.fullmatch(r"/(?:[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.%-]+)*)?(?:\?[^\r\n#]*)?", destination):
             destination = "/telemetry"
+        path, _, query = destination.partition("?")
+        kept = [(key, value) for key, value in parse_qsl(query, keep_blank_values=True) if key not in ("said", "failed")]
         answer = await ask("POST", "/turnstile/machines/" + quote(name, safe="") + "/wake", person.key)
         said = (f"Asked {name} to wake." if answer.is_success else answer.json()["error"]["message"])
-        return go(destination + "?" + ("" if answer.is_success else "failed=1&") + "said=" + quote(said))
+        return go(path + "?" + urlencode([*kept, *([] if answer.is_success else [("failed", "1")]), ("said", said)], quote_via=quote))
 
     async def physical_host_controls(person: Person, fingerprint: str, node: str = '') -> tuple[dict | None, str]:
         """Read a node's service/power controls only for its verified physical host."""
@@ -6128,18 +6131,24 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return go(destination + ('&' if '?' in destination else '?') +
                   ('failed=1&' if failed else '') + 'said=' + quote(message))
 
-    async def telemetry_workspace_page(request: Request, person: Person) -> Response:
-        """One physical-host workspace, with bounded history only for the selected host."""
+    async def telemetry_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/telemetry`: the physical hosts, the fleet's totals and, for a chosen host, its readings and history.
+
+        `identity` chooses a host: its fingerprint, or `unidentified:NODES` for a host that has not told one.
+        A fingerprint outside the current inventory shows its retained history only (`retained_only`).
+        `hours` (1/60 to 672, default 1) and `until` (an ISO instant; without a zone it is read in this
+        server's; empty means now) bound the history, drawn as 240 steps from `begin` to `end`.
+        `poll` is how often the page asks again, in seconds. `may_wake` says whether Wake buttons are offered.
+        """
         from weightroom.telemetry_workspace import hosts_view, fleet_summary, history_groups, number, component_pills
-        found = await fetch(request, person, "/turnstile/machines")
+        found = await api_fetch(person, "/turnstile/machines")
         if isinstance(found, Response):
             return found
         source_poll = float(found.get("poll_seconds", 10))
         source_poll = source_poll if math.isfinite(source_poll) and source_poll > 0 else 10
-        poll = max(5, min(source_poll, 60))
         hosts = hosts_view(found.get("hosts", []), source_poll)
         asked = request.query_params
-        identity = request.path_params.get("fingerprint") or asked.get("node")
+        identity = asked.get("identity", "")
         host = next((one for one in hosts if one["identity"] == identity), None) if identity else None
         summary = fleet_summary(hosts)
         try:
@@ -6147,69 +6156,76 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             if not math.isfinite(hours):
                 raise ValueError("Hours must be finite")
             hours = min(max(hours, 1 / 60), 672)
-            end = datetime.fromisoformat(asked['until']) if asked.get('until') else None
+            end = datetime.fromisoformat(asked["until"].replace("Z", "+00:00")) if asked.get("until") else None
             until = (end if end.tzinfo else end.replace(tzinfo=zone)).timestamp() if end else time.time()
         except (ValueError, OverflowError, OSError):
             hours, until = 1, time.time()
         past = {"begin": until - hours * 3600, "end": until, "step": hours * 3600 / 240, "series": {}}
         history_error = None
+        unknown = "That machine fingerprint is not known to the control node."
         if identity and host is None:
-            if not re.fullmatch(r'[0-9a-f]{64}', identity):
-                return page(request, 'refused.html', person, status=404, why='That machine fingerprint is not known to the control node.')
-            retained = await fetch(request, person, f'/turnstile/telemetry/{identity}/history',
-                                   params={'end': until, 'seconds': hours * 3600, 'points': 240})
+            if not re.fullmatch(r"[0-9a-f]{64}", identity):
+                return suite_errors.error_response(404, "not_found", unknown)
+            retained = await api_fetch(person, f"/turnstile/telemetry/{identity}/history",
+                                       params={"end": until, "seconds": hours * 3600, "points": 240})
             if isinstance(retained, Response):
                 return retained
-            reference = retained.get('host')
-            if not reference or reference.get('fingerprint') != identity:
-                return page(request, 'refused.html', person, status=404, why='That machine fingerprint is not known to the control node.')
+            reference = retained.get("host")
+            if not reference or reference.get("fingerprint") != identity:
+                return suite_errors.error_response(404, "not_found", unknown)
             host = hosts_view([reference], source_poll)[0]
             hosts.append(host)
             past = retained
         if host and host.get("fingerprint"):
-            if not host.get('retained_only'):
-                answer = await fetch(request, person, f"/turnstile/telemetry/{host['fingerprint']}/history?end={until}&seconds={hours * 3600}&points=240")
+            if not host.get("retained_only"):
+                answer = await api_fetch(person, f"/turnstile/telemetry/{host['fingerprint']}/history",
+                                         params={"end": until, "seconds": hours * 3600, "points": 240})
                 if isinstance(answer, Response):
-                    history_error = "History is temporarily unavailable. Current host readings are still shown. Retry with Refresh."
+                    history_error = "History is temporarily unavailable. Current host readings are still shown."
                 else:
                     past = answer
-            elif not any(value is not None for values in past.get('series', {}).values() for value in values):
-                history_error = 'No telemetry samples were retained for this physical host in the selected time range.'
+            elif not any(value is not None for values in past.get("series", {}).values() for value in values):
+                history_error = "No telemetry samples were retained for this physical host in the selected time range."
         groups = history_groups(host, past, chart) if host else []
-        query = [(key, value) for key, value in asked.multi_items() if key not in ('part', 'said', 'failed')]
-        refresh_url = request.url.path + '?' + urlencode([*query, ('part', 'workspace')])
-        graph_data = {"groups": groups, "begin": past["begin"], "end": past["end"], "step": past["step"],
-                      "identity": identity or "", "hours": hours, "until": asked.get("until", ""),
-                      "initial_group": 'gpu-' + asked['gpu'] if asked.get('gpu', '').isdigit() else 'processor'}
-        template = "telemetry_workspace.html" if asked.get("part") == "workspace" else "telemetry_host.html" if host else "machines.html"
-        if host and host.get('fingerprint') and not host.get('retained_only'):  # verify the exact physical host
-            snapshot, _ = await physical_host_controls(person, host['fingerprint'], next(iter(host.get('machines') or []), ''))
+        if host and host.get("fingerprint") and not host.get("retained_only"):  # the uptime of exactly this physical host
+            snapshot, _ = await physical_host_controls(person, host["fingerprint"], next(iter(host.get("machines") or []), ""))
             if snapshot:
-                uptime = number(snapshot.get('up_for'))
-                host['uptime'] = uptime if uptime is not None and uptime >= 0 else None
+                uptime = number(snapshot.get("up_for"))
+                host["uptime"] = uptime if uptime is not None and uptime >= 0 else None
         if host:
-            host['components'] = None
-            if 'manage-settings' in person.can and not host.get('retained_only'):
+            host["components"] = None
+            if "manage-settings" in person.can and not host.get("retained_only"):
                 try:
                     components, _ = await component_inventory(person)
                 except ServiceUnavailable:
                     components = None
                 if components is not None:
-                    host['components'] = component_pills(host, components)
-        return page(request, template, person, hosts=hosts, host=host, summary=summary, graph_data=graph_data,
-                    poll=poll, hours=hours,
-                    until=datetime.fromtimestamp(until, zone).replace(tzinfo=None).isoformat(timespec='seconds') if asked.get('until') else '',
-                    until_instant=datetime.fromtimestamp(until).astimezone().isoformat() if asked.get('until') else '',
-                    refresh_url=refresh_url,
-                    history_error=history_error, snapshot_at=time.time())
+                    host["components"] = component_pills(host, components)
+
+        def shown(one: dict[str, Any]) -> dict[str, Any]:
+            """A host without its raw snapshot, with its nodes as people read them."""
+            view = {key: value for key, value in one.items() if key not in ("telemetry", "services")}
+            view["machine_labels"] = [display.node_label(name) for name in one.get("machines", [])]
+            return view
+
+        return JSONResponse({
+            "hosts": [shown(one) for one in hosts], "summary": summary, "host": shown(host) if host else None,
+            "history": {"begin": past["begin"], "end": past["end"], "step": past["step"], "groups": groups} if host else None,
+            "history_error": history_error, "hours": hours,
+            "until": datetime.fromtimestamp(until, timezone.utc).isoformat().replace("+00:00", "Z") if asked.get("until") else "",
+            "poll": max(5, min(source_poll, 60)), "snapshot_at": datetime.now(timezone.utc).isoformat(),
+            "may_wake": "front-wake" in person.can,
+        }, headers={"cache-control": "no-store"})
 
     async def machines_page(request: Request, person: Person) -> Response:
-        """Open the fleet grid without automatically selecting a host."""
-        return await telemetry_workspace_page(request, person)
+        """The old Machines address: on to Telemetry, keeping what was asked."""
+        return go("/telemetry" + ("?" + request.url.query if request.url.query else ""))
 
     async def telemetry_host(request: Request, person: Person) -> Response:
-        """Open a bookmarkable host inside the same Telemetry workspace."""
-        return await telemetry_workspace_page(request, person)
+        """A host's bookmarkable address: the React Telemetry page for a fingerprint, otherwise not found."""
+        if not web_console.TELEMETRY_HOST.fullmatch(request.url.path):
+            return page(request, "refused.html", person, status=404, why="That machine fingerprint is not known to the control node.")
+        return await web_page(request, person)
 
     docs_search_cache = {}
 
@@ -6752,7 +6768,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/strip", for_people(strip_piece)),
             Route("/strip/stream", for_people(strip_stream)),
             route("/machines", machines_page),
-            route("/telemetry", machines_page),
             route("/telemetry/{fingerprint}", telemetry_host),
             Route("/telemetry/nodes/{name}/wake", for_people(wake_node), methods=["POST"]),
             Route('/alerts', for_people(alert_page)),
@@ -6790,6 +6805,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/apps", for_api(apps_api)),
             Route("/api/v1/components", for_api(components_api)),
             Route("/api/v1/fingerprints", for_api(fingerprints_api)),
+            Route("/api/v1/telemetry", for_api(telemetry_api)),
             Route("/api/v1/status", for_api(status_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),

@@ -1,6 +1,7 @@
 """Log links resolve exact historical hosts without borrowing another machine's readings."""
 
 import json
+import re
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
@@ -8,7 +9,7 @@ import pytest
 
 from loadcoach.log import Log
 from test_console_browser import browser_context, playwright
-from test_telemetry_workspace import HOST, fleet, payload, telemetry_server  # noqa: F401
+from test_telemetry_workspace import HOST, built, fleet, telemetry, telemetry_server  # noqa: F401
 from test_weightroom import desk, sign_in  # noqa: F401
 from turnstile.machines import Machines
 
@@ -20,13 +21,12 @@ REAL_HISTORY = Machines.history
 def test_historical_range_preserves_the_timezone_in_the_link(telemetry_server, until):
     server, (_, calls), _ = telemetry_server
     expected = datetime.fromisoformat(until).timestamp()
-    response = server.get('/telemetry/' + HOST, params={'until': until, 'hours': .5})
-    assert response.status_code == 200
-    data = payload(response)
+    data = telemetry(server, HOST, until=until, hours='0.5')['history']
     assert data['end'] == expected and data['begin'] == expected - 1800
     assert calls[-1][1:3] == (expected, 1800)
 
 
+@built
 def test_log_link_opens_its_exact_recorded_host_with_no_invented_samples(telemetry_server, tmp_path, monkeypatch):
     server, (_, calls), _ = telemetry_server
     log = Log(str(tmp_path / 'data/accounts.db'), keep_days=0)
@@ -58,19 +58,19 @@ def test_log_link_opens_its_exact_recorded_host_with_no_invented_samples(telemet
         playwright.expect(page.get_by_text('No telemetry samples were retained for this physical host in the selected time range.')).to_be_visible()
         assert page.locator('#history-range').evaluate('(form) => form.checkValidity()')
         assert calls[-1][0:3] == (RECORDED, recorded_at, 1800)
-        assert not page.locator('#host-view button', has_text='Wake').count()
+        assert not page.get_by_role('button', name=re.compile('^Wake')).count()  # retained history only: no controls
         for width in (1440, 768, 390, 320):
             page.set_viewport_size({'width': width, 'height': 1000})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
         assert not errors
         browser.close()
     # The log reference does not register a new active host or grant it to other users.
-    overview = server.get('/telemetry')
-    assert 'Recorded host ' + RECORDED[:12] not in overview.text
+    overview = telemetry(server)
+    assert not any(host['hostname'].startswith('Recorded host') for host in overview['hosts'])
     server.post('/sign-out'); sign_in(server, 'wanda')
-    assert server.get('/telemetry/' + RECORDED).status_code == 404
+    assert server.get('/api/v1/telemetry', params={'identity': RECORDED}).status_code == 404
     sign_in(server, 'jordan')
-    assert server.get('/telemetry/' + RECORDED).status_code == 200
+    assert telemetry(server, RECORDED)['host']['retained_only']
 
 
 def test_retained_samples_survive_missing_live_registration(telemetry_server, tmp_path, monkeypatch):
@@ -81,13 +81,12 @@ def test_retained_samples_survive_missing_live_registration(telemetry_server, tm
         log.db.execute('INSERT INTO machine_telemetry(fingerprint,at,numbers) VALUES(?,?,?)',
                        (RECORDED, until - 30, json.dumps({'processor load': 23})))
     monkeypatch.setattr(Machines, 'history', REAL_HISTORY)
-    response = server.get('/telemetry/' + RECORDED, params={'until': '2026-11-13T22:04:02Z', 'hours': .5})
-    assert response.status_code == 200 and 'Only retained history is shown' in response.text
-    data = payload(response)
+    answer = telemetry(server, RECORDED, until='2026-11-13T22:04:02Z', hours='0.5')
+    assert answer['host']['retained_only'] and answer['history_error'] is None
+    data = answer['history']
     processor = next(group for group in data['groups'] if group['id'] == 'processor')
     assert 23 in processor['charts'][0]['told']['values']
     assert data['end'] == until and data['begin'] == until - 1800
-    assert 'No telemetry samples were retained' not in response.text
 
 
 def test_retained_log_host_lookup_is_exact_and_owner_scoped(tmp_path):

@@ -5187,7 +5187,7 @@
    "method": "GET",
    "path": "/alerts",
    "handler": "alert_page",
-   "source": "weightroom/app.py:6525",
+   "source": "weightroom/app.py:6541",
    "abilities": [
     "manage-settings"
    ],
@@ -5265,7 +5265,7 @@
    "method": "GET",
    "path": "/api/v1/components",
    "handler": "components_api",
-   "source": "weightroom/app.py:6242",
+   "source": "weightroom/app.py:6258",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -5381,6 +5381,20 @@
    "returns": [
     "JSON",
     "stream"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/telemetry",
+   "handler": "telemetry_api",
+   "source": "weightroom/app.py:6134",
+   "abilities": [
+    "front-wake",
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
    ]
   },
   {
@@ -5850,7 +5864,7 @@
    "method": "GET",
    "path": "/docs",
    "handler": "docs_page",
-   "source": "weightroom/app.py:6216",
+   "source": "weightroom/app.py:6232",
    "abilities": [],
    "returns": [
     "page"
@@ -5889,7 +5903,7 @@
    "method": "GET",
    "path": "/docs/{section}",
    "handler": "docs_page",
-   "source": "weightroom/app.py:6216",
+   "source": "weightroom/app.py:6232",
    "abilities": [],
    "returns": [
     "page"
@@ -5900,7 +5914,7 @@
    "method": "GET",
    "path": "/docs/{section}/{topic}",
    "handler": "docs_page",
-   "source": "weightroom/app.py:6216",
+   "source": "weightroom/app.py:6232",
    "abilities": [],
    "returns": [
     "page"
@@ -5997,7 +6011,7 @@
    "method": "GET",
    "path": "/guide",
    "handler": "guide_moved",
-   "source": "weightroom/app.py:6220",
+   "source": "weightroom/app.py:6236",
    "abilities": [],
    "returns": [
     "redirect"
@@ -6199,10 +6213,10 @@
    "method": "GET",
    "path": "/machines",
    "handler": "machines_page",
-   "source": "weightroom/app.py:6206",
+   "source": "weightroom/app.py:6220",
    "abilities": [],
    "returns": [
-    "page"
+    "redirect"
    ]
   },
   {
@@ -6660,7 +6674,7 @@
    "method": "GET",
    "path": "/pulse",
    "handler": "pulse",
-   "source": "weightroom/app.py:6328",
+   "source": "weightroom/app.py:6344",
    "abilities": [],
    "returns": [
     "page"
@@ -6746,7 +6760,7 @@
    "method": "GET",
    "path": "/schedules",
    "handler": "schedules_page",
-   "source": "weightroom/app.py:6349",
+   "source": "weightroom/app.py:6365",
    "abilities": [
     "manage-settings"
    ],
@@ -7014,8 +7028,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/telemetry",
-   "handler": "machines_page",
-   "source": "weightroom/app.py:6206",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6083",
    "abilities": [],
    "returns": [
     "page"
@@ -7026,7 +7040,7 @@
    "method": "GET",
    "path": "/telemetry/{fingerprint}",
    "handler": "telemetry_host",
-   "source": "weightroom/app.py:6210",
+   "source": "weightroom/app.py:6224",
    "abilities": [],
    "returns": [
     "page"
@@ -7212,7 +7226,7 @@
    "method": "POST",
    "path": "/account/display",
    "handler": "choose_display",
-   "source": "weightroom/app.py:6319",
+   "source": "weightroom/app.py:6335",
    "abilities": [],
    "returns": [
     "redirect"
@@ -7359,7 +7373,7 @@
    "method": "POST",
    "path": "/alerts/{identifier}",
    "handler": "alert_action",
-   "source": "weightroom/app.py:6542",
+   "source": "weightroom/app.py:6558",
    "abilities": [
     "manage-settings"
    ],
@@ -8081,7 +8095,7 @@
    "method": "POST",
    "path": "/machine/power/{action}",
    "handler": "power_action",
-   "source": "weightroom/app.py:6295",
+   "source": "weightroom/app.py:6311",
    "abilities": [],
    "returns": [
     "other"
@@ -8092,7 +8106,7 @@
    "method": "POST",
    "path": "/machine/services/{name}/{action}",
    "handler": "act_on_service",
-   "source": "weightroom/app.py:6264",
+   "source": "weightroom/app.py:6280",
    "abilities": [
     "restart-services"
    ],
@@ -8436,7 +8450,7 @@
    "method": "POST",
    "path": "/schedules",
    "handler": "schedule_create",
-   "source": "weightroom/app.py:6444",
+   "source": "weightroom/app.py:6460",
    "abilities": [
     "manage-settings"
    ],
@@ -8450,7 +8464,7 @@
    "method": "POST",
    "path": "/schedules/{identifier}",
    "handler": "schedule_action",
-   "source": "weightroom/app.py:6492",
+   "source": "weightroom/app.py:6508",
    "abilities": [
     "manage-settings"
    ],
@@ -8464,7 +8478,7 @@
    "method": "POST",
    "path": "/schedules/{identifier}/edit",
    "handler": "schedule_edit",
-   "source": "weightroom/app.py:6464",
+   "source": "weightroom/app.py:6480",
    "abilities": [
     "manage-settings"
    ],

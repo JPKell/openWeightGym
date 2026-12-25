@@ -7,6 +7,7 @@ import { Fingerprints } from './pages/Fingerprints';
 import { PluginLogs } from './pages/PluginLogs';
 import { Settings } from './pages/Settings';
 import { Status } from './pages/Status';
+import { Telemetry } from './pages/Telemetry';
 import { VoiceDesktop } from './pages/VoiceDesktop';
 import { VoiceStatus } from './pages/VoiceStatus';
 
@@ -24,14 +25,18 @@ export const ROUTES: Record<string, ComponentType> = {
   '/status': Status,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
+  '/telemetry': Telemetry,
   '/voice/desktop': VoiceDesktop,
 };
 
 /** A conversation's own address: its number, or a temporary one's after "t". The other /chat/… pages are studios. */
 export const CONVERSATION = /^\/chat\/(t?\d{1,18})$/;
 
+/** A physical host's Telemetry page: its machine fingerprint (weightroom/web_console.py `TELEMETRY_HOST`). */
+export const TELEMETRY_HOST = /^\/telemetry\/[0-9a-f]{64}$/;
+
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */
 export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
-  return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : null);
+  return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry : null);
 }

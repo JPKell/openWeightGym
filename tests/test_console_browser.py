@@ -70,7 +70,7 @@ def browser_context(engine, server, **options):
                                   headers={'HX-Request': req.headers.get('hx-request', 'false'),
                                            **{name: value for name, value in req.headers.items() if name == 'x-csrf-token'}})
         landed = urlsplit(str(response.url))
-        if response.history and landed.path in web_console.MIGRATED:
+        if response.history and web_console.moved(landed.path):
             # A React page reads its own address (a control's `said`), so the browser goes there; a Jinja page is drawn in place.
             # (A redirect answered here would not be routed again, so a page sends the browser on.)
             there = json.dumps(landed.path + ('?' + landed.query if landed.query else ''))
@@ -121,7 +121,7 @@ def test_expired_telemetry_session_opens_one_login_and_keeps_password_focus(desk
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/telemetry')  # a page in the Jinja frame, whose strip htmx refreshes
+        page.goto('http://console.test/schedules')  # a page in the Jinja frame, whose strip htmx refreshes
         playwright.expect(page.locator('#strip .strip')).to_be_visible()
         server.cookies.clear()
         # A background refresh must navigate to sign-in, rather than nest a

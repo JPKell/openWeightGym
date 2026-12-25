@@ -140,7 +140,8 @@ def test_removed_registration_can_be_selected_and_retired_from_settings(metadata
     web = build_app(Settings(compute="http://front:8442", key=own, data=str(tmp_path / "web")), door(front.app, 8442))
     with TestClient(web) as server:
         server.cookies.set("weightroom", key)
-        assert "uninstalled" in server.get("/telemetry").text
+        hostnames = lambda: [host["hostname"] for host in server.get("/api/v1/telemetry").json()["hosts"]]
+        assert "uninstalled" in hostnames()
         selected = server.get("/compute-nodes?machine=removed")
         assert selected.status_code == 200 and "retained registration" in selected.text
         assert 'name="machine" value="removed"' in selected.text
@@ -148,10 +149,9 @@ def test_removed_registration_can_be_selected_and_retired_from_settings(metadata
         saved = server.post("/compute-nodes/lifecycle", data={"machine": "removed", "state": "retired"})
         assert saved.status_code == 200 and "is retired. Reachability:" in saved.text
         assert "Historical logs are preserved" in saved.text
-        assert "uninstalled" not in server.get("/telemetry").text
-        historical = server.get("/telemetry/" + fingerprint)
-        assert historical.status_code == 200 and 'Only retained history is shown' in historical.text
-        assert 'Wake removed' not in historical.text
+        assert "uninstalled" not in hostnames()
+        historical = server.get("/api/v1/telemetry", params={"identity": fingerprint})
+        assert historical.status_code == 200 and historical.json()["host"]["retained_only"]
         assert log.db.execute("SELECT COUNT(*) FROM events WHERE kind='service' AND what='uninstalled'").fetchone()[0] == 1
         assert log.db.execute("SELECT COUNT(*) FROM machine_hosts WHERE fingerprint=?", (fingerprint,)).fetchone()[0] == 1
 

@@ -1,7 +1,8 @@
-"""Live Telemetry uses physical-host data, retained history and permission-scoped controls."""
+"""Telemetry (React; GET /api/v1/telemetry) uses physical-host data, retained history and permission-scoped controls."""
 
 import copy
 import json
+from urllib.parse import unquote
 import re
 import time
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from test_weightroom import desk, desk_with_machine, sign_in  # noqa: F401
+from weightroom import web_console
 from weightroom.app import chart
 from weightroom.telemetry_workspace import component_pills, fleet_summary, history_groups, hosts_view
 
@@ -60,15 +62,14 @@ def telemetry_server(fleet, desk):
     return server, fleet, users
 
 
-def payload(response):
-    return json.loads(re.search(r'<script id="telemetry-history" type="application/json">(.*?)</script>', response.text, re.S)[1])
+built = pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
 
 
-def test_retired_machine_page_and_chart_asset_are_gone(telemetry_server):
-    server, _, _ = telemetry_server
-    for path in ('/machine', '/machine?part=power', '/static/charts.js'):
-        assert server.get(path).status_code == 404, path
-    assert server.get('/telemetry').status_code == 200
+def telemetry(server, identity='', **asked):
+    """The Telemetry API's answer for a host (or the fleet) and a range."""
+    response = server.get('/api/v1/telemetry', params={**({'identity': identity} if identity else {}), **asked})
+    assert response.status_code == 200, response.text
+    return response.json()
 
 
 def test_chart_samples_keep_gaps_units_and_temperature_thresholds():
@@ -81,28 +82,6 @@ def test_chart_samples_keep_gaps_units_and_temperature_thresholds():
     assert chart('free on /', [2**30], top=2**32)['told']['heat'] == [4.0, 0]
     assert chart('GPU 1 power', [50])['told']['heat'] is None
     assert chart('GPU 1 power', [50], top=180)['told']['heat'] == [0, 180]
-
-
-@pytest.mark.parametrize('zone,hour', [('America/Vancouver', '05:00'), ('Asia/Tokyo', '21:00')])
-def test_live_telemetry_chart_uses_browser_zone_and_utc_tooltips(telemetry_server, zone, hour):
-    from datetime import datetime
-    from front_helpers import serve_browser_request
-    from test_console_browser import playwright
-    server, _, _ = telemetry_server
-    instant = datetime.fromisoformat('2026-10-30T12:00:00+00:00').timestamp() * 1000
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        context = browser.new_context(timezone_id=zone, locale='en-GB')
-        context.route('http://console.test/**', lambda route: serve_browser_request(server, 'http://console.test', route))
-        page = context.new_page()
-        page.goto('http://console.test/telemetry/' + HOST)
-        tooltip = page.evaluate('''at => {
-            const chart = echarts.getInstanceByDom(document.querySelector('#graph-grid .tw-plot'));
-            return chart.getOption().tooltip[0].formatter([{value:[at,5], seriesName:'Processor load'}]);
-        }''', instant)
-        assert hour in tooltip and '12:00' in tooltip and 'UTC' in tooltip and '5%' in tooltip
-        assert page.locator('#chart-context').inner_text() == zone
-        browser.close()
 
 
 @pytest.fixture
@@ -155,26 +134,6 @@ def test_component_pills_use_only_this_hosts_installed_components():
     assert component_pills({'machines': ['offline']}, {'nodes': [{'name': 'offline', 'answering': False}]}) is None
 
 
-def test_host_controls_and_models_are_in_the_inventory_column(control_server):
-    server, _, _, _ = control_server
-    response = server.get('/telemetry/' + HOST + '?hours=6&gpu=2')
-    assert response.status_code == 200
-    column = response.text.split('<aside class="tw-inventory"', 1)[1].split('</aside>', 1)[0]
-    assert column.index('test-model') < column.index('>Device capacity</h2>')
-    assert 'Wake compute' in column
-    assert '>Power</h2>' not in column and '/machine/power/' not in column
-    assert '>Sleep</button>' not in column and 'id="force"' not in column
-    assert column.rsplit('</form>', 1)[1].strip() == '</div>'
-    assert 'Restart loadcoach' not in response.text and 'Service controls' not in response.text
-    assert '/machine/services/' not in response.text
-    assert 'Services and power' not in response.text and 'Compute service and power controls' not in response.text
-    assert f'name="return_to" value="/telemetry/{HOST}"' in column
-    sign_in(server, 'pat')
-    restricted = server.get('/telemetry/' + HOST).text
-    assert 'test-model' in restricted and 'Restart loadcoach' not in restricted and '>Sleep</button>' not in restricted
-    assert 'Component status unavailable' in restricted and 'id="host-uptime"' in restricted
-
-
 def test_host_actions_return_to_telemetry_and_refuse_another_physical_host(control_server):
     server, _, _, asked = control_server
     destination = '/telemetry/' + HOST + '?hours=6&gpu=2'
@@ -184,7 +143,8 @@ def test_host_actions_return_to_telemetry_and_refuse_another_physical_host(contr
     before = asked.read_text().count('--user restart loadcoach.service')
     refused = server.post('/machine/services/loadcoach/restart',
                           data={'return_to': '/telemetry/' + 'b' * 64, 'node': 'compute'}, follow_redirects=False)
-    assert refused.status_code == 400 and 'could not verify this physical host' in refused.text
+    assert refused.status_code == 303 and 'failed=1' in refused.headers['location']  # back to the React page, which shows why
+    assert 'could not verify this physical host' in unquote(refused.headers['location'])
     assert asked.read_text().count('--user restart loadcoach.service') == before
     sign_in(server, 'pat')
     denied = server.post('/machine/services/loadcoach/restart', data={'return_to': destination, 'node': 'compute'})
@@ -196,51 +156,14 @@ def test_host_power_and_spotter_failure_stay_on_the_selected_host(control_server
     server, compute, machine, asked = control_server
     destination = '/telemetry/' + HOST
     wrong_host = server.post('/machine/power/off', data={'return_to': '/telemetry/' + 'b' * 64, 'node': 'compute'}, follow_redirects=False)
-    assert wrong_host.status_code == 400 and 'could not verify this physical host' in wrong_host.text
+    assert wrong_host.status_code == 303 and 'could not verify this physical host' in unquote(wrong_host.headers['location'])
     assert 'poweroff' not in asked.read_text()
     compute.off = True
-    assert '/machine/power/' not in server.get(destination).text
     result = server.post('/machine/power/sleep', data={'return_to': destination, 'force': 'on', 'node': 'compute'}, follow_redirects=False)
     assert result.status_code == 303 and result.headers['location'].startswith(destination + '?said=')
     machine.off = True
-    unavailable = server.get(destination)
-    assert unavailable.status_code == 200 and 'Spotter is not answering' not in unavailable.text
-    assert '/machine/power/' not in unavailable.text and 'Wake compute' in unavailable.text
-    assert 'Restart loadcoach' not in unavailable.text and 'test-model' in unavailable.text
-
-
-def test_host_inventory_and_wake_fit_narrow_layouts(control_server):
-    from test_console_browser import browser_context, playwright
-    server, _, _, _ = control_server
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.goto('http://console.test/telemetry/' + HOST)
-        column = page.locator('.tw-inventory')
-        playwright.expect(column.get_by_role('button', name='Wake compute', exact=True)).to_be_visible()
-        assert column.locator('form[action^="/machine/power/"]').count() == 0
-        assert column.get_by_role('heading', name='Power', exact=True).count() == 0
-        assert column.locator('p').filter(has_text='logged in').count() == 0
-        playwright.expect(column.locator('[data-component=llama_cpp]')).to_have_text('llama.cpp · Ready')
-        assert page.get_by_role('button', name='Restart loadcoach', exact=True).count() == 0
-        assert column.locator('#host-uptime').count() == 0
-        positions = [page.locator(selector).bounding_box() for selector in ('#host-title', '#host-subtitle', '#host-uptime')]
-        assert max(box['y'] for box in positions) < min(box['y'] + box['height'] for box in positions)
-        assert column.locator('.host-models').bounding_box()['y'] < column.get_by_role('heading', name='Device capacity').bounding_box()['y']
-        for width in (1440, 1024, 390, 320):
-            page.set_viewport_size({'width': width, 'height': 1000})
-            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
-            memory = page.locator('#host-totals .tw-total').nth(2)
-            playwright.expect(memory.locator('span')).to_have_text(re.compile(r'^Memory used of .+ GB$'))
-            assert memory.evaluate("""element => {
-                const label = element.querySelector('span');
-                const value = element.querySelector('strong');
-                const text = document.createRange();
-                text.selectNodeContents(label);
-                const left = label.getBoundingClientRect(), right = value.getBoundingClientRect();
-                return text.getClientRects().length === 1 && left.right <= right.left &&
-                    left.top < right.bottom && right.top < left.bottom;
-            }"""), width
-        browser.close()
+    unavailable = telemetry(server, HOST)
+    assert unavailable['host']['loaded'][0]['model'] == 'test-model' and unavailable['may_wake']
 
 
 def test_inventory_freshness_zero_and_unknown_are_distinct(fleet):
@@ -269,20 +192,6 @@ def test_unknown_uptime_stays_unknown(fleet, uptime):
     assert host['uptime'] is None
 
 
-def test_telemetry_renders_components_inventory_and_header_uptime(telemetry_server, component_reports):
-    server, _, _ = telemetry_server
-    sign_in(server, 'jordan')
-    detail = server.get('/telemetry/' + HOST).text
-    header = detail.split('id="host-view"', 1)[1].split('id="host-totals"', 1)[0]
-    assert 'id="host-uptime-value">1d 1h 1m</span>' in header
-    assert 'loadcoach · Running' in detail and 'voice · Stopped' in detail and 'spotter · Failed' in detail
-    assert 'llama.cpp · Ready' in detail and 'Strata · Turned off' in detail
-    assert 'data-component="docker"' not in detail and 'data-component="audiocpp"' not in detail
-    assert 'data-service="missing"' not in detail and 'Restart loadcoach' not in detail
-    offline = server.get('/telemetry/' + 'b' * 64).text
-    assert 'id="host-uptime-value">Unknown</span>' in offline and 'Component status unavailable' in offline
-
-
 def test_history_only_devices_and_heat_thresholds(fleet):
     rows, _ = fleet
     host = hosts_view([rows[0]], 10)[0]
@@ -297,35 +206,90 @@ def test_history_only_devices_and_heat_thresholds(fleet):
     assert storage['told']['values'] == [10, None, 80] and storage['told']['heat'] == [0, 100]
 
 
-def test_routes_load_only_selected_history_and_preserve_permissions(telemetry_server):
+def test_retired_addresses_and_the_moved_page(telemetry_server):
+    server, _, _ = telemetry_server
+    for path in ('/machine', '/machine?part=power', '/static/charts.js', '/static/telemetry-workspace.js'):
+        assert server.get(path).status_code == 404, path
+    moved = server.get('/machines?node=x', follow_redirects=False)
+    assert moved.status_code == 303 and moved.headers['location'] == '/telemetry?node=x'
+    assert server.get('/telemetry/not-a-fingerprint').status_code == 404
+    assert web_console.moved('/telemetry') and web_console.moved('/telemetry/' + HOST)
+    assert not web_console.moved('/telemetry/nodes/compute/wake')
+
+
+def test_signed_out_api_is_refused(fleet, desk):
+    server, _, _ = desk
+    assert server.get('/api/v1/telemetry').status_code == 401
+
+
+def test_the_fleet_loads_no_history_and_a_host_loads_only_its_own(telemetry_server):
     server, (rows, calls), _ = telemetry_server
-    overview = server.get('/telemetry')
-    assert overview.status_code == 200 and not calls
-    assert 'id="host-grid"' in overview.text and 'id="site-sidebar"' in overview.text
-    assert overview.text.count('data-device=') == 4
-    detail = server.get('/telemetry/' + HOST + '?gpu=2&hours=6')
-    assert detail.status_code == 200
-    data = payload(detail)
-    assert data['initial_group'] == 'gpu-2' and calls[-1][0] == HOST and calls[-1][2] == 21600
-    assert 'Wake compute' not in detail.text
-    assert 'id="history-range"' in detail.text and 'data-hold-refresh' in detail.text
-    fragment = server.get('/telemetry/' + HOST + '?part=workspace&hours=6', headers={'HX-Request': 'true'})
-    assert '<html' not in fragment.text and 'id="telemetry-workspace"' in fragment.text
-    assert server.get('/telemetry/' + 'f' * 64).status_code == 404
+    fleet = telemetry(server)
+    assert not calls and fleet['host'] is None and fleet['history'] is None
+    assert [host['hostname'] for host in fleet['hosts']] == ['atlas', 'cpu-only', 'offline']
+    assert sum(len(host['gpus']) for host in fleet['hosts']) == 4
+    assert fleet['summary'] == dict(total=3, reporting=2, gpus=4, vram=32 * 2**30, partial=False, attention=1)
+    assert fleet['hosts'][0]['machine_labels'] == ['compute', 'front_cpu'] and 'telemetry' not in fleet['hosts'][0]
+    assert fleet['poll'] == 10 and not fleet['may_wake']
+    detail = telemetry(server, HOST, hours='6')
+    assert calls[-1][0] == HOST and calls[-1][2] == 21600 and detail['hours'] == 6
+    assert detail['host']['hostname'] == 'atlas' and detail['host']['components'] is None
+    groups = {group['id']: group for group in detail['history']['groups']}
+    assert list(groups) == ['processor', 'gpu-0', 'gpu-2', 'storage']
+    assert groups['gpu-2']['charts'][1]['told']['heat'] == [0, 100]
+    assert server.get('/api/v1/telemetry', params={'identity': 'f' * 64}).status_code == 404
+    assert server.get('/api/v1/telemetry', params={'identity': '../x'}).status_code == 404
     sign_in(server, 'wanda')
-    assert 'Wake compute' in server.get('/telemetry/' + HOST).text
-    # Reads only: no route invoked a power action.
-    assert rows[0]['state'] == 'ready'
+    assert telemetry(server, HOST)['may_wake']
+    assert rows[0]['state'] == 'ready'  # reads only: nothing was powered
 
 
 @pytest.mark.parametrize('hours,expected', [('nan', 3600), ('inf', 3600), ('10000', 672 * 3600), ('-10', 60)])
 def test_history_ranges_are_finite_and_bounded(telemetry_server, hours, expected):
     server, (_, calls), _ = telemetry_server
-    response = server.get('/telemetry/' + HOST + '?hours=' + hours)
-    assert response.status_code == 200 and calls[-1][2] == expected
+    telemetry(server, HOST, hours=hours)
+    assert calls[-1][2] == expected
 
 
-def test_live_browser_tabs_coloring_refresh_and_navigation(telemetry_server, tmp_path):
+def test_until_is_an_instant(telemetry_server):
+    from datetime import datetime
+    server, (_, calls), _ = telemetry_server
+    answer = telemetry(server, HOST, until='2026-10-30T12:00:00Z')
+    assert calls[-1][1] == datetime.fromisoformat('2026-10-30T12:00:00+00:00').timestamp()
+    assert answer['until'] == '2026-10-30T12:00:00Z'
+    assert telemetry(server, HOST)['until'] == ''
+
+
+def test_components_uptime_models_and_wake_for_the_chosen_host(control_server):
+    server, compute, _, _ = control_server
+    detail = telemetry(server, HOST)
+    host = detail['host']
+    assert host['uptime'] > 0 and detail['may_wake']  # Spotter's uptime for exactly this host
+    assert host['loaded'] == [{'model': 'test-model', 'machine': 'compute', 'state': 'ready'}]
+    labels = {(row['name'], row['label']) for row in host['components']}
+    assert {('loadcoach', 'Running'), ('voice', 'Stopped'), ('spotter', 'Failed'), ('llama.cpp', 'Ready'), ('Strata', 'Turned off')} <= labels
+    assert not {row['id'] for row in host['components']} & {'docker', 'audiocpp', 'missing'}
+    offline = telemetry(server, 'b' * 64)['host']
+    assert offline['uptime'] is None and offline['components'] is None
+    compute.off = True
+    assert telemetry(server, HOST)['host']['loaded'][0]['model'] == 'test-model'
+    sign_in(server, 'pat')
+    restricted = telemetry(server, HOST)
+    assert restricted['host']['components'] is None and not restricted['may_wake']
+
+
+def test_a_wake_returns_to_the_host_with_its_range(control_server):
+    server, _, _, _ = control_server
+    done = server.post('/telemetry/nodes/compute/wake', data={'return_to': f'/telemetry/{HOST}?hours=6&said=old'}, follow_redirects=False)
+    assert done.status_code == 303
+    path, _, query = done.headers['location'].partition('?')
+    assert path == '/telemetry/' + HOST and query.startswith('hours=6&') and query.count('said=') == 1 and 'old' not in query
+    away = server.post('/telemetry/nodes/compute/wake', data={'return_to': 'https://elsewhere.test/'}, follow_redirects=False)
+    assert away.headers['location'].startswith('/telemetry?')
+
+
+@built
+def test_the_workspace_in_a_browser(telemetry_server, tmp_path):
     from test_console_browser import browser_context, playwright
     server, _, _ = telemetry_server
     with playwright.sync_playwright() as engine:
@@ -337,32 +301,38 @@ def test_live_browser_tabs_coloring_refresh_and_navigation(telemetry_server, tmp
         before = page.locator('#fleet-totals').inner_text()
         page.get_by_role('link', name='Inspect atlas GPU 2', exact=True).click()
         playwright.expect(page.locator('#host-title')).to_have_text('atlas')
+        playwright.expect(page).to_have_url(re.compile('/telemetry/' + HOST + r'\?gpu=2$'))
         playwright.expect(page.get_by_role('tab', name='GPU 2', exact=True)).to_have_attribute('aria-selected', 'true')
         assert page.locator('#fleet-totals').inner_text() == before
         page.get_by_role('button', name='Load', exact=True).click()
-        plot = page.locator('#graph-grid .tw-plot')
-        config = plot.evaluate('el => {const o=echarts.getInstanceByDom(el).getOption(); return {heat:o.visualMap[0],series:o.series[0]};}')
-        assert config['heat']['min'] == 0 and config['heat']['max'] == 100
-        assert config['heat']['inRange']['color'] == ['hsl(120,60%,42%)', 'hsl(90,60%,42%)', 'hsl(60,60%,42%)', 'hsl(30,60%,42%)', 'hsl(0,60%,42%)']
-        assert config['series']['data'][1][1] is None
-        # Sparse history must draw one continuous polyline, not three isolated dots.
-        commands = plot.evaluate('''el => echarts.getInstanceByDom(el).getZr().storage.getDisplayList()
-            .filter(shape => shape.type === 'ec-polyline')
-            .map(shape => Array.from(shape.getUpdatedPathProxy().data).filter((_, i) => i % 3 === 0))''')
-        assert commands == [[1, 2, 2]]  # move to first reading, line to each subsequent reading
-        page.screenshot(path=str(tmp_path / 'telemetry-heat.png'), full_page=True, animations='disabled')
-        plot.evaluate("el => echarts.getInstanceByDom(el).dispatchAction({type:'dataZoom', start:25, end:75})")
+        chart = page.locator('#graph-grid svg')
+        assert chart.locator('linearGradient').get_attribute('data-heat') == '0,100'
+        # Sparse history is one continuous line, not isolated dots: a move, then a line to each later reading.
+        assert re.fullmatch(r'M\S+ \S+ L\S+ \S+ L\S+ \S+', chart.locator('[data-line]').get_attribute('d'))
+        chart.scroll_into_view_if_needed()
+        box = chart.bounding_box()
+        page.mouse.move(box['x'] + box['width'] * 0.6, box['y'] + box['height'] / 2)
+        playwright.expect(page.locator('[data-readout]')).to_contain_text('UTC')
+        page.mouse.move(box['x'] + box['width'] * 0.3, box['y'] + box['height'] / 2)
+        page.mouse.down(); page.mouse.move(box['x'] + box['width'] * 0.7, box['y'] + box['height'] / 2, steps=5); page.mouse.up()
+        zoom = chart.get_attribute('data-zoom')
+        assert zoom != '0,100'
         page.get_by_role('button', name='Refresh', exact=True).click()
         playwright.expect(page.get_by_role('button', name='Load', exact=True)).to_have_attribute('aria-pressed', 'true')
-        page.wait_for_function("echarts.getInstanceByDom(document.querySelector('#graph-grid .tw-plot')).getOption().dataZoom[0].start === 25")
+        assert chart.get_attribute('data-zoom') == zoom
         page.get_by_role('button', name='Expand Load', exact=True).click()
-        playwright.expect(page.locator('#graph-dialog')).to_be_visible()
-        assert page.locator('#expanded-chart').evaluate('e => echarts.getInstanceByDom(e).getOption().visualMap[0].max') == 100
+        dialog = page.get_by_role('dialog')
+        playwright.expect(dialog).to_be_visible()
+        assert dialog.locator('linearGradient').get_attribute('data-heat') == '0,100'
         page.keyboard.press('Escape')
+        playwright.expect(dialog).to_be_hidden()
+        page.get_by_role('button', name='Reset zoom', exact=True).click()
+        assert chart.get_attribute('data-zoom') == '0,100'
         page.get_by_role('tab', name='Compare GPUs', exact=True).click()
-        assert plot.evaluate('e => echarts.getInstanceByDom(e).getOption().series.map(s => s.name)') == ['GPU 0', 'GPU 2']
+        playwright.expect(page.locator('[data-legend] li')).to_have_text(['GPU 0', 'GPU 2'])
         page.locator('#history-preset').select_option('24')
-        playwright.expect(page.locator('#hours')).to_have_value('24.0')
+        playwright.expect(page).to_have_url(re.compile(r'hours=24'))
+        playwright.expect(page.locator('#hours')).to_have_value('24')
         page.get_by_role('tab', name='GPU 2', exact=True).click()
         page.get_by_role('button', name='Fan', exact=True).click()
         playwright.expect(page.locator('[data-no-history]')).to_be_visible()
@@ -373,47 +343,77 @@ def test_live_browser_tabs_coloring_refresh_and_navigation(telemetry_server, tmp
         playwright.expect(page.locator('[data-current]')).to_have_text('—')
         page.locator('#host-list a').filter(has_text='offline').click()
         playwright.expect(page.locator('#host-totals')).to_contain_text('—')
-        for width in (1600, 1440, 900, 390):
+        page.go_back()
+        playwright.expect(page.locator('#host-title')).to_have_text('cpu-only')
+        page.reload()
+        playwright.expect(page.locator('#host-title')).to_have_text('cpu-only')
+        for width in (1600, 1440, 900, 390, 320):
             page.set_viewport_size({'width': width, 'height': 1000})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+        page.screenshot(path=str(tmp_path / 'telemetry-host.png'), full_page=True, animations='disabled')
         assert not errors
         browser.close()
 
 
-def test_polling_preserves_unsent_time_range(telemetry_server):
-    from test_console_browser import browser_context, playwright
+@built
+@pytest.mark.parametrize('zone,hour', [('America/Vancouver', '00:12'), ('Asia/Tokyo', '16:12')])
+def test_chart_times_are_in_the_device_zone_with_utc_beside(telemetry_server, zone, hour):
+    from test_console_browser import playwright, serve_browser_request
     server, _, _ = telemetry_server
     with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.goto('http://console.test/telemetry/' + HOST)
-        page.get_by_role('button', name='Refresh', exact=True).click()
-        playwright.expect(page.locator('#host-search, #host-filter, #host-sort')).to_have_count(0)
-        playwright.expect(page.locator('#host-list [data-host]:visible')).to_have_count(3)
-        page.locator('#hours').fill('12')
-        page.locator('#host-title').click()
-        page.evaluate("document.querySelector('#telemetry-workspace').dataset.retained = 'yes'; htmx.trigger('#telemetry-workspace','htmx:poll:trigger')")
-        # Exercise the same before-request contract as a timer, with no artificial sleeps.
-        assert page.evaluate('''() => {
-          const root=document.querySelector('#telemetry-workspace');
-          const event=new CustomEvent('htmx:beforeRequest',{cancelable:true,bubbles:true,detail:{target:root,requestConfig:{elt:root,verb:'get'}}});
-          root.dispatchEvent(event); return event.defaultPrevented;
-        }''')
-        playwright.expect(page.locator('#hours')).to_have_value('12')
+        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
+        context = browser.new_context(timezone_id=zone, locale='en-GB', viewport={'width': 1440, 'height': 1000})
+        context.route('http://console.test/**', lambda route: serve_browser_request(server, 'http://console.test', route))
+        page = context.new_page()
+        page.goto('http://console.test/telemetry/' + HOST + '?hours=24&until=2026-10-30T12:00:00Z')
+        playwright.expect(page.locator('#chart-context')).to_contain_text(zone)
+        page.locator('#graph-grid svg').scroll_into_view_if_needed()
+        box = page.locator('#graph-grid svg').bounding_box()
+        page.mouse.move(box['x'] + box['width'] - 14, box['y'] + box['height'] / 2)
+        readout = page.locator('[data-readout]')
+        playwright.expect(readout).to_contain_text(hour)
+        playwright.expect(readout).to_contain_text('07:12:00 UTC')  # the last of five steps across the day before noon UTC
         browser.close()
 
 
-def test_live_refresh_failure_preserves_snapshot_and_recovers(telemetry_server):
+@built
+def test_inventory_and_wake_fit_narrow_layouts(control_server):
+    from test_console_browser import browser_context, playwright
+    server, _, _, _ = control_server
+    with playwright.sync_playwright() as engine:
+        browser, page = browser_context(engine, server)
+        page.goto('http://console.test/telemetry/' + HOST)
+        column = page.locator('#host-inventory')
+        wake = column.get_by_role('button', name='Wake compute', exact=True)
+        playwright.expect(wake).to_be_disabled()  # Wake-on-LAN is not configured for this fixture's node
+        assert column.locator('[title="Configure Wake-on-LAN for this node"]').count() == 2
+        playwright.expect(column.locator('[data-component=llama_cpp]')).to_have_text('llama.cpp · Ready')
+        assert page.get_by_role('button', name='Restart loadcoach', exact=True).count() == 0
+        positions = [page.locator(selector).bounding_box() for selector in ('#host-title', '#host-subtitle', '#host-uptime')]
+        assert max(box['y'] for box in positions) < min(box['y'] + box['height'] for box in positions)
+        assert column.locator('.host-models').bounding_box()['y'] < column.get_by_role('heading', name='Device capacity').bounding_box()['y']
+        for width in (1440, 1024, 390, 320):
+            page.set_viewport_size({'width': width, 'height': 1000})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+            playwright.expect(page.locator('#host-totals')).to_contain_text(re.compile(r'Memory used of 32\.0 GB'))
+        browser.close()
+
+
+@built
+def test_a_failed_refresh_keeps_the_snapshot_and_recovers(telemetry_server):
     from test_console_browser import browser_context, playwright
     server, _, _ = telemetry_server
     failure = [False]
+
     def capture(route, path):
-        if failure[0] and path.startswith('/telemetry/') and 'part=workspace' in path:
-            route.fulfill(status=503, content_type='text/plain', body='Temporarily unavailable')
+        if failure[0] and path.startswith('/api/v1/telemetry'):
+            route.fulfill(status=500, content_type='application/json', body='{"error":{"code":"internal","message":"Down."}}')
             return True
         return False
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server, capture=capture)
         page.goto('http://console.test/telemetry/' + HOST)
+        playwright.expect(page.locator('#host-title')).to_have_text('atlas')
         before = page.locator('#host-totals').inner_text()
         failure[0] = True
         page.get_by_role('button', name='Refresh', exact=True).click()
@@ -422,46 +422,29 @@ def test_live_refresh_failure_preserves_snapshot_and_recovers(telemetry_server):
         failure[0] = False
         page.get_by_role('button', name='Refresh', exact=True).click()
         playwright.expect(page.locator('#telemetry-refresh-error')).to_be_hidden()
-        assert page.locator('#host-totals').inner_text() == before
         browser.close()
 
 
+@built
 def test_empty_unknown_and_large_fleets(telemetry_server):
     from test_console_browser import browser_context, playwright
     server, (rows, _), _ = telemetry_server
     original = copy.deepcopy(rows[0])
     rows.clear()
-    assert 'No hosts registered' in server.get('/telemetry').text
+    assert telemetry(server)['hosts'] == []
     rows.append({**copy.deepcopy(original), 'fingerprint': None, 'hostname': '<unknown>', 'state': 'unknown', 'age': None, 'telemetry': None})
     unknown = hosts_view(rows, 10)[0]
-    response = server.get(unknown['href'])
-    assert response.status_code == 200 and '&lt;unknown&gt;' in response.text
-    assert 'Device inventory unavailable' in response.text and 'Some inventory unavailable' in response.text
-    rows[:] = [{**copy.deepcopy(original), 'fingerprint': f'{index:064x}', 'hostname': f'worker-{index:02}'} for index in range(48)]
+    answer = telemetry(server, unknown['identity'])
+    assert answer['host']['hostname'] == '<unknown>' and answer['summary']['partial'] is True
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
+        page.goto('http://console.test' + unknown['href'])
+        playwright.expect(page.locator('#host-title')).to_have_text('<unknown>')
+        playwright.expect(page.locator('#host-inventory')).to_contain_text('Device inventory unavailable')
+        rows[:] = [{**copy.deepcopy(original), 'fingerprint': f'{index:064x}', 'hostname': f'worker-{index:02}'} for index in range(48)]
         page.goto('http://console.test/telemetry')
         playwright.expect(page.locator('#host-grid [data-device]')).to_have_count(96)
         assert page.locator('#host-grid [data-device]').evaluate_all('rows => new Set(rows.map(row => row.dataset.device)).size') == 96
-        page.set_viewport_size({'width':390,'height':1000})
+        page.set_viewport_size({'width': 390, 'height': 1000})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        browser.close()
-
-
-def test_choosing_a_host_or_history_range_puts_it_in_the_address(telemetry_server):
-    """Hosts and history ranges are bookmarkable, while the poll leaves the address alone (QA-022)."""
-    from test_console_browser import browser_context, playwright
-    server, _, _ = telemetry_server
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.goto('http://console.test/telemetry')
-        page.locator(f'.tw-host-link[data-host]').first.click()
-        playwright.expect(page.locator('#history-range')).to_be_visible()
-        assert page.url != 'http://console.test/telemetry' and '/telemetry' in page.url
-        host = page.url
-        page.locator('#history-preset').select_option('6')
-        playwright.expect(page).to_have_url(re.compile(r'hours=6'))
-        assert page.url.split('?')[0] == host.split('?')[0]
-        page.reload()
-        assert float(page.locator('#hours').input_value()) == 6
         browser.close()

@@ -1281,9 +1281,8 @@ def test_the_strip_of_meters_is_on_every_page_until_someone_chooses_not_to_see_i
     strip = browser.get("/strip").text
     assert "<html" not in strip and "RAM" in strip and "CPU" in strip
     assert "temperature" not in strip
-    overview = browser.get("/telemetry").text
-    assert "No telemetry is available" in overview  # this fixture does not start turnstile's background poll
-    assert "temperature" not in overview
+    overview = browser.get("/api/v1/telemetry").json()
+    assert not any(host["has_inventory"] for host in overview["hosts"])  # this fixture does not start turnstile's background poll
 
     # Whether to see it is each person's own choice, kept with them on compute.
     account = browser.get("/account/appearance").text
@@ -1373,7 +1372,7 @@ def test_compute_service_actions_and_system_logs(desk_with_machine):
     assert denied.status_code == 403 and "Service actions require restart-services." in denied.text
     sign_in(browser, "jordan")
     done = browser.post("/machine/services/loadcoach/restart", data={"node": "compute"})
-    assert done.url.path == "/telemetry" and "Asked loadcoach to restart. It is now active." in done.text
+    assert done.url.path == "/telemetry" and said_by(done) == "Asked loadcoach to restart. It is now active."
     assert "--user restart loadcoach.service" in asked.read_text().splitlines()
     # What a service printed has a page of its own, reached from here: the latest lines, or those around a moment.
     printed = browser.get("/output?source=loadcoach").text
@@ -1393,7 +1392,7 @@ def test_compute_service_actions_and_system_logs(desk_with_machine):
     changed_logs = browser.get("/output").text
     assert "<option >apache</option>" in changed_logs and ">ollama</option>" not in changed_logs and ">docker</option>" not in changed_logs and ">nginx</option>" not in changed_logs
     blocked = browser.post("/machine/services/docker/restart", data={"node": "compute"})
-    assert blocked.status_code == 400 and "docker is not selected under WeightRoom settings." in blocked.text
+    assert blocked.url.path == "/telemetry" and said_by(blocked) == "docker is not selected under WeightRoom settings."
     around = browser.get("/output?source=kernel&at=2026-10-08T12:00:00&before=300&after=60")
     assert around.status_code == 200 and "<option selected>kernel</option>" in around.text and 'value="2026-10-08T12:00:00"' in around.text and 'value="300" aria-label="Seconds before"' in around.text
     assert browser.get("/output?at=noon").status_code == 400 and "spotter knows the services" in browser.get("/output?source=nothing").text
@@ -1408,17 +1407,17 @@ def test_with_loadcoach_down_and_the_machine_up_someone_can_still_sign_in_and_st
 
     # A sign-in from before still counts: the accounts are on this machine, and turnstile says whose key it is.
     assert landed(browser.get("/"))
-    off = browser.get("/telemetry")
+    off = browser.get("/account")  # a Jinja page, with the frame's notice
     assert off.status_code == 200 and "compute is not answering" in off.text
 
     # A fresh sign-in is checked by turnstile, here, whatever compute is doing.
     browser.post("/sign-out")
     assert "Wrong name or password." in sign_in(browser, "jordan", "wrong horse").text
     sign_in(browser, "jordan")
-    assert browser.get("/telemetry").status_code == 200
+    assert browser.get("/api/v1/telemetry").status_code == 200
     assert users.by_key(browser.cookies["weightroom"]).name == "jordan"  # a real session key, good at LoadCoach too once it is back
     started = browser.post("/machine/services/loadcoach/start", data={"node": "compute"})
-    assert started.url.path == "/telemetry" and "Asked loadcoach to start." in started.text
+    assert started.url.path == "/telemetry" and said_by(started).startswith("Asked loadcoach to start.")
     assert "--user start loadcoach.service" in asked.read_text()
 
     compute.off = False

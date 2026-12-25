@@ -95,8 +95,7 @@ def test_new_log_entries_include_physical_host_fingerprint():
     assert len(detail["machine_fingerprint"]) == 64
 
 
-def test_telemetry_cards_show_individual_devices_and_compact_nav_stays_unchanged():
-    from weightroom.telemetry_workspace import hosts_view
+def test_the_jinja_strip_shows_each_hosts_devices():
     pages = Path(__file__).parents[1] / "weightroom/pages"
     env = Environment(loader=FileSystemLoader(pages), autoescape=True)
     env.filters["worded"] = lambda value, name: "—" if value is None else worded(name, value)
@@ -107,13 +106,6 @@ def test_telemetry_cards_show_individual_devices_and_compact_nav_stays_unchanged
                 {"card": 0, "memory_used": 2**30, "memory_total": 2**31, "load": 100, "temperature": 99}],
                 "memory": {"used": 2**30, "total": 2**32},
                 "processor": {"load": 100, "temperature": 99}, "disks": []}}
-    card = env.get_template("telemetry_parts.html").module.host_tile(hosts_view([host], 10)[0])
-    assert 'GPU 0' in card and 'VRAM used' in card and '99°' in card and 'CPU 100%' in card
-    assert "qwen-test" in env.get_template("host_models.html").render(host=host)
-    host["loaded"] = []
-    assert "Empty" in env.get_template("host_models.html").render(host=host)
-    host["models_unknown"] = True
-    assert "Unavailable" in env.get_template("host_models.html").render(host=host)
     strip = env.get_template("strip.html").render(hosts=[host])
     assert "compute" in strip and "VRAM" in strip and "GPU" in strip and "host-state-ready" in strip
     assert "background-color: hsl(30 60% 42%)" in strip
@@ -156,8 +148,7 @@ def test_host_wake_controls_are_node_specific_and_explain_missing_configuration(
     assert 'disabled title="Configure Wake-on-LAN for this node"' in rendered
     assert '<p' not in rendered
     assert '<form' not in template.render(host=host, person=SimpleNamespace(can=set()))
-    assert '{% include "host_wake.html" %}' in (pages / 'telemetry_workspace.html').read_text()
-    assert "extends 'machines.html'" in (pages / 'telemetry_host.html').read_text()
+    assert "{% include 'host_wake.html' %}" in (pages / 'frame.html').read_text()  # each page's node notice
 
 
 def test_node_capacity_keeps_an_explicit_empty_model_device_policy():

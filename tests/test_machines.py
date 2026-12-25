@@ -87,13 +87,14 @@ def test_further_machines_are_read_and_checked(tmp_path):
             load_settings(file)
 
 
-def test_the_machines_page_lists_what_turnstile_reports(desk):
+def test_telemetry_lists_what_turnstile_reports(desk):
     from test_weightroom import sign_in
     browser, _, _ = desk
     sign_in(browser, "jordan")
-    shown = browser.get("/machines")
-    assert shown.status_code == 200 and "<h1 class=\"page-title wrap\">Telemetry</h1>" in shown.text
-    assert "compute" in shown.text and "No telemetry is available" in shown.text
+    assert browser.get("/machines", follow_redirects=False).headers["location"] == "/telemetry"
+    hosts = browser.get("/api/v1/telemetry").json()["hosts"]
+    assert "compute" in [name for host in hosts for name in host["machines"]]
+    assert not any(host["has_inventory"] for host in hosts)
 
 
 def test_models_are_one_by_file_hash_whatever_each_machine_calls_them():
