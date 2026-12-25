@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { Alerts } from './pages/Alerts';
 import { Apps } from './pages/Apps';
+import { Batches } from './pages/Batches';
 import { Chat } from './pages/Chat';
 import { Components } from './pages/Components';
 import { EventLog } from './pages/EventLog';
@@ -24,6 +25,7 @@ import { VoiceStatus } from './pages/VoiceStatus';
 export const ROUTES: Record<string, ComponentType> = {
   '/alerts': Alerts,
   '/apps': Apps,
+  '/batches': Batches,
   '/chat': Chat,
   '/fingerprints': Fingerprints,
   '/log': EventLog,

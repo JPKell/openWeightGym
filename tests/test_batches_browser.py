@@ -39,19 +39,21 @@ def records(desk, tmp_path):
 
 def test_filters_export_pagination_and_permissions_use_real_records(records):
     server, store, ids, _ = records
-    text = server.get('/batches?status=errors&owner=jordan&limit=1').text
-    assert '2 batches' in text and 'part=list' in text and 'status=errors' in text
-    assert 'BACKGROUND WORK' not in text and 'Track background requests' not in text
-    rows = list(csv.DictReader(io.StringIO(server.get('/batches?status=errors&owner=jordan&limit=1&export=csv').text)))
+    ledger = server.get('/api/v1/batches?status=errors&owner=jordan&limit=1').json()
+    assert ledger['total'] == 2 and ledger['pages'] == 2 and len(ledger['batches']) == 1
+    assert ledger['filters'] == {'q': '', 'status': 'errors', 'owner': 'jordan', 'sort': 'newest'} and ledger['person'] == 'jordan'
+    assert ledger['overview']['active'] == 3 and ledger['count'] == 6 and ledger['can_stop']
+    rows = list(csv.DictReader(io.StringIO(server.get('/api/v1/batches?status=errors&owner=jordan&limit=1&export=csv').text)))
     assert len(rows) == 2 and {row['id'] for row in rows} == set(ids[:2])
     sign_in(server, 'pat')
-    page = server.get('/batches')
-    assert 'Support triage' not in page.text and 'Private results' in page.text
-    rows = list(csv.DictReader(io.StringIO(server.get('/batches?owner=jordan&export=csv').text)))
+    names = {(row.get('metadata') or {}).get('name') for row in server.get('/api/v1/batches').json()['batches']}
+    assert 'Support triage' not in names and 'Private results' in names
+    rows = list(csv.DictReader(io.StringIO(server.get('/api/v1/batches?owner=jordan&export=csv').text)))
     assert not rows
     private = store.get(ids[1])['output_file_id']
     assert server.get('/batches/' + private).status_code == 404
-    assert server.post('/batches', data={'batch': ids[0], 'do': 'cancel'}).status_code == 400
+    refused = server.post('/batches', data={'batch': ids[0], 'do': 'cancel', 'return_to': '/batches?owner=pat'})
+    assert refused.url.params['failed'] == '1' and refused.url.params['owner'] == 'pat'
     assert store.get(ids[0])['status'] == 'in_progress'
 
 
@@ -62,55 +64,51 @@ def test_ledger_fits_themes_dialogs_and_retains_filters_during_refresh(records, 
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/batches')
+        expect(page.locator('#batch-visible-count')).to_have_text('6 batches')
         for width in (1440, 1024, 768, 390, 320):
             page.set_viewport_size({'width': width, 'height': 1000})
             for theme in ('light', 'dark'):
                 page.emulate_media(color_scheme=theme)
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, theme)
         page.set_viewport_size({'width': 1440, 'height': 1000})
-        assert page.locator('#batches-table').bounding_box()['y'] < 420
-        expect(page.locator('#batch-visible-count')).to_have_text('6 batches')
+        assert page.locator('#batches-table').bounding_box()['y'] < 620  # under the counts and filters, above the fold
         row = page.locator(f'tr[data-batch="{ids[0]}"]')
         expect(row.locator('[data-progress-label]')).to_have_text('2 / 3 processed')
         row.locator('[data-open]').click()
-        expect(page.locator('#detail-name')).to_have_text('Support triage')
-        expect(page.locator('#batch-detail-dialog [data-remaining]')).to_have_text('1')
+        dialog = page.get_by_role('dialog')
+        expect(dialog.locator('#detail-name')).to_have_text('Support triage')
+        expect(dialog.locator('[data-remaining]')).to_have_text('1')
+        expect(page).to_have_url(f'http://console.test/batches?inspect={ids[0]}')
         for width in (1440, 390, 320):
             page.set_viewport_size({'width': width, 'height': 1000})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        page.locator('#copy-id').click()
-        expect(page.locator('#copy-id')).to_have_text('Copied')
-        # A poll cannot dismiss the open record or a pending cancellation confirmation.
-        assert page.evaluate('''() => {
-          const target = document.getElementById('batches');
-          const event = new CustomEvent('htmx:beforeRequest', {bubbles:true,cancelable:true,
-            detail:{requestConfig:{elt:target},target}});
-          target.dispatchEvent(event); return event.defaultPrevented;
-        }''')
+        dialog.get_by_role('button', name='Copy ID').click()
+        expect(dialog.get_by_role('status')).to_contain_text('copy')
         page.keyboard.press('Escape')
+        expect(page.get_by_role('dialog')).to_have_count(0)
         page.set_viewport_size({'width': 1440, 'height': 1000})
         page.locator('#batch-status').select_option('errors')
         expect(page.locator('#batch-visible-count')).to_have_text('2 batches')
         page.locator('#batch-owner').select_option('jordan')
         page.locator('#batch-search').fill('Support')
         expect(page.locator('#batch-visible-count')).to_have_text('1 batch')
+        expect(page).to_have_url('http://console.test/batches?q=Support&status=errors&owner=jordan')
+        # The next poll shows new progress and keeps the filters.
         store.keep(ids[0], 2, 200, 'last-request', {'answer': 'done'})
-        page.evaluate('''() => {const target=document.getElementById('batches');
-          htmx.ajax('GET',target.getAttribute('hx-get'),{target:'#batches',swap:'outerHTML'});}''')
-        expect(page.locator('#batches-table [data-progress-label]')).to_have_text('3 / 3 processed')
+        expect(page.locator('#batches-table [data-progress-label]')).to_have_text('3 / 3 processed', timeout=8000)
         expect(page.locator('#batch-search')).to_have_value('Support')
         expect(page.locator('#batch-status')).to_have_value('errors')
-        assert page.locator('#batches-table time').first.evaluate('(time) => time.textContent === SuiteTime.format(time.dateTime, false)')
         page.screenshot(path=str(tmp_path / 'batch-ledger.png'), full_page=True)
         page.locator('#batch-search').fill('nothing matches')
         expect(page.locator('#batches-table')).to_contain_text('No matching batches')
         page.get_by_role('link', name='Clear', exact=True).click()
+        expect(page.locator('#batch-visible-count')).to_have_text('6 batches')
         page.locator(f'tr[data-batch="{ids[4]}"] [data-open]').click()
-        expect(page.locator('#detail-name')).to_contain_text('<img src=x')
+        expect(page.get_by_role('dialog').locator('#detail-name')).to_contain_text('<img src=x')
         assert page.evaluate('window.unsafe') is None
         page.keyboard.press('Escape')
-        page.locator('[data-batch-guide]').first.click()
-        expect(page.locator('#batch-submission')).to_have_attribute('open','')
+        page.locator('[data-batch-guide]').click()
+        expect(page.locator('#batch-example-upload')).to_be_visible()
         assert not errors
         browser.close()
 
@@ -121,12 +119,10 @@ def test_cancellation_keeps_partial_answers_filters_and_downloads(records):
         browser, page = browser_context(engine, server)
         page.goto('http://console.test/batches?owner=jordan')
         row = page.locator(f'tr[data-batch="{ids[0]}"]')
-        cancel = row.locator('[value="cancel"]')
-        cancel.click()
-        expect(cancel).to_have_text('Are you sure?')
+        row.get_by_role('button', name='Cancel Support triage').click()
         assert store.get(ids[0])['status'] == 'in_progress'
-        cancel.click()
-        expect(page.locator('.said-box')).to_contain_text('Cancelled.')
+        row.get_by_role('button', name='Cancel this batch?').click()
+        expect(page.get_by_text('Cancelled. The answers there were are kept')).to_be_visible()
         expect(page.locator('#batch-owner')).to_have_value('jordan')
         assert store.get(ids[0])['status'] == 'cancelled'
         row = page.locator(f'tr[data-batch="{ids[0]}"]')
@@ -137,5 +133,6 @@ def test_cancellation_keeps_partial_answers_filters_and_downloads(records):
         # Administrator sees others' rows, but only the owner can retrieve their files.
         page.goto('http://console.test/batches')
         other = page.locator(f'tr[data-batch="{ids[2]}"]')
+        expect(other).to_contain_text('Files visible to owner')
         expect(other.get_by_role('link', name='Answers', exact=True)).to_have_count(0)
         browser.close()

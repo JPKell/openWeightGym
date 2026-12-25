@@ -1836,32 +1836,33 @@ def test_the_batches_page_shows_how_far_each_has_got_and_gives_its_answers(live_
     batch = pat.post("/v1/batches", json={"input_file_id": file["id"], "endpoint": "/v1/chat/completions", "completion_window": "24h"}).json()
 
     sign_in(browser, "pat")
-    assert 'href="/batches"' in browser.get("/batches").text
+    assert browser.get("/batches").status_code == 200
+    listed = lambda: {row["id"]: row for row in browser.get("/api/v1/batches").json()["batches"]}  # noqa: E731
     deadline = time.monotonic() + 5
-    while "1 / 3 processed" not in browser.get("/batches?part=list").text and time.monotonic() < deadline:
+    while listed()[batch["id"]]["request_counts"]["completed"] < 1 and time.monotonic() < deadline:
         time.sleep(0.05)
-    listed = browser.get("/batches").text
-    assert f"data-id>{batch['id']}</code>" in listed and 'data-state="in_progress">Running' in listed and "1 / 3 processed" in listed and 'value="cancel"' in listed and '<span data-owner>pat</span>' in listed
-    assert "<html" not in browser.get("/batches?part=list").text and "/v1/files" in listed  # the list alone asks for itself again; how to hand one in is on the page
+    row = listed()[batch["id"]]
+    assert row["status"] == "in_progress" and row["request_counts"]["completed"] == 1 and row["user"] == "pat" and row["may_cancel"]
+    assert row["created_at"].endswith("+00:00")
 
     cancelled = browser.post("/batches", data={"batch": batch["id"], "do": "cancel"})
-    assert "Cancelled. The answers there were are kept" in cancelled.text
-    while "cancelled" not in browser.get("/batches?part=list").text and time.monotonic() < deadline + 5:
+    assert cancelled.url.path == "/batches" and cancelled.url.params["said"].startswith("Cancelled. The answers there were are kept")
+    while listed()[batch["id"]]["status"] != "cancelled" and time.monotonic() < deadline + 5:
         time.sleep(0.05)
-    after = browser.get("/batches?part=list").text
+    after = listed()[batch["id"]]
     output = pat.get(f"/v1/batches/{batch['id']}").json()["output_file_id"]
-    assert f'href="/batches/{output}">Answers</a>' in after and 'value="cancel"' not in after
+    assert after["output_file_id"] == output and after["may_download"] and not after["may_cancel"]
     answers = browser.get(f"/batches/{output}")
     assert answers.headers["content-disposition"] == f'attachment; filename="{output}.jsonl"' and json.loads(answers.text)["custom_id"] == "q0"
 
     # Someone who may see everyone's requests sees the batch, and how far it got. Its answers are pat's.
     browser.post("/sign-out")
     sign_in(browser, "jordan")
-    others = browser.get("/batches").text
-    assert f"data-id>{batch['id']}</code>" in others and "Answers</a>" not in others and browser.get(f"/batches/{output}").status_code == 404
+    others = listed()
+    assert batch["id"] in others and not others[batch["id"]]["may_download"] and browser.get(f"/batches/{output}").status_code == 404
     browser.post("/sign-out")
     sign_in(browser, "cam")
-    assert "No batches." in browser.get("/batches").text
+    assert browser.get("/api/v1/batches").json()["batches"] == []
 
 
 def finished_backup(browser, started):

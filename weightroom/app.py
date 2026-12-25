@@ -3037,27 +3037,31 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     # ---- batches -----------------------------------------------------------------------------
 
-    async def batches_page(request: Request, person: Person, said: str = "", failed: bool = False) -> Response:
-        """The batches this person may see: their own, or everyone's for someone who may see all requests."""
-        found = await fetch(request, person, "/loadcoach/batches")
+    async def batches_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/batches`: the batches this person may see, for the React Batches page: their own, or everyone's
+        for someone who may see all requests.
+
+        `q`, `status` (in_progress, completed, cancelling, cancelled, paused, or errors), `owner` and `sort` (newest,
+        oldest, errors, progress) filter them; `limit` and `page` page them. Each row says what this person may do with
+        it (`may_cancel`, `may_download`, `may_history`); every instant is an ISO instant in UTC. `export=csv`
+        downloads every matching batch instead."""
+        found = await api_fetch(person, "/loadcoach/batches")
         if isinstance(found, Response):
             return found
-        template = "batches_list.html" if request.query_params.get("part") == "list" else "batches.html"  # the list asking for itself again
         view = batch_views.workspace(found['batches'], person, request.query_params)
         if request.query_params.get('export') == 'csv':
             return Response(batch_views.export_csv(view['batches']), media_type='text/csv',
-                            headers={'content-disposition': 'attachment; filename="batches.csv"'})
+                            headers={'content-disposition': 'attachment; filename="batches.csv"', 'cache-control': 'no-store'})
         limit, current = controls(request.query_params)
         total = len(view['batches'])
         current = min(current, max(1, (total + limit - 1) // limit))
-        view['batches'] = view['batches'][(current - 1) * limit:current * limit]
-        query = {key: value for key, value in view['batch_filters'].items() if value}
-        query.update(limit=limit, page=current)
-        view['batch_return'] = '/batches?' + urlencode(query)
-        view['batch_poll'] = '/batches?' + urlencode({**query, 'part': 'list'})
-        return page(request, template, person, status=400 if failed else 200,
-                    **view, paging=pagination('/batches', request.query_params, total, limit, current),
-                    said=said or request.query_params.get("said", ""), failed=failed)
+        paging = pagination('/batches', request.query_params, total, limit, current)
+        return JSONResponse({
+            'batches': [batch_views.row(batch, person) for batch in view['batches'][(current - 1) * limit:current * limit]],
+            'total': total, 'page': current, 'pages': paging['pages'], 'limit': limit, 'sizes': paging['sizes'],
+            'filters': view['batch_filters'], 'owners': view['batch_owners'], 'overview': view['batch_overview'],
+            'count': view['batch_count'], 'can_stop': view['batch_can_stop'], 'person': person.name,
+        }, headers={'cache-control': 'no-store'})
 
     async def batch_do(request: Request, person: Person) -> Response:
         """Cancel a batch. What was answered so far is kept, and the rest is not asked."""
@@ -3065,10 +3069,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         destination = form.get('return_to', '/batches')
         if urlsplit(destination).path != '/batches' or urlsplit(destination).netloc or urlsplit(destination).scheme:
             destination = '/batches'
-        def batch_redirect(message):
-            """Retain only supported batch-ledger filters when returning action feedback."""
+        def batch_redirect(message: str, failed: bool = False) -> Response:
+            """Retain only supported batch-ledger filters when returning action feedback; a refusal is marked `failed`."""
             query = {key: value for key, value in parse_qsl(urlsplit(destination).query) if key in ('q', 'status', 'owner', 'sort', 'limit', 'page')}
-            return go('/batches?' + urlencode({**query, 'said': message}))
+            return go('/batches?' + urlencode({**query, 'said': message, **({'failed': '1'} if failed else {})}))
         if form.get("do") == "cancel-all":
             found = await fetch(request, person, "/loadcoach/batches")
             if isinstance(found, Response):
@@ -3084,12 +3088,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     failed += 1
             message = f"Stopped {cancelled} {'batch' if cancelled == 1 else 'batches'}. Completed answers are kept."
             if failed:
-                return await batches_page(request, person, message + f" Could not stop {failed} batches.", failed=True)
+                return batch_redirect(message + f" Could not stop {failed} batches.", failed=True)
             return batch_redirect(message)
         number = form.get("batch", "")
         answer = await ask("POST", batch_cancel_path(number, form.get("node")), person.key)
         if answer.status_code != 200:
-            return await batches_page(request, person, answer.json()["error"]["message"], failed=True)
+            return batch_redirect(answer.json()["error"]["message"], failed=True)
         return batch_redirect("Cancelled. The answers there were are kept, and the rest is not asked.")
 
     def batch_cancel_path(number: str, node: str | None) -> str:
@@ -6903,7 +6907,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/cloud-apis", cloud_apis_do, "POST"),
             route("/outside", outside_redirect),
             route("/outside", cloud_apis_do, "POST"),
-            route("/batches", batches_page),
+            route("/batches", web_page),
             route("/batches", batch_do, "POST"),
             route("/batches/{number}", batch_file),
             route("/hub", hub_page),
@@ -6923,6 +6927,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/usage", for_api(usage_api)),
             Route("/api/v1/reliability", for_api(reliability_api)),
             Route("/api/v1/requests", for_api(requests_api)),
+            Route("/api/v1/batches", for_api(batches_api)),
             Route("/api/v1/requests/{number:int}", for_api(request_api)),
             Route("/api/v1/log/{number:int}", for_api(entry_api)),
             Route("/api/v1/ask", for_api(ask_api), methods=["POST"]),

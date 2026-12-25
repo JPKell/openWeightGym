@@ -187,7 +187,6 @@ scripts/install-sdcpp.py
 scripts/install-suite-support.py
 scripts/preview-account-designs.py
 scripts/preview-audio-designs.py
-scripts/preview-batch-designs.py
 scripts/preview-benchmark-designs.py
 scripts/preview-benchmark-manage-designs.py
 scripts/preview-benchmark-results-designs.py
@@ -281,7 +280,6 @@ tests/test_audio_models_browser.py
 tests/test_audio_translations_browser.py
 tests/test_audio_translations.py
 tests/test_backups.py
-tests/test_batch_designs.py
 tests/test_batches_browser.py
 tests/test_batches.py
 tests/test_batch_history.py

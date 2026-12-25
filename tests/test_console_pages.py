@@ -211,10 +211,10 @@ def test_batches_stop_all_cancels_beyond_current_page_with_owner_scope_and_keeps
     original_output = batches.get(finished)['output_file_id']
     try:
         sign_in(browser, 'pat')
-        page = browser.get('/batches?limit=10').text
-        assert 'value="cancel-all" data-confirm-two>Stop all running</button>' in page and 'Page 1 of 2' in page
-        result = browser.post('/batches?limit=10', data={'do': 'cancel-all'})
-        assert result.status_code == 200 and 'Stopped 12 batches.' in result.text
+        ledger = browser.get('/api/v1/batches?limit=10').json()
+        assert ledger['can_stop'] and ledger['pages'] == 2 and len(ledger['batches']) == 10
+        result = browser.post('/batches', data={'do': 'cancel-all', 'return_to': '/batches?limit=10&page=2'})
+        assert result.url.params['said'].startswith('Stopped 12 batches.') and result.url.params['limit'] == '10' and 'failed' not in result.url.params
         assert all(batches.get(number)['status'] == 'cancelled' for number in own)
         assert batches.get(other)['status'] == 'in_progress'
         kept = batches.get(own[0])
@@ -222,11 +222,11 @@ def test_batches_stop_all_cancels_beyond_current_page_with_owner_scope_and_keeps
         assert b'kept' in batches.content(kept['output_file_id'])
         assert batches.get(finished)['status'] == 'completed'
         assert batches.get(finished)['output_file_id'] == original_output
-        assert 'Stopped 0 batches.' in browser.post('/batches', data={'do': 'cancel-all'}).text
+        assert browser.post('/batches', data={'do': 'cancel-all'}).url.params['said'].startswith('Stopped 0 batches.')
         another = batches.start('pat', '/v1/chat/completions', 'input', lines)['id']
         sign_in(browser, 'jordan')
         result = browser.post('/batches', data={'do': 'cancel-all'})
-        assert 'Stopped 2 batches.' in result.text
+        assert result.url.params['said'].startswith('Stopped 2 batches.')
         assert batches.get(other)['status'] == batches.get(another)['status'] == 'cancelled'
     finally:
         batches.db.close()
