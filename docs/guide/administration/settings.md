@@ -40,6 +40,14 @@ value outside a field's limits is pointed out before anything is sent, and a val
 shown under its field. **Model file locations** sets each node's model storage path: choose the node,
 then save. An empty time zone shows as **Not set · the default**. The page needs JavaScript.
 
+**Requests and queue**, **Retention and privacy**, **Alerts and notifications**, **Security and sign-in**,
+**Uploads and limits** and **Video settings** work the same way: the same search, **Changed only**, sections
+and saves. Each also lists **Per-node settings**, what every compute node holds for that page's settings,
+with a link to the node on Compute nodes. **Alerts and notifications** keeps each channel's credential
+write-only: **Save credential** replaces it, a blank field keeps it, and **Remove…** asks a second time. A
+credential the control node refuses is marked beside its field. **Prune the event log** also asks a second
+time before it removes anything.
+
 **Downloads and credentials → Download node** lists the control node and every configured compute node. Choose a node, then save its provider credentials. To download onto the control node, first set its storage folder under **General settings → Model file locations**; download destinations come from configured storage.
 
 **Security and sign-in → Connection security** shows how Turnstile listens. These settings are

@@ -106,7 +106,7 @@ def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
                 page.goto('http://console.test/account/logs')
                 page.locator('main .table thead th').first.wait_for()  # the list arrives after the page
                 header, nav, subtle = page.evaluate(read, 'main .table thead th')
-                page.goto('http://console.test/settings/limits')
+                page.goto('http://console.test/compute-nodes')  # a Jinja page with unit fields (setting_row.html)
                 page.locator('.input-group-text').first.wait_for(state='attached')
                 field, _, _ = page.evaluate(read, '.input-group-text')
                 colors = {'nav': nav, 'header': header, 'field': field, 'subtle': subtle}

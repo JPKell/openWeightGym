@@ -106,14 +106,14 @@ def test_pending_notice_and_control_restart_use_the_same_components_action(desk,
     changes.seen('turnstile', {'max_in_flight': {'value': 100, 'file': 100}}, started=1)
     changes.put('turnstile', 'max_in_flight', 101, 'operator')
     sign_in(browser, 'jordan')
-    response = browser.get('/settings/requests')
-    assert 'Waiting for restart since' in response.text
-    assert 'action="/machine/services/turnstile/restart"' in response.text
-    assert 'data-confirm-two' in response.text
+    found = browser.get('/api/v1/settings', params={'page': 'requests'}).json()
+    waiting = [program for section in found['sections'] for program in section['programs'] if program['pending_since']]
+    assert [program['program'] for program in waiting] == ['turnstile'] and waiting[0]['restart_control'] and found['may_restart']
     calls = []
     monkeypatch.setattr('weightroom.pairing.restart_program_later', lambda program: calls.append(program) or True)
     saved = browser.post('/machine/services/turnstile/restart', data={'control_node':'1', 'return_to':'/settings/requests'})
-    assert saved.status_code == 200 and 'Asked turnstile to restart.' in saved.text
+    from front_helpers import said
+    assert saved.status_code == 200 and saved.url.path == '/settings/requests' and said(saved).startswith('Asked turnstile to restart.')
     assert calls == ['turnstile']
     browser.post('/machine/services/ssh/restart', data={'control_node':'1'})
     browser.post('/machine/services/turnstile/stop', data={'control_node':'1'})

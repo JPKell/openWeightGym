@@ -978,9 +978,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Record a notification settings action in the existing event log."""
         observation_log.add('settings',what,person.name,**detail)
 
-    async def notification_render(request,person,said,failed):
-        """Render notification feedback on the Alerts settings surface."""
-        return await settings_page(request,person,said,failed,settings_section='alerts')
+    async def notification_render(request: Request, person: Person, said: str, failed: bool) -> Response:
+        """Send notification feedback to the Alerts settings page (React since phase 11), with the credential it names."""
+        refused = getattr(request.state, 'notification_refused', '')
+        return go('/settings/alerts?' + urlencode({'said': said, **({'failed': '1'} if failed else {}), **({'refused': refused} if refused else {})}))
 
     async def collect_alerts(key):
         """Observe existing APIs without inference, service actions or waking compute."""
@@ -3456,10 +3457,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             if not 1 <= days <= 36500:
                 raise ValueError
         except ValueError:
-            return go("/settings/retention?said=" + quote("Days must be a whole number from 1 through 36500."))
+            return go("/settings/retention?failed=1&said=" + quote("Days must be a whole number from 1 through 36500."))
         answer = await ask("POST", "/turnstile/log/prune", person.key or "", json={"days": days})
         if answer.status_code != 200:
-            return go("/settings/retention?said=" + quote("The event log was not pruned: " + answer.json().get("error", {}).get("message", "refused.")))
+            return go("/settings/retention?failed=1&said=" + quote("The event log was not pruned: " + answer.json().get("error", {}).get("message", "refused.")))
         return go("/settings/retention?said=" + quote(f"Pruned the event log to the last {days} days: {answer.json()['removed']} entries removed."))
 
     async def backup_preview(request: Request, person: Person) -> Response:
@@ -4091,22 +4092,56 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return found
 
     async def general_settings_api(request: Request, person: Person) -> Response:
-        """`GET /api/v1/settings`: General settings for the React console, in purpose sections, with Model file locations.
+        """`GET /api/v1/settings`: one settings group for the React console (`page`: general, requests, retention,
+        alerts, security, limits or video; General by default), in purpose sections.
 
-        `file_machine` chooses the node whose model storage is shown (the control node by default). Secret fields are
-        never reported; each row carries what the page needs to draw and check its control."""
+        General adds Model file locations (`file_machine` chooses the node whose model storage is shown, the control
+        node by default). The other groups add what each node reports for that group (`nodes`), and their own cards:
+        Retention the event-log prune days, Alerts the notification credentials (whether saved, never the value) and
+        deliveries, Security the read-only connection values. Secret fields are never reported; each row carries what
+        the page needs to draw and check its control."""
         if 'manage-settings' not in person.can:
             return suite_errors.error_response(403, "forbidden", "Your account may not manage settings.")
+        section = request.query_params.get('page') or 'general'
+        if section not in settings_views.GROUPS:
+            return suite_errors.error_response(404, "not_found", "That settings page does not exist.")
         found = await api_fetch(person, "/loadcoach/settings")
         if isinstance(found, Response):
             return found
-        programs = settings_views.filtered(control_node_programs(found['programs']), 'general')
-        files = await model_file_locations(person, request.query_params.get('file_machine', ''))
-        return JSONResponse({'title': settings_views.PAGES['general'][0], 'groups': settings_views.GENERAL_LINKS,
-                             'references': settings_views.REFERENCE_LINKS,
-                             'sections': settings_views.sections_view(programs, THIRD_PARTY_SERVICES),
-                             'may_restart': 'restart-services' in person.can, 'model_files': files},
-                            headers={'Cache-Control': 'no-store'})
+        programs = settings_views.filtered(control_node_programs(found['programs']), section)
+        body: dict[str, Any] = {'page': section, 'title': settings_views.PAGES[section][0], 'groups': settings_views.GENERAL_LINKS,
+                                'references': settings_views.REFERENCE_LINKS,
+                                'sections': settings_views.sections_view(programs, THIRD_PARTY_SERVICES),
+                                'may_restart': 'restart-services' in person.can, 'model_files': None,
+                                'nodes': {'settings': [], 'unavailable': []}}
+        if section == 'general':
+            body['model_files'] = await model_file_locations(person, request.query_params.get('file_machine', ''))
+            return JSONResponse(body, headers={'Cache-Control': 'no-store'})
+        machines_answer = await ask('GET', '/turnstile/machines', person.key or '')
+        choices = machines_answer.json().get('machines', []) if machines_answer.is_success else []
+        answers = await asyncio.gather(*(ask('GET', '/turnstile/machines/' + quote(machine['name'], safe='') + '/settings', person.key or '') for machine in choices))
+        for machine, answer in zip(choices, answers):
+            reported: dict[str, Any] = answer.json() if answer.is_success else {'unavailable': True}
+            body['nodes']['settings'].extend({'node': row['node'], 'program': row['program'], 'name': row['setting']['name'], 'label': row['label'],
+                                              'value': row['value_text'], 'changed': bool(row['setting'].get('changed')),
+                                              'restart': row['setting'].get('when') == 'restart'}
+                                             for row in settings_views.node_rows(machine['name'], reported.get('programs', []), section))
+            if reported.get('unavailable'):
+                body['nodes']['unavailable'].append(machine['name'])
+        if section == 'retention':
+            days = next((row['value'] for program in programs if program['program'] == 'turnstile'
+                         for row in program['settings'] if row['name'] == 'keep_days'), None)
+            body['prune_days'] = int(days) if isinstance(days, int | float) and days else 365
+        if section == 'alerts':
+            found_notifications = notification_context(notifications)
+            body['notifications'] = {'credentials': settings_views.credentials_view(found_notifications['notification_credentials'], found_notifications['notification_key_status']),
+                                     'deliveries': settings_views.deliveries_view(found_notifications['notification_deliveries'])}
+        if section == 'security':
+            body['proxy_warning'] = bool(not settings.trusted_proxies and found.get('security_status', {}).get('proxy_warning', False))
+            body['machine_values'] = settings_views.machine_values_view(
+                [{**program, 'settings': [row for row in program['settings'] if row['name'] in settings_views.SECURITY_NAMES]}
+                 for program in found['programs'] if any(row['name'] in settings_views.SECURITY_NAMES for row in program['settings'])])
+        return JSONResponse(body, headers={'Cache-Control': 'no-store'})
 
     async def settings_save_api(request: Request, person: Person) -> Response:
         """`POST /api/v1/settings/{program}`: save one program's typed values, or take one change away.
@@ -4198,7 +4233,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                      'Saved. Restart LoadCoach on that machine to apply the file paths.')
 
     async def settings_page(request: Request, person: Person, said: str = "", failed: bool = False, typed_in: dict | None = None, opened: str = "", settings_section: str = "", **unused) -> Response:
-        """Render program settings with secret fields removed."""
+        """Downloads and credentials (the last settings group drawn by Jinja), with secret fields removed; Machine
+        configuration and Settings history have their own pages, and the React groups are sent their message."""
         if 'manage-settings' not in person.can:
             return page(request, 'refused.html', person, status=403, why='Your account may not manage settings.')
         section = settings_section or request.path_params.get('section', 'general')
@@ -4208,18 +4244,16 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return await machine_configuration_page(request, person)
         if section == 'history':
             return await settings_history_page(request, person)
-        if section == 'general':  # the React console's page now (phase 11): a failed save lands there with its message
+        if section in settings_views.GROUPS:  # the React console's pages now (phase 11): a failed save lands there with its message
             query = {'said': said or request.query_params.get('said', ''), 'failed': '1' if failed else '',
                      'file_machine': (typed_in or {}).get('file_machine', '') or request.query_params.get('file_machine', '')}
-            return go('/settings?' + urlencode({name: value for name, value in query.items() if value}))
+            return go(settings_views.PAGES[section][1] + '?' + urlencode({name: value for name, value in query.items() if value}))
         try:
             found = await fetch(request, person, "/loadcoach/settings")
         except ServiceUnavailable:
             found = {'programs': []}
         if isinstance(found, Response):
             return found
-        security_programs = [{**program, 'settings':[row for row in program['settings'] if row['name'] in ('secure', 'origins', 'trusted_proxies')]}
-                             for program in found['programs'] if any(row['name'] in ('secure', 'origins', 'trusted_proxies') for row in program['settings'])] if section == 'security' else []
         found['programs'] = settings_views.filtered(control_node_programs(found['programs']), section)
         nodes = await ask('GET', '/turnstile/machines', person.key)
         summaries = []
@@ -4246,11 +4280,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     settings_title=settings_views.PAGES[section][0], settings_section=section,
                     settings_return_to=settings_views.PAGES[section][1], programs=found['programs'],
                     node_settings=summaries, unavailable_nodes=unavailable, selected_machine=selected, **download_context,
-                    security_programs=security_programs,
-                    proxy_warning=not settings.trusted_proxies and found.get('security_status',{}).get('proxy_warning',False),
                     said=said or request.query_params.get('said', ''), failed=failed,
-                    typed_in=typed_in or {}, opened=opened or request.query_params.get('open', ''),
-                    **(notification_context(notifications,refused=getattr(request.state,'notification_refused','')) if section=='alerts' else {}))
+                    typed_in=typed_in or {}, opened=opened or request.query_params.get('open', ''))
 
     async def image_settings_page(request: Request, person: Person) -> Response:
         """Edit the existing platform image policy without changing personal consent."""
@@ -6847,6 +6878,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/settings/image', image_settings_page, 'POST'),
             route('/settings/history', settings_history_page, 'POST'),
             route('/settings/retention/prune-log', prune_event_log, 'POST'),
+            # The settings groups drawn by the React console (phase 11); before `{section}`, which would take them.
+            *(route(settings_views.PAGES[name][1], web_page) for name in settings_views.GROUPS if name != 'general'),
             route('/settings/{section}', settings_page),
             Route("/guide", guide_moved),
             route("/docs", docs_page),

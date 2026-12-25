@@ -77,8 +77,9 @@ def test_machine_page_is_read_only_scoped_and_shows_retired_values(desk):
     assert '/settings/weightroom.toml' in response.text and 'Differs from default' in response.text
     assert 'owg restart weightroom' in response.text
     assert 'name="value-secure"' not in response.text
-    security = browser.get('/settings/security')
-    assert security.status_code == 200 and 'secure' in security.text and '/settings/weightroom.toml' in security.text
+    security = browser.get('/api/v1/settings', params={'page': 'security'}).json()['machine_values']
+    shown = {(program['program'], row['name']): row for program in security for row in program['settings']}
+    assert any(name == 'secure' for _, name in shown) and any(row['source'].endswith('/settings/weightroom.toml') for row in shown.values())
     assert browser.get('/settings/machine?machine=missing').status_code == 404
     wake = browser.get('/settings/machine?machine=compute')
     assert wake.status_code == 200

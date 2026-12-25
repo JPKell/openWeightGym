@@ -163,3 +163,25 @@ def test_temporary_clips_are_offered_only_when_the_compute_policy_allows_them(de
     browser,_,_=desk
     sign_in(browser,'jordan')
     assert browser.get('/video-api/state').json()['can_unlogged'] is False
+
+
+@pytest.mark.parametrize('width',[1440,390])
+def test_video_settings_is_the_shared_settings_page_and_fits(desk,width):
+    server,switch,_=desk
+    sign_in(server,'jordan')
+    with playwright.sync_playwright() as engine:
+        browser,page=browser_context(engine,server)
+        errors=[]; page.on('pageerror',lambda error: errors.append(str(error)))
+        page.set_viewport_size({'width':width,'height':1000})
+        page.goto('http://console.test/settings/video')
+        playwright.expect(page.get_by_role('heading',name='Video settings',exact=True)).to_be_visible()
+        page.get_by_label('Find a setting',exact=True).fill('clip retention')
+        days=page.locator('#setting-weightroom-video_retention_days')
+        playwright.expect(days).to_be_visible()
+        days.fill('30')
+        page.locator('form[data-settings-section]').filter(has=days).locator('button[type=submit]').click()
+        playwright.expect(page.locator('form[data-settings-section]').filter(has=days).get_by_role('status')).to_have_text('Saved.')
+        assert switch.front.state.console_settings.changes.of('weightroom')['video_retention_days']==30
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert not errors
+        browser.close()

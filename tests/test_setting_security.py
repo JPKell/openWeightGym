@@ -246,8 +246,8 @@ def test_security_and_expiry_controls_render_narrow_empty_and_error_states(desk,
         playwright.expect(field).to_be_visible()
         page.get_by_label('Find a setting',exact=True).fill('sign-in failures')
         playwright.expect(field).to_be_visible()
-        page.evaluate("document.querySelector('[name=value-sign_in_max_failures]').closest('.settings-row').replaceWith(document.querySelector('[name=value-sign_in_max_failures]').closest('.settings-row').cloneNode(true))")
-        playwright.expect(field).to_be_visible()
+        page.get_by_role('button',name='Clear filters',exact=True).click()
+        playwright.expect(page.get_by_role('table', name='weightroom file values')).to_be_visible()  # the read-only connection values
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.goto('http://console.test/account/keys')
         playwright.expect(page.locator('#keys')).to_contain_text('No keys.')
@@ -275,8 +275,9 @@ def test_proxy_warning_is_based_on_recent_actual_sign_ins(desk):
     with log.db:
         log.db.execute("DELETE FROM events WHERE kind='user' AND what='signed-in'")
     log.add('user','signed-in','jordan','127.0.0.1',at_front_from='127.0.0.1',proxy_seen=True)
-    answer = server.get('/settings/security')
-    assert answer.status_code == 200 and 'Per-address locks may affect everyone' in answer.text
+    answer = server.get('/api/v1/settings', params={'page': 'security'})
+    assert answer.status_code == 200 and answer.json()['proxy_warning'] is True
+    assert {row['name'] for program in answer.json()['machine_values'] for row in program['settings']} <= {'secure', 'origins', 'trusted_proxies'}
 
 
 def test_trusted_proxies_are_top_level_file_only_and_validated_by_loaders(tmp_path):

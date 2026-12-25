@@ -1,9 +1,11 @@
 """One settings workspace and catalogue-filtered routes preserve native service forms."""
 import pytest
-from front_helpers import general_settings, setting_rows
+from urllib.parse import parse_qs, urlsplit
+
+from front_helpers import general_settings, said, setting_rows
 from test_weightroom import desk, sign_in
 from weightroom.navigation import navigation
-from weightroom.settings_views import PAGES, filtered
+from weightroom.settings_views import GROUPS, PAGES, filtered
 
 
 @pytest.mark.parametrize('section', [section for section in PAGES if section != 'general'])
@@ -12,10 +14,17 @@ def test_group_pages_share_the_workspace_and_require_settings_permission(desk, s
     title, path = PAGES[section]
     sign_in(browser, 'pat')
     assert browser.get(path).status_code == 403
+    if section in GROUPS:
+        assert browser.get('/api/v1/settings', params={'page': section}).status_code == 403
     sign_in(browser, 'jordan')
     response = browser.get(path)
-    assert response.status_code == 200 and 'data-settings-workspace' in response.text
-    assert title in response.text and 'aria-label="Settings sections"' in response.text
+    if section in GROUPS:  # the React console's page, whose data is the group's own
+        assert response.status_code == 200 and 'id="root"' in response.text
+        found = general_settings(browser, page=section)
+        assert found['page'] == section and found['title'] == title and found['model_files'] is None and 'unavailable' in found['nodes']
+    else:
+        assert response.status_code == 200 and 'data-settings-workspace' in response.text
+        assert title in response.text and 'aria-label="Settings sections"' in response.text
     nav = navigation(path, ['manage-settings'], True)
     assert nav['active'] == path and nav['section'] == 'Settings'
 
@@ -76,19 +85,19 @@ def test_catalogue_page_filter_preserves_owner_and_native_form_contract():
 
 
 def test_grouped_settings_save_and_errors_return_to_the_same_page(desk):
-    from loadcoach.settings import said
+    from loadcoach.settings import said as recorded
     from turnstile.app import Settings
     browser, switch, _ = desk
-    switch.front.state.console_settings.changes.seen('turnstile', said(vars(Settings()), {}, {}, 'turnstile'))
+    switch.front.state.console_settings.changes.seen('turnstile', recorded(vars(Settings()), {}, {}, 'turnstile'))
     sign_in(browser, 'jordan')
-    page = browser.get('/settings/requests')
-    assert 'name="return_to" value="/settings/requests"' in page.text
-    assert 'name="value-wait"' in page.text
+    assert 'wait' in setting_rows(general_settings(browser, page='requests'))
+    assert browser.get('/api/v1/settings', params={'page': 'nothing'}).status_code == 404
     saved = browser.post('/settings/turnstile', data={'return_to':'/settings/requests', 'value-wait':'181'})
-    assert saved.status_code == 200 and 'Requests and queue' in saved.text and 'Saved.' in saved.text
+    assert saved.status_code == 200 and saved.url.path == '/settings/requests' and said(saved) == 'Saved.'
+    assert setting_rows(general_settings(browser, page='requests'))['wait']['value'] == '181'
     invalid = browser.post('/settings/turnstile', data={'return_to':'/settings/requests', 'value-wait':'0'})
-    assert invalid.status_code == 400 and 'data-settings-workspace' in invalid.text
-    assert 'Requests and queue' in invalid.text
+    assert invalid.url.path == '/settings/requests' and parse_qs(urlsplit(str(invalid.url)).query)['failed'] == ['1'] and said(invalid)
+    assert browser.post('/api/v1/settings/turnstile', json={'values': {'wait': '0'}}).status_code == 422  # the React page's save
     assert browser.post('/settings/turnstile', data={'return_to':'/settings/requests','reset':'wait'}).status_code == 200
 
 
@@ -97,8 +106,8 @@ def test_general_moves_monitoring_and_retention_to_their_groups(desk):
     sign_in(browser, 'jordan')
     general = setting_rows(general_settings(browser))
     assert 'observation_keep_days' not in general and 'third_party_services' not in general and 'timezone' in general
-    assert 'name="value-observation_keep_days"' in browser.get('/settings/retention').text
-    assert 'third-party-services-present' in browser.get('/settings/alerts').text
+    assert 'observation_keep_days' in setting_rows(general_settings(browser, page='retention'))
+    assert setting_rows(general_settings(browser, page='alerts'))['third_party_services']['control'] == 'services'
 
 
 def test_unknown_settings_page_uses_the_shared_error_frame(desk):

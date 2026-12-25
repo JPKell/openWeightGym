@@ -263,7 +263,8 @@ def test_global_limits_save_and_reset_without_restart(desk):
     # Updates use the same running authority and ordinary generic settings endpoint.
     fields={'program':'weightroom','return_to':'/settings/limits','value-chat_max_files':'6'}
     answer=browser.post('/settings/weightroom',data=fields)
-    assert answer.status_code==200 and 'Saved.' in answer.text
+    from front_helpers import said
+    assert answer.status_code==200 and answer.url.path=='/settings/limits' and said(answer)=='Saved.'
     # The background follower publishes settings to this process; no process construction occurs.
     import time
     until=time.monotonic()+3

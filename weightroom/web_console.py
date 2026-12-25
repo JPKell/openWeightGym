@@ -47,6 +47,12 @@ MIGRATED: tuple[str, ...] = (
     "/requests",
     "/responses",
     "/settings",
+    "/settings/alerts",
+    "/settings/limits",
+    "/settings/requests",
+    "/settings/retention",
+    "/settings/security",
+    "/settings/video",
     "/status",
     "/system/components",
     "/system/voice/status",
@@ -87,7 +93,18 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/databases": ("manage-settings", "You may not inspect databases."),
     "/output": ("restart-services", "Your account needs the restart-services ability to read system logs."),
     "/plugins/activity": ("front-plugins|front-manage-plugins|see-log", "You may not read adaptor activity."),
-    "/settings": ("manage-settings", "Your account may not manage settings."),
+    **{
+        path: ("manage-settings", "Your account may not manage settings.")
+        for path in (
+            "/settings",
+            "/settings/alerts",
+            "/settings/limits",
+            "/settings/requests",
+            "/settings/retention",
+            "/settings/security",
+            "/settings/video",
+        )
+    },
     "/system/components": ("manage-settings", "Seeing what each machine has installed requires manage-settings."),
     "/system/voice/status": ("manage-settings", "Your account may not manage voice."),
     "/voice/desktop": ("front-voice|superuser", "Your account may not use voice."),

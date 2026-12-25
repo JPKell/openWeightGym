@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from loadcoach.setting_catalog import get
 from loadcoach.settings import written
@@ -135,3 +136,41 @@ def sections_view(programs: list[dict[str, Any]], third_party_services: tuple[tu
                                     'settings': [row_view(row, program['program'], third_party_services) for row in program['settings']]}
                                    for program in group['programs']]})
     return shown
+
+
+# ---- The other settings groups (phase 11): Requests and queue … Video settings share the General page.
+
+GROUPS = ('general', 'requests', 'retention', 'alerts', 'security', 'limits', 'video')
+SECURITY_NAMES = ('secure', 'origins', 'trusted_proxies')
+TIERS = {'now': 'Live', 'restart': 'Needs restart', 'file': 'File only'}
+
+
+def machine_values_view(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Read-only file evidence as `settings_machine_values.html` drew it: each setting's file value and source, its
+    site override, its default and whether it differs, and its retired/derived/deprecated/pending marks."""
+    from weightroom.setting_labels import describe
+    return [{'program': program['program'], 'seen': instant(program.get('seen')),
+             'settings': [{'name': row['name'], 'label': describe(row, program['program'])['label'],
+                           'tier': TIERS.get(row.get('when', ''), 'File only'),
+                           'file': written(row.get('file', row.get('value'))), 'source': row.get('source') or '',
+                           'override': written(row['changed']['value']) if row.get('changed') else None,
+                           'default': written(row['default']) if 'default' in row else None, 'differs': bool(row.get('differs')),
+                           'retired': bool(row.get('retired')), 'derived': bool(row.get('derived')), 'deprecated': bool(row.get('deprecated')),
+                           'pending_since': instant(row.get('pending_since')), 'changed': bool(row.get('differs') or row.get('changed'))}
+                          for row in sorted(program['settings'], key=lambda one: one['name'])]}
+            for program in sorted(programs, key=lambda one: one['program'])]
+
+
+def credentials_view(entries: list[Any], status: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Write-only credentials as `credential_forms` drew them: never the value, only whether one is saved and when."""
+    return [{'name': entry.name, 'label': entry.label, 'tier': TIERS.get(entry.tier, 'File only'),
+             'saved': bool(status.get(entry.name, {}).get('saved')), 'changed': instant(status.get(entry.name, {}).get('changed')),
+             'unavailable': bool(status.get(entry.name, {}).get('unavailable'))} for entry in entries]
+
+
+def deliveries_view(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Episode deliveries for Test and delivery status, each with where its episode is read."""
+    return [{**row, 'at': instant(row.get('at')), 'personal': bool(row.get('personal')),
+             'href': '/account/privacy' if row.get('phase') == 'notice' else '/alerts?scope=all&selected=' + quote(str(row.get('episode', '')), safe=''),
+             'result': row.get('error') or ('Delivered' if row.get('state') == 'sent' else 'Waiting' if row.get('state') in ('pending', 'sending') else '—')}
+            for row in rows]

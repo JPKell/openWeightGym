@@ -1,5 +1,6 @@
 """Shared write-only channel actions and catalogue-backed system/personal controls."""
 import time
+from typing import Any
 import uuid
 from urllib.parse import quote
 
@@ -10,7 +11,8 @@ from loadcoach.setting_catalog import entries,get
 from weightroom.notify import DeliveryError, account_owner
 
 
-def context(notifications,program='weightroom',owner='system',choices=None,operational=False,refused=''):
+def context(notifications: Any, program: str = 'weightroom', owner: str = 'system', choices: dict[str, Any] | None = None,
+            operational: bool = False, refused: str = '') -> dict[str, Any]:
     """Describe available delivery credentials and presence for the selected owner."""
     owner = account_owner(owner) if program=="account" and owner else owner
     definitions = entries(program)

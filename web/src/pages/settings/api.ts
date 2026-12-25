@@ -1,3 +1,5 @@
+import type { CredentialEntry } from '../../components/CredentialForms';
+import type { MachineProgram } from '../../components/MachineValues';
 import { apiFetch } from '@jpkell/auth-client';
 
 /** How a setting is edited: weightroom/settings_views.py `row_view` chooses it from the catalogue and the value it holds. */
@@ -44,19 +46,40 @@ export interface ModelFiles {
 
 export interface Link { label: string; href: string }
 
-/** `GET /api/v1/settings` (weightroom/app.py `settings_api`). */
+/** A value a compute node holds for a setting of this group (Per-node settings). */
+export interface NodeSetting { node: string; program: string; name: string; label: string; value: string; changed: boolean; restart: boolean }
+
+/** One notification delivery of an episode (`settings_views.deliveries_view`). */
+export interface Delivery { episode: string; channel: string; phase: string; state: string; attempts: number; at: string | null; personal: boolean; href: string; result: string }
+
+/** The settings groups the React page draws, by address (`settings_views.GROUPS`). */
+export const GROUPS: Record<string, string> = {
+  '/settings': 'general', '/settings/requests': 'requests', '/settings/retention': 'retention', '/settings/alerts': 'alerts',
+  '/settings/security': 'security', '/settings/limits': 'limits', '/settings/video': 'video',
+};
+
+/** `GET /api/v1/settings?page=…` (weightroom/app.py `general_settings_api`). */
 export interface GeneralSettings {
+  page: string;
   title: string;
   groups: Link[];
   references: Link[];
   sections: SettingsSection[];
   may_restart: boolean;
-  model_files: ModelFiles;
+  model_files: ModelFiles | null;
+  nodes: { settings: NodeSetting[]; unavailable: string[] };
+  prune_days?: number;
+  notifications?: { credentials: CredentialEntry[]; deliveries: Delivery[] };
+  proxy_warning?: boolean;
+  machine_values?: MachineProgram[];
 }
 
-export const settingsQuery = (fileMachine: string) => ({
-  queryKey: ['settings', fileMachine] as const,
-  queryFn: () => apiFetch<GeneralSettings>(`/api/v1/settings${fileMachine ? `?file_machine=${encodeURIComponent(fileMachine)}` : ''}`),
+export const settingsQuery = (fileMachine: string, page = 'general') => ({
+  queryKey: ['settings', page, fileMachine] as const,
+  queryFn: () => {
+    const asked = new URLSearchParams(page === 'general' ? (fileMachine ? { file_machine: fileMachine } : {}) : { page });
+    return apiFetch<GeneralSettings>(`/api/v1/settings${asked.size ? `?${asked}` : ''}`);
+  },
 });
 
 /** A draft: what has been typed or switched and not yet saved, by `program:name`; services by `program:name` too. */

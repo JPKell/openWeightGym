@@ -444,10 +444,11 @@ def test_system_channel_settings_and_write_only_actions_are_live(desk,receiver):
     assert 'fake-hidden' not in raw
     assert 'fake-hidden' not in server.get('/settings/history').text
     bad = server.post('/settings/alerts/credentials/notify_ntfy_token',data={'credential':'fake-invalid\nsecret','operation':'save'})
-    assert bad.status_code == 400 and 'fake-invalid' not in bad.text
+    assert bad.url.path == '/settings/alerts' and 'failed=1' in str(bad.url) and 'refused=notify_ntfy_token' in str(bad.url) and 'fake-invalid' not in str(bad.url)
     assert len(records)==2
     assert server.post('/settings/weightroom',data={'return_to':'/settings/alerts','value-notify_ntfy_url':'','value-notify_ntfy_topic':''}).status_code == 200
-    assert server.post('/settings/alerts/test/ntfy').status_code == 400 and len(records)==2
+    unsent = server.post('/settings/alerts/test/ntfy')
+    assert 'failed=1' in str(unsent.url) and len(records)==2
 
 
 def test_personal_channels_are_owner_scoped_and_operational_subscription_is_authorized(desk,receiver):
@@ -500,7 +501,7 @@ def test_all_notification_secret_entries_are_filtered_from_reports_and_exports(d
     for name in ('notify_webhook_secret','notify_ntfy_token','notify_smtp_password'):
         value = 'fake-never-render-'+name
         assert server.post('/settings/alerts/credentials/'+name,data={'credential':value,'operation':'save'}).status_code == 200
-        assert value not in server.get('/settings/alerts').text
+        assert value not in server.get('/api/v1/settings', params={'page': 'alerts'}).text
     exported = server.get('/settings/history?export=json')
     assert exported.status_code == 200,exported.text
     assert 'fake-never-render' not in exported.text
@@ -522,8 +523,6 @@ def test_notification_forms_fit_and_search_credentials_without_retaining_values(
         search.fill('SMTP host')
         host = page.locator('[name="value-notify_smtp_host"]')
         playwright.expect(host).to_be_visible()
-        page.evaluate("document.querySelector('[name=value-notify_smtp_host]').closest('.settings-row').replaceWith(document.querySelector('[name=value-notify_smtp_host]').closest('.settings-row').cloneNode(true))")
-        playwright.expect(host).to_be_visible()
         search.fill('ntfy bearer token')
         token = page.locator('#credential-weightroom-notify_ntfy_token')
         playwright.expect(token).to_be_visible()
@@ -532,15 +531,14 @@ def test_notification_forms_fit_and_search_credentials_without_retaining_values(
         playwright.expect(token).to_be_visible()
         assert page.evaluate('JSON.stringify(sessionStorage)').find('fake-browser-only-private') == -1
         page.locator('form').filter(has=token).get_by_role('button',name='Save credential',exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Credential saved')
+        playwright.expect(page.get_by_text('Credential saved', exact=False)).to_be_visible()
         playwright.expect(token).to_have_value('')
         assert 'fake-browser-only-private' not in page.content()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        # The intercepted native POST follows its 303 inside TestClient; reopen the canonical URL.
+        # The intercepted native POST follows its 303 inside TestClient; reopen the canonical URL (no filters in it).
         page.goto('http://console.test/settings/alerts')
-        page.get_by_role('button',name='Clear filters',exact=True).click()
         page.get_by_role('button',name='Send test email',exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Set an SMTP server')
+        playwright.expect(page.get_by_text('Set an SMTP server', exact=False)).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.goto('http://console.test/account/privacy')
         playwright.expect(page.locator('[name="value-notify_ntfy_url"]')).to_be_visible()

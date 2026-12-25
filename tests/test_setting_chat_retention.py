@@ -202,9 +202,10 @@ def test_retention_controls_error_search_and_builtin_inspector_fit(desk,width):
             playwright.expect(page.locator('[data-settings-no-match]')).to_be_visible()
             page.locator('#settings-search').fill('Automatic backup time')
             page.locator('#setting-weightroom-backup_time').fill('25:00')
-            section=page.locator('#setting-weightroom-backup_time').locator('xpath=ancestor::div[@data-settings-section]')
-            section.locator('[data-save-settings]').click()
-            playwright.expect(section.locator('[data-settings-status]')).to_contain_text('HH:MM')
+            section=page.locator('form[data-settings-section]').filter(has=page.locator('#setting-weightroom-backup_time'))
+            section.locator('button[type=submit]').click()
+            playwright.expect(section).to_contain_text('HH:MM')
+            assert not browser.app.state.schedules.rows() or browser.app.state.schedules.rows()[0]['spec'].get('time') != '25:00'
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             browser.app.state.schedules.sync_backup_policy('weekly','03:00','UTC',10)
             page.goto('http://console.test/schedules?view='+BUILTIN_BACKUP)

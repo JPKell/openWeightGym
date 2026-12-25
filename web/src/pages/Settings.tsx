@@ -9,9 +9,10 @@ import { TwoClickSubmit } from '../components/TwoClickSubmit';
 import { keepInAddress, useAddressState } from '../hooks/address';
 import { formatInstant } from '../time';
 import {
-  dirty, draftKey, saveBody, saveProgram, settingsQuery, shown, wordsOf,
+  dirty, draftKey, GROUPS, saveBody, saveProgram, settingsQuery, shown, wordsOf,
   type Drafts, type SettingRow, type SettingsSection, type Value,
 } from './settings/api';
+import { NodeSettings, Notifications, PruneLog, Security } from './settings/Groups';
 import { ModelFiles } from './settings/ModelFiles';
 import { SettingField } from './settings/SettingField';
 
@@ -20,8 +21,10 @@ const sectionId = (section: SettingsSection) => `settings-section-${section.key}
 const MODEL_FILES_TEXT = 'model file locations node model storage path former second model folder';
 
 /**
- * General settings (Settings → General): the control node's own settings in purpose sections, and
- * each node's model storage path. Find a setting and Changed only filter every section and are kept
+ * General settings (Settings → General) and the other settings groups (Requests and queue, Retention and privacy,
+ * Alerts and notifications, Security and sign-in, Uploads and limits, Video settings), by address: the control
+ * node's own settings in purpose sections; General adds each node's model storage path, the others what each
+ * node holds for the group and their own cards. Find a setting and Changed only filter every section and are kept
  * in the address; a section saves its services one after another, and what has been typed but not
  * saved stays on the page, marked "Not saved", until it is saved or the page is left.
  */
@@ -31,9 +34,11 @@ export function Settings() {
   const [fileMachine, setFileMachine] = useAddressState('file_machine');
   const [said] = useAddressState('said');
   const [failed] = useAddressState('failed');
+  const [refused] = useAddressState('refused');
+  const group = GROUPS[location.pathname] ?? 'general';
   const queryClient = useQueryClient();
   const preferences = useQuery(shellQuery(location.pathname)).data?.preferences ?? {};
-  const found = useQuery({ ...settingsQuery(fileMachine), placeholderData: keepPreviousData });
+  const found = useQuery({ ...settingsQuery(fileMachine, group), placeholderData: keepPreviousData });
   const [drafts, setDrafts] = useState<Drafts>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
@@ -47,10 +52,13 @@ export function Settings() {
   const filtering = words.length > 0 || changedOnly === '1';
   const visible = (row: SettingRow) => shown(row, drafts, words, changedOnly === '1');
   const sections = data?.sections ?? [];
-  const showFiles = !filtering || (changedOnly !== '1' && words.every((word) => MODEL_FILES_TEXT.includes(word)));
+  const showFiles = Boolean(data?.model_files) && !filtering || (changedOnly !== '1' && words.every((word) => MODEL_FILES_TEXT.includes(word)));
   const shownSections = sections.filter((section) => !filtering || section.programs.some((program) => program.settings.some(visible)));
   const rows = sections.flatMap((section) => section.programs.flatMap((program) => program.settings));
   const count = rows.filter(visible).length;
+  // Notification credentials are searched with the settings (CredentialForms); a match there is not "no match".
+  const credentialMatches = (data?.notifications?.credentials ?? []).filter((one) =>
+    words.every((word) => `${one.label} ${one.name}`.toLocaleLowerCase().includes(word)) && (changedOnly !== '1' || one.saved)).length;
 
   // A field that failed its check is shown with the filters cleared, then pointed out.
   useEffect(() => {
@@ -130,7 +138,8 @@ export function Settings() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4">
-      <PageHeader title={data?.title ?? 'General settings'} description="Manage request handling, retention, monitoring and display preferences." />
+      <PageHeader title={data?.title ?? (group === 'general' ? 'General settings' : 'Settings')}
+        description={group === 'general' ? 'Manage request handling, retention, monitoring and display preferences.' : undefined} />
       {said && (
         <Alert tone={failed ? 'danger' : 'success'} title={said}
           action={<Button variant="ghost" onClick={() => keepInAddress({ said: null, failed: null })}>Dismiss</Button>} />
@@ -152,7 +161,7 @@ export function Settings() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <nav aria-label="Settings sections" className="flex flex-wrap gap-2">
           {[{ label: 'All sections', href: '#settings-content' },
-            ...(data && showFiles ? [{ label: 'Model file locations', href: '#model-files' }] : []),
+            ...(data?.model_files && showFiles ? [{ label: 'Model file locations', href: '#model-files' }] : []),
             ...shownSections.map((section) => ({ label: section.title, href: `#${sectionId(section)}` }))].map((link) => (
             <a key={link.href} href={link.href}
               onClick={() => { const key = link.href.replace('#settings-section-', ''); if (sections.some((section) => section.key === key)) setOpened((before) => ({ ...before, [key]: true })); }}
@@ -173,12 +182,12 @@ export function Settings() {
         </Alert>
       )}
       {found.isPending && <Skeleton lines={8} />}
-      {data && filtering && count === 0 && !showFiles && (
+      {data && filtering && count === 0 && !showFiles && !credentialMatches && (
         <p className="text-text-muted" role="status" data-settings-no-match>No matching settings. Clear the filters to see every setting in this view.</p>
       )}
       {data && (
         <div id="settings-content" className="flex flex-col gap-4">
-          {showFiles && <ModelFiles key={data.model_files.node} found={data.model_files} choose={setFileMachine} saved={refetch} />}
+          {showFiles && data.model_files && <ModelFiles key={data.model_files.node} found={data.model_files} choose={setFileMachine} saved={refetch} />}
           {sections.map((section) => {
             const members = section.programs.flatMap((program) => program.settings);
             const hidden = filtering && !members.some(visible);
@@ -198,7 +207,7 @@ export function Settings() {
                             <Alert tone="warning" title={`Waiting for restart since ${formatInstant(program.pending_since, preferences)} · ${program.program}.`}
                               action={data.may_restart ? (
                                 <TwoClickSubmit action={`/machine/services/${encodeURIComponent(program.program)}/restart`}
-                                  fields={{ return_to: '/settings', ...(program.restart_control ? { control_node: '1' } : { node: '' }) }}
+                                  fields={{ return_to: location.pathname, ...(program.restart_control ? { control_node: '1' } : { node: '' }) }}
                                   label={`Restart ${program.program}`} confirm={`Restart ${program.program} now? Active work may be interrupted.`} />
                               ) : undefined} />
                           </div>
@@ -224,6 +233,10 @@ export function Settings() {
             );
           })}
           {!sections.length && <EmptyState title="No settings reported yet" description="Settings appear after the services report their configuration." />}
+          {!filtering && (data.nodes.settings.length > 0 || data.nodes.unavailable.length > 0) && <NodeSettings nodes={data.nodes} />}
+          {!filtering && data.prune_days !== undefined && <PruneLog days={data.prune_days} />}
+          {data.notifications && <Notifications found={data.notifications} preferences={preferences} refused={refused} words={words} changedOnly={changedOnly === '1'} />}
+          {!filtering && data.page === 'security' && <Security found={data} preferences={preferences} />}
         </div>
       )}
     </div>

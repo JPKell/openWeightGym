@@ -31,9 +31,9 @@ def test_retention_page_prunes_once_and_asks_for_manage_settings(desk):
     sign_in(browser, "pat")
     assert browser.post("/settings/retention/prune-log", data={"days": "30"}).status_code == 403
     sign_in(browser, "jordan")
-    page = browser.get("/settings/retention")
-    assert page.status_code == 200 and 'id="prune-log-days"' in page.text
+    assert browser.get("/api/v1/settings", params={"page": "retention"}).json()["prune_days"] == 365  # the React page's Prune the event log
     refused = browser.post("/settings/retention/prune-log", data={"days": "0"}, follow_redirects=False)
     assert "whole+number" in refused.headers["location"] or "whole%20number" in refused.headers["location"]
+    assert "failed=1" in refused.headers["location"]
     done = browser.post("/settings/retention/prune-log", data={"days": "30"}, follow_redirects=False)
     assert done.status_code in (302, 303) and "Pruned" in done.headers["location"].replace("+", " ").replace("%20", " ")

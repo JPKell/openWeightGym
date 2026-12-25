@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Settings } from '../Settings';
 import { dirty, saveBody, shown, type GeneralSettings, type SettingRow } from './api';
@@ -15,6 +15,7 @@ const row = (name: string, more: Partial<SettingRow> = {}): SettingRow => ({
 });
 
 const general = (more: Partial<GeneralSettings> = {}): GeneralSettings => ({
+  page: 'general', nodes: { settings: [], unavailable: [] },
   title: 'General settings', groups: [{ label: 'Requests and queue', href: '/settings/requests' }],
   references: [{ label: 'Settings history', href: '/settings/history' }], may_restart: true,
   model_files: { nodes: [{ name: 'front', label: 'Control node', state: 'available' }], node: 'front',
@@ -112,5 +113,51 @@ describe('General settings page', () => {
   it('says when nothing has been reported yet', async () => {
     serve({ '/api/v1/settings': general({ sections: [] }), '/api/v1/shell': shell });
     expect(await screen.findByText('No settings reported yet')).toBeTruthy();
+  });
+});
+
+describe('the other settings groups', () => {
+  const group = (page: string, more: Partial<GeneralSettings> = {}) => general({ page, title: 'Retention and privacy', model_files: null, ...more });
+
+  it('reads its own group, without Model file locations, with what each node holds and the prune card', async () => {
+    history.replaceState(null, '', '/settings/retention');
+    serve({ '/api/v1/settings': group('retention', { prune_days: 30, nodes: { unavailable: ['atlas'],
+      settings: [{ node: 'atlas', program: 'loadcoach', name: 'keep_days', label: 'Keep days', value: '14', changed: true, restart: false }] } }), '/api/v1/shell': shell });
+    expect(await screen.findByRole('heading', { name: 'Retention and privacy' })).toBeTruthy();
+    expect((fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map(([url]) => String(url))).toContain('/api/v1/settings?page=retention');
+    expect(screen.queryByText('Model file locations')).toBeNull();
+    expect(screen.getByText('Not answering: atlas. Their last reported values may be shown.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'atlas' }).getAttribute('href')).toBe('/compute-nodes?machine=atlas');
+    expect((screen.getByLabelText('Keep only the last (days)') as HTMLInputElement).value).toBe('30');
+    fireEvent.click(screen.getByRole('button', { name: 'Prune now' }));
+    const confirm = screen.getByRole('button', { name: 'Remove event-log entries older than this many days?' });
+    expect(confirm.closest('form')?.getAttribute('action')).toBe('/settings/retention/prune-log');
+  });
+
+  it('keeps notification credentials write-only and names the one refused', async () => {
+    history.replaceState(null, '', '/settings/alerts?said=Too+long&failed=1&refused=notify_webhook_url');
+    serve({ '/api/v1/settings': group('alerts', { title: 'Alerts and notifications', notifications: {
+      credentials: [{ name: 'notify_webhook_url', label: 'Webhook address', tier: 'Live', saved: true, changed: '2026-12-24T09:00:00Z', unavailable: false },
+        { name: 'notify_ntfy_token', label: 'ntfy token', tier: 'Live', saved: false, changed: null, unavailable: false }],
+      deliveries: [{ episode: 'e1', channel: 'ntfy', phase: 'opened', state: 'failed', attempts: 3, at: '2026-12-24T09:05:00Z', personal: false, href: '/alerts?scope=all&selected=e1', result: 'refused' }] } }), '/api/v1/shell': shell });
+    await screen.findByText('Notification credentials');
+    const field = document.getElementById('credential-weightroom-notify_webhook_url')!;
+    expect((field as HTMLInputElement).value).toBe('');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field.closest('form')?.getAttribute('action')).toBe('/settings/alerts/credentials/notify_webhook_url');
+    expect(screen.getByText('Too long')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Remove the saved/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Send test email' }).closest('form')?.getAttribute('action')).toBe('/settings/alerts/test/email');
+    expect(screen.getByRole('link', { name: 'opened' }).getAttribute('href')).toBe('/alerts?scope=all&selected=e1');
+  });
+
+  it('shows the connection values read-only on Security and sign-in', async () => {
+    history.replaceState(null, '', '/settings/security');
+    serve({ '/api/v1/settings': group('security', { title: 'Security and sign-in', proxy_warning: true, machine_values: [{ program: 'weightroom', seen: null, settings: [
+      { name: 'trusted_proxies', label: 'Trusted proxies', tier: 'Needs restart', file: '[]', source: 'settings/weightroom.toml', override: null, default: '[]',
+        differs: false, retired: false, derived: false, deprecated: false, pending_since: null, changed: false }] }] }), '/api/v1/shell': shell });
+    expect(await screen.findByText(/Sign-ins are arriving through loopback/)).toBeTruthy();
+    expect(within(screen.getByRole('table', { name: 'weightroom file values' })).getByText('settings/weightroom.toml')).toBeTruthy();
+    expect(screen.getByText('Matches default')).toBeTruthy();
   });
 });

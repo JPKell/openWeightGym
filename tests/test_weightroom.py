@@ -1138,12 +1138,9 @@ def test_the_settings_page_shows_every_program_and_changes_what_may_be_changed(l
     assert 'aria-label="loadcoach file values"' in inspected and "port" in inspected
     rows = setting_rows(found)
     assert (rows["mock_input_rate"]["value"], rows["mock_output_rate"]["value"], rows["mock_input_rate"]["control"]) == ("2.0", "10.0", "number")
-    monitoring = browser.get('/settings/alerts').text
-    assert "Third-party services to track" in monitoring
-    for name in ("ollama", "docker"):
-        assert "checked" in monitoring.split(f'id="third-party-{name}"', 1)[1].split(">", 1)[0]
-    for name in ("apache", "nginx"):
-        assert "checked" not in monitoring.split(f'id="third-party-{name}"', 1)[1].split(">", 1)[0]
+    tracked = setting_rows(browser.get('/api/v1/settings', params={'page': 'alerts'}).json())['third_party_services']
+    assert tracked['label'] == "Third-party services to track"
+    assert {service['name']: service['checked'] for service in tracked['services']} == {'ollama': True, 'docker': True, 'apache': False, 'nginx': False}
 
     saved = browser.post("/settings/loadcoach", data={"machine": "compute", "value-keep_text": "7", "value-unlogged": "true", "value-gpus": '["A"]', "value-max_wait": "600"})
     assert "Saved." in saved.text and saved.text.count("Changed here by jordan") == 2 and "It is in force." not in saved.text  # what did not differ was not sent, nor the cards, which are the machine's
@@ -1387,7 +1384,7 @@ def test_compute_service_actions_and_system_logs(desk_with_machine):
     hidden = browser.get("/api/v1/output?source=apache").json()
     assert hidden["problem"] == "apache is not selected under WeightRoom settings." and not hidden["journal"]["entries"]
     deadline = time.monotonic() + 5
-    while 'id="third-party-apache"' not in browser.get("/settings/alerts").text and time.monotonic() < deadline:
+    while 'apache' not in str(browser.get("/api/v1/settings", params={"page": "alerts"}).json()) and time.monotonic() < deadline:
         time.sleep(0.05)
     changed = browser.post("/settings/weightroom", data={"third-party-services-present": "1", "third-party-apache": "on"})
     assert said(changed) == "Saved."

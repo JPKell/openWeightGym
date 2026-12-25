@@ -68,9 +68,9 @@ def test_the_setting_is_on_by_default_and_listed_under_requests(desk):
     assert 'allow_caller_to_specify_destination' not in store.of('turnstile')
     sign_in(browser, 'jordan')
     assert 'name="value-allow_caller_to_specify_destination"' not in browser.get('/settings').text
-    page = browser.get('/settings/requests').text
-    assert 'Requests and queue' in page and 'Allow callers to choose the node' in page
-    assert 'name="value-allow_caller_to_specify_destination"' in page
+    requests = browser.get('/api/v1/settings', params={'page': 'requests'}).json()
+    rows = {row['name']: row for section in requests['sections'] for program in section['programs'] for row in program['settings']}
+    assert requests['title'] == 'Requests and queue' and rows['allow_caller_to_specify_destination']['label'] == 'Allow callers to choose the node'
     saved = browser.post('/settings/turnstile', data={'return_to':'/settings/requests', 'value-allow_caller_to_specify_destination': 'false'})
     assert saved.status_code == 200, saved.text
     assert store.of('turnstile')['allow_caller_to_specify_destination'] is False

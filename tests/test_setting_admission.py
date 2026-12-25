@@ -225,22 +225,19 @@ def test_ranges_are_validated_by_catalogue(program,name,value):
         get(program,name).check(value)
 
 
-def test_advanced_request_controls_are_collapsed_and_have_native_save_fallbacks(desk):
+def test_advanced_request_controls_are_collapsed_in_their_own_section(desk):
     from loadcoach.settings import said
     from turnstile.app import Settings
     api,switch,_ = desk
     switch.front.state.console_settings.changes.seen('turnstile',said(vars(Settings()),{}, {},'turnstile'))
     sign_in(api,'jordan')
-    page = api.get('/settings/requests')
-    assert page.status_code == 200
-    position = page.text.index('name="value-role_tries"')
-    began = page.text.rfind('<details',0,position)
-    assert began >= 0 and ' open' not in page.text[began:page.text.index('>',began)]
-    assert '>Save turnstile</button>' in page.text[position:]
+    found = api.get('/api/v1/settings', params={'page': 'requests'}).json()
+    holding = [section for section in found['sections'] if any(row['name'] == 'role_tries' for program in section['programs'] for row in program['settings'])]
+    assert len(holding) == 1 and holding[0]['open'] is False and [program['program'] for program in holding[0]['programs']] == ['turnstile']
 
 
 @pytest.mark.parametrize('width',[1440,390])
-def test_advanced_controls_search_errors_and_poll_replacement_fit_the_workspace(desk,width):
+def test_advanced_controls_search_save_and_errors_fit_the_workspace(desk,width):
     from test_console_browser import browser_context,playwright
     from loadcoach.settings import said
     from turnstile.app import Settings
@@ -255,35 +252,16 @@ def test_advanced_controls_search_errors_and_poll_replacement_fit_the_workspace(
         search.fill('batch retry')
         field = page.locator('[name="value-batch_retry_seconds"]')
         playwright.expect(field).to_be_visible()
-        page.evaluate("document.querySelector('[name=value-batch_retry_seconds]').closest('.settings-row').replaceWith(document.querySelector('[name=value-batch_retry_seconds]').closest('.settings-row').cloneNode(true))")
-        playwright.expect(field).to_be_visible()
         search.fill('no matching field at all')
         playwright.expect(page.locator('[data-settings-no-match]')).to_be_visible()
         page.get_by_role('button',name='Clear filters',exact=True).click()
-        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        browser.close()
-
-
-def test_advanced_controls_keep_native_forms_without_javascript(desk):
-    from test_console_browser import playwright
-    from front_helpers import serve_browser_request
-    from loadcoach.settings import said
-    from turnstile.app import Settings
-    server,switch,_ = desk
-    switch.front.state.console_settings.changes.seen('turnstile',said(vars(Settings()),{}, {},'turnstile'))
-    sign_in(server,'jordan')
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True)
-        page = browser.new_page(java_script_enabled=False,viewport={'width':390,'height':1000})
-        page.route('http://console.test/**',lambda route:serve_browser_request(server,'http://console.test',route))
-        page.goto('http://console.test/settings/requests')
-        page.locator('summary').filter(has_text='Advanced').click()
-        field = page.locator('[name="value-role_tries"]')
-        playwright.expect(field).to_be_visible()
-        field.fill('4')
-        page.locator('form').filter(has=field).get_by_role('button',name='Save turnstile',exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Saved.')
+        page.locator('summary').filter(has_text='Advanced').first.click()
+        tries = page.locator('[name="value-role_tries"]')
+        tries.fill('4')
+        page.locator('form').filter(has=tries).locator('button[type=submit]').click()
+        playwright.expect(page.locator('form').filter(has=tries).get_by_role('status')).to_have_text('Saved.')
         assert switch.front.state.console_settings.changes.of('turnstile')['role_tries'] == 4
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         browser.close()
 
 

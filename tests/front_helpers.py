@@ -264,11 +264,12 @@ def caller(name: str, can=(), models=None) -> dict:
     return statement.caller_of(User(name, "group", group, identity=name + "-id"))
 
 
-def general_settings(browser, file_machine: str = "") -> dict:
-    """General settings as the React page reads them (`GET /api/v1/settings`)."""
-    from urllib.parse import quote
+def general_settings(browser, file_machine: str = "", page: str = "") -> dict:
+    """General settings, or another settings group (`page`), as the React page reads them (`GET /api/v1/settings`)."""
+    from urllib.parse import urlencode
 
-    found = browser.get("/api/v1/settings" + (f"?file_machine={quote(file_machine, safe='')}" if file_machine else ""))
+    asked = {name: value for name, value in (("file_machine", file_machine), ("page", page)) if value}
+    found = browser.get("/api/v1/settings" + (f"?{urlencode(asked)}" if asked else ""))
     assert found.status_code == 200, found.text
     return found.json()
 
