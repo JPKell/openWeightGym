@@ -193,7 +193,6 @@ scripts/preview-benchmark-results-designs.py
 scripts/preview-benchmark-run-designs.py
 scripts/preview-cloud-designs.py
 scripts/preview-collection-designs.py
-scripts/preview-database-designs.py
 scripts/preview-docs-designs.py
 scripts/preview-extraction-designs.py
 scripts/preview-file-designs.py
@@ -327,7 +326,6 @@ tests/test_dashboard.py
 tests/test_database_admin.py
 tests/test_database_console.py
 tests/test_database_consolidation.py
-tests/test_database_designs.py
 tests/test_database_migration.py
 tests/test_database_operations.py
 tests/test_database_postgresql.py

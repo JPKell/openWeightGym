@@ -3503,18 +3503,25 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     database_operations = DatabaseOperations(front_database_sources, data / 'database-maintenance', machine='front', recovery_prefix='weightroom.')
     database_console = DatabaseConsole(front_database_sources, front_store_health, database_operations, ask, loadcoach, data / 'database-jobs')
 
-    async def databases_page(request: Request, person: Person) -> Response:
-        """Operations desk over configured nodes and proven physical store identities."""
-        if "manage-settings" not in person.can:
-            return page(request, "refused.html", person, status=403, why="You may not inspect databases.")
-        snapshot = await database_console.snapshot(person)
-        return page(request, 'databases.html', person, snapshot=snapshot,
-                    databases=snapshot['databases'], store_health=snapshot['store_health'], store_health_error=snapshot['inventory_error'],
-                    migration_profiles=migration_profiles(migration_locations()[0]),
-                    migration_reports=migration_reports(migration_locations()[1]), said=request.query_params.get('said', ''))
+    async def databases_api(request: Request, person: Person) -> Response:
+        """`/api/v1/databases/OPERATION`: the Databases desk's JSON (manage-settings).
 
-    async def database_console_api(request: Request, person: Person) -> Response:
-        """Dispatch database operations through the shared console controller."""
+        `GET snapshot` is the fleet inventory, store health and dump tools; `GET migrations` names the
+        offline migration profiles and the retained reports' outcomes; `GET jobs` lists this account's
+        recent operations, and `jobs/ID`, `jobs/ID/download` and `POST jobs/ID/cancel` follow one;
+        `POST export`, `POST preview` and `POST execute` start an export or review and apply maintenance."""
+        from weightroom import request_views
+
+        if request.path_params['operation'] == 'migrations' and request.method == 'GET':
+            if 'manage-settings' not in person.can:
+                return suite_errors.error_response(403, 'forbidden', 'Database operations require manage-settings.')
+            folder, kept = migration_locations()
+            reports = [{'id': report.get('id'), 'state': report.get('state'), 'failure': report.get('failure'),
+                        'operator_action': report.get('operator_action'), 'recovery': sorted(report.get('recovery') or {}),
+                        'acceptance': report.get('acceptance'),
+                        'steps': [{'state': step.get('state'), 'at': request_views.instant(step.get('at'))}
+                                  for step in report.get('steps') or []]} for report in migration_reports(kept)]
+            return JSONResponse({'profiles': migration_profiles(folder), 'reports': reports}, headers={'cache-control': 'no-store'})
         return await database_console.api(request, person)
 
     async def database_node_operation(request: Request, person: Person) -> Response:
@@ -6821,8 +6828,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/backups/create", backup_create, "POST"),
             route("/backups/retention", backup_retention, "POST"),
             route("/backups/{backup_id}", backup_preview),
-            Route("/databases", for_people(databases_page)),
-            Route("/databases/api/{operation:path}", for_people(database_console_api), methods=["GET", "POST"]),
+            route("/databases", web_page),
+            Route("/api/v1/databases/{operation:path}", for_api(databases_api), methods=["GET", "POST"]),
             Route("/databases/{machine}/operation/{operation:path}", for_people(database_node_operation), methods=["GET", "POST"]),
             route("/databases/{machine}/{database}/details", database_details),
             route("/databases/migrations/{profile}/preview", database_migration_preview, "POST"),

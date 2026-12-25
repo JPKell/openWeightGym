@@ -402,14 +402,14 @@ def test_migration_wizard_permission_preview_start_and_origin(desk, tmp_path, mo
     assert browser.post("/databases/migrations/core/preview").status_code == 403
     assert browser.post("/databases/migrations/core/start").status_code == 403 and launched == []
     sign_in(browser, "jordan")
-    assert "Check and preview" in browser.get("/databases").text
+    assert browser.get("/api/v1/databases/migrations").json()["profiles"] == ["core"]
     response = browser.post("/databases/migrations/core/preview")
     assert response.status_code == 200 and "Start reviewed migration" in response.text
     assert '/private/core.dsn' in response.text and 'name="approval" value="reviewed"' in response.text
     assert browser.post("/databases/migrations/core/start", data={"approval": "reviewed"}, headers={"origin": "https://other.test"}).status_code == 403
     response = browser.post("/databases/migrations/core/start", data={"approval": "reviewed"})
     assert response.status_code == 200 and launched == [("core", "reviewed")]
-    assert "console will close during maintenance" in response.text
+    assert response.url.path == "/databases" and "console will close during maintenance" in response.url.params["said"]
 
 
 def test_crash_recovery_restores_snapshots_and_preserves_accepted_cutovers(tmp_path):

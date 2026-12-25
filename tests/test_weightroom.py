@@ -1929,11 +1929,9 @@ def test_backup_post_cannot_bypass_permissions_or_encryption_setup(desk, tmp_pat
 def test_database_page_lists_front_tables_and_exports_restorable_sql(desk, tmp_path):
     browser, _, _ = desk
     sign_in(browser, "jordan")
-    page = browser.get("/databases")
-    assert page.status_code == 200
-    assert 'data-database-console' in page.text and 'Export &amp; maintenance' in page.text
-    assert 'PostgreSQL' in page.text and 'No migration profiles are configured' in page.text
-    snapshot = browser.get('/databases/api/snapshot').json()
+    assert browser.get("/databases").status_code == 200
+    assert browser.get('/api/v1/databases/migrations').json() == {'profiles': [], 'reports': []}
+    snapshot = browser.get('/api/v1/databases/snapshot').json()
     chat = next(row for row in snapshot['databases'] if row['id'] == 'chat.db')
     assert chat['tables'] == [] and chat['records'] is None
     details = browser.get(chat['detail_url']).json()
@@ -1953,18 +1951,19 @@ def test_store_health_permissions_backup_age_and_compute_outage(desk, tmp_path, 
     browser, compute, _ = desk
     sign_in(browser, "pat")
     assert browser.get("/databases").status_code == 403
-    assert "Store health and backup age" not in browser.get("/").text
+    assert browser.get("/api/v1/databases/snapshot").status_code == 403
     sign_in(browser, "jordan")
-    page = browser.get("/databases")
-    assert "Store health and backup age" in page.text and "No matching verified archive" in page.text
-    assert "default_weightroom_chat" in page.text and "weightroom.chat" in page.text
+    health = lambda: browser.get("/api/v1/databases/snapshot").json()  # noqa: E731
+    stores = health()["store_health"]
+    chat = next(store for store in stores if "default_weightroom_chat" in json.dumps(store))
+    assert "weightroom.chat" in chat["bindings"] and chat["backup"]["state"] != "fresh" and chat["backup"]["age_seconds"] is None
     finished_backup(browser, browser.post("/backups/create", data={"node": ["front", "compute"]}))
-    page = browser.get("/databases")
-    assert '>fresh</span>' in page.text and "hours old" in page.text
+    chat = next(store for store in health()["store_health"] if "default_weightroom_chat" in json.dumps(store))
+    assert chat["backup"]["state"] == "fresh" and chat["backup"]["age_seconds"] is not None
     compute.off = True
-    page = browser.get("/databases")
-    assert page.status_code == 200
-    assert "compute is not answering" in page.text and "default_weightroom_chat" in page.text
+    snapshot = health()
+    assert "default_weightroom_chat" in json.dumps(snapshot["store_health"])
+    assert "compute is not answering" in snapshot["inventory_error"] + " ".join(node.get("error", "") for node in snapshot["nodes"])
 
 
 def test_database_page_remains_available_when_spotter_is_unavailable(desk_with_machine):
@@ -1972,9 +1971,9 @@ def test_database_page_remains_available_when_spotter_is_unavailable(desk_with_m
     sign_in(browser, "jordan")
     for unavailable in (False, True):
         machine.off = unavailable
-        page = browser.get("/databases")
-        assert page.status_code == 200 and "Store health and backup age" in page.text
-        assert "default_weightroom_chat" in page.text
+        snapshot = browser.get("/api/v1/databases/snapshot")
+        assert snapshot.status_code == 200
+        assert "default_weightroom_chat" in json.dumps(snapshot.json()["store_health"])
 
 
 def test_multimedia_gpu_names_are_escaped_in_attribute(desk, tmp_path):

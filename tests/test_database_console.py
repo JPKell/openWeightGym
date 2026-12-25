@@ -78,7 +78,7 @@ def fleet(tmp_path, request, backup_keys):
 
 def wait_job(browser, identifier):
     for _ in range(200):
-        answer = browser.get('/databases/api/jobs/' + identifier)
+        answer = browser.get('/api/v1/databases/jobs/' + identifier)
         assert answer.status_code == 200, answer.text
         job = answer.json()
         if job['state'] not in {'queued', 'running', 'cancelling'}:
@@ -89,14 +89,14 @@ def wait_job(browser, identifier):
 
 def test_fleet_inventory_and_archive_restore_all_stores_then_report_missing_node(fleet, tmp_path):
     browser, wire, _, _ = fleet
-    snapshot = browser.get('/databases/api/snapshot').json()
+    snapshot = browser.get('/api/v1/databases/snapshot').json()
     assert snapshot['complete'] and len(snapshot['nodes']) == 5
     assert len(snapshot['databases']) == 15
-    answer = browser.post('/databases/api/export', json={'scope': 'all'})
+    answer = browser.post('/api/v1/databases/export', json={'scope': 'all'})
     assert answer.status_code == 202, answer.text
     job = wait_job(browser, answer.json()['id'])
     assert job['state'] == 'complete', job
-    archive = browser.get('/databases/api/jobs/' + job['id'] + '/download')
+    archive = browser.get('/api/v1/databases/jobs/' + job['id'] + '/download')
     assert archive.status_code == 200
     with zipfile.ZipFile(io.BytesIO(archive.content)) as bundle:
         manifest = json.loads(bundle.read('manifest.json'))
@@ -108,19 +108,19 @@ def test_fleet_inventory_and_archive_restore_all_stores_then_report_missing_node
                 restored.executescript(sql.decode())
                 assert restored.execute("SELECT COUNT(*) FROM sqlite_schema WHERE type='table'").fetchone()[0] > 0
     wire.off.add('gpu3')
-    snapshot = browser.get('/databases/api/snapshot').json()
+    snapshot = browser.get('/api/v1/databases/snapshot').json()
     assert not snapshot['complete'] and len(snapshot['nodes']) == 5
     assert next(node for node in snapshot['nodes'] if node['name'] == 'gpu3')['answering'] is False
-    assert browser.post('/databases/api/export', json={'scope': 'all'}).status_code == 409
-    partial = browser.post('/databases/api/export', json={'scope': 'all', 'partial': True})
+    assert browser.post('/api/v1/databases/export', json={'scope': 'all'}).status_code == 409
+    partial = browser.post('/api/v1/databases/export', json={'scope': 'all', 'partial': True})
     assert partial.status_code == 202
     job = wait_job(browser, partial.json()['id'])
     assert job['state'] == 'partial'
-    with zipfile.ZipFile(io.BytesIO(browser.get('/databases/api/jobs/' + job['id'] + '/download').content)) as bundle:
+    with zipfile.ZipFile(io.BytesIO(browser.get('/api/v1/databases/jobs/' + job['id'] + '/download').content)) as bundle:
         assert json.loads(bundle.read('manifest.json'))['omissions'][0]['machine'] == 'gpu3'
     # Explicit selection is independent of the incomplete global scope.
     front = next(row for row in snapshot['databases'] if row['machine'] == 'front')
-    chosen = browser.post('/databases/api/export', json={'scope': [front['key']]})
+    chosen = browser.post('/api/v1/databases/export', json={'scope': [front['key']]})
     assert chosen.status_code == 202
     # Every chosen store was exported, so the job is complete although another node is down (QA-049).
     assert wait_job(browser, chosen.json()['id'])['state'] == 'complete'
@@ -128,7 +128,7 @@ def test_fleet_inventory_and_archive_restore_all_stores_then_report_missing_node
 
 def test_node_scoped_dump_lazy_details_and_reviewed_purge(fleet):
     browser, wire, histories, _ = fleet
-    snapshot = browser.get('/databases/api/snapshot').json()
+    snapshot = browser.get('/api/v1/databases/snapshot').json()
     cpu = next(row for row in snapshot['databases'] if row['machine'] == 'cpu' and row['id'] == 'spotter.db')
     assert cpu['records'] is None and cpu['tables'] == []
     detail = browser.get(cpu['detail_url'])
@@ -138,11 +138,11 @@ def test_node_scoped_dump_lazy_details_and_reviewed_purge(fleet):
     assert dumped.status_code == 200 and 'CREATE TABLE readings' in dumped.text
     missing = browser.get(cpu['dump_url'] + '?table=qa-no-such-table')  # the node's own answer, not an outage (QA-050)
     assert missing.status_code == 404 and 'There is no such table in that database.' in missing.text, missing.text[-3000:]
-    review = browser.post('/databases/api/preview', json={'scope': [cpu['key']], 'action': 'purge', 'cutoff': '2025-11-01'})
+    review = browser.post('/api/v1/databases/preview', json={'scope': [cpu['key']], 'action': 'purge', 'cutoff': '2025-11-01'})
     assert review.status_code == 200, review.text
     assert review.json()['stores'][0]['count'] == 2
-    assert browser.post('/databases/api/execute', json={'review': review.json()['review'], 'confirmed': False}).status_code == 409
-    result = browser.post('/databases/api/execute', json={'review': review.json()['review'], 'confirmed': True})
+    assert browser.post('/api/v1/databases/execute', json={'review': review.json()['review'], 'confirmed': False}).status_code == 409
+    result = browser.post('/api/v1/databases/execute', json={'review': review.json()['review'], 'confirmed': True})
     assert result.status_code == 202, result.text
     job = wait_job(browser, result.json()['id'])
     assert job['state'] == 'complete', job
@@ -151,7 +151,7 @@ def test_node_scoped_dump_lazy_details_and_reviewed_purge(fleet):
             assert connection.execute('SELECT COUNT(*) FROM readings').fetchone()[0] == (1 if name == 'cpu' else 3)
     remote_id = job['outcomes'][0]['job']
     assert browser.get(f'/databases/cpu/operation/jobs/{remote_id}/recovery').status_code == 200
-    assert browser.post('/databases/api/execute', json={'review': review.json()['review'], 'confirmed': True}).status_code == 409
+    assert browser.post('/api/v1/databases/execute', json={'review': review.json()['review'], 'confirmed': True}).status_code == 409
     unknown = browser.get('/databases/unknown/spotter.db/dump')  # no such node: the control node says so
     assert unknown.status_code == 404 and 'That compute node is not configured.' in unknown.text
 
@@ -160,15 +160,15 @@ def test_permissions_job_ownership_origin_and_orphan_exclusion(fleet):
     browser, _, _, data = fleet
     with sqlite3.connect(data / 'old.db') as connection:
         connection.execute('CREATE TABLE old(id INTEGER)')
-    snapshot = browser.get('/databases/api/snapshot').json()
+    snapshot = browser.get('/api/v1/databases/snapshot').json()
     assert any(row['id'] == 'old.db' for row in snapshot['discovered'])
-    job = browser.post('/databases/api/export', json={'scope': 'all'}).json()
+    job = browser.post('/api/v1/databases/export', json={'scope': 'all'}).json()
     assert all(row['id'] != 'old.db' for row in job['scope'])
-    assert browser.post('/databases/api/export', json={'scope': 'all'}, headers={'origin': 'https://another.example'}).status_code == 403
+    assert browser.post('/api/v1/databases/export', json={'scope': 'all'}, headers={'origin': 'https://another.example'}).status_code == 403
     sign_in(browser, 'pat')
     assert browser.get('/databases').status_code == 403
-    assert browser.get('/databases/api/snapshot').status_code == 403
-    assert browser.post('/databases/api/export', json={'scope': 'all'}).status_code == 403
+    assert browser.get('/api/v1/databases/snapshot').status_code == 403
+    assert browser.post('/api/v1/databases/export', json={'scope': 'all'}).status_code == 403
 
 
 @pytest.mark.parametrize('fleet', ['mixed'], indirect=True)
@@ -177,12 +177,12 @@ def test_real_mixed_engine_selection_exports_pg_and_sqlite_without_false_mismatc
     import uuid
     from db.postgresql_tools import _run
     browser, _, histories, _ = fleet
-    snapshot = browser.get('/databases/api/snapshot').json()
+    snapshot = browser.get('/api/v1/databases/snapshot').json()
     assert snapshot['complete']
     assert {row['engine'] for row in snapshot['databases']} == {'SQLite', 'PostgreSQL'}
     stores = [row for row in snapshot['databases'] if row['machine'] in {'gpu2', 'cpu'} and 'spotter.history' in row['bindings']]
     assert len(stores) == 2
-    result = browser.post('/databases/api/export', json={'scope': [row['key'] for row in stores]})
+    result = browser.post('/api/v1/databases/export', json={'scope': [row['key'] for row in stores]})
     assert result.status_code == 202, result.text
     job = wait_job(browser, result.json()['id'])
     assert job['state'] == 'complete', job
@@ -191,7 +191,7 @@ def test_real_mixed_engine_selection_exports_pg_and_sqlite_without_false_mismatc
     with target.connection(isolation_level=None) as admin:
         admin.execute('CREATE DATABASE ' + temporary)
         try:
-            with zipfile.ZipFile(io.BytesIO(browser.get('/databases/api/jobs/' + job['id'] + '/download').content)) as bundle:
+            with zipfile.ZipFile(io.BytesIO(browser.get('/api/v1/databases/jobs/' + job['id'] + '/download').content)) as bundle:
                 manifest = json.loads(bundle.read('manifest.json'))
                 for store in manifest['stores']:
                     path = tmp_path / (store['machine'] + '.sql'); path.write_bytes(bundle.read(store['file']))
@@ -209,8 +209,9 @@ def test_real_mixed_engine_selection_exports_pg_and_sqlite_without_false_mismatc
 
 def test_live_operations_desk_filters_expands_and_previews_at_narrow_widths(fleet):
     from test_console_browser import browser_context, playwright
+    expect = playwright.expect
     server, wire, _, _ = fleet
-    snapshot = server.get('/databases/api/snapshot').json()
+    snapshot = server.get('/api/v1/databases/snapshot').json()
     cpu = next(row for row in snapshot['databases'] if row['machine'] == 'cpu' and row['id'] == 'spotter.db')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
@@ -218,45 +219,52 @@ def test_live_operations_desk_filters_expands_and_previews_at_narrow_widths(flee
         for theme in ('light', 'dark'):
             page.emulate_media(color_scheme=theme)
             page.goto('http://console.test/databases')
-            playwright.expect(page.locator('[data-database]')).to_have_count(15)
+            expect(page.locator('[data-database]')).to_have_count(15)
             for width in (1600, 390):
                 page.set_viewport_size({'width': width, 'height': 1000})
-                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
                 page.locator('#node-filter').select_option('cpu')
-                playwright.expect(page.locator('[data-database]')).to_have_count(2)
+                expect(page.locator('[data-database]')).to_have_count(2)
+                expect(page).to_have_url('http://console.test/databases?node=cpu')
                 row = page.locator(f'[data-database="{cpu["key"]}"]')
                 row.locator('[data-expand]').click()
-                playwright.expect(page.get_by_role('table', name='Tables in spotter.db on cpu', exact=True)).to_be_visible()
-                playwright.expect(page.locator(f'#detail-{cpu["key"]} tr', has_text='readings').locator('[data-records]')).to_have_text('3')
+                tables = page.get_by_role('table', name='Tables in spotter.db on cpu', exact=True)
+                expect(tables).to_be_visible()
+                expect(tables.locator('tr', has_text='readings').locator('[data-records]')).to_have_text('3')
                 row.locator('[data-select]').check()
                 page.locator('#node-filter').select_option('front')
-                playwright.expect(page.locator('#selection')).to_contain_text('1 selected across all filters')
-                page.locator('#purge-selected').click()
-                page.locator('#cutoff').fill('2025-11-01')
-                page.locator('#preview-purge').click()
-                playwright.expect(page.locator('#maintenance-preview')).to_be_visible()
-                playwright.expect(page.locator('#maintenance-rows')).to_contain_text('Spotter telemetry')
-                page.locator('#apply-maintenance').click()
-                playwright.expect(page.locator('#apply-maintenance')).to_have_attribute('data-confirm-armed', 'true')
-                playwright.expect(page.locator('#apply-maintenance')).to_be_enabled()
-                page.locator('#cutoff').fill('2025-10-01')
-                playwright.expect(page.locator('#apply-maintenance')).to_be_disabled()
-                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                expect(page.locator('#selection')).to_contain_text('1 selected across all filters')
+                page.locator('[data-purge-selected]').click()
+                dialog = page.get_by_role('dialog')
+                dialog.locator('#cutoff').fill('2025-11-01')
+                dialog.get_by_role('button', name='Preview purge').click()
+                expect(dialog.locator('#maintenance-preview')).to_be_visible()
+                expect(dialog.locator('#maintenance-preview')).to_contain_text('Spotter telemetry')
+                apply = dialog.get_by_role('button', name='Apply reviewed operation')
+                apply.click()
+                expect(dialog.get_by_role('button', name='Are you sure?')).to_have_attribute('data-armed', 'true')
+                dialog.locator('#cutoff').fill('2025-10-01')
+                expect(dialog.locator('#maintenance-preview')).to_have_count(0)
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
                 page.keyboard.press('Escape')
-                page.locator('#clear-selection').click()
+                expect(page.get_by_role('dialog')).to_have_count(0)
+                page.get_by_role('button', name='Clear', exact=True).click()
+                expect(page.locator('#selection')).to_have_text('No databases selected')
                 page.locator('#node-filter').select_option('cpu')
                 row.locator('[data-expand]').click()
                 page.locator('#node-filter').select_option('all')
         wire.off.add('gpu3')
-        page.locator('#refresh').click()
-        playwright.expect(page.locator('#coverage')).to_contain_text('3 / 4')
-        page.locator('#export-all').click()
-        page.locator('#download-export').click()
-        playwright.expect(page.locator('#export-dialog')).to_be_visible()
-        playwright.expect(page.locator('#download-export')).to_have_attribute('data-confirm-armed', 'true')
-        playwright.expect(page.locator('#download-export')).to_be_enabled()
+        page.locator('[data-refresh]').click()
+        expect(page.locator('#coverage')).to_contain_text('3 / 4')
+        expect(page.locator('#coverage-note')).to_be_visible()
+        page.locator('[data-export-all]').click()
+        dialog = page.get_by_role('dialog')
+        expect(dialog.locator('#partial-option')).to_be_visible()
+        dialog.get_by_role('button', name='Start partial export').click()
+        expect(dialog.get_by_role('button', name='Export reachable databases only?')).to_have_attribute('data-armed', 'true')
         page.keyboard.press('Escape')
         page.locator('#search').fill('no-such-database')
-        playwright.expect(page.locator('#inventory [data-empty-row]')).to_be_visible()
+        expect(page.locator('#inventory [data-empty-row]')).to_be_visible()
+        expect(page).to_have_url('http://console.test/databases?find=no-such-database')
         assert not errors
         browser.close()
