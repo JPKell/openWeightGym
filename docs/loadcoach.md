@@ -9141,9 +9141,12 @@ this inference. `events_kind_at` indexes kind/time lookups. There is no addition
 or retention policy: reports cover only retained log data. Unlogged requests and isolated
 benchmark probes remain excluded, as stated on the page.
 
-The UI lives in `weightroom/pages/usage_report.html` and `weightroom/static/usage.js`, beside
-the existing account usage partial, which continues to serve its small summary. Charts use
-the existing vendored ECharts library; no package or external network dependency is added.
+The page is the React console's `web/src/pages/Usage.tsx` (phase 11), which reads
+`GET /api/v1/usage`, WeightRoom's pass-through to `/loadcoach/usage`. The page prices the
+report with the mock rates in its address in the browser, so changing a rate asks nothing of the
+server; its charts are SVG (`LineChart` and `BarChart` in `web/src/components/`), since the strict
+policy refuses the inline styles ECharts writes. The existing account usage partial
+(`usage.html`) continues to serve its small summary.
 
 
 Verified with 56 focused usage, WeightRoom, benchmark-page and request-log tests. Checks cover

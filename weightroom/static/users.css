@@ -125,3 +125,18 @@
   .account-models { padding-left: 0; }
   .account-save-bar { padding: .5rem 0; }
 }
+
+/* The account activity marks (user_activity.html, and the Users proposals): the label, the share bars and the
+   filled trend line. They were the Usage dashboard's, which is drawn by the React console now. */
+.usage-page { --usage-input: var(--tblr-primary); --usage-output: #41b89a; --usage-fallback: #d98e32; --usage-requests: #9478d1; }
+.usage-label { display: flex; align-items: center; gap: .4rem; margin-bottom: .3rem; color: var(--tblr-secondary); font-size: .7rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+[data-source="recorded"], .usage-segment[data-source="input"] { --usage-color: var(--usage-input); }
+[data-source="model"], .usage-segment[data-source="output"] { --usage-color: var(--usage-output); }
+[data-source="fallback"] { --usage-color: var(--usage-fallback); }
+.usage-composition { display: flex; gap: 2px; block-size: .625rem; border-radius: 999px; overflow: hidden; background: var(--tblr-bg-surface-secondary); }
+.usage-composition-thin { block-size: .375rem; }
+.usage-segment { min-inline-size: 3px; background: var(--usage-color); }
+.usage-spark { display: block; inline-size: 100%; block-size: 2.25rem; margin-top: .75rem; color: var(--usage-color, var(--tblr-primary)); overflow: visible; }
+.usage-spark-wide { block-size: 3rem; }
+.usage-spark-line { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.usage-spark-area { fill: currentColor; opacity: .12; }

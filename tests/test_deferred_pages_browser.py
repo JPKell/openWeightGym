@@ -4,42 +4,38 @@ from test_console_browser import browser_context, playwright
 from test_deferred_pages import deferred_console  # noqa: F401
 
 
-def test_usage_appears_after_navigation_and_retries_a_failed_report(deferred_console):
+def test_models_appear_after_navigation_and_retry_a_failed_list(deferred_console):
     server, _, state, _, _ = deferred_console
     pending = {}
 
     def capture(route, path):
-        """Hold the report response while the already loaded page remains usable."""
-        if path == '/usage?part=report':
-            pending['report'] = route
+        """Hold the model list while the already loaded page remains usable."""
+        if path == '/models?part=list':
+            pending['list'] = route
             return True
         return False
 
     def finish():
         """Deliver the real success or error fragment through the intercepted browser request."""
-        response = server.get('/usage?part=report', headers={'HX-Request': 'true'})
-        pending.pop('report').fulfill(status=response.status_code, content_type='text/html', body=response.content)
+        response = server.get('/models?part=list', headers={'HX-Request': 'true'})
+        pending.pop('list').fulfill(status=response.status_code, content_type='text/html', body=response.content)
 
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server, capture=capture)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/usage', wait_until='load')
-        playwright.expect(page.get_by_role('heading', name='Usage', exact=True)).to_be_visible()
-        playwright.expect(page.locator('#usage-report')).to_contain_text('Loading usage data')
-        playwright.expect(page.locator('.category-links a[href="/models"]')).to_be_visible()
-        assert page.locator('#usage-chart').count() == 0
-        state['fail'] = True
+        page.goto('http://console.test/models', wait_until='load')
+        playwright.expect(page.locator('#models')).to_contain_text('Loading models')
+        playwright.expect(page.locator('.category-links a[href="/chat"]')).to_be_visible()
+        assert page.locator('#models-table').count() == 0
+        state['fail_models'] = True
         finish()
-        playwright.expect(page.locator('#usage-report')).to_contain_text('Usage is temporarily unavailable.')
-        state['fail'] = False
+        playwright.expect(page.locator('#models')).to_contain_text('This section could not be loaded.')
+        state['fail_models'] = False
         page.get_by_role('button', name='Retry loading', exact=True).click()
         finish()
-        playwright.expect(page.locator('#usage-chart svg')).to_be_visible()
-        page.get_by_role('button', name='By model', exact=True).click()
-        playwright.expect(page.locator('#usage-chart-heading')).to_contain_text('by model')
+        playwright.expect(page.locator('#models-table')).to_be_visible()
         page.set_viewport_size({'width': 390, 'height': 844})
-        # The chart redraws from a ResizeObserver after the next layout, so the page fits once that has run.
         page.wait_for_function('document.documentElement.scrollWidth <= innerWidth')
         assert not errors
         browser.close()

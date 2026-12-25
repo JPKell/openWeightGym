@@ -1,4 +1,4 @@
-/* Three Users proposals, using the console's palette, type, cards and the Usage figure styles and series colors (usage.css, .usage-page). */
+/* Three Users proposals, using the console's palette, type, cards and the account activity figure styles and series colors (users.css, .usage-page). */
 .user-review-bar { background: var(--tblr-bg-surface); }
 .user-review { --suite-control-height: var(--suite-control-compact-height); max-width: 1560px; margin: auto; padding: 1.25rem var(--suite-page-gutter); }
 .user-review [hidden] { display: none !important; }

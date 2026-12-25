@@ -1,7 +1,6 @@
 """Usage totals stay consistent across filters, timezones, missing counts and access scopes."""
 
 import json
-import re
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -111,26 +110,22 @@ def test_usage_api_and_page_enforce_scope_and_validate_filters(desk, tmp_path, m
         for query in ["start=bad", "start=2026-10-05&end=2026-10-01", "timezone=invalid", "group_by=detail", "start=0001-01-01&end=2026-01-01", "input_rate=-1", "output_rate=NaN", "input_rate=Infinity", "output_rate=no", "input_rate=1000001", "bucket=minute", "start=2026-10-01&end=2026-10-02&bucket=hour"]:
             assert api.get("/loadcoach/usage?" + query, headers=headers).status_code == 400
     sign_in(browser, "pat")
-    page = browser.get("/usage?start=2026-10-01&end=2026-10-02&complete=1")
-    assert page.status_code == 200 and "Showing your usage only" in page.text
-    defaults = json.loads(re.search(r'<script type="application/json" id="usage-data">(.*?)</script>', page.text, re.S)[1])
+    # The React Usage page reads `/api/v1/usage`; the page itself is the console's.
+    defaults = browser.get("/api/v1/usage?start=2026-10-01&end=2026-10-02")
+    assert defaults.status_code == 200
+    defaults = defaults.json()
     assert defaults["mock_pricing"]["input_rate"] == 2 and defaults["mock_pricing"]["output_rate"] == 10
-    assert "private-model" not in page.text and 'name="user"' not in page.text
-    assert browser.get("/usage?user=jordan&complete=1").status_code == 403
-    assert browser.get("/usage?start=bad&complete=1").status_code == 400
-    # A refused range is refused again on retry, so the section also offers the page without filters (QA-071).
-    refused = browser.get("/usage?start=2026-11-17&end=2026-11-15&part=report")
-    assert refused.status_code == 400 and 'Retry loading' in refused.text and 'href="/usage">Clear filters</a>' in refused.text
+    assert not defaults["everyone"] and "private-model" not in json.dumps(defaults)
+    assert browser.get("/api/v1/usage?user=jordan").status_code == 403
+    refused = browser.get("/api/v1/usage?start=2026-11-17&end=2026-11-15")
+    assert refused.status_code == 400 and refused.json()["error"]["code"] == "bad_request"
     browser.post("/sign-out")
     sign_in(browser, "jordan")
-    page = browser.get("/usage?start=2026-10-01&end=2026-10-02&group_by=user&input_rate=2.5&output_rate=5&complete=1")
-    result = json.loads(re.search(r'<script type="application/json" id="usage-data">(.*?)</script>', page.text, re.S)[1])
+    result = browser.get("/api/v1/usage?start=2026-10-01&end=2026-10-02&group_by=user&input_rate=2.5&output_rate=5").json()
     assert result["mock_pricing"]["input_rate"] == 2.5
     assert result["totals"]["total_cost"] == pytest.approx((1009 * 2.5 + 2 * 5) / 1_000_000)
-    assert 'name="output_rate"' in page.text and "Recorded cost" in page.text
-    assert result["totals"]["input_tokens"] == 1009
-    assert 'href="/usage"' in page.text and "Per day" in page.text and "Cumulative" in page.text
-    assert "Selected range by user" in page.text and "Daily totals" in page.text
+    assert result["totals"]["input_tokens"] == 1009 and result["everyone"]
+    assert result["group_by"] == "user" and {row["name"] for row in result["breakdown"]} == {"pat", "jordan"}
 
 
 def test_new_requests_snapshot_group_in_usage(fake_llama_server):
@@ -210,12 +205,11 @@ def test_usage_api_uses_registered_model_prices_without_disclosing_catalog(desk,
              prompt_tokens=1000, answer_tokens=500, service="rented")
     recorded(log, monkeypatch, "2026-10-01T12:00:00+00:00", "jordan", model="secret-model", cost=100)
     sign_in(browser, "pat")
-    page = browser.get("/usage?start=2026-10-01&end=2026-10-02&complete=1")
-    result = json.loads(re.search(r'<script type="application/json" id="usage-data">(.*?)</script>', page.text, re.S)[1])
+    result = browser.get("/api/v1/usage?start=2026-10-01&end=2026-10-02").json()
     assert result["totals"]["model_cost"] == .005
     assert result["totals"]["effective_cost"] == .005
     assert result["totals"]["recorded_cost"] == 0
-    assert "secret-model" not in page.text
+    assert "secret-model" not in json.dumps(result)
 
 
 def test_chart_breakdowns_and_user_model_stacks_share_filters_and_scope(tmp_path, monkeypatch):

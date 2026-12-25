@@ -42,6 +42,7 @@ MIGRATED: tuple[str, ...] = (
     "/system/components",
     "/system/voice/status",
     "/telemetry",
+    "/usage",
     "/voice/desktop",
 )
 # Text chat's conversations: `/chat/NUMBER`, or `/chat/tNUMBER` for a temporary one (web/src/routes.tsx `CONVERSATION`).

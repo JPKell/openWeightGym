@@ -32,8 +32,8 @@ def deferred_console(tmp_path):
             if state['delay']:
                 entered.set()
                 await release.wait()
-        if path == '/loadcoach/usage' and state['fail']:
-            return httpx.Response(503, json={'error': {'message': 'Usage is temporarily unavailable.'}})
+        if path == '/turnstile/models' and state.get('fail_models'):
+            return httpx.Response(503, json={'error': {'message': 'Models are temporarily unavailable.'}})
         if path == '/turnstile/artifacts/files' and state['fail']:
             return httpx.Response(503, json={'error': {'message': 'The nodes did not answer.'}})
         values = {
@@ -60,15 +60,14 @@ def deferred_console(tmp_path):
 
 def test_navigation_does_not_wait_for_reports_or_model_files(deferred_console):
     browser, calls, _, _, _ = deferred_console
-    for path, region in [('/usage?model=chosen', 'usage-report'), ('/models', 'models'),
-                         ('/requests', 'requests-report')]:
+    for path, region in [('/models', 'models'), ('/requests?model=chosen', 'requests-report')]:
         response = browser.get(path)
         assert response.status_code == 200
         assert f'id="{region}" data-deferred-loader' in response.text
         assert 'aria-busy="true"' in response.text and 'Retry loading' in response.text
         assert response.headers['cache-control'] == 'no-store'
     assert not calls
-    assert '/usage?model=chosen&amp;part=report' in browser.get('/usage?model=chosen').text
+    assert '/requests?model=chosen&amp;part=page' in browser.get('/requests?model=chosen').text
     response = browser.get('/models?part=list')
     assert response.status_code == 200 and 'id="models-table"' in response.text and '<html' not in response.text
     assert '/turnstile/models/files' not in calls
@@ -85,19 +84,19 @@ def test_slow_report_does_not_block_navigation_and_expired_sessions_redirect(def
         """Navigate on the same event loop while the report's upstream read is suspended."""
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=browser.app), base_url='http://testserver',
                                      cookies={'weightroom': 'owner-key'}) as client:
-            pending = asyncio.create_task(client.get('/usage?part=report'))
+            pending = asyncio.create_task(client.get('/models?part=list'))
             await asyncio.wait_for(entered.wait(), 1)
-            for path in ('/models', '/usage', '/requests'):
+            for path in ('/models', '/requests'):
                 response = await asyncio.wait_for(client.get(path), .5)
                 assert response.status_code == 200 and 'data-deferred-loader' in response.text
             release.set()
             response = await pending
-            assert response.status_code == 200 and 'id="usage-data"' in response.text
+            assert response.status_code == 200 and 'id="models-table"' in response.text
             assert '<html' not in response.text
 
     browser.portal.call(during_report)
     state['authorized'] = False
-    response = browser.get('/usage?part=report', headers={'HX-Request': 'true'}, follow_redirects=False)
+    response = browser.get('/models?part=list', headers={'HX-Request': 'true'}, follow_redirects=False)
     assert response.status_code == 204 and response.headers['HX-Redirect'].startswith('/sign-in')
 
 

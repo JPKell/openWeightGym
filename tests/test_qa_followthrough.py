@@ -23,11 +23,9 @@ def test_proxy_origin_checks_accept_external_https_and_reject_foreign_mutations(
 def test_usage_preserves_node_and_level_and_export_stays_relative(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
-    response = browser.get('/usage?complete=1&node=compute&level=normal')
+    filters = browser.get('/api/v1/usage?node=compute&level=normal').json()['filters']
+    assert filters['node'] == 'compute' and filters['level'] == 'normal'
     import re
-    for name, value in [('node', 'compute'), ('level', 'normal')]:
-        select = re.search(r'<select[^>]*name="' + name + r'".*?</select>', response.text, re.S)[0]
-        assert any('selected' in option and 'value="' + value + '"' in option for option in re.findall(r'<option[^>]*>', select))
     page = browser.get('/requests?complete=1&user=jordan').text
     href = re.search(r'href="([^"]+)"[^>]*>Export page CSV', page)[1]
     assert href.startswith('/requests?') and 'user=jordan' in href

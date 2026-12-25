@@ -23,6 +23,10 @@ export interface LineChartProps {
   height?: number;
   /** Told when a drag starts and ends, so a refresh can wait. */
   onDragging?: (dragging: boolean) => void;
+  /** A name for each step (calendar days, say): shown on the axis and in the readout instead of times. */
+  labels?: string[];
+  /** How a value is written, instead of `reading(value, unit)`. */
+  format?: (value: number) => string;
 }
 
 const STROKES = ['stroke-highlight', 'stroke-info', 'stroke-success', 'stroke-warning', 'stroke-danger'];
@@ -52,7 +56,8 @@ export function linePath(values: (number | null)[], x: (index: number) => number
     .map(([px, py], index) => `${index ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
 }
 
-export function LineChart({ lines, begin, end, step, unit, zoom, onZoom, label, timeZone, clock12, height = 180, onDragging }: LineChartProps) {
+export function LineChart({ lines, begin, end, step, unit, zoom, onZoom, label, timeZone, clock12, height = 180, onDragging, labels, format }: LineChartProps) {
+  const written = (value: number | null | undefined) => (format && value != null && Number.isFinite(value) ? format(value) : reading(value, unit));
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [point, setPoint] = useState<number | null>(null);
@@ -156,12 +161,12 @@ export function LineChart({ lines, begin, end, step, unit, zoom, onZoom, label, 
         {yTicks.map((value) => (
           <g key={value}>
             <line x1={LEFT} x2={width - RIGHT} y1={y(value)} y2={y(value)} className="stroke-border" strokeWidth="1" />
-            <text x={LEFT - 6} y={y(value)} dy="0.32em" textAnchor="end" className="fill-text-muted">{reading(value, unit)}</text>
+            <text x={LEFT - 6} y={y(value)} dy="0.32em" textAnchor="end" className="fill-text-muted">{written(value)}</text>
           </g>
         ))}
         {xTicks.map((seconds, index) => (
           <text key={index} x={xAt(seconds)} y={height - 6} textAnchor={index === 0 ? 'start' : index === 4 ? 'end' : 'middle'} className="fill-text-muted">
-            {tick.format(seconds * 1000)}
+            {labels ? labels[Math.max(0, Math.min(labels.length - 1, Math.round((seconds - begin) / (step || 1))))] : tick.format(seconds * 1000)}
           </text>
         ))}
         <g clipPath={`url(#${id}-plot)`}>
@@ -197,9 +202,8 @@ export function LineChart({ lines, begin, end, step, unit, zoom, onZoom, label, 
         <div role="status" data-readout
           className="pointer-events-none absolute top-2 z-10 rounded-md border border-border bg-surface-raised px-2 py-1 text-xs shadow-sm"
           style={x(shownPoint) > width / 2 ? { right: `${Math.max(0, width - x(shownPoint) + 8)}px` } : { left: `${x(shownPoint) + 8}px` }}>
-          <div>{full.format(at)}</div>
-          <div className="text-text-muted">{utc.format(at)} UTC</div>
-          {lines.map((line) => <div key={line.name}>{line.name}: {reading(line.values[shownPoint], unit)}</div>)}
+          {labels ? <div>{labels[shownPoint]}</div> : <><div>{full.format(at)}</div><div className="text-text-muted">{utc.format(at)} UTC</div></>}
+          {lines.map((line) => <div key={line.name}>{line.name}: {written(line.values[shownPoint])}</div>)}
         </div>
       )}
     </div>

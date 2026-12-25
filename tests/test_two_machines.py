@@ -183,10 +183,10 @@ def test_offline_navigation_reuses_metadata_without_retrying_workers(metadata_fr
         data=str(tmp_path / 'web')), door(front.app, 8442)))
     browser.cookies.set('weightroom', key)
     for path in ('/docs/web-app', '/account/appearance', '/models', '/compute-nodes', '/settings/requests', '/benchmarks/runs',
-                 '/usage?part=report', '/requests?part=page', '/log?part=page'):
+                 '/api/v1/usage', '/requests?part=page', '/log?part=page'):
         response = browser.get(path)
         assert response.status_code == 200
-        if '?' not in path:
+        if '?' not in path and not path.startswith('/api/'):
             assert 'compute is not answering' in response.text and 'rig is not answering' in response.text
         assert wire.calls == before, (path, wire.calls[len(before):])
     assert browser.get('/api/v1/settings').status_code == 200  # General, now read by the React page

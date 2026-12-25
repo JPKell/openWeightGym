@@ -4999,24 +4999,23 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     # ---- the event log ----------------------------------------------------------------------
 
-    async def usage_page(request: Request, person: Person) -> Response:
-        """Show the caller's token history with calendar filters and browser-side chart modes."""
-        if initial_page(request):
-            return page(request, 'usage_report.html', person, fragment_url=fragment_url(request, 'report'))
-        params = {key: request.query_params[key] for key in
-                  ("start", "end", "user", "group", "model", "node", "level", "source", "outcome", "group_by", "timezone", "input_rate", "output_rate")
-                  if request.query_params.get(key)}
+    USAGE_FILTERS = ("start", "end", "user", "group", "model", "node", "level", "source", "outcome", "group_by", "timezone",
+                     "input_rate", "output_rate")
+
+    async def usage_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/usage`: the caller's scoped usage report for the React Usage page.
+
+        It passes the page's own address (`start`, `end`, `user`, `group`, `model`, `node`, `level`,
+        `source`, `outcome`, `group_by`, `timezone`, `input_rate`, `output_rate`) to `/loadcoach/usage`;
+        calendar days default to the server's zone and the mock rates to the shipped settings. The
+        page itself prices the report with the rates in its address, so changing a rate asks nothing.
+        """
+        params = {key: request.query_params[key] for key in USAGE_FILTERS if request.query_params.get(key)}
         params.setdefault("timezone", settings.timezone or "UTC")
         params.setdefault("input_rate", settings.mock_input_rate)
         params.setdefault("output_rate", settings.mock_output_rate)
-        answer = await ask('GET', '/loadcoach/usage', person.key, params=params)
-        if not answer.is_success:
-            if request.query_params.get('part') == 'report':
-                return fragment_error(request, person, 'usage-report', 'report', answer)
-            return page(request, 'refused.html', person, status=answer.status_code, why=answer.json()['error']['message'])
-        template = ('usage_content.html' if request.query_params.get('part') == 'report'
-                    and request.query_params.get('complete') != '1' else 'usage_report.html')
-        return page(request, template, person, report=answer.json())
+        found = await api_fetch(person, '/loadcoach/usage', params=params)
+        return found if isinstance(found, Response) else JSONResponse(found)
 
     async def allowances_page(request: Request, person: Person, said="", failed=False, typed_in=None, opened="") -> Response:
         """Recorded remaining USD and live policy, manually refreshed without replacing active selections."""
@@ -6774,7 +6773,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/reliability', reliability_page),
             route('/reliability', reliability_do, 'POST'),
             route('/log/reliability', reliability_do, 'POST'),
-            route("/usage", usage_page),
             route("/allowances", allowances_page),
             route("/allowances", allowances_page, "POST"),
             route("/log/{number:int}", entry_page),
@@ -6838,6 +6836,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/fingerprints", for_api(fingerprints_api)),
             Route("/api/v1/telemetry", for_api(telemetry_api)),
             Route("/api/v1/alerts", for_api(alerts_api)),
+            Route("/api/v1/usage", for_api(usage_api)),
             Route("/api/v1/status", for_api(status_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),

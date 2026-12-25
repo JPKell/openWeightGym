@@ -592,10 +592,10 @@ def test_dynamic_warning_and_empty_rows_keep_their_actions(ui_console):
         playwright.expect(page.locator('#mw-family')).to_have_value('sdxl')
         playwright.expect(page.locator('#mw-check').get_by_role('alert')).to_have_count(0)
         page.goto('http://console.test/usage?model=absent')
-        page.locator('#usage-group-by').select_option('model')
-        empty = page.locator('#usage-breakdown tbody [data-empty-row]')
+        page.locator('#usage-group-by').select_option('user')
+        empty = page.locator('#usage-breakdown tbody td')
         playwright.expect(empty).to_have_text('No usage in this range.')
-        playwright.expect(empty.locator('td')).to_have_attribute('colspan', '10')
+        playwright.expect(empty).to_have_attribute('colspan', '10')
         assert not errors
         browser.close()
 
@@ -1042,11 +1042,7 @@ def test_display_preserves_zero_formats_counts_and_escapes_logs(desk):
     assert display.count(None) == '—' and display.count(0) == '0'
     line = display.log_line('2026-10-08T10:00:00Z <script>private</script>')
     assert '<time ' in line and '&lt;script&gt;' in line and '<script>' not in line
-    server, _, _ = desk
-    sign_in(server,'pat')
-    home = server.get('/usage?complete=1')
-    assert 'data-usage-total="total_tokens">0</strong>' in home.text
-    assert 'data-usage-total="total_tokens">0.0' not in home.text
+    # Usage's zero total is drawn by the React page (web/src/pages/usage.test.tsx, `compact`).
 
 
 def test_times_use_browser_zone_keep_utc_and_label_tables_once(desk):
@@ -1217,7 +1213,7 @@ def test_system_logs_refusal_is_permanent_and_unavailable_link_is_hidden(desk_wi
     sign_in(server, 'pat')
     response = server.get('/output')
     assert response.status_code == 403 and 'restart-services ability' in response.text
-    assert 'said-box' not in response.text and 'href="/output"' not in server.get('/usage?complete=1').text
+    assert 'said-box' not in response.text and 'href="/output"' not in server.get('/allowances').text
 
 
 def test_every_template_pattern_compiles_as_the_browser_reads_it():

@@ -9,6 +9,7 @@ import { PluginLogs } from './pages/PluginLogs';
 import { Settings } from './pages/Settings';
 import { Status } from './pages/Status';
 import { Telemetry } from './pages/Telemetry';
+import { Usage } from './pages/Usage';
 import { VoiceDesktop } from './pages/VoiceDesktop';
 import { VoiceStatus } from './pages/VoiceStatus';
 
@@ -28,6 +29,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,
+  '/usage': Usage,
   '/voice/desktop': VoiceDesktop,
 };
 

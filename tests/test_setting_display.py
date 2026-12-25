@@ -10,8 +10,9 @@ def audio_defaults(text):
     return json.loads(html.unescape(re.search(r'data-defaults="([^"]*)"', text)[1]))
 
 
-def rate(text, name):
-    return float(re.search(r'name="' + name + r'"[^>]*value="([^"]*)"', text)[1])
+def rate(browser, name):
+    """The mock rate the Usage report prices with when the page asks for none."""
+    return browser.get('/api/v1/usage').json()['mock_pricing'][name]
 
 
 def test_time_zone_updates_templates_and_resets_without_restart(desk):
@@ -36,8 +37,7 @@ def test_mock_rates_apply_to_usage_defaults_and_reject_out_of_range_values(desk)
         'value-mock_input_rate': '3.25', 'value-mock_output_rate': '12.5',
     })
     assert response.status_code == 200
-    page = browser.get('/usage?part=page').text
-    assert rate(page, 'input_rate') == 3.25 and rate(page, 'output_rate') == 12.5
+    assert rate(browser, 'input_rate') == 3.25 and rate(browser, 'output_rate') == 12.5
     for name, value in [('mock_input_rate', '-1'), ('mock_output_rate', '1000001')]:
         refused = browser.post('/api/v1/settings/weightroom', json={'values': {name: value}})
         assert refused.status_code == 422
@@ -45,8 +45,7 @@ def test_mock_rates_apply_to_usage_defaults_and_reject_out_of_range_values(desk)
         assert 'failed=1' in str(form.url)
     for name in ('mock_input_rate', 'mock_output_rate'):
         assert browser.post('/settings/weightroom', data={'reset': name}).status_code == 200
-    page = browser.get('/usage?part=page').text
-    assert rate(page, 'input_rate') == 2 and rate(page, 'output_rate') == 10
+    assert rate(browser, 'input_rate') == 2 and rate(browser, 'output_rate') == 10
 
 
 def test_all_audio_defaults_reach_new_page_requests_without_restart(desk):

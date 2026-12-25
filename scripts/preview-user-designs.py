@@ -85,7 +85,7 @@ def render() -> str:
                   categories=[[title, names] for title, names in categories if names], models=MODELS, groups=GROUPS, users=users())
     return pages.get_template('users_designs.html').render(
         css='\n'.join((static / name).read_text() for name in
-                      ('tabler.min.css', 'style.css', 'themes.css', 'usage.css', 'users.css', 'user-designs.css')),
+                      ('tabler.min.css', 'style.css', 'themes.css', 'users.css', 'user-designs.css')),
         javascript=(static / 'console.js').read_text() + '\n' + (static / 'user-designs.js').read_text(),
         theme_javascript=(static / 'themes.js').read_text(),
         sample=sample,
