@@ -1,4 +1,4 @@
-"""The live Alert desk reads stored evidence and retains native, authorized actions."""
+"""The Alert desk (React; GET /api/v1/alerts) reads stored evidence and keeps its authorized actions."""
 import json
 from urllib.parse import parse_qs, urlsplit
 
@@ -7,6 +7,7 @@ import pytest
 from weightroom.alerts import Alerts
 from weightroom.alert_views import workspace, return_url, export_json
 from test_weightroom import desk, sign_in  # noqa: F401
+from weightroom import web_console
 
 
 def seed(store, count=3):
@@ -61,23 +62,28 @@ def test_live_filters_export_permissions_and_return_context(desk):
     server, _, _ = desk
     rows = seed(server.app.state.alerts, 31)
     sign_in(server, 'pat')
-    assert server.get('/alerts?format=json').status_code == 403
+    assert server.get('/api/v1/alerts').status_code == 403
+    assert server.get('/api/v1/alerts?format=json').status_code == 403
     sign_in(server, 'jordan')
-    response = server.get('/alerts?source=desk+fixtures&page=2')
-    assert response.status_code == 200 and '26–31 of 31' in response.text
-    assert len(server.get('/alerts?source=desk+fixtures&format=json').json()['episodes']) == 31
-    assert server.get('/alerts?scope=unsupported').status_code == 400
+    desk_page = server.get('/api/v1/alerts?source=desk+fixtures&page=2').json()
+    assert (desk_page['start'], desk_page['end'], desk_page['total'], desk_page['pages']) == (26, 31, 31, 2)
+    assert desk_page['selected']['id'] == desk_page['rows'][0]['id']
+    assert desk_page['rows'][0]['first_at'].endswith('+00:00') and desk_page['timeline'][0]['title'] == 'First observed'
+    assert len(server.get('/api/v1/alerts?source=desk+fixtures&format=json').json()['episodes']) == 31
+    refused = server.get('/api/v1/alerts?scope=unsupported')
+    assert refused.status_code == 400 and refused.json()['error']['message'] == 'Choose a supported episode scope.'
     destination = '/alerts?scope=all&source=desk+fixtures&q=atlas&page=2&selected=' + rows[0]['id']
     posted = server.post('/alerts/' + rows[0]['id'], data={'do': 'acknowledge', 'return_to': destination}, follow_redirects=False)
     query = parse_qs(urlsplit(posted.headers['location']).query)
     assert query['source'] == ['desk fixtures'] and query['page'] == ['2'] and query['q'] == ['atlas']
-    assert query['selected'] == [rows[0]['id']]
-    escaped = server.get('/alerts?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E')
-    assert '<script>alert(1)</script>' not in escaped.text
+    assert query['selected'] == [rows[0]['id']] and query['said'][0].startswith('Acknowledgement recorded.')
+    chosen = server.get('/api/v1/alerts', params={'scope': 'all', 'selected': rows[0]['id']}).json()['selected']
+    assert chosen['acknowledged_by'] == 'jordan'
 
 
+@pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
 @pytest.mark.parametrize('width', [1440, 390])
-def test_live_selection_acknowledgement_review_themes_and_native_fallback(desk, tmp_path, width):
+def test_live_selection_acknowledgement_review_and_themes(desk, tmp_path, width):
     from test_console_browser import browser_context, playwright
     server, _, _ = desk
     rows = seed(server.app.state.alerts, 8)
@@ -92,15 +98,13 @@ def test_live_selection_acknowledgement_review_themes_and_native_fallback(desk, 
         page.locator(f'[data-open="{manual["id"]}"]').focus()
         page.keyboard.press('Enter')
         playwright.expect(page.locator('#inspector [data-title]')).to_have_text(manual['title'])
-        stamp = page.locator('#inspector [data-first-at] time')
-        playwright.expect(stamp).to_have_text(stamp.evaluate('el => SuiteTime.format(el.dateTime)'))
-        if width == 390:
-            playwright.expect(page.locator('#inspector')).to_be_focused()
+        assert parse_qs(urlsplit(page.url).query)['selected'] == [manual['id']]
+        playwright.expect(page.locator('#inspector time').first).to_have_attribute('datetime', '1970-01-01T00:16:40+00:00')
         page.locator('#inspector [value="acknowledge"]').click()
         playwright.expect(page.locator('#inspector')).to_contain_text('Acknowledged by jordan')
         assert next(row for row in server.app.state.alerts.rows(open_only=True) if row['id'] == manual['id'])['acknowledged_at']
         page.locator('#inspector [value="review"]').click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Incident reviewed')
+        playwright.expect(page.get_by_text('Incident reviewed and retained in Closed history', exact=False)).to_be_visible()
         page.locator('#scope').select_option('history')
         page.get_by_role('button', name='Filter', exact=True).click()
         playwright.expect(page.locator('#inspector [data-state]')).to_have_text('reviewed')
@@ -108,7 +112,6 @@ def test_live_selection_acknowledgement_review_themes_and_native_fallback(desk, 
         playwright.expect(page.locator('#inspector [value="review"]')).to_have_count(0)
         for theme in ('light', 'dark'):
             page.emulate_media(color_scheme=theme)
-            playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme', theme)
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=str(tmp_path / f'alert-desk-{width}.png'), full_page=True)
         server.app.state.alerts.observe('desk fixtures', None, now=1100)
@@ -119,19 +122,4 @@ def test_live_selection_acknowledgement_review_themes_and_native_fallback(desk, 
         playwright.expect(page.locator('#inspector')).to_contain_text('No episode selected')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors
-        browser.close()
-        # Server-rendered queue links and actions remain usable without JavaScript.
-        browser = engine.chromium.launch(headless=True)
-        context = browser.new_context(java_script_enabled=False, viewport={'width': width, 'height': 1000})
-        def serve(route):
-            response = server.get(route.request.url.replace('http://console.test', ''))
-            route.fulfill(status=response.status_code, body=response.content,
-                          content_type=response.headers.get('content-type', 'text/html'))
-        context.route('http://console.test/**', serve)
-        native = context.new_page()
-        native.goto('http://console.test/alerts?source=desk+fixtures')
-        native.locator('#episode-list [data-open]').last.click()
-        assert parse_qs(urlsplit(native.url).query)['source'] == ['desk fixtures']
-        assert native.locator('#inspector [data-title]').inner_text()
-        assert native.evaluate('document.documentElement.scrollWidth <= innerWidth')
         browser.close()

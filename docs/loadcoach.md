@@ -9749,15 +9749,17 @@ and history with no overflow or JavaScript errors. The existing Starlette/httpx 
 
 ### Alert desk
 
-The live `/alerts` page uses **01 Alert desk**: an episode queue beside the selected evidence
-and source coverage. Native GET search/source/scope filters and 25-episode pagination are
-bookmarkable; counts cover all open episodes. Selection, acknowledgement and review preserve
-the active filter context. Closed episodes are available through Closed history. JSON export
-includes every matching retained episode, independently of pagination, and requires the same
-`manage-settings` ability as the page. Acknowledgement never clears an episode; memory-kill
-review remains separate and does not establish recovery. The desk works without JavaScript;
-HTMX selection retains the queue position and moves focus to the inspector on narrow screens.
-The existing collector, threshold settings, ownership and same-origin checks remain authoritative.
+The `/alerts` page (React, `web/src/pages/Alerts.tsx`, reading `GET /api/v1/alerts`) is the
+Alert desk: an episode queue beside the selected evidence and source coverage. Search, source,
+scope, page and the selected episode are kept in the address, so a view can be bookmarked; counts
+cover all open episodes. Acknowledgement and review post to `/alerts/{id}` and come back to the
+same view. Closed episodes are available through Closed history. The JSON export
+(`/api/v1/alerts?format=json`) includes every matching retained episode, independently of
+pagination, and requires the same `manage-settings` ability as the page. Acknowledgement never
+clears an episode; memory-kill review remains separate and does not establish recovery. The page
+asks again every 30 seconds, as often as the collector runs, and waits while the filters have
+changes that have not been sent. The existing collector, threshold settings, ownership and
+same-origin checks remain authoritative.
 
 The episode’s Investigation panel explains detection, names related services, links to permitted
 investigation pages and provides host journal commands where applicable. Retained episodes gain
@@ -9765,18 +9767,6 @@ this guidance without rewriting their recorded evidence. Observation episodes al
 health receipt age, recording flag, backlog/loss counters or measured threshold/window. The
 Operational metrics link opens the report with health receipt times, recording flags and backlog
 ages visible; a stale observation receipt does not itself establish a service failure.
-
-### Alerts design previews
-
-Run `.venv/bin/python scripts/preview-alert-designs.py` and open
-`build/alert-designs/index.html` to compare **01 Alert desk** (recommended), **02 Incident board**
-and **03 Episode ledger**. The portable page includes sample-only search/source/scope filters,
-pagination, episode timelines, acknowledgement, explicit memory-kill review, scoped JSON export,
-light/dark appearances and first-visit/no-open/unavailable-source states. Actions stay in tab
-memory; reload or Reset demo restores the fixtures. No live service is contacted. The live page
-and proposals share episode facts/actions and source presentation in `alert_parts.html`;
-queue identities, KPIs and timeline entries also use `alert_parts.html`; layout-only DOM
-templates remain in `alert_design_parts.html`, with workspace styling shared in `alerts.css`.
 
 ## Recurring schedules, milestone 71
 

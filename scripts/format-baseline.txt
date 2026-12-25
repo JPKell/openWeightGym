@@ -186,7 +186,6 @@ scripts/install-classifier-tools.py
 scripts/install-sdcpp.py
 scripts/install-suite-support.py
 scripts/preview-account-designs.py
-scripts/preview-alert-designs.py
 scripts/preview-audio-designs.py
 scripts/preview-batch-designs.py
 scripts/preview-benchmark-designs.py
@@ -271,7 +270,6 @@ tests/plugin_helpers.py
 tests/test_abstention.py
 tests/test_account_designs.py
 tests/test_account_settings.py
-tests/test_alert_designs.py
 tests/test_alert_desk.py
 tests/test_alert_guidance.py
 tests/test_alerts.py

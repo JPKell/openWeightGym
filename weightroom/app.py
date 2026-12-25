@@ -6538,22 +6538,54 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return await schedules_page(request, person, 'The control node is unavailable.' if isinstance(problem, ServiceUnavailable) else str(problem), failed=True, selected_id=identifier)
         return go('/schedules?view='+identifier)
 
-    async def alert_page(request: Request, person: Person) -> Response:
-        """Render durable alert episodes and monitoring source freshness."""
+    async def alerts_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/alerts`: the Alert desk's episodes, after collecting fresh evidence. Needs `manage-settings`.
+
+        `scope` (open, history, all, unseen, review, unknown), `source`, `q` and `page` filter the 25-row page;
+        `selected` names the episode to inspect (the first row otherwise). Every recorded instant is an ISO
+        instant in UTC. A step of an episode's investigation carries `allowed`: whether the caller has its
+        ability. `format=json` streams every matching episode as a download instead.
+        """
         if 'manage-settings' not in person.can:
-            return Response('You may not read operational alerts.', status_code=403)
+            return suite_errors.error_response(403, 'forbidden', 'You may not read operational alerts.')
         await collect_alerts(person.key)
-        from weightroom.alert_views import workspace, export_json
+        from weightroom.alert_views import PAGE_SIZE, workspace, export_json
         try:
-            view = workspace(alerts, request.query_params,account_owner(person.me["identity"]) if person.me.get("identity") else "system")
+            view = workspace(alerts, request.query_params, account_owner(person.me["identity"]) if person.me.get("identity") else "system")
         except ValueError as problem:
-            return Response(str(problem), status_code=400)
+            return suite_errors.error_response(400, 'bad_request', str(problem))
         if request.query_params.get('format') == 'json':
             return StreamingResponse(export_json(alerts, view), media_type='application/json',
                                      headers={'content-disposition': 'attachment; filename="alerts.json"',
                                               'cache-control': 'no-store', 'x-content-type-options': 'nosniff'})
-        return page(request, 'alerts.html', person, view=view, said=request.query_params.get('said', ''),
-                    threshold=settings.alert_gpu_temperature)
+
+        def instant(at: object) -> str | None:
+            """A recorded epoch as an ISO instant in UTC."""
+            return datetime.fromtimestamp(at, timezone.utc).isoformat() if isinstance(at, (int, float)) and not isinstance(at, bool) else None
+
+        def episode(row: dict[str, Any]) -> dict[str, Any]:
+            """One episode with its instants, deliveries and investigation, as the page shows them."""
+            shown = {key: value for key, value in row.items() if key != 'href'}
+            for key in ('first_at', 'last_at', 'checked_at', 'resolved_at', 'acknowledged_at'):
+                shown[key] = instant(row.get(key))
+            shown['manual'] = bool(row.get('manual'))
+            shown['notifications'] = [{**one, 'at': instant(one.get('at'))} for one in row.get('notifications', [])]
+            guide = row.get('guide')
+            if guide:
+                shown['guide'] = {**guide, 'steps': [{**step, 'allowed': not step.get('ability') or step['ability'] in person.can}
+                                                     for step in guide.get('steps', [])]}
+            return shown
+
+        selected = view['selected']
+        return JSONResponse({
+            'filters': view['filters'], 'scopes': [{'value': value, 'label': label} for value, label in view['scopes']],
+            'rows': [episode(row) for row in view['rows']], 'selected': episode(selected) if selected else None,
+            'timeline': [{'title': title, 'at': instant(at)} for title, at in view['timeline']],
+            'summary': view['summary'], 'total': view['total'], 'start': view['start'], 'end': view['end'], 'page': view['page'],
+            'pages': max(1, -(-view['total'] // PAGE_SIZE)), 'source_names': view['source_names'],
+            'sources': [{**source, 'available': bool(source['available']), 'checked_at': instant(source['checked_at'])} for source in view['sources']],
+            'available': view['available'], 'checked_at': instant(view['checked_at']), 'threshold': settings.alert_gpu_temperature,
+        }, headers={'cache-control': 'no-store'})
 
     async def alert_action(request: Request, person: Person) -> Response:
         """Record an authorized alert acknowledgement or incident review."""
@@ -6770,7 +6802,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/machines", machines_page),
             route("/telemetry/{fingerprint}", telemetry_host),
             Route("/telemetry/nodes/{name}/wake", for_people(wake_node), methods=["POST"]),
-            Route('/alerts', for_people(alert_page)),
             Route('/alerts/{identifier}', for_people(alert_action), methods=['POST']),
             Route('/schedules', for_people(schedules_page)),
             Route('/schedules', for_people(schedule_create), methods=['POST']),
@@ -6806,6 +6837,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/components", for_api(components_api)),
             Route("/api/v1/fingerprints", for_api(fingerprints_api)),
             Route("/api/v1/telemetry", for_api(telemetry_api)),
+            Route("/api/v1/alerts", for_api(alerts_api)),
             Route("/api/v1/status", for_api(status_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),

@@ -154,22 +154,23 @@ def test_compute_evidence_reuses_exclusion_and_real_spending_without_leaking_tex
 def test_alert_page_permissions_ack_csrf_and_history(desk):
     browser, _, _ = desk
     sign_in(browser, 'pat')
-    assert browser.get('/alerts').status_code == 403
+    assert browser.get('/api/v1/alerts').status_code == 403
     assert 'href="/alerts"' not in browser.get('/').text
     kept = browser.app.state.alerts
     kept.observe('GPU temperature', [condition(key='gpu:0')])
     identifier = kept.rows(open_only=True)[0]['id']
     assert browser.post('/alerts/' + identifier, data={'do': 'acknowledge'}).status_code == 403
     sign_in(browser, 'jordan')
-    assert 'GPU hot' in browser.get('/alerts').text
+    assert 'GPU hot' in browser.get('/api/v1/alerts').text
     assert browser.post('/alerts/' + identifier, data={'do': 'acknowledge'}, headers={'origin': 'https://elsewhere.invalid'}).status_code == 403
-    assert browser.post('/alerts/' + identifier, data={'do': 'acknowledge'}).status_code == 200
+    acknowledged = browser.post('/alerts/' + identifier, data={'do': 'acknowledge'}, follow_redirects=False)
+    assert acknowledged.status_code == 303 and acknowledged.headers['location'].startswith('/alerts?said=')
     assert kept.rows(open_only=True)[0]['acknowledged_by'] == 'jordan'
     assert browser.post('/alerts/' + identifier, data={'do': 'review'}).status_code == 409
     kept.observe('GPU temperature', [condition(False, key='gpu:0')])
-    page = browser.get('/alerts?scope=history&source=GPU+temperature')
-    assert 'recovered' in page.text and 'Acknowledged by jordan' in page.text
-    assert browser.get('/alerts?page=bad').status_code == 400
+    closed = browser.get('/api/v1/alerts?scope=history&source=GPU+temperature').json()['selected']
+    assert closed['state'] == 'recovered' and closed['acknowledged_by'] == 'jordan'
+    assert browser.get('/api/v1/alerts?page=bad').status_code == 400
 
 
 def test_spotter_memory_evidence_heat_and_compute_outage(desk_with_machine, tmp_path):
@@ -180,19 +181,19 @@ def test_spotter_memory_evidence_heat_and_compute_outage(desk_with_machine, tmp_
     kernel = tmp_path / 'bin' / 'journalctl'
     kernel.write_text('#!/bin/sh\necho \'{"__CURSOR":"event-1","__REALTIME_TIMESTAMP":"10000000","MESSAGE":"private process arguments"}\'\n')
     sign_in(browser, 'jordan')
-    page = browser.get('/alerts')
+    page = browser.get('/api/v1/alerts')
     assert 'GPU compute:1 temperature' in page.text and 'compute: loadcoach service failed' in page.text  # each node's evidence is named
     assert 'Kernel memory kill' in page.text and 'private process arguments' not in page.text
     kept = browser.app.state.alerts
     count = len(kept.rows(open_only=True))
-    browser.get('/alerts')
+    browser.get('/api/v1/alerts')
     assert len(kept.rows(open_only=True)) == count
     compute.off = True
-    page = browser.get('/alerts')
-    assert page.status_code == 200 and 'Unavailable; recovery unknown' in page.text
+    page = browser.get('/api/v1/alerts')
+    assert page.status_code == 200 and not all(source['available'] for source in page.json()['sources'])
     compute.off = False
     machine.off = True
-    page = browser.get('/alerts')
+    page = browser.get('/api/v1/alerts')
     heat = next(row for row in kept.rows(open_only=True) if row['condition'] == 'gpu:compute:1')
     assert heat['state'] == 'unknown' and page.status_code == 200
 
@@ -201,7 +202,7 @@ def test_kernel_access_failure_is_unknown_not_healthy(desk_with_machine, tmp_pat
     browser, _, _, _, _ = desk_with_machine
     (tmp_path / 'bin' / 'journalctl').write_text('#!/bin/sh\nexit 1\n')
     sign_in(browser, 'jordan')
-    browser.get('/alerts')
+    browser.get('/api/v1/alerts')
     assert not next(row for row in browser.app.state.alerts.sources() if row['source'] == 'kernel journal')['available']
 
 
@@ -217,7 +218,7 @@ case "$*" in
 esac
 ''')
     sign_in(browser, 'jordan')
-    page = browser.get('/alerts')
+    page = browser.get('/api/v1/alerts')
     assert next(row for row in browser.app.state.alerts.sources() if row['source'] == 'kernel journal')['available']
     assert 'private unrelated boot message' not in page.text
     assert not any(row['source'] == 'memory kills' for row in browser.app.state.alerts.rows(open_only=True))
@@ -232,7 +233,7 @@ case "$*" in
 esac
 ''')
     sign_in(browser, 'jordan')
-    browser.get('/alerts')
+    browser.get('/api/v1/alerts')
     assert not next(row for row in browser.app.state.alerts.sources() if row['source'] == 'kernel journal')['available']
 
 
@@ -273,9 +274,9 @@ def test_alert_collection_obeys_maintenance_boundary(desk, tmp_path, monkeypatch
     monkeypatch.setattr(gate, 'path', marker)
     sources = browser.app.state.alerts.sources()
     marker.write_text(json.dumps({'token': 'private-maintenance-test'}))
-    assert browser.get('/alerts').status_code == 503
+    assert browser.get('/api/v1/alerts').status_code == 503
     # Even an internally accepted read must not collect or write across the gate.
-    response = browser.get('/alerts', headers={'x-suite-maintenance': 'private-maintenance-test'})
+    response = browser.get('/api/v1/alerts', headers={'x-suite-maintenance': 'private-maintenance-test'})
     assert response.status_code == 200
     assert browser.app.state.alerts.sources() == sources
     marker.unlink()
@@ -298,7 +299,7 @@ def test_alert_collection_marks_all_monitoring_sources_no_wake(desk_with_machine
         return await original(client, path, **kwargs)
 
     monkeypatch.setattr(httpx.AsyncClient, 'get', inspect)
-    assert browser.get('/alerts').status_code == 200
+    assert browser.get('/api/v1/alerts').status_code == 200
     assert observed == paths
     # Node evidence is unknown while every node is off. Control-node records (allowances and the
     # retained fleet inventory that reports node silence) still answer.
@@ -322,7 +323,7 @@ def test_inflight_alert_snapshot_is_discarded_when_maintenance_starts(desk, tmp_
         return await original(request)
 
     monkeypatch.setattr(wire, 'handle_async_request', maintain_during_read)
-    assert browser.get('/alerts').status_code == 200
+    assert browser.get('/api/v1/alerts').status_code == 200
     assert browser.app.state.alerts.sources() == sources
     assert gate.active == 0
     marker.unlink()
@@ -341,7 +342,7 @@ def test_heat_threshold_is_validated_and_taken_on_live(desk):
         assert browser.portal.call(change,value).status_code == 400
     assert browser.portal.call(change,90).status_code == 200
     for _ in range(100):
-        if 'GPU threshold: 90°C' in browser.get('/alerts').text:
+        if browser.get('/api/v1/alerts').json()['threshold'] == 90:
             break
         time.sleep(.01)
     else:

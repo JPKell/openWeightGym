@@ -5186,15 +5186,11 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/alerts",
-   "handler": "alert_page",
-   "source": "weightroom/app.py:6541",
-   "abilities": [
-    "manage-settings"
-   ],
+   "handler": "web_page",
+   "source": "weightroom/app.py:6083",
+   "abilities": [],
    "returns": [
-    "page",
-    "stream",
-    "file"
+    "page"
    ]
   },
   {
@@ -5209,6 +5205,21 @@
    "returns": [
     "page",
     "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/alerts",
+   "handler": "alerts_api",
+   "source": "weightroom/app.py:6541",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON",
+    "stream",
+    "file"
    ]
   },
   {
@@ -7373,7 +7384,7 @@
    "method": "POST",
    "path": "/alerts/{identifier}",
    "handler": "alert_action",
-   "source": "weightroom/app.py:6558",
+   "source": "weightroom/app.py:6590",
    "abilities": [
     "manage-settings"
    ],

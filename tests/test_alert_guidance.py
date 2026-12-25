@@ -11,6 +11,7 @@ from weightroom.alerts import Alerts, observation_conditions
 from weightroom.alert_guidance import investigation
 from weightroom.display import timestamp
 from test_weightroom import desk, sign_in  # noqa: F401
+from weightroom import web_console
 
 
 def report():
@@ -113,17 +114,20 @@ def test_each_alert_family_has_detection_services_and_investigation_links(source
     assert target in [step['href'] for step in guide['steps']]
 
 
-def test_investigation_markup_escapes_labels_and_does_not_offer_forbidden_links():
-    root = Path(__file__).resolve().parents[1]
-    env = Environment(loader=FileSystemLoader(root/'weightroom/pages'), autoescape=select_autoescape())
-    env.filters['timestamp'] = timestamp
+def test_investigation_names_each_steps_ability_and_the_desk_says_who_may_follow_it(desk):
     guide = investigation(dict(source='observability', condition='observation:<script>unsafe</script>:freshness'))
-    markup = str(env.get_template('alert_parts.html').module.investigation(guide, ['manage-settings']))
-    assert '<script>unsafe</script>' not in markup and '&lt;script&gt;' in markup
-    assert 'href="/output' not in markup and 'requires restart-services' in markup
-    assert 'href="/requests' not in markup and 'requires see-log' in markup
+    abilities = {step['href'].split('?')[0]: step['ability'] for step in guide['steps']}
+    assert abilities['/requests'] == 'see-log' and '<script>unsafe</script>' in guide['steps'][0]['text']  # text, escaped by the page
+    server, _, _ = desk
+    server.app.state.alerts.observe('observability', [dict(key='observation:compute:freshness', active=True, title='Stale', explanation='Old.')], now=1000)
+    sign_in(server, 'jordan')
+    answer = server.get('/api/v1/alerts?scope=all&source=observability').json()
+    steps = next(row for row in answer['rows'] if row['guide'])['guide']['steps']
+    assert all('allowed' in step for step in steps)
+    assert next(step for step in steps if step['href'].startswith('/requests'))['allowed']
 
 
+@pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
 @pytest.mark.parametrize('width', [1440, 390])
 def test_live_stale_alert_links_to_open_metrics_and_shows_recorded_health(desk, width, monkeypatch):
     from test_console_browser import browser_context, playwright

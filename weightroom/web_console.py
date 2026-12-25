@@ -31,6 +31,7 @@ NONCE_PLACEHOLDER = "__CSP_NONCE__"
 
 # Routes the React app answers; web/src/routes.tsx lists the same addresses. Each wave adds its pages here.
 MIGRATED: tuple[str, ...] = (
+    "/alerts",
     "/apps",
     "/chat",
     "/fingerprints",
@@ -65,6 +66,7 @@ def allowed(path: str, can: Iterable[str]) -> bool:
 # A moved page that needs an ability is refused with the shared Access denied page, as its Jinja page was;
 # its `/api/v1` data checks the same ability. `a|b` accepts either ability.
 REQUIRES: dict[str, tuple[str, str]] = {
+    "/alerts": ("manage-settings", "You may not read operational alerts."),
     "/apps": ("manage-settings", "You may not see the suite's apps."),
     "/plugins/activity": ("front-plugins|front-manage-plugins|see-log", "You may not read adaptor activity."),
     "/settings": ("manage-settings", "Your account may not manage settings."),
