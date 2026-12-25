@@ -51,3 +51,13 @@ export function setAddress(values: Record<string, string>): void {
     notify();
   }
 }
+
+/** Replace the whole query with `params`, which may repeat a name (Compare's models, runs and benchmarks). */
+export function setAddressParams(params: URLSearchParams): void {
+  const url = new URL(location.href);
+  url.search = params.toString();
+  if (url.href !== location.href) {
+    history.replaceState(history.state, '', url);
+    notify();
+  }
+}

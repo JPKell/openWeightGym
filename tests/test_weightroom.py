@@ -327,7 +327,7 @@ def test_front_owned_pages_remain_available_when_every_loadcoach_is_down(desk):
     paths = (
         "/", "/account", "/account/appearance", "/account/logs", "/chat", "/collections", "/workflows",
         "/benchmarks", "/benchmarks/runs", "/benchmarks/node-measurements?kind=embedding", "/api/v1/benchmarks/node-measurements?kind=embedding", "/benchmarks/results",
-        "/benchmarks/compare", "/benchmarks/manage", f"/benchmarks/run/{number}", "/usage", "/requests?completed=1", "/batches", "/log", "/reliability",
+        "/benchmarks/compare", "/api/v1/benchmarks/compare", "/benchmarks/manage", f"/benchmarks/run/{number}", "/usage", "/requests?completed=1", "/batches", "/log", "/reliability",
         "/status", "/telemetry", "/models", "/compute-nodes", "/chat/images", "/chat/music", "/chat/sounds", "/chat/speech", "/alerts", "/schedules", "/users", "/groups", "/tools",
         "/plugins", "/plugins/activity", "/backups", "/databases", "/settings", "/docs",
     )
@@ -1313,7 +1313,7 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
     pieces = {"/account/logs": "usage", "/output?source=loadcoach": "page-content", "/hub": "hub-found",
-              "/benchmarks/runs": "benchmark-choice", "/benchmarks/compare": "compare-content", "/cloud-apis": "page-content", "/roles": "page-content",
+              "/benchmarks/runs": "benchmark-choice", "/cloud-apis": "page-content", "/roles": "page-content",
               "/users/pat": "page-content", "/groups/plain": "page-content"}  # fmt: skip
     for address, piece in pieces.items():
         page = browser.get(address)

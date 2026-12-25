@@ -553,3 +553,24 @@ def measurements_payload(context: dict[str, Any], kinds: list[str], may_stop: bo
         },
         'workspace': workspace_payload(context, may_stop),
     }
+
+
+def compare_payload(context: dict[str, Any]) -> dict[str, Any]:
+    """`GET /api/v1/benchmarks/compare`: the models and recorded results to choose from, and the chosen columns side by side."""
+    from weightroom.request_views import instant
+
+    chosen = {model['id'] for model in context['selected_models']}
+    picked = {run['id'] for run in context['selected_runs']}
+    return {
+        'catalogue_warning': context['catalogue_warning'],
+        'models': [{'id': model['id'], 'fingerprint': model.get('fingerprint'), 'selected': model['id'] in chosen} for model in context['models']],
+        'history_filter': context['history_filter'],
+        'history': [{'id': run['id'], 'model': run['model'], 'fingerprint': run.get('fingerprint') or '', 'ended': instant(run.get('ended')),
+                     'selected': run['id'] in picked} for run in context['history']],
+        'benchmarks': [{'id': bench['id'], 'name': bench['name'], 'score_unit': bench.get('score_unit', ''), 'version': bench.get('version', 1),
+                        'kpis': [list(kpi) for kpi in bench.get('kpis', [])]} for bench in context['benchmarks']],
+        'comparisons': context['comparisons'],
+        'columns': [{'model': column['model'], 'fingerprint': column.get('fingerprint'), 'average_rank': column.get('average_rank'),
+                     'rank_count': column.get('rank_count', 0), 'rank_missing': bool(column.get('rank_missing')), 'ranks': column.get('ranks', {}),
+                     'results': {bench: result_view(run) for bench, run in column['results'].items()}} for column in context['columns']],
+    }

@@ -14,7 +14,7 @@ Compare saved benchmark scores and measurements across models and fingerprints.
 2. Optionally expand **Recorded fingerprints**, choose its filter and select saved runs for other fingerprints, quants or removed models.
 3. Choose benchmarks to fill **Comparison**. Open a score to inspect its run, or a fingerprint to inspect its permanent record.
 
-Without JavaScript, choose **Update comparison** after changing the selection.
+Each choice applies at once and is kept in the address, so a comparison can be bookmarked or shared with someone who may see the same models.
 
 ## Options
 

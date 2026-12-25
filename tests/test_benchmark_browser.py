@@ -161,12 +161,14 @@ def test_cards_survive_navigation_oob_refresh_accounts_and_sample_anchors(desk, 
         page.screenshot(path=str(images / 'node-measurements.png'))
         # Auto comparison refreshes the chooser too, retaining one active filter.
         page.goto('http://benchmark.test/benchmarks/compare')
-        page.locator('[name=model]').first.check()
-        playwright.expect(page.locator('.comparison-table')).to_be_visible()
-        page.locator('[data-card-key="benchmark-recorded"] > summary').click()
-        page.locator('label.nav-link').filter(has_text='Other quants').click()
-        playwright.expect(page.locator('[name=history_filter]:checked')).to_have_value('quants')
-        assert page.locator('[name=history_filter]:checked').count() == 1
+        page.get_by_role('group', name='Current models').get_by_role('checkbox').first.check()
+        playwright.expect(page.get_by_role('table', name='Benchmarks side by side')).to_be_visible()
+        page.locator('#compare-recorded > summary').click()
+        page.get_by_role('button', name='Other quants', exact=True).click()
+        playwright.expect(page.get_by_role('button', name='Other quants', exact=True)).to_have_attribute('aria-pressed', 'true')
+        playwright.expect(page.locator('#compare-recorded')).to_have_attribute('open', '')
+        playwright.expect(page.get_by_role('table', name='Benchmarks side by side')).to_be_visible()
+        assert 'history_filter=quants' in page.url
         sign_in(server, 'pat')
         page.goto('http://benchmark.test/benchmarks/runs')
         playwright.expect(page.locator('[data-card-key="benchmark-start"]')).to_be_visible()

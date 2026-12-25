@@ -135,7 +135,7 @@ def test_benchmark_pages_filter_models_before_rendering_or_comparing(desk, tmp_p
     models.put("private-model", {"flags": {"model": str(tmp_path / "private.gguf")}})
     users.change("pat", own={"models": ["visible-model"]})
     sign_in(browser, "pat")
-    for address in ["/benchmarks", "/api/v1/benchmarks/results", "/api/v1/benchmarks/node-measurements", "/benchmarks/runs", "/benchmarks/compare?selection=1&model=private-model&model=visible-model&bench=context&bench=load"]:
+    for address in ["/benchmarks", "/api/v1/benchmarks/results", "/api/v1/benchmarks/node-measurements", "/benchmarks/runs", "/api/v1/benchmarks/compare?selection=1&model=private-model&model=visible-model&bench=context&bench=load"]:
         page = browser.get(address)
         assert page.status_code == 200
         assert "visible-model" in page.text and "private-model" not in page.text
@@ -207,11 +207,11 @@ def test_admin_can_review_definitions_and_compare_several_benchmarks(desk, tmp_p
     assert "Formula changes rescore saved measurements without rerunning models." in manage.text
     assert manage.text.count('data-benchmark-search=') == len(browser.app.state.benchmarks.state.store.definitions())
     assert "max_context_tokens * parameter_count" in manage.text
-    compare = browser.get("/benchmarks/compare?selection=1&model=model-one&model=model-two&bench=speed&bench=load").text
-    table = compare.split('class="table comparison-table')[1]
-    assert "model-one" in table and "model-two" in table and "First token" in table and "Load time" in table
-    assert "Maximum context" not in table
-    assert "Choose at least one model" in browser.get("/benchmarks/compare?selection=1&model=model-one").text
+    compare = browser.get("/api/v1/benchmarks/compare?selection=1&model=model-one&model=model-two&bench=speed&bench=load").json()
+    assert [column["model"] for column in compare["columns"]] == ["model-one", "model-two"] and compare["comparisons"] == ["speed", "load"]
+    kpis = {name for bench in compare["benchmarks"] if bench["id"] in compare["comparisons"] for _, name, _ in bench["kpis"]}
+    assert any(name.startswith("First token") for name in kpis) and "Load time" in kpis and "Maximum context" not in kpis
+    assert browser.get("/api/v1/benchmarks/compare?selection=1&model=model-one").json()["comparisons"] == []
     assert "benchmark" in read_group("admin", {"can": ["superuser"]}).can
     assert "benchmark" not in read_group("reader", {"can": ["load"]}).can
     assert "benchmark" in browser.get("/groups/admin").text
@@ -384,8 +384,8 @@ def test_context_edits_keep_scores_details_comparison_and_model_results(desk, tm
     assert original in page.text and '>0.5' in page.text
     [run] = saved()
     assert run['id'] == original and run['settings_changed'] and run['context_size'] == 2048 and run['score'] == 0.5
-    compared = browser.get('/benchmarks/compare?selection=1&model=context-model&bench=load').text
-    assert original in compared and 'Settings changed.' in compared
+    [column] = browser.get('/api/v1/benchmarks/compare?selection=1&model=context-model&bench=load').json()['columns']
+    assert column['results']['load']['id'] == original and column['results']['load']['settings_changed']
     assert store.db.execute('SELECT * FROM benchmark_samples').fetchall() == before
     assert store.db.execute('SELECT count(*) FROM benchmark_runs').fetchone()[0] == 1
     # A current completed measurement takes precedence, even over a newer historical run.
@@ -449,7 +449,7 @@ def test_removed_history_is_visible_to_managers_without_name_reuse_or_private_le
     models.put('base-1-3b-q4_k_m', {'flags': {'model': str(tmp_path / 'other.gguf')}})
     assert models.identity('base-1-3b-q4_k_m') != old_id
     sign_in(browser, 'jordan')
-    removed = browser.get('/benchmarks/compare?history_filter=retired').text
+    removed = [run['id'] for run in browser.get('/api/v1/benchmarks/compare?history_filter=retired').json()['history']]
     assert ids[0] in removed and ids[1] not in removed
     assert 'Removed model' in browser.get('/benchmarks/run/' + ids[0]).text
     assert ids[0] not in browser.get('/api/v1/benchmarks/results').text
@@ -457,7 +457,7 @@ def test_removed_history_is_visible_to_managers_without_name_reuse_or_private_le
     sign_in(browser, 'pat')
     assert browser.get('/benchmarks/run/' + ids[0]).status_code == 404
     assert browser.get('/benchmarks/run/' + ids[1]).status_code == 404
-    assert ids[0] not in browser.get('/benchmarks/compare?history_filter=all').text
+    assert ids[0] not in browser.get('/api/v1/benchmarks/compare?history_filter=all').text
 
 
 def test_rank_direction_ties_version_exclusion_and_missing_coverage():

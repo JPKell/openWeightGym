@@ -634,9 +634,9 @@ def test_embedder_page_cards_results_and_model_page_keep_families_separate(desk,
         assert data['type_benchmarks']['llm'] == 'speed' and data['type_benchmarks']['embedding'] == 'embedding_speed'
     language = nodes(kind='llm', benchmark='embedding_speed')
     assert [row['id'] for row in language['matrix']['rows']] == ['text-only'] and language['measured']['id'] == 'speed'
-    compare=browser.get('/benchmarks/compare?family=embedding&selection=1&model=vector-only&model=text-only&bench=embedding_speed').text
-    assert 'name="family"' not in compare and 'value="vector-only"' not in compare and 'value="text-only"' in compare
-    assert 'Input throughput' not in compare
+    compare=browser.get('/api/v1/benchmarks/compare?family=embedding&selection=1&model=vector-only&model=text-only&bench=embedding_speed').json()
+    assert [model['id'] for model in compare['models']]==['text-only'] and [column['model'] for column in compare['columns']]==['text-only']
+    assert 'embedding_speed' not in [bench['id'] for bench in compare['benchmarks']]
     sign_in(browser,'jordan')
     store=browser.app.state.benchmarks.state.store
     number=store.create('jordan','vector-only','embedding_speed')

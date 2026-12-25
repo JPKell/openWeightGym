@@ -121,6 +121,11 @@ batch of exact model + node targets that you review before it is queued, beside 
 the **Benchmark queue**. The page refreshes every two seconds and keeps the batch you are building,
 for each benchmark, across refreshes and switches.
 
+**Compare** (`/benchmarks/compare`) lays current models and recorded results (other fingerprints,
+other quants, removed models) side by side over the chosen benchmarks: each benchmark's rank,
+score and KPIs, and an average rank with its coverage. Each choice applies at once and stays in the
+address.
+
 Run evidence retains model ID/fingerprint, engine/machine provenance, protocol identity,
 frozen configuration, samples and scoring inputs. A renamed or reused model name cannot by
 itself prove identity. An obsolete benchmark version remains readable but is unranked.

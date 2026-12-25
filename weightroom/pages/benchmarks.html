@@ -6,7 +6,7 @@
 {% from "parts.html" import card, said_box, page_header, alert %}
 {% from "navigation_parts.html" import pills, pill_link, model_type_choices %}
 {% block main %}
-{{ page_header(detail.model if section == 'detail' else 'Manage benchmarks' if section == 'manage' else section_label, pretitle=none if section in ('detail', 'runs', 'compare', 'manage') else 'Benchmark', id='benchmark-top') }}
+{{ page_header(detail.model if section == 'detail' else 'Manage benchmarks' if section == 'manage' else section_label, pretitle=none if section in ('detail', 'runs', 'manage') else 'Benchmark', id='benchmark-top') }}
 {% if section != 'manage' %}{{ said_box(said, failed, partial) }}{% endif %}
 {% if catalogue_warning %}{% call alert('warning', tag='p', role='status') %}{{ catalogue_warning }}{% endcall %}{% endif %}
 {% if section == 'detail' %}
@@ -16,8 +16,6 @@
 {% include 'benchmark_nodes.html' %}
 {% include 'benchmark_workspace.html' %}
 {% include "benchmark_history.html" %}
-{% elif section == 'compare' %}
-{% include "benchmark_compare.html" %}
 {% elif section == 'manage' %}
 {% include "benchmark_manage.html" %}
 {% endif %}

@@ -2304,7 +2304,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     partial='partial' in request.query_params)
 
     async def benchmark_web_page(request: Request, person: Person) -> Response:
-        """`/benchmarks/results` and `/benchmarks/node-measurements`: the React pages (phase 11). An old Results `?run=` link goes to that run's page."""
+        """`/benchmarks/results`, `/benchmarks/node-measurements` and `/benchmarks/compare`: the React pages (phase 11). An old Results `?run=` link goes to that run's page."""
         if request.url.path == '/benchmarks/results' and request.query_params.get('run'):
             return go('/benchmarks/run/' + quote(request.query_params['run'], safe=''))
         return await web_page(request, person)
@@ -2314,17 +2314,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         scores, the focused benchmark (`benchmark`) with its measurements filtered by `q`, `evidence` (`all`, `current`,
         `review`, `gaps`) and ranked against `baseline`, and the findings.
         `GET /api/v1/benchmarks/node-measurements`: one resource benchmark (`benchmark`) for one model type (`kind`) on every
-        compute node, with the run workspace: its targets, running work and queue. Instants are UTC."""
+        compute node, with the run workspace: its targets, running work and queue.
+        `GET /api/v1/benchmarks/compare`: current models (`model`) and recorded results (`run`, listed by `history_filter`) side by
+        side over the chosen benchmarks (`bench`, all unless `selection` is given), with their ranks. Instants are UTC."""
         from weightroom import benchmark_views
 
         section = request.path_params['section']
-        if section not in ('results', 'node-measurements'):
+        if section not in ('results', 'node-measurements', 'compare'):
             return suite_errors.error_response(404, 'not_found', 'No such benchmark page.')
         scoped = Request({**request.scope, 'path_params': {'section': section}}, request.receive)
         context = await benchmark_context(scoped, person)
         if isinstance(context, Response):  # LoadCoach refused or is not answering: the page it would have shown, as JSON
             status = context.status_code if context.status_code >= 400 else 400
             return suite_errors.error_response(status, API_CODES.get(status, 'unavailable'), 'The saved benchmark results are not available.')
+        if section == 'compare':
+            return JSONResponse(benchmark_views.compare_payload(context), headers={'cache-control': 'no-store'})
         if section == 'node-measurements':
             kinds = [kind for kind in ('llm', 'rerank', 'embedding', 'image', 'audio', 'classifier') if platform().kind_enabled(kind)]
             return JSONResponse(benchmark_views.measurements_payload(context, kinds, 'stop' in person.can), headers={'cache-control': 'no-store'})
@@ -2332,7 +2336,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return JSONResponse(benchmark_views.results_payload(context, kinds), headers={'cache-control': 'no-store'})
 
     async def benchmark_page(request: Request, person: Person) -> Response:
-        """Render a benchmark page that is still Jinja (Runs, Compare, Manage, one run)."""
+        """Render a benchmark page that is still Jinja (Runs, Manage, one run)."""
         context = await benchmark_context(request, person)
         if isinstance(context, Response):
             return context
@@ -6902,6 +6906,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/benchmarks/run/{number}", benchmark_page),
             route("/benchmarks/results", benchmark_web_page),
             route("/benchmarks/node-measurements", benchmark_web_page),
+            route("/benchmarks/compare", benchmark_web_page),
             route("/benchmarks/{section}", benchmark_page),
             route("/benchmarks/{section}", benchmark_do, "POST"),
             route('/reliability', reliability_do, 'POST'),
