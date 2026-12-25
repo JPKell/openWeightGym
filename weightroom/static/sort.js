@@ -163,29 +163,6 @@ document.addEventListener("click", event => {
 // A table that htmx has just swapped in is a new one. Put its remembered order back on it.
 document.addEventListener("htmx:afterSwap", () => {
   for (const table of document.querySelectorAll("table.sortable")) if (chosen[table.id]?.length) sortTable(table);
-  rememberDiagnosticModel();
-});
-
-// Keep the model used to inspect logs for this signed-in account in this browser. Log and
-// service-output pages share the same choice, while an unavailable old choice falls back to
-// the first model the account may currently use.
-/** Restore and persist the selected diagnostic model per account. */
-function rememberDiagnosticModel() {
-  const identity = document.documentElement.dataset.themeUser;
-  if (!identity) return;
-  const key = `weightroom-diagnostic-model-v1:${identity}`;
-  let saved = "";
-  try { saved = localStorage.getItem(key) || ""; } catch { /* private storage may be unavailable */ }
-  for (const select of document.querySelectorAll("select[data-diagnostic-model]")) {
-    if (saved && [...select.options].some(option => option.value === saved)) select.value = saved;
-  }
-}
-rememberDiagnosticModel();
-document.addEventListener("change", event => {
-  if (!event.target.matches?.("select[data-diagnostic-model]")) return;
-  const identity = document.documentElement.dataset.themeUser;
-  if (!identity) return;
-  try { localStorage.setItem(`weightroom-diagnostic-model-v1:${identity}`, event.target.value); } catch { /* keep the form usable */ }
 });
 
 // Type in a box to keep only the rows that hold what was typed. A box says which table it is

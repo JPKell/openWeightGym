@@ -76,46 +76,41 @@ def test_navigation_orders_and_detail_parents():
 def test_system_logs_keep_exact_filter_snapshots_during_outages(desk_with_machine, tmp_path):
     server, compute, machine, users, _ = desk_with_machine
     sign_in(server, 'jordan')
-    url = '/output?source=loadcoach&lines=500'
-    live = server.get(url)
-    assert live.status_code == 200 and 'loadcoach &lt;b&gt;started&lt;/b&gt;' in live.text
-    assert 'id="journal-offline"' not in live.text
+    url = '/api/v1/output?source=loadcoach&lines=500'
+    live = server.get(url).json()
+    assert 'loadcoach <b>started</b>' in live['log'] and not live['offline'] and live['models'] is not None
     compute.off = machine.off = True
-    cached = server.get(url)
-    assert cached.status_code == 200 and 'Showing logs last fetched' in cached.text
-    assert 'loadcoach &lt;b&gt;started&lt;/b&gt;' in cached.text
-    assert 'id="source"' in cached.text and 'value="500" selected' in cached.text
-    assert 'id="asking"' not in cached.text  # Cannot ask an offline model to explain old lines.
-    for path in ('/output?source=kernel&lines=500', '/output?source=loadcoach&lines=100'):
-        empty = server.get(path)
-        assert empty.status_code == 200 and 'No logs have been fetched for these filters yet' in empty.text
-        assert 'loadcoach &lt;b&gt;started&lt;/b&gt;' not in empty.text
+    cached = server.get(url).json()
+    assert cached['offline'] and cached['fetched'] and 'loadcoach <b>started</b>' in cached['log']
+    assert cached['source'] == 'loadcoach' and cached['lines'] == '500' and 'loadcoach' in cached['sources']
+    assert cached['models'] == []  # Cannot ask an offline model to explain old lines.
+    for path in ('/api/v1/output?source=kernel&lines=500', '/api/v1/output?source=loadcoach&lines=100'):
+        empty = server.get(path).json()
+        assert empty['offline'] and not empty['fetched'] and empty['log'] == ''
     compute.off = machine.off = False
     (tmp_path / 'bin/journalctl').write_text('#!/bin/sh\necho "2026-10-08T10:01:00 loadcoach restored"\n')
-    fresh = server.get(url)
-    assert fresh.status_code == 200 and 'loadcoach restored' in fresh.text
-    assert 'id="journal-offline"' not in fresh.text
+    fresh = server.get(url).json()
+    assert 'loadcoach restored' in fresh['log'] and not fresh['offline']
     compute.off = machine.off = True
-    updated = server.get(url)
-    assert 'loadcoach restored' in updated.text and 'loadcoach &lt;b&gt;started&lt;/b&gt;' not in updated.text
+    updated = server.get(url).json()
+    assert 'loadcoach restored' in updated['log'] and 'loadcoach <b>started</b>' not in updated['log']
     users.add('operator', 'admin')
     users.change('operator', password='correct horse')
     sign_in(server, 'operator')
-    other = server.get(url)
-    assert 'No logs have been fetched for these filters yet' in other.text and 'loadcoach restored' not in other.text
+    other = server.get(url).json()
+    assert other['offline'] and not other['fetched'] and 'loadcoach restored' not in other['log']  # snapshots are the account's own
     sign_in(server, 'jordan')
     users.change('jordan', group='plain')
     denied = server.get(url)
-    assert denied.status_code == 403 and 'loadcoach &lt;b&gt;started&lt;/b&gt;' not in denied.text
+    assert denied.status_code == 403 and 'loadcoach' not in denied.text.replace('restart-services', '')
 
 
 def test_system_logs_remain_live_when_only_the_model_service_is_off(desk_with_machine):
     server, compute, _, _, _ = desk_with_machine
     sign_in(server, 'jordan')
     compute.off = True
-    logs = server.get('/output')
-    assert logs.status_code == 200 and 'loadcoach &lt;b&gt;started&lt;/b&gt;' in logs.text
-    assert 'id="journal-offline"' not in logs.text
+    logs = server.get('/api/v1/output').json()
+    assert 'loadcoach <b>started</b>' in logs['log'] and not logs['offline']
 
 
 def test_admin_docs_map_and_component_outlines(desk):

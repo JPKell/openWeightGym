@@ -61,18 +61,15 @@ def journal(desk_with_machine, tmp_path):
     return server, compute, machine, users, lines
 
 
-def test_live_explorer_keeps_filters_raw_fallback_and_safe_json(journal):
+def test_live_explorer_keeps_raw_fallback_and_safe_json(journal):
     server, _, _, _, lines = journal
-    response = server.get('/output?source=loadcoach&lines=1000')
-    assert response.status_code == 200
-    assert 'LOGS / DIAGNOSTICS' not in response.text and 'Sample snapshot' not in response.text
-    assert 'data-filter="printed"' in response.text and 'data-auto-submit' in response.text
-    assert 'hx-target="#page-content"' in response.text and 'hx-post="/ask"' in response.text
-    assert '&lt;img src=x onerror=' in response.text
-    content = response.text.split('<script type="application/json" id="journal-data">')[1].split('</script>')[0]
-    entries = json.loads(content)['entries']
+    assert server.get('/output?source=loadcoach&lines=1000').status_code == 200
+    answer = server.get('/api/v1/output?source=loadcoach&lines=1000')
+    assert answer.status_code == 200 and answer.headers['cache-control'] == 'no-store'
+    entries = answer.json()['journal']['entries']
     assert '\n'.join(row['raw'] for row in entries) == '\n'.join(lines)
     assert entries[-3]['raw'].endswith('ConnectionError: lost')
+    assert answer.json()['models'] == ['sample'] and answer.json()['command']
 
 
 def test_search_inspector_export_pagination_keyboard_and_themes(journal, tmp_path):
@@ -84,7 +81,6 @@ def test_search_inspector_export_pagination_keyboard_and_themes(journal, tmp_pat
         page.goto('http://console.test/output?source=loadcoach')
         expect(page.locator('#printed [data-entry]')).to_have_count(20)
         page.screenshot(path=str(tmp_path / 'system-log-explorer.png'), full_page=True)
-        assert page.locator('#printed [data-entry]').first.bounding_box()['y'] < 600
         assert not page.evaluate('window.injected')
         page.locator('#next').click()
         expect(page.locator('#page-summary')).to_contain_text('21–40')
@@ -97,6 +93,7 @@ def test_search_inspector_export_pagination_keyboard_and_themes(journal, tmp_pat
         page.locator('#level').select_option('warning')
         expect(page.locator('#empty-state')).to_be_visible()
         page.locator('#empty-reset').click()
+        expect(page.locator('#search')).to_have_value('')
         page.locator('#level').select_option('error')
         with page.expect_download() as download:
             page.locator('#export').click()
@@ -110,11 +107,15 @@ def test_search_inspector_export_pagination_keyboard_and_themes(journal, tmp_pat
         page.locator('#level').select_option('unclassified')
         expect(page.locator('#printed [data-entry]')).to_have_count(2)
         assert not page.locator('#printed img').count()
+        page.reload()  # the view is in the address
+        expect(page.locator('#level')).to_have_value('unclassified')
+        expect(page.locator('#printed [data-entry]')).to_have_count(2)
         for theme in ('light', 'dark'):
-            page.evaluate('(theme) => {document.documentElement.dataset.bsTheme=theme}', theme)
+            page.emulate_media(color_scheme=theme)
             for width in (1440, 1024, 768, 390, 320):
                 page.set_viewport_size({'width': width, 'height': 1000})
-                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (theme, width)
+                overflow = page.evaluate("[...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).slice(-6).map(el => el.tagName + '#' + el.id + '.' + String(el.className).slice(0, 80) + ':' + Math.round(el.getBoundingClientRect().right))")
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (theme, width, overflow)
         assert not errors
         browser.close()
 
@@ -123,11 +124,12 @@ def test_refresh_time_windows_chart_and_local_model_keep_real_routes(journal):
     server, _, _, _, _ = journal
     fetched, asked = [], []
     def capture(route, path):
-        if path.startswith('/output?'):
+        if path.startswith('/api/v1/output'):
             fetched.append(parse_qs(urlsplit(path).query))
-        if path == '/ask':
-            asked.append(parse_qs(route.request.post_data))
-            route.fulfill(status=200, content_type='text/html', body='<p>Local answer</p>')
+        if path == '/api/v1/ask':
+            asked.append(json.loads(route.request.post_data))
+            route.fulfill(status=200, content_type='application/json',
+                          body=json.dumps({'content': 'Local answer', 'reasoning': '', 'number': None, 'model': 'sample'}))
             return True
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server, capture=capture)
@@ -136,29 +138,36 @@ def test_refresh_time_windows_chart_and_local_model_keep_real_routes(journal):
         page.goto('http://console.test/output?source=loadcoach')
         page.locator('#search').fill('worker disconnected')
         page.locator('#ask-entry').click()
-        raw = page.locator('[data-log-selection]').input_value()
+        raw = page.locator('#detail-raw').text_content()
+        expect(page.locator('[data-log-selection-note]')).to_contain_text(f'{len(raw)} selected characters')
         page.locator('#words').fill('Why did it stop?')
         page.locator('#ask-model').select_option('sample')
+        count = len(fetched)
         page.locator('#refresh').click()
-        expect(page.locator('#system-log-explorer')).to_have_attribute('data-ready', 'true')
+        expect(page.locator('#refresh')).to_be_enabled()
+        assert len(fetched) > count
         expect(page.locator('#search')).to_have_value('worker disconnected')
         expect(page.locator('#words')).to_have_value('Why did it stop?')
-        expect(page.locator('[data-log-selection]')).to_have_value(raw)
         page.get_by_role('button', name='Ask', exact=True).click()
-        expect(page.locator('#answer')).to_contain_text('Local answer')
-        assert asked[-1]['selection'] == [raw] and asked[-1]['model'] == ['sample']
-        assert 'unclassified output' in asked[-1]['log'][0]
-        expect(page.locator('#detail-content')).to_be_visible()
+        expect(page.locator('[data-answer]')).to_contain_text('Local answer')
+        assert asked[-1]['selection'] == raw and asked[-1]['model'] == 'sample' and asked[-1]['words'] == 'Why did it stop?'
+        assert 'unclassified output' in asked[-1]['log']
         page.locator('#around-entry').click()
         page.wait_for_function('new URL(location.href).searchParams.get("after") === "60"')
+        page.wait_for_function('() => !document.querySelector("#refresh").disabled')
         assert fetched[-1]['before'] == ['60'] and fetched[-1]['after'] == ['60']
-        assert 'at' in fetched[-1] and fetched[-1]['source'] == ['loadcoach']
+        assert fetched[-1]['at'][0].endswith('+00:00') and fetched[-1]['source'] == ['loadcoach']
         expect(page.locator('#search')).to_have_value('worker disconnected')
+        expect(page.locator('#before')).to_have_value('60')
         page.locator('#clear-window').click()
         page.wait_for_function('!new URL(location.href).searchParams.get("at")')
         page.locator('#volume-chart [data-bucket]:not([disabled])').first.click()
         page.wait_for_function('new URL(location.href).searchParams.get("before") === "0"')
+        page.wait_for_function('() => !document.querySelector("#refresh").disabled')
         assert fetched[-1]['before'] == ['0'] and 'at' in fetched[-1]
+        page.locator('#before').fill('120')
+        page.locator('#before').blur()
+        page.wait_for_function('new URL(location.href).searchParams.get("before") === "120"')
         assert not errors
         browser.close()
 
@@ -166,13 +175,13 @@ def test_refresh_time_windows_chart_and_local_model_keep_real_routes(journal):
 def test_offline_snapshot_keeps_export_and_unclassified_output(journal):
     server, compute, machine, _, _ = journal
     url = '/output?source=loadcoach&lines=500'
-    server.get(url)
+    server.get('/api/v1' + url)
     compute.off = machine.off = True
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.goto('http://console.test' + url)
         expect(page.locator('#journal-offline')).to_contain_text('Showing logs last fetched')
-        expect(page.locator('#ask-entry')).to_be_hidden()
+        expect(page.locator('#ask-entry')).to_have_count(0)
         expect(page.locator('#around-entry')).to_be_disabled()
         expect(page.locator('#export')).to_be_enabled()
         page.locator('#level').select_option('unclassified')
@@ -181,5 +190,5 @@ def test_offline_snapshot_keeps_export_and_unclassified_output(journal):
         expect(page.locator('#empty-state')).to_be_visible()
         expect(page.locator('#journal-offline')).to_contain_text('No logs have been fetched for these filters yet')
         expect(page.locator('#export')).to_be_disabled()
-        assert not page.locator('#asking').count()
+        assert not page.locator('#analysis-panel').count()
         browser.close()

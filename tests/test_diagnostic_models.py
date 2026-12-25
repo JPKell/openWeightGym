@@ -34,13 +34,4 @@ def test_diagnostic_model_choices_exclude_media_embeddings_and_remote_routes(des
         return await request(client, method, url, *args, **kwargs)
     monkeypatch.setattr(httpx.AsyncClient, 'request', catalog)
     assert server.get(f'/api/v1/log/{number}').json()['models'] == (['chat', 'vision-chat'] if with_chat else [])  # the React log entry's
-    for path in ('/output?source=loadcoach',):
-        response = server.get(path)
-        assert response.status_code == 200
-        if with_chat:
-            select = re.search(r'<select\b[^>]*id="ask-model"[^>]*>(.*?)</select>', response.text, re.S)
-            assert select is not None
-            assert re.findall(r'<option>(.*?)</option>', select[1]) == ['chat', 'vision-chat']
-        else:
-            assert 'id="ask-model"' not in response.text
-            assert 'There is no model on compute that you may ask.' in response.text
+    assert server.get('/api/v1/output?source=loadcoach').json()['models'] == (['chat', 'vision-chat'] if with_chat else [])  # System logs'

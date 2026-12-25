@@ -1037,13 +1037,11 @@ def test_status_and_empty_state_copy_is_plain(desk):
     assert 'No GPUs are reserved exclusively' in status and 'Nobody holds' not in status
 
 
-def test_display_preserves_zero_formats_counts_and_escapes_logs(desk):
+def test_display_preserves_zero_and_formats_counts(desk):
     from weightroom import display
     assert display.value(None) == '—' and display.value(float('nan')) == '—'
     assert display.value(0) == 0 and display.count(10000.0) == '10,000'
     assert display.count(None) == '—' and display.count(0) == '0'
-    line = display.log_line('2026-10-08T10:00:00Z <script>private</script>')
-    assert '<time ' in line and '&lt;script&gt;' in line and '<script>' not in line
     # Usage's zero total is drawn by the React page (web/src/pages/usage.test.tsx, `compact`).
 
 

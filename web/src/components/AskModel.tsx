@@ -1,6 +1,7 @@
 import { apiFetch, ApiError } from '@jpkell/auth-client';
 import { Alert, Button, Card } from '@jpkell/ui';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { shellQuery } from '../api';
 import { useEffect, useState, type FormEvent, type RefObject } from 'react';
 import { Labelled } from './Labelled';
 import { NativeSelect } from './NativeSelect';
@@ -10,12 +11,28 @@ interface Answer { content: string; reasoning: string; number: string | null; mo
 /**
  * The Jinja `ask.html` card: sends a log and a question to one of the local chat models the person may ask
  * (`POST /api/v1/ask`) and shows the whole answer. Lines selected inside `lines` are sent instead of the
- * whole log; "Use whole log" goes back to sending all of it. Used by a log entry; System logs will share it.
+ * whole log; "Use whole log" goes back to sending all of it. `picked` (System logs' "Ask a local model") sends one
+ * entry instead, from the moment it changes. The model last chosen is remembered for the account in this browser
+ * (`weightroom-diagnostic-model-v1:<identity>`, as the Jinja form kept it). Used by a log entry and System logs.
  */
-export function AskModel({ log, models, lines }: { log: string; models: string[]; lines: RefObject<HTMLElement | null> }) {
+export function AskModel({ log, models, lines, picked }: {
+  log: string; models: string[]; lines: RefObject<HTMLElement | null>; picked?: { text: string; at: number } | null;
+}) {
   const [words, setWords] = useState('');
-  const [model, setModel] = useState(models[0] ?? '');
+  const identity = useQuery(shellQuery(location.pathname)).data?.person.identity ?? '';
+  const key = `weightroom-diagnostic-model-v1:${identity}`;
+  const [chosen, setChosen] = useState('');
+  useEffect(() => {
+    if (!identity) return;
+    try { setChosen(localStorage.getItem(key) ?? ''); } catch { /* private storage may be unavailable */ }
+  }, [identity, key]);
+  const model = models.includes(chosen) ? chosen : models[0] ?? '';
+  const setModel = (name: string) => {
+    setChosen(name);
+    if (identity) try { localStorage.setItem(key, name); } catch { /* keep the form usable */ }
+  };
   const [selection, setSelection] = useState('');
+  useEffect(() => { if (picked?.text) setSelection(picked.text); }, [picked]);
   useEffect(() => {
     const changed = () => {
       const chosen = document.getSelection();

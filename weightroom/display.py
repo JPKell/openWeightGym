@@ -57,12 +57,6 @@ def timestamp(item):
         iso, iso, date.strftime('%d %b %Y, %H:%M UTC'))
 
 
-def log_line(line):
-    """Format a leading log timestamp while escaping every byte of the recorded message."""
-    found = re.match(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?', line)
-    return timestamp(found[0]) + escape(line[found.end():]) if found else escape(line)
-
-
 def server_zone():
     """Read the host's IANA zone so legacy local filters retain their original meaning."""
     candidate = os.environ.get('TZ', '').removeprefix(':')

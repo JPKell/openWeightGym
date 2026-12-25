@@ -27,21 +27,30 @@ export function utcOffset(date: Date, timeZone: string): string {
   return name.replace(/^GMT/, 'UTC').replace(/^UTC[+-]0$/, 'UTC').replace('-', '\u2212');
 }
 
-/** "24 Dec 2026, 09:13 UTC", or "2026-12-24, 09:13 · Europe/London" in ISO style; a dash for no time. */
-export function formatInstant(instant: string | null | undefined, preferences: TimePreferences = {}, withZone = true): string {
+/** "24 Dec 2026, 09:13 UTC", or "2026-12-24, 09:13 · Europe/London" in ISO style; a dash for no time. `seconds` adds them (a log line's time). */
+export function formatInstant(instant: string | null | undefined, preferences: TimePreferences = {}, withZone = true, seconds = false): string {
   if (!instant) return '—';
   const date = new Date(instant);
   if (!Number.isFinite(date.getTime())) return instant;
   const timeZone = zoneOf(preferences);
+  const second: Intl.DateTimeFormatOptions = seconds ? { second: '2-digit' } : {};
   if (preferences.date_format === 'iso') {
     const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
-    const time = new Intl.DateTimeFormat(undefined, { timeZone, hour: '2-digit', minute: '2-digit', ...clock(preferences) }).format(date);
+    const time = new Intl.DateTimeFormat(undefined, { timeZone, hour: '2-digit', minute: '2-digit', ...second, ...clock(preferences) }).format(date);
     return `${day}, ${time}${withZone ? ` · ${timeZone}` : ''}`;
   }
   return new Intl.DateTimeFormat(undefined, {
     timeZone, year: 'numeric', month: preferences.date_format === 'device' ? 'numeric' : 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit', ...clock(preferences), ...(withZone ? { timeZoneName: 'short' } : {}),
+    hour: '2-digit', minute: '2-digit', ...second, ...clock(preferences), ...(withZone ? { timeZoneName: 'short' } : {}),
   }).formatToParts(date).map((part) => part.type === 'timeZoneName' ? utcOffset(date, timeZone) : part.value).join('');
+}
+
+/** The time of day alone, with seconds, in the account's zone and clock ("09:13:05"); a dash for no time. */
+export function formatClock(instant: string | null | undefined, preferences: TimePreferences = {}): string {
+  if (!instant) return '—';
+  const date = new Date(instant);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return new Intl.DateTimeFormat(undefined, { timeZone: zoneOf(preferences), hour: '2-digit', minute: '2-digit', second: '2-digit', ...clock(preferences) }).format(date);
 }
 
 function wallClock(date: Date, timeZone: string): string {

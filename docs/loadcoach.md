@@ -5296,47 +5296,2087 @@ since the machine last started. `journalctl` gives lines picked out with `-g` ne
 `spotter` turns those round: everything on the page is oldest first. No service can be named
 `kernel` in `settings/spotter.toml`.
 
-In `weightroom`: `output_page` is the handler and `output.html` the page. Service output has
-one view, on this page. During compute outages it shows the last
-successful snapshot for the same account and exact filters, with its fetch time. Snapshots
-are bounded to 32 selections in the control node process and are cleared on restart; an uncached
-selection shows an offline empty state. Journal access is checked again on every visit.
+In `weightroom`: `output_api` (`GET /api/v1/output`) reads the journal and the React page
+`web/src/pages/SystemLogs.tsx` shows it. Service output has one view, on this page. During
+compute outages it gives the last successful snapshot for the same account and exact filters,
+with its fetch time. Snapshots are bounded to 32 selections in the control node process and are
+cleared on restart; an uncached selection shows an offline empty state. Journal access is
+checked again on every visit. `at` is an ISO instant; one without an offset is read in the
+server's zone, as older links give it.
 
 ### Asking a model
 
-Under a failed model's output and under the lines on the Output page is a card, "Ask a model
-about this": a box for a few words, a choice of model, and a button. The answer appears
-under the button when it is whole.
-
-The chosen diagnostic model is remembered in browser storage for the signed-in account and
-reused on either page when that model remains available. Another account in the same browser
-has its own choice.
+Under a log entry's output and under the journal on System logs is a card, "Ask a model about
+this": a box for a few words, a choice of model, and a button. The answer appears under the
+button when it is whole.
 
 - **It is sent as a request of the person's own,** with their own key. It waits in line,
   obeys the lock, counts in their usage and is in the log like any request. The answer names
   the request's number and links to its page, where what was sent can be read.
 - **Only models on compute are offered.** A log holds addresses, names and timings, and is
   not sent to a hosted model.
-- **What is sent:** a short instruction, the words typed, and the lines. If nothing is typed,
-  the question is "What went wrong here, and what should I try?".
-- **How much of the lines is sent** is a box on the card: so many characters at most, counted
-  from the end, 40,000 unless changed, which is about ten thousand tokens. Whole lines only:
-  a first line that would be cut in two is left out. A model with a smaller context refuses
-  too much in its own words, which are shown, and a smaller number is typed.
-- **While that box is in use, the lines that would be sent are marked** on the page, and
-  under the box it says how many of them there are. Leaving the box takes the marks away.
-- **It waits.** The owner chose the answer whole over the answer as it is written, which the
-  chat milestone brings. The page says it is asking, and waits up to fifteen minutes.
+- **What is sent:** a short instruction, the words typed, and the lines: the lines selected
+  in the journal, the entry chosen with **Ask a local model**, or else the whole log fetched.
+  If nothing is typed, the question is "What went wrong here, and what should I try?". A model
+  with a smaller context refuses too much in its own words, which are shown; select fewer lines.
+- **It waits.** The owner chose the answer whole over the answer as it is written. The page
+  says it is asking, and waits up to fifteen minutes.
 
-In `weightroom`: `ask.html` is the card and `answer.html` the piece that comes back.
-`ask_model` is the handler at `POST /ask`. The form is sent by htmx, which puts the answer in
-the box below. `local_models` asks LoadCoach for the person's models and leaves out the
-hosted ones. `ASKING` is the instruction, `ASK_AT_MOST` the number the box starts with, and
-`tail` cuts the lines to their end where a line begins.
+In `weightroom`: `ask_api` is the handler at `POST /api/v1/ask`; the card is
+`web/src/components/AskModel.tsx`. `local_models` asks LoadCoach for the person's models and
+leaves out the hosted ones. `ASKING` is the instruction.
 
-The marking is fifteen lines at the end of `static/sort.js`. It counts back from the last row
-of the table the same way `tail` does, so what is marked is what is sent. For that, a failed
-model's output is shown as a table with a row for each line, as the Output page's lines are.
+### What this does and does not protect
+
+- **Protected:** a break-in at the control node no longer yields a key that can be anyone.
+- **Protected:** a guessed or stolen password alone, where the group asks for a code.
+- **Not protected:** the control node sees each password as it is typed, and holds the session
+  keys of whoever is signed in at that moment. Whoever controls it can use those.
+- **Not protected:** the hop from the control node to compute is plain HTTP on the home
+  network, like every other request to LoadCoach today. Passwords and keys cross it unhidden.
+- **Not protected:** anyone who can send sign-ins can lock a name out for five minutes at a
+  time by guessing wrongly. API keys of that user still work.
+
+### Limits
+
+| Documented constraint |
+|---|
+| The lock and the used-code memory are kept in each program's memory. A restart clears them, and each program counts by itself |
+| A sign-in lasts its hours and no longer. Using it does not extend it |
+| A user cannot see or end their own other sign-ins one by one, only all of them by changing the password |
+| There are no rules for a password beyond eight characters |
+| Setting up the second step shows a secret to type, not a picture to scan. The `uri` is what such a picture would hold |
+| There are no spare codes for a lost phone. An admin resets it |
+
+### Checked
+
+Six automated checks: a session key that works, ends, signs out, and dies when the user is
+switched off; who may send a sign-in; the lock after five wrong tries, and signing in from this
+machine with no key; temporary passwords and changing one's own; the second step, including a
+code used twice, a clock one step ahead, a lost phone, and that being asked for a new password
+does not use a code up; and the smaller copy for the control node. The ToolLocker's test signs in with
+a session key and is refused one that has ended.
+
+By hand on 2026-10-08, in a real browser on a scratch LoadCoach: a wrong password, a temporary
+password leading to a chosen one, a request made with the session key, the key surviving a
+reload, signing out, and a user in a `second_step` group setting up a code and choosing a
+password in one go. `loadcoach user list` then showed the password as set, the code as set up
+and one person signed in.
+
+## 17. `weightroom`, the control node's app
+
+`weightroom` is the third program, and the first that does not run on compute. It runs on the
+control node, `front-srv`, and is where people sign in and use everything from a browser. This
+milestone is its foundation: signing in, a page for one's own account, what it does while
+compute is off, and the frame every later page sits in.
+
+| File | Lines | Job |
+|---|---|---|
+| [`weightroom/app.py`](../weightroom/app.py) | about 470 | Settings, the link to LoadCoach, who is asking, the handlers |
+| [`weightroom/pages/`](../weightroom/pages/) | twenty-three short files | The HTML, as templates |
+| [`weightroom/static/`](../weightroom/static/) | four files | Two of ours, the style sheet and the table sorting, and two that are not: Bootstrap and htmx |
+
+### It owns almost nothing
+
+Users, keys, models and the log live on compute. Every page asks LoadCoach for what it shows,
+with the key of whoever is signed in, and shows the answer. `weightroom` has no database and no
+list of who is signed in.
+
+What it keeps is three small files in its `data` folder, each readable by its own account only:
+
+| File | Holds | For |
+|---|---|---|
+| `last.json` | The last status LoadCoach gave it, and when | Showing something, marked as old, while compute is off |
+| `users.json` | The password hashes of the few who may act while compute is off | Signing those people in then |
+| `secret.json` | A random secret, made once | Signing the cookie of someone who signed in while compute was off |
+
+### Signing in
+
+1. The form sends a name and password to `weightroom`.
+2. `weightroom` passes them to `POST /loadcoach/sign-in`, with its own key, and adds
+   `X-LoadCoach-From` so that the log says where the person really is.
+3. LoadCoach checks them and returns a session key. Section 16 describes that side.
+4. `weightroom` puts the session key in a cookie and sends the browser to the first page.
+
+From then on each request carries the cookie, and `weightroom` uses the key in it to ask
+LoadCoach on that person's behalf, starting with `GET /loadcoach/me` to learn who it is.
+
+LoadCoach's three questions come back as the same form with one more part: choose a password
+of your own, set up an authenticator with the secret shown, or give the code. What was typed
+before travels along in a hidden field, so nothing is typed twice.
+
+Signing out tells LoadCoach to end the session key, so the key itself stops working and not
+only the cookie.
+
+**The cookie** is marked so that no script on a page can read it, and so that another site
+cannot make the browser send it along with a form. `weightroom` also refuses any form whose
+`Origin` is not its own address.
+
+### While compute is off
+
+`weightroom` looks at compute every 15 seconds, by asking for the status with its own key. It
+also learns at once whenever a request it makes on someone's behalf fails.
+
+| Who | Sees |
+|---|---|
+| Anyone, in the band under the bar at the top of every page | "compute off since 14:02", in red. The mark asks for itself again every 15 seconds, so a page left open finds out without a reload |
+| Someone signed in before it stopped | "Compute is not answering." Their cookie is kept, and works again when compute is back, if the session has not ended meanwhile |
+| Someone whose group has a `front-` ability | May sign in with their password, checked against the copy. They see the last status `weightroom` saw, dimmed and marked as old. That sign-in lasts one hour |
+| Anyone else trying to sign in | That only people who can act while compute is off can sign in |
+
+When compute answers again, a sign-in that was checked on the control node is no longer
+enough. The person is sent to the form with "Compute is back. Sign in again."
+
+**Waking compute** is the one thing that can be done while it is off. Someone whose group has
+`front-wake` sees a Wake button on the first page then. It sends the waking packet that
+section 20 describes. It needs `wake_mac` in `settings/weightroom.toml`; without it there is no button.
+The mark in the band says when compute answers again: the one word "compute", in green.
+
+### The bar at the top, and the band under it
+
+Both stay in view however far a page is scrolled. That is one class of Bootstrap's on the
+element that holds them, `sticky-top`.
+
+- **The bar** has the links to the pages. A person's name is at its end, and opens a small
+  menu with "My account" and "Sign out". The menu is a `<details>` element, which the browser
+  opens and closes itself. Four lines in `static/sort.js` close it when something else is
+  clicked.
+- **On a narrow screen** the links are put away behind "Menu", and come out below the bar, one
+  to a line. A tick box and its label do that, with no script: the style sheet shows the
+  links when the box is ticked.
+- **The band** begins with the mark that says whether compute is answering: a small dot and
+  the word "compute", in the meters' size. The dot is green when it is, and red when it is
+  not, and then the words say "compute off since" and the time. Colour alone would tell some
+  people nothing, so the words change too. Beside it are the meters, for someone who has not
+  chosen to do without them.
+- **A meter** is a name, a bar and its numbers. A card's and the memory's number is how much
+  is in use. How much there is in all is not written: the bar shows the share, and hovering
+  over the number says it. On a screen narrower than a wide one, under 992 points, the
+  numbers are left out and the bars stand alone.
+
+Bootstrap has classes for a bar that folds and for a menu under a button, and leaves the
+opening and placing to its own script. Only its style sheet is used here, so those few rules
+are in `style.css`.
+
+`static/sort.js` also measures how tall the bar and the band are together and keeps that
+where the style sheet can read it, as `--top`. The chat page's list of conversations stays
+just below them by it, and a link to a place further down a page does not end up under them.
+
+### The pages
+
+- **Sign in.**
+- **Home.** What compute is doing, kept true as it changes, and the controls. Described below.
+- **One page for each request.** Described below.
+- **My account.** Who you are and when this sign-in ends. Change your password. Your API keys:
+  make one, shown once, and remove one. How much you asked for, over the same three spans as
+  on a user's page, and for those who may use hosted models, what they cost against your
+  limit. Your latest log entries.
+- **Compute is not answering.**
+- **Models**, and one page for each model. Described below.
+- **Files**, and one page for each file. Described below.
+- **Users**, and one page for each account. **Groups**, and one page for each group. Described
+  below.
+- **Chat**: one's conversations with a model. Section 24.
+- **Settings**: what every program runs with, and changing what is safe to change. Section 26.
+- **Log**, and one page for each entry. **Output**: what the programs on compute printed, with
+  a card to ask a model about it. The Log page is described below, the rest in section 23.
+- **Machine**, and the strip of meters on every page. Described below.
+
+`GET /loadcoach/me` grew for this page. It now also gives one's own keys, how many places one
+is signed in, and `usage`.
+
+### Console settings layout
+
+General settings are grouped by purpose, with labelled controls, units and restart badges. A section save submits each service fragment sequentially through the existing per-program endpoints; a partial failure identifies already-saved fragments and preserves the remaining input. Without JavaScript, each fragment retains its own Save button. Unknown keys keep their existing editor. Machine-only values live in one collapsed sorted table.
+
+Voice settings appear only on Settings → Voice, and audio defaults only on Settings → Audio. Audio selectors filter the available catalogue by task and preserve unavailable saved choices. System → Voice contains readiness and latency diagnostics. Compute nodes retain the GPU table, label RAM policy with units, and show one runtime card with executable/limit sections, one Save and Revert to file.
+
+### The Models pages
+
+Image and audio model detail pages show read-only Model, Hardware and Generation defaults summaries. **Edit settings** opens the Images or Audio models editor with the model and node selected. Editors share hardware modes, structured defaults and collapsed Advanced JSON; image LoRAs use rows, and audio families follow file metadata. Image/audio list columns show family and kind instead of language context.
+
+The model detail page opens with Settings: Model, Context and requests, Hardware, Generation defaults, Adapters and collapsed Advanced loading flags. A node bar identifies the local scope; generation defaults stay global. Automatic GPU, pinned GPUs and CPU-only modes retain the existing configuration fields. Settings are reviewed before apply; presets and locations follow, with benchmarks and file facts collapsed and removal/measurement reset in Danger zone.
+
+Added in milestone 14, over what section 15 built. They are for people whose group has
+`manage-models`. Nobody else has the link, and LoadCoach refuses them if they type the address.
+
+**`/models`, the list.** One row a model: its name, the size of its file, its context size,
+what it is doing now, and when it was last asked for. "Now" is a few words: `not loaded`,
+`loading onto CUDA0`, `loaded on CUDA0 + CUDA1`, with `1 answering` or `2 waiting` after it,
+`old settings` if it was changed while loaded, and `its file is missing` in red. The list asks
+for itself again every five seconds, so it stays true while it is open.
+
+Above the list, Compute node pills show All nodes' models (`/models`) or one node's
+(`/models?node=NAME`), and the LLM/Image/Audio pills select the table type. Below the model
+list is a form to add a model: the compute nodes to add it to (ticked boxes; a node that is not
+accepting work cannot be ticked), a model storage file picker, the engine, the name, a projector
+picker, context size and cards. The pickers label each file `node · file name · size`
+and keep the full path as its title. Choosing a file fills the name with the file's own name,
+lower-cased and without its extension, unless a name has been typed. The trained-context note
+and the reason Add cannot be used yet sit in a row beneath the fields. Cards defaults to
+`any`, including when the field is blank or omitted on submission; `0` explicitly selects
+CPU only. Adding refuses a name
+that is taken. LoadCoach's `POST /loadcoach/models/NAME` replaces by default, so `?new` was
+added to it for this: with it, a taken name gets `409` and nothing changes.
+
+**Verified installation and node settings (2026-10-26).**
+`GET /turnstile/models/files` inventories every configured node under `manage-models`.
+`POST /turnstile/models/install` checks the complete referenced bundle and aggregate free space
+per node/filesystem, including pending installs and 1 GiB spare, before queueing any mutation.
+`machine` names one destination and answers with its job. `machines` names several: each is
+checked before any starts, a refusal from one is reported as `NODE: why. Nothing was started.`,
+and the answer is `{"jobs": [...]}`, one per node. A file already on a destination node is used
+where it is; any other is copied once into that node's model storage folder of the same kind. A
+file that several installations place in the same spot is counted once against free space and
+placed once. The other installations wait for it and use the copy whose SHA-256 matches.
+Transfers use signed
+`/loadcoach/files/hash` and `/loadcoach/files/content` with Spotter's existing size/hash-verified
+receiver; relative audio/component paths are retained and conflicting files are never overwritten.
+A model is created with `?new` only after all files verify. Failed installs retain completed file
+copies, expose their failure on Models, and create no model before verification. Interrupted jobs
+are transient like existing distributions; inspect Files/Models before retrying after a restart.
+
+Each node retains its own loading configuration. Console model writes use the named-node API;
+`turnstile/model_configuration.py` defines generation flags/profile defaults shared across verified
+logical copies. Changing these inventories all nodes, preserves each copy's loading settings and
+applies shared defaults. An unavailable node blocks a global edit before any write. A failed
+peer write triggers restoration of the prior configurations; unverifiable restoration names the
+nodes requiring inspection. Presets and undo use the same path. Worker-local CLI/API writes remain
+local administrative operations. Display aliases and different engines are not inferred to be
+interchangeable.
+
+Image/audio tasks accept load-only probes at context zero, recording context as unavailable.
+Their engine/machine identities remain distinct from llama.cpp evidence. The shared probe lock,
+foreground preemption, RAM admission and owned-process cleanup remain authoritative. Image load
+probes explicitly await native component readiness through the private child `/load` route;
+ordinary wrapper health is not a weight-load measurement. Staged image readiness and audio native
+readiness do not establish first-generation latency or full-workflow GPU peaks. Context/throughput/
+quality runs are rejected by the benchmark API and worker for these engines.
+
+**`/models/NAME`, the one page for a model.** Every mention of a model anywhere in `weightroom`
+links here. The top row is its name, and on the right when it was last used and its file,
+refreshed every five seconds. On a phone those two go under the name, one under the other.
+Whether it is loaded is not said here: the list of models and the first page say that. Then
+what its file says about itself, and then its settings, which carry no words of explanation:
+
+- **File** and **Name**, with its Rename button, share a row. Under them **Context**, one
+  group of two boxes for the minimum and the maximum, shares a row with **Projector**. Then
+  **Compute** uses mutually exclusive CPU/GPU checks. GPU mode lists each enabled GPU: none
+  checked means automatic placement, one pins that GPU and several require that exact split.
+  **Allow model to split across GPUs** permits automatic placement to fall back from one GPU
+  to two. The old free-text Cards field is no longer on an individual model page.
+- Saved flags have fixed, read-only names so their values cannot accidentally be reassigned.
+  `temp`, `top-p`, `top-k`, `min-p`, `reasoning` and `reasoning-effort` always have dedicated
+  rows; reasoning is an on/off/auto list and starts at auto. Four empty rows remain for more
+  flags, with editable names. The six dedicated flags are omitted from the generic flag catalogue.
+<a id="llamacpp-reasoning-capabilities"></a>
+
+- After an ordinary model load, LoadCoach reads `/props` once (two-second timeout) and exposes
+  `chat_template_caps` unchanged in shape on `/v1/models`, `/loadcoach/facts` and
+  `/loadcoach/models`, and each worker `/loadcoach/me` chat model option (no network lookup).
+  Its boolean `supports_reasoning_effort` and ordered string array
+  `reasoning_effort_levels` come from the running template, never the model name. The model
+  page displays these levels and suggests them in the effort field without restricting saved values.
+  Missing metadata means unknown (unloaded, stale settings, older engine or failed discovery);
+  `[]` means the template reports no distinct levels. Observations last only for the matching
+  ready process; catalogue reads never load or wake a model and never query its runtime.
+  This is llama.cpp metadata, not a standard OpenAI model field. Chat requests already forward
+  `reasoning_effort` and `chat_template_kwargs` to the engine without an openWeightGym level whitelist.
+  Verified against [llama.cpp v0.8.0](https://github.com/ggml-org/llama.cpp/releases/tag/v0.8.0)
+  and its [template capability contract](https://github.com/ggml-org/llama.cpp/blob/v0.8.0/common/jinja/caps.h).
+- The catalogue also removes command actions (`help`, `version`, cache listing, shell completion
+  and device listing) and options incompatible with LoadCoach's one-model child: alternate model
+  download sources, router mode, API authentication/TLS and an API prefix. Other server-launch
+  options remain available; this is an explicit compatibility filter, not a group-name guess.
+- **Every flag this llama-server knows** is a card inside the settings, closed until clicked.
+  It lists each flag by the name to write, with its other spellings, what it takes, what
+  `llama-server` says it does, and which group it is in, in a table that can be sorted. A flag
+  that takes nothing is a switch, written with `true`. Flags that LoadCoach sets itself, and
+  the two with boxes of their own, are greyed and say so. A box above the table finds a flag
+  as you type: a row stays if it holds every word typed, in its name, its spellings, what it
+  takes or what it does, and a count says how many are showing.
+- A value is read as `loadcoach models set` reads it: a number, `true`, `false` or a list such
+  as `[1, 1]` is kept as that, anything else as text. An emptied value takes the flag away.
+- **Suggested**, under the rows, offers the flags a model on cards would do well to set and
+  does not, each with its value and the reason. Tick one and save to set it. There are two,
+  and `suggested` in `weightroom/app.py` is the whole of the rule. `gpu-layers = all` is offered
+  to every model on a card: left out, `llama-server` puts on the cards what it finds room for
+  and leaves the rest to the processor without saying so, which is many times slower, and the
+  speed benchmarks refuse such a model. `tensor-split`, with a 1 for each card, is offered to a
+  model on more than one: left out, the division changes from load to load, so the model needs
+  its cards empty, as section 29 says. A flag the defaults set is not offered. Neither is
+  anything to a model on the processor alone.
+- Under that, the defaults every model gets unless it sets its own.
+
+Saving sends the whole of the settings to LoadCoach. If LoadCoach refuses them, its reason is
+shown and what was typed stays in the form. Nothing is checked twice: the rules live on compute.
+
+**Where the list of flags comes from.** From `llama-server` itself. `GET /loadcoach/flags`, for
+those with `manage-models`, runs the installed `llama-server --help` and reads what it prints.
+So the list is right for the version on compute, and stays right when that is replaced, which
+a list written here would not. On this machine it is 256 flags. `flags_in` in `models.py` does
+the reading, in about twenty lines: a line that starts with a dash begins a flag, its
+spellings and what it takes come first, what it does follows and may run on over further
+lines, and the name of the matching environment variable is dropped. LoadCoach keeps the
+result until the program file's date changes. If the help cannot be run, the card says why and
+the boxes still work.
+
+The list says what `llama-server` says. LoadCoach does not check a value against it, so a
+wrong value is still found the old way: the model does not load, and its page says why.
+
+**Rename** is the Name box among the settings, with a button of its own. The box and the
+button belong to a second, empty form on the page, named by their `form` attribute, because a
+form cannot sit inside another. So Rename sends the new name alone, and Save sends everything
+but the name. The name is what callers ask for, so the old one stops
+working at once, and whatever asks for the model must be told the new name. Its settings, its
+file and its place in the list stay. A group or an account that lists the model by name
+follows, and the message says which did. A loaded copy is treated as a removed model's is: it
+finishes what it is answering and what is in line, is unloaded, and the model is loaded again
+when the new name is first asked for. The log keeps its past under the old name; the entry
+`model` `renamed` says what it was. LoadCoach does this at `POST /loadcoach/model-rename` with
+`{"name": OLD, "to": NEW}`, which is not under `/loadcoach/models/` because everything after
+that is a model's name, slashes included. From the command line it is
+`loadcoach models rename OLD NEW`.
+
+**Remove** is a card near the bottom that is always open, behind a tick box that must be
+ticked. The message afterwards says how many requests are still being finished. Under it, last
+on the page, are the fingerprint, the file's SHA-256 and the build of `llama-server`. They are
+not asked for again every five seconds, so a fingerprint still being worked out shows after
+the page is loaded again.
+
+In `app.py`: `settings_from` turns the form into settings, `read` turns one typed value into a
+number, a list or text, and `shown` does the reverse for display. `models_page`, `add_model`,
+`model_page` and `change_model` are the handlers. The pieces a page asks for again by itself
+are templates of their own, `models_list.html` and `model_state.html`, and so is the piece a
+pill asks for, `model_benchmark.html`. A request with `?part=list`, `?part=state` or
+`?part=benchmark` gets only that piece.
+
+**What the file says about itself** is on a model's page above the settings, in no card and
+under no heading: its name, size label, how it is built, layers, trained context, licence, and whether its
+chat template handles tool calls and has a thinking switch. Under that, everything the file
+says, all of it, in a table that can be sorted, closed until clicked. The trained context is
+also shown beside the Context boxes.
+
+**Benchmark results** is a card on a model's page, above the settings and open. At its top is
+a pill for every benchmark, greyed for one this model has no result on. Under the pills are
+the figures of the chosen benchmark in a table of four columns, a label and its value twice
+to a row: the score first, then each thing the benchmark measures. A star marks a score whose
+engine or machine has changed since, and a link under the table leads to the run on the
+Benchmark page. Prefer the newest complete run for the model's current fingerprint. Otherwise
+show the latest saved result with a settings-changed label and recorded context, rather than
+hiding measurements after a context edit. This is the same choice the Scores table makes. The benchmark shown first is
+the first this model has run.
+
+Benchmark → Runs uses Run studio with an all-node overview, a compact model picker beside
+running work and the queue, and filtered history. See the [benchmark UI and batch contract](../benchmarks/README.md)
+for selection, partial submission and task-acknowledgement recovery. The worker remains serial;
+the UI's **Pause all** includes running work.
+
+On Benchmark → Runs, **Queue outstanding benchmarks** takes one logical model and queues every
+enabled benchmark without current completed evidence. Evidence becomes outstanding when the
+model fingerprint, benchmark version or implementation, server reuse mode, inference engine or
+machine identity changes. Failed and cancelled work is also outstanding; already-current active
+work is not duplicated. Performance measurements are queued for every enabled model location,
+while quality benchmarks are queued once and retain normal Turnstile placement.
+
+A pill does not load the page again. It asks `/models/NAME?part=benchmark&benchmark=ID`, which
+answers with `model_benchmark.html` alone: the pills and the table, with that benchmark
+chosen. htmx puts the answer in the place of the piece that was there. A pill is also a plain
+link to the whole page with `?benchmark=ID`, for a browser without scripts. `model_page` asks
+`/benchmarks` for the runs, as the Benchmark page does, and keeps this model's. If that cannot
+be had, the card says why and the rest of the page is as ever.
+
+Not here yet: a note about what a model is for. Downloading a model file is section 28.
+
+### The Users and Groups pages
+
+They are the pages over section 21: nothing about who may do what is decided here. A page
+shows what LoadCoach says, sends what was typed, and repeats LoadCoach's words when it
+refuses. "Users" is in the top links for someone with `manage-users`, "Groups" for someone
+with `manage-groups`.
+
+**Users** lists every account: its group, whether it has a password, an authenticator code,
+sign-ins and keys, and whether it differs from its group. The box above the list finds as you
+type, the same way as the flags on a model's page. An app is an account like any other: type
+`app` to see only those. "Add an account" asks for a name and a group, and has two tick
+boxes: a temporary password, for a person, and an API key, for a program. Each is shown once,
+on the account's own page, which comes next. No group is chosen to begin with, so that an
+account never lands in one by accident.
+
+**A user's page** shows, always in view, its group, its password and code, and how much it
+asked for: requests, tokens in and tokens out over the last 24 hours, the last 7 days, and a
+number of days typed into the box under the table, 28 to begin with. It can be no more than
+`keep_days`, since nothing older is in the log. Below are cards:
+
+| Card | Does |
+|---|---|
+| Group | Moves the account to another group. What it has of its own goes with it |
+| Abilities | One tick box for every ability there is, with what it allows |
+| Tighter than its group | Fewer requests at once, a lower level, and fewer models |
+| Password | Makes a temporary password, shown once. Forgets the authenticator, if one is set up |
+| API keys | Makes a key, shown once, and removes one |
+| Enabled | Disables the account, or enables it again |
+| Remove | Removes it, after a tick |
+
+**The tick boxes** are how the owner chose to edit what an account has of its own. What is
+ticked is what the account may do. A box is marked `group` if its group gives it that. Tick
+one the group does not give and the account is given it; untick one the group gives and it is
+taken away. After saving, each of those is marked `given` or `taken away`. `of_its_own` in
+`app.py` turns the ticks into the `add` and `remove` that LoadCoach keeps, by comparing them
+with the group. Ticked exactly as its group is, an account has nothing of its own again.
+
+`superuser` is one box among the others. It stands for all of them except the three meant for
+a program's own key, so with it ticked the rest show ticked too, and only the word is kept.
+To give someone everything but one thing, untick `superuser` and then that one thing.
+
+**A box is greyed** when the one looking may not do that themselves. Nobody hands out what
+they may not do, so the box could only lead to a refusal. A greyed box is not sent by the
+browser, and that loses nothing: LoadCoach lets nobody change an account or a group that
+holds more than they do, so on a page that can be saved no greyed box is ticked.
+
+**A page that cannot be changed is shown and greyed whole.** That is one's own account, one's
+own group, and an account or group that may do more than oneself: the three rules of section
+21. LoadCoach says so as `why_not` when it is asked for the account or the group, in the
+words it would refuse a change with. The page shows those words and puts every form inside
+`<fieldset disabled>`, which is the browser's own way to grey a whole part of a page. The
+page works out none of this itself. Sent anyway, by hand, the change is refused by LoadCoach.
+Someone with `superuser` may change their own account, so theirs is not greyed. The two cards
+that disable and remove an account are left out of anybody's own page.
+
+**Groups** lists every group with how many are in it and what it allows. "Add a group" asks
+for a name only: a new group allows nothing, and its own page comes next. **A group's page**
+has one form over two cards, since LoadCoach keeps a group's settings as one thing: what its
+members may do, with the same tick boxes and a list of models, and its limits and how its
+members sign in. Then who is in it, and Remove, which LoadCoach refuses while anyone is.
+
+**The models to tick,** on both pages, are the ones the person looking may use. That is all
+they could hand out. A model already in the list stays in it, also when it is not one of those.
+
+In `app.py`: `covered` is what `superuser` stands for, `held` spells a list of abilities out,
+`tick_list` makes the rows of boxes, and `of_its_own` turns ticks into `add` and `remove`.
+These four are plain functions above `build_app`, so that they can be checked by themselves.
+`users_page`, `add_user`, `user_page` and `change_user` are the handlers for accounts;
+`groups_page`, `add_group`, `group_page` and `change_group` for groups. Every form on a
+user's page goes to `change_user` with a `do` that names its card, such as `keys-add`, which
+is how the card just used comes back open. `fetch` asks LoadCoach for what a page shows, and
+gives the "Not here" page with LoadCoach's reason if it would not say.
+
+LoadCoach grew a little for these pages:
+
+| Ask | What is new |
+|---|---|
+| `GET /loadcoach/users/NAME` | `usage` is three rows, for 1 day, 7 days and `?days=N`, 28 unless said. `keep_days`. `why_not` |
+| `POST /loadcoach/users` | `"key": false` makes no first key. `"temporary_password": true` makes one and shows it once |
+| `GET /loadcoach/groups` | Every setting of each group, also those nobody set. `why_not` for each. `own_key`: the abilities meant for a program's own key |
+
+A group's two limits that may be fractions, `max_lock` and `max_hosted_spend`, are now refused
+in plain words when they are not numbers. Typed into a form, they could be anything.
+
+### The first page, and the page for one request
+
+The first page, **Home** (`/`), now shows the signed-in user's personal usage. The 1-day,
+7-day, 30-day and all-time pills share the Usage page's calendar-day accounting and KPIs.
+All time covers retained history. A daily input/output token chart sits beside the top ten
+models by tokens, with paginated recent requests below. Administrator sessions also stay
+personal by default. The `see-summaries` ability adds Mine, Total and group-name pills.
+Group pills capitalize only the first letter of the name and omit the `Group:` prefix;
+the stored group name and summary query remain unchanged. The owner confirmed all Home
+checks passed and milestone 88 complete on **2026-10-15**.
+Date-range pills are on the left and summary pills on the right of one shared row, wrapping
+when needed on narrow screens. The exact dates and timezone appear below that row.
+`summary=mine|group|total` on `/loadcoach/usage` and `/loadcoach/requests` enforces that
+ability independently of `see-log`. Group summaries use the saved request group, falling
+back to current membership for older records. Period and pagination links retain scope.
+Only request metadata is shared by this ability; opening another person's request still
+requires `see-log`, and captured text retains its existing permission check.
+
+**My account** uses its own Account, Appearance and Logs sidebar. Account contains identity
+facts and non-collapsible Password/API-key cards. Appearance saves the telemetry checkbox
+on change and displays the themes without a card. Logs retains Asked for and pages the
+caller's events through `/loadcoach/account-events`; account logs remain owner-only.
+
+The operational page added in milestone 16 now lives at **System → Status** (`/status`).
+
+**Status.** At the top, each card and the model on it, or `empty`, and who holds the lock. Below,
+one sortable table of every request there is right now: its number, whether it is being
+answered, waiting, or answered off this machine, its model, user, where it came from, and for
+how long. All of it refreshes itself every two seconds. Someone without `see-all` sees their
+own requests and a count of the rest, which is LoadCoach's rule, not the page's.
+
+Each row has **Stop** for whoever may stop it: its own user, or someone with the `stop`
+ability. Controls between the model overview and request cards steer the selected LoadCoach,
+each shown only to those whose group allows it: Take no requests, Clear requests and
+Unload model. They require two clicks, with a red confirmation button on the second click.
+Unloading waits in line on that node, perhaps for minutes, so the page
+sends it on its way and does not wait for the answer; it shows in the table as `unload`.
+
+**`/requests/NUMBER`, the one page for a request.** A request's number is the id of its `asked`
+entry in the event log. Every mention of a request, in the tables on Home and Status and in
+My account → Logs, leads here.
+The page starts with the retained **Request** card when its text is available to the caller,
+followed by **Response**. Feedback buttons are inside Response, without an explanatory helper
+paragraph. Request metadata, diagnostics and other cards follow. The owner confirmed C03/92,
+including this layout refinement, passed all checks **2026-10-15**.
+
+- What is on record: model, user, where from, when asked, level and piece of work if any, and
+  once it is over how it ended, its status, how long it waited and ran, tokens in and out,
+  speed, and cost if it was answered off this machine.
+- While it is under way the page refreshes itself every second, and shows what it has been
+  answered so far: the model's thinking and its answer, each in a box that rests at its end,
+  where the newest words are. That is done with one line of style and no script. This is how a
+  loop is told from long honest work, as on the day a request ran for fifteen minutes.
+- When it ends, the page stops asking, and what it was answered stays: the thinking, the
+  answer and any tool the model asked for, now in full and read from the beginning. That is
+  for as long as the request is among the latest kept in full. After that the page says so.
+- **What was sent**, in a card: each message of the conversation with who said it, the tools
+  that were offered by name, and the settings the caller chose. A part of a message that is
+  not text, such as a picture, is named and not shown.
+- **Stop**, in a card, for whoever may.
+- Anyone who looked at someone else's request is named there. A look is put on record once,
+  however long the page is left open.
+
+Reading what someone else's request is being answered, or was, needs `see-capture`, as it does
+from the command line. Without it the facts are shown and the text is not.
+
+Text that is complete is shown with the style `kept`, which begins at its beginning. Text
+that is still growing keeps the style `stream`, which rests at its end.
+
+### The Log page
+
+"Log" is in the top links for everyone. It shows the event log, newest first: one's own
+entries, or everyone's for someone with `see-log`. Each row is when, the kind, what happened,
+who, the model, and under "More" whatever else that kind of entry holds, as it is kept. A row
+about a request leads to that request's one page. Any other row leads to a page with all of
+that entry, described in section 23.
+
+Above the table are boxes to narrow it: kind, what happened, model, piece of work, and for
+someone with `see-log`, user. They are sent with GET, so what is asked for is in the address
+and a view can be kept as a link, such as `/log?kind=model&what=failed`.
+
+Showing the latest, the table asks for itself again every five seconds, like the list of
+models. "Older" under a full table goes back a hundred entries from the last one shown. Gone
+back, the table stays as it is, so that what is being read does not move.
+
+In `app.py`: `log_api` (`GET /api/v1/log`) is the one handler, read by the React page
+`web/src/pages/EventLog.tsx`, which asks it again every five seconds. On compute,
+`GET /loadcoach/events` learned `what`, `model` and
+`before`.
+
+On compute this needed one new address, `GET /loadcoach/requests/NUMBER`, which gives the
+`asked` entry, the ending, any tool calls, how far it has got if it is not over, and whether
+this caller may stop it. `Log.about` finds an entry and everything that says it is `of` that
+one. The status now also lists every card, so that an empty one can be shown as empty.
+
+In `app.py`: `home`, `control`, `request_page` and `stop_request`. The pieces that refresh
+themselves are `status.html` and `request_live.html`.
+
+These pages ask again on a timer. Nothing is pushed from compute. Two seconds for the status
+and one for a request is near enough to live that it reads as live, and it needed no new
+machinery. Answers that arrive word by word in a chat are a different need, and that
+machinery comes with the chat page.
+
+### Taking no new requests, from the first page
+
+Added in milestone 18. The Controls card on the first page gained "Take no new requests", for
+those with `drain`: a box for the reason and a tick box. Section 19 explains what it does.
+While LoadCoach is draining, everyone sees a line across the top of the first page: since
+when, who asked, why, and how many requests are still here. Those with `drain` have "Take
+requests again" in that line. These controls belong on Status because they govern LoadCoach admission.
+
+### The strip and Telemetry
+
+The strip below navigation shows compact meters for each physical host. It streams changed
+readings and links to `/telemetry`. Each account can show or hide it under My account → Appearance.
+
+`/telemetry` lists physical hosts; `/telemetry/{fingerprint}` selects one host, its devices and
+retained history. The standalone Machine page has been removed. The selected host's top row
+shows its name, reading age and uptime. Its right column holds model pills, installed services
+and engines from the same authorized inventory as Components, device capacity and Wake. The
+right column ends at Wake; service and power action buttons are removed. Engine pills show
+readiness/configuration, not inferred running processes. Graph range, hardware tabs and zoom survive polling.
+The page is the React console's (`web/src/pages/Telemetry.tsx`), reading `GET /api/v1/telemetry`.
+
+`history_groups()` in `weightroom/telemetry_workspace.py` arranges device series; `chart()` in
+`weightroom/app.py` prepares samples, units and heat limits. `LineChart` in
+`web/src/components/LineChart.tsx` draws them as SVG. Chart times use the account's zone and the
+readout adds UTC. Missing samples remain absent while lines connect surrounding readings; low usage
+is the palette's success colour and high usage its danger colour.
+
+Power actions require `power`. Unless forced, LoadCoach first
+stops taking new requests and finishes its current work before a power change. Models unload before
+sleep and load again when requested. Wake from a switched-off machine requires hardware support.
+The workspace defers polling replacements while a marked form has unsent changes.
+
+The Components inventory retains its `manage-settings` permission. Only installed entries for
+the selected physical host are shown; third-party services outside that catalogue are excluded.
+Signed `POST /machine/power/{action}` handlers remain active without Telemetry buttons. The service
+action API at `/machine/services/{name}/{action}` remains available with `restart-services`,
+but has no Telemetry buttons. GET `/machine` and its separate power polling endpoint are gone.
+System logs remain on `/output` and still require `restart-services`.
+
+When LoadCoach is down but Spotter is answering, signed-in operators can still inspect host
+telemetry. Starting compute uses the terminal or the retained authenticated service-action API.
+Physical-host identity is verified before service and power API actions.
+
+### The Files pages
+
+Added in milestone 15. A file is not a model: two models can use one file, and a file can be
+used by none. So files have pages of their own, for people with `manage-models`.
+
+**One model storage folder per node.** Each node, and optionally the control node, keeps its model
+files in one folder, `models_folder` (labelled *Model storage*). Models load from it directly; there
+is no separate cache, no promotion and nothing to consolidate. The retired `models_storage_folder`
+is still honoured: set to a different folder, its subfolders become ordinary places named
+`storage_llm`, `storage_image` and so on, so existing model paths keep working; set to the same
+folder it is ignored; set alone it is the root. Place names never change, so no file moves.
+
+**`/files`.** At the top, each node has one horizontally scrolling row of place bars. The node's
+absolute model root is shown once beside its name; place and file names below are relative to
+that root. The control node's row is headed *Storage*. Each bar shows free space, model-file space
+and other use. The page refreshes itself every five seconds, so copy and move progress remains current.
+
+**The library matrix is where files are placed in bulk.** It has a row for every file in the
+control node's storage, then a row for each file found only on a node, marked *not in storage*.
+Beside File, Size and It says it is there is a box for Storage (when the control node keeps
+files) and one for each compute node, ticked where a copy of the file is. Two copies are the
+same file when name, size and description match, as elsewhere on Files. Ticking a box copies the
+file there; clearing one removes that copy. **Apply changes** (two clicks) sends every changed
+box at once, and the line beside it counts the copies to make and remove. A box in a column's
+heading ticks or clears every box in that column that can be changed.
+
+The rules, in [turnstile/library.py](../turnstile/library.py), are the same for the boxes the page
+offers and the changes turnstile accepts (`POST /turnstile/artifacts/arrange`):
+
+- A storage copy is never removed here; delete it on the file's own page.
+- A copy is only removed when the file is in storage, so a file *not in storage* must be ticked
+  into Storage first. Its copies elsewhere are kept until then.
+- A copy a model uses on that node is kept, with *in use* under its box; change the model first.
+- A node that is not answering or has no model folders has no boxes to change.
+- New copies go into the destination's folder of the same kind (`llm`, `adapters`, `image`…, or
+  `storage_` + kind where only the retired folder has one), at the same relative path. To a node
+  they are streamed from the control node's storage or another node, through that node's Spotter,
+  which checks the SHA-256 before publishing the file. A node's file kept in storage comes the
+  other way: control node streams it from the node, checks size and SHA-256 against the node's own
+  hash, and only then names it.
+- Every change is checked against a fresh look through every folder, as Refresh files does. Only
+  boxes changed since the page was drawn are sent, so a copy that arrived since is not removed.
+  If any change cannot be made, the page says why for each and none is made, including when the
+  destinations lack room for the new copies plus 1 GiB (copies removed from the same node count).
+
+The change runs in the background: removals first, then copies, one at a time to each machine
+and to all machines at once. One bulk change runs at a time. Files shows how far it has got and
+every failed step with why, until ten minutes after it ends; the boxes being changed say
+*waiting*, *checking* or *copying*. While a box on the page has been changed and not applied, the
+five-second refresh leaves the table alone (`data-hold-refresh` in `static/pieces.js`).
+
+**Clean unused copies** removes, through the same rules, every compute-node copy that no model on
+that node uses and that Storage also holds. Storage files, files in use and files with no storage
+copy are kept.
+
+Control node storage is optional and can be configured under Settings → General without compute.
+See the [storage setup and offline delivery contract](operations.md#model-file-storage).
+Each refresh gives unavailable nodes a short deadline; an absent store produces an inline setup
+or offline state rather than a generic error page. An existing worker can still own the file store.
+
+The page answers from a kept list of each machine's files ([loadcoach/file_index.py](../loadcoach/file_index.py)),
+not by reading every file on each visit. On a compute node spotter looks through LoadCoach's
+places every `files_every` minutes (System → Compute nodes, 10 by default, 0 for only when
+asked) and keeps the list as `files-index.json` in LoadCoach's data folder; the control node's own
+storage keeps `front-files-index.json` in turnstile's, with turnstile's `files_every`. A look
+reads only files that are new or have changed size or time. Moves, copies, deletes, downloads
+and received files put their own lines right at once. **Refresh files** at the top of the page
+looks through every folder on the control node and every node now, and names any node that did
+not answer. Which models use a file, when it was last used and transfer progress are never kept:
+they are asked on each listing. The in-use check before a control node move or delete always
+looks again first, so it decides on what is in the folders, not on the kept list. The page shows
+when each list was last checked.
+
+Hugging Face discovery is its own **HuggingFace** item in the Models navigation. Downloads remain
+visible there and on Files while they are active. They go only into a configured model storage
+folder: a LoadCoach with no `models_folder` or `[places]` lists the folders its models are in but
+refuses downloads with a link to Settings.
+
+When `models_folder` is set, the places are the fixed `llm`, `adapters`, and `projectors`
+subfolders below that one per-node root. Settings → Model file locations selects control node or any
+compute node and edits `models_folder` (and the retired `models_storage_folder` while it has a value); changes apply after that
+node's LoadCoach restarts. With an empty root, explicit `[places]` retain
+their older meaning. Spotter derives the same effective places, including a saved setting change,
+so uploads cannot escape the selected root.
+
+`POST /loadcoach/files/copy` takes the same `path` and `to` fields as move and retains the
+source and existing model bindings. Same-drive copies use a hard link; cross-drive copies check
+byte size, without an independent destination hash check.
+
+Distribution sends a file straight from where it is: the source is hashed, and Spotter on each
+destination checks that SHA-256 before publishing the copy into the node's folder of the same kind.
+The source stays where it was.
+
+On 2026-10-17, control node CPU's startup settings report confirmed the saved storage root
+`/mnt/usb/ai/models` and all six effective cache/library places. The initial compute, control node
+cache and library inventories match by relative path and size: 50 files, 318,343,467,121 bytes.
+This closes the seed-in-progress status; this audit did not rehash model contents or repeat
+the earlier compute to control node transfer verification.
+
+**`/file?path=...`, the one page for a file.** Its facts, the same "What the file says about
+itself" as on a model's page, here under the heading Metadata, and two parts under headings
+of their own. Nothing on this page is in a card, at the owner's wish on 2026-10-09:
+
+- **Move** has one row of buttons, one for each other place, with only the place's name on
+  it. The free space there shows when the pointer rests on a button. The row is one form:
+  the button that was pressed is sent as `to`.
+- **Delete**, under it, asks for the file's name to be typed. LoadCoach checks it. For a file
+  a model uses there is no box, only which model to remove first.
+
+A model's page links its file to this page, and this page links back to the models.
+
+In `app.py`: `files_page`, `file_page` and `change_file`. The pieces are `files_list.html`,
+which is what refreshes itself, and `file_says.html`, which the file's page and the model's
+page both include. A model cannot be loaded or unloaded by
+hand from its page. Two people saving the same model at once: the last one wins.
+
+### How a page is made
+
+The server builds the HTML and the browser shows it. Each page is a template in `pages/`, an
+HTML file with marks where values go. Every value put into a page is escaped, so a key
+labelled `<b>laptop</b>`, or a model file that calls itself that, shows as those characters and
+is never run as HTML. That rule is Jinja2's, the template library, and is the reason for using one.
+
+`frame.html` is the part every page shares: the bar at the top with the name, the links, the
+mark that says how compute is, and who is signed in. Another page says `extends "frame.html"`
+and fills in the middle. `parts.html` holds shared `page_header`, `form_section`, `more`, placement controls, `card`, and
+`said_box` for what the last button action said. Every action result uses that box; persistent
+operational warnings stay inline. The result box stays just under the telemetry bar however
+far the page is scrolled, then `pieces.js` removes it after seven seconds.
+
+**How pages look was set by the owner** on 2026-10-08, after seeing the first three:
+
+- **Tabler 1.4's vendored style sheet** gives the layout, boxes and buttons. Only the style sheet:
+  none of Bootstrap's script is used. `static/themes.js` applies the saved palette and light/dark
+  mode before the page is drawn; `static/themes.css` supplies the site's color overrides.
+  **My account → Appearance** offers the suite's 16 themes (`@jpkell/tokens`: Hearth, Ember, Sandstone,
+  Moss, Sage, Tide, Harbour, Dusk, Heather, Rosewood, Galaxy, Paper, then the grey Graphite, Slate, Ash and
+  Steel), each with its own highlight, in light and dark with a device-following option (phase 11, owner's
+  decision 2026-12-22). Selecting a theme previews it; Save theme keeps it, Reset preview returns to the saved
+  choice, and Use default saves the site default (Harbour unless Settings names another) with
+  device-following mode. The console's 17 earlier palettes moved automatically to the theme each became
+  (`docs/migration/phase11-palette-mapping.md`): a browser's saved choice the first time it opens a page, a
+  saved site default once by the settings store's migration 3. An unknown palette falls back to the default,
+  preserving the selected mode.
+  Preferences are stored in this browser for the signed-in account's stable identity, so
+  account renames retain them and different accounts have separate choices. They do not sync
+  to other browsers. Warning/error states and benchmark heatmaps retain their semantic colors.
+  Browser checks cover all 34 palette variants, grid ordering without section headings, removed-palette fallbacks,
+  distinct Carbon text/highlight colors,
+  device-following persistence for the newest palettes, text/button contrast, navigation,
+  persistence, account isolation, reset, device-mode changes, storage failure and phone layout.
+- **Every form is in two columns**, and in one on a phone. That is Bootstrap's grid: a form is
+  a `row`, and each box sits in a `col-md-6`.
+- **Sections are cards that open and close**, closed until wanted. A card is the browser's own
+  `<details>` element dressed as a Bootstrap card, so it needs no script. The card a person
+  has just used comes back open. The top of My account is not in a card: it is always in view,
+  in two columns. Model settings stay open initially; file facts and benchmarks start collapsed.
+- **Every table can be sorted** by clicking a heading.
+
+**Sorting** is [`static/sort.js`](../weightroom/static/sort.js), about seventy lines, one of the
+two scripts written here. The same file finds rows as you type: a box marked
+`data-filter="A TABLE'S ID"` keeps only the rows of that table that hold every word typed.
+Sorting works on any table with the class `sortable`:
+
+| A heading marked | Is over | First click | Second | Third |
+|---|---|---|---|---|
+| `data-sort="value"` | amounts and times | largest first | smallest first | out |
+| `data-sort="text"` | words | A to Z | Z to A | out |
+
+Several columns can be in it at once. The one clicked first counts most, and each heading shows
+an arrow and, when there is more than one, its place: `▲1`, `▼2`. With none, the rows are as
+the server sent them. A cell may carry the plain amount behind what it shows, as `data-value`:
+`20800000000` behind `20.8 GB`. What was chosen is remembered for each table while the page
+stays open, so a table that swaps itself for a fresh copy every five seconds comes back sorted
+the same way.
+
+The order is put back after every htmx swap, anywhere on the page, since the script cannot tell
+which table is new. Rows that are already in order are not moved. Moving them empties the table
+for a moment, and a table inside a box that scrolls, such as Start a run on the benchmark pages,
+then went back to its top each time the strip of meters asked for itself again.
+
+**A row that a click acts on** is marked while the pointer is over it. Two rules in `style.css`
+give `tr[data-result-link]` and `tr[data-select-row]` what Bootstrap's `table-hover` gives, so
+the table itself need not carry that class.
+
+**htmx** is used for the pieces that keep themselves true: the mark in the corner, the list of
+models, and the top of a model's page. Each says in three attributes "ask this address every
+so often and put the answer in my place". The same is used for a piece that changes when
+something is chosen: a pill on a model's page says "ask this address when I am pressed", and
+the answer takes the place of the benchmark's figures. In both, the address is the page's own
+with `?part=NAME`, and the answer is one template that the whole page also includes.
+
+**A form that changes one piece of its page** was asked for by the owner on 2026-10-10: a
+choice or a save should not load the whole page again. Such a form, or link, carries what the
+macro `swaps` in `parts.html` writes, four htmx attributes:
+
+- `hx-boost="true"`: htmx sends it as the browser would, the same address and the same boxes,
+  but in the background.
+- `hx-select="#ID"`: out of the page that comes back, take the piece with this id.
+- `hx-target="#ID"` and `hx-swap="outerHTML show:none"`: put it in the place of the piece here,
+  and do not move the view.
+
+So the server is as it was. It answers with the whole page, and a browser without scripts
+gets what it always got. Only the pill on a model's page asks for a piece alone, with
+`?part=benchmark`. A form that shows something, such as the log's, also puts its address in
+the address bar, so that a view can still be kept as a link. A form that changes something
+adds `hx-push-url="false"` and leaves the bar alone. Its piece is `page-content`, everything
+under the bar at the top, because a save may change more than the card it was made in.
+
+| Page | What changes the piece | The piece |
+|---|---|---|
+| Machine | Show, and the buttons for a stretch of time | `stretch`: the form and the charts |
+| Log | Show, "Everything, from the latest", Older | `log-view`: the form and the table |
+| My account, a user's page | Show under the usage table | `usage` |
+| Output | Show | `page-content` |
+| Fingerprints | Typing in the box, a third of a second after the last key | `found` |
+| Hugging Face | Search, and the name of a repository found | `hub-found` |
+| Benchmark, Runs | Choosing a benchmark | `benchmark-choice`: the Start a run card |
+| Benchmark, Compare | Ticking a model, a run or a benchmark | `comparison` |
+| A model's page | Forget measurements | `page-content` |
+| A user's page, a group's, Cloud APIs, Roles, Settings | Every form but the two that remove an account or a group, which lead to another page | `page-content` |
+
+[`static/pieces.js`](../weightroom/static/pieces.js) decides what happens
+to what comes back. It is used if it is this page and has the piece, and that includes a
+refusal, which htmx alone would throw away because its status is 400. If it is another page,
+as when someone was signed out meanwhile, the browser goes there the usual way. The same file
+keeps account-scoped open/closed card preferences across swaps and page reloads. File-based
+Settings sections use a distinct key for each program, so opening one does not share the
+state of another section with the same heading. Single-model pages declare a shared card
+scope, so their collapsible sections use the same preferences across models for that account
+and browser. Other pages keep their existing scopes.
+
+Authentication redirects from partial requests return an empty HTTP 204 response with
+`HX-Redirect`, navigating the whole browser to sign-in (or the existing offline-session
+destination). Ordinary requests retain HTTP 303 redirects. A telemetry refresh after session
+expiry therefore opens one sign-in page, rather than inserting login forms with autofocus
+inside the polling fragment. Public compute-status refreshes preserve password-field focus.
+
+Milestone 84 (**2026-10-14**) protects selected text from automatic polling replacement in
+`pieces.js` across every automatically refreshed table. Before the request, and again before
+applying its response, it checks whether the browser's selection intersects the update target
+or a declared companion. Status declares Current requests; Files declares its places, models,
+adapters and projectors; Embedders declares its active-run region, and Runs declares
+Running, queue and history. The guard also inspects incoming out-of-band fragments by ID or
+explicit selector, including undeclared targets and selections begun during the request.
+Models, AI Logs, Batches, Downloads and Past requests use their ordinary polling targets.
+A selection defers the whole response that would replace it, including companion updates.
+Independent polling regions, including the header meters, continue updating. Clearing the
+selection lets the next scheduled poll proceed; explicit clicks, submissions and manual
+requests still apply. The existing authentication redirect and remembered-card behavior
+remain in place. `frame.html` advances the script URL to `pieces.js?v=5` for browser caching.
+Twenty-five browser/documentation checks passed, covering real automatic polling across
+these tables, resume after clearing the selection, selection begun during an in-flight
+response, undeclared out-of-band ID/selector targets, unrelated header updates, explicit
+requests, login focus and remembered card state. The initial Status fix and the four-file
+extension were backed up privately and deployed to the control node on 2026-10-14. Extension hashes,
+the served script and the sign-in frame's new script URL were independently verified with
+HTTP 200; the active user-service process predates the deployment backup, confirming no
+restart during delivery. These live checks verify delivery, while
+the interaction checks used isolated apps in Chromium.
+
+One thing follows from pieces being put in after the page was loaded. `benchmarks.js` finds the tick
+boxes each time they are used, not once when the page opens. And htmx keeps no copy of a page
+for the Back button, which one line in `frame.html` tells it: going back loads the page again,
+so nothing that was on a page is left in the browser's store.
+
+A table wider than a phone scrolls inside its own box. The page itself never scrolls sideways.
+
+| File in `static/` | What it is |
+|---|---|
+| `tabler.min.css` | Tabler 1.4's style sheet, vendored locally. Not ours |
+| `htmx.min.js` | htmx 2.0.4, as fetched: 50,917 bytes. Not ours |
+| `style.css` | Console layout and shared form styling |
+| `sort.js` | Sorting tables, and finding rows in one as you type, about seventy lines |
+| `pieces.js` | What to do with the page that comes back when a form changes one piece, about twenty lines |
+
+### In `app.py`
+
+`build_app` holds everything, as in LoadCoach.
+
+- **`ask`**: one request to LoadCoach with a given key. It raises `ComputeOff` if nothing
+  answers, and notes each time whether compute was there.
+- **`watch`**: the look every 15 seconds, and every five minutes the copy of the few users.
+- **`who`**: whoever the cookie belongs to. A session key is LoadCoach's to confirm. A cookie
+  that starts `local.` was signed here, and is checked against `secret`.
+- **`for_people`**: wraps a handler so that it runs only for someone signed in. It is also
+  where a form from another site is refused, and where `ComputeOff` becomes the page saying so.
+- **`sign_in`**, **`sign_in_here`**, **`sign_out`**, then one handler for each page and each form.
+- **`typed`** reads a form's fields from the request body with Python's own `parse_qs`.
+- **`fetch`**: what LoadCoach answers when asked for something a page shows, or the "Not here"
+  page with its reason.
+
+### Settings
+
+[`settings/examples/weightroom.toml`](../settings/examples/weightroom.toml) explains each key: `host`, `port`
+(`8440`), `compute` (LoadCoach's address), `key_file`, `data`, `spotter` (its address; left
+out, primary service/power controls and system logs are unavailable), `timezone`, `wake_mac` and `wake_address` (for
+waking compute; `turnstile` reads them too), and `secure`, which is set once HTTPS is in use so
+that the cookie travels only that way. The `[turnstile]` part of the file is `turnstile`'s own.
+
+`weightroom`'s own key is in a file of its own, named by `key_file`, never in the settings file.
+
+### Putting it on the control node
+
+[`scripts/deploy-front.sh`](../scripts/deploy-front.sh), run on compute, copies the code to
+`~/weightroom` on `front-srv`, installs it into a Python environment there, installs the services
+of `weightroom` and `turnstile` and restarts them. `turnstile` is started only if `settings/weightroom.toml` has
+a `[turnstile]` part. The control node then has a complete copy and runs whether compute is on or
+off. The script never reads, copies or removes the settings, the key or the `data` folder.
+
+**The first time**, three things on compute and two on the control node:
+
+```bash
+# on compute
+#   1. make weightroom's account and key, in the group for the suite's own programs,
+#      and give it the two things it needs. Nothing is restarted.
+.venv/bin/loadcoach user add weightroom system
+.venv/bin/loadcoach user adjust weightroom add=sign-in,mirror-users
+#   2. give yourself a password
+.venv/bin/loadcoach user password owgadmin
+
+# on the control node
+cd ~/weightroom
+cp settings/examples/weightroom.toml settings/weightroom.toml
+nano weightroom.key                 # paste the key from step 3, save
+chmod 600 weightroom.key
+sudo ufw allow from 192.168.1.0/24 to any port 8440 proto tcp
+sudo ufw allow in on tailscale0 to any port 8440 proto tcp
+
+# on compute again
+scripts/deploy-front.sh
+```
+
+Then open `http://192.168.1.10:8440`. After that, `scripts/deploy-front.sh` is the whole of an update.
+
+To sign in while compute is off, a person's group needs an ability starting with `front-`, such
+as `front-wake`. Nothing uses that ability yet.
+
+### Security: what is and is not protected
+
+**Protected.** Passwords are checked by LoadCoach, never by `weightroom`, except for the few
+while compute is off. `weightroom`'s own key can only pass a sign-in on and fetch that small
+copy. Nothing a person types is run as HTML. A form from another site is refused. The files in
+`data` and the key file are readable by one account.
+
+**Not protected.**
+
+- **It is plain HTTP.** The owner decided to put HTTPS off. A password typed here, and the
+  cookie with every request, cross the home network unhidden.
+- **`weightroom` sees every password** as it is typed, and holds nothing back from whoever
+  controls the control node while people use it.
+- **Signing in while compute is off is by password alone**, even for a group that asks for a
+  code. The copy does not hold the authenticator's secret.
+- **No limit on sign-in tries at `weightroom` itself** while compute is up. LoadCoach's lock
+  after five wrong tries is the limit.
+
+### Limits
+
+| Documented constraint |
+|---|
+| Every page load asks LoadCoach who the cookie belongs to. One extra round trip |
+| A page that fails half-way, because compute stopped between two questions, shows the "not answering" page |
+| A button inside a piece that refreshes itself, such as Stop in the table on Home, can be swapped away in the instant it is clicked. The click is then lost and must be made again |
+| Text on a request's page is shown as it was written, not as formatted Markdown |
+| Only the last 3,000 characters of the thinking and of the answer are shown |
+| One model cannot be unloaded by itself, only all of them |
+| A lock cannot be taken from the page, only broken |
+| How a table is sorted is forgotten when the page is left or reloaded |
+| Which cards are open is not remembered either |
+| `sort.js` has no automated test. It was checked by hand in a browser |
+| Only line charts so far. Bars, pies, box plots and heat maps are in ECharts, but nothing here asks for them yet |
+| Without JavaScript, Telemetry shows current readings; interactive graphs require JavaScript |
+| The log is narrowed by exact words. There is no search inside "More", and no span of time to choose |
+| The log page shows facts only. The text kept in the log itself, of sensitive work, is still read with `loadcoach log --text` |
+| What a request sent is shown as plain text. Markdown is not formatted |
+| A person cannot see or end their other sign-ins one by one |
+| Setting up a code shows a secret to type, not a picture to scan |
+| No small picture for the browser tab, so the browser's request for one gets `404` |
+| Usage is three figures for each span. No chart of it over time, and nothing by model |
+| The days chosen for the last row of usage are not remembered: they are in the address |
+| A group cannot be renamed, and a new one cannot start as a copy of another |
+| An account's sign-ins cannot be ended from its page without a new password or disabling it |
+| The models to tick are those one may use oneself. Someone who may use few sees few |
+| The boxes do not grey each other as they are ticked: `superuser` ticked shows its effect after saving |
+| `weightroom` logs nothing of its own. What people do is in LoadCoach's log; that a page was looked at is nowhere |
+| The deploy script copies all three packages, though `weightroom` uses one function of LoadCoach's |
+
+### Tests and what was checked
+
+[`tests/test_weightroom.py`](../tests/test_weightroom.py) holds twenty-three checks. For most, a real LoadCoach app stands behind `weightroom`, reached without
+a network, and a switch between the two plays compute being off. Two of them start a LoadCoach
+that really runs, on a port of its own with a stand-in for `llama-server`, so that there are
+requests to watch and to stop. They cover: signing in and out, and that signing out ends the key; a first
+sign-in that chooses a password and sets up a code on the same page; My account, including
+that a typed label is escaped; compute off, for someone signed in, someone who may act then,
+someone who may not, a forged cookie, and compute returning; a form from another site; the
+settings file; who may open the Models pages; and a model added, edited, refused with what was
+typed kept, listed, and removed; and new files found, the Add form filled from one, and a
+model's page showing what its file says, with a file's own name escaped like anything else;
+and a file moved, its model following it, then one deleted only when its name was typed right;
+the first page showing a request being answered and one waiting, the request's own page showing
+its thinking so far, who may see and stop it, and what the page says once it is stopped; and
+each control doing what it says, only for those who may; the strip, with a hot card in red and
+a missing reading as a dash, a bar red when full and green when empty, and the choice not to
+see it; taking no new requests and taking them again, said to everyone and done by those who
+may; the Wake button, for those who may and nobody else; the Power card, which does nothing
+until whoever asks says they know someone is at the machine's screen; the Machine page, with its headings in order, each chart's colour scale, and nothing
+where nothing was read; and LoadCoach down with the machine up; ticks turned into what an
+account is given and what is taken away, for a group that can do everything and one that
+cannot; an account added with a temporary password and no key, then its abilities, its
+limits, its group, its password, its keys and whether it is enabled changed from its page,
+with one's own account and one that may do more shown and not changeable, and refused when
+sent anyway; and a group added, saved with every setting, refused with what was typed kept,
+not removed while someone is in it, and `superuser` kept as the one word; and a request's
+page after it ended, with what it was answered, the tool it asked for and what was sent, a
+picture named and not shown and a caller's angle brackets not run as HTML; the Log page for
+someone who sees their own and someone who sees everyone's, narrowed, refreshing itself, and
+gone back; and a model that fails to load: the request's page saying why, the failure's page
+with everything `llama-server` printed, an entry about a request leading to the request's
+page, and a model asked about a log, with what it was sent read back from LoadCoach. The
+Machine page's check now also covers the Output page: lines escaped, the kernel as a source,
+a moment in the address, a wrong moment refused, and someone who may not act refused. One
+check is for cutting the end of a log where a line begins. One is for the chat page:
+section 24 lists what it covers.
+
+By hand on 2026-10-08, in a real browser, with `weightroom` and LoadCoach on loopback ports:
+
+- A wrong password, a temporary password leading to a chosen one, the first page, My account,
+  and a key made and shown once.
+- On a phone-sized screen the account page did not scroll sideways.
+- LoadCoach was stopped. A page left open said "compute is off" by itself 15 seconds later. A
+  page asked for then said so. A user who may not act then could not sign in; one who may
+  could, and saw the last status marked as old.
+- LoadCoach was started again. The open page said "compute is up" by itself, and the next page
+  asked for a fresh sign-in.
+
+- The look set by the owner, the same day. Sorting the model list: Size clicked once put the
+  largest first, twice the smallest, three times back as sent; Model once A to Z, twice Z to A;
+  then Now and Context together, shown as `▲1` and `▼2`, and still so after the list had
+  swapped itself for a fresh copy. Cards closed until clicked; a form's boxes in two columns
+  on a wide screen and one on a phone; the card just used coming back open.
+- Looking for new files in the owner's real model folder, read only: 25 files not added,
+  found in 2.3 seconds, each with its own name and trained context. "Add" beside one filled the
+  form. A model's page showed what its file says: for Qwen3.6-35B-A3B, 40 layers, trained for
+  262,144, a template that handles tools and has a thinking switch.
+- Milestone 23, the same day, the same way, with a scratch `spotter` reading this machine's
+  real journal: a model made to fail, then its failure's page with what it printed and the
+  Ask card, and the Output page showing the NVIDIA driver's real lines. Asking was sent and
+  came back as a piece with the request's number. **Not checked: a real model's answer about
+  a real log, the wait shown in a browser while it thinks, a phone-sized screen.**
+- Milestone 21, the same day, the same way, with the tests' stand-in for `llama-server`: one
+  request sent, then its page and the Log page drawn by Chrome without a window. The answer,
+  the thinking, the tool call and what was sent all read as meant. **Not checked: a real
+  model's answer, a long conversation from a real harness, a phone-sized screen.**
+- Milestone 20, the same day, with `weightroom` and LoadCoach on loopback ports and a scratch
+  users file. The pages were fetched signed in and drawn by Chrome without a window, every
+  card open: Users, Groups, a user's page with one ability given and one taken away, and a
+  group's page. Each read as meant, in two columns. **Not checked: clicking through them in a
+  browser by hand, a phone-sized screen, and the dark colours.**
+- Milestone 17, the same day, with a scratch `spotter` reading this machine for real: the strip
+  showed both cards, the processor and the memory, and changed by itself three seconds later.
+  The Machine page showed fifteen charts. No page scrolled sideways on a phone, once the top
+  links were allowed to wrap: with a fifth link they had grown wider than a phone.
+- The charts, the same day, in Chrome against a scratch `spotter` holding a made-up day with
+  two hours missing: fifteen charts under four headings, in the dark, in the light and on a
+  phone; lines green, amber and red by height; the gap left as a gap; the value shown under
+  the pointer; no page scrolling sideways.
+- Milestone 18, the same day, in Chrome with a stand-in for `systemctl` so that nothing real
+  was put to sleep. Draining from the first page: the line across the top appeared, a request
+  sent meanwhile got its `503` with the reason, and "Take requests again" ended it. Sleep with
+  nothing ticked did nothing. Sleep asked while a seven-second request ran: the card said
+  "Waiting for 1 request at LoadCoach to finish" by itself, and the stand-in was asked to
+  sleep only after the request ended. Switch off, which the stand-in refuses as systemd does
+  without the polkit rule: the card said so in its words. No sideways scroll on a phone.
+- Milestone 16, the same day. A request was sent and another behind it: the open first page
+  showed both by itself within two seconds, with the model on both cards. Sorted by how long,
+  it stayed sorted through its refreshes. On the request's page the thinking grew by itself,
+  from 2,301 to 3,423 characters in two seconds, the box resting at its newest words. Stopped
+  from the page: it said who stopped it and stopped asking for itself. Unload from the Controls
+  card emptied both cards. Following a request for seven seconds left one "looked at" on
+  record, not seven.
+- Milestone 15, the same day, with two places of stand-in model files. The Files page showed
+  both places and five files. Sorted by what each says it is, the two files of one model sat
+  together. A file was moved while its model was answering: the answer came back, the model's
+  page showed `loaded on CUDA0 · old settings · 1 answering` with its file now in the other
+  place. A file in use offered no way to delete it. For an unused one, a name typed nearly
+  right was refused in LoadCoach's words, and the right one deleted it and said how much was
+  freed. Separately, a real 700 MB file was carried between two different drives: same
+  contents, original kept, nothing half-made left.
+- Milestone 14, the same day: the list with a model whose file is missing; a model added and
+  given two flags; a request sent to it, and its open page showing `loaded on CUDA0 · 1
+  answering` by itself within five seconds; its context changed meanwhile, showing `old
+  settings`; removed while still answering, with the message saying one request would still be
+  answered. On a phone-sized screen neither page scrolled sideways.
+
+The deploy script was run once. The code is on `front-srv` in `~/weightroom`, installed, with its
+service present and not started, because its settings and key are the owner's to put there.
+**Not checked: `weightroom` running on `front-srv` against the real LoadCoach.** That needs the
+first-time steps above.
+
+## 18. `spotter`, the helper on compute
+
+`spotter` is the fourth program. It watches the machine LoadCoach runs on, keeps weeks of what
+it reads, says whether the services are up, and can start, stop or restart them. Since
+milestone 18 it can also put the machine to sleep, restart it and switch it off, and it puts
+the machine to sleep by itself when nothing has used it for a while. It is a
+program of its own so that it still answers when LoadCoach does not, which is when it is wanted.
+
+| File | Lines | Job |
+|---|---|---|
+| [`spotter/app.py`](../spotter/app.py) | about 540 | All of it: reading the machine, keeping the readings, the services, the web side |
+
+### Its one rule
+
+A short, fixed list of things it can do. A caller names a service from `spotter`'s own settings
+and one of three actions: `start`, `stop`, `restart`. The unit that is acted on comes from the
+settings file and the action from a list in the code. Nothing a caller sends is ever run as a
+command, used as a path, or taken as the name of a unit.
+
+The same holds for the machine itself: a caller names one of `sleep`, `reboot` and `off`, and
+what systemd is asked for is the code's own word for it.
+
+This account's own services need nothing more. Root's services, and sleep, restart and
+switching off, need a polkit rule that root installs. Both are described below.
+
+### What it reads
+
+| Reading | From |
+|---|---|
+| Each GPU: temperature, fan, power and the most it may draw, load, memory used and total | `nvidia-smi`, asked for exactly those nine columns |
+| Processor load | `/proc/stat`, as the share of time busy between two readings |
+| Processor temperature | The system's own sensor, `k10temp` or `coretemp`, under `/sys/class/hwmon` |
+| Memory in use | `/proc/meminfo`: all of it less what is available |
+| Room on each watched drive | The system's own count for the folder |
+| How long the machine has been up | `/proc/uptime` |
+| How long since a key or the mouse was touched at its own screen | The system's own count, asked for: spotter never reads the keyboard or the mouse itself. On Linux, this account's desktop: GNOME over D-Bus, Hyprland, Sway, KDE and the other Wayland desktops through the standard ext-idle-notify protocol, an X11 desktop through its screensaver extension. logind for the local sessions of other accounts. `GetLastInputInfo` on Windows, `HIDIdleTime` on macOS. Nothing if none of them says. See [`spotter/screen.py`](../spotter/screen.py) |
+
+**A reading that was not given is not a nought.** A card with no fan sensor reports `[N/A]`.
+That is kept as nothing at all, shown as a dash, and has no line in a chart. A machine that
+could not measure something did not measure it as zero.
+
+The GPUs are numbered as `nvidia-smi` numbers them, `GPU 0`, `GPU 1`. LoadCoach hands out cards
+by `llama-server`'s names, `CUDA0`, `CUDA1`. On a machine with identical cards the two orders
+usually agree, but nothing here promises it.
+
+A reading is good for two seconds. Asked again sooner, `spotter` gives the same one, so ten open
+pages cost one reading and not ten.
+
+### What it keeps
+
+Every `sample_every` seconds, 30 unless said, a reading is laid flat, one name for each number
+(`GPU 0 temperature`, `processor load`, `free on /mnt/ssd`), and kept in `spotter.db` beside
+the settings, a file of `spotter`'s own. After `keep_days`, 28 unless said, it is let go. A
+reading is about 400 bytes, so four weeks is about 37 MB, measured.
+
+`GET /spotter/history?seconds=3600&end=...&points=240` gives a stretch of time back as steps,
+each the average of the readings that fell in it. A step in which nothing was read is nothing,
+not a nought: the machine was off, or `spotter` was. No step is made shorter than two readings
+apart, or the line would break where nothing was wrong.
+
+### What it answers
+
+Every address needs a key, and the keys are LoadCoach's: `spotter` reads the same users file
+and the same groups, as the ToolLocker does.
+
+| Request | Who | What |
+|---|---|---|
+| `GET /spotter/now` | anyone signed in | The reading, the services, `may_act`, and `power`: what is pending, what failed last, who is at the screen, when it was last used |
+| `GET /spotter/history` | anyone signed in | Readings over a stretch of time |
+| `POST /spotter/services/NAME/ACTION` | `restart-services` | Start, stop or restart one named service |
+| `GET /spotter/services/NAME/journal` | `restart-services` | The last lines it printed, 100 unless said, 2000 at most. With `since` and `until`, in seconds since 1970, the last lines of that stretch of time. The name `kernel` gives what the kernel said about the cards and about memory. Section 23 |
+| `POST /spotter/power/ACTION` | `power` | Sleep, restart, switch off, or call that off. Described below |
+| `GET /spotter/me` | anyone signed in | Whose key this is |
+| `POST /spotter/sign-in` | this machine, or a key with `sign-in` | A session key, by LoadCoach's own rules |
+
+Telemetry is for anyone signed in: the numbers are harmless, and they explain why an answer is
+slow. Acting needs the new ability `restart-services`, and so does reading what a service
+printed, since that can hold more.
+
+Every action is written to the event log as `service` `restart`, with who, which service,
+whether it worked, and what `systemctl` said. Signing in here is logged as at LoadCoach, marked
+`at_spotter`.
+
+**Signing in at `spotter`** exists for one case: LoadCoach is down and someone must sign in to
+start it again. It calls the same `Users.sign_in` that LoadCoach calls, which is why that
+function lives in `users.py`. The key it gives is an ordinary session key, good at LoadCoach
+too once that is back.
+
+### Power: sleep, restart, switch off
+
+Added in milestone 18. `POST /spotter/power/ACTION`, for those with the new ability `power`.
+`ACTION` is `sleep`, `reboot`, `off`, or `cancel`. As with services, the action comes from a
+list in the code, and what systemd is asked for is the code's own word, never the caller's.
+
+**It waits for LoadCoach first.** Unless told otherwise:
+
+1. `spotter` asks LoadCoach to drain (section 19), giving the reason: "compute is going to
+   sleep."
+2. It asks LoadCoach every two seconds how many requests it still has, and waits for none.
+3. Before sleep only, it unloads every model, then ends the drain. With nothing loaded the
+   driver has no video memory to save, so the machine sleeps in a moment and not after writing
+   up to 32 GB to the drive. Ending the drain first means it wakes ready to take requests.
+4. It asks systemd to do it: `systemctl suspend`, `reboot` or `poweroff`.
+
+While that is on its way it is *pending*: `GET /spotter/now` says what, who asked, since when,
+and how many requests are still being waited for. `POST /spotter/power/cancel` calls it off,
+and LoadCoach takes requests again. Only one thing can be pending at a time.
+
+**`force`.** With `{"force": true}` nothing is waited for and LoadCoach is told nothing: step 4
+happens at once. This is for a machine that must go now, whatever is in the line.
+
+**People signed in to compute.** `GET /spotter/now` includes the number of distinct
+operating-system users reported by `loginctl`. This is informational: a power request does not
+need a separate acknowledgement because the person using the power control already chose the
+action.
+
+**How `spotter` talks to LoadCoach.** As a program on the same machine: with the token LoadCoach
+leaves in `loadcoach.cli-token` for the `loadcoach` command, read each time since a restarted
+LoadCoach leaves a new one. If LoadCoach is not running there is nothing to wait for, and the
+machine goes at once.
+
+**If systemd refuses**, the page says so in systemd's own words. "Interactive authentication
+required" means the polkit rule below is not installed.
+
+Every action is logged: `power` `sleep`, with who, whether it worked, whether it was forced,
+and what systemd said; `power` `called-off`; and `power` `woke`, with how long the machine slept.
+
+### Putting itself to sleep
+
+With `sleep_after` set, in minutes, `spotter` puts the machine to sleep when nothing has used
+it for that long. It is `0`, never, unless said. The steps are the same four as above.
+
+Each time it takes a reading, every `sample_every` seconds, it asks whether the machine is in
+use right now, and if so notes the time. These count as use:
+
+| What | How it is known |
+|---|---|
+| A request at LoadCoach, running or waiting | LoadCoach's status says how many it has |
+| A model file coming down from Hugging Face | LoadCoach's status says how many, as `downloads`. See section 28 |
+| A request or tool call that came and went between two looks | The newest such entry in the event log |
+| A key or the mouse touched at the machine's own screen | The desktop's own count of how long it has been idle |
+| A GPU at `busy_gpu` percent or more, 10 unless said | The reading. This catches Ollama and anything else that does not go through LoadCoach |
+| The processor at `busy_processor` percent or more, 25 unless said | The reading |
+| Waking up | So that a machine woken after a long sleep does not go straight back |
+
+What does **not** count: someone signed in over SSH and doing nothing, a page of `weightroom`
+left open, and `weightroom`'s own looks at compute.
+
+**Holding sleep off.** A long job that uses little of the processor can hold sleep off the
+standard way: `systemd-inhibit --what=sleep --why="a long job" COMMAND`. A sleep that nobody
+asked for gives way to that. A sleep that someone asked for from the page does not.
+
+**How it knows it slept.** A computer has two clocks: one that tells the time, and one that
+only counts while the machine is running. `spotter` compares them at every reading. When the
+first has moved more than five seconds further than the second, the machine was asleep.
+
+**On this machine, as the owner chose on 2026-10-08:** 60 minutes; keyboard or mouse, a busy
+GPU and a busy processor all count; an open SSH session does not.
+
+### Root's services, and the polkit rule
+
+`[system_services]` in `settings/spotter.toml` names services that belong to root. The example
+maps Ollama, Docker, Apache and Nginx to their systemd units. WeightRoom sends Spotter the
+selected names when it asks for Machine data, so Spotter queries only those selections. They
+are listed, started, stopped and restarted like the others, and marked "root's" on the page.
+`spotter` asks systemd for them without `--user`, and never asks for a password.
+
+`spotter` runs as an ordinary account, and systemd does not let an ordinary account's
+background program restart root's services, or put the machine to sleep. What says who may is
+polkit. [`services/spotter.rules`](../services/spotter.rules) is a polkit rule that lets one named account:
+
+- put the machine to sleep, restart it and switch it off, also while someone else is signed
+  in and also when a program has asked the system to wait;
+- start, stop and restart the services named in the file, and do nothing else to them.
+
+Root installs it once:
+
+```bash
+sudo install -m 644 spotter.rules /etc/polkit-1/rules.d/50-spotter.rules
+```
+
+The services are named twice, in `settings/spotter.toml` and in the rule, and the rule is the one that
+counts: it is root's file, and `spotter` cannot change it.
+
+**What the rule gives away.** Every program of that account may then do these things without
+a password, not only `spotter`. On this machine the account can already use `sudo`, so it
+gains nothing it could not do before.
+
+The rule's logic was checked by running it with made-up questions: sleep, restart and
+switching off allowed, hibernate not; restarting a named service allowed, enabling it not,
+restarting `ssh.service` not; another account, nothing.
+
+### Settings
+
+[`settings/examples/spotter.toml`](../settings/examples/spotter.toml): `host`, `port` (`8444`), `loadcoach` (where
+LoadCoach's settings are, for the groups, the users file, and where LoadCoach answers),
+`sample_every`, `keep_days`, `disks`, `sleep_after`, `busy_gpu`, `busy_processor`, and
+`[services]` and `[system_services]`, a name of your choosing for each unit. A unit's name must end
+`.service` and hold no slash or space, and that is checked when the file is read.
+
+[`spotter.service`](../services/spotter.service) is a user unit like the others. It is set to start
+again whenever it stops, and capped at 256 MB so that the thing watching the machine is never
+what runs it out of memory.
+
+### Limits
+
+| Documented constraint |
+|---|
+| Sleep by itself is decided from a reading every `sample_every` seconds. A GPU busy for a moment between two readings is not seen |
+| Only this account's own desktop is asked exactly when its screen was last used. Another account signed in at the screen is seen only if its desktop tells logind, as GNOME, KDE and text consoles do and Hyprland and Sway do not, and then only once that desktop's own wait for idleness is over, five minutes for GNOME |
+| A system installation runs spotter as its own account, which has no desktop, so only logind is asked there |
+| A Wayland desktop says only that its screen has gone ten seconds untouched, so there the count is good to ten seconds |
+| On Windows spotter must run in the session of whoever signs in at the screen: a Windows service is told nothing. Under WSL2 the Windows desktop is not asked at all |
+| A drain before sleep has no time limit. A request that never ends holds it until someone stops the request or forces the sleep |
+| After a restart or switching off is asked of systemd, the page shows it as on its way for up to two minutes, and it can no longer truly be called off |
+| Sleep has been done for real, three times, each with "do not wait" ticked. A sleep that waits for LoadCoach and unloads first, a restart, switching off, and sleep by itself have only been checked with a stand-in for systemd |
+| The services are named twice, in `settings/spotter.toml` and in the polkit rule |
+| `spotter` cannot restart itself, and nothing watches it but systemd |
+| GPUs are numbered as `nvidia-smi` does, which need not match `CUDA0`, `CUDA1` |
+| A chart's step is an average. A spike of a second inside a five-minute step is flattened |
+| Only NVIDIA cards are read |
+| What a service printed is given as it is, to anyone with `restart-services` |
+| The traffic is plain HTTP, like LoadCoach's |
+
+### Tests and what was checked
+
+[`tests/test_spotter.py`](../tests/test_spotter.py) holds eleven checks. `nvidia-smi`, `systemctl`,
+`journalctl` and `gdbus` are stood in for by small scripts put first on the `PATH`, so nothing
+real is read, restarted or put to sleep, and LoadCoach by a few lines that say how busy it is
+and note what they are asked. They cover: what is read, and that a missing reading is not a nought; that
+only a named service and a listed action get through, with five addresses that try otherwise,
+and that what a caller sent was never run; readings kept and given back as steps; signing in;
+the settings; one of root's services asked of the system and not of the account; sleep that
+waits for LoadCoach to empty, can be called off, unloads first, and does not wait when forced,
+with a refusal from systemd shown as it was said; and sleep by itself, held off by the
+keyboard, by a request and by a busy card, and then done.; a made-up Wayland desktop asked once and heard
+saying its screen went unused and was used again, and going; logind believed only for sessions at
+the screen that have said; and macOS's count read as it prints it.
+
+By hand on 2026-10-08, a `spotter` on a loopback port reading this machine for real: both
+cards at 15.4 and 14.9 GB of 15.9, 58° and 60°, the processor at 77°, 19.9 of 30 GB of memory.
+Fifteen charts on the Machine page. The two real services shown as running, with what LoadCoach
+had printed. No service was started, stopped or restarted in that check.
+
+## 19. Taking no new requests: draining
+
+Added in milestone 18. Draining is how compute is looked after without cutting anyone off.
+While LoadCoach drains, a new request is turned away at once, and everything already here,
+running or waiting in line, is finished as usual. So the line only gets shorter, and in the
+end LoadCoach is doing nothing.
+
+It is the first step of putting compute to sleep or restarting it (section 18), and it can be
+used by itself, for instance before changing a drive.
+
+| Ask | Who | What happens |
+|---|---|---|
+| `POST /loadcoach/drain` with `{"why": "..."}` | `drain` | Draining begins. `why` is a few words, told to every caller who is turned away |
+| `POST /loadcoach/drain` with `{"on": false}` | `drain` | Requests are taken again |
+| `loadcoach drain WHY` and `loadcoach drain off` | this machine | The same two, from the command line |
+
+**What a caller sees.** A new request gets `503`, `Retry-After: 30`, `code` `draining`, and the
+reason in words: "LoadCoach is taking no new requests: compute is going to sleep. Those
+already here are being finished." Asking for the lock is turned away the same way. A lock that
+is already held can still be extended, and unloading still works, because both are part of
+winding down.
+
+**What the status says.** `GET /loadcoach/status` gained two things, for everyone:
+
+- `draining`: who asked, why and since when, or `null`.
+- `busy`: how many requests are here in all, running, waiting and answered off this machine. A
+  user without `see-all` still sees only their own requests, but the count is everyone's. A
+  number gives nobody away, and it is what says when a draining LoadCoach has emptied.
+
+**It is kept in memory only.** A LoadCoach that restarts is taking requests again. That is
+meant: after a restart of the machine nothing should have to be undone by hand.
+
+**It has no time limit.** A request that never ends holds a drain open for ever. The page shows
+how many are left, each can be stopped from its own page, and a sleep or restart can be told
+not to wait.
+
+In the code it is small: a dictionary `draining` in `build_app`, empty while requests are
+taken; `not_now()`, the answer a new request gets; one check at the top of `forward` and one
+in `lock`; and the handler `drain`. The log gains `line` `draining` and `line` `open`.
+
+## 20. `turnstile`, the way in on the control node
+
+*Superseded by milestone 76: see the last section, Accounts on the control node.*
+
+`turnstile` is the fifth program, and the second on the control node. A harness is pointed at it
+instead of at compute. It passes every request on to compute and hands the answer back, and if
+compute is asleep it wakes it first and the caller simply waits a little longer.
+
+| File | Lines | Job |
+|---|---|---|
+| [`turnstile/app.py`](../turnstile/app.py) | about 190 | All of it: passing on, waking, remembering keys |
+
+It exists because compute now sleeps when it is not used. A sleeping machine cannot hear a
+request, so something that is always on has to stand in front of it. The control node is
+always on.
+
+### What it does, and what it leaves alone
+
+`turnstile` listens on the same ports as LoadCoach and the ToolLocker, `8442` and `8443`. A request
+that comes in on a port is sent to that port on compute: the same method, the same path, the
+same headers, the same body. Compute's answer comes back with its status and its headers, and
+its body is handed on piece by piece as it arrives, so a streamed answer stays a stream.
+
+It adds nothing and checks nothing. Compute still decides who may do what. Pointing a harness
+at `turnstile` changes one address and nothing else.
+
+Something used on compute itself can go on calling LoadCoach directly.
+
+### Waking compute
+
+If compute does not take the connection, `turnstile` treats it as asleep:
+
+1. It looks at the key the request carries. If compute has not accepted that key before,
+   the answer is `503`: "Compute is asleep or off. From here, only a key it has accepted
+   before can wake it."
+2. Otherwise it sends the waking packet, waits two seconds, and tries compute again. It does
+   that until compute answers, sending the packet each time, since one can be lost.
+3. When compute answers, the request is passed on as if nothing had happened.
+4. If compute has not answered in `wait` seconds, 180 unless said, the answer is `504`.
+
+**Why only a key that has worked before.** Asleep, compute cannot check a key, and `turnstile` has
+no list of keys. Without a rule, anything that touched the port would wake the machine: a
+scan, a health check, a mistyped address. So `turnstile` remembers each key that compute has
+accepted, and only those wake it. A key counts as accepted when a request to `/v1/...` or
+`/mcp...` was answered with a success, because nothing under those is answered without a key.
+A new key must therefore be used once through `turnstile` while compute is awake.
+
+What is remembered is a hash of each key, in `turnstile-keys.json` in the `data` folder, with the
+day it was last used. The key itself is not kept. One not used for 90 days is forgotten.
+
+**The waking packet** is the usual one, called wake-on-LAN: six bytes of 255, then the
+hardware address of compute's network card sixteen times, sent to everyone on the home
+network. The card listens for it while the rest of the machine sleeps. Nothing answers it, so
+`turnstile` cannot tell whether it was heard; it can only keep trying compute. `wake()` in
+`turnstile/app.py` is ten lines, and `weightroom`'s Wake button uses the same function.
+
+### What it costs
+
+Measured on 2026-10-08 on one machine, a real LoadCoach behind a real `turnstile`, the median of
+100 to 300 requests each:
+
+| Request | Straight to LoadCoach | Through `turnstile` | Added |
+|---|---|---|---|
+| List the models | 0.40 ms | 0.94 ms | 0.54 ms |
+| A whole short answer | 1.90 ms | 2.38 ms | 0.48 ms |
+| The first piece of a streamed answer | 1.78 ms | 2.38 ms | 0.60 ms |
+
+So about half a thousandth of a second for each request, and nothing for each piece of a
+stream after the first. For a harness on the control node the network is no longer: it
+reaches `turnstile` without leaving the machine, and `turnstile` makes the hop the harness used to make.
+
+When compute is asleep the first request waits for it to wake, which from sleep is ten to
+twenty seconds, and then for its model to load, as any first request does.
+
+**One thing that had to be found.** The first measurement showed 42 ms added to every short
+answer. The cause: `turnstile` listens on two ports with one server, so it makes the listening
+sockets itself, and Python switches off the short wait before sending a small piece only on
+sockets that were made as TCP sockets by name. Made the plain way, the wait stayed on, and the
+answer's second piece sat for 40 ms. `listening()` makes them by name, and says why.
+
+### Settings and running it
+
+`turnstile` reads the control node's one file, `settings/weightroom.toml`: `compute` (it takes the address
+and passes each port on to the same port there), `data`, `wake_mac`, `wake_address`, and its
+own part:
+
+```toml
+[turnstile]
+host = "0.0.0.0"
+ports = [8442, 8443]
+wait = 180
+```
+
+Without `wake_mac` it passes requests on and never wakes anything.
+
+`max_in_flight` (200) is how many requests turnstile carries to compute at once; `busy_retry_seconds`
+(5) is the `Retry-After` of the refusal. The connection pool to compute is that count, and it is not waited
+for: the next request is answered `503` with `Retry-After` and `X-Turnstile: busy` at once, so it is never
+held in turnstile, where LoadCoach's priorities and `max_wait` cannot reach it. WeightRoom does not read
+that header as "compute is not answering". Turnstile's own questions to compute (the log, facts, the plugin
+model list) use a pool of their own. Both keys are read from the file only; a change needs a restart.
+Before this the pool was httpx's default of 100 with no limit on the wait for it. The plugin path's own
+client to its adapters is not covered by this.
+
+### Machine inventory (milestone 112)
+
+Control node keeps an inventory of compute machines (`turnstile/machines.py`), the first step of placement on the control node.
+Every `machines_poll_seconds` (10) turnstile asks each machine `GET /loadcoach/status` and `GET /v1/models`, signed
+with that machine's own key and as the control node's own account (the key in `auth_key_file`), and keeps the last answer with its age.
+It never wakes a machine and sends no request on. The machine named `compute` is the one `compute` and `machine_key_file`
+describe; more are `[machines.NAME]` tables with `compute = "http://host:port"` and their own `machine_key_file`.
+A machine is `ready` for three polls after it last answered, then `not answering` with its last facts and their age, and
+`unknown` if it has not answered since turnstile started. `GET /turnstile/machines` (any valid key) returns them; System >
+Machines shows them. Addresses and keys are not in the answer. Inventory itself does not reserve
+capacity; placement uses its freshness and asks for fresh caller-scoped facts as described below.
+
+**One model across machines (milestones 113 and 130).** The SHA-256 of the weights file joins per-node copies into one
+logical model when no machine has two aliases for those weights; ambiguous variants remain separate. Each `/v1/models`
+entry carries `content_sha256` and the control node returns one canonical entry with `locations`: machine, local name, immutable
+model ID and fingerprint. The primary copy's name is canonical when present. Turnstile rewrites that name to the selected
+location's local alias, while LoadCoach still validates the local model and admits the request. An unhashed file stands
+alone. Projectors and settings remain location-specific and their fingerprints still say exactly how each copy is run.
+`GET /turnstile/models` supplies the manage-page row with its complete location settings.
+The individual model page lists every location's node, local alias and model-file path immediately
+above Benchmark results. Its per-location
+switch is kept on the control node: disabling a copy excludes it from Turnstile placement without deleting the
+node's model configuration or file; enabling it makes the copy eligible again.
+
+**Control-node-side placement (milestone 116, deployed and live-qualified 2026-10-16).** When `[machines.NAME]`
+is configured, control node asks ready machines for signed `/loadcoach/facts` scoped to the caller. It
+prefers an eligible resident model, then a fit without eviction and a shorter line. Logical
+copies must have matching verified weights hashes before being treated as interchangeable.
+LoadCoach still makes the admission decision against actual GPU or host memory. If a
+machine refuses or disconnects before sending answer bytes, control node tries the next eligible
+machine. It never replays after output starts. Each compute has a stable `machine_name` and its
+own key, port, data and GPU set. Control node verifies the claimed machine name with that machine's key,
+keeps forwarded events separate, and assigns secondary requests public numeric IDs distinct
+from the primary's existing IDs. The combined Status and model catalogue, Stop, Peek, request
+diagnostics, feedback and batch pins use those identities. Machine polling is concurrent so a
+silent worker does not delay another's observation. For an unstarted request with no eligible
+machine, control node returns 503 with `Retry-After`; a mid-stream failure ends the existing stream
+without replay. Batch pins use the weights hash and prefer the original model name when present.
+The [same-host rig procedure](operations.md#same-host-two-loadcoach-rig) retains setup and restoration safeguards.
+
+Performance benchmark runs freeze their selected Turnstile location in `benchmark_runs.location`
+beside the existing local model ID, fingerprint, engine hash and machine hash. Context, Speed,
+Load time and their embedding equivalents are shown and queued per location. Migration 7 leaves
+older rows unnamed rather than guessing a current node; their environment remains intact and the
+UI labels them as historical locations. Quality evidence retains its logical model presentation.
+
+### Physical-host telemetry
+
+#### Compute node lifecycle
+
+**Settings → Compute nodes** has selection pills for configured nodes, including unreachable
+nodes, and retained registrations from previously removed nodes. Operators with `manage-settings`
+can change a node's lifecycle without contacting it:
+
+- **Disable node** stops new inference, model installation and wake requests through the control node.
+  Existing work can finish. Monitoring continues and the node stays in the telemetry strip and pages.
+- **Retire node** also stops monitoring and hides the node from telemetry, including after a
+  gateway restart. Other nodes on the same physical host remain visible. Retirement preserves
+  event logs, the host registration and telemetry history under its usual retention policy.
+- **Enable node** makes a configured disabled or retired node eligible again. A retained node
+  that is no longer configured must be paired or configured again first.
+
+Uninstalling services on a compute node does not unregister it on the control node; retire its registration
+here after uninstalling. Lifecycle is separate from reachability and runtime draining. Control node
+stores it in `machine_lifecycle` in the existing event-log database (log migration 11) and audits
+changes with the operator and previous state. `POST /turnstile/machines/{name}/lifecycle` accepts
+`{"state":"active"}`, `disabled` or `retired` under the same permission. The ordinary machine
+inventory omits retired nodes; `?include_retired=1` gives settings operators all retained registrations.
+
+#### Physical host identity and readings
+
+Each physical host has a stable `machine_fingerprint`: SHA-256 of an openWeightGym-specific prefix and
+`/etc/machine-id`. The raw machine ID never crosses the network; hosts without one keep a
+private random ID under `~/.local/share/suite/machine-id`. LoadCoach status and Spotter readings
+report the same fingerprint/hostname. Control node refuses mismatched readings instead of joining
+hosts by a reusable node name. Instances sharing a host retain separate node names, keys,
+models and routing, but telemetry groups them under that physical fingerprint.
+
+New signed/chained event details include the host fingerprint and link to its charts. Older
+events remain unlabelled rather than being attributed retrospectively. Turnstile polls primary
+Spotter on port 8444 and additional `[machines.NAME].spotter` URLs using each node's machine key.
+It persists at most one flattened reading per 30 seconds per host and retains 28 days plus a
+fingerprint/hostname/node-name registry in the control node's existing event-log database. Each Spotter's
+local history remains independent. Control node history survives host outages and Turnstile restarts;
+a responding Spotter supplies telemetry when LoadCoach is down without making inference ready.
+
+The compact strip shows a host name, primary RAM/VRAM and CPU/GPU load per physical host.
+Names are green while answering, blue only after a signed sleep notice, and red when unreachable;
+silence alone never means sleep. Meter fills progress from green to orange with utilization.
+Telemetry overview/focused pages show resident models from current inventory, **Empty** only
+when every instance reports none, or **Unavailable** when an instance cannot answer. Three-column
+current-reading tables omit temperatures; host cards open focused line graphs. `/machine`
+retains primary service/power controls and `/machines` remains the overview compatibility URL.
+
+Status groups loaded models by node, including an Unavailable row. GPU bars show free VRAM,
+residents and grey allocations from other programs. CPU bars use recent Spotter RAM readings;
+their grey segment is total used RAM, including openWeightGym, not process-attributed external use.
+Lock/unlock and drain/clear/unload-all target the selected LoadCoach; resume applies only to
+that drained node. No stale inventory or telemetry is a substitute for a ready model location.
+
+The browser receives `/strip/stream` server-sent events rather than five-second replacements.
+Updates wait while a native select is open; shutdown gives streams five seconds to drain before
+cancelling them. Chat's custom model listbox retains a form select and uses a fixed overlay to
+avoid clipping in the Options card. Host installation/checks are maintained in
+[the installation guide](operations.md#multi-machine-telemetry).
+
+[`turnstile.service`](../services/turnstile.service) is a user unit beside `weightroom`'s. The deploy script
+copies and installs `turnstile` with `weightroom`, and starts it only if `settings/weightroom.toml` has a
+`[turnstile]` part. Restarting `turnstile` cuts off whatever is being answered through it at that
+moment, which is why it is a program of its own: restarting the pages does not.
+
+### Limits
+
+| Documented constraint |
+|---|
+| LoadCoach's log shows the control node's address for everything that came through `turnstile`. The user is still the right one |
+| A new key cannot wake compute until it has been used once through `turnstile` while compute was awake |
+| `turnstile` cannot tell asleep from switched off from unplugged. It tries for `wait` seconds either way |
+| With every eligible LoadCoach stopped and the machine up, a request with a known key may be held for the full `wait` before it fails |
+| A caller that hangs up while compute is waking is not noticed until compute answers or the wait ends |
+| It is plain HTTP, like everything else here |
+| Every deploy restarts it, and so cuts off what is passing through |
+
+### Tests and what was checked
+
+[`tests/test_turnstile.py`](../tests/test_turnstile.py) holds three checks, with a made-up compute
+behind a switch that plays it being asleep: a request passed on as it is to the port it came
+in on, and the answer back as it was, a stream included; only a key that compute has accepted
+waking it, with four that must not, the packet sent before each further try, the hash and not
+the key in the file, and giving up after the wait; and the waking packet itself, caught on a
+socket and compared byte for byte, with the settings.
+
+By hand, the same day: the measurements above; then LoadCoach was stopped, a request with a
+key never used there got its `503` at once, a request with a known key was held, LoadCoach was
+started five seconds later, and the held request was answered in six seconds with the list of
+models.
+
+For real, by the owner on 2026-10-08, once wake-on-LAN was switched on: compute was put to
+sleep from the Machine page three times and woke each time. The third time it was woken by a
+request from the harness on the control node: `turnstile` printed "waking compute for a request
+to /v1/chat/completions", and the request was answered. The log shows it asleep for 64, 62 and
+37 seconds.
+
+## 21. Groups kept in the file, accounts with something of their own, and apps
+
+Added in milestone 19. Four things changed about who may do what. They replace the parts of
+section 5 that say groups live in `settings/loadcoach.toml`.
+
+| File | Lines | Job |
+|---|---|---|
+| [`loadcoach/groups.py`](../loadcoach/groups.py) | about 270 | Abilities, groups, what one account has of its own, and the three comparisons the rules need |
+| [`loadcoach/users.py`](../loadcoach/users.py) | about 420 | Users, keys, passwords, signing in |
+
+The first half of `users.py` moved into `groups.py`. Nothing in `groups.py` knows about keys,
+passwords or the web.
+
+### Groups are kept with the users
+
+Groups are now in a table in `loadcoach.db`, beside the users, so one can be added or changed
+while LoadCoach runs. A change counts from the next request, at LoadCoach and at every other
+program that reads the same file: `spotter` and the ToolLocker read a group afresh each time
+they are asked, so they need no restart either.
+
+**The groups in `settings/loadcoach.toml` are the first set.** The first time any of the programs
+starts and finds no groups, it takes over the ones in the file. After that the file's groups
+are not read again. So a new install starts with a working set, and nothing has to be built
+from nothing. [`settings/examples/loadcoach.toml`](../settings/examples/loadcoach.toml) carries six:
+
+| Group | For | May |
+|---|---|---|
+| `superuser` | Whoever owns the machine | Everything |
+| `admin` | People who look after compute for others | Nearly everything, and users and groups up to their own level |
+| `user` | People and tools that use models | Models and the lock |
+| `app` | Programs outside this suite, each with its own account | Models, the lock, hosted models |
+| `batch` | Unattended scripts | Models, behind everyone else |
+| `front` | The control node's own key | Passing on sign-ins, and the copy of a few password hashes |
+
+If the file later says something else than the group that is kept, LoadCoach prints one line
+at each start saying so, and where to look. It changes nothing.
+
+| Ask | Who | What |
+|---|---|---|
+| `GET /loadcoach/groups` | `manage-groups` or `manage-users` | Every group with all its settings and its members, whether the one asking may change it, and every ability with what it allows |
+| `POST /loadcoach/groups/NAME` | `manage-groups` | Add a group or replace its settings. With `?new`, a name that is taken gets `409`; with `?replace`, a group that does not exist gets `404` and is not added, so a page left open after the group was removed cannot bring it back |
+| `DELETE /loadcoach/groups/NAME` | `manage-groups` | Remove a group. `409` while anyone is in it |
+| `loadcoach group`, `group show NAME`, `group export` | this machine | See them, as they would be written in a settings file |
+| `loadcoach group add NAME KEY=VALUE...`, `group set`, `group remove` | this machine | Change them |
+
+In `groups.py`, `Groups` is the table. It can be asked like a dictionary, which is why little
+else had to change: `name in groups`, `groups.get(name)`. `section_of` writes a group back the
+way a file would hold it, the reverse of `read_group`.
+
+### An account can have more and less than its group
+
+An account starts from its group. It can then be given abilities on top, have abilities taken
+away, and have three limits made tighter. That is its `own`:
+
+```json
+{"add": ["drain"], "remove": ["lock"], "models": ["small"], "max_requests": 2, "max_sensitivity": "normal", "priority": "high",
+ "add_tools": ["code__diff"], "remove_tools": ["nas__private*"]}
+```
+
+| Part | Does |
+|---|---|
+| `add` | Abilities the account has that its group has not |
+| `remove` | Abilities its group has that the account has not |
+| `models` | The only models it may use. Of these, only the ones its group allows |
+| `max_requests` | Fewer requests at once than its group allows. A higher number changes nothing |
+| `max_sensitivity` | Its own level, higher or lower than its group's. It raises or lowers which tools it sees and what it may ask for. Through an app, a session still has no more than both the person and the app's account |
+| `priority` | The priority of its requests that do not ask for one: `high`, `normal` or `low`, whatever its group's is |
+| `add_tools` | ToolLocker tools, by name or pattern, it is shown as well as its group's. A group shown every tool has none to add |
+| `remove_tools` | ToolLocker tools, by name or pattern, hidden from it whatever its group is shown |
+
+So abilities and tools go both ways, the three limits only get tighter, and the priority is simply the
+account's own. That last one is for an account that should go first in line though its group
+does not, such as the one a telephone caller is: it is in `app` with every other outside
+program, and nobody waits on the telephone. High priority is handed out only by someone who
+has it, by the ability `high` or because it is their own group's priority: the third rule. `adjusted(group, own)` in
+`groups.py` works out the result, each time the account is looked up.
+
+Two things to know:
+
+- **A group no longer says the most its members can do.** An account can have been given
+  more. `loadcoach user show NAME` and `GET /loadcoach/users/NAME` list everything one account
+  may do.
+- **Tools are handed out like everything else.** Someone shown only some tools can give a group
+  or an account only tools among theirs, and none they have had taken away; `beyond` says
+  "tools you may not see yourself" otherwise. A pattern counts as among one's own when it is
+  itself a name one's own patterns match: `nas__*` is within `nas__*` or `*`, not within
+  `nas__read_file`. Through an app, a session is shown only what both the person and the app
+  are, worked out the same way by `fewer_tools`. `/loadcoach/me` says `tools` and `hidden_tools`.
+- **`superuser` with something taken away is no longer `superuser`.** The account keeps every
+  other ability, and gets new ones as they are added, but the word itself goes, because the
+  control node reads the word as "everything of mine too". Add `front-wake` back by name if
+  it is wanted.
+
+It is set with `"own"` in the body of `POST /loadcoach/users` and `POST /loadcoach/users/NAME`,
+or from the command line:
+
+```bash
+loadcoach user adjust chat-app remove=lock models=small max_requests=2
+loadcoach user adjust pat add_tools=nas__* remove_tools=code__diff
+loadcoach user adjust chat-app remove=        # an empty value takes that part away again
+```
+
+**What it costs.** Measured on 2026-10-08: finding whose key a request carries took 0.011 ms
+before. An account's own settings are in the row that is read already, and working out the
+result takes 0.0001 ms. Reading the group from the file instead of from memory adds about
+0.009 ms. A request gains about a hundredth of a thousandth of a second.
+
+### Three rules, so that nobody raises themselves
+
+These hold for everything asked over HTTP, and so for the site. They are in `app.py`, above
+the handlers they guard.
+
+1. **Nobody changes their own account:** its group, what it has of its own, whether it is
+   enabled, or its removal. One's own password and keys are still one's own to change.
+   **Someone with `superuser` is the exception:** they have nothing to raise themselves to, so
+   their own group and what their account has of its own are theirs to change. That is how the
+   owner gives their own account a priority or a limit from the site. Disabling and removing
+   one's own account stay closed to everybody. `own_closed(user)` in `app.py` names what is
+   closed for whom. A superuser who moves themselves to a lesser group has lowered themselves
+   for good, as far as the site goes: the `loadcoach` command brings them back.
+2. **Nobody changes the group they are in.**
+3. **Nobody hands out what they may not do themselves,** to a group or to an account. And so
+   nobody changes an account, or a group, that may do more than they may.
+
+The second half of rule 3 closes a way round the first half. Without it, someone who looks
+after users could give a stronger account a new password, sign in as it, and be it.
+
+"May do more" is `beyond(actor, wanted)` in `groups.py`: an ability the actor lacks, a higher
+level of sensitive work, or models the actor may not use. Someone with `superuser` can hand
+out anything, the abilities meant for a program's own key included. So only a superuser can
+make the control node's account, or let an app sign people in.
+
+**The `loadcoach` command is held to none of these.** It works on the file, and whoever can
+run it owns the file. It is how an account is raised or lowered, one's own included, as the
+owner asked.
+
+### Apps
+
+An app outside this suite uses compute in one of two ways.
+
+**With an account of its own.** It is added like any user, in the `app` group or another, and
+sends its API key. Its requests are its own in the log. What it may do is its group's, with
+whatever its account has of its own.
+
+**By signing a person in.** Since single sign-on, an app never sees a password: it sends the
+person to the issuer and gets a short-lived access token back, which is a session key for that
+person through that app (see [Single sign-on](guide/administration/single-sign-on.md)). An app's
+own key sent to `POST /loadcoach/sign-in` is refused with `use_single_sign_on`. The ability
+`app-sign-in` that allowed it was retired; the voice gateway's use of it became
+`phone-sessions`.
+
+```bash
+loadcoach user add chat-app app
+loadcoach user adjust chat-app remove=lock
+```
+
+**A session made through an app can do no more than the app.** It has only what both the
+person and the app's own account may do: abilities, models, and the lower of their two levels
+of sensitive work. So "this app may not lock" holds whoever signs in through it, a superuser
+included. `limited(person, app)` in `groups.py` works it out, each time the session's key is
+looked up, so a change to the app's account counts at once, and a session ends when its app
+is disabled or removed. `GET /loadcoach/me` says which app a session came through, as `via`.
+
+| Ability | A session made with it | Meant for |
+|---|---|---|
+| `sign-in` | Can do all that the person may | The control node's own key |
+| single sign-on | Can do no more than the person and the app together | An app registered on the Users page |
+| `phone-sessions` | Can do no more than the account that asked | The voice gateway's own key |
+
+Nothing else on the network can try a password: without `sign-in`, or `sign-in-page` for the
+single sign-on page, a sign-in is accepted only from compute itself. And none is part of `superuser`, so a person's key
+never has them unless it was given one by name.
+
+### Limits
+
+| Documented constraint |
+|---|
+| LoadCoach says at every start if a group in the file differs from the one kept |
+| Requests at once are counted for the person, not for the app they signed in through |
+| A session made through an app keeps the person's priority and spending limit |
+| The lock on wrong passwords is per name, whichever app asked |
+| A group's settings are checked when it is kept. A model named in `models` need not exist |
+
+### Tests and what was checked
+
+Four checks in [`tests/test_app.py`](../tests/test_app.py): groups taken over once and then
+kept, changed by another program and seen at the next look, written out and read back the
+same, and looked after from the command line; an account with more and less than its group,
+one app that may not lock beside another that may, limits that only tighten, and `adjust`
+from the command line; the three rules, with seven ways to change one's own account, three to
+change one's own group, eight to hand out too much and seven to reach an account or group
+that may do more, all refused, and what an admin and a superuser may do, allowed; and an app
+signing someone in, the session limited to the app, widened when the app is, and ended when
+the app is disabled.
+
+By hand on 2026-10-08, a LoadCoach on a loopback port with a stand-in for `llama-server`: the
+file's three groups listed after the first look; an app given `app-sign-in` and denied the
+lock signed a superuser in, and the session could not lock; the lock was given back to the
+app from the command line while LoadCoach ran, and the same session could lock a moment
+later; a group changed from the command line was reported at the next start as differing
+from the file.
+
+## 22. A request that leaves nothing behind
+
+Milestone 21 began keeping the latest requests in full. This is the way out of that, and out
+of the event log as well, for one request at a time. The owner asked for it in these words:
+no request number, no logging at all.
+
+### How it is asked for
+
+Three things must all be so:
+
+1. **`unlogged = true` in `settings/loadcoach.toml`.** It is `false` unless said. This is the switch
+   for the whole machine: with it off, nobody can do this, whatever their abilities.
+2. **The account has the ability `unlogged`.** From its group, or given to it alone.
+   `superuser` includes it.
+3. **The request carries the header `X-LoadCoach-Log: off`.** So it is chosen for each request,
+   and an account's other requests are logged as always.
+
+```bash
+curl http://192.168.1.20:8442/v1/chat/completions -H "Authorization: Bearer $KEY" \
+  -H "X-LoadCoach-Log: off" -H "Content-Type: application/json" \
+  -d '{"model": "qwen-1.5b", "messages": [{"role": "user", "content": "between us"}]}'
+```
+
+### What it leaves out
+
+| Normally | For this request |
+|---|---|
+| An `asked` entry and an ending entry in the event log | Neither |
+| A number, handed back as `X-LoadCoach-Request-Id` | None, and no header |
+| What was sent and what came back, among the latest `keep_text` | Not kept |
+| Counted in the user's requests and tokens | Not counted |
+| A `refused` entry if it is turned away with `429` | None |
+| `peek` and a page of its own | Neither: there is no logged request number |
+| Stop | Available while active through an ephemeral in-memory handle; no request record is created |
+
+It is answered like any other request. It waits in line, obeys the lock and the priority, and
+counts toward its user's `max_requests`, which is counted in memory.
+
+System → Status labels these rows **Unlogged** and offers **Stop** to the owner or an account
+with the existing `stop` ability. LoadCoach exposes `stop_handle` and `may_stop` only to those
+authorized viewers. `POST /loadcoach/stop-unlogged` accepts a JSON `handle` under ordinary
+openWeightGym authentication and rechecks ownership by stable account identity or the current Stop
+permission. The handle is not an authentication credential, is never returned as a request-ID
+header, and cannot be used with peek, history or feedback. It lives in memory only and expires
+when the request ends. The handle travels in the body rather than a URL; stopping records no
+request metadata, text, usage or reliability outcome. The same cancellation path removes a
+waiting request, cancels a request still awaiting headers or closes its upstream stream, leaving
+other requests alone. Both WeightRoom and LoadCoach need the matching code for the live control.
+
+### What cannot go with it
+
+Each of these is refused with `400`, and nothing is run or written:
+
+- **A level or a piece of work.** `X-LoadCoach-Sensitivity` and `X-LoadCoach-Trace` are
+  records. Sensitive work means "kept, or not run", which is the opposite of this.
+- **A hosted model,** by name or with `X-LoadCoach-Offload`. What a hosted answer cost is
+  counted from the log, so the spending limit could not hold.
+- **Any value but `off`.**
+
+Asking for it where it is switched off, or without the ability, is refused with `403`. That
+refusal is put on record like any other, with who asked and from where. The request itself
+was not run, so the record says nothing of what it held.
+
+### What still shows
+
+Nothing is hidden beyond what is listed above. These remain:
+
+- **The line, while it runs.** `GET /loadcoach/status` and the first page show it with its
+  user and its model, and no logged number, to whoever could see it otherwise. Only authorized
+  controllers receive its temporary Stop handle. That is in memory and is gone when the request ends.
+- **A model that had to be loaded for it** leaves `model loaded` in the log, with the model
+  and the cards. It does not say for whom.
+- **What LoadCoach prints.** The web server prints one line for each request, with the
+  caller's address, the path and the status. `llama-server` prints how long the request took
+  and how many tokens it was. Both go to the service's journal. Neither holds the text.
+- **`turnstile` on the control node,** if the request came through it, notes that the key was
+  used that day. It notes the key's hash, never the key or the request.
+- **The ToolLocker is separate.** A tool called there by the same harness is logged there.
+- **The telemetry.** A busy card shows on Telemetry's charts.
+
+### In the code
+
+It is a few lines in `forward`, in `app.py`. `quiet` is true if the header is there. The
+checks come first, before anything is written. Then `request.state.entry = 0`: `signed_in`
+writes a `refused` entry only for a request that has no `entry` yet, so from that line on
+nothing is written about this one. The `asked` entry is skipped, which leaves `entry` at 0,
+and with no entry the request is not put in logged `under_way`, is not kept in full, and gets no
+number in its answer's headers. A separate `unlogged_under_way` map holds only live cancellation
+state under random handles; streamed output is not buffered for inspection. `ended` removes
+the handle and returns before it writes.
+
+`unlogged` is one more field of `Config` and one more ability in `groups.py`.
+
+### Limits
+
+| Documented constraint |
+|---|
+| The printed line with the caller's address, path and status still goes to the journal |
+| It cannot be stopped by someone else, since `stop` goes by the number. Unload and draining still work |
+| The switch is read at start. Changing it needs LoadCoach restarted |
+| Nothing counts how often it is used. That is what was asked for |
+| No page says whether the switch is on. The Abilities tick list shows the ability either way |
+
+### Tests and what was checked
+
+One check in [`tests/test_app.py`](../tests/test_app.py), which reads the database file
+itself: an unlogged request is answered, with no number in its headers, and the number of
+rows in `events`, `texts` and `traces` is the same after as before; one that takes a while
+shows in the status with its user and the number 0; the user's usage does not count it; five
+things that cannot go with it are each refused and leave no row; a user without the ability
+is refused with a `refused` entry on record; and with the switch off it is refused whatever
+the ability.
+
+**Not checked: a real model, and a real harness sending the header.**
+
+## 23. Looking into a failure
+
+The owner asked for this after a model would not load and nothing said why. The live log
+showed the gap: a request `failed` with status 502 and no reason, and a model `failed` with
+"its own output, in LoadCoach's log, says why". The answer was always somewhere, in what
+`llama-server` printed. This milestone brings it to where the failure is looked at.
+
+### The reason is kept with the failure
+
+| Entry | What it now holds |
+|---|---|
+| `model failed`, `model died` | `why` as before, and in `text.output` the last 16 KB that `llama-server` printed before it stopped |
+| `request refused` | `why`: the words the caller was refused with, such as why its model would not load |
+| `request failed`, where the model server could not be reached | `why`: the kind of error and its message |
+| `request failed`, where the model server stopped part-way through an answer | `why` says so. Before, this was recorded as `hung up`, as if the caller had left |
+| `request done` with a status of 400 or more | `why`: the model server's own error, such as a prompt longer than the context |
+
+A request that is too long for a model's context is the last row. `llama-server` answers it
+with a `400` and says so, LoadCoach passes that on as it always did, and now the ending entry
+holds the reason too.
+
+`reason` in `app.py` picks the message out of an error body, or failing that takes the body's
+beginning, and keeps at most 500 characters. `Server.output` in `runner.py` is what the
+process printed, as text.
+
+**What a failed model printed is kept in the entry's `text`,** the column that the log leaves
+out unless asked. So a list of entries stays small, and `loadcoach log` does not print 16 KB
+for each failure. `GET /loadcoach/events/ID` gives one entry whole, with it, and with every
+later entry that says it is `of` that one. One's own entry, or with `see-log`, anyone's. The
+text kept of sensitive work is in the same column and is a person's words, so that is left
+out for anyone without `see-capture`.
+
+### A page for one entry
+
+On the Log page every row that is not about a request now leads to `/log/NUMBER`: everything
+that entry holds, each thing on a line of its own. An entry about a request leads to the
+request's one page, as before, and that page now has a "Why" line.
+
+For a model that failed or died, the page shows what `llama-server` printed last, in full.
+The cause is usually the first line marked ` E `.
+
+Under the facts are ways on from that moment:
+
+- **What LoadCoach printed around then**, and **what the kernel said about the cards and
+  memory**. Both go to the Output page with the moment filled in. Only for someone who may
+  act on services, and only where `spotter` is set up.
+- **The machine in the half hour before**: the exact recorded host's Telemetry charts,
+  ending at the event's timezone-aware instant. Archived hosts remain readable without
+  live controls; if no samples were retained, the page says so instead of showing another host.
+
+### The Output page
+
+`/output` shows lines that a program on compute printed, as the journal holds them. It is one
+page for every source, reached from Logs → System logs and the request/log diagnostic links
+and from a log entry. Its service choices follow the same WeightRoom checkboxes as Telemetry's compute controls;
+an unchecked third-party service is neither listed nor readable through a direct URL.
+
+| Box | Means |
+|---|---|
+| Whose | A service that `spotter` knows, or `kernel` |
+| Around this moment | A date and time on compute's clock. Left empty: the latest lines |
+| Seconds before it, after it | The stretch of time read, 60 and 15 unless said |
+| Lines at most | The last so many of that stretch, 200 unless said, 5000 at most |
+
+LoadCoach's own output holds what every `llama-server` printed, because LoadCoach passes each
+line on as it reads it. That is where a model loading, a request's timings and a crash show.
+
+**`kernel` is not a service.** It is the kernel's own lines that mention the NVIDIA driver
+(`NVRM`, `Xid`, `nvidia`) or running out of memory (`Out of memory`, `oom-kill`, `Killed
+process`). An `Xid` line is the driver reporting a fault on a card. A `Killed process` line is
+how a model server dies without a word of its own: the kernel took it to free memory.
+
+Under the form is a box that finds as it is typed in, like the one on the Users page. Each
+line is a row of a table for that reason.
+
+In `spotter`: the `journal` handler takes `since` and `until` and passes them to `journalctl`
+as `--since=@SECONDS`, and knows the name `kernel`. The kernel's lines are asked for as
+`_TRANSPORT=kernel`, a kind of message, and not with `-k`, which would give only the time
+since the machine last started. `journalctl` gives lines picked out with `-g` newest first, so
+`spotter` turns those round: everything on the page is oldest first. No service can be named
+`kernel` in `settings/spotter.toml`.
+
+In `weightroom`: `output_api` (`GET /api/v1/output`) reads the journal and the React page
+`web/src/pages/SystemLogs.tsx` shows it. Service output has one view, on this page. During
+compute outages it gives the last successful snapshot for the same account and exact filters,
+with its fetch time. Snapshots are bounded to 32 selections in the control node process and are
+cleared on restart; an uncached selection shows an offline empty state. Journal access is
+checked again on every visit. `at` is an ISO instant; one without an offset is read in the
+server's zone, as older links give it.
+
+### Asking a model
+
+Under a log entry's output and under the journal on System logs is a card, "Ask a model about
+this": a box for a few words, a choice of model, and a button. The answer appears under the
+button when it is whole.
+
+- **It is sent as a request of the person's own,** with their own key. It waits in line,
+  obeys the lock, counts in their usage and is in the log like any request. The answer names
+  the request's number and links to its page, where what was sent can be read.
+- **Only models on compute are offered.** A log holds addresses, names and timings, and is
+  not sent to a hosted model.
+- **What is sent:** a short instruction, the words typed, and the lines: the lines selected
+  in the journal, the entry chosen with **Ask a local model**, or else the whole log fetched.
+  If nothing is typed, the question is "What went wrong here, and what should I try?". A model
+  with a smaller context refuses too much in its own words, which are shown; select fewer lines.
+- **It waits.** The owner chose the answer whole over the answer as it is written. The page
+  says it is asking, and waits up to fifteen minutes.
+
+In `weightroom`: `ask_api` is the handler at `POST /api/v1/ask`; the card is
+`web/src/components/AskModel.tsx`. `local_models` asks LoadCoach for the person's models and
+leaves out the hosted ones. `ASKING` is the instruction.
 
 ### What this does and does not protect
 

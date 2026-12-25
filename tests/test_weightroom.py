@@ -993,16 +993,15 @@ def test_a_failure_has_a_page_with_what_was_printed_and_a_model_can_be_asked_abo
     assert sent["asked"]["user"] == "jordan" and said[0]["role"] == "system" and "read a log" in said[0]["content"]
     assert said[1]["content"] == "Why did it not load?\n\nThe log:\n0.00.002 E cudaMalloc failed: out of memory"
     # How much of the log is sent can be said: its end, in whole lines.
-    short = browser.post("/ask", data={"log": "first line\nsecond line\nthird", "most": "14", "model": "small"})
-    kept = httpx.get(f"{compute}/loadcoach/requests/" + re.search(r'/requests/(\d+)', short.text).group(1), headers={"authorization": "Bearer " + users.new_key("jordan")}).json()
+    short = browser.post("/api/v1/ask", json={"log": "first line\nsecond line\nthird", "most": 14, "model": "small"})
+    kept = httpx.get(f"{compute}/loadcoach/requests/" + short.json()["number"], headers={"authorization": "Bearer " + users.new_key("jordan")}).json()
     assert kept["text"]["asked"]["messages"][1]["content"].endswith("The log:\nthird")  # fourteen characters reach into "second line", which is left out
     selected = browser.post('/api/v1/ask', json={'log': 'whole log with unrelated lines', 'selection': 'selected lines only', 'model': 'small'})
     kept = httpx.get(f"{compute}/loadcoach/requests/" + selected.json()["number"], headers={"authorization": "Bearer " + users.new_key("jordan")}).json()
     assert kept['text']['asked']['messages'][1]['content'].endswith('The log:\nselected lines only')
     nobody = browser.post("/api/v1/ask", json={"log": "x", "words": "", "model": "no-such-model"})
     assert nobody.status_code >= 400 and "does not exist" in nobody.json()["error"]["message"]  # refused in LoadCoach's words
-    page = browser.post("/ask", data={"log": "x", "words": "", "model": "no-such-model"})  # System logs' form still asks here
-    assert "does not exist" in page.text and "alert-danger" in page.text
+    assert browser.post("/ask", data={"log": "x", "model": "small"}).status_code in (404, 405)  # System logs asks through /api/v1/ask now
 
 
 def test_text_chat_holds_a_conversation_and_follows_an_answer_while_it_is_written(live_desk):
@@ -1312,7 +1311,7 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     browser, _, _, users, _ = desk_with_machine
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
-    pieces = {"/account/logs": "usage", "/output?source=loadcoach": "page-content", "/hub": "hub-found",
+    pieces = {"/account/logs": "usage", "/hub": "hub-found",
               "/benchmarks/runs": "benchmark-choice", "/cloud-apis": "page-content", "/roles": "page-content",
               "/users/pat": "page-content", "/groups/plain": "page-content"}  # fmt: skip
     for address, piece in pieces.items():
@@ -1381,29 +1380,31 @@ def test_compute_service_actions_and_system_logs(desk_with_machine):
     assert done.url.path == "/telemetry" and said_by(done) == "Asked loadcoach to restart. It is now active."
     assert "--user restart loadcoach.service" in asked.read_text().splitlines()
     # What a service printed has a page of its own, reached from here: the latest lines, or those around a moment.
-    printed = browser.get("/output?source=loadcoach").text
-    assert re.search(r'<td><time[^>]+data-local-time[^>]*>[^<]+</time> loadcoach &lt;b&gt;started&lt;/b&gt;</td>', printed)  # what a service printed is text, never HTML
-    assert "<option selected>loadcoach</option>" in printed and "<option >kernel</option>" in printed and 'data-filter="printed"' in printed
-    assert "<option >ollama</option>" in printed and "<option >docker</option>" in printed and ">apache</option>" not in printed and ">nginx</option>" not in printed
-    hidden = browser.get("/output?source=apache")
-    assert hidden.status_code == 400 and "apache is not selected under WeightRoom settings." in hidden.text
+    assert browser.get("/output?source=loadcoach").status_code == 200  # the React page; its lines come from the API
+    printed = browser.get("/api/v1/output?source=loadcoach").json()
+    assert "loadcoach <b>started</b>" in printed["log"] and printed["source"] == "loadcoach"  # text, which the page never reads as HTML
+    assert {"loadcoach", "kernel", "ollama", "docker"} <= set(printed["sources"]) and not {"apache", "nginx"} & set(printed["sources"])
+    hidden = browser.get("/api/v1/output?source=apache").json()
+    assert hidden["problem"] == "apache is not selected under WeightRoom settings." and not hidden["journal"]["entries"]
     deadline = time.monotonic() + 5
     while 'id="third-party-apache"' not in browser.get("/settings/alerts").text and time.monotonic() < deadline:
         time.sleep(0.05)
     changed = browser.post("/settings/weightroom", data={"third-party-services-present": "1", "third-party-apache": "on"})
     assert said(changed) == "Saved."
     deadline = time.monotonic() + 5
-    while "<option >apache</option>" not in (changed_logs := browser.get("/output").text) and time.monotonic() < deadline:
+    while "apache" not in (changed_logs := browser.get("/api/v1/output").json()["sources"]) and time.monotonic() < deadline:
         time.sleep(0.05)
-    changed_logs = browser.get("/output").text
-    assert "<option >apache</option>" in changed_logs and ">ollama</option>" not in changed_logs and ">docker</option>" not in changed_logs and ">nginx</option>" not in changed_logs
+    assert "apache" in changed_logs and not {"ollama", "docker", "nginx"} & set(changed_logs)
     blocked = browser.post("/machine/services/docker/restart", data={"node": "compute"})
     assert blocked.url.path == "/telemetry" and said_by(blocked) == "docker is not selected under WeightRoom settings."
-    around = browser.get("/output?source=kernel&at=2026-10-08T12:00:00&before=300&after=60")
-    assert around.status_code == 200 and "<option selected>kernel</option>" in around.text and 'value="2026-10-08T12:00:00"' in around.text and 'value="300" aria-label="Seconds before"' in around.text
-    assert browser.get("/output?at=noon").status_code == 400 and "spotter knows the services" in browser.get("/output?source=nothing").text
+    around = browser.get("/api/v1/output?source=kernel&at=2026-10-08T12:00:00Z&before=300&after=60").json()
+    assert around["source"] == "kernel" and around["at"] == "2026-10-08T12:00:00+00:00" and around["before"] == 300 and around["after"] == 60
+    assert browser.get("/api/v1/output?at=noon").json()["problem"].startswith("The moment is a date and a time")
+    assert "spotter knows the services" in browser.get("/api/v1/output?source=nothing").json()["problem"]
+    assert browser.get("/api/v1/output?node=elsewhere").status_code == 404
     sign_in(browser, "pat")
-    assert "restart-services ability" in browser.get("/output").text and browser.get("/output").status_code == 403  # reading what was printed needs the same ability as acting
+    assert browser.get("/api/v1/output").status_code == 403  # reading what was printed needs the same ability as acting
+    assert "restart-services ability" in browser.get("/output").text and browser.get("/output").status_code == 403
 
 
 def test_with_loadcoach_down_and_the_machine_up_someone_can_still_sign_in_and_start_it_again(desk_with_machine):

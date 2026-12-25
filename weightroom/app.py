@@ -484,9 +484,7 @@ def spoken(content) -> str:
 
 # What a model is told when it is asked about a log.
 ASKING = "You are helping the owner of a machine that runs language models to read a log from it. Say what went wrong, and what to try. Be brief and plain. If the log does not show the cause, say so."
-# How many characters of a log are sent unless the person asking says otherwise: about ten thousand tokens.
-# ponytail: a model with a smaller context refuses that, in its own words, and the person types a smaller number.
-# Fill the box from the chosen model's own context if that gets in the way.
+# How many characters of a log are sent unless the request says otherwise (`most`): about ten thousand tokens.
 ASK_AT_MOST = 40_000
 
 
@@ -730,7 +728,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     pages.env.globals.update(setting_label=setting_labels.describe, settings_sections=setting_labels.sections,
                              input_utc=display.input_utc)
     pages.env.filters["clock"] = clock
-    pages.env.filters.update(display=display.value, node_label=display.node_label, count=display.count, timestamp=display.timestamp, log_line=display.log_line)
+    pages.env.filters.update(display=display.value, node_label=display.node_label, count=display.count, timestamp=display.timestamp)
     pages.env.filters["worded"] = lambda value, name: "\u2014" if value is None else worded(name, value)  # a dash for a reading that was not given
     pages.env.filters["size"] = size
     pages.env.filters["disk_size"] = disk_size
@@ -742,7 +740,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     pages.env.filters["written"] = written  # a setting's value as its file would hold it
     pages.env.filters["query"] = lambda value: quote(str(value), safe="")
     pages.env.filters["markdown"] = lambda text: Markup(MARKDOWN.render(text))  # safe to put into a page as it is: see MARKDOWN
-    pages.env.globals["ASK_AT_MOST"] = ASK_AT_MOST
     pages.env.filters["rest"] = lambda entry: {key: value for key, value in entry.items() if key not in EVERY_ENTRY and value not in (None, "")}
     gate = Gate(settings.path)
     for private_client in (loadcoach, tool_http, spotter):
@@ -5295,7 +5292,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     async def ask_api(request: Request, person: Person) -> Response:
         """`POST /api/v1/ask`: send a log (or the lines chosen from it, `selection`) and a question (`words`) to a local
-        `model`, as this person, and give back its whole answer: `content`, `reasoning`, the request's `number`."""
+        `model`, as this person (the log's end, `most` or 40,000 characters, from where a line begins), and give back its whole answer: `content`, `reasoning`, the request's `number`."""
         try:
             body = await request.json()
         except ValueError:
@@ -5303,7 +5300,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if not isinstance(body, dict):
             return suite_errors.error_response(400, 'bad_request', 'Send the log and the model as JSON.')
         words = str(body.get('words') or '').strip() or "What went wrong here, and what should I try?"
-        log_text = str(body.get('selection') or body.get('log') or '')
+        most = body.get('most')
+        log_text = tail(str(body.get('selection') or body.get('log') or ''), most if isinstance(most, int) and most > 0 else ASK_AT_MOST)
         sent = {"model": str(body.get("model") or ""), "messages": [{"role": "system", "content": ASKING}, {"role": "user", "content": f"{words}\n\nThe log:\n{log_text}"}]}
         try:
             # It waits in line like any request, and a model may have to be loaded first, so it is given a long time.
@@ -5334,53 +5332,62 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     journal_cache: dict[tuple, dict] = {}  # Bounded, account-scoped snapshots for offline viewing.
 
-    async def output_page(request: Request, person: Person) -> Response:
-        """Read live journals when available, retaining exact-filter snapshots for outages."""
+    async def output_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/output`: what a program on a node printed (`node`, `source`, the last `lines`, or `before`/`after`
+        seconds around `at`), parsed into entries with inferred levels, and the local models that may be asked about it.
+
+        `at` is an ISO instant; one without an offset is read in the server's zone, as older links give it. When the node
+        does not answer, the last lines fetched for exactly these filters are given (`offline`, `fetched`); a moment
+        that cannot be read, or a source not selected under WeightRoom settings, is `problem`. Instants are UTC."""
+        from weightroom.request_views import instant
         from weightroom.system_log_views import workspace as journal_workspace
 
-        if "restart-services" not in person.can:
-            return page(request, "refused.html", person, status=403,
-                        why="Your account needs the restart-services ability to read system logs.")
+        if 'restart-services' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'Your account needs the restart-services ability to read system logs.')
         asked = request.query_params
+        nodes = person.me.get('machines', [])
         selected_node = asked.get('node') or first_node(person)
-        if selected_node not in person.me.get('machines', []):
-            return page(request, 'refused.html', person, status=404, why='Choose a configured node for system logs.')
+        if selected_node not in nodes:
+            return suite_errors.error_response(404, 'not_found', 'Choose a configured node for system logs.')
         owner = person.me.get('identity') or person.name
         previous = next((value for key, value in reversed(journal_cache.items()) if key[0] == owner), {})
         sources = [name for name in previous.get('sources', ['loadcoach', 'kernel'])
                    if name not in THIRD_PARTY_NAMES or name in settings.third_party_services]
         requested = asked.get('source')
         disabled = requested in THIRD_PARTY_NAMES and requested not in settings.third_party_services
-        wanted, why = {"lines": asked.get("lines") or "200"}, ""
-        before, after = 60, 15
+        wanted: dict[str, Any] = {"lines": asked.get("lines") or "200"}
+        why = ""
+        before, after, moment = 60.0, 15.0, None
         try:
             before, after = float(asked.get("before") or 60), float(asked.get("after") or 15)
             if not all(math.isfinite(value) and value >= 0 for value in (before, after)):
                 raise ValueError()
             if asked.get("at"):
-                moment = datetime.fromisoformat(asked["at"]).replace(tzinfo=zone).timestamp()
+                stated = datetime.fromisoformat(asked["at"])
+                moment = (stated if stated.tzinfo else stated.replace(tzinfo=zone)).timestamp()  # an offset is kept; a bare time is the server's
                 wanted |= {"since": moment - before, "until": moment + after}
         except ValueError:
-            before, after, why = 60, 15, "The moment is a date and a time, and the seconds before and after are nonnegative numbers."
+            before, after, moment, why = 60, 15, None, "The moment is a date and a time, and the seconds before and after are nonnegative numbers."
         if disabled:
             why = f"{requested} is not selected under WeightRoom settings."
 
-        def selected_source():
+        def selected_source() -> str:
             """Choose the requested enabled journal or the available default."""
             return (None if disabled else requested) or ('loadcoach' if 'loadcoach' in sources else sources[0])
 
-        def cache_key():
+        def cache_key() -> tuple[Any, ...]:
             """Keep snapshots private and specific to the source, filters and service policy."""
             return owner, selected_node, source, tuple(sorted(wanted.items())), tuple(settings.third_party_services)
 
-        source, offline, saved = selected_source(), False, {}
+        source, offline = selected_source(), False
+        saved: dict[str, Any] = {}
         try:
             now = await ask_spotter("GET", "/spotter/now", person.key,
                                     params={"node": selected_node, "system_services": ",".join(settings.third_party_services)})
             if now.status_code >= 500:
                 raise MachineOff
             if now.status_code != 200:
-                return page(request, "refused.html", person, status=now.status_code, why=now.json()["error"]["message"])
+                return suite_errors.error_response(now.status_code, API_CODES.get(now.status_code, 'refused'), now.json()["error"]["message"])
             sources = [service["name"] for service in now.json()["services"]] + ["kernel"]
             source = selected_source()
             if not why:
@@ -5402,37 +5409,18 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 sources = [source, *sources]
             if not why:
                 saved = journal_cache.get(cache_key(), {})
-        models = []
+        models: list[str] = []
         if not offline:
             with suppress(ServiceUnavailable):
                 models = await local_models(person)
-        return page(request, "output.html", person, status=400 if why else 200,
-                    sources=sources, source=source, nodes=person.me.get("machines", []), selected_node=selected_node, at=asked.get("at", ""), before=before, after=after,
-                    most=wanted['lines'], lines=saved.get('lines', []), output_command=saved.get('command', ''),
-                    offline=offline, fetched=saved.get('fetched'), said=why, models=models,
-                    journal=journal_workspace(saved.get('lines', []), selected_node, source, settings.timezone or display.server_zone()))
-
-    async def ask_model(request: Request, person: Person) -> Response:
-        """Send a log and a few words to a model, as this person, and give back its answer once it is whole."""
-        form = await typed(request)
-        words = form.get("words", "").strip() or "What went wrong here, and what should I try?"
-        most = max(int(form["most"]), 1) if form.get("most", "").isdigit() else None
-        log_text = form.get('selection') or form.get('log', '')
-        if most is not None:  # compatibility with earlier saved forms
-            log_text = tail(log_text, most)
-        sent = {"model": form.get("model", ""), "messages": [{"role": "system", "content": ASKING}, {"role": "user", "content": f"{words}\n\nThe log:\n{log_text}"}]}
-        try:
-            # It waits in line like any request, and a model may have to be loaded first, so it is given a long time.
-            answer = await loadcoach.post("/v1/chat/completions", json=sent, headers={"authorization": f"Bearer {person.key}"}, timeout=900)
-        except httpx.TimeoutException:
-            return page(request, "answer.html", person, why="No answer after fifteen minutes. The request may still be under way: the first page shows it if it is.")
-        except httpx.HTTPError:
-            raise ServiceUnavailable from None
-        if answer.status_code != 200:
-            return page(request, "answer.html", person, why=answer.json()["error"]["message"])
-        message = (answer.json().get("choices") or [{}])[0].get("message") or {}  # an answer in another shape is no answer
-        return page(request, "answer.html", person, why="", content=message.get("content") or "", reasoning=message.get("reasoning_content") or "",
-                    number=answer.headers.get("x-loadcoach-request-id"), model=sent["model"])  # fmt: skip
+        lines = saved.get('lines', [])
+        return JSONResponse({
+            'nodes': nodes, 'node': selected_node, 'sources': sources, 'source': source,
+            'lines': str(wanted['lines']), 'at': instant(moment) if moment is not None else '', 'before': before, 'after': after,
+            'offline': offline, 'fetched': instant(saved.get('fetched')), 'problem': why, 'command': saved.get('command', ''),
+            'journal': journal_workspace(lines, selected_node, source, settings.timezone or display.server_zone()),
+            'log': '\n'.join(lines), 'models': models,
+        }, headers={'Cache-Control': 'no-store'})
 
     # ---- users ------------------------------------------------------------------------------
 
@@ -6914,8 +6902,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/allowances", allowances_page),
             route("/allowances", allowances_page, "POST"),
             route("/log/{number:int}", entry_web_page),
-            route("/output", output_page),
-            route("/ask", ask_model, "POST"),
+            route("/output", web_page),
             route("/users", users_page),
             route("/users", add_user, "POST"),
             route("/users/{name}", user_page),
@@ -6982,6 +6969,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/requests/{number:int}", for_api(request_api)),
             Route("/api/v1/log/{number:int}", for_api(entry_api)),
             Route("/api/v1/ask", for_api(ask_api), methods=["POST"]),
+            Route("/api/v1/output", for_api(output_api)),
             Route("/api/v1/status", for_api(status_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),

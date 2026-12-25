@@ -5,6 +5,7 @@ import { Batches } from './pages/Batches';
 import { BenchmarkResults } from './pages/BenchmarkResults';
 import { NodeMeasurements } from './pages/NodeMeasurements';
 import { BenchmarkCompare } from './pages/BenchmarkCompare';
+import { SystemLogs } from './pages/SystemLogs';
 import { Databases } from './pages/Databases';
 import { Chat } from './pages/Chat';
 import { Components } from './pages/Components';
@@ -35,6 +36,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/benchmarks/results': BenchmarkResults,
   '/benchmarks/node-measurements': NodeMeasurements,
   '/benchmarks/compare': BenchmarkCompare,
+  '/output': SystemLogs,
   '/databases': Databases,
   '/chat': Chat,
   '/fingerprints': Fingerprints,

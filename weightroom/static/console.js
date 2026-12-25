@@ -178,24 +178,6 @@ window.suiteNodeLabel = name => name === 'front' ? 'Control node' : name;
     const form = event.target.closest('form[data-auto-submit]');
     if (form && (form.id !== 'request-filters' || event.target.matches('select'))) form.requestSubmit();
   });
-  document.addEventListener('selectionchange', () => {
-    const selection = window.getSelection(), printed = document.getElementById('printed');
-    if (!selection?.rangeCount || selection.isCollapsed || !printed) return;
-    const range = selection.getRangeAt(0);
-    if (!printed.contains(range.commonAncestorContainer)) return;
-    const field = document.querySelector('[data-log-selection]');
-    if (!field) return;
-    field.value = selection.toString();
-    document.querySelector('[data-log-selection-note]').textContent = `${field.value.length.toLocaleString()} selected characters will be sent.`;
-    document.querySelector('[data-whole-log]').hidden = false;
-  });
-  document.addEventListener('click', event => {
-    if (!event.target.closest('[data-whole-log]')) return;
-    document.querySelector('[data-log-selection]').value = '';
-    document.querySelector('[data-log-selection-note]').textContent = '';
-    document.querySelector('[data-whole-log]').hidden = true;
-    window.getSelection()?.removeAllRanges();
-  });
 })();
 
 

@@ -166,28 +166,6 @@ def test_file_settings_stay_independent_across_polling_and_reload(desk, tmp_path
         browser.close()
 
 
-def test_log_diagnostic_model_is_remembered_per_account_in_the_browser():
-    script = (Path(__file__).parents[1] / 'weightroom/static/sort.js').read_text()
-    markup = '''<!doctype html><html data-theme-user="jordan"><body>
-      <select data-diagnostic-model><option>alpha</option><option>beta</option></select>
-      <script>''' + script + '''</script></body></html>'''
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=["--disable-gpu"])
-        page = browser.new_page()
-        page.route('http://diagnostic.test/**', lambda route: route.fulfill(content_type='text/html', body=markup))
-        errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://diagnostic.test/log')
-        choice = page.locator('[data-diagnostic-model]')
-        playwright.expect(choice).to_have_value('alpha')
-        choice.select_option('beta')
-        page.reload()
-        playwright.expect(choice).to_have_value('beta')
-        page.evaluate("document.documentElement.dataset.themeUser='pat'; document.querySelector('[data-diagnostic-model]').value='alpha'; rememberDiagnosticModel()")
-        playwright.expect(choice).to_have_value('alpha')
-        assert not errors
-        browser.close()
-
-
 def test_current_requests_can_stop_one_unlogged_row_without_request_links(desk, tmp_path):
     _, wire, users = desk
     # desk's console already polls its control node on another event loop. The extra console
@@ -400,9 +378,9 @@ def test_system_logs_selection_refresh_and_tools_console(desk_with_machine, tmp_
     sign_in(server, 'jordan')
     sent = []; tools = []
     def capture(route, path):
-        if path == '/ask':
-            sent.append(parse_qs(route.request.post_data))
-            route.fulfill(status=200, content_type='text/html', body='<p>Mock answer</p>'); return True
+        if path == '/api/v1/ask':
+            sent.append(json.loads(route.request.post_data))
+            route.fulfill(status=200, content_type='application/json', body=json.dumps({'content': 'Mock answer', 'reasoning': '', 'number': None, 'model': 'sample'})); return True
         if path == '/tools/message':
             message = json.loads(route.request.post_data)['message']; tools.append(message)
             result = {'protocolVersion': '2025-06-18'} if message['method'] == 'initialize' else (
@@ -414,20 +392,23 @@ def test_system_logs_selection_refresh_and_tools_console(desk_with_machine, tmp_
         browser, page = browser_context(engine, server, capture=capture)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/output?source=loadcoach')
-        assert 'journalctl --user -u loadcoach.service' in page.locator('main').text_content()
+        page.locator('#journal-command-disclosure summary').click()
+        expect_text = playwright.expect
+        expect_text(page.locator('#journal-command-disclosure')).to_contain_text('journalctl --user -u loadcoach.service')
         page.select_option('#lines', '5000')
         page.wait_for_function('new URL(location.href).searchParams.get("lines") === "5000"')
-        assert '-n 5000' in page.locator('main').text_content()
-        page.evaluate("() => {const node = [...document.querySelector('#printed .sl-message').childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.includes('loadcoach')); const range = document.createRange(); const start = node.textContent.indexOf('loadcoach'); range.setStart(node, start); range.setEnd(node, start + 'loadcoach'.length); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);}")
-        playwright.expect(page.locator('[data-log-selection]')).to_have_value('loadcoach')
+        expect_text(page.locator('#journal-command-disclosure')).to_contain_text('-n 5000')
+        page.evaluate("() => {const cell = [...document.querySelectorAll('#printed [data-entry] span')].find(span => span.textContent.includes('loadcoach')); const node = cell.firstChild; const range = document.createRange(); const start = node.textContent.indexOf('loadcoach'); range.setStart(node, start); range.setEnd(node, start + 'loadcoach'.length); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);}")
+        expect_text(page.locator('[data-log-selection-note]')).to_contain_text('9 selected characters')
         page.locator('#words').fill('Why did it start?')
         page.get_by_role('button', name='Ask', exact=True).click()
-        playwright.expect(page.locator('#answer')).to_contain_text('Mock answer')
-        assert sent[0]['selection'] == ['loadcoach'] and '<b>started</b>' in sent[0]['log'][0]
+        expect_text(page.locator('[data-answer]')).to_contain_text('Mock answer')
+        assert sent[0]['selection'] == 'loadcoach' and '<b>started</b>' in sent[0]['log']
         page.get_by_role('button', name='Use whole log').click()
         page.get_by_role('button', name='Ask', exact=True).click()
-        page.wait_for_function('document.querySelector("#asking").classList.contains("htmx-request") === false')
-        assert len(sent) == 2 and 'selection' not in sent[1]
+        page.wait_for_function('() => document.querySelector("[data-answer]") && !document.querySelector("#analysis-panel [role=status]")')
+        page.wait_for_timeout(200)
+        assert len(sent) == 2 and sent[1]['selection'] == ''
         question = page.locator('#words').bounding_box(); model_box = page.locator('#ask-model').bounding_box()
         assert question['width'] > model_box['width'] and model_box['y'] > question['y']
         page.goto('http://console.test/tools')
