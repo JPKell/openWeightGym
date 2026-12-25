@@ -83,25 +83,27 @@ def test_security_api_ui_and_exports_preserve_permissions(desk):
     assert api.get('/loadcoach/requests?level=restricted', headers=auth).json()['total'] == 0
     assert api.get('/loadcoach/requests?level=invalid', headers=auth).status_code == 400
     api.close()
-    html = server.get('/requests?complete=1&level=sensitive').text
-    assert 'value="sensitive" selected' in html and 'data-security-level="sensitive"' in html
-    assert 'Secure' in html and 'PRIVATE_LEDGER' not in html
-    assert 'data-hold-refresh' in html and 'Find requests' in html
-    page = server.get(f'/requests/{own}')
-    assert page.status_code == 200 and 'data-security-level="sensitive"' in page.text
-    assert 'PRIVATE_LEDGER_PROMPT' in page.text
-    export = server.get(f'/requests/{own}?export=metadata')
+    ledger = server.get('/api/v1/requests?level=sensitive').json()
+    assert ledger['filters'] == {'level': 'sensitive'} and [row['level'] for row in ledger['rows']] == ['sensitive']
+    assert ledger['rows'][0]['at'].endswith('+00:00') and 'PRIVATE_LEDGER' not in json.dumps(ledger)
+    assert server.get('/requests').status_code == 200  # the React console's page
+    page = server.get(f'/api/v1/requests/{own}')
+    assert page.status_code == 200 and page.json()['asked']['level'] == 'sensitive'
+    assert 'PRIVATE_LEDGER_PROMPT' in page.text and server.get(f'/requests/{own}').status_code == 200
+    export = server.get(f'/api/v1/requests/{own}?export=metadata')
     assert export.status_code == 200 and export.json()['asked']['level'] == 'sensitive'
     assert 'PRIVATE_LEDGER' not in export.text
-    assert server.get(f'/requests/{other}?export=metadata').status_code == 403
-    rows = list(csv.DictReader(io.StringIO(server.get('/requests?level=sensitive&export=csv').text)))
+    assert server.get(f'/api/v1/requests/{other}?export=metadata').status_code == 403
+    assert server.get(f'/requests/{other}').status_code == 403
+    rows = list(csv.DictReader(io.StringIO(server.get('/api/v1/requests?level=sensitive&export=csv').text)))
     assert len(rows) == 1 and rows[0]['level'] == 'sensitive'
     sign_in(server, 'jordan')
     users.change('jordan', own={'remove': ['see-capture']})
-    restricted = server.get(f'/requests/{own}')
-    assert restricted.status_code == 200 and 'Security level' in restricted.text
+    restricted = server.get(f'/api/v1/requests/{own}')
+    assert restricted.status_code == 200 and restricted.json()['asked']['level'] == 'sensitive'
     assert 'PRIVATE_LEDGER_PROMPT' not in restricted.text and 'PRIVATE_LEDGER_ANSWER' not in restricted.text
-    assert 'PRIVATE_LEDGER' not in server.get(f'/requests/{own}?export=metadata').text
+    assert restricted.json()['text_kept'] and not restricted.json()['has_text']
+    assert 'PRIVATE_LEDGER' not in server.get(f'/api/v1/requests/{own}?export=metadata').text
 
 
 def test_missing_security_is_not_inferred_and_live_fragment_keeps_security(desk):
@@ -109,12 +111,11 @@ def test_missing_security_is_not_inferred_and_live_fragment_keeps_security(desk)
     public = record(switch.front.state.log)
     missing = record(switch.front.state.log, level=None, outcome=None)
     sign_in(server, 'pat')
-    normal = server.get(f'/requests/{public}')
-    assert 'data-security-level="normal"' in normal.text and 'Public' in normal.text
-    html = server.get(f'/requests/{missing}?part=live').text
-    assert 'data-security-level="unrecorded"' in html and 'Not recorded' in html
-    assert 'No ending is recorded.' in html and 'Stop this request</button>' not in html
-    assert 'data-security-level="normal"' not in html
+    normal = server.get(f'/api/v1/requests/{public}').json()
+    assert normal['asked']['level'] == 'normal'
+    live = server.get(f'/api/v1/requests/{missing}').json()
+    assert 'level' not in live['asked'] or live['asked']['level'] is None
+    assert live['view']['title'] == 'No ending is recorded.' and not live['view']['error'] and not live['view']['active']
 
 
 def test_ledger_and_detail_browser_navigation_and_layout(desk, tmp_path):
@@ -132,9 +133,9 @@ def test_ledger_and_detail_browser_navigation_and_layout(desk, tmp_path):
         playwright.expect(page.locator('#request-ledger-table tbody tr')).to_have_count(1)
         playwright.expect(page.locator('#request-ledger-table [data-security-level]')).to_have_text('Restricted')
         page.locator('#request-ledger-table a').click()
-        playwright.expect(page.locator('.rq-detail-meta [data-security-level]')).to_have_text('Restricted')
-        for tab in ('content', 'activity', 'raw', 'diagnostics'):
-            page.locator(f'[data-request-tab="{tab}"]').click()
+        playwright.expect(page.locator('[data-request-meta] [data-security-level]')).to_have_text('Restricted')
+        for tab, label in (('content', 'Request & response'), ('activity', 'Related activity'), ('raw', 'Raw metadata'), ('diagnostics', 'Diagnostics')):
+            page.get_by_role('button', name=label, exact=True).click()
             playwright.expect(page.locator(f'[data-request-panel="{tab}"]')).to_be_visible()
         for width in (1440, 1024, 768, 390, 320):
             page.set_viewport_size({'width': width, 'height': 1000})
@@ -149,20 +150,19 @@ def test_ledger_and_detail_browser_navigation_and_layout(desk, tmp_path):
         browser.close()
 
 
-def test_polling_preserves_evidence_tab_and_recorded_security(desk):
+def test_the_chosen_evidence_view_survives_polling_and_keeps_recorded_security(desk):
     from test_console_browser import browser_context, playwright
     server, switch, _ = desk
-    entry = record(switch.front.state.log, level='restricted')
+    entry = record(switch.front.state.log, level='restricted', outcome=None)  # no ending: the page follows it
     sign_in(server, 'pat')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.goto(f'http://console.test/requests/{entry}')
-        page.locator('[data-request-tab="raw"]').click()
-        page.locator('#request').evaluate("e => e.dataset.beforePoll = 'yes'")
-        with page.expect_response(lambda response: f'/requests/{entry}?part=live' in response.url):
-            page.evaluate(f"htmx.ajax('GET','/requests/{entry}?part=live',{{target:'#request',swap:'outerHTML'}})")
-        playwright.expect(page.locator('#request')).not_to_have_attribute('data-before-poll', 'yes')
+        page.get_by_role('button', name='Raw metadata', exact=True).click()
+        playwright.expect(page).to_have_url(f'http://console.test/requests/{entry}?view=raw')
+        with page.expect_response(lambda response: response.url.endswith(f'/api/v1/requests/{entry}')):
+            pass  # the page asks again while the request is under way
         playwright.expect(page.locator('[data-request-panel="raw"]')).to_be_visible()
-        playwright.expect(page.locator('[data-request-tab="raw"]')).to_have_attribute('aria-pressed', 'true')
-        playwright.expect(page.locator('.rq-detail-meta [data-security-level]')).to_have_text('Restricted')
+        playwright.expect(page.get_by_role('button', name='Raw metadata', exact=True)).to_have_attribute('aria-pressed', 'true')
+        playwright.expect(page.locator('[data-request-meta] [data-security-level]')).to_have_text('Restricted')
         browser.close()

@@ -339,7 +339,7 @@ def test_request_pages_and_group_time_log_filters(desk, tmp_path, monkeypatch):
     sign_in(browser, 'jordan')
     home = browser.get('/api/v1/status').json()
     assert home['running'] == 0 and not home['processing']  # past requests live on Model requests
-    assert 'stopped' in browser.get('/requests?limit=1&page=2&complete=1').text
-    assert 'Stop this request' not in browser.get(f'/requests/{first}').text
+    assert 'stopped' in browser.get('/api/v1/requests?limit=1&page=2').text
+    assert not browser.get(f'/api/v1/requests/{first}').json()['may_stop']
     usage = browser.get('/api/v1/usage?start=2026-10-01&end=2026-10-01&group=plain').json()
     assert usage['filters']['group'] == 'plain' and 'fallback_input_tokens' in usage['totals'] and usage['user_groups']

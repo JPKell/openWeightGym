@@ -22,4 +22,6 @@ Filters apply when you select **Apply filters**; until then a refresh never chan
 
 ## Limits and troubleshooting
 
+An event's own page (`/log/NUMBER`) shows everything it recorded, links to the output and host telemetry around it and, for a model that failed to load, what llama-server printed last. **Ask a model about this** sends that output, or the lines you select in it, to a local chat model you may use, as a logged request of your own (`POST /api/v1/ask`). An entry about a request opens the request's page.
+
 Counts and export remain permission-scoped. Trace/batch/task context is exact; similar text is not proof that two events belong to the same request. Retention can remove older events.

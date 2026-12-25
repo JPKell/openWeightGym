@@ -5,8 +5,11 @@ import { Chat } from './pages/Chat';
 import { Components } from './pages/Components';
 import { EventLog } from './pages/EventLog';
 import { Fingerprints } from './pages/Fingerprints';
+import { LogEntry } from './pages/LogEntry';
 import { PluginLogs } from './pages/PluginLogs';
 import { Reliability } from './pages/Reliability';
+import { Request } from './pages/Request';
+import { Requests } from './pages/Requests';
 import { Settings } from './pages/Settings';
 import { Status } from './pages/Status';
 import { Telemetry } from './pages/Telemetry';
@@ -16,7 +19,7 @@ import { VoiceStatus } from './pages/VoiceStatus';
 
 /**
  * The pages that have moved to React, by address. The server answers these addresses with this app
- * (weightroom/web_console.py `MIGRATED`, and `/chat/NUMBER` in weightroom/app.py); the lists move together.
+ * (weightroom/web_console.py `MIGRATED` and its address patterns); the lists move together.
  */
 export const ROUTES: Record<string, ComponentType> = {
   '/alerts': Alerts,
@@ -26,6 +29,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/log': EventLog,
   '/plugins/activity': PluginLogs,
   '/reliability': Reliability,
+  '/requests': Requests,
   '/settings': Settings,
   '/status': Status,
   '/system/components': Components,
@@ -41,8 +45,13 @@ export const CONVERSATION = /^\/chat\/(t?\d{1,18})$/;
 /** A physical host's Telemetry page: its machine fingerprint (weightroom/web_console.py `TELEMETRY_HOST`). */
 export const TELEMETRY_HOST = /^\/telemetry\/[0-9a-f]{64}$/;
 
+/** One request's page and one log entry's (weightroom/web_console.py `REQUEST`, `LOG_ENTRY`). */
+export const REQUEST = /^\/requests\/\d{1,18}$/;
+export const LOG_ENTRY = /^\/log\/\d{1,18}$/;
+
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */
 export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
-  return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry : null);
+  return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry
+    : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : null);
 }

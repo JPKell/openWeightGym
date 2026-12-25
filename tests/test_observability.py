@@ -496,10 +496,10 @@ def test_trace_search_browser_metadata_exports_and_mobile_layout(desk):
         expect(page.locator("#observation-spans")).to_contain_text("dispatch")
         assert (
             ingress
-            in server.get("/requests?request_id=" + ingress + "&export=receipt").text
+            in server.get("/api/v1/requests?request_id=" + ingress + "&export=receipt").text
         )
         assert (
-            server.get("/requests?request_id=" + ingress + "&export=jsonl")
+            server.get("/api/v1/requests?request_id=" + ingress + "&export=jsonl")
             .headers["content-type"]
             .startswith("application/x-ndjson")
         )

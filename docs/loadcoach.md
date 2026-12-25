@@ -10391,7 +10391,9 @@ local test evidence. Matching control node request-page and compute diagnostic c
 the live installation on 2026-10-16; the original local tests did not themselves establish delivery.
 
 Open an existing request link from Status, Requests or AI Logs. Its page remains
-`/requests/ID`; there is no separate dashboard or diagnostics service. `loadcoach/diagnostics.py`
+`/requests/ID`, now the React console's page (phase 11: `web/src/pages/Request.tsx`, with its data from
+`GET /api/v1/requests/ID` in `weightroom/app.py`, shaped by `weightroom/request_views.py`; the ledger is
+`Requests.tsx` over `GET /api/v1/requests`); there is no separate dashboard or diagnostics service. `loadcoach/diagnostics.py`
 contains the bounded timing observer and metadata presentation. Compute attaches its version-1
 `diagnostics` object to the request ending in the existing event log. Milestone 91 forwards it
 to the control node under the existing signed, deduplicated log protocol and covers it with the existing

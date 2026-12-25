@@ -144,21 +144,19 @@ def test_requests_ui_uses_suite_catalogs_and_access_registry(desk, tmp_path, mon
     one = log.add('request', 'asked', 'pat', '198.51.100.42', 'historical-only-model')
     log.add('request', 'done', 'pat', '198.51.100.42', 'historical-only-model', of=one)
     sign_in(browser, 'jordan')
-    page = browser.get('/requests?limit=10&complete=1')  # the list is loaded after the page
-    assert page.status_code == 200
-    assert 'name="request_min"' in page.text and 'name="date_max"' in page.text and 'name="duration_max"' in page.text
-    assert '<option value="cleo"' in page.text  # configured user with no request history
-    assert '<option value="unused-catalog-model"' in page.text
-    assert '<option value="198.51.100.42"' in page.text
-    assert '<option value="historical-only-model"' not in page.text
-    assert 'Client access' in page.text
-    filtered = browser.get('/requests?ip=198.51.100.42&status=done&user=pat&complete=1')
-    assert '1 results' in filtered.text and 'value="198.51.100.42" selected' in filtered.text
-    assert 'name="ip"' in browser.get('/requests?completed=1&ip=198.51.100.42&complete=1').text
-    invalid = browser.get('/requests?duration_min=9&duration_max=2&complete=1')
-    assert 'Each minimum' in invalid.text and 'name="duration_min"' in invalid.text
+    assert browser.get('/requests?limit=10').status_code == 200  # the React console's page
+    ledger = browser.get('/api/v1/requests?limit=10').json()
+    assert 'cleo' in ledger['choices']['user']  # configured user with no request history
+    assert 'unused-catalog-model' in ledger['choices']['model']
+    assert '198.51.100.42' in ledger['choices']['ip']
+    assert 'historical-only-model' not in ledger['choices']['model']
+    assert '198.51.100.42' in {access['ip'] for access in ledger['accesses']}
+    filtered = browser.get('/api/v1/requests?ip=198.51.100.42&status=done&user=pat').json()
+    assert filtered['total'] == 1 and filtered['filters'] == {'ip': '198.51.100.42', 'status': 'done', 'user': 'pat'}
+    invalid = browser.get('/api/v1/requests?duration_min=9&duration_max=2').json()
+    assert 'Each minimum' in invalid['filter_error'] and invalid['rows'] == [] and invalid['filters']['duration_min'] == '9'
     sign_in(browser, 'pat')
-    assert '<option value="cleo"' not in browser.get('/requests?complete=1').text
+    assert 'cleo' not in browser.get('/api/v1/requests').json()['choices']['user']
     key = browser.cookies['weightroom']
     async def api_get(path):
         # Do not start a second lifespan/loop over the fixture's already-running account store.
@@ -199,25 +197,25 @@ def test_column_filters_work_in_browser_and_remain_inside_mobile_table(desk):
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/requests')
         page.get_by_label('Filter user', exact=True).select_option('pat')
-        playwright.expect(page.locator('#recent-requests tbody tr')).to_have_count(2)
-        page.get_by_text('Date, duration & request ranges', exact=True).click()
+        playwright.expect(page.locator('#request-ledger-table tbody tr')).to_have_count(2)
+        page.get_by_role('button', name='Date, duration & request ranges', exact=True).click()
         page.get_by_label('Minimum request number').fill(str(entries[0]))
         page.get_by_label('Maximum request number').fill(str(entries[0]))
         page.get_by_role('button', name='Apply filters', exact=True).click()
-        playwright.expect(page.locator('#recent-requests tbody tr')).to_have_count(1)
+        playwright.expect(page.locator('#request-ledger-table tbody tr')).to_have_count(1)
         playwright.expect(page.get_by_label('Filter user', exact=True)).to_have_value('pat')
         playwright.expect(page.get_by_label('Minimum request number')).to_have_value(str(entries[0]))
         assert 'request_min=' in page.url
         page.get_by_label('Filter status', exact=True).select_option('failed')
-        playwright.expect(page.locator('#recent-requests')).to_contain_text('No requests on record.')
+        playwright.expect(page.locator('#request-ledger-table')).to_contain_text('No requests on record.')
         page.get_by_role('link', name='Clear filters', exact=True).click()
-        playwright.expect(page.locator('#recent-requests tbody tr')).to_have_count(3)
+        playwright.expect(page.locator('#request-ledger-table tbody tr')).to_have_count(3)
         if os.getenv('SUITE_REQUEST_FILTER_SCREENSHOTS'):
             page.screenshot(path='/tmp/suite-request-filters-desktop.png', full_page=True)
         page.set_viewport_size({'width':390,'height':844})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert page.get_by_label('Filter security level', exact=True).is_visible()
-        assert page.locator('.rq-filter-rail').is_visible()
+        assert page.locator('#request-filters').is_visible()
         if os.getenv('SUITE_REQUEST_FILTER_SCREENSHOTS'):
             page.screenshot(path='/tmp/suite-request-filters-mobile.png', full_page=True)
         assert not errors

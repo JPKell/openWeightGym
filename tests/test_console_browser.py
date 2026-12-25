@@ -348,12 +348,13 @@ def test_confirm_cards_pagination_and_live_usage(desk, tmp_path):
         page.wait_for_load_state()
         assert len(controls) == 1 and controls[0]['do'] == ['clear'] and controls[0]['machine'] == ['compute']
         page.goto('http://console.test/requests?limit=10')
-        assert page.locator('#recent-requests tbody tr').count() == 10
-        page.get_by_role('link', name='Next', exact=True).click()
-        playwright.expect(page.locator('#recent-requests nav')).to_contain_text('Page 2 of 4')
+        playwright.expect(page.locator('#request-ledger-table tbody tr')).to_have_count(10)
+        pages = page.get_by_role('navigation', name='Results pages')
+        pages.get_by_role('link', name='Next', exact=True).click()
+        playwright.expect(pages).to_contain_text('Page 2 of 4')
         page.select_option('#request-limit', '25')
-        playwright.expect(page.locator('#recent-requests nav')).to_contain_text('Page 1 of 2')
-        assert page.locator('#recent-requests tbody tr').count() == 25
+        playwright.expect(pages).to_contain_text('Page 1 of 2')
+        playwright.expect(page.locator('#request-ledger-table tbody tr')).to_have_count(25)
         page.goto('http://console.test/usage')
         # The React page: the filter rail on the left, the report beside it.
         rail, report = (page.locator(selector).bounding_box() for selector in ('aside[aria-label="Usage filters"]', '#usage-report > :nth-child(2)'))

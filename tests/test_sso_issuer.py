@@ -138,7 +138,7 @@ def test_the_console_signs_in_through_its_issuer_and_old_cookies_no_longer_count
     signed = browser.post(f"{ISSUER}/owg/sso/challenges/{challenge}/sign-in", headers=landing, json={"name": "pat", "password": "correct horse"}).json()
     back = browser.get(signed["redirect_to"], follow_redirects=False)
     done = browser.get(back.headers["location"], follow_redirects=False)
-    page = browser.get(CONSOLE + "/requests")
+    page = browser.get(CONSOLE + "/account")  # a Jinja page: Model requests is React
     key = console_key(browser)
     token = browser.get(CONSOLE + "/auth/session").json()["csrf_token"]
     silent = browser.get(authorize(client_id=app.client_id, prompt="none"), follow_redirects=False)  # the next app: no questions

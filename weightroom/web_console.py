@@ -38,6 +38,7 @@ MIGRATED: tuple[str, ...] = (
     "/log",
     "/plugins/activity",
     "/reliability",
+    "/requests",
     "/settings",
     "/status",
     "/system/components",
@@ -52,11 +53,15 @@ CONVERSATION_REF = re.compile(r"t?[0-9]{1,18}")
 CONVERSATION = re.compile(r"/chat/(" + CONVERSATION_REF.pattern + ")")
 # A physical host's Telemetry page: its machine fingerprint (web/src/routes.tsx `TELEMETRY_HOST`).
 TELEMETRY_HOST = re.compile(r"/telemetry/[0-9a-f]{64}")
+# One request's page and one log entry's page (web/src/routes.tsx `REQUEST`, `LOG_ENTRY`).
+REQUEST = re.compile(r"/requests/[0-9]{1,18}")
+LOG_ENTRY = re.compile(r"/log/[0-9]{1,18}")
 
 
 def moved(path: str) -> bool:
-    """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations or a host's Telemetry."""
-    return path in MIGRATED or any(pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST))
+    """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations, a host's
+    Telemetry, a request or a log entry."""
+    return path in MIGRATED or any(pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY))
 
 
 def allowed(path: str, can: Iterable[str]) -> bool:

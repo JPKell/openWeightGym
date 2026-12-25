@@ -731,6 +731,8 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
                 playwright.expect(reason).to_be_visible()
             page.get_by_role('link', name='Go to Status', exact=True).click()
             playwright.expect(page.get_by_role('heading', name='Status' if account else 'Sign in', exact=True)).to_be_visible()
+            # Leave the React Status page before the cookies change: its next poll would send it to sign in mid-navigation.
+            page.goto('about:blank')
         assert not errors
         browser.close()
 

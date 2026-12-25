@@ -56,9 +56,9 @@ def test_report_feedback_and_reset_follow_permissions_and_keep_history(desk, tmp
     assert not own['rows'][0]['may_manage'] and own['rows'][0]['last_at'].endswith('+00:00')
     shell = browser.get('/api/v1/shell?path=/log').json()
     assert '/reliability' in {link['href'] for link in shell['links']}  # Event log's section links to the report
-    assert 'Helpful' in browser.get(f'/requests/{numbers["pat"]}').text
-    assert 'Helpful' in browser.get(f'/requests/{numbers["pat"]}?part=live').text
-    assert 'Feedback saved.' in browser.post(f'/requests/{numbers["pat"]}/feedback', data={'value': '-1'}).text
+    assert browser.get(f'/api/v1/requests/{numbers["pat"]}?summary=1').json()['feedback']['may_feedback']
+    assert browser.get(f'/api/v1/requests/{numbers["pat"]}').json()['feedback']['may_feedback']
+    assert browser.post(f'/requests/{numbers["pat"]}/feedback', data={'value': '-1'}).url.params['said'] == 'Feedback saved.'
     assert kept.summary(key)['negative'] == 1
     refused = browser.post('/reliability', data={'model': 'small', 'role': 'chat', 'fingerprint': key[1], 'action': 'reset', 'filter_q': 'small'})
     assert refused.url.path == '/reliability' and refused.url.params['failed'] == '1' and refused.url.params['q'] == 'small'
@@ -68,9 +68,10 @@ def test_report_feedback_and_reset_follow_permissions_and_keep_history(desk, tmp
     everyone = report(browser)
     assert everyone['scope'] == 'all users' and everyone['rows'][0]['may_manage']
     assert '/reliability?model=small&amp;role=chat' in browser.get('/roles').text
-    assert 'Helpful' in browser.get(f'/requests/{numbers["pat"]}').text  # rate-answers: anyone's answer
+    assert browser.get(f'/api/v1/requests/{numbers["pat"]}').json()['feedback']['may_feedback']  # rate-answers: anyone's answer
     rated = browser.post(f'/requests/{numbers["pat"]}/feedback', data={'value': '-1', 'explanation': 'ignored the question'})
-    assert 'Feedback saved.' in rated.text and 'ignored the question' in rated.text
+    assert rated.url.params['said'] == 'Feedback saved.'
+    assert browser.get(f'/api/v1/requests/{numbers["pat"]}').json()['feedback']['explanation'] == 'ignored the question'
     assert kept.summary(key)['negative'] == 1
     quality = report(browser)['quality']
     assert quality[0]['explanations'][0]['rater'] == 'jordan' and quality[0]['explanations'][0]['explanation'] == 'ignored the question'

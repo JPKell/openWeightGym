@@ -1,5 +1,7 @@
 """Regression contracts for failures reproduced by the live console audit."""
 import asyncio
+import csv
+import io
 from types import SimpleNamespace
 
 import httpx
@@ -26,9 +28,9 @@ def test_usage_preserves_node_and_level_and_export_stays_relative(desk):
     filters = browser.get('/api/v1/usage?node=compute&level=normal').json()['filters']
     assert filters['node'] == 'compute' and filters['level'] == 'normal'
     import re
-    page = browser.get('/requests?complete=1&user=jordan').text
-    href = re.search(r'href="([^"]+)"[^>]*>Export page CSV', page)[1]
-    assert href.startswith('/requests?') and 'user=jordan' in href
+    exported = browser.get('/api/v1/requests?user=jordan&export=csv')  # the React page links here with its own filters
+    assert exported.status_code == 200 and exported.headers['content-type'].startswith('text/csv')
+    assert all(row['user'] == 'jordan' for row in csv.DictReader(io.StringIO(exported.text)))
 
 
 

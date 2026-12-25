@@ -1705,23 +1705,29 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     # ---- one request ------------------------------------------------------------------------
 
-    async def requests_page(request: Request, person: Person) -> Response:
-        """Render authorized retained requests and optional live diagnostics."""
-        if request.query_params.get('export') in ('jsonl', 'receipt'):
-            params = {key:value for key,value in request.query_params.items() if key != 'export'}
-            answer = await ask('GET', '/loadcoach/observations', person.key,
-                               params={**params, 'format':request.query_params['export'], 'limit':1000})
+    async def requests_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/requests`: the caller's retained model requests for the React Model requests page.
+
+        The filters are the address's (`q`, `level`, `status`, `node`, `model`, `user`, `ip`, `request_min`/`_max`,
+        `date_min`/`_max`, `duration_min`/`_max`; `completed=1` keeps finished requests only), with `limit` and
+        `page`. A date without a zone is read in the server's. `observe=1`, or any of `request_id`, `trace_id`,
+        `service`, `machine`, `application`, `outcome`, `error_code`, `since`, `until`, adds the trace search and the
+        operational metrics. Every recorded instant is an ISO instant in UTC. `export=csv` downloads the page of
+        requests; `export=jsonl` and `export=receipt` the trace metadata.
+        """
+        from weightroom import request_views
+
+        asked = request.query_params
+        if asked.get('export') in ('jsonl', 'receipt'):
+            params = {key: value for key, value in asked.items() if key != 'export'}
+            answer = await ask('GET', '/loadcoach/observations', person.key, params={**params, 'format': asked['export'], 'limit': 1000})
             return Response(answer.content, status_code=answer.status_code, headers={
-                'content-type':answer.headers.get('content-type', 'application/json'), 'cache-control':'no-store',
-                'x-content-type-options':'nosniff'})
-        if initial_page(request) and request.query_params.get('export') != 'csv':
-            return page(request, 'requests.html', person, deferred=True, fragment_url=fragment_url(request, 'page'))
-        limit, current = controls(request.query_params)
-        completed = request.query_params.get('completed') == '1'
-        filters = {key: request.query_params[key] for key in REQUEST_FILTER_FIELDS if request.query_params.get(key)}
-        request_timezone = settings.timezone or 'Server local time'
-        sent_filters = dict(filters)
-        filter_error = ''
+                'content-type': answer.headers.get('content-type', 'application/json'), 'cache-control': 'no-store',
+                'x-content-type-options': 'nosniff'})
+        limit, current = controls(asked)
+        completed = asked.get('completed') == '1'
+        filters = {key: asked[key] for key in REQUEST_FILTER_FIELDS if asked.get(key)}
+        sent_filters, filter_error = dict(filters), ''
         try:
             for key in ('date_min', 'date_max'):
                 if key in sent_filters:
@@ -1732,64 +1738,75 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             parse_request_filters(sent_filters)
         except (ValueError, OverflowError, OSError) as problem:
             filter_error = str(problem)
-        found = await fetch(request, person, '/loadcoach/requests', params={
-            'limit': limit, 'page': current, 'completed': int(completed),
-            **(sent_filters if not filter_error else {})})
+        found = await api_fetch(person, '/loadcoach/requests', params={
+            'limit': limit, 'page': current, 'completed': int(completed), **(sent_filters if not filter_error else {})})
         if isinstance(found, Response):
-            return fragment_error(request, person, 'requests-report', 'page', found) if request.query_params.get('part') == 'page' else found
-        choices = found.get('choices', {})
-        choices['model'] = sorted(set(choices.get('model', [])) | set(person.me.get('models', [])))
+            return found
         if filter_error:
             found.update(requests=[], total=0, page=1)
-        from weightroom.request_views import listing
-        if request.query_params.get('export') == 'csv':
+        if asked.get('export') == 'csv':
             import csv
             import io
+
             output = io.StringIO()
             columns = ('id', 'at', 'model', 'user', 'caller', 'node', 'level', 'outcome', 'duration',
                        'compute_total', 'queue_seconds', 'first_output_seconds', 'prompt_tokens', 'answer_tokens', 'cost')
             writer = csv.writer(output)
             writer.writerow(columns)
             for row in found['requests']:
+                if 'timestamp' in row:
+                    row['at'] = datetime.fromtimestamp(row['timestamp'], zone).isoformat(timespec='seconds')
                 writer.writerow([("'" + str(row[key]) if isinstance(row.get(key), str) and row[key].startswith(('=', '+', '-', '@')) else row.get(key)) for key in columns])
             return Response(output.getvalue(), status_code=400 if filter_error else 200, media_type='text/csv',
                             headers={'Content-Disposition': 'attachment; filename="requests.csv"', 'Cache-Control': 'no-store'})
-        for row in found['requests']:
-            if 'timestamp' in row:
-                row['at'] = datetime.fromtimestamp(row['timestamp'], zone).isoformat(timespec='seconds')
-        for access in found.get('accesses', []):
-            for key in ('first_at', 'last_at'):
-                access[key + '_display'] = datetime.fromtimestamp(access[key], zone).strftime('%Y-%m-%d %H:%M:%S')
-        filters_context = dict(request_filters=filters, request_choices=choices,
-                               request_ledger=True, request_stats=listing(found['requests']),
-                               request_timezone=request_timezone, request_filter_error=filter_error,
-                               request_poll_url='/requests?' + urlencode({**request.query_params, 'part': 'list', 'page': 1}))
-        observation_report, operation_report = None, None
-        if request.query_params.get('part') != 'list':
-            wanted = {key: request.query_params[key] for key in ('request_id', 'trace_id', 'service', 'machine', 'application', 'outcome', 'error_code', 'since', 'until') if request.query_params.get(key)}
-            if wanted or request.query_params.get('observe') == '1':
-                observation_report = await fetch(request, person, '/loadcoach/observations', params={**wanted, 'limit':100})
-                if isinstance(observation_report, Response):
-                    observation_report = {'spans':[], 'error':'Observation metadata unavailable or filters invalid. Existing requests remain readable.'}
-                operation_report = await fetch(request, person, '/loadcoach/observation-metrics')
-                if isinstance(operation_report, Response):
-                    operation_report = None
-        template = ('requests_list.html' if request.query_params.get('part') == 'list' else
-                    'requests_content.html' if request.query_params.get('part') == 'page' and request.query_params.get('complete') != '1' else 'requests.html')
-        return page(request, template, person,
-                    observation_report=observation_report, operation_report=operation_report,
-                    recent=[] if filter_error else found['requests'], completed=completed, embedded=request.query_params.get('embedded') == '1',
-                    accesses=found.get('accesses', []), **filters_context,
-                    paging=pagination('/requests', request.query_params, found['total'], limit, found['page']))
+        choices = found.get('choices', {})
+        choices['model'] = sorted(set(choices.get('model', [])) | set(person.me.get('models', [])))
+        observation, operations = None, None
+        wanted = {key: asked[key] for key in ('request_id', 'trace_id', 'service', 'machine', 'application', 'outcome', 'error_code', 'since', 'until') if asked.get(key)}
+        if wanted or asked.get('observe') == '1':
+            observation = await api_fetch(person, '/loadcoach/observations', params={**wanted, 'limit': 100})
+            if isinstance(observation, Response):
+                observation = {'spans': [], 'error': 'Observation metadata unavailable or filters invalid. Existing requests remain readable.'}
+            operations = await api_fetch(person, '/loadcoach/observation-metrics')
+            if isinstance(operations, Response):
+                operations = None
+            else:
+                for source in operations.get('sources') or []:
+                    source['received'] = request_views.instant(source.get('received'))
+        paging = pagination('/requests', asked, found['total'], limit, found['page'])
+        return JSONResponse({
+            'total': found['total'], 'page': found['page'], 'pages': paging['pages'], 'limit': limit, 'sizes': paging['sizes'],
+            'completed': completed, 'filters': filters, 'filter_error': filter_error, 'choices': choices,
+            'timezone': display.configured_timezone(settings.timezone), 'rows': [request_views.ledger_row(row) for row in found['requests']],
+            'stats': request_views.listing(found['requests']),
+            'accesses': [{**access, 'first_at': request_views.instant(access.get('first_at')), 'last_at': request_views.instant(access.get('last_at'))}
+                         for access in found.get('accesses', [])],
+            'observation': observation, 'operations': operations,
+        }, headers={'Cache-Control': 'no-store'})
 
-    async def request_page(request: Request, person: Person) -> Response:
-        """The one page for a request: what is on record about it, and, while it runs, what it has been answered so far."""
-        number = request.path_params["number"]
-        answer = await ask("GET", f"/loadcoach/requests/{number}", person.key,
-                           params={'summary': '0' if request.query_params.get('part') == 'live' else '1'})
+    async def request_web_page(request: Request, person: Person) -> Response:
+        """A request's own address, `/requests/NUMBER`: the React page, once its record is known to be readable."""
+        answer = await ask("GET", f"/loadcoach/requests/{request.path_params['number']}", person.key, params={'summary': '0'})
         if answer.status_code != 200:
             return page(request, "refused.html", person, status=answer.status_code, why=answer.json()["error"]["message"])
-        facts, so_far, unreadable = answer.json(), {}, ""
+        return web_console.index(request)
+
+    async def request_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/requests/NUMBER`: what is on record about one request and, while it runs, what it has been answered so far.
+
+        `summary=1` adds the recent latency and error distribution (the page asks once, not while it polls).
+        Every recorded instant is an ISO instant in UTC. `export=metadata` downloads its diagnostic metadata,
+        without retained text or tool arguments."""
+        from weightroom import request_views
+
+        number = request.path_params["number"]
+        facts = await api_fetch(person, f"/loadcoach/requests/{number}", params={'summary': request.query_params.get('summary', '0')})
+        if isinstance(facts, Response):
+            return facts
+        if request.query_params.get('export') == 'metadata':
+            return JSONResponse(request_views.metadata(facts), headers={'Content-Disposition': 'attachment; filename="request-metadata.json"',
+                                                                       'Cache-Control': 'no-store'})
+        so_far, unreadable = {}, ""
         if facts["state"]:  # still under way: look at what has come back so far
             try:
                 look = await ask("GET", f"/loadcoach/peek/{number}", person.key)
@@ -1801,21 +1818,17 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     unreadable = "Compute is unavailable. Retained records remain readable; live progress is unknown."
             except ServiceUnavailable:
                 unreadable = "Compute is unavailable. Retained records remain readable; live progress is unknown."
-        template = "request_live.html" if request.query_params.get("part") == "live" else "request.html"  # the page asking for itself again
-        from weightroom.request_views import detail, metadata
-        if request.query_params.get('export') == 'metadata':
-            return JSONResponse(metadata(facts), headers={'Content-Disposition': 'attachment; filename="request-metadata.json"',
-                                                         'Cache-Control': 'no-store'})
-        feedback = {}
-        if template == 'request.html' or not facts['state']:
+        feedback: dict[str, Any] = {}
+        if request.query_params.get('summary') == '1' or not facts['state']:
             try:
                 response = await ask('GET', f'/loadcoach/requests/{number}/feedback', person.key)
                 feedback = response.json() if response.status_code == 200 else {'unavailable': True}
             except ServiceUnavailable:
                 feedback = {'unavailable': True}
-        return page(request, template, person, facts=facts, so_far=so_far, unreadable=unreadable,
-                    feedback=feedback, request_view=detail(facts),
-                    said=request.query_params.get("said", ""), address=model_address)  # fmt: skip
+        payload = request_views.request_payload(facts, so_far, unreadable, feedback)
+        payload['links'] = {'model': model_address(payload['asked'].get('model') or '') if 'manage-models' in person.can and not payload['asked'].get('hosted') and payload['asked'].get('model') else '',
+                            'fingerprints': 'manage-models' in person.can, 'output': 'restart-services' in person.can and bool(spotter)}
+        return JSONResponse(payload, headers={'Cache-Control': 'no-store'})
 
     async def stop_request(request: Request, person: Person) -> Response:
         """Request cancellation of one authorized logged inference request."""
@@ -5193,17 +5206,71 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             query['failed'] = '1'
         return go('/reliability?' + urlencode(query))
 
-    async def entry_page(request: Request, person: Person) -> Response:
-        """One entry of the log, whole. A request has a page of its own already, so an entry about one leads there."""
+    async def entry_web_page(request: Request, person: Person) -> Response:
+        """One entry of the log, `/log/NUMBER`: the React page. A request has a page of its own already, so an entry about one leads there."""
         found = await fetch(request, person, f"/loadcoach/events/{request.path_params['number']}")
         if isinstance(found, Response):
             return found
         entry = found["entry"]
         if entry["kind"] == "request":
             return go(f"/requests/{entry.get('of') or entry.get('source') or entry['id']}")  # a request is known by compute's number
+        return web_console.index(request)
+
+    async def entry_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/log/NUMBER`: one entry of the log, whole, with the entries that point at it.
+
+        `rest` is whatever else the entry holds, as it is kept; `models` are the local chat models the caller may
+        ask about its output (`POST /api/v1/ask`). Every recorded instant is an ISO instant in UTC."""
+        from weightroom import request_views
+
+        found = await api_fetch(person, f"/loadcoach/events/{request.path_params['number']}")
+        if isinstance(found, Response):
+            return found
+        entry = found["entry"]
         instant = display.moment(entry.get('at'))
-        return page(request, "entry.html", person, entry=entry, after=found["after"],
-                    telemetry_until=instant.isoformat() if instant else '', models=await local_models(person))
+        output = (entry.get('text') or {}).get('output') if isinstance(entry.get('text'), dict) else None
+        return JSONResponse({
+            'entry': {**{key: entry.get(key) for key in ('id', 'kind', 'what', 'user', 'caller', 'model', 'machine', 'machine_fingerprint')},
+                      'at': request_views.instant(entry.get('at'))},
+            'record_url': f"/requests/{entry.get('of') or entry.get('source') or entry['id']}" if entry['kind'] == 'request' else '',
+            'rest': request_views.entry_rest(entry),
+            'output': output.splitlines() if isinstance(output, str) else [],
+            'after': [{'id': later['id'], 'at': request_views.instant(later.get('at')), 'kind': later.get('kind', ''), 'what': later.get('what', '')}
+                      for later in found.get('after') or []],
+            'telemetry_until': instant.isoformat() if instant else '',
+            'models': await local_models(person) if output else [],
+            'links': {'model': 'manage-models' in person.can, 'output': 'restart-services' in person.can and bool(spotter), 'telemetry': bool(spotter)},
+        }, headers={'Cache-Control': 'no-store'})
+
+    async def ask_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/ask`: send a log (or the lines chosen from it, `selection`) and a question (`words`) to a local
+        `model`, as this person, and give back its whole answer: `content`, `reasoning`, the request's `number`."""
+        try:
+            body = await request.json()
+        except ValueError:
+            return suite_errors.error_response(400, 'bad_request', 'Send the log and the model as JSON.')
+        if not isinstance(body, dict):
+            return suite_errors.error_response(400, 'bad_request', 'Send the log and the model as JSON.')
+        words = str(body.get('words') or '').strip() or "What went wrong here, and what should I try?"
+        log_text = str(body.get('selection') or body.get('log') or '')
+        sent = {"model": str(body.get("model") or ""), "messages": [{"role": "system", "content": ASKING}, {"role": "user", "content": f"{words}\n\nThe log:\n{log_text}"}]}
+        try:
+            # It waits in line like any request, and a model may have to be loaded first, so it is given a long time.
+            answer = await loadcoach.post("/v1/chat/completions", json=sent, headers={"authorization": f"Bearer {person.key}"}, timeout=900)
+        except httpx.TimeoutException:
+            return suite_errors.error_response(504, 'timeout', "No answer after fifteen minutes. The request may still be under way: Status shows it if it is.")
+        except httpx.HTTPError:
+            raise ServiceUnavailable from None
+        if answer.status_code != 200:
+            try:
+                message = answer.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                message = "The model did not answer."
+            return suite_errors.error_response(answer.status_code if 400 <= answer.status_code < 500 else 503,
+                                               API_CODES.get(answer.status_code, 'dependency_unavailable'), message)
+        message = (answer.json().get("choices") or [{}])[0].get("message") or {}  # an answer in another shape is no answer
+        return JSONResponse({'content': message.get("content") or "", 'reasoning': message.get("reasoning_content") or "",
+                             'number': answer.headers.get("x-loadcoach-request-id"), 'model': sent["model"]}, headers={'Cache-Control': 'no-store'})
 
     # ---- what the programs on compute printed, and asking a model about it --------------------
 
@@ -6717,8 +6784,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/pair", pair_node, methods=["POST"]),
             Route("/", for_people(landing)),
             route("/control", control, "POST"),
-            route("/requests/{number:int}", request_page),
-            route("/requests", requests_page),
+            route("/requests/{number:int}", request_web_page),
+            route("/requests", web_page),
             route("/requests/{number:int}/stop", stop_request, "POST"),
             route('/requests/unlogged/stop', stop_unlogged_request, 'POST'),
             route('/requests/{number:int}/feedback', feedback_do, 'POST'),
@@ -6792,7 +6859,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/log/reliability', reliability_do, 'POST'),
             route("/allowances", allowances_page),
             route("/allowances", allowances_page, "POST"),
-            route("/log/{number:int}", entry_page),
+            route("/log/{number:int}", entry_web_page),
             route("/output", output_page),
             route("/ask", ask_model, "POST"),
             route("/users", users_page),
@@ -6855,6 +6922,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/alerts", for_api(alerts_api)),
             Route("/api/v1/usage", for_api(usage_api)),
             Route("/api/v1/reliability", for_api(reliability_api)),
+            Route("/api/v1/requests", for_api(requests_api)),
+            Route("/api/v1/requests/{number:int}", for_api(request_api)),
+            Route("/api/v1/log/{number:int}", for_api(entry_api)),
+            Route("/api/v1/ask", for_api(ask_api), methods=["POST"]),
             Route("/api/v1/status", for_api(status_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),

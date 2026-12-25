@@ -33,7 +33,8 @@ def test_diagnostic_model_choices_exclude_media_embeddings_and_remote_routes(des
             return httpx.Response(200, json={'data': [*(chat if with_chat else []), *other]})
         return await request(client, method, url, *args, **kwargs)
     monkeypatch.setattr(httpx.AsyncClient, 'request', catalog)
-    for path in ('/output?source=loadcoach', f'/log/{number}'):
+    assert server.get(f'/api/v1/log/{number}').json()['models'] == (['chat', 'vision-chat'] if with_chat else [])  # the React log entry's
+    for path in ('/output?source=loadcoach',):
         response = server.get(path)
         assert response.status_code == 200
         if with_chat:

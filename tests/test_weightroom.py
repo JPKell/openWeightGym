@@ -885,18 +885,18 @@ def test_the_first_page_shows_what_compute_is_doing_and_one_request_has_one_page
     assert [(row["user"], row["description"]) for row in status["queued"]] == [("cam", "waiting")]
     number = str(status["processing"][0]["id"])
 
-    its = browser.get(f"/requests/{number}").text
-    while "round 3." not in its and time.monotonic() < deadline:
+    assert browser.get(f"/requests/{number}").status_code == 200  # the React console's page
+    its = browser.get(f"/api/v1/requests/{number}").json()
+    while "round 3." not in its["so_far"]["reasoning"]["tail"] and time.monotonic() < deadline:
         time.sleep(0.05)
-        its = browser.get(f"/requests/{number}").text
-    assert f"Request {number}" in its and "being answered" in its and "Stop this request" in its
-    assert "Thinking" in its and "round 1. round 2. round 3." in its  # what it has been answered so far, read as it passes
-    live = browser.get(f"/requests/{number}?part=live").text
-    assert "<html" not in live and f'hx-get="/requests/{number}?part=live"' in live
+        its = browser.get(f"/api/v1/requests/{number}").json()
+    assert its["id"] == int(number) and its["state"] == "being answered" and its["may_stop"] and its["view"]["active"]
+    assert "round 1. round 2. round 3." in its["so_far"]["reasoning"]["tail"]  # what it has been answered so far, read as it passes
 
     # Someone who is not pat and has no say sees neither the request nor a way to stop it.
     sign_in(browser, "cam")
     assert browser.get(f"/requests/{number}").status_code == 403 and status_of(browser)["others"] == 1  # pat's
+    assert browser.get(f"/api/v1/requests/{number}").status_code == 403
     assert "Stopped" not in said_by(browser.post(f"/requests/{number}/stop"))
     sign_in(browser, "jordan")
 
@@ -904,8 +904,9 @@ def test_the_first_page_shows_what_compute_is_doing_and_one_request_has_one_page
     assert said_by(stopped) == f"Stopped request {number}. The others carry on." and stopped.url.path == "/status"
     looping.join(), waiting.join()
     assert [answer.status_code for answer in answers] == [200, 200]  # pat's was cut short, cam's went ahead and was answered
-    over = browser.get(f"/requests/{number}").text
-    assert "The request ended: stopped." in over and "<dt>Ended by</dt><dd>jordan</dd>" in over and "Looked at" in over and "Stop this request" not in over and "hx-get" not in over.split('id="request"')[1].split(">")[0]
+    over = browser.get(f"/api/v1/requests/{number}").json()
+    assert over["view"]["title"] == "The request ended: stopped." and over["ended"]["by"] == "jordan" and over["looked_at"]
+    assert over["state"] is None and not over["may_stop"]  # over: no way to stop it, and the page stops following it
     sign_in(browser, "pat")
     assert f'<a href="/requests/{number}">request {number}</a>' in browser.get("/account/logs").text  # pat's own latest entries lead to the same page
 
@@ -923,10 +924,11 @@ def test_the_log_page_shows_what_is_on_record_and_a_request_page_what_was_said(l
 
     # Its page, once it is over: what it was answered stays, and what was sent can be read.
     sign_in(browser, "pat")
-    its = browser.get(f"/requests/{number}").text
-    assert "Thinking" in its and "Two and two." in its and "Four." in its and "Asked for the tool <code>add</code>" in its and "&#34;a&#34;: 2" in its  # &#34; is how a page writes a quotation mark
-    assert 'class="card-heading">Request</span>' in its and "Be brief." in its and "What is 2+2? &lt;b&gt;" in its and "[image_url, not shown]" in its  # what a caller sent is never run as HTML
-    assert "temperature <code>0.2</code>" in its and "1 tool offered: <code>add</code>" in its and "Looked at" not in its
+    its = browser.get(f"/api/v1/requests/{number}").json()
+    assert its["said"]["reasoning"] == "Two and two." and its["said"]["content"] == "Four."
+    assert its["said"]["calls"][0]["tool"] == "add" and '"a": 2' in its["said"]["calls"][0]["arguments"]
+    assert [message["content"] for message in its["sent"]["messages"]] == ["Be brief.", "What is 2+2? <b>\n[image_url, not shown]"]  # text, which the page escapes
+    assert ["temperature", "0.2"] in its["sent"]["settings"] and its["sent"]["tools"] == ["add"] and its["looked_at"] == []
 
     # The log: one's own entries, each request leading to its one page.
     mine = browser.get("/api/v1/log?kind=request").json()["events"]
@@ -945,8 +947,8 @@ def test_the_log_page_shows_what_is_on_record_and_a_request_page_what_was_said(l
     assert back["events"] == [] and back["going_back"] is True  # gone back, the page stops refreshing
 
     # Reading what someone else's request said is on record, and shown on its page.
-    theirs = browser.get(f"/requests/{number}").text
-    assert "Four." in theirs and "Looked at" in browser.get(f"/requests/{number}").text
+    theirs = browser.get(f"/api/v1/requests/{number}").json()
+    assert theirs["said"]["content"] == "Four." and browser.get(f"/api/v1/requests/{number}").json()["looked_at"][0]["user"] == "jordan"
 
 
 def test_the_end_of_a_log_is_cut_where_a_line_begins():
@@ -965,38 +967,42 @@ def test_a_failure_has_a_page_with_what_was_printed_and_a_model_can_be_asked_abo
     # The request's own page says why it was turned away.
     sign_in(browser, "jordan")
     listed = browser.get("/api/v1/log?kind=request&what=refused").json()["events"]
-    its = browser.get(listed[0]["record_url"]).text
-    assert "The request ended with an error." in its and "cudaMalloc failed: out of memory" in its
+    its = browser.get("/api/v1" + listed[0]["record_url"]).json()
+    assert its["view"]["title"] == "The request ended with an error." and "cudaMalloc failed: out of memory" in its["view"]["note"]
 
     # The model's failure has a page: everything llama-server printed before it gave up, and where to look next.
     number = browser.get("/api/v1/log?kind=model&what=failed").json()["events"][0]["id"]
-    entry = browser.get(f"/log/{number}").text
-    assert "model failed" in entry and "What llama-server printed last" in entry and "exiting due to model loading error" in entry and "fake: starting with" in entry
-    assert "Ask a model about this" in entry and "<option>small</option>" in entry and "<option>broken</option>" in entry and 'hx-post="/ask"' in entry
-    assert "/output?at=" in entry  # spotter is always reached through turnstile's machine port, so the way to the lines is offered
+    assert browser.get(f"/log/{number}").status_code == 200  # the React console's page
+    entry = browser.get(f"/api/v1/log/{number}").json()
+    assert (entry["entry"]["kind"], entry["entry"]["what"]) == ("model", "failed")
+    printed = "\n".join(entry["output"])
+    assert "exiting due to model loading error" in printed and "fake: starting with" in printed
+    assert {"small", "broken"} <= set(entry["models"])  # the local chat models that may be asked about it
+    assert entry["links"]["output"]  # spotter is always reached through turnstile's machine port, so the way to the lines is offered
     # An entry about a request leads to the request's one page. The entry has the control node's number; the request is known by compute's.
     asked = browser.get("/api/v1/log?kind=request&what=asked").json()["events"][0]
     assert str(browser.get(f"/log/{asked['id']}").url).endswith(asked["record_url"])
-    assert browser.get("/log/99999").status_code == 404
+    assert browser.get("/log/99999").status_code == 404 and browser.get("/api/v1/log/99999").status_code == 404
 
     # Asked about it. The stand-in for a model gives no chat answer, so what is checked is what it was sent, and under whose name.
-    answer = browser.post("/ask", data={"log": "0.00.002 E cudaMalloc failed: out of memory", "words": "Why did it not load?", "model": "small"})
-    request_number = re.search(r'<a href="/requests/(\d+)">request', answer.text).group(1)
-    assert "<html" not in answer.text and "small answered" in answer.text and "It gave no answer." in answer.text
+    answer = browser.post("/api/v1/ask", json={"log": "0.00.002 E cudaMalloc failed: out of memory", "words": "Why did it not load?", "model": "small"})
+    assert answer.status_code == 200 and answer.json()["model"] == "small" and answer.json()["content"] == ""
+    request_number = answer.json()["number"]
     sent = httpx.get(f"{compute}/loadcoach/requests/{request_number}", headers={"authorization": "Bearer " + users.new_key("jordan")}).json()
     said = sent["text"]["asked"]["messages"]
     assert sent["asked"]["user"] == "jordan" and said[0]["role"] == "system" and "read a log" in said[0]["content"]
     assert said[1]["content"] == "Why did it not load?\n\nThe log:\n0.00.002 E cudaMalloc failed: out of memory"
     # How much of the log is sent can be said: its end, in whole lines.
-    assert 'data-log-selection' in entry and 'whole log is sent' in entry and '<table id="printed"' in entry
     short = browser.post("/ask", data={"log": "first line\nsecond line\nthird", "most": "14", "model": "small"})
     kept = httpx.get(f"{compute}/loadcoach/requests/" + re.search(r'/requests/(\d+)', short.text).group(1), headers={"authorization": "Bearer " + users.new_key("jordan")}).json()
     assert kept["text"]["asked"]["messages"][1]["content"].endswith("The log:\nthird")  # fourteen characters reach into "second line", which is left out
-    selected = browser.post('/ask', data={'log': 'whole log with unrelated lines', 'selection': 'selected lines only', 'model': 'small'})
-    kept = httpx.get(f"{compute}/loadcoach/requests/" + re.search(r'/requests/(\d+)', selected.text).group(1), headers={"authorization": "Bearer " + users.new_key("jordan")}).json()
+    selected = browser.post('/api/v1/ask', json={'log': 'whole log with unrelated lines', 'selection': 'selected lines only', 'model': 'small'})
+    kept = httpx.get(f"{compute}/loadcoach/requests/" + selected.json()["number"], headers={"authorization": "Bearer " + users.new_key("jordan")}).json()
     assert kept['text']['asked']['messages'][1]['content'].endswith('The log:\nselected lines only')
-    nobody = browser.post("/ask", data={"log": "x", "words": "", "model": "no-such-model"})
-    assert "does not exist" in nobody.text and "alert-danger" in nobody.text  # refused in LoadCoach's words
+    nobody = browser.post("/api/v1/ask", json={"log": "x", "words": "", "model": "no-such-model"})
+    assert nobody.status_code >= 400 and "does not exist" in nobody.json()["error"]["message"]  # refused in LoadCoach's words
+    page = browser.post("/ask", data={"log": "x", "words": "", "model": "no-such-model"})  # System logs' form still asks here
+    assert "does not exist" in page.text and "alert-danger" in page.text
 
 
 def test_text_chat_holds_a_conversation_and_follows_an_answer_while_it_is_written(live_desk):
@@ -1671,8 +1677,8 @@ def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read
     # An answer says which model gave it, and so does the page of the request.
     answer = jordan.post("/v1/chat/completions", json={"model": "small"})
     assert answer.headers["x-loadcoach-fingerprint"] == mark
-    asked = browser.get(f"/requests/{answer.headers['x-loadcoach-request-id']}").text
-    assert f"<code>{mark[:12]}</code>" in asked and "1 (fake)" in asked
+    asked = browser.get(f"/api/v1/requests/{answer.headers['x-loadcoach-request-id']}").json()
+    assert asked["ended"]["fingerprint"] == mark and asked["ended"]["build"] == "1 (fake)"
 
     def archived(start=""):
         return [one for one in browser.get("/api/v1/fingerprints").json()["fingerprints"] if one["fingerprint"].startswith(start)]

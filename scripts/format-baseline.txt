@@ -208,7 +208,6 @@ scripts/preview-models-designs.py
 scripts/preview-music-designs.py
 scripts/preview-node-designs.py
 scripts/preview-node-measurement-designs.py
-scripts/preview-request-designs.py
 scripts/preview-role-designs.py
 scripts/preview-schedule-designs.py
 scripts/preview-speech-designs.py
@@ -474,7 +473,6 @@ tests/test_refused_form_pairs.py
 tests/test_reliability_pages.py
 tests/test_reliability.py
 tests/test_reliability_views.py
-tests/test_request_designs.py
 tests/test_request_diagnostics_pages.py
 tests/test_request_diagnostics.py
 tests/test_request_filters.py

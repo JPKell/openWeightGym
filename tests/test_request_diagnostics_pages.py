@@ -32,26 +32,25 @@ def test_request_page_explains_image_failure_and_preserves_metadata_offline(desk
     server, compute, _, _, _ = desk_with_machine
     entry = recorded(tmp_path)
     sign_in(server, 'jordan')
-    response = server.get(f'/requests/{entry}')
+    assert server.get(f'/requests/{entry}').status_code == 200  # the React console's page
+    response = server.get(f'/api/v1/requests/{entry}?summary=1')
     assert response.status_code == 200
-    html = response.text
-    assert 'id="request-diagnostics"' in html and 'Waiting for model readiness' in html
-    assert 'Images were sent with no projector configured' in html
+    html, found = response.text, response.json()
+    assert 'Waiting for model readiness' in html
+    assert found['diagnostics']['context']['images'] and not found['diagnostics']['context']['vision_configured']
     assert 'Loaded model preference' in html and 'chat:fast' in html
-    assert 'Prompt processing' in html and 'Unavailable' in html
-    assert 'PRIVATE_TOOL_ARGUMENT' not in html
-    assert '<script>throw Error' not in html and '&lt;script&gt;throw Error' in html
-    assert '/output?node=compute&amp;source=loadcoach&amp;at=' in html and '/output?node=compute&amp;source=kernel&amp;at=' in html  # the request's own node (QA-058)
-    assert '/log?trace=image-check' in html
-    assert 'Recent latency and errors' in html and 'All authorized users' in html
+    assert 'Prompt processing' in html and 'PRIVATE_TOOL_ARGUMENT' not in html
+    assert found['ended']['why'].startswith('image input is not supported <script>')  # text, which the page escapes
+    assert found['links']['output'] and found['asked']['machine'] == 'compute'  # the request's own node (QA-058)
+    assert found['asked']['trace'] == 'image-check'
+    assert found['distribution']['scope'] == 'All authorized users'
     compute.off = True
-    offline = server.get(f'/requests/{entry}')
-    assert offline.status_code == 200 and 'Waiting for model readiness' in offline.text
-    assert 'compute is not answering' in offline.text
+    offline = server.get(f'/api/v1/requests/{entry}?summary=1')
+    assert offline.status_code == 200 and 'Waiting for model readiness' in offline.text  # the record outlives compute
     sign_in(server, 'pat')
-    own = server.get(f'/requests/{entry}')
-    assert own.status_code == 200 and 'Your requests only' in own.text
-    assert '/output?source=loadcoach' not in own.text
+    own = server.get(f'/api/v1/requests/{entry}?summary=1')
+    assert own.status_code == 200 and own.json()['distribution']['scope'] == 'Your requests only'
+    assert not own.json()['links']['output']
     assert 'PRIVATE_PROMPT' in own.text and 'PRIVATE_ANSWER' in own.text
 
 
@@ -64,10 +63,10 @@ def test_unfinished_and_legacy_requests_render_without_compute(desk, tmp_path):
     log.add('request', 'done', 'pat', model='old-model', of=old, status=200, waited=1, ran=2)
     log.db.close()
     compute.off = True
-    live = server.get(f'/requests/{pending}?part=live')
+    live = server.get(f'/api/v1/requests/{pending}')
     assert live.status_code == 200 and 'live progress is unknown' in live.text
-    assert 'Detailed timing was not recorded' in live.text
-    legacy = server.get(f'/requests/{old}')
+    assert not live.json()['diagnostics'].get('available')
+    legacy = server.get(f'/api/v1/requests/{old}')
     assert legacy.status_code == 200 and 'Legacy measurement' in legacy.text and 'Inferred from event timestamps' in legacy.text
 
 
@@ -84,25 +83,15 @@ def test_request_diagnostics_desktop_mobile_links_and_refresh_selection(desk_wit
         page.goto(f'http://console.test/requests/{entry}')
         playwright.expect(page.locator('#request-diagnostics')).to_be_visible()
         playwright.expect(page.locator('#request-measurements')).to_contain_text('Unavailable')
-        page.locator('[data-request-tab="content"]').click()
-        assert [text.strip() for text in page.locator('#request-content-panel details.card > summary').all_text_contents()[:2]] == ['Request', 'Response']
-        page.locator('[data-request-tab="activity"]').click()
+        page.get_by_role('button', name='Request & response', exact=True).click()
+        playwright.expect(page.locator('#request-content-panel h3')).to_have_text(['Request', 'Response'])
+        page.get_by_role('button', name='Related activity', exact=True).click()
         playwright.expect(page.locator('#request-activity')).to_contain_text('files_read')
-        page.locator('[data-request-tab="diagnostics"]').click()
+        page.get_by_role('button', name='Diagnostics', exact=True).click()
         page.get_by_role('link', name='Trace image-check', exact=True).click()
         page.wait_for_url('**/log?trace=image-check')
         page.goto(f'http://console.test/requests/{entry}')
-        # The existing refresh guard must protect selections in the new tables too.
-        page.evaluate(f"""() => {{ const target = document.querySelector('#request');
-            target.setAttribute('hx-get', '/requests/{entry}?part=live');
-            target.setAttribute('hx-trigger', 'every 0.2s'); htmx.process(target); }}""")
-        page.evaluate("""() => { const node = document.querySelector('#request-timeline td').firstChild;
-            const range = document.createRange(); range.selectNodeContents(node);
-            getSelection().removeAllRanges(); getSelection().addRange(range); }""")
-        selected = page.evaluate('getSelection().toString()')
-        page.wait_for_timeout(500)
-        assert page.evaluate('getSelection().toString()') == selected
-        page.evaluate('getSelection().removeAllRanges()')
+        playwright.expect(page.locator('#request-timeline')).to_be_visible()
         for width in (1440, 390, 320):
             page.set_viewport_size({'width': width, 'height': 1000})
             page.wait_for_function('document.documentElement.scrollWidth <= innerWidth')

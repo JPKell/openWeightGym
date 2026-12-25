@@ -91,7 +91,7 @@ def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
                 page.locator(f'[name=palette][value="{palette}"]').check()
                 page.select_option('#theme-mode', mode)
                 page.get_by_role('button', name='Save theme', exact=True).click()
-                # Usage moved to the React console; Model requests keeps a Jinja table and the Limits settings a field group.
+                # Usage and Model requests moved to the React console; My account's logs keep a Jinja table and the Limits settings a field group.
                 read = '''selector => {
                     const style = getComputedStyle(document.querySelector(selector));
                     const root = getComputedStyle(document.documentElement);
@@ -103,8 +103,8 @@ def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
                     return [[style.color, style.backgroundColor], [getComputedStyle(document.querySelector('.suite-top')).color,
                             getComputedStyle(document.querySelector('.suite-top')).backgroundColor], subtle];
                 }'''
-                page.goto('http://console.test/requests')
-                page.locator('main .table thead th').first.wait_for()  # the ledger arrives after the page
+                page.goto('http://console.test/account/logs')
+                page.locator('main .table thead th').first.wait_for()  # the list arrives after the page
                 header, nav, subtle = page.evaluate(read, 'main .table thead th')
                 page.goto('http://console.test/settings/limits')
                 page.locator('.input-group-text').first.wait_for(state='attached')

@@ -21,13 +21,13 @@ def test_time_zone_updates_templates_and_resets_without_restart(desk):
     for zone in ('America/Toronto', 'America/Vancouver'):
         response = browser.post('/api/v1/settings/weightroom', json={'values': {'timezone': json.dumps(zone)}})
         assert response.status_code == 200 and response.json()['said'] == 'Saved.'
-        assert f'data-input-zone="{zone}"' in browser.get('/requests?part=page').text
+        assert browser.get('/api/v1/requests').json()['timezone'] == zone  # a date filter without a zone is read in it
     invalid = browser.post('/api/v1/settings/weightroom', json={'values': {'timezone': '"Unknown/Invalid"'}})
     assert invalid.status_code == 422 and invalid.json()['error']['code'] == 'validation_failed'
-    assert 'data-input-zone="America/Vancouver"' in browser.get('/requests?part=page').text
+    assert browser.get('/api/v1/requests').json()['timezone'] == 'America/Vancouver'
     assert browser.post('/api/v1/settings/weightroom', json={'reset': 'timezone'}).status_code == 200
     from weightroom.display import server_zone
-    assert f'data-input-zone="{server_zone()}"' in browser.get('/requests?part=page').text  # back to the default: the host's zone
+    assert browser.get('/api/v1/requests').json()['timezone'] == server_zone()  # back to the default: the host's zone
 
 
 def test_mock_rates_apply_to_usage_defaults_and_reject_out_of_range_values(desk):
