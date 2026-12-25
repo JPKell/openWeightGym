@@ -12,7 +12,7 @@ import {
   dirty, draftKey, GROUPS, saveBody, saveProgram, settingsQuery, shown, wordsOf,
   type Drafts, type SettingRow, type SettingsSection, type Value,
 } from './settings/api';
-import { NodeSettings, Notifications, PruneLog, Security } from './settings/Groups';
+import { Downloads, NodeSettings, Notifications, PruneLog, Security } from './settings/Groups';
 import { ModelFiles } from './settings/ModelFiles';
 import { SettingField } from './settings/SettingField';
 
@@ -22,9 +22,10 @@ const MODEL_FILES_TEXT = 'model file locations node model storage path former se
 
 /**
  * General settings (Settings → General) and the other settings groups (Requests and queue, Retention and privacy,
- * Alerts and notifications, Security and sign-in, Uploads and limits, Video settings), by address: the control
- * node's own settings in purpose sections; General adds each node's model storage path, the others what each
- * node holds for the group and their own cards. Find a setting and Changed only filter every section and are kept
+ * Alerts and notifications, Security and sign-in, Uploads and limits, Video settings, Downloads and credentials), by
+ * address: the control node's own settings in purpose sections; General adds each node's model storage path, the
+ * others what each node holds for the group and their own cards. Downloads shows the chosen node's own download
+ * settings (`machine` in the address) and saves them on that node. Find a setting and Changed only filter every section and are kept
  * in the address; a section saves its services one after another, and what has been typed but not
  * saved stays on the page, marked "Not saved", until it is saved or the page is left.
  */
@@ -35,10 +36,11 @@ export function Settings() {
   const [said] = useAddressState('said');
   const [failed] = useAddressState('failed');
   const [refused] = useAddressState('refused');
+  const [machine, setMachine] = useAddressState('machine');
   const group = GROUPS[location.pathname] ?? 'general';
   const queryClient = useQueryClient();
   const preferences = useQuery(shellQuery(location.pathname)).data?.preferences ?? {};
-  const found = useQuery({ ...settingsQuery(fileMachine, group), placeholderData: keepPreviousData });
+  const found = useQuery({ ...settingsQuery(group === 'downloads' ? machine : fileMachine, group), placeholderData: keepPreviousData });
   const [drafts, setDrafts] = useState<Drafts>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
@@ -57,7 +59,9 @@ export function Settings() {
   const rows = sections.flatMap((section) => section.programs.flatMap((program) => program.settings));
   const count = rows.filter(visible).length;
   // Notification credentials are searched with the settings (CredentialForms); a match there is not "no match".
-  const credentialMatches = (data?.notifications?.credentials ?? []).filter((one) =>
+  // A node's settings are saved on that node (Downloads and credentials).
+  const node = data?.downloads ? { node: data.downloads.machine } : {};
+  const credentialMatches = [...(data?.notifications?.credentials ?? []), ...(data?.downloads?.credentials ?? [])].filter((one) =>
     words.every((word) => `${one.label} ${one.name}`.toLocaleLowerCase().includes(word)) && (changedOnly !== '1' || one.saved)).length;
 
   // A field that failed its check is shown with the filters cleared, then pointed out.
@@ -99,7 +103,7 @@ export function Settings() {
         const body = saveBody(one.settings, drafts);
         if (!Object.keys(body.values).length && !body.services) continue;
         program = one.program;
-        const answer = await saveProgram(one.program, body);
+        const answer = await saveProgram(one.program, { ...body, ...node });
         said = answer.said;
         sent.push(...one.settings.map(draftKey));
         saved++;
@@ -125,7 +129,7 @@ export function Settings() {
     setBusy(section.key);
     status(section.key, { tone: 'muted', text: 'Reverting…' });
     try {
-      const answer = await saveProgram(row.program, { reset: row.name });
+      const answer = await saveProgram(row.program, { reset: row.name, ...node });
       setDrafts((before) => { const { [draftKey(row)]: _, ...rest } = before; return rest; });
       await refetch();
       status(section.key, { tone: 'success', text: answer.said === 'Saved.' ? `${row.label} now holds the value in its file.` : answer.said });
@@ -187,6 +191,7 @@ export function Settings() {
       )}
       {data && (
         <div id="settings-content" className="flex flex-col gap-4">
+          {data.downloads && <Downloads found={data.downloads} choose={setMachine} preferences={preferences} refused={refused} words={words} changedOnly={changedOnly === '1'} />}
           {showFiles && data.model_files && <ModelFiles key={data.model_files.node} found={data.model_files} choose={setFileMachine} saved={refetch} />}
           {sections.map((section) => {
             const members = section.programs.flatMap((program) => program.settings);

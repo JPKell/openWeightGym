@@ -151,6 +151,23 @@ describe('the other settings groups', () => {
     expect(screen.getByRole('link', { name: 'opened' }).getAttribute('href')).toBe('/alerts?scope=all&selected=e1');
   });
 
+  it('saves Downloads settings on the chosen node, which is kept in the address, with its credentials', async () => {
+    history.replaceState(null, '', '/settings/downloads?machine=atlas');
+    const posts = serve({ '/api/v1/settings': group('downloads', { title: 'Downloads and credentials', downloads: {
+      nodes: [{ name: 'atlas', label: 'atlas' }, { name: 'front', label: 'Control node' }], machine: 'atlas', problem: '', available: true,
+      credentials: [{ name: 'huggingface', label: 'Hugging Face token', tier: 'Live', saved: false, changed: null, unavailable: false }] },
+      sections: [{ key: 'downloads', title: 'Downloads', open: true, needs_restart: false, programs: [{ program: 'loadcoach', restart_control: false, pending_since: null,
+        settings: [row('download_cap', { program: 'loadcoach', id: 'setting-loadcoach-download_cap', value: '4', label: 'Download cap' })] }] }] }), '/api/v1/shell': shell });
+    await screen.findByText('Download credentials');
+    expect((fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map(([url]) => String(url))).toContain('/api/v1/settings?page=downloads&machine=atlas');
+    expect(document.getElementById('credential-loadcoach-huggingface')?.closest('form')?.getAttribute('action')).toBe('/settings/downloads/atlas/credentials/huggingface');
+    fireEvent.change(screen.getByLabelText('Download cap'), { target: { value: '6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save downloads' }));
+    await waitFor(() => expect(posts).toEqual([{ url: '/api/v1/settings/loadcoach', body: { values: { download_cap: '6' }, node: 'atlas' } }]));
+    fireEvent.change(screen.getByLabelText('Node'), { target: { value: 'front' } });
+    await waitFor(() => expect(location.search).toBe('?machine=front'));
+  });
+
   it('shows the connection values read-only on Security and sign-in', async () => {
     history.replaceState(null, '', '/settings/security');
     serve({ '/api/v1/settings': group('security', { title: 'Security and sign-in', proxy_warning: true, machine_values: [{ program: 'weightroom', seen: null, settings: [

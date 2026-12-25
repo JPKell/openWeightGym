@@ -73,7 +73,7 @@ def test_general_saves_only_what_differs_and_names_a_refused_field(desk):
 def test_existing_settings_surfaces_share_the_same_workspace(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
-    for path in ('/compute-nodes', '/system/voice', '/system/audio', '/tools', '/allowances', '/settings/image'):
+    for path in ('/compute-nodes', '/system/voice', '/system/audio', '/tools', '/allowances'):
         response = browser.get(path)
         assert response.status_code == 200
         assert 'data-settings-workspace' in response.text, path

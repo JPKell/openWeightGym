@@ -18,6 +18,7 @@ import { Request } from './pages/Request';
 import { Requests } from './pages/Requests';
 import { StoredResponse } from './pages/StoredResponse';
 import { Responses } from './pages/Responses';
+import { ImageSettings } from './pages/ImageSettings';
 import { MachineSettings } from './pages/MachineSettings';
 import { SettingsHistory } from './pages/SettingsHistory';
 import { Settings } from './pages/Settings';
@@ -49,7 +50,9 @@ export const ROUTES: Record<string, ComponentType> = {
   '/responses': Responses,
   '/settings': Settings,
   '/settings/alerts': Settings,
+  '/settings/downloads': Settings,
   '/settings/history': SettingsHistory,
+  '/settings/image': ImageSettings,
   '/settings/limits': Settings,
   '/settings/machine': MachineSettings,
   '/settings/requests': Settings,

@@ -55,7 +55,7 @@ export interface Delivery { episode: string; channel: string; phase: string; sta
 /** The settings groups the React page draws, by address (`settings_views.GROUPS`). */
 export const GROUPS: Record<string, string> = {
   '/settings': 'general', '/settings/requests': 'requests', '/settings/retention': 'retention', '/settings/alerts': 'alerts',
-  '/settings/security': 'security', '/settings/limits': 'limits', '/settings/video': 'video',
+  '/settings/security': 'security', '/settings/limits': 'limits', '/settings/video': 'video', '/settings/downloads': 'downloads',
 };
 
 /** `GET /api/v1/settings?page=…` (weightroom/app.py `general_settings_api`). */
@@ -72,12 +72,24 @@ export interface GeneralSettings {
   notifications?: { credentials: CredentialEntry[]; deliveries: Delivery[] };
   proxy_warning?: boolean;
   machine_values?: MachineProgram[];
+  downloads?: DownloadNode;
 }
 
-export const settingsQuery = (fileMachine: string, page = 'general') => ({
-  queryKey: ['settings', page, fileMachine] as const,
+/** Downloads and credentials: the nodes to choose from, the chosen one and its write-only provider credentials. */
+export interface DownloadNode {
+  nodes: { name: string; label: string }[];
+  machine: string;
+  problem: string;
+  available: boolean;
+  credentials: CredentialEntry[];
+}
+
+/** One group's settings; `choice` is General's model-files node (`file_machine`) or Downloads' node (`machine`). */
+export const settingsQuery = (choice: string, page = 'general') => ({
+  queryKey: ['settings', page, choice] as const,
   queryFn: () => {
-    const asked = new URLSearchParams(page === 'general' ? (fileMachine ? { file_machine: fileMachine } : {}) : { page });
+    const asked = new URLSearchParams(page === 'general' ? (choice ? { file_machine: choice } : {})
+      : page === 'downloads' && choice ? { page, machine: choice } : { page });
     return apiFetch<GeneralSettings>(`/api/v1/settings${asked.size ? `?${asked}` : ''}`);
   },
 });

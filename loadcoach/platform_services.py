@@ -95,7 +95,7 @@ class PlatformServices:
             return self.images and self.downloads
         if path.startswith(('/hub', '/downloads')):
             return self.downloads
-        if path.startswith(('/chat/images', '/models/images', '/mirrorwall-', '/settings/image', '/mirrorwall/')):
+        if path.startswith(('/chat/images', '/models/images', '/mirrorwall-', '/settings/image', '/api/v1/settings/image', '/mirrorwall/')):
             return self.images
         if path.startswith(('/voice', '/system/voice', '/chat/speech', '/chat/transcribe')):
             return self.speech

@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { CredentialForms } from '../../components/CredentialForms';
 import { DisclosureCard } from '../../components/DisclosureCard';
 import { MachineValues } from '../../components/MachineValues';
+import { Labelled } from '../../components/Labelled';
+import { NativeSelect } from '../../components/NativeSelect';
 import { SessionForm } from '../../components/SessionForm';
 import { Table, Td, Th, Tr } from '../../components/Table';
 import { formatInstant, type TimePreferences } from '../../time';
-import type { GeneralSettings } from './api';
+import type { DownloadNode, GeneralSettings } from './api';
 
 /** Per-node settings: what each compute node holds for this group's settings. Each is changed on Compute nodes. */
 export function NodeSettings({ nodes }: { nodes: GeneralSettings['nodes'] }) {
@@ -108,6 +110,32 @@ export function Security({ found, preferences }: { found: GeneralSettings; prefe
         <p className="m-0">Cookie security and browser origins are controlled by the machine files. <a href="/settings/machine">Inspect machine configuration</a> before changing listeners or proxy settings.</p>
       </DisclosureCard>
       <MachineValues programs={found.machine_values ?? []} node="front" preferences={preferences} />
+    </>
+  );
+}
+
+/**
+ * Downloads and credentials' node card and its provider credentials: they stay on the chosen node and are read for
+ * each operation. Choosing a node shows it at once; saving a credential posts straight to that node.
+ */
+export function Downloads({ found, choose, preferences, refused, words, changedOnly }: {
+  found: DownloadNode; choose: (node: string) => void; preferences: TimePreferences; refused: string; words: string[]; changedOnly: boolean;
+}) {
+  const filtering = words.length > 0 || changedOnly;
+  return (
+    <>
+      {!filtering && (
+        <Card title="Download node">
+          <Labelled id="download-machine" label="Node" className="max-w-md">
+            <NativeSelect id="download-machine" value={found.machine} disabled={!found.nodes.length}
+              choices={found.nodes.map((node) => ({ value: node.name, label: node.label }))} onChange={(event) => choose(event.target.value)} />
+          </Labelled>
+          <p className="mb-0 mt-3 text-sm text-text-muted">Provider credentials stay on this node and are read for each operation. Configured token-file paths stay in its machine file. Set its download storage folder in <a href={`/settings?file_machine=${encodeURIComponent(found.machine)}`}>Model files</a>. <a href="/settings">Platform services</a> controls whether model downloads are enabled.</p>
+        </Card>
+      )}
+      {found.problem && <Alert tone="warning" title={found.problem} />}
+      <CredentialForms title="Download credentials" base={`/settings/downloads/${encodeURIComponent(found.machine)}/credentials`} program="loadcoach"
+        entries={found.credentials} preferences={preferences} refused={refused} available={found.available} words={words} changedOnly={changedOnly} />
     </>
   );
 }

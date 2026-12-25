@@ -125,8 +125,8 @@ def test_fixed_fit_selection_survives_type_filter_and_navigation_permissions(des
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         folder=Path('data/qualification/model-image-settings-20261027');page.screenshot(path=str(folder/f'fit-{width}.png'),full_page=True)
         page.goto('http://console.test/settings/image')
-        assert page.get_by_role('navigation',name='Settings pages').is_visible() if width==1440 else True
-        assert page.locator('#site-sidebar a[href="/settings/image"][aria-current="page"]').count()==1
-        assert page.locator('#mobile-navigation a[href="/settings/image"][aria-current="page"]').count()==1
+        playwright.expect(page.get_by_role('switch',name='Allow personal adult-preview opt-in')).to_be_visible()
+        assert page.locator('a[href="/settings/image"][aria-current="page"]').count()>=1
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         assert not errors
         browser.close()

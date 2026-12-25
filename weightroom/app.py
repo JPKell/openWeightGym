@@ -4152,6 +4152,16 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                                              for row in settings_views.node_rows(machine['name'], reported.get('programs', []), section))
             if reported.get('unavailable'):
                 body['nodes']['unavailable'].append(machine['name'])
+        if section == 'downloads':
+            from weightroom.download_views import context as download_context_for
+            nodes = [*choices, {'name': 'front', 'state': 'ready'}]
+            machine = request.query_params.get('machine') or nodes[0]['name']
+            found_downloads = await download_context_for(ask, person, nodes, machine)
+            chosen = next((answer.json().get('programs', []) for one, answer in zip(choices, answers) if one['name'] == machine and answer.is_success), [])
+            body['sections'] = settings_views.sections_view(settings_views.filtered(chosen, 'downloads'), THIRD_PARTY_SERVICES)
+            body['downloads'] = {'nodes': [{'name': one['name'], 'label': display.node_label(one['name'])} for one in nodes], 'machine': machine,
+                                 'problem': found_downloads['download_problem'], 'available': found_downloads['download_available'],
+                                 'credentials': settings_views.credentials_view(found_downloads['download_credentials'], found_downloads['download_status'])}
         if section == 'retention':
             days = next((row['value'] for program in programs if program['program'] == 'turnstile'
                          for row in program['settings'] if row['name'] == 'keep_days'), None)
@@ -4171,17 +4181,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """`POST /api/v1/settings/{program}`: save one program's typed values, or take one change away.
 
         The body is `{"values": {name: text or true/false}, "services": [names], "reset": name}`; only values that
-        differ from what holds now are sent on, as the settings forms do. A value the setting cannot take is 422
-        `validation_failed` with `details.fields`."""
+        differ from what holds now are sent on, as the settings forms do. LoadCoach and Spotter are saved on one node,
+        named by `"node"` (Downloads and credentials). A value the setting cannot take is 422 `validation_failed`
+        with `details.fields`."""
         program = request.path_params["program"]
         if 'manage-settings' not in person.can:
             return suite_errors.error_response(403, "forbidden", "Your account may not manage settings.")
-        if program in ('loadcoach', 'spotter', 'voice', 'voice-gateway', 'machines'):
-            return suite_errors.error_response(400, "bad_request", "That program's settings are saved on its own page.")
         try:
             body = json.loads(await request.body() or b'{}')
         except ValueError:
             body = None
+        node = body.get('node', '') if isinstance(body, dict) else ''
+        if not isinstance(node, str) or bool(node) != (program in ('loadcoach', 'spotter')) or program in ('voice', 'voice-gateway', 'machines'):
+            return suite_errors.error_response(400, "bad_request", "That program's settings are saved on its own page." if not node
+                                               else "Only LoadCoach and Spotter are saved on a node.")
+        settings_path = "/turnstile/machines/" + quote(node, safe="") + "/settings" if node else "/loadcoach/settings"
         values, services, reset = (body.get('values', {}), body.get('services'), body.get('reset', '')) if isinstance(body, dict) else (None, None, None)
         if not isinstance(values, dict) or not isinstance(reset, str) or services is not None and not isinstance(services, list) \
                 or not all(isinstance(value, str | bool) for value in values.values()):
@@ -4192,7 +4206,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             form.update({f"third-party-{name}": 'on' for name in services if isinstance(name, str)})
         if reset:
             form['reset'] = reset
-        found = await api_fetch(person, "/loadcoach/settings")
+        found = await api_fetch(person, settings_path)
         if isinstance(found, Response):
             return found
         settings = next((one["settings"] for one in found["programs"] if one["program"] == program), None)
@@ -4206,7 +4220,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return suite_errors.error_response(422, "validation_failed", str(why))
         if not asked:
             return JSONResponse({'said': 'Nothing was changed.', 'changed': []})
-        answer = await ask("POST", "/loadcoach/settings/" + quote(program, safe=""), person.key, json=asked)
+        answer = await ask("POST", settings_path + "/" + quote(program, safe=""), person.key, json=asked)
         if answer.status_code not in (200, 202):
             try:
                 message = answer.json()["error"]["message"]
@@ -4257,75 +4271,49 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                      'Saved. Restart LoadCoach on that machine to apply the file paths.')
 
     async def settings_page(request: Request, person: Person, said: str = "", failed: bool = False, typed_in: dict | None = None, opened: str = "", settings_section: str = "", **unused) -> Response:
-        """Downloads and credentials (the last settings group drawn by Jinja), with secret fields removed; Machine
-        configuration and Settings history have their own pages, and the React groups are sent their message."""
+        """Every settings group is a React console page now (phase 11): a Jinja form that lands here, or an old
+        address, is sent there with its message and node."""
         if 'manage-settings' not in person.can:
             return page(request, 'refused.html', person, status=403, why='Your account may not manage settings.')
         section = settings_section or request.path_params.get('section', 'general')
         if section not in settings_views.PAGES:
             return page(request, 'refused.html', person, status=404, why='That settings page does not exist.')
-        if section == 'machine':  # the React console's page now (phase 11)
+        if section == 'machine':
             return go('/settings/machine?' + urlencode({'said': said} if said else {}))
         if section == 'history':
             return await settings_history_page(request, person)
-        if section in settings_views.GROUPS:  # the React console's pages now (phase 11): a failed save lands there with its message
-            query = {'said': said or request.query_params.get('said', ''), 'failed': '1' if failed else '',
-                     'file_machine': (typed_in or {}).get('file_machine', '') or request.query_params.get('file_machine', '')}
-            return go(settings_views.PAGES[section][1] + '?' + urlencode({name: value for name, value in query.items() if value}))
-        try:
-            found = await fetch(request, person, "/loadcoach/settings")
-        except ServiceUnavailable:
-            found = {'programs': []}
-        if isinstance(found, Response):
-            return found
-        found['programs'] = settings_views.filtered(control_node_programs(found['programs']), section)
-        nodes = await ask('GET', '/turnstile/machines', person.key)
-        summaries = []
-        node_programs = {}
-        unavailable = []
-        choices = nodes.json().get('machines', []) if nodes.is_success else []
-        responses = await asyncio.gather(*(ask('GET', '/turnstile/machines/' + quote(machine['name'], safe='') + '/settings', person.key) for machine in choices))
-        for machine, response in zip(choices, responses):
-            if response.is_success:
-                body = response.json()
-                node_programs[machine['name']] = body.get('programs', [])
-                summaries.extend(settings_views.node_rows(machine['name'], body.get('programs', []), section))
-                if body.get('unavailable'): unavailable.append(machine['name'])
-            else:
-                unavailable.append(machine['name'])
-        download_context, selected = {}, ''
-        if section == 'downloads':
-            from weightroom.download_views import context as download_context_for
-            choices = [*choices, {'name': 'front', 'state': 'ready'}]
-            selected = (typed_in or {}).get('machine') or request.query_params.get('machine') or (choices[0]['name'] if choices else '')
-            download_context = await download_context_for(ask, person, choices, selected, getattr(request.state, 'download_refused', ''))
-            found['programs'] = settings_views.filtered(node_programs.get(selected, []), 'downloads')
-        return page(request, 'settings_group.html', person, status=400 if failed else 200,
-                    settings_title=settings_views.PAGES[section][0], settings_section=section,
-                    settings_return_to=settings_views.PAGES[section][1], programs=found['programs'],
-                    node_settings=summaries, unavailable_nodes=unavailable, selected_machine=selected, **download_context,
-                    said=said or request.query_params.get('said', ''), failed=failed,
-                    typed_in=typed_in or {}, opened=opened or request.query_params.get('open', ''))
+        typed = typed_in or {}
+        query = {'said': said or request.query_params.get('said', ''), 'failed': '1' if failed else '',
+                 'file_machine': typed.get('file_machine', '') or request.query_params.get('file_machine', ''),
+                 'machine': typed.get('machine', '') or request.query_params.get('machine', '') if section == 'downloads' else ''}
+        return go(settings_views.PAGES[section][1] + '?' + urlencode({name: value for name, value in query.items() if value}))
 
-    async def image_settings_page(request: Request, person: Person) -> Response:
-        """Edit the existing platform image policy without changing personal consent."""
+    async def image_settings_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/settings/image`: the platform preview policy — whether people may opt in to adult Civitai previews
+        (`allowed`), whether that differs from the file (`changed`) and whether downloads are on (`downloads`; without
+        them there is no policy to set). `POST {"adult_previews": true|false}` saves it at once."""
         if 'manage-settings' not in person.can:
-            return Response('You may not manage image settings.', status_code=403)
+            return suite_errors.error_response(403, "forbidden", "You may not manage image settings.")
         if request.method == 'POST':
-            form = await typed(request)
-            answer = await ask('POST', '/loadcoach/settings/turnstile', person.key,
-                               json={'image_adult_previews': form.get('adult_previews') == 'yes'})
+            try:
+                body = json.loads(await request.body() or b'{}')
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or not isinstance(body.get('adult_previews'), bool):
+                return suite_errors.error_response(400, "bad_request", "Send adult_previews as true or false.")
+            answer = await ask('POST', '/loadcoach/settings/turnstile', person.key or '', json={'image_adult_previews': body['adult_previews']})
             if not answer.is_success:
-                return page(request, 'refused.html', person, status=answer.status_code,
-                            why=answer.json()['error']['message'])
-            return go('/settings/image?said=' + quote('Image settings saved.'))
-        preferences = await fetch(request, person, '/mirrorwall/preferences')
+                return suite_errors.error_response(answer.status_code if answer.status_code < 500 else 503,
+                                                   API_CODES.get(answer.status_code, 'dependency_unavailable'), answer.json()['error']['message'])
+            return JSONResponse({'said': 'Image settings saved.'})
+        preferences = await api_fetch(person, '/mirrorwall/preferences')
         if isinstance(preferences, Response):
             return preferences
-        report = await ask('GET', '/loadcoach/settings', person.key)
-        policy_changed = any(row.get('changed') for program in (report.json().get('programs', []) if report.is_success else []) if program['program'] == 'turnstile' for row in program['settings'] if row['name'] == 'image_adult_previews')
-        return page(request, 'image_settings.html', person, preferences=preferences, policy_changed=policy_changed,
-                    said=request.query_params.get('said', ''))
+        report = await ask('GET', '/loadcoach/settings', person.key or '')
+        changed = any(row.get('changed') for program in (report.json().get('programs', []) if report.is_success else [])
+                      if program['program'] == 'turnstile' for row in program['settings'] if row['name'] == 'image_adult_previews')
+        return JSONResponse({'downloads': platform().downloads, 'allowed': bool(preferences.get('adult_previews_allowed')), 'changed': changed},
+                            headers={'Cache-Control': 'no-store'})
 
     async def change_file_locations(request: Request, person: Person) -> Response:
         """Validate and save the selected node's model storage root, from a form (scripts and tests; the page uses the API).
@@ -6828,9 +6816,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     from weightroom.response_views import routes as response_routes
     from weightroom.extraction_views import routes as extraction_routes
     from weightroom.download_views import routes as download_routes
-    async def render_downloads(request, person, *args, **kwargs):
-        """Render provider credential feedback within Download settings."""
-        return await settings_page(request, person, *args, settings_section="downloads", **kwargs)
     from weightroom.classifier_views import routes as classifier_routes
 
     from weightroom.remote_views import routes as remote_routes
@@ -6855,7 +6840,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *image_routes(for_people, page, ask, model_api),
             *audio_routes(for_people, page, ask, model_api, lambda: settings, platform, refresh_settings=in_step, content_limits=content_limits),
             *extraction_routes(for_people, page, ask, content_limits),
-            *download_routes(for_people, typed, go, ask, render_downloads),
+            *download_routes(for_people, typed, go, ask),
             *response_routes(for_people, for_api, web_page, page, response_store),
             *classifier_routes(for_people, page, ask, platform),
             *account_routes(for_people, page, ask, typed, go, platform, conversations.state.workflows,
@@ -6898,8 +6883,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/system/voice/{action}', voice_admin_do),
             route('/system/voice/{action}', voice_admin_do, 'POST'),
             route("/compute-nodes", compute_nodes_page),
-            route('/settings/image', image_settings_page),
-            route('/settings/image', image_settings_page, 'POST'),
+            route('/settings/image', web_page),  # moved to the React console; before `{section}`
             route('/settings/retention/prune-log', prune_event_log, 'POST'),
             # The settings groups drawn by the React console (phase 11); before `{section}`, which would take them.
             *(route(settings_views.PAGES[name][1], web_page) for name in settings_views.GROUPS if name != 'general'),
@@ -7040,6 +7024,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/chat/{ref}/stream", for_api(chat_stream_api)),
             Route("/api/v1/settings", for_api(general_settings_api)),
             Route("/api/v1/settings/machine", for_api(machine_settings_api)),
+            Route("/api/v1/settings/image", for_api(image_settings_api), methods=["GET", "POST"]),
             Route("/api/v1/settings/history", for_api(settings_history_api), methods=["GET", "POST"]),
             Route("/api/v1/settings/model-files", for_api(model_files_api), methods=["POST"]),
             Route("/api/v1/settings/{program}", for_api(settings_save_api), methods=["POST"]),

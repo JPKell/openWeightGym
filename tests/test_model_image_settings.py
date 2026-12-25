@@ -20,18 +20,22 @@ from weightroom.schedules import ScheduleWorker
 def test_image_policy_uses_existing_authority_and_does_not_opt_users_in(desk):
     server, wire, _ = desk
     sign_in(server,'pat')
-    assert server.get('/settings/image').status_code==403
-    assert server.post('/settings/image',data={'adult_previews':'yes'}).status_code==403
+    assert server.get('/api/v1/settings/image').status_code==403
+    assert server.post('/api/v1/settings/image',json={'adult_previews':True}).status_code==403
     wire.front.state.console_settings.changes.seen('turnstile',{'image_adult_previews':{'value':False}})
     sign_in(server,'jordan')
     assert server.get('/settings/image').status_code==200
-    assert server.post('/settings/image',data={'adult_previews':'yes'}).status_code==200
+    assert server.get('/api/v1/settings/image').json()['allowed'] is False
+    assert server.post('/api/v1/settings/image',json={'adult_previews':'yes'}).status_code==400
+    saved=server.post('/api/v1/settings/image',json={'adult_previews':True})
+    assert saved.status_code==200 and saved.json()=={'said':'Image settings saved.'}
     policy=wire.front.state.mirrorwall.adult_previews_allowed
     assert policy() is True
+    assert server.get('/api/v1/settings/image').json()['allowed'] is True
     assert wire.front.state.mirrorwall.store.preferences('another-owner').get('adult_previews',False) is False
-    assert server.post('/settings/image',data={}).status_code==200
+    assert server.post('/api/v1/settings/image',json={'adult_previews':False}).status_code==200
     assert policy() is False
-    assert 'name="value-image_adult_previews"' not in server.get('/settings').text
+    assert 'image_adult_previews' not in str(server.get('/api/v1/settings').json()['sections'])
 
 
 def test_encoder_relocation_preserves_ids_shared_consumers_and_recovers_after_removal(tmp_path):

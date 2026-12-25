@@ -21,7 +21,7 @@ PAGES = {
     'history': ('Settings history', '/settings/history'),
 }
 SURFACES = {'compute_nodes.html':'/compute-nodes', 'voice_admin.html':'/system/voice',
-            'soundroom_system.html':'/system/audio', 'image_settings.html':'/settings/image',
+            'soundroom_system.html':'/system/audio',
             'tools.html':'/tools', 'allowances.html':'/allowances'}
 RETURNS = {url for _, url in PAGES.values()} | {'/tools', '/allowances'}
 
@@ -140,7 +140,7 @@ def sections_view(programs: list[dict[str, Any]], third_party_services: tuple[tu
 
 # ---- The other settings groups (phase 11): Requests and queue … Video settings share the General page.
 
-GROUPS = ('general', 'requests', 'retention', 'alerts', 'security', 'limits', 'video')
+GROUPS = ('general', 'requests', 'retention', 'alerts', 'security', 'limits', 'video', 'downloads')
 SECURITY_NAMES = ('secure', 'origins', 'trusted_proxies')
 TIERS = {'now': 'Live', 'restart': 'Needs restart', 'file': 'File only'}
 

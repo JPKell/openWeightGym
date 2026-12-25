@@ -7,7 +7,7 @@ from starlette.routing import Route
 from loadcoach.download_keys import contracts
 
 
-async def context(ask, person, choices, machine, refused=''):
+async def context(ask, person, choices, machine):
     """Read fresh presence metadata; an unavailable node never becomes an empty credential."""
     selected = next((row for row in choices if row['name'] == machine), None)
     problem, status = '', {}
@@ -21,13 +21,13 @@ async def context(ask, person, choices, machine, refused=''):
         problem = 'Select a configured node to manage its download credentials.'
     return {'download_credentials': contracts(),
             'download_status': {entry.name: {**status.get(entry.name, {'saved': False, 'changed': None, 'unavailable': True}),
-                                            'unavailable': bool(status.get(entry.name, {}).get('refused')) or entry.name not in status,
-                                            'refused': entry.name == refused} for entry in contracts()},
+                                            'unavailable': bool(status.get(entry.name, {}).get('refused')) or entry.name not in status}
+                                for entry in contracts()},
             'download_available': bool(selected and not problem), 'download_problem': problem,
             'download_choices': choices}
 
 
-def routes(for_people, typed, go, ask, render):
+def routes(for_people, typed, go, ask):
     """Only settings administrators may submit credentials, directly to the chosen node."""
     async def credential(request, person):
         """Require settings permission before changing a node-owned provider credential."""
@@ -39,10 +39,10 @@ def routes(for_people, typed, go, ask, render):
         form = await typed(request)
         answer = await ask('POST', '/turnstile/machines/' + quote(machine, safe='') + '/download-credentials', person.key,
                            json={'kind': kind, 'operation': form.get('operation', 'save'), 'credential': form.get('credential', '')})
+        back = '/settings/downloads?machine=' + quote(machine, safe='') + '&said='
         if not answer.is_success:
-            request.state.download_refused = kind
             why = answer.json().get('error', {}).get('message', 'The node could not save this credential.')
-            return await render(request, person, why, True, typed_in={'machine': machine})
+            return go(back + quote(why) + '&failed=1&refused=' + quote(kind))
         message = 'Credential removed.' if form.get('operation') == 'remove' else 'Credential saved. Blank fields keep the current value.'
-        return go('/settings/downloads?machine=' + quote(machine, safe='') + '&said=' + quote(message))
+        return go(back + quote(message))
     return [Route('/settings/downloads/{machine}/credentials/{kind}', for_people(credential), methods=['POST'])]

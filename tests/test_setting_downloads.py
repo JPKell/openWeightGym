@@ -4,9 +4,9 @@ import json
 import os
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
-from html.parser import HTMLParser
 
 from loadcoach.config import Config
 from loadcoach.download_keys import DownloadKeys, contracts
@@ -154,23 +154,6 @@ def test_cap_is_live_in_actual_downloads_and_effective_report(fake_llama_server,
             assert caller.post('/loadcoach/downloads/stop',headers=admin,params=params,json={'path':row['path']}).status_code==200
 
 
-def fields(markup):
-    class Fields(HTMLParser):
-        def __init__(self):
-            super().__init__(); self.values={}; self.select=None
-        def handle_starttag(self,tag,attrs):
-            attrs=dict(attrs)
-            if attrs.get('id'):
-                self.values[attrs['id']]=attrs
-            if tag=='select':self.select=attrs.get('id')
-            if tag=='option' and self.select:
-                self.values[self.select].setdefault('value',attrs.get('value',''))
-                if 'selected' in attrs:self.values[self.select]['value']=attrs.get('value','')
-        def handle_endtag(self,tag):
-            if tag=='select':self.select=None
-    parser=Fields(); parser.feed(markup); return parser.values
-
-
 def reported(switch):
     from loadcoach.settings import said
     changes=Changes(switch.wire.app.state.databases.database('loadcoach.core'))
@@ -179,55 +162,69 @@ def reported(switch):
     finally:changes.db.close()
 
 
+def downloads(browser, machine=''):
+    """Downloads and credentials as the React page reads it."""
+    return browser.get('/api/v1/settings?page=downloads'+('&machine='+machine if machine else '')).json()
+
+
 def selected(browser):
-    return fields(browser.get('/settings/downloads').text)['download-machine']['value']
+    return downloads(browser)['downloads']['machine']
+
+
+def posted(browser, path, data):
+    """A credential form post: it goes back to the page, saying what happened (and `failed=1` when refused)."""
+    reply=browser.post(path,data=data,follow_redirects=False)
+    assert reply.status_code==303,(reply.status_code,reply.text[:300])
+    return unquote(reply.headers['location'])
+
+
+def credential(browser, machine, name):
+    return next(one for one in downloads(browser,machine)['downloads']['credentials'] if one['name']==name)
 
 
 def test_native_download_forms_and_empty_save_preserve_file(desk):
     browser,switch,users=desk;reported(switch);sign_in(browser,'jordan');name=selected(browser)
     path=f'/settings/downloads/{name}/credentials/hub_token'
-    saved=browser.post(path,data={'operation':'save','credential':'fake-node-token'})
-    assert saved.status_code==200 and 'fake-node-token' not in saved.text
-    blank=browser.post(path,data={'operation':'save','credential':''})
-    assert blank.status_code==200 and 'Saved' in blank.text
-    invalid=browser.post(path,data={'operation':'save','credential':'fake\nnever-refill'})
-    assert invalid.status_code==400 and 'fake' not in invalid.text
+    saved=posted(browser,path,{'operation':'save','credential':'fake-node-token'})
+    assert saved.startswith(f'/settings/downloads?machine={name}&said=Credential saved') and 'fake-node-token' not in saved
+    assert credential(browser,name,'hub_token')['saved'] is True
+    blank=posted(browser,path,{'operation':'save','credential':''})
+    assert 'failed' not in blank and credential(browser,name,'hub_token')['saved'] is True
+    invalid=posted(browser,path,{'operation':'save','credential':'fake\nnever-refill'})
+    assert 'failed=1' in invalid and 'refused=hub_token' in invalid and 'fake' not in invalid
     assert 'fake-node-token' not in browser.get('/settings/history?export=json').text
-    saved=browser.post('/settings/loadcoach',data={'return_to':'/settings/downloads','machine':name,'value-downloads_at_once':'2'})
-    assert saved.status_code==200 and 'Downloads and credentials' in saved.text
-    controls=fields(saved.text)
-    assert 'setting-loadcoach-downloads_at_once' in controls, sorted(controls)
-    control=controls['setting-loadcoach-downloads_at_once']
-    assert control['value']=='2'
+    assert 'fake-node-token' not in str(downloads(browser,name))
+    saved=browser.post('/api/v1/settings/loadcoach',json={'values':{'downloads_at_once':'2'},'node':name})
+    assert saved.status_code==200,saved.text
+    assert browser.post('/api/v1/settings/loadcoach',json={'values':{'downloads_at_once':'2'}}).status_code==400
+    rows={row['id']:row for section in downloads(browser,name)['sections'] for program in section['programs'] for row in program['settings']}
+    assert rows['setting-loadcoach-downloads_at_once']['value']=='2', sorted(rows)
 
 
 def test_download_settings_include_control_node_and_work_without_compute(desk, tmp_path):
     browser,switch,users=desk;reported(switch);sign_in(browser,'jordan')
     compute=selected(browser)
-    page=browser.get('/settings/downloads?machine=front')
-    assert page.status_code==200
-    assert f'<option value="{compute}"' in page.text
-    assert '<option value="front" selected>' in page.text
-    assert 'Download credentials are unavailable' not in page.text
+    assert browser.get('/settings/downloads?machine=front').status_code==200
+    found=downloads(browser,'front')['downloads']
+    assert {compute,'front'}<={node['name'] for node in found['nodes']} and found['machine']=='front'
+    assert found['problem']=='' and found['available'] is True
     endpoint='/settings/downloads/front/credentials/hub_token'
     switch.off=True
-    for credential in ['fake-control-token', '']:
-        saved=browser.post(endpoint,data={'operation':'save','credential':credential})
-        assert saved.status_code==200 and 'Saved' in saved.text
-        assert fields(saved.text)['download-machine']['value']=='front'
-        assert 'fake-control-token' not in saved.text
+    for typed in ['fake-control-token', '']:
+        saved=posted(browser,endpoint,{'operation':'save','credential':typed})
+        assert saved.startswith('/settings/downloads?machine=front&said=Credential saved') and 'fake-control-token' not in saved
     token=tmp_path/'huggingface.token'
     assert token.read_text().strip()=='fake-control-token'
     assert token.stat().st_mode & 0o777 == 0o600
-    invalid=browser.post(endpoint,data={'operation':'save','credential':'fake\nrefused'})
-    assert invalid.status_code==400 and 'fake' not in invalid.text
-    assert fields(invalid.text)['download-machine']['value']=='front'
+    invalid=posted(browser,endpoint,{'operation':'save','credential':'fake\nrefused'})
+    assert invalid.startswith('/settings/downloads?machine=front&') and 'failed=1' in invalid and 'fake' not in invalid
     assert token.read_text().strip()=='fake-control-token'
     assert 'fake-control-token' not in browser.get('/settings/history?export=json').text
-    assert browser.post(endpoint,data={'operation':'remove'}).status_code==200
+    assert 'failed' not in posted(browser,endpoint,{'operation':'remove'})
     assert not token.exists()
     sign_in(browser,'pat')
     assert browser.post(endpoint,data={'operation':'save','credential':'fake-denied'}).status_code==403
+    assert browser.get('/api/v1/settings?page=downloads').status_code==403
     import httpx
     async def direct_access():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=switch.front),base_url='http://front:8442') as api:
@@ -248,12 +245,13 @@ def test_download_controls_fit_and_refused_values_are_not_retained(desk,width,ma
         try:
             url='http://console.test/settings/downloads'+('?machine='+machine if machine else '')
             page.set_viewport_size({'width':width,'height':1000});page.goto(url)
-            assert page.locator('#download-machine option[value="front"]').count()==1
-            heading=page.locator('summary').filter(has_text='Download credentials');heading.click()
+            playwright.expect(page.locator('#download-machine option[value="front"]')).to_have_count(1)
+            page.locator('summary').filter(has_text='Download credentials').click()
             field=page.locator('#credential-loadcoach-hub_token')
             playwright.expect(field).to_be_visible()
             field.fill('fake-browser-provider-token')
-            form=field.locator('xpath=ancestor::form');form.get_by_role('button',name='Save credential',exact=True).click()
+            page.locator('form').filter(has=field).get_by_role('button',name='Save credential',exact=True).click()
+            playwright.expect(page.get_by_text('Credential saved.',exact=False)).to_be_visible()
             page.goto(url)
             page.locator('summary').filter(has_text='Download credentials').click()
             playwright.expect(field).to_have_value('')
@@ -294,14 +292,15 @@ def test_audio_packages_share_transfer_slots_and_read_token_after_wait(tmp_path,
 def test_offline_save_does_not_queue_or_replace_credentials(desk):
     browser,switch,users=desk;reported(switch);sign_in(browser,'jordan');name=selected(browser)
     endpoint=f'/settings/downloads/{name}/credentials/hub_token'
-    assert browser.post(endpoint,data={'credential':'fake-existing','operation':'save'}).status_code==200
+    assert 'failed' not in posted(browser,endpoint,{'credential':'fake-existing','operation':'save'})
     switch.off=True
-    failed=browser.post(endpoint,data={'credential':'fake-offline-change','operation':'save'})
-    assert failed.status_code==503 and 'fake-offline-change' not in failed.text
+    failed=browser.post(endpoint,data={'credential':'fake-offline-change','operation':'save'},follow_redirects=False)
+    assert 'fake-offline-change' not in failed.text+failed.headers.get('location','')
+    assert failed.status_code==503 or 'failed=1' in failed.headers['location']
     raw=switch.front.state.console_settings.changes.db.execute('SELECT value FROM settings_changed').fetchall()
     assert 'fake-offline-change' not in str(raw)
     switch.off=False
-    assert 'Saved' in browser.get('/settings/downloads').text
+    assert credential(browser,name,'hub_token')['saved'] is True
     # The upstream key remains the earlier one when the real provider reader runs again.
     browser.get('/hub?repository='+switch.hub.repository)
     authenticated=[headers.get('authorization') for host,path,headers in switch.hub.seen if host=='huggingface.co']
@@ -316,8 +315,8 @@ def test_civitai_credential_is_read_at_each_provider_operation(desk,monkeypatch)
     monkeypatch.setattr('mirrorwall.civitai.search',search)
     endpoint=f'/settings/downloads/{name}/credentials/civitai_token'
     for token in ['fake-civitai-first','fake-civitai-second']:
-        saved=browser.post(endpoint,data={'credential':token,'operation':'save'})
-        assert saved.status_code==200 and token not in saved.text
+        saved=posted(browser,endpoint,{'credential':token,'operation':'save'})
+        assert 'failed' not in saved and token not in saved
         # This is the existing real provider-discovery route on the selected node.
         import httpx
         async def discover():

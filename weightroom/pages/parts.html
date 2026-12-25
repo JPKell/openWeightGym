@@ -162,15 +162,5 @@
 </div>
 {% endmacro %}
 
-{% macro settings_node_summary(rows, unavailable=()) %}
-{% call card('Per-node settings', open=false, key='settings:per-node') %}
-<p class="form-hint">Each node keeps its own values. Open Compute nodes to change them.</p>
-{% if unavailable %}<p class="text-warning" role="status">Not answering: {{ unavailable|join(', ') }}. Their last reported values may be shown.</p>{% endif %}
-<div class="table-responsive"><table class="table table-sm" aria-label="Per-node settings"><thead><tr><th>Node</th><th>Setting</th><th>Value</th><th>Applies</th></tr></thead><tbody>
-{% for row in rows %}<tr data-setting-row data-setting-changed="{{ 'true' if row.setting.changed else 'false' }}"><th scope="row"><a href="/compute-nodes?machine={{ row.node|urlencode }}">{{ row.node }}</a></th><td>{{ row.label }}</td><td class="wrap"><code>{{ row.value_text }}</code></td><td>{{ 'After restart' if row.setting.when == 'restart' else 'Live' }}</td></tr>{% else %}{{ empty_row(4, 'No node values reported for this section.') }}{% endfor %}
-</tbody></table></div>
-{% endcall %}
-{% endmacro %}
-
 {# An amount in USD to four places, exact to six in its title. #}
 {% macro money(value) %}<span title="{{ '$%.6f'|format(value) }} USD">${{ '{:,.4f}'.format(value) }}</span>{% endmacro %}

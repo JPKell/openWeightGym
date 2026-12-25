@@ -54,7 +54,7 @@ only** narrow the values, and all three are kept in the address.
 **Settings history** lists every recorded change and reads it again every 15 seconds; what you type into
 **Import JSON** stays while it does. **Revert change** and **Confirm import** each ask a second time.
 
-**Downloads and credentials → Download node** lists the control node and every configured compute node. Choose a node, then save its provider credentials. To download onto the control node, first set its storage folder under **General settings → Model file locations**; download destinations come from configured storage.
+**Downloads and credentials → Download node** lists the control node and every configured compute node. Choosing a node shows its own download settings and credentials at once (the **Choose node** button is gone) and keeps it in the address; a section saves on that node. Save each provider credential on its own; a refused one is marked beside its field. To download onto the control node, first set its storage folder under **General settings → Model file locations**; download destinations come from configured storage.
 
 **Security and sign-in → Connection security** shows how Turnstile listens. These settings are
 file-only (`[turnstile]` in the control node's `settings/weightroom.toml`) and need a Turnstile
