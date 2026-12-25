@@ -76,34 +76,8 @@ def test_chat_code_and_thinking_retheme_with_readable_text_in_every_palette(desk
         browser.close()
 
 
-def test_reliability_chart_rethemes_without_changing_appearance_mode(desk):
-    from test_console_browser import browser_context
-
-    server, switch, _ = desk
-    sign_in(server, 'jordan')
-    switch.front.state.routing.reliability.record(
-        999, 'jordan', 'sample', ('sample-id', 'sample-fingerprint', ''), 0, 'success')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.goto('http://console.test/reliability')
-        for palette, mode in [('harbour', 'dark'), ('sage', 'dark'), ('ember', 'light')]:
-            change_theme(page, palette, mode)
-            # The live workspace uses native outcome bars, sharing the theme's text/surface tokens.
-            assert page.locator('#reliability-chart').evaluate('''node => {
-                const probe = document.createElement('span');
-                probe.style.color = 'var(--bs-tertiary-bg)'; document.body.append(probe);
-                const expected = getComputedStyle(probe).color; probe.remove();
-                return getComputedStyle(node).color === getComputedStyle(document.body).color &&
-                    [...node.querySelectorAll('.rl-outcome-track')].every(track =>
-                        getComputedStyle(track).backgroundColor === expected);
-            }'''), (palette, mode)
-            assert page.locator('html').get_attribute('data-bs-theme') == mode
-            assert page.locator('html').get_attribute('data-site-theme') == palette
-        browser.close()
-
-
 @pytest.mark.parametrize('width', [1440, 390])
-def test_usage_headers_and_field_groups_follow_the_saved_theme(desk, width):
+def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
     from test_console_browser import browser_context
     server, _, users = desk
     sign_in(server, 'jordan')
@@ -117,22 +91,25 @@ def test_usage_headers_and_field_groups_follow_the_saved_theme(desk, width):
                 page.locator(f'[name=palette][value="{palette}"]').check()
                 page.select_option('#theme-mode', mode)
                 page.get_by_role('button', name='Save theme', exact=True).click()
-                page.goto('http://console.test/usage')
-                page.locator('#usage-breakdown thead th').first.wait_for()  # the report arrives after the page
-                colors = page.evaluate('''() => {
-                    const color = selector => {
-                        const style = getComputedStyle(document.querySelector(selector));
-                        return [style.color, style.backgroundColor];
-                    };
+                # Usage moved to the React console; Model requests keeps a Jinja table and the Limits settings a field group.
+                read = '''selector => {
+                    const style = getComputedStyle(document.querySelector(selector));
                     const root = getComputedStyle(document.documentElement);
                     const sample = document.createElement('span');
                     sample.style.background = root.getPropertyValue('--theme-subtle');
                     document.body.append(sample);
                     const subtle = getComputedStyle(sample).backgroundColor;
                     sample.remove();
-                    return {nav: color('.suite-top'), header: color('main .table thead th'),
-                            field: color('#usage-filters .input-group-text'), subtle};
-                }''')
+                    return [[style.color, style.backgroundColor], [getComputedStyle(document.querySelector('.suite-top')).color,
+                            getComputedStyle(document.querySelector('.suite-top')).backgroundColor], subtle];
+                }'''
+                page.goto('http://console.test/requests')
+                page.locator('main .table thead th').first.wait_for()  # the ledger arrives after the page
+                header, nav, subtle = page.evaluate(read, 'main .table thead th')
+                page.goto('http://console.test/settings/limits')
+                page.locator('.input-group-text').first.wait_for(state='attached')
+                field, _, _ = page.evaluate(read, '.input-group-text')
+                colors = {'nav': nav, 'header': header, 'field': field, 'subtle': subtle}
                 for component in ('nav', 'header', 'field'):
                     assert colors[component][1] == colors['subtle'], (mode, palette, component, colors)
                 for component in ('header', 'field'):

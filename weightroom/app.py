@@ -5136,31 +5136,49 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                              'search_fields': [[group, [list(field) for field in fields]] for group, fields in log_views.SEARCH_FIELDS]},
                             headers={'Cache-Control': 'no-store'})
 
-    async def reliability_page(request: Request, person: Person) -> Response:
-        """Render retained reliability evidence and authorized recovery controls."""
+    async def reliability_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/reliability`: the Reliability report, the last seven days of scored outcomes by model fingerprint and role.
+
+        `q`, `model`, `role`, `fingerprints` (current, all, historical), `issues=1` (only candidates with a fault) and
+        `sort` (attention, rate, faults, model) filter the candidates; with a `model`, `issue_candidate`,
+        `issue_outcome` (error, timeout, empty) and `issue_page` page the requests behind its faults, 50 at a time.
+        Counts follow the caller's log permissions; every recorded instant is an ISO instant in UTC.
+        `export=csv` downloads the shown candidates instead.
+        """
         from weightroom import reliability_views
 
         asked = request.query_params
-        report = await fetch(request, person, '/loadcoach/reliability',
-                             params={**{key: asked[key] for key in ('model', 'role') if asked.get(key)},
-                                     **({'include_issues': '1'} if asked.get('model') and asked.get('export') != 'csv' else {})})
+        csv_wanted = asked.get('export') == 'csv'
+        report = await api_fetch(person, '/loadcoach/reliability',
+                                 params={**{key: asked[key] for key in ('model', 'role') if asked.get(key)},
+                                         **({'include_issues': '1'} if asked.get('model') and not csv_wanted else {})})
         if isinstance(report, Response):
             return report
-        choices = await fetch(request, person, '/loadcoach/event-choices')
-        if isinstance(choices, Response):
-            return choices
-        quality = await fetch(request, person, '/loadcoach/quality')
+        quality = await api_fetch(person, '/loadcoach/quality')
         if isinstance(quality, Response):
             return quality
         view = reliability_views.workspace(report, quality['rows'], asked)
-        if asked.get('export') == 'csv':
-            return Response(reliability_views.export_csv(view['rows'], report.get('compute_unavailable', False)),
-                            media_type='text/csv', headers={'Content-Disposition': 'attachment; filename="reliability.csv"',
-                                                          'Cache-Control': 'no-store'})
-        response = page(request, 'reliability.html', person, reliability=report, view=view, **choices,
-                        said=asked.get('said', ''), failed=asked.get('failed') == '1')
-        response.headers['Cache-Control'] = 'no-store'
-        return response
+        offline = bool(report.get('compute_unavailable', False))
+        if csv_wanted:
+            return Response(reliability_views.export_csv(view['rows'], offline), media_type='text/csv',
+                            headers={'Content-Disposition': 'attachment; filename="reliability.csv"', 'Cache-Control': 'no-store'})
+        choices = await api_fetch(person, '/loadcoach/event-choices')
+        models = [] if isinstance(choices, Response) else choices.get('choices', {}).get('model', [])
+
+        def instant(at: object) -> str | None:
+            """A recorded epoch as an ISO instant in UTC."""
+            return datetime.fromtimestamp(at, timezone.utc).isoformat() if isinstance(at, (int, float)) and not isinstance(at, bool) else None
+
+        rows = [{**{key: value for key, value in row.items() if key not in ('issue_requests', 'epoch')}, 'last_at': instant(row.get('last_at'))}
+                for row in view['rows']]
+        issues = view['issue_view']
+        if issues is not None:
+            issues = {**issues, 'rows': [{**one, 'at': instant(one.get('at'))} for one in issues['rows']]}
+        return JSONResponse({'scope': report.get('scope', ''), 'window_days': report.get('window_days', 7),
+                             'sample_limit': report.get('sample_limit', 50), 'compute_unavailable': offline,
+                             'filters': view['filters'], 'summary': view['summary'], 'rows': rows,
+                             'attention': view['attention'], 'quality': view['quality'], 'issues': issues, 'models': models},
+                            headers={'Cache-Control': 'no-store'})
 
     async def reliability_do(request: Request, person: Person) -> Response:
         """Validate and submit a reliability reset or controlled recovery request."""
@@ -6770,7 +6788,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/benchmarks/run/{number}", benchmark_page),
             route("/benchmarks/{section}", benchmark_page),
             route("/benchmarks/{section}", benchmark_do, "POST"),
-            route('/reliability', reliability_page),
             route('/reliability', reliability_do, 'POST'),
             route('/log/reliability', reliability_do, 'POST'),
             route("/allowances", allowances_page),
@@ -6837,6 +6854,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/telemetry", for_api(telemetry_api)),
             Route("/api/v1/alerts", for_api(alerts_api)),
             Route("/api/v1/usage", for_api(usage_api)),
+            Route("/api/v1/reliability", for_api(reliability_api)),
             Route("/api/v1/status", for_api(status_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),

@@ -6,6 +6,7 @@ import { Components } from './pages/Components';
 import { EventLog } from './pages/EventLog';
 import { Fingerprints } from './pages/Fingerprints';
 import { PluginLogs } from './pages/PluginLogs';
+import { Reliability } from './pages/Reliability';
 import { Settings } from './pages/Settings';
 import { Status } from './pages/Status';
 import { Telemetry } from './pages/Telemetry';
@@ -24,6 +25,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/fingerprints': Fingerprints,
   '/log': EventLog,
   '/plugins/activity': PluginLogs,
+  '/reliability': Reliability,
   '/settings': Settings,
   '/status': Status,
   '/system/components': Components,

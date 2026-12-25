@@ -336,8 +336,8 @@ def test_front_owned_pages_remain_available_when_every_loadcoach_is_down(desk):
     assert "Saved benchmark results remain available" in browser.get("/benchmarks").text
     assert "saved-model" in browser.get(f"/benchmarks/run/{number}").text
     # The control node keeps its last fleet inventory, so saved evidence for a model it no longer lists is historical.
-    reliability = browser.get("/reliability?fingerprints=all").text
-    assert "compute is not answering" in reliability and "saved-model" in reliability
+    reliability = browser.get("/api/v1/reliability?fingerprints=all").json()
+    assert [(row["model"], row["current"]) for row in reliability["rows"]] == [("saved-model", False)]
 
 
 def test_a_form_sent_from_another_site_is_refused(desk):

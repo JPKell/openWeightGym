@@ -3,7 +3,7 @@
 import csv
 import io
 import json
-from urllib.parse import urlencode
+from typing import Any
 
 FILTERS = ('model', 'role', 'issues', 'q', 'fingerprints', 'sort')
 ISSUE_FILTERS = ('issue_candidate', 'issue_outcome', 'issue_page')
@@ -15,8 +15,8 @@ def candidate_key(row):
     return json.dumps([row.get('model_id', ''), row['fingerprint'], row['role']], separators=(',', ':'))
 
 
-def issue_workspace(rows, asked, filters):
-    """Page only the faults counted in the currently displayed, authorized candidates."""
+def issue_workspace(rows: list[dict[str, Any]], asked: Any) -> dict[str, Any]:
+    """Page only the faults counted in the currently displayed, authorized candidates, 50 to a page."""
     selected = asked.get('issue_candidate', '')
     outcome = asked.get('issue_outcome', '')
     if outcome not in OUTCOMES:
@@ -29,20 +29,13 @@ def issue_workspace(rows, asked, filters):
         page = max(1, int(asked.get('issue_page', '1')))
     except (ValueError, TypeError):
         page = 1
-    page = min(page, max(1, (len(found) + 49) // 50))
+    pages = max(1, (len(found) + 49) // 50)
+    page = min(page, pages)
     start = (page - 1) * 50
-    query = {**filters, 'issue_candidate': selected, 'issue_outcome': outcome}
-
-    def link(number):
-        """Build an issue-page link while retaining the current reliability filters."""
-        return '/reliability?' + urlencode({**query, 'issue_page': number}) + '#reliability-issues'
-
-    return dict(rows=found[start:start + 50], total=len(found), page=page, start=start + 1 if found else 0,
+    return dict(rows=found[start:start + 50], total=len(found), page=page, pages=pages, start=start + 1 if found else 0,
                 end=min(start + 50, len(found)), selected=selected, outcome=outcome,
                 candidates=[dict(value=candidate_key(row), role=row['role'], fingerprint=row['fingerprint'], current=row['current']) for row in rows],
-                unavailable=bool(selected and not any(candidate_key(row) == selected for row in rows)),
-                previous=link(page - 1) if page > 1 else None,
-                next=link(page + 1) if start + 50 < len(found) else None)
+                unavailable=bool(selected and not any(candidate_key(row) == selected for row in rows)))
 
 
 def faults(row):
@@ -50,7 +43,7 @@ def faults(row):
     return sum(row['counts'].get(kind, 0) for kind in ('error', 'timeout', 'empty'))
 
 
-def workspace(report, quality, asked):
+def workspace(report: dict[str, Any], quality: list[dict[str, Any]], asked: Any) -> dict[str, Any]:
     """Filter only fetched, authorized rows and keep lifetime ratings independent of roles."""
     offline = report.get('compute_unavailable', False)
     fingerprints = asked.get('fingerprints', 'current')
@@ -86,18 +79,11 @@ def workspace(report, quality, asked):
                    excluded=None if offline else sum(row['current'] and row['state'] != 'eligible' for row in rows),
                    regressions=None if offline else sum(row['current'] and row['regression'] for row in rows))
     ratings = [row for row in quality if fingerprint_matches(row) and (not filters['model'] or row['model'] == filters['model'])]
-    for index, row in enumerate(rows):
-        row['detail_id'] = f'reliability-candidate-{index}'
-        query = dict(model=row['model'], fingerprints='all' if offline else 'current' if row['current'] else 'historical',
-                     issue_candidate=candidate_key(row))
-        row['issues_url'] = '/reliability?' + urlencode(query) + '#reliability-issues'
-        row['issue_urls'] = {kind: '/reliability?' + urlencode({**query, 'issue_outcome': kind}) + '#reliability-issues'
-                             for kind in OUTCOMES}
+    for row in rows:
+        row['candidate'] = candidate_key(row)
     return dict(rows=rows, quality=ratings, summary=summary, filters=filters,
-                action_filters={**filters, **{key: asked[key] for key in ISSUE_FILTERS if asked.get(key)}},
-                issue_view=issue_workspace(rows, asked, filters),
-                attention=[row for row in rows if (row['current'] or offline) and (row['state'] != 'eligible' or row['regression'])],
-                export_url='/reliability?' + urlencode({**filters, 'export': 'csv'}))
+                issue_view=issue_workspace(rows, asked) if filters['model'] else None,
+                attention=[row['candidate'] for row in rows if (row['current'] or offline) and (row['state'] != 'eligible' or row['regression'])])
 
 
 def export_csv(rows, offline=False):

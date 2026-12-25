@@ -8614,7 +8614,7 @@ the rater's name is kept. Ratings still need the outcome to be within the reliab
 so rate within seven days. WeightRoom's request page takes an optional explanation beside the
 buttons, and Reliability shows an Answer quality table.
 
-**Logs → Reliability** (`/reliability`) uses the compact Health briefing: scoped success/fault
+**Logs → Reliability** (`/reliability`, a React console page reading `GET /api/v1/reliability`) uses the compact Health briefing: scoped success/fault
 totals, exclusions and regressions above Needs attention, normalized outcome bars and an exact
 candidate table. Current fingerprints appear by default; model, role, search, fingerprint and
 **Issues only** filters apply to the report and its CSV export. Sort by attention, success rate,
@@ -8626,9 +8626,10 @@ faults in the report's current scoring sample (latest 50 scored outcomes per fin
 within seven days and since reset), rather than every retained failed request. Candidate and
 outcome filters narrow this list. Request IDs follow the same `see-log`/own-request scope as
 the counts, including while compute is unavailable; routing previews do not expose these IDs.
-Inspect opens recent feedback, ignored outcomes, routing reasons, timestamps, the latest request
-and permitted reset/recovery actions. Native disclosures and GET/POST forms also work without
-JavaScript; tables scroll within the page on phones. JavaScript adds shared two-click action confirmation.
+Inspect opens a dialog with recent feedback, ignored outcomes, routing reasons, timestamps, the latest request
+and permitted reset/recovery actions, each asking once more before it acts. Filters, sorting, the issue view and
+the inspected candidate stay in the address; tables scroll within the page on phones. The CSV export is
+`/api/v1/reliability?…&export=csv`.
 Counts and ratings follow log permissions; routing modifiers/recovery state are shared.
 Lifetime Answer quality stays separate from the seven-day report and follows only model and
 fingerprint filters. During a compute outage, saved evidence stays visible, current identity

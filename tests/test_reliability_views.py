@@ -42,25 +42,27 @@ def test_csv_quotes_evidence_and_neutralizes_formulas():
 
 
 def test_issue_requests_filter_by_exact_candidate_and_outcome_with_stable_paging():
-    from urllib.parse import parse_qs, urlsplit
+    from weightroom.reliability_views import candidate_key
     first, second = candidate(), candidate()
     second['role'] = 'tools'
     first['issue_requests'] = [dict(request=n, at=1000, outcome='error', recovery=False) for n in range(1, 51)]
     second['issue_requests'] = [dict(request=n, at=1000, outcome='timeout', recovery=False) for n in range(51, 101)]
     report = dict(rows=[first, second])
+    assert workspace(report, [], {})['issue_view'] is None  # issue requests are a chosen model's
     view = workspace(report, [], dict(model='small'))
     issues = view['issue_view']
-    assert issues['total'] == 100 and issues['rows'][0]['request'] == 100
-    assert issues['rows'][-1]['request'] == 51 and issues['next']
-    next_query = {key: value[0] for key, value in parse_qs(urlsplit(issues['next']).query).items()}
-    page_two = workspace(report, [], next_query)['issue_view']
-    assert page_two['page'] == 2 and page_two['rows'][0]['request'] == 50 and not page_two['next']
-    exact_query = {key: value[0] for key, value in parse_qs(urlsplit(view['rows'][0]['issue_urls']['error']).query).items()}
+    assert issues['total'] == 100 and issues['pages'] == 2 and issues['rows'][0]['request'] == 100
+    assert issues['rows'][-1]['request'] == 51 and (issues['start'], issues['end']) == (1, 50)
+    page_two = workspace(report, [], dict(model='small', issue_page='2'))['issue_view']
+    assert page_two['page'] == 2 and page_two['rows'][0]['request'] == 50 and page_two['start'] == 51
+    assert view['rows'][0]['candidate'] == candidate_key(first)
+    exact_query = dict(model='small', issue_candidate=candidate_key(first), issue_outcome='error')
     exact = workspace(report, [], exact_query)['issue_view']
     assert exact['total'] == 50 and all(one['role'] == 'chat' for one in exact['rows'])
     exact_query['issue_outcome'] = 'empty'
     assert workspace(report, [], exact_query)['issue_view']['total'] == 0
     assert workspace(report, [], dict(model='small', issue_page='invalid'))['issue_view']['page'] == 1
+    assert workspace(report, [], dict(model='small', issue_page='9'))['issue_view']['page'] == 2
 
 
 def test_issue_candidate_identity_separates_recreated_model_names():

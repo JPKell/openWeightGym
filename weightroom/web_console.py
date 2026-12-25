@@ -37,6 +37,7 @@ MIGRATED: tuple[str, ...] = (
     "/fingerprints",
     "/log",
     "/plugins/activity",
+    "/reliability",
     "/settings",
     "/status",
     "/system/components",
