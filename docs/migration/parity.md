@@ -12,7 +12,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
   "Ported" with the commit, "Verified live" with the date checked on k-srv or the node, and a bug
   that is not fixed during the move as "known, unchanged" in Notes (rule 1).
 
-1440 features; 16 without a test that names them.
+1442 features; 16 without a test that names them.
 
 ## Summary
 
@@ -28,7 +28,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | Routes: turnstile | 255 | 0 |
 | Routes: voice | 8 | 0 |
 | Routes: voice-gateway | 13 | 0 |
-| Routes: weightroom | 335 | 0 |
+| Routes: weightroom | 337 | 0 |
 | Settings | 346 | 0 |
 | Abilities | 38 | 0 |
 | Commands | 80 | 0 |
@@ -78,7 +78,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `page /responses` | Logs → Model activity: `/responses` | weightroom | test_api_guide, test_database_operations, test_docs_help +12 | React page (11) |  |  |  |
 | `page /log` | Logs → Diagnostics: `/log` | weightroom | test_alert_guidance, test_app, test_batch_history +24 | React page (11) |  |  |  |
 | `page /plugins/activity` | Logs → Diagnostics: `/plugins/activity` | weightroom | test_console_pages, test_plugin_activity, test_plugin_front +2 | React page (11) |  |  |  |
-| `page /output` | Logs → Diagnostics: `/output` | weightroom | plugin_helpers, test_alert_guidance, test_app +42 | React page (11) |  |  |  |
+| `page /output` | Logs → Diagnostics: `/output` | weightroom | plugin_helpers, test_alert_guidance, test_app +43 | React page (11) |  |  |  |
 | `page /status` | System → Monitoring: `/status` | weightroom | fake_llama_server, front_helpers, test_account_settings +114 | React page (11) |  |  |  |
 | `page /telemetry` | System → Monitoring: `/telemetry` | weightroom | test_alert_guidance, test_backups, test_console_pages +14 | React page (11) |  |  |  |
 | `page /alerts` | System → Monitoring: `/alerts` | weightroom | test_alert_desk, test_alert_guidance, test_alerts +6 | React page (11) |  |  |  |
@@ -322,7 +322,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile DELETE /v1/audio/transcriptions/jobs/{identifier}` | `DELETE /v1/audio/transcriptions/jobs/{identifier}` (JSON) | soundroom/front.py:605 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /v1/files/{number}` | `DELETE /v1/files/{number}` (other) | turnstile/app.py:4116 | test_batches, test_hosted_front | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /v1/holds/{id}` | `DELETE /v1/holds/{id}` (JSON) | turnstile/api_contract.py | test_model_residency | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /v1/responses/{identifier}` | `DELETE /v1/responses/{identifier}` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation, test_suite_events | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /v1/responses/{identifier}` | `DELETE /v1/responses/{identifier}` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation, test_response_storage, test_suite_events | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /v1/videos/{identifier}` | `DELETE /v1/videos/{identifier}` (JSON) | mirrorwall/video_api.py:179 | test_parity_characterisation, test_qualification, test_video_api +1 | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /v1/voices/{identifier}` | `DELETE /v1/voices/{identifier}` (JSON) | soundroom/front.py:662 | test_voices_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | turnstile/sso_routes.py:120 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
@@ -431,7 +431,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile GET /v1/holds/{id}` | `GET /v1/holds/{id}` (JSON) | turnstile/api_contract.py | test_model_residency | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/openapi.json` | `GET /v1/openapi.json` (JSON) | turnstile/app.py:2114 | test_api_guide | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/responses` | `GET /v1/responses` (JSON) | turnstile/responses.py:878 | test_api_guide, test_docs_help, test_docs_tools +10 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /v1/responses/{identifier}` | `GET /v1/responses/{identifier}` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation, test_suite_events | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /v1/responses/{identifier}` | `GET /v1/responses/{identifier}` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation, test_response_storage, test_suite_events | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/responses/{identifier}/input_items` | `GET /v1/responses/{identifier}/input_items` (JSON, stream) | turnstile/responses.py:790 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/videos` | `GET /v1/videos` (JSON) | mirrorwall/video_api.py:144 | test_qualification, test_video_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/videos/{identifier}` | `GET /v1/videos/{identifier}` (JSON) | mirrorwall/video_api.py:179 | test_parity_characterisation, test_qualification, test_video_api +1 | FastAPI router, same path (7) |  |  |  |
@@ -626,6 +626,8 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /api/v1/reliability` | `GET /api/v1/reliability` (JSON, file) | weightroom/app.py:5156 | test_reliability_pages, test_weightroom | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/requests` | `GET /api/v1/requests` (JSON, file) | weightroom/app.py:1708 | test_console_pages, test_observability, test_qa_followthrough +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/requests/{number:int}` | `GET /api/v1/requests/{number:int}` (JSON, file; needs manage-models, restart-services) | weightroom/app.py:1794 | test_console_pages, test_reliability_pages, test_request_diagnostics_pages +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/responses` | `GET /api/v1/responses` (JSON) | weightroom/response_views.py:52 | test_response_storage | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/responses/{identifier}` | `GET /api/v1/responses/{identifier}` (JSON) | weightroom/response_views.py:94 | test_response_storage | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/settings` | `GET /api/v1/settings` (JSON; needs manage-settings, restart-services) | weightroom/app.py:4049 | front_helpers, test_settings_workspace, test_two_machines +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/shell` | `GET /api/v1/shell` (JSON) | weightroom/app.py:6136 | test_platform_services, test_reliability_pages, test_web_console +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/status` | `GET /api/v1/status` (JSON; needs clear-line, drain, manage-models, stop, unload) | weightroom/app.py:1541 | test_console_browser, test_console_pages, test_polling_selection +3 | console API on FastAPI (7) |  |  |  |
@@ -720,7 +722,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /oauth/end-session` | `GET /oauth/end-session` (page, redirect) | weightroom/sso_views.py:237 | test_parity_characterisation, test_sso_issuer | React page (11) |  |  |  |
 | `weightroom GET /oauth/jwks` | `GET /oauth/jwks` (JSON) | weightroom/sso_views.py:283 | test_sso | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /oauth/userinfo` | `GET /oauth/userinfo` (JSON) | weightroom/sso_views.py:283 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /output` | `GET /output` (page, JSON; needs restart-services) | weightroom/app.py:5290 | plugin_helpers, test_alert_guidance, test_app +42 | React page (11) |  |  |  |
+| `weightroom GET /output` | `GET /output` (page, JSON; needs restart-services) | weightroom/app.py:5290 | plugin_helpers, test_alert_guidance, test_app +43 | React page (11) |  |  |  |
 | `weightroom GET /outside` | `GET /outside` (redirect) | weightroom/app.py:3185 | test_backups, test_database_consolidation, test_database_operations +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/abilities` | `GET /owg/docs/abilities` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:296 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/article` | `GET /owg/docs/article` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:296 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -740,9 +742,9 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /pulse` | `GET /pulse` (page) | weightroom/app.py:6432 | test_weightroom | React page (11) |  |  |  |
 | `weightroom GET /reliability` | `GET /reliability` (page) | weightroom/app.py:6171 | test_alert_guidance, test_console_pages, test_database_consolidation +7 | React page (11) |  |  |  |
 | `weightroom GET /requests` | `GET /requests` (page) | weightroom/app.py:6171 | test_alert_guidance, test_allowances, test_app +29 | React page (11) |  |  |  |
-| `weightroom GET /requests/{number:int}` | `GET /requests/{number:int}` (page) | weightroom/app.py:1787 | test_app, test_collection_pages, test_collection_status_browser +17 | React page (11) |  |  |  |
-| `weightroom GET /responses` | `GET /responses` (page) | weightroom/response_views.py:23 | test_api_guide, test_database_operations, test_docs_help +12 | React page (11) |  |  |  |
-| `weightroom GET /responses/{identifier}` | `GET /responses/{identifier}` (page, JSON, redirect, file) | weightroom/response_views.py:59 | test_parity_characterisation, test_responses, test_suite_events +1 | React page (11) |  |  |  |
+| `weightroom GET /requests/{number:int}` | `GET /requests/{number:int}` (page) | weightroom/app.py:1787 | test_app, test_collection_pages, test_collection_status_browser +16 | React page (11) |  |  |  |
+| `weightroom GET /responses` | `GET /responses` (page) | weightroom/app.py:6171 | test_api_guide, test_database_operations, test_docs_help +12 | React page (11) |  |  |  |
+| `weightroom GET /responses/{identifier}` | `GET /responses/{identifier}` (page, JSON, redirect, file) | weightroom/response_views.py:115 | test_parity_characterisation, test_response_storage, test_responses +2 | React page (11) |  |  |  |
 | `weightroom GET /roles` | `GET /roles` (page) | weightroom/app.py:3196 | test_backups, test_database_consolidation, test_database_migration +14 | React page (11) |  |  |  |
 | `weightroom GET /schedules` | `GET /schedules` (fragment, page; needs manage-settings) | weightroom/app.py:6453 | test_bookmarkable_views, test_console_browser, test_front_tasks +9 | React page (11) |  |  |  |
 | `weightroom GET /settings` | `GET /settings` (page) | weightroom/app.py:6171 | front_helpers, plugin_helpers, test_alerts +121 | React page (11) |  |  |  |
@@ -885,7 +887,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /requests/unlogged/stop` | `POST /requests/unlogged/stop` (redirect) | weightroom/app.py:1841 | test_console_browser | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /requests/{number:int}/feedback` | `POST /requests/{number:int}/feedback` (redirect) | weightroom/app.py:1848 | test_reliability | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /requests/{number:int}/stop` | `POST /requests/{number:int}/stop` (redirect) | weightroom/app.py:1833 | test_console_browser, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /responses/{identifier}` | `POST /responses/{identifier}` (page, JSON, redirect, file) | weightroom/response_views.py:59 | test_parity_characterisation, test_responses, test_suite_events +1 | React page (11) |  |  |  |
+| `weightroom POST /responses/{identifier}` | `POST /responses/{identifier}` (page, JSON, redirect, file) | weightroom/response_views.py:115 | test_parity_characterisation, test_response_storage, test_responses +2 | React page (11) |  |  |  |
 | `weightroom POST /roles` | `POST /roles` (page, redirect) | weightroom/app.py:3218 | test_backups, test_database_consolidation, test_database_migration +14 | React page (11) |  |  |  |
 | `weightroom POST /schedules` | `POST /schedules` (page, redirect; needs manage-settings) | weightroom/app.py:6548 | test_bookmarkable_views, test_console_browser, test_front_tasks +9 | React page (11) |  |  |  |
 | `weightroom POST /schedules/{identifier}` | `POST /schedules/{identifier}` (page, redirect; needs manage-settings) | weightroom/app.py:6596 | test_parity_characterisation | React page (11) |  |  |  |
@@ -1427,9 +1429,9 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `job loadcoach keep_fresh` | loadcoach: `keep_fresh`, TLS listener certificate reload | loadcoach/tls.py | test_parity_jobs | same program (7) |  |  |  |
 | `job loadcoach Qualification.run` | loadcoach: `Qualification.run`, idle image-model qualification | loadcoach/qualification.py | chat_clients, conftest, front_helpers +174 | same program (7) |  |  |  |
 | `job loadcoach component_versions.watch` | loadcoach: `component_versions.watch`, installed component versions | loadcoach/component_versions.py | test_benchmark_pages, test_benchmark_server_cleanup, test_component_versions +3 | same program (7) |  |  |  |
-| `job loadcoach settings.follow` | loadcoach: `settings.follow`, follows settings changes from the control node | loadcoach/settings.py | test_app, test_audio_translations_browser, test_front_chat +8 | same program (7) |  |  |  |
+| `job loadcoach settings.follow` | loadcoach: `settings.follow`, follows settings changes from the control node | loadcoach/settings.py | test_app, test_audio_translations_browser, test_front_chat +9 | same program (7) |  |  |  |
 | `job loadcoach ObservationStore.run` | loadcoach: `ObservationStore.run`, observation span writer | loadcoach/observation_store.py | chat_clients, conftest, front_helpers +174 | same program (7) |  |  |  |
-| `job loadcoach Packages.follow` | loadcoach: `Packages.follow`, audio package installs | soundroom/packages.py | test_app, test_audio_translations_browser, test_front_chat +8 | same program (7) |  |  |  |
+| `job loadcoach Packages.follow` | loadcoach: `Packages.follow`, audio package installs | soundroom/packages.py | test_app, test_audio_translations_browser, test_front_chat +9 | same program (7) |  |  |  |
 | `job spotter keep_watch` | spotter: `keep_watch`, telemetry readings | spotter/app.py | test_spotter | same program (7) |  |  |  |
 | `job spotter keep_files` | spotter: `keep_files`, model-file index | spotter/app.py | test_file_index, test_image_library_check, test_mirrorwall_components | same program (7) |  |  |  |
 | `job voice maintain` | voice: `maintain`, voice sessions | voice/service.py | test_parity_jobs | same program (7) |  |  |  |

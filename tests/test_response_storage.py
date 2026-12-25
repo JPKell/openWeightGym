@@ -325,26 +325,32 @@ def test_console_scoping_filters_export_escape_and_confirmation(desk):
     first = seed_response(browser, users, application_label='sample-app')
     seed_response(browser, users, 'jordan', text='other input')
     sign_in(browser, 'pat')
-    listing = browser.get('/responses').text
-    assert first['id'] in listing and '&lt;script&gt;' in listing and 'other input' not in listing
-    assert '<i title="Self-declared application label">sample-app</i>' in listing
-    assert 'All accessible responses' not in listing
-    assert 'No stored responses match' in browser.get('/responses?status=failed').text
-    detail = browser.get('/responses/'+first['id'])
-    assert detail.status_code == 200 and 'data-confirm-two' in detail.text
-    assert '<script>private' not in detail.text and 'Reasoning' in detail.text
-    assert '/requests/42' in detail.text
-    assert '<i title="Self-declared application label">sample-app</i>' in detail.text
+    ids = lambda path: [row['id'] for row in browser.get(path).json()['rows']]  # noqa: E731
+    assert browser.get('/responses').status_code == 200
+    listing = browser.get('/api/v1/responses').json()
+    assert [row['id'] for row in listing['rows']] == [first['id']] and not listing['see_all']
+    row = listing['rows'][0]
+    assert row['preview'].startswith('<script>private') and row['application'] == 'sample-app' and row['application_declared']
+    assert row['input_tokens'] == 3 and row['output_tokens'] == 4 and row['created'].endswith('+00:00') and 'owner' not in row
+    assert ids('/api/v1/responses?status=failed') == []
+    assert browser.get('/responses/'+first['id']).status_code == 200
+    record = browser.get(f'/api/v1/responses/{first["id"]}').json()
+    assert record['can_delete'] and record['request_id'] == '42' and record['previous'] is None and record['following'] == []
+    assert record['request']['input'][0]['content'].startswith('<script>') and record['response']['output'][0]['type'] == 'reasoning'
     assert browser.get('/responses/'+first['id']+'?format=json').json() == first
     sign_in(browser, 'jordan')
-    assert 'other input' in browser.get('/responses').text
-    assert first['id'] not in browser.get('/responses').text
-    page = browser.get('/responses?scope=all&user=pat&q=escaped&limit=1').text
-    assert first['id'] in page and 'other input' not in page and 'responses-user' in page
-    assert first['id'] not in browser.get('/responses?scope=all&group=admin').text
-    assert first['id'] in browser.get('/responses?scope=all&group=plain').text
-    assert browser.post('/responses/'+first['id'], data={'do': 'delete'}).status_code == 200
+    assert ids('/api/v1/responses') != [] and first['id'] not in ids('/api/v1/responses')
+    page = browser.get('/api/v1/responses?scope=all&user=pat&q=escaped&limit=1').json()
+    assert [row['id'] for row in page['rows']] == [first['id']] and page['see_all'] and page['user_groups']['pat'] == 'plain'
+    assert first['id'] not in ids('/api/v1/responses?scope=all&group=admin')
+    assert first['id'] in ids('/api/v1/responses?scope=all&group=plain')
+    assert browser.get('/api/v1/responses?since=yesterday').json()['error']['code'] == 'invalid_request'
+    assert first['id'] in ids('/api/v1/responses?scope=all&since=2000-01-01T00:00:00%2B00:00')
+    assert first['id'] not in ids('/api/v1/responses?scope=all&until=2000-01-01T00:00')
+    deleted = browser.post('/responses/'+first['id'], data={'do': 'delete'})
+    assert deleted.url.path == '/responses' and deleted.url.params['said'] == 'Response deleted.'
     assert browser.get('/responses/'+first['id']).status_code == 404
+    assert browser.get('/api/v1/responses/'+first['id']).json()['error']['code'] == 'response_not_found'
 
 
 def test_console_pagination_and_clearance_after_session_changes(desk):
@@ -352,12 +358,12 @@ def test_console_pagination_and_clearance_after_session_changes(desk):
     for index in range(11):
         seed_response(browser, users, text='input '+str(index))
     sign_in(browser, 'pat')
-    page = browser.get('/responses?limit=10').text
-    assert 'Page 1 of 2' in page
-    assert 'Page 2 of 2' in browser.get('/responses?limit=10&page=2').text
+    page = browser.get('/api/v1/responses?limit=10').json()
+    assert page['pages'] == 2 and len(page['rows']) == 10
+    assert len(browser.get('/api/v1/responses?limit=10&page=2').json()['rows']) == 1
     # A bookmark past the end opens the last page there is, with its rows (QA-070).
-    beyond = browser.get('/responses?limit=10&page=999999').text
-    assert 'Page 2 of 2' in beyond and 'Page 999999' not in beyond and 'input 0' in beyond
+    beyond = browser.get('/api/v1/responses?limit=10&page=999999').json()
+    assert beyond['page'] == 2 and beyond['rows'][0]['preview'] == 'input 0'
     response = seed_response(browser, users, 'jordan', text='sensitive')
     with browser.app.state.responses.db:
         browser.app.state.responses.db.execute('UPDATE responses SET level=? WHERE id=?', ('restricted', response['id']))
@@ -365,6 +371,7 @@ def test_console_pagination_and_clearance_after_session_changes(desk):
     assert browser.get('/responses/'+response['id']).status_code == 200
     users.change('jordan', own={'max_sensitivity': 'normal'})
     assert browser.get('/responses/'+response['id']).status_code == 404
+    assert browser.get('/api/v1/responses/'+response['id']).status_code == 404
 
 
 def test_account_delete_cleans_responses_through_front_hook(desk):
@@ -374,3 +381,40 @@ def test_account_delete_cleans_responses_through_front_hook(desk):
     answer = browser.post('/users/pat', data={'do': 'remove'})
     assert answer.status_code == 200
     assert browser.app.state.responses.db.execute('SELECT COUNT(*) FROM responses WHERE id=?', (response['id'],)).fetchone()[0] == 0
+
+
+def test_ledger_and_record_pages_fit_escape_and_link_the_chain(desk):
+    from test_console_browser import browser_context, playwright
+    browser, _, users = desk
+    first = seed_response(browser, users, text='<img src=x onerror="window.unsafe=true">', application_label='sample-app')
+    second = seed_response(browser, users, text='follow-up', previous_response_id=first['id'])
+    sign_in(browser, 'pat')
+    with playwright.sync_playwright() as engine:
+        context, page = browser_context(engine, browser)
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto('http://console.test/responses')
+        table = page.locator('#responses-table')
+        playwright.expect(table.locator('tbody tr')).to_have_count(2)
+        for width in (1440, 768, 390, 320):
+            page.set_viewport_size({'width': width, 'height': 900})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+        page.set_viewport_size({'width': 1440, 'height': 900})
+        page.locator('#responses-search').fill('follow')
+        page.get_by_role('button', name='Apply filters').click()
+        playwright.expect(table.locator('tbody tr')).to_have_count(1)
+        playwright.expect(page).to_have_url('http://console.test/responses?q=follow')
+        table.locator('tbody tr a').first.click()
+        playwright.expect(page).to_have_url(f'http://console.test/responses/{second["id"]}')
+        page.get_by_role('link', name='← Previous response').click()
+        playwright.expect(page.locator('#response-input')).to_contain_text('<img src=x')
+        playwright.expect(page.get_by_role('link', name='Next response →')).to_have_attribute('href', f'/responses/{second["id"]}')
+        for width in (390, 320):
+            page.set_viewport_size({'width': width, 'height': 900})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+        page.get_by_role('button', name='Delete').click()
+        page.get_by_role('button', name='Delete this stored response?').click()
+        playwright.expect(page.get_by_text('Response deleted.')).to_be_visible()
+        playwright.expect(page.locator('#responses-table tbody tr')).to_have_count(1)
+        assert page.evaluate('window.unsafe') is None and not errors
+        context.close()

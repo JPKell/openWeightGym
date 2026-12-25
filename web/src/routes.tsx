@@ -11,6 +11,8 @@ import { PluginLogs } from './pages/PluginLogs';
 import { Reliability } from './pages/Reliability';
 import { Request } from './pages/Request';
 import { Requests } from './pages/Requests';
+import { StoredResponse } from './pages/StoredResponse';
+import { Responses } from './pages/Responses';
 import { Settings } from './pages/Settings';
 import { Status } from './pages/Status';
 import { Telemetry } from './pages/Telemetry';
@@ -32,6 +34,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/plugins/activity': PluginLogs,
   '/reliability': Reliability,
   '/requests': Requests,
+  '/responses': Responses,
   '/settings': Settings,
   '/status': Status,
   '/system/components': Components,
@@ -50,10 +53,12 @@ export const TELEMETRY_HOST = /^\/telemetry\/[0-9a-f]{64}$/;
 /** One request's page and one log entry's (weightroom/web_console.py `REQUEST`, `LOG_ENTRY`). */
 export const REQUEST = /^\/requests\/\d{1,18}$/;
 export const LOG_ENTRY = /^\/log\/\d{1,18}$/;
+/** One stored response's page (weightroom/web_console.py `RESPONSE`). */
+export const RESPONSE = /^\/responses\/[A-Za-z0-9_-]{1,128}$/;
 
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */
 export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
   return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry
-    : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : null);
+    : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse : null);
 }

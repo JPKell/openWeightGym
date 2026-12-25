@@ -1,5 +1,0 @@
-/* Request facts for the Jinja Responses pages (Model requests is React; phase 11). Goes when Responses moves. */
-.rq-facts { display: grid; gap: 1rem; margin: 0; }
-.rq-fact { min-width: 0; }
-.rq-fact dt { font-size: .74rem; color: var(--theme-muted); font-weight: 400; margin-bottom: .2rem; }
-.rq-fact dd { font-size: .875rem; margin: 0; overflow-wrap: anywhere; }

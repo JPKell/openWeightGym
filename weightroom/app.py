@@ -6766,7 +6766,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *audio_routes(for_people, page, ask, model_api, lambda: settings, platform, refresh_settings=in_step, content_limits=content_limits),
             *extraction_routes(for_people, page, ask, content_limits),
             *download_routes(for_people, typed, go, ask, render_downloads),
-            *response_routes(for_people, page, response_store),
+            *response_routes(for_people, for_api, web_page, page, response_store),
             *classifier_routes(for_people, page, ask, platform),
             *account_routes(for_people, page, ask, typed, go, platform, conversations.state.workflows,
                             notifications=notifications, notification_note=notification_note, keys_page=account),

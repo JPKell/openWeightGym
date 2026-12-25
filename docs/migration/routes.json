@@ -5408,6 +5408,28 @@
   {
    "program": "weightroom",
    "method": "GET",
+   "path": "/api/v1/responses",
+   "handler": "routes.<locals>.listing_api",
+   "source": "weightroom/response_views.py:52",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/responses/{identifier}",
+   "handler": "routes.<locals>.record_api",
+   "source": "weightroom/response_views.py:94",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
    "path": "/api/v1/settings",
    "handler": "general_settings_api",
    "source": "weightroom/app.py:4049",
@@ -6801,8 +6823,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/responses",
-   "handler": "routes.<locals>.listing",
-   "source": "weightroom/response_views.py:23",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6171",
    "abilities": [],
    "returns": [
     "page"
@@ -6813,7 +6835,7 @@
    "method": "GET",
    "path": "/responses/{identifier}",
    "handler": "routes.<locals>.detail",
-   "source": "weightroom/response_views.py:59",
+   "source": "weightroom/response_views.py:115",
    "abilities": [],
    "returns": [
     "page",
@@ -8511,7 +8533,7 @@
    "method": "POST",
    "path": "/responses/{identifier}",
    "handler": "routes.<locals>.detail",
-   "source": "weightroom/response_views.py:59",
+   "source": "weightroom/response_views.py:115",
    "abilities": [],
    "returns": [
     "page",
