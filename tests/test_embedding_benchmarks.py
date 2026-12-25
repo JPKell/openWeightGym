@@ -614,31 +614,26 @@ def test_embedder_page_cards_results_and_model_page_keep_families_separate(desk,
     # The retired Embedders page sends its address to Node measurements' Embedders type, which sets up its runs.
     retired=browser.get('/benchmarks/embedders',follow_redirects=False)
     assert retired.status_code==303 and retired.headers['location']=='/benchmarks/node-measurements?kind=embedding'
-    page=browser.get('/benchmarks/embedders').text
-    assert '<h1 class="page-title wrap">Node measurements</h1>' in page
-    assert 'kind=embedding&amp;benchmark=embedding_context" aria-current="page"' in page
-    assert 'Compare embedders' not in page and 'href="/benchmarks/embedders"' not in page
-    workspace=page.split('id="measurement-runs"',1)[1]
-    assert 'name="run-target"' in workspace and 'vector-only' in workspace
-    assert 'text-only' not in workspace and 'private-vector' not in workspace
-    assert 'id="benchmark-resource-heatmap"' not in page
+    def nodes(**params):
+        """Node measurements' data for these parameters."""
+        return browser.get('/api/v1/benchmarks/node-measurements', params=params).json()
+    assert browser.get('/benchmarks/embedders').url.path == '/benchmarks/node-measurements'
+    page = nodes(kind='embedding')
+    assert page['kind'] == 'embedding' and page['measured']['id'] == 'embedding_context'
+    targets = [model['id'] for model in page['workspace']['models']]
+    assert targets == ['vector-only']
     assert '<h1 class="page-title wrap">Runs</h1>' in browser.get('/benchmarks').text
     assert 'vector-only' not in browser.get('/api/v1/benchmarks/results').text
     for kind, unit in zip(KINDS, ('tokens', 'tokens/s', '1/s')):
-        nodes = browser.get('/benchmarks/node-measurements', params={'kind':'embedding', 'benchmark':kind}).text
-        grid = nodes.split('id="benchmark-resource-table"', 1)[1].split('</table>', 1)[0]
-        assert 'vector-only' in grid and 'text-only' not in grid and 'private-vector' not in grid
-        assert f'data-unit="{unit}"' in grid
-        assert all(f'?benchmark={candidate}&amp;kind=embedding#node-measurements' in nodes for candidate in KINDS)
-        assert re.search(r'aria-current="page"[^>]*>Embedders</a>', nodes)
-    for query in ('benchmark=embedding_speed', 'family=embedding&benchmark=embedding_speed', 'kind=embedding&benchmark=speed'):
-        nodes = browser.get('/benchmarks/node-measurements?' + query).text
-        assert re.search(r'aria-current="page"[^>]*>Embedders</a>', nodes)
-        assert 'kind=llm&amp;benchmark=speed' in nodes
-        assert 'kind=embedding&amp;benchmark=embedding_speed' in nodes
-    language = browser.get('/benchmarks/node-measurements?kind=llm&benchmark=embedding_speed').text
-    assert 'text-only' in language and 'vector-only' not in language
-    assert '?benchmark=speed&amp;kind=llm#node-measurements' in language
+        data = nodes(kind='embedding', benchmark=kind)
+        assert [row['id'] for row in data['matrix']['rows']] == ['vector-only'] and data['matrix']['score_unit'] == unit
+        assert [bench['id'] for bench in data['resource_benchmarks']] == list(KINDS)
+    for query in ({'benchmark': 'embedding_speed'}, {'family': 'embedding', 'benchmark': 'embedding_speed'}, {'kind': 'embedding', 'benchmark': 'speed'}):
+        data = nodes(**query)
+        assert data['kind'] == 'embedding' and data['measured']['id'] == 'embedding_speed'
+        assert data['type_benchmarks']['llm'] == 'speed' and data['type_benchmarks']['embedding'] == 'embedding_speed'
+    language = nodes(kind='llm', benchmark='embedding_speed')
+    assert [row['id'] for row in language['matrix']['rows']] == ['text-only'] and language['measured']['id'] == 'speed'
     compare=browser.get('/benchmarks/compare?family=embedding&selection=1&model=vector-only&model=text-only&bench=embedding_speed').text
     assert 'name="family"' not in compare and 'value="vector-only"' not in compare and 'value="text-only"' in compare
     assert 'Input throughput' not in compare
@@ -650,8 +645,8 @@ def test_embedder_page_cards_results_and_model_page_keep_families_separate(desk,
                'request_seconds':.1,'embedding_tokens_per_second':5120,'embeddings_per_second':10,'embedding_dimensions':3},
                '{}','',{'endpoint':'/v1/embeddings','usage':{'prompt_tokens':512}})
     store.finish(number,'completed');store.synced(number)
-    node_result = browser.get('/benchmarks/node-measurements?kind=embedding&benchmark=embedding_speed').text
-    assert '/benchmarks/run/' + number in node_result and 'data-score="5120' in node_result
+    [cell] = [cell for row in nodes(kind='embedding', benchmark='embedding_speed')['matrix']['rows'] for cell in row['cells'] if cell['run']]
+    assert cell['run']['id'] == number and cell['score'] == 5120
     detail=browser.get('/benchmarks/run/'+number)
     assert detail.status_code==200
     assert 'Input tokens/s' in detail.text and 'Dimensions' in detail.text and 'Embedding receipt' in detail.text

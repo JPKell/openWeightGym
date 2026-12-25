@@ -46,7 +46,7 @@ class PlatformServices:
         """Return whether any speech or general audio task is enabled."""
         return self.speech or self.audio
 
-    def kind_enabled(self, kind):
+    def kind_enabled(self, kind: str | None) -> bool:
         """Check whether the platform enables this model or file kind."""
         return self.images and self.videos if kind=='video' else self.classifiers if kind == 'classifier' else self.images if kind == 'image' else self.audio_models if kind == 'audio' else True
 
@@ -115,7 +115,8 @@ class PlatformServices:
             return self.downloads and (query.get('source') != 'civitai' or self.images)
         if path in ('/loadcoach/downloads', '/turnstile/artifacts/downloads') and method == 'POST':
             return self.downloads
-        if path in ('/models', '/benchmarks/node-measurements', '/benchmarks/results'):
+        if path in ('/models', '/benchmarks/node-measurements', '/benchmarks/results',
+                    '/api/v1/benchmarks/node-measurements', '/api/v1/benchmarks/results'):
             return self.kind_enabled(query.get('kind'))
         if path == '/files':
             return self.kind_enabled(query.get('type'))

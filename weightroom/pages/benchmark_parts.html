@@ -42,14 +42,10 @@
 <span class="badge bg-{{ 'green' if node.state == 'ready' else 'orange' if node.state == 'unknown' else 'secondary' }}-lt">{{ {'ready':'Ready', 'unknown':'Status unknown', 'unavailable':'Unreachable', 'disabled':'Disabled', 'front':'Control node'}[node.state] }}</span>
 {%- endmacro %}
 
-{% macro run_return(section, kind, benchmark) -%}
-{% if section == 'node-measurements' %}<input type="hidden" name="return_page" value="node-measurements"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="benchmark" value="{{ benchmark }}">{% endif %}
-{%- endmacro %}
-
-{% macro run_controls(run, section='', kind='', benchmark='') %}
+{% macro run_controls(run) %}
 {% from 'parts.html' import confirm_two %}
 {% from 'icons.html' import icon %}
-{% if run.may_control %}<form method="post" action="/benchmarks/control" class="d-flex gap-1">{{ run_return(section, kind, benchmark) }}<input type="hidden" name="run" value="{{ run.id }}">{% if run.state != 'creating' %}<button name="action" value="{{ 'resume' if run.state == 'paused' else 'pause' }}" class="btn btn-outline-secondary btn-sm benchmark-icon" title="{{ 'Resume' if run.state == 'paused' else 'Pause' }}" aria-label="{{ 'Resume' if run.state == 'paused' else 'Pause' }} {{ run.model }} at {{ run.location or '' }}">{{ icon('play' if run.state == 'paused' else 'pause') }}</button>{% endif %}<button name="action" value="stop" class="btn btn-outline-danger btn-sm benchmark-icon" title="Stop" aria-label="Stop {{ run.model }} at {{ run.location or '' }}" {{ confirm_two() }}>{{ icon('stop') }}</button></form>{% endif %}
+{% if run.may_control %}<form method="post" action="/benchmarks/control" class="d-flex gap-1"><input type="hidden" name="run" value="{{ run.id }}">{% if run.state != 'creating' %}<button name="action" value="{{ 'resume' if run.state == 'paused' else 'pause' }}" class="btn btn-outline-secondary btn-sm benchmark-icon" title="{{ 'Resume' if run.state == 'paused' else 'Pause' }}" aria-label="{{ 'Resume' if run.state == 'paused' else 'Pause' }} {{ run.model }} at {{ run.location or '' }}">{{ icon('play' if run.state == 'paused' else 'pause') }}</button>{% endif %}<button name="action" value="stop" class="btn btn-outline-danger btn-sm benchmark-icon" title="Stop" aria-label="Stop {{ run.model }} at {{ run.location or '' }}" {{ confirm_two() }}>{{ icon('stop') }}</button></form>{% endif %}
 {% endmacro %}
 
 {% macro node_summary(node) %}
@@ -80,10 +76,4 @@
 <th scope="row"><label class="d-flex align-items-center gap-2 fw-normal min-w-0"><input type="checkbox" class="form-check-input m-0" data-select-model aria-label="Select eligible nodes for {{ model.id }}"{% if not model.selectable %} disabled{% endif %}><span class="min-w-0"><strong class="d-block text-truncate" title="{{ model.id }}">{{ model.id }}</strong><small class="d-block text-secondary text-truncate" title="{{ model.engines|join(', ') }}">{{ 'LLM' if model.kind == 'llm' else model.kind|title }}{% if model.engines %} · {{ model.engines|join(', ') }}{% endif %}</small></span></label></th>
 <td><div class="d-flex flex-wrap gap-1">{% for target in model.targets %}{{ target_choice(target.choice, target.node, selected_target) }}{% endfor %}</div></td>
 </tr>
-{% endmacro %}
-{% macro model_type_navigation(kind, type_benchmarks) %}
-{% from 'navigation_parts.html' import pills, pill_link, model_type_choices %}
-{% call pills('Model type') %}
-{% call(value, label) model_type_choices([('llm','LLM'),('rerank','Reranker'),('embedding','Embedders'),('image','Image'),('audio','Audio'),('classifier','Classifier')]) %}{{ pill_link(label, '/benchmarks/node-measurements?kind=' ~ value ~ '&benchmark=' ~ type_benchmarks[value], kind == value, attrs={'data-matrix-navigation':''}) }}{% endcall %}
-{% endcall %}
 {% endmacro %}

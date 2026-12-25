@@ -46,7 +46,6 @@ def test_status_refreshes_its_data_without_replacing_selected_text(desk_with_mac
 
 @pytest.mark.parametrize('address,selected,refreshing', [
     ('/models', '#models td', '#models'),
-    ('/batches', '#batches td', '#batches'),
     ('/files', '#files-places', '#files-places'),
     ('/files', '#files-storage', '#files-storage'),  # the one library table, for every file type
     ('/files', '#downloads td', '#downloads'),

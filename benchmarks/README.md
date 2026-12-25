@@ -113,6 +113,14 @@ focused benchmark's measurements, which list every recorded metric under its gro
 heading to sort by it. The findings and **Benchmark leaders** rank current-protocol scores, with
 deltas against the chosen baseline. The address keeps the filters, so a view can be bookmarked.
 
+**Node measurements** (`/benchmarks/node-measurements`) shows one resource benchmark for one model
+type: a row per model, a column per compute node, each cell that node's own saved evidence (never
+another node's). **Display** switches between measured values and benchmark scores; select a node's
+heading, or its card above the table, to sort or reach its column. **Start a run** below builds a
+batch of exact model + node targets that you review before it is queued, beside **Running now** and
+the **Benchmark queue**. The page refreshes every two seconds and keeps the batch you are building,
+for each benchmark, across refreshes and switches.
+
 Run evidence retains model ID/fingerprint, engine/machine provenance, protocol identity,
 frozen configuration, samples and scoring inputs. A renamed or reused model name cannot by
 itself prove identity. An obsolete benchmark version remains readable but is unranked.

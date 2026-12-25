@@ -7,9 +7,16 @@ import pytest
 from starlette.responses import JSONResponse
 from starlette.routing import request_response
 
-from test_benchmark_lanes import fleet, Tags  # noqa: F401
+from test_benchmark_lanes import fleet  # noqa: F401
 from test_weightroom import desk, sign_in  # noqa: F401
 from weightroom.benchmark_views import measurement_matrix
+
+
+def measurements(server, **params):
+    """The Node measurements page's data, as the React page reads it."""
+    response = server.get('/api/v1/benchmarks/node-measurements', params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
 
 
 def test_measurements_keep_compute_nodes_across_types_without_private_model_metadata(fleet):
@@ -18,18 +25,16 @@ def test_measurements_keep_compute_nodes_across_types_without_private_model_meta
     sign_in(server, 'pat')
     expected = ['compute', 'rig', 'empty', 'offline', 'disabled']
     for kind in ('llm', 'embedding', 'image', 'audio'):
-        response = server.get('/benchmarks/node-measurements', params={'kind': kind, 'benchmark': 'load'})
-        assert response.status_code == 200
-        nodes = Tags(response.text).with_attribute('data-matrix-node')
-        assert [node['data-node'] for node in nodes] == expected
-        assert [column['data-label'] for column in Tags(response.text).with_attribute('data-label')] == expected
-        assert 'id="node-total">5</strong>' in response.text
-        assert 'private-model' not in response.text and 'monitor-only' not in response.text
-        assert 'Unreachable' in response.text and 'Disabled' in response.text
+        assert server.get('/benchmarks/node-measurements', params={'kind': kind, 'benchmark': 'load'}).status_code == 200
+        data = measurements(server, kind=kind, benchmark='load')
+        assert [node['id'] for node in data['matrix']['nodes']] == expected
+        assert all([cell['node'] for cell in row['cells']] == expected for row in data['matrix']['rows'])
+        assert 'private-model' not in json.dumps(data) and 'monitor-only' not in json.dumps(data)
+        labels = {node['state_label'] for node in data['matrix']['nodes']}
+        assert 'Unreachable' in labels and 'Disabled' in labels
     state['empty'] = True
-    response = server.get('/benchmarks/node-measurements')
-    assert len(Tags(response.text).with_attribute('data-matrix-node')) == 5
-    assert 'No local models are available to your account.' in response.text
+    data = measurements(server)
+    assert len(data['matrix']['nodes']) == 5 and data['matrix']['rows'] == []
 
 
 def test_matrix_evidence_is_node_specific_and_preserves_missing_zero_failed_and_stale():
@@ -92,15 +97,15 @@ def test_front_host_is_not_a_compute_node_without_an_inference_service():
 
 def test_inventory_outage_keeps_last_known_topology_and_evidence(fleet, desk, monkeypatch):
     server, _, _, _ = fleet
-    server.get('/benchmarks/node-measurements')
+    measurements(server)
     _, switch, _ = desk
     route = next(route for route in switch.front.routes if route.path == '/turnstile/machines')
     async def unavailable(request):
         return JSONResponse({'error': {'message': 'Unavailable'}}, status_code=503)
     monkeypatch.setattr(route, 'app', request_response(unavailable))
-    response = server.get('/benchmarks/node-measurements')
-    assert response.status_code == 200 and 'Node inventory could not be refreshed' in response.text
-    assert len(Tags(response.text).with_attribute('data-matrix-node')) == 5
+    data = measurements(server)
+    assert 'Node inventory could not be refreshed' in data['inventory_warning']
+    assert len(data['matrix']['nodes']) == 5
 
 
 @pytest.mark.parametrize('count', (15, 30))
@@ -126,51 +131,49 @@ def test_browser_fleet_matrix_scale_units_and_navigation(fleet, monkeypatch, tmp
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/benchmarks/node-measurements?benchmark=load&q=does-not-match&evidence=failed&order=node-2')
+        page.goto('http://console.test/benchmarks/node-measurements?benchmark=load')
         playwright.expect(page.locator('[data-measurement-row]')).to_have_count(count)
-        playwright.expect(page.locator('#benchmark-top .eyebrow')).to_have_count(0)
         playwright.expect(page.get_by_role('button', name='Export view')).to_have_count(0)
+        nodes = ('compute', 'rig', 'empty', 'offline', 'disabled')
         for theme in ('light', 'dark'):
             page.emulate_media(color_scheme=theme)
             for width in (1440, 1024, 390, 320):
                 page.set_viewport_size({'width': width, 'height': 1000})
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (count, theme, width)
-                assert page.locator('.measurement-table-scroll').evaluate('(el) => el.clientHeight <= 602 && el.scrollHeight > el.clientHeight')
-                assert page.locator('#benchmark-models').evaluate('(el) => el.clientHeight <= 482 && el.scrollHeight > el.clientHeight')
-                for node in ('compute', 'rig', 'empty', 'offline', 'disabled'):
-                    playwright.expect(page.locator(f'.measurement-node[data-node="{node}"]')).to_be_visible()
+                assert page.locator('#benchmark-resource-table').evaluate('(el) => el.clientHeight <= 642 && el.scrollHeight > el.clientHeight')
+                assert page.locator('#benchmark-models').evaluate('(el) => el.clientHeight <= 450 && el.scrollHeight > el.clientHeight')
+                for node in nodes:
+                    playwright.expect(page.locator(f'#measurement-nodes a[data-node="{node}"]')).to_be_visible()
         page.set_viewport_size({'width': 1440, 'height': 1000})
-        playwright.expect(page.locator('[data-measurement-row]:visible')).to_have_count(count)
         playwright.expect(page.locator('[data-model-row]')).to_have_count(count)
         assert page.evaluate('''() => {
             const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
             return ids.length === new Set(ids).size;
         }''')
-        playwright.expect(page.locator('#node-total')).to_have_text('5')
-        playwright.expect(page.locator('[data-matrix-search], [data-matrix-filter], [data-matrix-sort]')).to_have_count(0)
-        playwright.expect(page.locator('.measurement-node[data-node="front"]')).to_have_count(0)
+        playwright.expect(page.locator('#node-total')).to_contain_text('5')
+        playwright.expect(page.locator('#measurement-nodes a[data-node="front"]')).to_have_count(0)
         assert page.locator('#measurement-nodes').bounding_box()['y'] + page.locator('#measurement-nodes').bounding_box()['height'] <= page.locator('nav[aria-label="Model type"]').bounding_box()['y']
-        assert all(text not in page.locator('#node-measurements').inner_text() for text in ('All nodes', 'Every configured node.', 'FLEET / ONE TEST, EVERY NODE', 'One row per model.'))
-        assert not page.evaluate('new URL(location.href).searchParams.has("q")')
         cells = page.locator(f'[data-measurement-row][data-model="{name}"] td')
-        playwright.expect(cells.nth(0).locator('[data-matrix-values]').first).to_have_text('2')
-        playwright.expect(cells.nth(1).locator('[data-matrix-values]').first).to_have_text('8')
-        page.locator('[data-matrix-display]').select_option('scores')
-        playwright.expect(cells.nth(0).locator('[data-matrix-scores]').first).to_have_text('0.5')
-        playwright.expect(cells.nth(1).locator('[data-matrix-scores]').first).to_have_text('0.125')
+        playwright.expect(cells.nth(0).locator('strong')).to_have_text('2†')
+        playwright.expect(cells.nth(1).locator('strong')).to_have_text('8†')
+        page.locator('#matrix-display').select_option('scores')
+        playwright.expect(cells.nth(0).locator('strong')).to_have_text('0.5†')
+        playwright.expect(cells.nth(1).locator('strong')).to_have_text('0.125†')
         page.reload()
-        playwright.expect(page.locator('[data-matrix-display]')).to_have_value('scores')
-        page.get_by_role('link', name='Context', exact=True).click()
-        playwright.expect(page.locator('[data-matrix-display]')).to_have_value('scores')
-        page.get_by_role('link', name='Load time', exact=True).click()
-        playwright.expect(page.locator('[data-measurement-row]:visible')).to_have_count(count)
+        playwright.expect(page.locator('#matrix-display')).to_have_value('scores')
+        page.get_by_role('navigation', name='Resource benchmark').get_by_role('link', name='Context', exact=True).click()
+        playwright.expect(page.locator('#benchmark-resource-table caption')).to_have_text('Context by model and compute node')
+        playwright.expect(page.locator('#matrix-display')).to_have_value('scores')
+        page.get_by_role('navigation', name='Resource benchmark').get_by_role('link', name='Load time', exact=True).click()
+        playwright.expect(page.locator('[data-measurement-row]')).to_have_count(count)
         page.locator('[data-matrix-column="1"]').click()
         playwright.expect(page.locator('#measurement-column-1')).to_have_attribute('aria-sort', 'descending')
-        page.locator('.measurement-node[data-node="disabled"]').click()
+        assert page.locator('[data-measurement-row]').first.get_attribute('data-model') == name
+        page.locator('#measurement-nodes a[data-node="disabled"]').click()
         playwright.expect(page.locator('#measurement-column-4 button')).to_be_focused()
-        # Headers stay fixed while browsing the full model inventory.
-        page.locator('.measurement-table-scroll').evaluate('(el) => { el.scrollTop = 200; el.scrollLeft = 250; }')
-        assert page.locator('#benchmark-resource-table thead').evaluate('(el) => getComputedStyle(el).position') == 'sticky'
+        # Headers and model names stay fixed while browsing the full model inventory.
+        page.locator('#benchmark-resource-table').evaluate('(el) => { el.scrollTop = 200; el.scrollLeft = 250; }')
+        assert page.locator('#benchmark-resource-table thead th').first.evaluate('(el) => getComputedStyle(el).position') == 'sticky'
         assert page.locator('#benchmark-resource-table tbody th').first.evaluate('(el) => getComputedStyle(el).position') == 'sticky'
         images = Path('data/benchmark-previews'); images.mkdir(parents=True, exist_ok=True)
         page.goto('http://console.test/benchmarks/node-measurements?benchmark=load')
@@ -193,7 +196,7 @@ def test_measurement_batch_and_controls_keep_workspace_context(fleet, monkeypatc
         monkeypatch.setattr(route, 'app', request_response(submit))
     form = {'kind': kind, 'benchmark': benchmark, 'run-target': json.dumps({'model': 'local-model', 'machine': 'rig'})}
     response = server.post('/benchmarks/node-measurements', data=form)
-    assert response.status_code == 200 and 'Queued 1 run.' in response.text
+    assert response.status_code == 200 and response.url.params['said'] == 'Queued 1 run.'
     assert response.url.path == '/benchmarks/node-measurements' and response.url.params['kind'] == kind
     assert response.url.params['benchmark'] == benchmark and response.url.fragment == 'measurement-runs'
     assert calls == [('/benchmarks', {'benchmark': benchmark, 'targets': [{'model': 'local-model', 'machine': 'rig'}]})]
@@ -202,9 +205,8 @@ def test_measurement_batch_and_controls_keep_workspace_context(fleet, monkeypatc
     assert control.url.fragment == 'measurement-runs'
     assert calls[-1] == ('/benchmarks/control', {'action': 'pause'})
     invalid = server.post('/benchmarks/node-measurements', data={**form, 'run-target': 'not JSON'})
-    assert invalid.status_code == 400 and 'No runs were submitted.' in invalid.text
-    assert f'name="kind" value="{kind}"' in invalid.text
-    assert f'name="benchmark" value="{benchmark}"' in invalid.text
+    assert invalid.url.params['failed'] == '1' and 'No runs were submitted.' in invalid.url.params['said']
+    assert invalid.url.params['kind'] == kind and invalid.url.params['benchmark'] == benchmark
     assert len(calls) == 2
 
 
@@ -216,14 +218,10 @@ def test_measurement_live_monitors_keep_outage_summary_and_scope(fleet):
     store.state(active, 'running')
     queued = store.create('jordan', 'private-model', 'load', library.identity('private-model'), location='compute')
     state['detail_error'] = True
-    response = server.get('/benchmarks/node-measurements?benchmark=load&part=live')
-    assert response.status_code == 200
-    html = response.text
-    assert active in html and queued in html and 'Live details could not be refreshed' in html
-    ids = [tag['id'] for tag in Tags(html).with_attribute('id')]
-    assert 'benchmark-active' in ids and 'benchmark-queue' in ids
-    assert not {'benchmark-choice', 'benchmark-nodes', 'benchmark-history', 'node-measurements'} & set(ids)
-    assert html.count('name="return_page" value="node-measurements"') >= 3
+    work = measurements(server, benchmark='load')['workspace']
+    assert [(item['run']['id'], item['live']) for item in work['running']] == [(active, None)]
+    assert queued in [run['id'] for run in work['queue']]
+    assert all(run['may_control'] for run in work['queue'] if run['id'] == queued)
 
 
 def test_measurement_batch_error_keeps_type_and_test(fleet, monkeypatch):
@@ -233,9 +231,8 @@ def test_measurement_batch_error_keeps_type_and_test(fleet, monkeypatch):
         return JSONResponse({'error': {'message': 'Node unavailable'}}, status_code=503)
     monkeypatch.setattr(route, 'app', request_response(reject))
     response = server.post('/benchmarks/node-measurements', data={'kind': 'embedding', 'benchmark': 'embedding_load', 'run-target': json.dumps({'model': 'local-model', 'machine': 'rig'})})
-    assert response.status_code == 400 and 'Node unavailable' in response.text
-    assert 'name="kind" value="embedding"' in response.text
-    assert 'name="benchmark" value="embedding_load"' in response.text
+    assert response.url.params['failed'] == '1' and response.url.params['said'] == 'Node unavailable'
+    assert response.url.params['kind'] == 'embedding' and response.url.params['benchmark'] == 'embedding_load'
 
 
 def test_browser_measurement_run_setup_review_and_live_drafts(fleet, monkeypatch):
@@ -255,44 +252,41 @@ def test_browser_measurement_run_setup_review_and_live_drafts(fleet, monkeypatch
         page.set_viewport_size({'width': 1440, 'height': 1000})
         page.get_by_role('link', name='Set up runs', exact=True).click()
         assert page.url.endswith('#measurement-runs')
-        assert page.locator('.benchmark-studio').evaluate('''el => {
-            const setup = el.querySelector('#benchmark-choice').getBoundingClientRect();
-            const monitor = el.querySelector('.benchmark-monitor').getBoundingClientRect();
-            return setup.right <= monitor.left + 1 && Math.abs(setup.top - monitor.top) <= 1;
-        }''')
         setup = page.locator('#benchmark-choice').bounding_box()
+        monitor = page.locator('aside[aria-label="Running benchmarks and queue"]').bounding_box()
+        assert setup['x'] + setup['width'] <= monitor['x'] + 1 and abs(setup['y'] - monitor['y']) <= 1
         assert page.locator('#node-measurements').bounding_box()['y'] < setup['y']
         playwright.expect(page.locator('[data-machine-lane="front"]')).to_have_count(0)
         playwright.expect(page.locator('#outstanding-model')).to_have_count(0)
         assert set(page.locator('#benchmark option').evaluate_all('(els) => els.map(el => el.value)')) == {'context', 'speed', 'load'}
-        page.locator('[data-model-search]').fill('local')
+        page.get_by_label('Find a model').fill('local')
         box = page.get_by_role('checkbox', name='Select local-model at rig', exact=True)
         box.check()
-        page.evaluate("window.setupBeforePoll = document.querySelector('#benchmark-choice'); window.queueBeforePoll = document.querySelector('#benchmark-queue')")
-        page.wait_for_function("document.querySelector('#benchmark-queue') !== window.queueBeforePoll", timeout=7000)
-        assert page.evaluate("document.querySelector('#benchmark-choice') === window.setupBeforePoll")
+        # A refresh (every two seconds) keeps the batch being built and the search.
+        page.wait_for_timeout(2500)
         playwright.expect(box).to_be_checked()
-        playwright.expect(page.locator('[data-model-search]')).to_have_value('local')
-        page.locator('[data-matrix-display]').select_option('scores')
+        playwright.expect(page.get_by_label('Find a model')).to_have_value('local')
+        page.locator('#matrix-display').select_option('scores')
         page.select_option('#benchmark', 'context')
-        playwright.expect(page.locator('#start-benchmark [name=benchmark]')).to_have_value('context')
         playwright.expect(page.locator('#benchmark-resource-table caption')).to_contain_text('Context')
-        playwright.expect(page.locator('[data-matrix-display]')).to_have_value('scores')
+        playwright.expect(page.locator('#matrix-display')).to_have_value('scores')
+        playwright.expect(page.locator('[data-selected-count]')).to_have_text('0 runs selected')
         page.select_option('#benchmark', 'load')
-        playwright.expect(page.locator('#start-benchmark [name=benchmark]')).to_have_value('load')
+        playwright.expect(page.locator('#benchmark')).to_have_value('load')
         playwright.expect(box).to_be_checked()
         for width in (390, 320):
             page.set_viewport_size({'width': width, 'height': 1000})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            assert page.locator('.benchmark-monitor').bounding_box()['y'] >= page.locator('#benchmark-choice').bounding_box()['y'] + page.locator('#benchmark-choice').bounding_box()['height']
+            choice = page.locator('#benchmark-choice').bounding_box()
+            assert page.locator('aside[aria-label="Running benchmarks and queue"]').bounding_box()['y'] >= choice['y'] + choice['height']
         page.locator('[data-queue-selected]').click()
-        playwright.expect(page.locator('[data-review-rows] tr')).to_have_count(1)
+        playwright.expect(page.get_by_role('table', name='Exact run targets').locator('tbody tr')).to_have_count(1)
         assert submitted == []
         page.locator('[data-confirm-batch]').click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Queued 1 run.')
+        playwright.expect(page.locator('[data-said]')).to_contain_text('Queued 1 run.')
         assert '/benchmarks/node-measurements' in page.url and page.url.endswith('#measurement-runs')
-        playwright.expect(page.locator('#start-benchmark [name=kind]')).to_have_value('llm')
-        playwright.expect(page.locator('#start-benchmark [name=benchmark]')).to_have_value('load')
+        assert 'kind=llm' in page.url and 'benchmark=load' in page.url
+        playwright.expect(page.locator('#benchmark')).to_have_value('load')
         assert submitted == [{'benchmark': 'load', 'targets': [{'model': 'local-model', 'machine': 'rig'}]}]
         assert not errors
         browser.close()

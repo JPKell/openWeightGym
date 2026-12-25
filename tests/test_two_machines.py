@@ -380,8 +380,8 @@ def test_weightroom_status_controls_target_the_selected_loadcoach(tmp_path):
                 break
             time.sleep(.05)
         assert 'aria-label="Select small at compute"' in benchmarks and 'aria-label="Select small at rig"' in benchmarks
-        results = browser.get('/benchmarks/node-measurements?benchmark=context').text.split('id="benchmark-resource-table"', 1)[1].split('</thead>', 1)[0]
-        assert re.findall(r'<th\b[^>]*\bdata-label="([^"]+)"', results) == ['compute', 'rig']
+        results = browser.get('/api/v1/benchmarks/node-measurements?benchmark=context').json()
+        assert [node['id'] for node in results['matrix']['nodes']] == ['compute', 'rig']
         assert "LoadCoach: rig." in said_by(browser.post("/control", data={"machine": "rig", "do": "clear"}))
         assert rig_state["cleared"] == 1 and not primary_state.get("cleared")
         assert "LoadCoach: rig." in said_by(browser.post("/control", data={"machine": "rig", "do": "drain", "why": "maintenance"}))

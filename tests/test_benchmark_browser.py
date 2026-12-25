@@ -45,8 +45,8 @@ def test_results_are_llm_only_and_node_page_preserves_model_types(desk, typed_mo
         page.locator('nav[aria-label="Model type"]').get_by_role('link', name='Audio', exact=True).click()
         playwright.expect(page.locator('#benchmark-resource-table tbody')).to_contain_text('audio-model')
         assert page.locator('#benchmark-resource-table [data-measurement-row]').count() == 1
-        page.get_by_role('link', name='Load time', exact=True).click()
-        playwright.expect(page).to_have_url('http://console.test/benchmarks/node-measurements?benchmark=load&kind=audio#node-measurements')
+        page.locator('nav[aria-label="Resource benchmark"]').get_by_role('link', name='Load time', exact=True).click()
+        playwright.expect(page).to_have_url('http://console.test/benchmarks/node-measurements?kind=audio&benchmark=load')
         page.get_by_role('link', name='Runs', exact=True).click()
         page.wait_for_url('http://console.test/benchmarks/runs')
         page.select_option('#benchmark', 'load')
@@ -155,7 +155,7 @@ def test_cards_survive_navigation_oob_refresh_accounts_and_sample_anchors(desk, 
         assert all(background for score, background in scores if score)
         page.screenshot(path=str(images / 'results.png'))
         page.get_by_role('link', name='Node measurements', exact=True).click()
-        playwright.expect(page.locator('[data-measurement-matrix]')).to_be_visible()
+        playwright.expect(page.locator('#benchmark-resource-table')).to_be_visible()
         assert page.locator('#benchmark-resource-heatmap').count() == 0
         assert page.locator('#benchmark-resource-table [data-measurement-row]').count() == 2
         page.screenshot(path=str(images / 'node-measurements.png'))
@@ -202,21 +202,12 @@ def test_embedder_cards_picker_and_mobile_results_are_separate(desk,tmp_path):
             serve_browser_request(server, 'http://embedding.test', route)
         context.route('http://embedding.test/**',serve)
         page.goto('http://embedding.test/benchmarks/node-measurements?kind=embedding')  # where the retired Embedders page's runs are set up
-        workspace = page.locator('#measurement-runs')
-        assert workspace.locator('[name=run-target]').count()==1
-        assert json.loads(workspace.locator('[name=run-target]').input_value()) == {'model':'vector-model','machine':'compute'}
-        enabled_only = page.evaluate('''() => {
-          const wrapper = document.createElement('div');
-          wrapper.innerHTML = '<input type="checkbox" data-select-node="compute">' +
-            '<input type="checkbox" name="run-target" data-node="compute" disabled>' +
-            '<input type="checkbox" name="run-target" data-node="compute">';
-          document.body.appendChild(wrapper);
-          wrapper.querySelector('[data-select-node]').click();
-          const result = [...wrapper.querySelectorAll('[name="run-target"]')].map(box => box.checked);
-          wrapper.remove();
-          return result;
-        }''')
-        assert enabled_only == [False, True]
+        targets = page.locator('#measurement-runs [data-target-choice] input')
+        playwright.expect(targets).to_have_count(1)
+        playwright.expect(targets).to_have_attribute('aria-label', 'Select vector-model at compute')
+        page.get_by_role('checkbox', name='Select all models on compute').check()
+        playwright.expect(targets).to_be_checked()
+        playwright.expect(page.locator('[data-selected-count]')).to_have_text('1 run selected')
         playwright.expect(page.get_by_role('link', name='Compare embedders')).to_have_count(0)
         images=Path('data/benchmark-previews');images.mkdir(parents=True,exist_ok=True)
         page.screenshot(path=str(images/'embedders-desktop.png'))
@@ -231,7 +222,7 @@ def test_embedder_cards_picker_and_mobile_results_are_separate(desk,tmp_path):
         page.wait_for_url('http://embedding.test/benchmarks/node-measurements?kind=embedding&benchmark=embedding_speed')
         playwright.expect(page.locator('#benchmark-resource-table tbody')).to_contain_text('vector-model')
         assert 'text-model' not in page.locator('#benchmark-resource-table tbody').inner_text()
-        playwright.expect(page.locator('#benchmark-resource-table a[data-score="5120.0"]')).to_have_count(1)
+        playwright.expect(page.locator('#benchmark-resource-table [data-model="vector-model"] a[href^="/benchmarks/run/"] strong')).to_contain_text('5,120')
         page.locator('nav[aria-label="Model type"]').get_by_role('link', name='LLM', exact=True).click()
         page.wait_for_url('http://embedding.test/benchmarks/node-measurements?kind=llm&benchmark=speed')
         playwright.expect(page.locator('#benchmark-resource-table tbody')).to_contain_text('text-model')
@@ -241,7 +232,7 @@ def test_embedder_cards_picker_and_mobile_results_are_separate(desk,tmp_path):
         for metric in ('context', 'load', 'speed'):
             label = {'context':'Embedder context', 'load':'Embedder load time', 'speed':'Embedder speed'}[metric]
             page.locator('nav[aria-label="Resource benchmark"]').get_by_role('link', name=label, exact=True).click()
-            page.wait_for_url('http://embedding.test/benchmarks/node-measurements?benchmark=embedding_' + metric + '&kind=embedding#node-measurements')
+            page.wait_for_url('http://embedding.test/benchmarks/node-measurements?kind=embedding&benchmark=embedding_' + metric)
             playwright.expect(page.locator('#benchmark-resource-table tbody')).to_contain_text('vector-model')
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.goto('http://embedding.test/benchmarks/run/'+number)

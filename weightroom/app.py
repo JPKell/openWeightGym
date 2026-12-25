@@ -2283,9 +2283,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         pagination = history_page(runs, request.query_params)
         history_query = urlencode({'benchmark': selected['id'], 'per_page': pagination['size'],
                                   'history_node': pagination['node'], 'outcome': pagination['outcome'], 'q': pagination['search']})
-        live_query = (urlencode({'benchmark': selected['id'], 'kind': kind, 'part': 'live'}) if section == 'node-measurements'
-                      else history_query + '&page=' + str(pagination['page']) + '&part=live')
-        return dict(_template='benchmark_live.html' if section in ('runs', 'node-measurements') and request.query_params.get('part') == 'live' else 'benchmarks.html',
+        live_query = history_query + '&page=' + str(pagination['page']) + '&part=live'
+        return dict(_template='benchmark_live.html' if section == 'runs' and request.query_params.get('part') == 'live' else 'benchmarks.html',
                     section=section, benchmarks=definitions, benchmark=selected, models=models, selected_models=chosen,
                     comparisons=comparisons, columns=columns, history=filtered_history, history_filter=history_filter,
                     selected_runs=selected_runs, detail=detail, queue=queue, pagination=pagination,
@@ -2305,30 +2304,35 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     partial='partial' in request.query_params)
 
     async def benchmark_web_page(request: Request, person: Person) -> Response:
-        """`/benchmarks/results`: the React page (phase 11). An old `?run=` link goes to that run's page."""
-        if request.query_params.get('run'):
+        """`/benchmarks/results` and `/benchmarks/node-measurements`: the React pages (phase 11). An old Results `?run=` link goes to that run's page."""
+        if request.url.path == '/benchmarks/results' and request.query_params.get('run'):
             return go('/benchmarks/run/' + quote(request.query_params['run'], safe=''))
         return await web_page(request, person)
 
     async def benchmarks_api(request: Request, person: Person) -> Response:
         """`GET /api/v1/benchmarks/results`: the Results briefing for `kind` (`llm` or `classifier`): the complete heatmap of saved
         scores, the focused benchmark (`benchmark`) with its measurements filtered by `q`, `evidence` (`all`, `current`,
-        `review`, `gaps`) and ranked against `baseline`, and the findings. Instants are UTC."""
+        `review`, `gaps`) and ranked against `baseline`, and the findings.
+        `GET /api/v1/benchmarks/node-measurements`: one resource benchmark (`benchmark`) for one model type (`kind`) on every
+        compute node, with the run workspace: its targets, running work and queue. Instants are UTC."""
         from weightroom import benchmark_views
 
         section = request.path_params['section']
-        if section != 'results':
+        if section not in ('results', 'node-measurements'):
             return suite_errors.error_response(404, 'not_found', 'No such benchmark page.')
         scoped = Request({**request.scope, 'path_params': {'section': section}}, request.receive)
         context = await benchmark_context(scoped, person)
         if isinstance(context, Response):  # LoadCoach refused or is not answering: the page it would have shown, as JSON
             status = context.status_code if context.status_code >= 400 else 400
             return suite_errors.error_response(status, API_CODES.get(status, 'unavailable'), 'The saved benchmark results are not available.')
+        if section == 'node-measurements':
+            kinds = [kind for kind in ('llm', 'rerank', 'embedding', 'image', 'audio', 'classifier') if platform().kind_enabled(kind)]
+            return JSONResponse(benchmark_views.measurements_payload(context, kinds, 'stop' in person.can), headers={'cache-control': 'no-store'})
         kinds = [kind for kind in ('llm', 'classifier') if platform().kind_enabled(kind)]
         return JSONResponse(benchmark_views.results_payload(context, kinds), headers={'cache-control': 'no-store'})
 
     async def benchmark_page(request: Request, person: Person) -> Response:
-        """Render a benchmark page that is still Jinja (Runs, Manage, one run, Node measurements' live part)."""
+        """Render a benchmark page that is still Jinja (Runs, Compare, Manage, one run)."""
         context = await benchmark_context(request, person)
         if isinstance(context, Response):
             return context
@@ -6897,6 +6901,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/benchmarks", benchmark_page),
             route("/benchmarks/run/{number}", benchmark_page),
             route("/benchmarks/results", benchmark_web_page),
+            route("/benchmarks/node-measurements", benchmark_web_page),
             route("/benchmarks/{section}", benchmark_page),
             route("/benchmarks/{section}", benchmark_do, "POST"),
             route('/reliability', reliability_do, 'POST'),

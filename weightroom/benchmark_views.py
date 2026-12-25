@@ -486,3 +486,70 @@ def results_payload(context: dict[str, Any], kinds: list[str]) -> dict[str, Any]
             'baseline_scored': view['baseline_scored'],
         },
     }
+
+
+def run_view(run: dict[str, Any]) -> dict[str, Any]:
+    """A queued or running benchmark run as the run workspace shows it, with whether this person may pause or stop it."""
+    return {'id': run['id'], 'model': run['model'], 'location': run.get('location') or '', 'benchmark': run['benchmark'],
+            'version': run.get('version', 1), 'state': run['state'], 'samples_count': run.get('samples_count', 0),
+            'reason': run.get('reason') or '', 'may_control': bool(run.get('may_control'))}
+
+
+def live_view(detail: dict[str, Any] | None) -> dict[str, Any] | None:
+    """A running benchmark's progress, its log (instants in UTC) and what it has measured so far; None when it could not be read."""
+    from weightroom.request_views import instant
+
+    if not detail:
+        return None
+    return {'progress': detail.get('progress') or {}, 'metrics': detail.get('metrics') or {},
+            'messages': [{'at': instant(message.get('at')), 'text': message.get('text', '')} for message in detail.get('messages') or []]}
+
+
+def workspace_payload(context: dict[str, Any], may_stop: bool) -> dict[str, Any]:
+    """The shared run workspace (Start a run, Running now, Benchmark queue) from the benchmark context."""
+    def choice(target: dict[str, Any]) -> dict[str, Any]:
+        """One model at one node: its exact target, saved result and why it cannot be chosen."""
+        item = target['choice']
+        return {'node': target['node']['name'], 'target': item['target'], 'result': result_view(item['result']),
+                'reason': item['reason'], 'active': bool(item['active']), 'missing': bool(item['missing']), 'context': item['context']}
+    bench = context['benchmark']
+    pick_model, pick_node = context['selected_target']
+    return {
+        'benchmarks': [{'id': item['id'], 'name': item['name'], 'enabled': bool(item.get('enabled', True))} for item in context['benchmarks']],
+        'benchmark': {'id': bench['id'], 'name': bench['name'], 'summary': bench.get('summary', ''), 'enabled': bool(bench.get('enabled', True))},
+        'may_run': context['may_run'], 'may_stop': may_stop, 'paused': bool(context['paused']),
+        'nodes': [{'name': node['name'], 'state': node['state'], 'hostname': node['hostname'], 'selectable': node['selectable'],
+                   'running': node['running'], 'queued': node['queued'], 'models': len(node['choices'])} for node in context['lanes']],
+        'models': [{'id': row['id'], 'kind': row['kind'], 'engines': row['engines'], 'targets': [choice(target) for target in row['targets']]}
+                   for row in context['run_models']],
+        'picked': {'model': pick_model, 'node': pick_node} if pick_model and pick_node else None,
+        'running': [{'run': run_view(item['run']), 'live': live_view(item['detail'])} for item in context['live_runs']],
+        'queue': [run_view(run) for run in context['queue']],
+    }
+
+
+def measurements_payload(context: dict[str, Any], kinds: list[str], may_stop: bool) -> dict[str, Any]:
+    """`GET /api/v1/benchmarks/node-measurements`: the fleet matrix for one model type and resource benchmark, and the run workspace."""
+    matrix = context['matrix']
+
+    def cell(item: dict[str, Any]) -> dict[str, Any]:
+        """One model at one node: its state, value and score, and the saved run (or last attempt) it came from."""
+        result = item['result']
+        return {'node': item['node'], 'state': item['state'], 'note': item['note'], 'value': item['value'], 'score': item['score'],
+                'value_text': item['value_text'], 'score_text': item['score_text'], 'best_value': item['best_value'],
+                'best_score': item['best_score'], 'run': result_view(result) if result else None}
+    return {
+        'kind': context['kind'], 'kinds': kinds, 'type_benchmarks': context['type_benchmarks'],
+        'catalogue_warning': context['catalogue_warning'], 'inventory_warning': context['inventory_warning'],
+        'resource_benchmarks': [{'id': bench['id'], 'name': bench['name']} for bench in context['resource_benchmarks']],
+        'measured': {'id': context['resource_selected'].get('id', ''), 'name': context['resource_selected'].get('name', '')},
+        'matrix': {
+            'nodes': [{'id': node['id'], 'state': node['state'], 'state_label': node['state_label'], 'hardware': node['hardware'],
+                       'models': node['models'], 'current': node['current'], 'total': node['total']} for node in matrix['nodes']],
+            'rows': [{'id': row['id'], 'engine': row['engine'], 'quant': row['quant'], 'placements': row['placements'],
+                      'cells': [cell(item) for item in row['cells']]} for row in matrix['rows']],
+            'unit': matrix['unit'], 'score_unit': matrix['score_unit'], 'higher': matrix['higher'], 'score_higher': matrix['score_higher'],
+            'current': matrix['current'], 'total': matrix['total'], 'coverage': matrix['coverage'],
+        },
+        'workspace': workspace_payload(context, may_stop),
+    }

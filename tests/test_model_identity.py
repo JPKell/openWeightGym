@@ -132,8 +132,9 @@ def test_benchmark_follows_multiple_renames_and_never_reused_name(desk,tmp_path)
     store.finish(number,'completed');store.synced(number)
     before=store.db.execute('SELECT * FROM benchmark_samples').fetchall()
     assert browser.post('/models/old-model',data={'do':'rename','to':'new-model'}).status_code==200
-    result=browser.get('/benchmarks/node-measurements?benchmark=load&display=scores&model=new-model')
-    assert result.status_code==200 and number in result.text and '>0.5' in result.text
+    result=browser.get('/api/v1/benchmarks/node-measurements?benchmark=load')
+    assert result.status_code==200
+    assert [(row['id'],cell['run']['id'],cell['score']) for row in result.json()['matrix']['rows'] for cell in row['cells'] if cell['run']]==[('new-model',number,0.5)]
     assert store.get(number)['model_id']==identity
     assert store.get(number)['model']=='old-model'  # recorded label/evidence is immutable
     assert browser.get('/models/new-model').text.split('href="/fingerprints?start=')[1].split('"')[0]==mark

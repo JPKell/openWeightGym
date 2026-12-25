@@ -73,7 +73,7 @@ def browser_context(engine, server, **options):
         if response.history and web_console.moved(landed.path):
             # A React page reads its own address (a control's `said`), so the browser goes there; a Jinja page is drawn in place.
             # (A redirect answered here would not be routed again, so a page sends the browser on.)
-            there = json.dumps(landed.path + ('?' + landed.query if landed.query else ''))
+            there = json.dumps(landed.path + ('?' + landed.query if landed.query else '') + ('#' + landed.fragment if landed.fragment else ''))
             return route.fulfill(status=200, content_type='text/html', body=f'<!doctype html><script>location.replace({there})</script>')
         route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content,
                       headers={name: value for name, value in response.headers.items() if name.lower().startswith('hx-')})

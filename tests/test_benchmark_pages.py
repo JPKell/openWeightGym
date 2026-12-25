@@ -52,14 +52,14 @@ def test_results_are_llm_only_and_node_comparisons_keep_types_separate(desk, typ
         assert 'llm-model' in shown and 'image-model' not in shown and 'audio-model' not in shown
         options = [bench['id'] for bench in result.json()['benchmarks']]
         assert all(resource not in options for resource in ('context', 'speed', 'load'))
-        nodes = browser.get('/benchmarks/node-measurements', params={'kind': kind, 'benchmark': 'load'})
-        grid = nodes.text.split('id="benchmark-resource-table"', 1)[1].split('</table>', 1)[0]
-        assert name in grid and number in grid and 'data-label="compute"' in grid
-        assert all(other not in grid for other, _ in typed_models.values() if other != name)
-        assert f'kind={kind}#node-measurements' in nodes.text
+        nodes = browser.get('/api/v1/benchmarks/node-measurements', params={'kind': kind, 'benchmark': 'load'}).json()
+        grid = nodes['matrix']
+        assert [row['id'] for row in grid['rows']] == [name] and 'compute' in [node['id'] for node in grid['nodes']]
+        assert number in [cell['run']['id'] for cell in grid['rows'][0]['cells'] if cell['run']]
+        assert nodes['kind'] == kind and nodes['type_benchmarks'][kind] in ('load', 'context')
     users.change('pat', own={'models': ['llm-model']})
     sign_in(browser, 'pat')
-    for address in ('/api/v1/benchmarks/results?kind=audio', '/benchmarks/node-measurements?kind=audio'):
+    for address in ('/api/v1/benchmarks/results?kind=audio', '/api/v1/benchmarks/node-measurements?kind=audio'):
         page = browser.get(address)
         assert page.status_code == 200 and 'audio-model' not in page.text
         assert typed_models['audio'][1] not in page.text
@@ -135,7 +135,7 @@ def test_benchmark_pages_filter_models_before_rendering_or_comparing(desk, tmp_p
     models.put("private-model", {"flags": {"model": str(tmp_path / "private.gguf")}})
     users.change("pat", own={"models": ["visible-model"]})
     sign_in(browser, "pat")
-    for address in ["/benchmarks", "/api/v1/benchmarks/results", "/benchmarks/node-measurements", "/benchmarks/runs", "/benchmarks/compare?selection=1&model=private-model&model=visible-model&bench=context&bench=load"]:
+    for address in ["/benchmarks", "/api/v1/benchmarks/results", "/api/v1/benchmarks/node-measurements", "/benchmarks/runs", "/benchmarks/compare?selection=1&model=private-model&model=visible-model&bench=context&bench=load"]:
         page = browser.get(address)
         assert page.status_code == 200
         assert "visible-model" in page.text and "private-model" not in page.text
@@ -144,9 +144,8 @@ def test_benchmark_pages_filter_models_before_rendering_or_comparing(desk, tmp_p
     assert "First token" not in results.text and "Correct fields" in results.text
     assert results.json()['benchmark']['id'] == 'json_schema'
     assert {'model': 'visible-model', 'run': None} in results.json()['results']['rows']
-    nodes = browser.get('/benchmarks/node-measurements?benchmark=speed').text
-    assert 'data-measurement-matrix' in nodes and 'id="benchmark-resource-table"' in nodes
-    assert 'id="benchmark-resource-heatmap"' not in nodes
+    nodes = browser.get('/api/v1/benchmarks/node-measurements?benchmark=speed').json()
+    assert nodes['measured']['id'] == 'speed' and [row['id'] for row in nodes['matrix']['rows']] == ['visible-model']
     old_link = browser.get("/benchmarks?benchmark=speed&model=visible-model", follow_redirects=False)
     assert old_link.headers['location'] == '/benchmarks/results?benchmark=speed&model=visible-model'
     runs = browser.get("/benchmarks/runs").text
@@ -343,7 +342,9 @@ def test_a_model_page_has_a_card_with_its_result_on_each_benchmark(desk, tmp_pat
     subject["protocol"]["version"] = 0
     with store.db:
         store.db.execute("UPDATE benchmark_runs SET subject=? WHERE id=?", (json.dumps(subject), number))
-    assert "benchmark version 0, now 1" in browser.get("/models/scored-model?part=benchmark&benchmark=load").text and "benchmark version 0, now 1" in browser.get("/benchmarks/node-measurements?benchmark=load").text
+    assert "benchmark version 0, now 1" in browser.get("/models/scored-model?part=benchmark&benchmark=load").text
+    cells = [cell for row in browser.get("/api/v1/benchmarks/node-measurements?benchmark=load").json()['matrix']['rows'] for cell in row['cells'] if cell['run']]
+    assert any(cell['run']['version'] == 0 and cell['run']['latest_version'] == 1 and 'benchmark version 0, now 1' in cell['run']['rerun'] for cell in cells)
 
 
 def test_context_edits_keep_scores_details_comparison_and_model_results(desk, tmp_path):
@@ -368,16 +369,21 @@ def test_context_edits_keep_scores_details_comparison_and_model_results(desk, tm
         store.finish(ref, state); store.synced(ref)
         return ref
     original = recorded(mark, 2048, 2)
-    assert 'Settings changed.' not in browser.get('/benchmarks/node-measurements?benchmark=load&model=context-model').text
+    def saved():
+        """The context model's saved load runs on Node measurements."""
+        data = browser.get('/api/v1/benchmarks/node-measurements?benchmark=load').json()
+        return [cell['run'] for row in data['matrix']['rows'] if row['id'] == 'context-model' for cell in row['cells'] if cell['run']]
+    assert not any(run['settings_changed'] for run in saved())
     # Change only context: no run is added and raw evidence is unchanged.
     models.put('context-model', {'flags': {'model': str(file), 'ctx-size': 8192}})
     current = fingerprint()
     assert current != mark
     before = store.db.execute('SELECT * FROM benchmark_samples').fetchall()
-    for path in ('/benchmarks/node-measurements?benchmark=load&model=context-model', '/models/context-model?part=benchmark&benchmark=load'):
-        page = browser.get(path)
-        assert page.status_code == 200 and 'Settings changed.' in page.text and ('configured context 2048' in page.text or 'configured context: 2048 tokens' in page.text)
-        assert original in page.text and '>0.5' in page.text
+    page = browser.get('/models/context-model?part=benchmark&benchmark=load')
+    assert page.status_code == 200 and 'Settings changed.' in page.text and ('configured context 2048' in page.text or 'configured context: 2048 tokens' in page.text)
+    assert original in page.text and '>0.5' in page.text
+    [run] = saved()
+    assert run['id'] == original and run['settings_changed'] and run['context_size'] == 2048 and run['score'] == 0.5
     compared = browser.get('/benchmarks/compare?selection=1&model=context-model&bench=load').text
     assert original in compared and 'Settings changed.' in compared
     assert store.db.execute('SELECT * FROM benchmark_samples').fetchall() == before
@@ -385,10 +391,10 @@ def test_context_edits_keep_scores_details_comparison_and_model_results(desk, tm
     # A current completed measurement takes precedence, even over a newer historical run.
     matching = recorded(current, 8192, 4)
     recorded(mark, 2048, 8)
-    page = browser.get('/benchmarks/node-measurements?benchmark=load&model=context-model').text
-    assert f'/benchmarks/run/{matching}' in page and 'Settings changed.' not in page
+    [run] = saved()
+    assert run['id'] == matching and not run['settings_changed']
     recorded(current, 8192, 10, 'failed')
-    assert f'/benchmarks/run/{matching}' in browser.get('/benchmarks/node-measurements?benchmark=load&model=context-model').text
+    assert [run['id'] for run in saved()] == [matching]
 
 
 def test_green_direction_saves_without_changing_matrix_scores(desk,tmp_path,monkeypatch):
@@ -404,9 +410,10 @@ def test_green_direction_saves_without_changing_matrix_scores(desk,tmp_path,monk
     monkeypatch.setattr(store,'listing',lambda:[dict(r) for r in runs])
     sign_in(browser,'jordan')
     def matrix(direction):
-        page=browser.get('/benchmarks/node-measurements');assert page.status_code==200
-        assert 'Not run' in page.text and f'data-score-higher="{direction}"' in page.text
-        return {float(score) for score in re.findall(r'<td[^>]+data-score="([^"]+)"',page.text)}
+        data=browser.get('/api/v1/benchmarks/node-measurements').json()['matrix']
+        cells=[cell for row in data['rows'] for cell in row['cells']]
+        assert 'Not run' in [cell['note'] for cell in cells] and data['score_higher']==(direction=='true')
+        return {cell['score'] for cell in cells if cell['score'] is not None}
     assert matrix('true')=={-5,0}
     form={'benchmark':'context','formula':'max_context_tokens','enabled':'on','green':'low'}
     saved=browser.post('/benchmarks/manage',data=form)

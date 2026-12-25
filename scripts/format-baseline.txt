@@ -204,7 +204,6 @@ scripts/preview-model-designs.py
 scripts/preview-models-designs.py
 scripts/preview-music-designs.py
 scripts/preview-node-designs.py
-scripts/preview-node-measurement-designs.py
 scripts/preview-role-designs.py
 scripts/preview-schedule-designs.py
 scripts/preview-speech-designs.py
@@ -439,7 +438,6 @@ tests/test_node_choice.py
 tests/test_node_designs.py
 tests/test_node_lifecycle.py
 tests/test_node_loadouts.py
-tests/test_node_measurement_designs.py
 tests/test_node_measurements.py
 tests/test_node_tls.py
 tests/test_observability.py
