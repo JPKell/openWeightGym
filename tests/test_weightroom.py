@@ -1134,8 +1134,8 @@ def test_the_settings_page_shows_every_program_and_changes_what_may_be_changed(l
     assert 'name="value-disable_ram_offload"' in compute_page and 'name="value-host_ram_headroom_mib"' in compute_page and 'name="value-host_ram_limit_mib"' in compute_page
     assert 'name="value-llama_server"' not in compute_page and "Inspect machine configuration" in compute_page
     assert 'href="/settings/machine?machine=compute"' in compute_page
-    inspected = browser.get('/settings/machine?machine=compute').text
-    assert 'aria-label="loadcoach file values"' in inspected and "port" in inspected
+    inspected = browser.get('/api/v1/settings/machine?machine=compute').json()['programs']
+    assert any(program['program'] == 'loadcoach' and any(row['name'] == 'port' for row in program['settings']) for program in inspected)
     rows = setting_rows(found)
     assert (rows["mock_input_rate"]["value"], rows["mock_output_rate"]["value"], rows["mock_input_rate"]["control"]) == ("2.0", "10.0", "number")
     tracked = setting_rows(browser.get('/api/v1/settings', params={'page': 'alerts'}).json())['third_party_services']

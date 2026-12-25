@@ -3958,96 +3958,120 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Choose the existing control-node or node-scoped settings API path."""
         return '/loadcoach/settings/' + program if node == 'front' else '/turnstile/machines/' + quote(node, safe='') + '/settings/' + program
 
+    async def settings_transfer(person: Person, action: str, text: str, entry: str = '', name: str = '') -> dict[str, Any]:
+        """Preview, confirm or revert a settings transfer: `said`, `failed`, the validated `preview` rows, the retired
+        settings `ignored` and the `document` to confirm. Each change is checked by its own service first."""
+        from loadcoach.settings_transfer import parse
+        preview: list[dict[str, Any]] = []
+        ignored: list[Any] = []
+        try:
+            if action == 'revert':
+                response = await ask('GET', '/turnstile/settings/history', person.key or '', params={'entry': int(entry or '0')})
+                rows = response.json().get('changes', []) if response.is_success else []
+                row = next((row for row in rows if row['name'] == name and row['can_revert']), None)
+                if row is None:
+                    raise ValueError('This change has no transferable prior value. Older events may not record one.')
+                text = json.dumps({'version':1, 'overrides':[{key:row[key] for key in ('node','program','name')} | {'value':row['old']}]})
+            elif action not in ('preview', 'confirm'):
+                raise ValueError('Choose Preview import or confirm the preview.')
+            inventory, unavailable = await settings_inventory(person)
+            retired = {(node,program['program'],row['name']) for node,programs in inventory.items()
+                       for program in programs for row in program['settings'] if row.get('retired') or row.get('derived')}
+            groups, ignored = parse(text, set(inventory) | set(unavailable), retired=retired)
+            text = json.dumps({'version':1, 'overrides':[{'node':node, 'program':program, 'name':name, 'value':value}
+                for (node,program), patch in groups.items() for name,value in patch.items()]}, ensure_ascii=False)
+            for (node, program), patch in groups.items():
+                if node in unavailable:
+                    raise ValueError(f'{node} must answer before its settings can be imported.')
+                response = await ask('POST', settings_api(node, program), person.key or '', params={'validate_only':'1'}, json=patch)
+                if not response.is_success:
+                    raise ValueError(response.json().get('error', {}).get('message', 'A service refused the import.'))
+                known = next((one for one in inventory[node] if one['program'] == program), {'settings':[]})
+                current = {row['name']:row for row in known['settings']}
+                for setting, value in patch.items():
+                    old = (current.get(setting, {}).get('changed') or {}).get('value')
+                    preview.append({'node':node, 'program':program, 'name':setting, 'old':old, 'new':value})
+            if action in ('confirm','revert'):
+                applied = 0
+                for (node, program), patch in groups.items():
+                    try:
+                        response = await ask('POST', settings_api(node, program), person.key or '', json=patch)
+                    except ServiceUnavailable:
+                        raise ValueError(f'{applied} settings applied before a service stopped answering. Retry after checking the current overrides.') from None
+                    if not response.is_success:
+                        raise ValueError(f'{applied} settings applied before a service refused the remaining changes: ' + response.json().get('error', {}).get('message', 'Service unavailable.'))
+                    applied += len(patch)
+                said = 'Reverted one change.' if action == 'revert' else f'Imported {applied} settings. Unlisted overrides were preserved.'
+                return {'said': said, 'failed': False, 'preview': [], 'ignored': ignored, 'document': ''}
+            return {'said': 'Preview validated. Nothing has been written.', 'failed': False, 'preview': preview, 'ignored': ignored, 'document': text}
+        except (ValueError, TypeError, KeyError, ServiceUnavailable) as problem:
+            return {'said': str(problem) or 'Settings are unavailable. Retry after the service answers.', 'failed': True,
+                    'preview': [], 'ignored': [], 'document': ''}
+
     async def settings_history_page(request: Request, person: Person) -> Response:
-        """Review settings changes and transfer non-secret overrides through validated POSTs."""
+        """Settings history is the React console's page (phase 11); this keeps its Export JSON download."""
         if 'manage-settings' not in person.can:
             return page(request, 'refused.html', person, status=403, why='Settings history requires manage-settings.')
-        from loadcoach.settings_transfer import parse, export_rows
-        form = await typed(request) if request.method == 'POST' else {}
-        message, failed, preview, ignored = '', False, [], []
-        text = form.get('document', '')
-        try:
-            if request.query_params.get('export') == 'json':
-                inventory, unavailable = await settings_inventory(person)
-                if unavailable:
-                    raise ValueError('Export needs current settings from every node. Unavailable: ' + ', '.join(unavailable))
-                document = {'version':1, 'overrides':[row for node, programs in inventory.items() for row in export_rows(node, programs)]}
-                return JSONResponse(document, headers={'content-disposition':'attachment; filename="settings-overrides.json"', 'cache-control':'private, no-store'})
-            if request.method == 'POST':
-                action = form.get('do')
-                if action == 'revert':
-                    entry = int(form.get('entry', '0'))
-                    response = await ask('GET', '/turnstile/settings/history', person.key, params={'entry':entry})
-                    rows = response.json().get('changes', []) if response.is_success else []
-                    row = next((row for row in rows if row['name'] == form.get('name') and row['can_revert']), None)
-                    if row is None:
-                        raise ValueError('This change has no transferable prior value. Older events may not record one.')
-                    text = json.dumps({'version':1, 'overrides':[{key:row[key] for key in ('node','program','name')} | {'value':row['old']}]})
-                elif action not in ('preview', 'confirm'):
-                    raise ValueError('Choose Preview import or confirm the preview.')
-                inventory, unavailable = await settings_inventory(person)
-                retired = {(node,program['program'],row['name']) for node,programs in inventory.items()
-                           for program in programs for row in program['settings'] if row.get('retired') or row.get('derived')}
-                groups, ignored = parse(text, set(inventory) | set(unavailable), retired=retired)
-                text = json.dumps({'version':1, 'overrides':[{'node':node, 'program':program, 'name':name, 'value':value}
-                    for (node,program), patch in groups.items() for name,value in patch.items()]}, ensure_ascii=False)
-                for (node, program), patch in groups.items():
-                    if node in unavailable:
-                        raise ValueError(f'{node} must answer before its settings can be imported.')
-                    response = await ask('POST', settings_api(node, program), person.key, params={'validate_only':'1'}, json=patch)
-                    if not response.is_success:
-                        raise ValueError(response.json().get('error', {}).get('message', 'A service refused the import.'))
-                    known = next((one for one in inventory[node] if one['program'] == program), {'settings':[]})
-                    current = {row['name']:row for row in known['settings']}
-                    for name, value in patch.items():
-                        old = (current.get(name, {}).get('changed') or {}).get('value')
-                        preview.append({'node':node, 'program':program, 'name':name, 'old':old, 'new':value})
-                if action in ('confirm','revert'):
-                    applied = 0
-                    for (node, program), patch in groups.items():
-                        try:
-                            response = await ask('POST', settings_api(node, program), person.key, json=patch)
-                        except ServiceUnavailable:
-                            raise ValueError(f'{applied} settings applied before a service stopped answering. Retry after checking the current overrides.') from None
-                        if not response.is_success:
-                            raise ValueError(f'{applied} settings applied before a service refused the remaining changes: ' + response.json().get('error', {}).get('message', 'Service unavailable.'))
-                        applied += len(patch)
-                    message = f'Reverted one change.' if action == 'revert' else f'Imported {applied} settings. Unlisted overrides were preserved.'
-                    preview, text = [], ''
-                else:
-                    message = 'Preview validated. Nothing has been written.'
-        except (ValueError, TypeError, KeyError, ServiceUnavailable) as problem:
-            message, failed = str(problem) or 'Settings are unavailable. Retry after the service answers.', True
-            preview, text = [], ''
-            request.state.form_values = {key:value for key,value in getattr(request.state, 'form_values', {}).items() if key != 'document'}
-        params = {'before':request.query_params.get('before', '0')}
-        response = await ask('GET', '/turnstile/settings/history', person.key, params=params)
-        changes = response.json() if response.is_success else {'changes':[], 'before':0}
-        if not response.is_success:
-            message, failed = 'Settings history is unavailable. Refresh to retry.', True
-        return page(request, 'settings_history_list.html' if request.query_params.get('part') == 'list' else 'settings_history.html', person,
-                    history=changes['changes'], before=changes.get('before', 0), preview=preview, ignored=ignored,
-                    document=text, said=message, failed=failed, status=400 if failed else 200,
-                    settings_return_to='/settings/history')
+        if request.query_params.get('export') != 'json':
+            return await web_page(request, person)
+        from loadcoach.settings_transfer import export_rows
+        inventory, unavailable = await settings_inventory(person)
+        if unavailable:
+            return go('/settings/history?failed=1&said=' + quote('Export needs current settings from every node. Unavailable: ' + ', '.join(unavailable)))
+        document = {'version':1, 'overrides':[row for node, programs in inventory.items() for row in export_rows(node, programs)]}
+        return JSONResponse(document, headers={'content-disposition':'attachment; filename="settings-overrides.json"', 'cache-control':'private, no-store'})
 
-    async def machine_configuration_page(request: Request, person: Person) -> Response:
-        """Inspect one node's redacted file values, including retired compatibility keys."""
-        nodes = await ask('GET', '/turnstile/machines', person.key)
+    def history_text(value: Any, known: bool = True) -> str:
+        """An override as Settings history shows it: as written, `File value` when there is none, or `Not recorded`."""
+        return written(value) if value is not None else 'File value' if known else 'Not recorded'
+
+    async def settings_history_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/settings/history`: recorded settings changes, newest first (`before` pages back), each with its
+        old and new override as written and whether it can be reverted. `POST` previews, confirms or reverts a transfer:
+        `{"do": "preview"|"confirm", "document"}` or `{"do": "revert", "entry", "name"}`; a refusal is 422 with `said`."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Settings history requires manage-settings.")
+        if request.method == 'POST':
+            try:
+                body = json.loads(await request.body() or b'{}')
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or not all(isinstance(body.get(key, ''), str | int) for key in ('do', 'document', 'entry', 'name')):
+                return suite_errors.error_response(400, "bad_request", "Send do, document, entry and name as text.")
+            done = await settings_transfer(person, str(body.get('do', '')), str(body.get('document', '')), str(body.get('entry', '')), str(body.get('name', '')))
+            done['preview'] = [{**row, 'old': history_text(row['old']), 'new': history_text(row['new'])} for row in done['preview']]
+            if done['failed']:
+                return suite_errors.error_response(422, "validation_failed", done['said'])
+            return JSONResponse(done)
+        before = request.query_params.get('before', '0')
+        answer = await ask('GET', '/turnstile/settings/history', person.key or '', params={'before': before if before.isdigit() else '0'})
+        if not answer.is_success:
+            return suite_errors.error_response(503, "dependency_unavailable", "Settings history is unavailable. Refresh to retry.")
+        found = answer.json()
+        return JSONResponse({'before': found.get('before', 0), 'changes': [
+            {'id': row['id'], 'at': settings_views.instant(row.get('at')), 'user': row.get('user', ''), 'node': row['node'], 'program': row['program'],
+             'name': row['name'], 'old': history_text(row.get('old'), row.get('old_known', True)), 'new': history_text(row.get('new')),
+             'can_revert': bool(row.get('can_revert'))} for row in found.get('changes', [])]}, headers={'Cache-Control': 'no-store'})
+
+    async def machine_settings_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/settings/machine`: one node's redacted file values (`machine`, the control node by default),
+        retired compatibility keys included, as Machine configuration shows them: each value's source, site override
+        and default. `problem` says when the node is not answering or has not reported."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage settings.")
+        nodes = await ask('GET', '/turnstile/machines', person.key or '')
         choices = ['front', *(one['name'] for one in nodes.json().get('machines', []))] if nodes.is_success else ['front']
-        selected = request.query_params.get('machine', 'front')
+        selected = request.query_params.get('machine') or 'front'
         if selected not in choices:
-            return page(request, 'refused.html', person, status=404, why='That machine is not configured.')
+            return suite_errors.error_response(404, "not_found", "That machine is not configured.")
         path = '/loadcoach/settings' if selected == 'front' else '/turnstile/machines/' + quote(selected, safe='') + '/settings'
-        response = await ask('GET', path, person.key, params={'include_retired':'1'})
-        problem = ''
-        programs = response.json().get('programs', []) if response.is_success else []
-        if not response.is_success:
-            problem = 'Machine settings are unavailable. Refresh after the service reports its configuration.'
-        elif response.json().get('unavailable'):
-            problem = 'This node is not answering. Retained configuration may be out of date.'
-        return page(request, 'settings_machine.html', person, programs=programs, machine_inspection=True,
-                    machine_choices=choices, selected_machine=selected, machine_problem=problem,
-                    settings_return_to='/settings/machine', typed_in={}, opened='')
+        answer = await ask('GET', path, person.key or '', params={'include_retired': '1'})
+        reported: dict[str, Any] = answer.json() if answer.is_success else {}
+        problem = ('Machine settings are unavailable. Refresh after the service reports its configuration.' if not answer.is_success
+                   else 'This node is not answering. Retained configuration may be out of date.' if reported.get('unavailable') else '')
+        return JSONResponse({'nodes': choices, 'machine': selected, 'problem': problem,
+                             'programs': settings_views.machine_values_view(reported.get('programs', []))},
+                            headers={'Cache-Control': 'no-store'})
 
     def control_node_programs(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The control node's programs as the settings pages show them: no node or voice programs (their own pages
@@ -4240,8 +4264,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         section = settings_section or request.path_params.get('section', 'general')
         if section not in settings_views.PAGES:
             return page(request, 'refused.html', person, status=404, why='That settings page does not exist.')
-        if section == 'machine':
-            return await machine_configuration_page(request, person)
+        if section == 'machine':  # the React console's page now (phase 11)
+            return go('/settings/machine?' + urlencode({'said': said} if said else {}))
         if section == 'history':
             return await settings_history_page(request, person)
         if section in settings_views.GROUPS:  # the React console's pages now (phase 11): a failed save lands there with its message
@@ -6876,10 +6900,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/compute-nodes", compute_nodes_page),
             route('/settings/image', image_settings_page),
             route('/settings/image', image_settings_page, 'POST'),
-            route('/settings/history', settings_history_page, 'POST'),
             route('/settings/retention/prune-log', prune_event_log, 'POST'),
             # The settings groups drawn by the React console (phase 11); before `{section}`, which would take them.
             *(route(settings_views.PAGES[name][1], web_page) for name in settings_views.GROUPS if name != 'general'),
+            route('/settings/machine', web_page),
             route('/settings/{section}', settings_page),
             Route("/guide", guide_moved),
             route("/docs", docs_page),
@@ -7015,6 +7039,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/chat/{ref}/stop", for_api(chat_conversation_api), methods=["POST"]),
             Route("/api/v1/chat/{ref}/stream", for_api(chat_stream_api)),
             Route("/api/v1/settings", for_api(general_settings_api)),
+            Route("/api/v1/settings/machine", for_api(machine_settings_api)),
+            Route("/api/v1/settings/history", for_api(settings_history_api), methods=["GET", "POST"]),
             Route("/api/v1/settings/model-files", for_api(model_files_api), methods=["POST"]),
             Route("/api/v1/settings/{program}", for_api(settings_save_api), methods=["POST"]),
             *(Route(path, for_people(web_page)) for path in web_console.MIGRATED),

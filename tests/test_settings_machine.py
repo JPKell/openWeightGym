@@ -2,6 +2,7 @@
 import json
 
 import pytest
+from front_helpers import general_settings, setting_rows
 
 from loadcoach.settings import Changes, said
 from test_weightroom import desk, sign_in
@@ -69,24 +70,22 @@ def test_machine_page_is_read_only_scoped_and_shows_retired_values(desk):
         'secure': {'value':True, 'file':True, 'default':False, 'differs':True, 'source':'/settings/weightroom.toml'},
     })
     sign_in(browser, 'jordan')
-    normal = browser.get('/settings').text
-    assert 'http://old-compute' not in normal
-    response = browser.get('/settings/machine')
-    assert response.status_code == 200
-    assert 'http://old-compute' in response.text and 'Retired · ignored' in response.text
-    assert '/settings/weightroom.toml' in response.text and 'Differs from default' in response.text
-    assert 'owg restart weightroom' in response.text
-    assert 'name="value-secure"' not in response.text
+    assert 'compute' not in setting_rows(general_settings(browser))
+    assert browser.get('/settings/machine').status_code == 200  # the React page
+    found = browser.get('/api/v1/settings/machine').json()
+    assert found['machine'] == 'front' and found['nodes'][0] == 'front' and not found['problem']
+    rows = {(program['program'], row['name']): row for program in found['programs'] for row in program['settings']}
+    retired, secure = rows[('weightroom', 'compute')], rows[('weightroom', 'secure')]
+    assert retired['file'] == '"http://old-compute"' and retired['retired'] and retired['source'] == '/settings/weightroom.toml'
+    assert secure['differs'] and secure['default'] == 'false' and secure['changed']
     security = browser.get('/api/v1/settings', params={'page': 'security'}).json()['machine_values']
     shown = {(program['program'], row['name']): row for program in security for row in program['settings']}
     assert any(name == 'secure' for _, name in shown) and any(row['source'].endswith('/settings/weightroom.toml') for row in shown.values())
-    assert browser.get('/settings/machine?machine=missing').status_code == 404
-    wake = browser.get('/settings/machine?machine=compute')
-    assert wake.status_code == 200
-    assert 'Turnstile on the control node' in wake.text and '[machines.compute]' in wake.text
-    assert 'owg restart machines' not in wake.text
+    assert browser.get('/api/v1/settings/machine?machine=missing').status_code == 404
+    wake = browser.get('/api/v1/settings/machine?machine=compute').json()
+    assert wake['machine'] == 'compute' and 'machines' in [program['program'] for program in wake['programs']]
     sign_in(browser, 'pat')
-    assert browser.get('/settings/machine').status_code == 403
+    assert browser.get('/settings/machine').status_code == 403 and browser.get('/api/v1/settings/machine').status_code == 403
 
 
 @pytest.mark.parametrize('width', [1440, 390])
@@ -110,8 +109,9 @@ def test_machine_selector_filter_and_empty_state_fit(desk, width):
         page.get_by_role('button', name='Clear filters', exact=True).click()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.get_by_label('Filter node', exact=True).select_option('compute')
-        page.get_by_role('button', name='Inspect', exact=True).click()
         playwright.expect(page).to_have_url('http://console.test/settings/machine?machine=compute')
+        playwright.expect(page.get_by_text('Turnstile on the control node', exact=False).first).to_be_visible()
+        playwright.expect(page.get_by_text('[machines.compute]', exact=True).first).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert page.locator('input[name^="value-"]').count() == 0
         browser.close()

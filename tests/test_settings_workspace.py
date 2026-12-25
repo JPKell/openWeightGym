@@ -22,6 +22,9 @@ def test_group_pages_share_the_workspace_and_require_settings_permission(desk, s
         assert response.status_code == 200 and 'id="root"' in response.text
         found = general_settings(browser, page=section)
         assert found['page'] == section and found['title'] == title and found['model_files'] is None and 'unavailable' in found['nodes']
+    elif section in ('machine', 'history'):  # React pages of their own (MachineSettings.tsx, SettingsHistory.tsx)
+        assert response.status_code == 200 and 'id="root"' in response.text
+        assert browser.get(f'/api/v1/settings/{section}').status_code == 200
     else:
         assert response.status_code == 200 and 'data-settings-workspace' in response.text
         assert title in response.text and 'aria-label="Settings sections"' in response.text

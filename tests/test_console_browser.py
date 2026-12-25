@@ -155,11 +155,11 @@ def test_file_settings_stay_independent_across_polling_and_reload(desk, tmp_path
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/settings/machine')
         tables = page.get_by_role('table', name='file values', exact=False)
+        playwright.expect(tables.locator('tbody tr').filter(has_text='fixture_path')).to_have_count(2)
+        page.wait_for_timeout(300)  # the telemetry strip polls meanwhile
         assert tables.locator('tbody tr').filter(has_text='fixture_path').count() == 2
-        for _ in range(2):
-            page.evaluate("async () => { await htmx.ajax('GET', '/strip', {target: '#strip', swap: 'innerHTML'}); }")
-            assert tables.locator('tbody tr').filter(has_text='fixture_path').count() == 2
         page.reload()
+        playwright.expect(tables.locator('tbody tr').filter(has_text='fixture_path')).to_have_count(2)
         assert tables.locator('tbody tr').filter(has_text='fixture_path').count() == 2
         assert tables.locator('input[name^="value-"]').count() == 0
         assert not errors

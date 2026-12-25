@@ -48,6 +48,12 @@ write-only: **Save credential** replaces it, a blank field keeps it, and **Remov
 credential the control node refuses is marked beside its field. **Prune the event log** also asks a second
 time before it removes anything.
 
+**Machine configuration** shows one node's file values read-only. Choose the node; the search and **Changed
+only** narrow the values, and all three are kept in the address.
+
+**Settings history** lists every recorded change and reads it again every 15 seconds; what you type into
+**Import JSON** stays while it does. **Revert change** and **Confirm import** each ask a second time.
+
 **Downloads and credentials → Download node** lists the control node and every configured compute node. Choose a node, then save its provider credentials. To download onto the control node, first set its storage folder under **General settings → Model file locations**; download destinations come from configured storage.
 
 **Security and sign-in → Connection security** shows how Turnstile listens. These settings are

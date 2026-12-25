@@ -442,7 +442,7 @@ def test_system_channel_settings_and_write_only_actions_are_live(desk,receiver):
     assert records[-1][1]['Authorization']=='Bearer fake-hidden-ntfy'
     raw = switch.front.state.console_settings.changes.db.execute('SELECT told FROM settings_seen WHERE program=?',('weightroom',)).fetchone()[0]
     assert 'fake-hidden' not in raw
-    assert 'fake-hidden' not in server.get('/settings/history').text
+    assert 'fake-hidden' not in server.get('/api/v1/settings/history').text
     bad = server.post('/settings/alerts/credentials/notify_ntfy_token',data={'credential':'fake-invalid\nsecret','operation':'save'})
     assert bad.url.path == '/settings/alerts' and 'failed=1' in str(bad.url) and 'refused=notify_ntfy_token' in str(bad.url) and 'fake-invalid' not in str(bad.url)
     assert len(records)==2

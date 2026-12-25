@@ -65,17 +65,20 @@ def test_preview_confirm_history_revert_and_export_use_validated_service_posts(d
     assert exported.status_code == 200 and 'attachment' in exported.headers['content-disposition']
     assert row(value=3.0) in exported.json()['overrides']
     text = document(row(value=4))
-    preview = browser.post('/settings/history', data={'do':'preview','document':text})
-    assert preview.status_code == 200 and 'Preview validated. Nothing has been written.' in preview.text
-    assert 'Confirm import' in preview.text and changes.of('weightroom')['mock_input_rate'] == 3
-    confirmed = browser.post('/settings/history', data={'do':'confirm','document':text})
-    assert confirmed.status_code == 200 and 'Imported 1 settings.' in confirmed.text
+    preview = browser.post('/api/v1/settings/history', json={'do':'preview','document':text})
+    assert preview.status_code == 200 and preview.json()['said'] == 'Preview validated. Nothing has been written.'
+    assert preview.json()['preview'] == [{'node': 'front', 'program': 'weightroom', 'name': 'mock_input_rate', 'old': '3', 'new': '4'}]
+    assert changes.of('weightroom')['mock_input_rate'] == 3
+    confirmed = browser.post('/api/v1/settings/history', json={'do':'confirm','document':text})
+    assert confirmed.status_code == 200 and confirmed.json()['said'].startswith('Imported 1 settings.')
     assert changes.of('weightroom')['mock_input_rate'] == 4
+    listed = browser.get('/api/v1/settings/history').json()['changes']
+    assert listed[0]['name'] == 'mock_input_rate' and listed[0]['old'] in ('3', '3.0') and listed[0]['new'] == '4' and listed[0]['can_revert'] and listed[0]['at'].endswith('+00:00')
     event = switch.front.state.log.read(kind='settings', what='changed')[-1]
     assert event['old']['mock_input_rate'] == 3
-    reverted = browser.post('/settings/history', data={'do':'revert','entry':event['id'],'name':'mock_input_rate'})
+    reverted = browser.post('/api/v1/settings/history', json={'do':'revert','entry':event['id'],'name':'mock_input_rate'})
     assert reverted.status_code == 200 and changes.of('weightroom')['mock_input_rate'] == 3
-    reset = browser.post('/settings/history', data={'do':'revert','entry':original['id'],'name':'mock_input_rate'})
+    reset = browser.post('/api/v1/settings/history', json={'do':'revert','entry':original['id'],'name':'mock_input_rate'})
     assert reset.status_code == 200 and 'mock_input_rate' not in changes.of('weightroom')
 
 
@@ -85,12 +88,12 @@ def test_import_checks_every_row_and_never_echoes_rejected_secret_input(desk):
     sign_in(browser, 'jordan')
     text = document(row(), row(name='mock_output_rate',value=-1))
     for action in ('preview','confirm'):
-        response = browser.post('/settings/history', data={'do':action,'document':text})
-        assert response.status_code == 400
+        response = browser.post('/api/v1/settings/history', json={'do':action,'document':text})
+        assert response.status_code == 422 and response.json()['error']['code'] == 'validation_failed'
         assert not changes.of('weightroom')
     secret = 'must-never-appear-in-response'
-    response = browser.post('/settings/history', data={'do':'preview','document':document(row(name='access_token', value=secret))})
-    assert response.status_code == 400 and secret not in response.text
+    response = browser.post('/api/v1/settings/history', json={'do':'preview','document':document(row(name='access_token', value=secret))})
+    assert response.status_code == 422 and secret not in response.text
     assert secret not in json.dumps(switch.front.state.log.read(kind='settings'))
 
 
@@ -100,8 +103,8 @@ def test_import_runs_authority_validation_for_all_groups_before_any_write(desk):
     changes.seen('turnstile', {'preferred_voice_node':{'value':'', 'file':''}})
     sign_in(browser, 'jordan')
     text = document(row(), row(program='turnstile',name='preferred_voice_node',value='not-an-installed-voice-node'))
-    response = browser.post('/settings/history', data={'do':'confirm','document':text})
-    assert response.status_code == 400
+    response = browser.post('/api/v1/settings/history', json={'do':'confirm','document':text})
+    assert response.status_code == 422
     assert not changes.of('weightroom') and not changes.of('turnstile')
 
 
@@ -126,14 +129,16 @@ def test_node_import_validates_without_applying_then_changes_live_and_records_ol
     node_changes.seen('loadcoach', {'load_timeout':{'value':300, 'file':300}})
     sign_in(browser, 'jordan')
     text = document(row(name='load_timeout', value=321, node='compute', program='loadcoach'))
-    preview = browser.post('/settings/history', data={'do':'preview','document':text})
-    assert preview.status_code == 200 and 'Nothing has been written.' in preview.text, re.findall(r'<[^>]*said-box[^>]*>(.*?)</div>', preview.text, re.S)
+    preview = browser.post('/api/v1/settings/history', json={'do':'preview','document':text})
+    assert preview.status_code == 200 and 'Nothing has been written.' in preview.json()['said'], preview.text
     # The running Config is reported through the real signed node route.
-    inspected = browser.get('/settings/machine?machine=compute').text
-    assert 'Site override: <code>321</code>' not in inspected
-    confirmed = browser.post('/settings/history', data={'do':'confirm','document':text})
-    assert confirmed.status_code == 200 and 'Imported 1 settings.' in confirmed.text
-    assert 'Site override: <code>321</code>' in browser.get('/settings/machine?machine=compute').text
+    def override():
+        found = browser.get('/api/v1/settings/machine?machine=compute').json()['programs']
+        return next(row['override'] for program in found if program['program'] == 'loadcoach' for row in program['settings'] if row['name'] == 'load_timeout')
+    assert override() is None
+    confirmed = browser.post('/api/v1/settings/history', json={'do':'confirm','document':text})
+    assert confirmed.status_code == 200 and confirmed.json()['said'].startswith('Imported 1 settings.')
+    assert override() == '321'
     assert node_changes.of('loadcoach')['load_timeout'] == 321
     node_changes.db.close()
 
@@ -141,8 +146,9 @@ def test_node_import_validates_without_applying_then_changes_live_and_records_ol
 def test_history_and_import_require_settings_permission(desk):
     browser, _, _ = desk
     sign_in(browser, 'pat')
-    assert browser.get('/settings/history').status_code == 403
-    assert browser.post('/settings/history', data={'do':'confirm','document':document(row())}).status_code == 403
+    assert browser.get('/settings/history').status_code == 403 and browser.get('/api/v1/settings/history').status_code == 403
+    assert browser.post('/api/v1/settings/history', json={'do':'confirm','document':document(row())}).status_code == 403
+    assert browser.get('/settings/history?export=json').status_code == 403
 
 
 @pytest.mark.parametrize('width', [1440, 390])
@@ -165,6 +171,13 @@ def test_history_preview_error_and_polling_preserve_unsent_import(desk, width):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.get_by_label('Import JSON', exact=True).fill(document(row(value=-1)))
         page.get_by_role('button', name='Preview import', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('mock_input_rate')
+        playwright.expect(page.get_by_role('alert').filter(has_text='mock_input_rate')).to_be_visible()
+        playwright.expect(page.get_by_role('button', name='Confirm import', exact=True)).to_have_count(0)
+        page.get_by_label('Import JSON', exact=True).fill(text)
+        page.get_by_role('button', name='Preview import', exact=True).click()
+        page.get_by_role('button', name='Confirm import', exact=True).click()
+        page.get_by_role('button', name='Apply the settings in this preview?', exact=True).click()
+        playwright.expect(page.get_by_role('status').filter(has_text='Imported 1 settings.')).to_be_visible()
+        playwright.expect(page.get_by_role('table', name='Settings changes')).to_contain_text('mock_input_rate')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         browser.close()

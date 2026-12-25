@@ -146,7 +146,7 @@ TIERS = {'now': 'Live', 'restart': 'Needs restart', 'file': 'File only'}
 
 
 def machine_values_view(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Read-only file evidence as `settings_machine_values.html` drew it: each setting's file value and source, its
+    """Read-only file evidence as the Jinja machine inspection drew it: each setting's file value and source, its
     site override, its default and whether it differs, and its retired/derived/deprecated/pending marks."""
     from weightroom.setting_labels import describe
     return [{'program': program['program'], 'seen': instant(program.get('seen')),
