@@ -287,7 +287,7 @@ def test_paired_worker_resumes_after_forced_samples_begin(fake_llama_server,fake
 
 def test_paired_result_kpis_and_unavailable_breakdown_render_on_desktop_and_mobile(desk,tmp_path):
     from loadcoach.models import Models
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
     server,_,_=desk
     library=Models(str(tmp_path/'loadcoach.db'))
     library.put('paired-model',{'flags':{'model':str(tmp_path/'paired.gguf')}})
@@ -318,8 +318,8 @@ def test_paired_result_kpis_and_unavailable_breakdown_render_on_desktop_and_mobi
         page.goto('http://paired.test/benchmarks/manage?benchmark=json_schema')
         assert 'matched executed pairs' in page.locator('#benchmark-definitions').inner_text()
         page.goto('http://paired.test/benchmarks/results?benchmark=json_schema')
-        assert 'Free Correct fields' in page.locator('#benchmark-results thead').inner_text()
-        assert 'Matched forced minus free values' in page.locator('#benchmark-results thead').inner_text()
+        expect(page.locator('#benchmark-results thead')).to_contain_text('Free Correct fields')
+        expect(page.locator('#benchmark-results thead')).to_contain_text('Matched forced minus free values')
         page.goto('http://paired.test/benchmarks/run/'+number)
         assert 'types · free' in page.locator('main').inner_text() and 'types · forced' in page.locator('main').inner_text()
         assert 'array · forced' in page.locator('main').inner_text() and 'Unsupported' in page.locator('main').inner_text()

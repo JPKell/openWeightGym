@@ -4947,7 +4947,7 @@
    "method": "DELETE",
    "path": "/api/v1/chat/{ref}",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:4971",
+   "source": "weightroom/app.py:5003",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5187,7 +5187,7 @@
    "method": "GET",
    "path": "/alerts",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -5198,7 +5198,7 @@
    "method": "GET",
    "path": "/allowances",
    "handler": "allowances_page",
-   "source": "weightroom/app.py:5044",
+   "source": "weightroom/app.py:5076",
    "abilities": [
     "manage-settings"
    ],
@@ -5212,7 +5212,7 @@
    "method": "GET",
    "path": "/api/v1/alerts",
    "handler": "alerts_api",
-   "source": "weightroom/app.py:6636",
+   "source": "weightroom/app.py:6668",
    "abilities": [
     "manage-settings"
    ],
@@ -5240,7 +5240,7 @@
    "method": "GET",
    "path": "/api/v1/batches",
    "handler": "batches_api",
-   "source": "weightroom/app.py:3040",
+   "source": "weightroom/app.py:3072",
    "abilities": [],
    "returns": [
     "JSON",
@@ -5250,9 +5250,20 @@
   {
    "program": "weightroom",
    "method": "GET",
+   "path": "/api/v1/benchmarks/{section}",
+   "handler": "benchmarks_api",
+   "source": "weightroom/app.py:2313",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
    "path": "/api/v1/chat",
    "handler": "chat_api",
-   "source": "weightroom/app.py:4939",
+   "source": "weightroom/app.py:4971",
    "abilities": [
     "unlogged"
    ],
@@ -5266,7 +5277,7 @@
    "method": "GET",
    "path": "/api/v1/chat/{ref}",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:4971",
+   "source": "weightroom/app.py:5003",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5277,7 +5288,7 @@
    "method": "GET",
    "path": "/api/v1/chat/{ref}/stream",
    "handler": "chat_stream_api",
-   "source": "weightroom/app.py:4988",
+   "source": "weightroom/app.py:5020",
    "abilities": [],
    "returns": [
     "stream"
@@ -5288,7 +5299,7 @@
    "method": "GET",
    "path": "/api/v1/components",
    "handler": "components_api",
-   "source": "weightroom/app.py:6353",
+   "source": "weightroom/app.py:6385",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -5302,7 +5313,7 @@
    "method": "GET",
    "path": "/api/v1/databases/{operation:path}",
    "handler": "databases_api",
-   "source": "weightroom/app.py:3506",
+   "source": "weightroom/app.py:3538",
    "abilities": [
     "manage-settings"
    ],
@@ -5315,7 +5326,7 @@
    "method": "GET",
    "path": "/api/v1/fingerprints",
    "handler": "fingerprints_api",
-   "source": "weightroom/app.py:3591",
+   "source": "weightroom/app.py:3623",
    "abilities": [
     "see-log"
    ],
@@ -5328,7 +5339,7 @@
    "method": "GET",
    "path": "/api/v1/log",
    "handler": "log_api",
-   "source": "weightroom/app.py:5077",
+   "source": "weightroom/app.py:5109",
    "abilities": [
     "stop"
    ],
@@ -5342,7 +5353,7 @@
    "method": "GET",
    "path": "/api/v1/log/choices",
    "handler": "log_choices_api",
-   "source": "weightroom/app.py:5148",
+   "source": "weightroom/app.py:5180",
    "abilities": [
     "see-log"
    ],
@@ -5355,7 +5366,7 @@
    "method": "GET",
    "path": "/api/v1/log/{number:int}",
    "handler": "entry_api",
-   "source": "weightroom/app.py:5230",
+   "source": "weightroom/app.py:5262",
    "abilities": [
     "manage-models",
     "restart-services"
@@ -5384,7 +5395,7 @@
    "method": "GET",
    "path": "/api/v1/reliability",
    "handler": "reliability_api",
-   "source": "weightroom/app.py:5163",
+   "source": "weightroom/app.py:5195",
    "abilities": [],
    "returns": [
     "JSON",
@@ -5445,7 +5456,7 @@
    "method": "GET",
    "path": "/api/v1/settings",
    "handler": "general_settings_api",
-   "source": "weightroom/app.py:4056",
+   "source": "weightroom/app.py:4088",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -5459,7 +5470,7 @@
    "method": "GET",
    "path": "/api/v1/shell",
    "handler": "shell_api",
-   "source": "weightroom/app.py:6143",
+   "source": "weightroom/app.py:6175",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5487,7 +5498,7 @@
    "method": "GET",
    "path": "/api/v1/strip/stream",
    "handler": "strip_api",
-   "source": "weightroom/app.py:6155",
+   "source": "weightroom/app.py:6187",
    "abilities": [],
    "returns": [
     "JSON",
@@ -5499,7 +5510,7 @@
    "method": "GET",
    "path": "/api/v1/telemetry",
    "handler": "telemetry_api",
-   "source": "weightroom/app.py:6229",
+   "source": "weightroom/app.py:6261",
    "abilities": [
     "front-wake",
     "manage-settings"
@@ -5513,7 +5524,7 @@
    "method": "GET",
    "path": "/api/v1/usage",
    "handler": "usage_api",
-   "source": "weightroom/app.py:5029",
+   "source": "weightroom/app.py:5061",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5524,7 +5535,7 @@
    "method": "GET",
    "path": "/api/v1/voice/status",
    "handler": "voice_status_api",
-   "source": "weightroom/app.py:3813",
+   "source": "weightroom/app.py:3845",
    "abilities": [
     "manage-settings"
    ],
@@ -5537,7 +5548,7 @@
    "method": "GET",
    "path": "/apps",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -5559,7 +5570,7 @@
    "method": "GET",
    "path": "/backups",
    "handler": "backups_page",
-   "source": "weightroom/app.py:3315",
+   "source": "weightroom/app.py:3347",
    "abilities": [
     "manage-settings"
    ],
@@ -5573,7 +5584,7 @@
    "method": "GET",
    "path": "/backups/{backup_id}",
    "handler": "backup_preview",
-   "source": "weightroom/app.py:3428",
+   "source": "weightroom/app.py:3460",
    "abilities": [
     "manage-settings"
    ],
@@ -5586,7 +5597,7 @@
    "method": "GET",
    "path": "/batches",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -5597,7 +5608,7 @@
    "method": "GET",
    "path": "/batches/{number}",
    "handler": "batch_file",
-   "source": "weightroom/app.py:3103",
+   "source": "weightroom/app.py:3135",
    "abilities": [],
    "returns": [
     "page",
@@ -5609,16 +5620,21 @@
    "method": "GET",
    "path": "/benchmarks",
    "handler": "benchmark_page",
-   "source": "weightroom/app.py:2101",
-   "abilities": [
-    "benchmark",
-    "manage-settings",
-    "superuser"
-   ],
+   "source": "weightroom/app.py:2330",
+   "abilities": [],
    "returns": [
-    "fragment",
-    "page",
-    "redirect"
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/benchmarks/results",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6210",
+   "abilities": [],
+   "returns": [
+    "page"
    ]
   },
   {
@@ -5626,16 +5642,10 @@
    "method": "GET",
    "path": "/benchmarks/run/{number}",
    "handler": "benchmark_page",
-   "source": "weightroom/app.py:2101",
-   "abilities": [
-    "benchmark",
-    "manage-settings",
-    "superuser"
-   ],
+   "source": "weightroom/app.py:2330",
+   "abilities": [],
    "returns": [
-    "fragment",
-    "page",
-    "redirect"
+    "page"
    ]
   },
   {
@@ -5643,16 +5653,10 @@
    "method": "GET",
    "path": "/benchmarks/{section}",
    "handler": "benchmark_page",
-   "source": "weightroom/app.py:2101",
-   "abilities": [
-    "benchmark",
-    "manage-settings",
-    "superuser"
-   ],
+   "source": "weightroom/app.py:2330",
+   "abilities": [],
    "returns": [
-    "fragment",
-    "page",
-    "redirect"
+    "page"
    ]
   },
   {
@@ -5660,7 +5664,7 @@
    "method": "GET",
    "path": "/cards",
    "handler": "cards_page",
-   "source": "weightroom/app.py:4542",
+   "source": "weightroom/app.py:4574",
    "abilities": [
     "manage-settings"
    ],
@@ -5673,7 +5677,7 @@
    "method": "GET",
    "path": "/chat",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -5774,7 +5778,7 @@
    "method": "GET",
    "path": "/chat/tools",
    "handler": "tool_chat_page",
-   "source": "weightroom/app.py:4677",
+   "source": "weightroom/app.py:4709",
    "abilities": [],
    "returns": [
     "page"
@@ -5785,7 +5789,7 @@
    "method": "GET",
    "path": "/chat/tools/api/{operation:path}",
    "handler": "tool_chat_api",
-   "source": "weightroom/app.py:4694",
+   "source": "weightroom/app.py:4726",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5796,7 +5800,7 @@
    "method": "GET",
    "path": "/chat/tools/{ref}",
    "handler": "tool_chat_page",
-   "source": "weightroom/app.py:4677",
+   "source": "weightroom/app.py:4709",
    "abilities": [],
    "returns": [
     "page"
@@ -5829,7 +5833,7 @@
    "method": "GET",
    "path": "/chat/{ref}",
    "handler": "chat_web_page",
-   "source": "weightroom/app.py:5018",
+   "source": "weightroom/app.py:5050",
    "abilities": [],
    "returns": [
     "page"
@@ -5853,7 +5857,7 @@
    "method": "GET",
    "path": "/cloud-apis",
    "handler": "cloud_apis_page",
-   "source": "weightroom/app.py:3113",
+   "source": "weightroom/app.py:3145",
    "abilities": [],
    "returns": [
     "page"
@@ -5864,7 +5868,7 @@
    "method": "GET",
    "path": "/collections",
    "handler": "collections_page",
-   "source": "weightroom/app.py:4715",
+   "source": "weightroom/app.py:4747",
    "abilities": [],
    "returns": [
     "page"
@@ -5875,7 +5879,7 @@
    "method": "GET",
    "path": "/collections/{collection}",
    "handler": "collections_page",
-   "source": "weightroom/app.py:4715",
+   "source": "weightroom/app.py:4747",
    "abilities": [],
    "returns": [
     "page"
@@ -5886,7 +5890,7 @@
    "method": "GET",
    "path": "/collections/{collection}/documents/{document}/download",
    "handler": "collection_download",
-   "source": "weightroom/app.py:4821",
+   "source": "weightroom/app.py:4853",
    "abilities": [],
    "returns": [
     "other"
@@ -5897,7 +5901,7 @@
    "method": "GET",
    "path": "/collections/{collection}/sources/{chunk}",
    "handler": "collection_source",
-   "source": "weightroom/app.py:4809",
+   "source": "weightroom/app.py:4841",
    "abilities": [],
    "returns": [
     "page"
@@ -5908,7 +5912,7 @@
    "method": "GET",
    "path": "/compute-nodes",
    "handler": "compute_nodes_page",
-   "source": "weightroom/app.py:4249",
+   "source": "weightroom/app.py:4281",
    "abilities": [
     "superuser"
    ],
@@ -5921,7 +5925,7 @@
    "method": "GET",
    "path": "/databases",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -5932,7 +5936,7 @@
    "method": "GET",
    "path": "/databases/{machine}/operation/{operation:path}",
    "handler": "database_node_operation",
-   "source": "weightroom/app.py:3527",
+   "source": "weightroom/app.py:3559",
    "abilities": [
     "manage-settings"
    ],
@@ -5945,7 +5949,7 @@
    "method": "GET",
    "path": "/databases/{machine}/{database}/details",
    "handler": "database_details",
-   "source": "weightroom/app.py:3549",
+   "source": "weightroom/app.py:3581",
    "abilities": [
     "manage-settings"
    ],
@@ -5958,7 +5962,7 @@
    "method": "GET",
    "path": "/databases/{machine}/{database}/dump",
    "handler": "database_dump",
-   "source": "weightroom/app.py:3563",
+   "source": "weightroom/app.py:3595",
    "abilities": [
     "manage-settings"
    ],
@@ -5971,7 +5975,7 @@
    "method": "GET",
    "path": "/docs",
    "handler": "docs_page",
-   "source": "weightroom/app.py:6327",
+   "source": "weightroom/app.py:6359",
    "abilities": [],
    "returns": [
     "page"
@@ -6010,7 +6014,7 @@
    "method": "GET",
    "path": "/docs/{section}",
    "handler": "docs_page",
-   "source": "weightroom/app.py:6327",
+   "source": "weightroom/app.py:6359",
    "abilities": [],
    "returns": [
     "page"
@@ -6021,7 +6025,7 @@
    "method": "GET",
    "path": "/docs/{section}/{topic}",
    "handler": "docs_page",
-   "source": "weightroom/app.py:6327",
+   "source": "weightroom/app.py:6359",
    "abilities": [],
    "returns": [
     "page"
@@ -6032,7 +6036,7 @@
    "method": "GET",
    "path": "/downloads",
    "handler": "downloads_part",
-   "source": "weightroom/app.py:6090",
+   "source": "weightroom/app.py:6122",
    "abilities": [],
    "returns": [
     "page"
@@ -6043,7 +6047,7 @@
    "method": "GET",
    "path": "/dry-fit",
    "handler": "fit_page",
-   "source": "weightroom/app.py:2531",
+   "source": "weightroom/app.py:2563",
    "abilities": [],
    "returns": [
     "fragment",
@@ -6055,7 +6059,7 @@
    "method": "GET",
    "path": "/file",
    "handler": "file_page",
-   "source": "weightroom/app.py:5950",
+   "source": "weightroom/app.py:5982",
    "abilities": [],
    "returns": [
     "page",
@@ -6067,7 +6071,7 @@
    "method": "GET",
    "path": "/files",
    "handler": "files_page",
-   "source": "weightroom/app.py:5776",
+   "source": "weightroom/app.py:5808",
    "abilities": [
     "manage-models"
    ],
@@ -6081,7 +6085,7 @@
    "method": "GET",
    "path": "/fingerprints",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -6092,7 +6096,7 @@
    "method": "GET",
    "path": "/groups",
    "handler": "groups_page",
-   "source": "weightroom/app.py:5574",
+   "source": "weightroom/app.py:5606",
    "abilities": [],
    "returns": [
     "page"
@@ -6103,7 +6107,7 @@
    "method": "GET",
    "path": "/groups/{name}",
    "handler": "group_page",
-   "source": "weightroom/app.py:5607",
+   "source": "weightroom/app.py:5639",
    "abilities": [
     "manage-groups",
     "manage-users"
@@ -6118,7 +6122,7 @@
    "method": "GET",
    "path": "/guide",
    "handler": "guide_moved",
-   "source": "weightroom/app.py:6331",
+   "source": "weightroom/app.py:6363",
    "abilities": [],
    "returns": [
     "redirect"
@@ -6151,7 +6155,7 @@
    "method": "GET",
    "path": "/hub",
    "handler": "hub_page",
-   "source": "weightroom/app.py:6045",
+   "source": "weightroom/app.py:6077",
    "abilities": [],
    "returns": [
     "page",
@@ -6297,7 +6301,7 @@
    "method": "GET",
    "path": "/log",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -6308,7 +6312,7 @@
    "method": "GET",
    "path": "/log/{number:int}",
    "handler": "entry_web_page",
-   "source": "weightroom/app.py:5220",
+   "source": "weightroom/app.py:5252",
    "abilities": [],
    "returns": [
     "redirect"
@@ -6319,7 +6323,7 @@
    "method": "GET",
    "path": "/machines",
    "handler": "machines_page",
-   "source": "weightroom/app.py:6315",
+   "source": "weightroom/app.py:6347",
    "abilities": [],
    "returns": [
     "redirect"
@@ -6380,7 +6384,7 @@
    "method": "GET",
    "path": "/model-files",
    "handler": "model_files_picker",
-   "source": "weightroom/app.py:2524",
+   "source": "weightroom/app.py:2556",
    "abilities": [
     "manage-models"
    ],
@@ -6393,7 +6397,7 @@
    "method": "GET",
    "path": "/models",
    "handler": "models_page",
-   "source": "weightroom/app.py:2389",
+   "source": "weightroom/app.py:2421",
    "abilities": [
     "manage-models"
    ],
@@ -6488,7 +6492,7 @@
    "method": "GET",
    "path": "/models/{name:path}",
    "handler": "model_page",
-   "source": "weightroom/app.py:2661",
+   "source": "weightroom/app.py:2693",
    "abilities": [],
    "returns": [
     "fragment",
@@ -6569,7 +6573,7 @@
    "method": "GET",
    "path": "/output",
    "handler": "output_page",
-   "source": "weightroom/app.py:5297",
+   "source": "weightroom/app.py:5329",
    "abilities": [
     "restart-services"
    ],
@@ -6583,7 +6587,7 @@
    "method": "GET",
    "path": "/outside",
    "handler": "outside_redirect",
-   "source": "weightroom/app.py:3185",
+   "source": "weightroom/app.py:3217",
    "abilities": [],
    "returns": [
     "redirect"
@@ -6725,7 +6729,7 @@
    "method": "GET",
    "path": "/plugins/activity",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -6780,7 +6784,7 @@
    "method": "GET",
    "path": "/pulse",
    "handler": "pulse",
-   "source": "weightroom/app.py:6439",
+   "source": "weightroom/app.py:6471",
    "abilities": [],
    "returns": [
     "page"
@@ -6791,7 +6795,7 @@
    "method": "GET",
    "path": "/reliability",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -6802,7 +6806,7 @@
    "method": "GET",
    "path": "/requests",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -6824,7 +6828,7 @@
    "method": "GET",
    "path": "/responses",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -6849,7 +6853,7 @@
    "method": "GET",
    "path": "/roles",
    "handler": "roles_page",
-   "source": "weightroom/app.py:3196",
+   "source": "weightroom/app.py:3228",
    "abilities": [],
    "returns": [
     "page"
@@ -6860,7 +6864,7 @@
    "method": "GET",
    "path": "/schedules",
    "handler": "schedules_page",
-   "source": "weightroom/app.py:6460",
+   "source": "weightroom/app.py:6492",
    "abilities": [
     "manage-settings"
    ],
@@ -6874,7 +6878,7 @@
    "method": "GET",
    "path": "/settings",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -6885,7 +6889,7 @@
    "method": "GET",
    "path": "/settings/image",
    "handler": "image_settings_page",
-   "source": "weightroom/app.py:4218",
+   "source": "weightroom/app.py:4250",
    "abilities": [
     "manage-settings"
    ],
@@ -6899,7 +6903,7 @@
    "method": "GET",
    "path": "/settings/{section}",
    "handler": "settings_page",
-   "source": "weightroom/app.py:4163",
+   "source": "weightroom/app.py:4195",
    "abilities": [
     "manage-settings"
    ],
@@ -7019,7 +7023,7 @@
    "method": "GET",
    "path": "/status",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -7030,7 +7034,7 @@
    "method": "GET",
    "path": "/strip",
    "handler": "strip_piece",
-   "source": "weightroom/app.py:6106",
+   "source": "weightroom/app.py:6138",
    "abilities": [],
    "returns": [
     "page"
@@ -7041,7 +7045,7 @@
    "method": "GET",
    "path": "/strip/stream",
    "handler": "strip_stream",
-   "source": "weightroom/app.py:6111",
+   "source": "weightroom/app.py:6143",
    "abilities": [],
    "returns": [
     "JSON",
@@ -7067,7 +7071,7 @@
    "method": "GET",
    "path": "/system/components",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -7078,7 +7082,7 @@
    "method": "GET",
    "path": "/system/voice",
    "handler": "voice_admin_page",
-   "source": "weightroom/app.py:3768",
+   "source": "weightroom/app.py:3800",
    "abilities": [
     "manage-settings"
    ],
@@ -7091,7 +7095,7 @@
    "method": "GET",
    "path": "/system/voice/status",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -7102,7 +7106,7 @@
    "method": "GET",
    "path": "/system/voice/telephone",
    "handler": "voice_telephone_page",
-   "source": "weightroom/app.py:3710",
+   "source": "weightroom/app.py:3742",
    "abilities": [
     "manage-settings"
    ],
@@ -7115,7 +7119,7 @@
    "method": "GET",
    "path": "/system/voice/{action}",
    "handler": "voice_admin_do",
-   "source": "weightroom/app.py:3853",
+   "source": "weightroom/app.py:3885",
    "abilities": [
     "manage-settings"
    ],
@@ -7129,7 +7133,7 @@
    "method": "GET",
    "path": "/telemetry",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -7140,7 +7144,7 @@
    "method": "GET",
    "path": "/telemetry/{fingerprint}",
    "handler": "telemetry_host",
-   "source": "weightroom/app.py:6319",
+   "source": "weightroom/app.py:6351",
    "abilities": [],
    "returns": [
     "page"
@@ -7151,7 +7155,7 @@
    "method": "GET",
    "path": "/tools",
    "handler": "tools_page",
-   "source": "weightroom/app.py:4477",
+   "source": "weightroom/app.py:4509",
    "abilities": [
     "manage-settings"
    ],
@@ -7164,7 +7168,7 @@
    "method": "GET",
    "path": "/usage",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -7175,7 +7179,7 @@
    "method": "GET",
    "path": "/users",
    "handler": "users_page",
-   "source": "weightroom/app.py:5418",
+   "source": "weightroom/app.py:5450",
    "abilities": [],
    "returns": [
     "page"
@@ -7186,7 +7190,7 @@
    "method": "GET",
    "path": "/users/{name}",
    "handler": "user_page",
-   "source": "weightroom/app.py:5456",
+   "source": "weightroom/app.py:5488",
    "abilities": [],
    "returns": [
     "fragment",
@@ -7237,7 +7241,7 @@
    "method": "GET",
    "path": "/voice",
    "handler": "voice_chat",
-   "source": "weightroom/app.py:3626",
+   "source": "weightroom/app.py:3658",
    "abilities": [],
    "returns": [
     "page"
@@ -7248,7 +7252,7 @@
    "method": "GET",
    "path": "/voice/browser/config",
    "handler": "voice_config",
-   "source": "weightroom/app.py:3632",
+   "source": "weightroom/app.py:3664",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7259,7 +7263,7 @@
    "method": "GET",
    "path": "/voice/desktop",
    "handler": "web_page",
-   "source": "weightroom/app.py:6178",
+   "source": "weightroom/app.py:6210",
    "abilities": [],
    "returns": [
     "page"
@@ -7292,7 +7296,7 @@
    "method": "GET",
    "path": "/workflows",
    "handler": "workflows_page",
-   "source": "weightroom/app.py:4828",
+   "source": "weightroom/app.py:4860",
    "abilities": [],
    "returns": [
     "page"
@@ -7303,7 +7307,7 @@
    "method": "GET",
    "path": "/workflows/{workflow}",
    "handler": "workflows_page",
-   "source": "weightroom/app.py:4828",
+   "source": "weightroom/app.py:4860",
    "abilities": [],
    "returns": [
     "page"
@@ -7325,7 +7329,7 @@
    "method": "POST",
    "path": "/account/display",
    "handler": "choose_display",
-   "source": "weightroom/app.py:6430",
+   "source": "weightroom/app.py:6462",
    "abilities": [],
    "returns": [
     "redirect"
@@ -7472,7 +7476,7 @@
    "method": "POST",
    "path": "/alerts/{identifier}",
    "handler": "alert_action",
-   "source": "weightroom/app.py:6685",
+   "source": "weightroom/app.py:6717",
    "abilities": [
     "manage-settings"
    ],
@@ -7485,7 +7489,7 @@
    "method": "POST",
    "path": "/allowances",
    "handler": "allowances_page",
-   "source": "weightroom/app.py:5044",
+   "source": "weightroom/app.py:5076",
    "abilities": [
     "manage-settings"
    ],
@@ -7499,7 +7503,7 @@
    "method": "POST",
    "path": "/api/v1/ask",
    "handler": "ask_api",
-   "source": "weightroom/app.py:5256",
+   "source": "weightroom/app.py:5288",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7510,7 +7514,7 @@
    "method": "POST",
    "path": "/api/v1/chat",
    "handler": "chat_start_api",
-   "source": "weightroom/app.py:4961",
+   "source": "weightroom/app.py:4993",
    "abilities": [],
    "returns": [
     "JSON",
@@ -7522,7 +7526,7 @@
    "method": "POST",
    "path": "/api/v1/chat/{ref}",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:4971",
+   "source": "weightroom/app.py:5003",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7533,7 +7537,7 @@
    "method": "POST",
    "path": "/api/v1/chat/{ref}/messages",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:4971",
+   "source": "weightroom/app.py:5003",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7544,7 +7548,7 @@
    "method": "POST",
    "path": "/api/v1/chat/{ref}/stop",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:4971",
+   "source": "weightroom/app.py:5003",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7555,7 +7559,7 @@
    "method": "POST",
    "path": "/api/v1/databases/{operation:path}",
    "handler": "databases_api",
-   "source": "weightroom/app.py:3506",
+   "source": "weightroom/app.py:3538",
    "abilities": [
     "manage-settings"
    ],
@@ -7568,7 +7572,7 @@
    "method": "POST",
    "path": "/api/v1/settings/model-files",
    "handler": "model_files_api",
-   "source": "weightroom/app.py:4128",
+   "source": "weightroom/app.py:4160",
    "abilities": [
     "manage-settings"
    ],
@@ -7581,7 +7585,7 @@
    "method": "POST",
    "path": "/api/v1/settings/{program}",
    "handler": "settings_save_api",
-   "source": "weightroom/app.py:4074",
+   "source": "weightroom/app.py:4106",
    "abilities": [
     "manage-settings"
    ],
@@ -7594,7 +7598,7 @@
    "method": "POST",
    "path": "/api/v1/voice/calls/{call_id}/end",
    "handler": "voice_end_call_api",
-   "source": "weightroom/app.py:3835",
+   "source": "weightroom/app.py:3867",
    "abilities": [
     "manage-settings"
    ],
@@ -7607,7 +7611,7 @@
    "method": "POST",
    "path": "/ask",
    "handler": "ask_model",
-   "source": "weightroom/app.py:5375",
+   "source": "weightroom/app.py:5407",
    "abilities": [],
    "returns": [
     "page"
@@ -7618,7 +7622,7 @@
    "method": "POST",
    "path": "/backups/create",
    "handler": "backup_create",
-   "source": "weightroom/app.py:3333",
+   "source": "weightroom/app.py:3365",
    "abilities": [
     "manage-settings"
    ],
@@ -7632,7 +7636,7 @@
    "method": "POST",
    "path": "/backups/retention",
    "handler": "backup_retention",
-   "source": "weightroom/app.py:3394",
+   "source": "weightroom/app.py:3426",
    "abilities": [
     "manage-settings"
    ],
@@ -7646,7 +7650,7 @@
    "method": "POST",
    "path": "/batches",
    "handler": "batch_do",
-   "source": "weightroom/app.py:3066",
+   "source": "weightroom/app.py:3098",
    "abilities": [
     "stop"
    ],
@@ -7659,7 +7663,7 @@
    "method": "POST",
    "path": "/benchmarks/{section}",
    "handler": "benchmark_do",
-   "source": "weightroom/app.py:2306",
+   "source": "weightroom/app.py:2338",
    "abilities": [],
    "returns": [
     "redirect"
@@ -7670,7 +7674,7 @@
    "method": "POST",
    "path": "/cards",
    "handler": "change_cards",
-   "source": "weightroom/app.py:4549",
+   "source": "weightroom/app.py:4581",
    "abilities": [],
    "returns": [
     "page",
@@ -7706,7 +7710,7 @@
    "method": "POST",
    "path": "/chat/tools/api/{operation:path}",
    "handler": "tool_chat_api",
-   "source": "weightroom/app.py:4694",
+   "source": "weightroom/app.py:4726",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7717,7 +7721,7 @@
    "method": "POST",
    "path": "/chat/tools/{ref}",
    "handler": "tool_chat_change",
-   "source": "weightroom/app.py:4707",
+   "source": "weightroom/app.py:4739",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7728,7 +7732,7 @@
    "method": "POST",
    "path": "/cloud-apis",
    "handler": "cloud_apis_do",
-   "source": "weightroom/app.py:3130",
+   "source": "weightroom/app.py:3162",
    "abilities": [],
    "returns": [
     "page",
@@ -7740,7 +7744,7 @@
    "method": "POST",
    "path": "/collections",
    "handler": "collections_do",
-   "source": "weightroom/app.py:4758",
+   "source": "weightroom/app.py:4790",
    "abilities": [],
    "returns": [
     "page",
@@ -7753,7 +7757,7 @@
    "method": "POST",
    "path": "/collections/{collection}",
    "handler": "collections_do",
-   "source": "weightroom/app.py:4758",
+   "source": "weightroom/app.py:4790",
    "abilities": [],
    "returns": [
     "page",
@@ -7766,7 +7770,7 @@
    "method": "POST",
    "path": "/compute-nodes/engines",
    "handler": "change_node_engine",
-   "source": "weightroom/app.py:4349",
+   "source": "weightroom/app.py:4381",
    "abilities": [],
    "returns": [
     "page",
@@ -7778,7 +7782,7 @@
    "method": "POST",
    "path": "/compute-nodes/gpus",
    "handler": "change_cards",
-   "source": "weightroom/app.py:4549",
+   "source": "weightroom/app.py:4581",
    "abilities": [],
    "returns": [
     "page",
@@ -7790,7 +7794,7 @@
    "method": "POST",
    "path": "/compute-nodes/lifecycle",
    "handler": "change_node_lifecycle",
-   "source": "weightroom/app.py:4335",
+   "source": "weightroom/app.py:4367",
    "abilities": [],
    "returns": [
     "page",
@@ -7802,7 +7806,7 @@
    "method": "POST",
    "path": "/compute-nodes/machine-key",
    "handler": "new_machine_key",
-   "source": "weightroom/app.py:4447",
+   "source": "weightroom/app.py:4479",
    "abilities": [],
    "returns": [
     "page",
@@ -7814,7 +7818,7 @@
    "method": "POST",
    "path": "/compute-nodes/machine-key/schedule",
    "handler": "schedule_machine_key",
-   "source": "weightroom/app.py:4458",
+   "source": "weightroom/app.py:4490",
    "abilities": [],
    "returns": [
     "page",
@@ -7826,7 +7830,7 @@
    "method": "POST",
    "path": "/compute-nodes/pair",
    "handler": "make_pairing_code",
-   "source": "weightroom/app.py:4393",
+   "source": "weightroom/app.py:4425",
    "abilities": [
     "superuser"
    ],
@@ -7850,7 +7854,7 @@
    "method": "POST",
    "path": "/databases/migrations/{profile}/preview",
    "handler": "database_migration_preview",
-   "source": "weightroom/app.py:3470",
+   "source": "weightroom/app.py:3502",
    "abilities": [
     "manage-settings"
    ],
@@ -7863,7 +7867,7 @@
    "method": "POST",
    "path": "/databases/migrations/{profile}/start",
    "handler": "database_migration_start",
-   "source": "weightroom/app.py:3485",
+   "source": "weightroom/app.py:3517",
    "abilities": [
     "manage-settings"
    ],
@@ -7877,7 +7881,7 @@
    "method": "POST",
    "path": "/databases/{machine}/operation/{operation:path}",
    "handler": "database_node_operation",
-   "source": "weightroom/app.py:3527",
+   "source": "weightroom/app.py:3559",
    "abilities": [
     "manage-settings"
    ],
@@ -7918,7 +7922,7 @@
    "method": "POST",
    "path": "/downloads",
    "handler": "downloads_do",
-   "source": "weightroom/app.py:6094",
+   "source": "weightroom/app.py:6126",
    "abilities": [],
    "returns": [
     "other"
@@ -7929,7 +7933,7 @@
    "method": "POST",
    "path": "/dry-fit",
    "handler": "fit_do",
-   "source": "weightroom/app.py:2588",
+   "source": "weightroom/app.py:2620",
    "abilities": [],
    "returns": [
     "page",
@@ -7942,7 +7946,7 @@
    "method": "POST",
    "path": "/file",
    "handler": "change_file",
-   "source": "weightroom/app.py:5972",
+   "source": "weightroom/app.py:6004",
    "abilities": [
     "manage-models"
    ],
@@ -7956,7 +7960,7 @@
    "method": "POST",
    "path": "/files",
    "handler": "files_do",
-   "source": "weightroom/app.py:5821",
+   "source": "weightroom/app.py:5853",
    "abilities": [],
    "returns": [
     "redirect"
@@ -7967,7 +7971,7 @@
    "method": "POST",
    "path": "/groups",
    "handler": "add_group",
-   "source": "weightroom/app.py:5591",
+   "source": "weightroom/app.py:5623",
    "abilities": [],
    "returns": [
     "page",
@@ -7979,7 +7983,7 @@
    "method": "POST",
    "path": "/groups/{name}",
    "handler": "change_group",
-   "source": "weightroom/app.py:5639",
+   "source": "weightroom/app.py:5671",
    "abilities": [],
    "returns": [
     "page",
@@ -7991,7 +7995,7 @@
    "method": "POST",
    "path": "/hub",
    "handler": "hub_start",
-   "source": "weightroom/app.py:6077",
+   "source": "weightroom/app.py:6109",
    "abilities": [],
    "returns": [
     "page",
@@ -8195,7 +8199,7 @@
    "method": "POST",
    "path": "/log/reliability",
    "handler": "reliability_do",
-   "source": "weightroom/app.py:5207",
+   "source": "weightroom/app.py:5239",
    "abilities": [],
    "returns": [
     "redirect"
@@ -8206,7 +8210,7 @@
    "method": "POST",
    "path": "/machine/power/{action}",
    "handler": "power_action",
-   "source": "weightroom/app.py:6406",
+   "source": "weightroom/app.py:6438",
    "abilities": [],
    "returns": [
     "other"
@@ -8217,7 +8221,7 @@
    "method": "POST",
    "path": "/machine/services/{name}/{action}",
    "handler": "act_on_service",
-   "source": "weightroom/app.py:6375",
+   "source": "weightroom/app.py:6407",
    "abilities": [
     "restart-services"
    ],
@@ -8230,7 +8234,7 @@
    "method": "POST",
    "path": "/measure-models",
    "handler": "measure_models",
-   "source": "weightroom/app.py:2512",
+   "source": "weightroom/app.py:2544",
    "abilities": [],
    "returns": [
     "page",
@@ -8321,7 +8325,7 @@
    "method": "POST",
    "path": "/models",
    "handler": "add_model",
-   "source": "weightroom/app.py:2621",
+   "source": "weightroom/app.py:2653",
    "abilities": [],
    "returns": [
     "page",
@@ -8333,7 +8337,7 @@
    "method": "POST",
    "path": "/models/{name:path}",
    "handler": "change_model",
-   "source": "weightroom/app.py:2872",
+   "source": "weightroom/app.py:2904",
    "abilities": [],
    "returns": [
     "page",
@@ -8413,7 +8417,7 @@
    "method": "POST",
    "path": "/outside",
    "handler": "cloud_apis_do",
-   "source": "weightroom/app.py:3130",
+   "source": "weightroom/app.py:3162",
    "abilities": [],
    "returns": [
     "page",
@@ -8447,7 +8451,7 @@
    "method": "POST",
    "path": "/pair",
    "handler": "pair_node",
-   "source": "weightroom/app.py:4406",
+   "source": "weightroom/app.py:4438",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8491,7 +8495,7 @@
    "method": "POST",
    "path": "/reliability",
    "handler": "reliability_do",
-   "source": "weightroom/app.py:5207",
+   "source": "weightroom/app.py:5239",
    "abilities": [],
    "returns": [
     "redirect"
@@ -8549,7 +8553,7 @@
    "method": "POST",
    "path": "/roles",
    "handler": "roles_do",
-   "source": "weightroom/app.py:3218",
+   "source": "weightroom/app.py:3250",
    "abilities": [],
    "returns": [
     "page",
@@ -8561,7 +8565,7 @@
    "method": "POST",
    "path": "/schedules",
    "handler": "schedule_create",
-   "source": "weightroom/app.py:6555",
+   "source": "weightroom/app.py:6587",
    "abilities": [
     "manage-settings"
    ],
@@ -8575,7 +8579,7 @@
    "method": "POST",
    "path": "/schedules/{identifier}",
    "handler": "schedule_action",
-   "source": "weightroom/app.py:6603",
+   "source": "weightroom/app.py:6635",
    "abilities": [
     "manage-settings"
    ],
@@ -8589,7 +8593,7 @@
    "method": "POST",
    "path": "/schedules/{identifier}/edit",
    "handler": "schedule_edit",
-   "source": "weightroom/app.py:6575",
+   "source": "weightroom/app.py:6607",
    "abilities": [
     "manage-settings"
    ],
@@ -8638,7 +8642,7 @@
    "method": "POST",
    "path": "/settings/gpus",
    "handler": "change_cards",
-   "source": "weightroom/app.py:4549",
+   "source": "weightroom/app.py:4581",
    "abilities": [],
    "returns": [
     "page",
@@ -8650,7 +8654,7 @@
    "method": "POST",
    "path": "/settings/history",
    "handler": "settings_history_page",
-   "source": "weightroom/app.py:3923",
+   "source": "weightroom/app.py:3955",
    "abilities": [
     "manage-settings"
    ],
@@ -8666,7 +8670,7 @@
    "method": "POST",
    "path": "/settings/image",
    "handler": "image_settings_page",
-   "source": "weightroom/app.py:4218",
+   "source": "weightroom/app.py:4250",
    "abilities": [
     "manage-settings"
    ],
@@ -8680,7 +8684,7 @@
    "method": "POST",
    "path": "/settings/machine-key",
    "handler": "new_machine_key",
-   "source": "weightroom/app.py:4447",
+   "source": "weightroom/app.py:4479",
    "abilities": [],
    "returns": [
     "page",
@@ -8692,7 +8696,7 @@
    "method": "POST",
    "path": "/settings/model-files",
    "handler": "change_file_locations",
-   "source": "weightroom/app.py:4238",
+   "source": "weightroom/app.py:4270",
    "abilities": [
     "manage-settings"
    ],
@@ -8706,7 +8710,7 @@
    "method": "POST",
    "path": "/settings/retention/prune-log",
    "handler": "prune_event_log",
-   "source": "weightroom/app.py:3412",
+   "source": "weightroom/app.py:3444",
    "abilities": [
     "manage-settings"
    ],
@@ -8720,7 +8724,7 @@
    "method": "POST",
    "path": "/settings/{program}",
    "handler": "change_settings",
-   "source": "weightroom/app.py:4612",
+   "source": "weightroom/app.py:4644",
    "abilities": [],
    "returns": [
     "page",
@@ -8795,7 +8799,7 @@
    "method": "POST",
    "path": "/system/voice/telephone/{action}",
    "handler": "voice_telephone_do",
-   "source": "weightroom/app.py:3734",
+   "source": "weightroom/app.py:3766",
    "abilities": [
     "manage-settings"
    ],
@@ -8809,7 +8813,7 @@
    "method": "POST",
    "path": "/system/voice/{action}",
    "handler": "voice_admin_do",
-   "source": "weightroom/app.py:3853",
+   "source": "weightroom/app.py:3885",
    "abilities": [
     "manage-settings"
    ],
@@ -8823,7 +8827,7 @@
    "method": "POST",
    "path": "/telemetry/nodes/{name}/wake",
    "handler": "wake_node",
-   "source": "weightroom/app.py:6184",
+   "source": "weightroom/app.py:6216",
    "abilities": [],
    "returns": [
     "redirect"
@@ -8834,7 +8838,7 @@
    "method": "POST",
    "path": "/tools",
    "handler": "change_tools",
-   "source": "weightroom/app.py:4497",
+   "source": "weightroom/app.py:4529",
    "abilities": [],
    "returns": [
     "page",
@@ -8859,7 +8863,7 @@
    "method": "POST",
    "path": "/tools/message",
    "handler": "tools_message",
-   "source": "weightroom/app.py:4518",
+   "source": "weightroom/app.py:4550",
    "abilities": [
     "manage-settings"
    ],
@@ -8898,7 +8902,7 @@
    "method": "POST",
    "path": "/users",
    "handler": "add_user",
-   "source": "weightroom/app.py:5422",
+   "source": "weightroom/app.py:5454",
    "abilities": [],
    "returns": [
     "page"
@@ -8909,7 +8913,7 @@
    "method": "POST",
    "path": "/users/{name}",
    "handler": "change_user",
-   "source": "weightroom/app.py:5500",
+   "source": "weightroom/app.py:5532",
    "abilities": [],
    "returns": [
     "page",
@@ -8973,7 +8977,7 @@
    "method": "POST",
    "path": "/voice/browser/sessions",
    "handler": "voice_start",
-   "source": "weightroom/app.py:3642",
+   "source": "weightroom/app.py:3674",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8997,7 +9001,7 @@
    "method": "POST",
    "path": "/workflows",
    "handler": "workflows_do",
-   "source": "weightroom/app.py:4875",
+   "source": "weightroom/app.py:4907",
    "abilities": [],
    "returns": [
     "page",
@@ -9009,7 +9013,7 @@
    "method": "POST",
    "path": "/workflows/{workflow}",
    "handler": "workflows_do",
-   "source": "weightroom/app.py:4875",
+   "source": "weightroom/app.py:4907",
    "abilities": [],
    "returns": [
     "page",
@@ -9021,7 +9025,7 @@
    "method": "WS",
    "path": "/voice/browser/sessions/{sid}/stream",
    "handler": "voice_stream",
-   "source": "weightroom/app.py:3661",
+   "source": "weightroom/app.py:3693",
    "abilities": [],
    "returns": [
     "websocket"

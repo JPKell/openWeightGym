@@ -2096,10 +2096,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         selected = form.get("engine", ["llama_cpp"])[-1].strip() or "llama_cpp"
         return engine_for(selected).parse_form(form, read)
 
-    benchmark_inventory = {}
+    benchmark_inventory: dict[str, Any] = {}
 
-    async def benchmark_page(request: Request, person: Person) -> Response:
-        """Render benchmark evidence using the caller's catalogue and authorised run list."""
+    async def benchmark_context(request: Request, person: Person) -> Response | dict[str, Any]:
+        """What a benchmark page shows, from the caller's catalogue and authorised run list: a redirect or refusal,
+        or the template (`_template`) and its values. The Jinja sections render it; `/api/v1/benchmarks/…` shapes it."""
         section = 'detail' if 'number' in request.path_params else request.path_params.get("section")
         if section is None:
             target = 'results' if any(key in request.query_params for key in ("run", "model")) else 'runs'
@@ -2121,7 +2122,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if section == 'manage':
             selected = next((bench for bench in definitions if bench['id'] == request.query_params.get('benchmark')),
                             definitions[0] if definitions else {})
-            return page(request, 'benchmarks.html', person, section=section, benchmarks=definitions,
+            return dict(_template='benchmarks.html', section=section, benchmarks=definitions,
                         benchmark=selected, catalogue_warning=catalogue_warning,
                         said=request.query_params.get('said', ''), failed='failed' in request.query_params)
         wanted = next((bench for bench in definitions if bench['id'] == request.query_params.get('benchmark')), {})
@@ -2164,7 +2165,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         measurement = resource_selected.get('id', 'context').removeprefix('embedding_')
         type_benchmarks = {'llm': measurement, 'embedding': 'embedding_' + measurement, 'image': 'load', 'audio': 'load', 'rerank': 'load', 'classifier': 'classifier_speed'}
         latest = latest_results(runs)
-        location_latest = {}
+        location_latest: dict[Any, Any] = {}
         for run in runs:  # performance evidence is never collapsed across compute locations
             if run['state'] != 'completed' or run.get('retired') or not run.get('location'):
                 continue
@@ -2284,7 +2285,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                                   'history_node': pagination['node'], 'outcome': pagination['outcome'], 'q': pagination['search']})
         live_query = (urlencode({'benchmark': selected['id'], 'kind': kind, 'part': 'live'}) if section == 'node-measurements'
                       else history_query + '&page=' + str(pagination['page']) + '&part=live')
-        return page(request, 'benchmark_live.html' if section in ('runs', 'node-measurements') and request.query_params.get('part') == 'live' else 'benchmarks.html', person,
+        return dict(_template='benchmark_live.html' if section in ('runs', 'node-measurements') and request.query_params.get('part') == 'live' else 'benchmarks.html',
                     section=section, benchmarks=definitions, benchmark=selected, models=models, selected_models=chosen,
                     comparisons=comparisons, columns=columns, history=filtered_history, history_filter=history_filter,
                     selected_runs=selected_runs, detail=detail, queue=queue, pagination=pagination,
@@ -2302,6 +2303,37 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     may_run=may_run, catalogue_warning=catalogue_warning,
                     said=request.query_params.get('said',''), failed='failed' in request.query_params,
                     partial='partial' in request.query_params)
+
+    async def benchmark_web_page(request: Request, person: Person) -> Response:
+        """`/benchmarks/results`: the React page (phase 11). An old `?run=` link goes to that run's page."""
+        if request.query_params.get('run'):
+            return go('/benchmarks/run/' + quote(request.query_params['run'], safe=''))
+        return await web_page(request, person)
+
+    async def benchmarks_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/benchmarks/results`: the Results briefing for `kind` (`llm` or `classifier`): the complete heatmap of saved
+        scores, the focused benchmark (`benchmark`) with its measurements filtered by `q`, `evidence` (`all`, `current`,
+        `review`, `gaps`) and ranked against `baseline`, and the findings. Instants are UTC."""
+        from weightroom import benchmark_views
+
+        section = request.path_params['section']
+        if section != 'results':
+            return suite_errors.error_response(404, 'not_found', 'No such benchmark page.')
+        scoped = Request({**request.scope, 'path_params': {'section': section}}, request.receive)
+        context = await benchmark_context(scoped, person)
+        if isinstance(context, Response):  # LoadCoach refused or is not answering: the page it would have shown, as JSON
+            status = context.status_code if context.status_code >= 400 else 400
+            return suite_errors.error_response(status, API_CODES.get(status, 'unavailable'), 'The saved benchmark results are not available.')
+        kinds = [kind for kind in ('llm', 'classifier') if platform().kind_enabled(kind)]
+        return JSONResponse(benchmark_views.results_payload(context, kinds), headers={'cache-control': 'no-store'})
+
+    async def benchmark_page(request: Request, person: Person) -> Response:
+        """Render a benchmark page that is still Jinja (Runs, Manage, one run, Node measurements' live part)."""
+        context = await benchmark_context(request, person)
+        if isinstance(context, Response):
+            return context
+        template = context.pop('_template')
+        return page(request, template, person, **context)
 
     async def benchmark_do(request: Request, person: Person) -> Response:
         """Pass forms to compute, which enforces run and definition permissions."""
@@ -6864,6 +6896,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/chat/{ref}", chat_web_page),
             route("/benchmarks", benchmark_page),
             route("/benchmarks/run/{number}", benchmark_page),
+            route("/benchmarks/results", benchmark_web_page),
             route("/benchmarks/{section}", benchmark_page),
             route("/benchmarks/{section}", benchmark_do, "POST"),
             route('/reliability', reliability_do, 'POST'),
@@ -6935,6 +6968,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/reliability", for_api(reliability_api)),
             Route("/api/v1/requests", for_api(requests_api)),
             Route("/api/v1/batches", for_api(batches_api)),
+            Route("/api/v1/benchmarks/{section}", for_api(benchmarks_api)),
             Route("/api/v1/requests/{number:int}", for_api(request_api)),
             Route("/api/v1/log/{number:int}", for_api(entry_api)),
             Route("/api/v1/ask", for_api(ask_api), methods=["POST"]),

@@ -623,7 +623,7 @@ def test_embedder_page_cards_results_and_model_page_keep_families_separate(desk,
     assert 'text-only' not in workspace and 'private-vector' not in workspace
     assert 'id="benchmark-resource-heatmap"' not in page
     assert '<h1 class="page-title wrap">Runs</h1>' in browser.get('/benchmarks').text
-    assert 'vector-only' not in browser.get('/benchmarks/results').text
+    assert 'vector-only' not in browser.get('/api/v1/benchmarks/results').text
     for kind, unit in zip(KINDS, ('tokens', 'tokens/s', '1/s')):
         nodes = browser.get('/benchmarks/node-measurements', params={'kind':'embedding', 'benchmark':kind}).text
         grid = nodes.split('id="benchmark-resource-table"', 1)[1].split('</table>', 1)[0]

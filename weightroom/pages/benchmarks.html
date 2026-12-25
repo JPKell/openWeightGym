@@ -1,8 +1,8 @@
 {% extends "frame.html" %}
 {% set section_label = 'Node measurements' if section == 'node-measurements' else section|title %}
 {% block title %}{{ 'Run details' if section == 'detail' else section_label }} · Benchmark · openWeightGym{% endblock %}
-{% block scripts %}{% if section == 'manage' %}<link rel="stylesheet" href="/static/benchmark-manage.css?v=1"><script src="/static/benchmark-manage.js?v=1" defer></script>{% endif %}{% if section == 'detail' %}<link rel="stylesheet" href="/static/benchmark-run.css?v=1"><script src="/static/benchmark-run.js?v=4" defer></script>{% endif %}{% if section == 'results' %}<link rel="stylesheet" href="/static/benchmark-results.css?v=1"><script src="/static/benchmark-results.js?v=2" defer></script><script src="/static/echarts.min.js" defer></script><script src="/static/benchmark-heatmap.js?v=6" defer></script>{% endif %}{% if section == 'node-measurements' %}<link rel="stylesheet" href="/static/node-measurements.css?v=2"><script src="/static/node-measurements.js?v=4" defer></script>{% endif %}{% if section in ('runs', 'node-measurements') %}<link rel="stylesheet" href="/static/benchmark-runs.css?v=2">{% endif %}<script src="/static/benchmarks.js?v=8" defer></script>{% endblock %}
-{% block page_class %}benchmark-page{{ ' results-shell' if section == 'results' }}{{ ' benchmark-manage' if section == 'manage' }}{% endblock %}
+{% block scripts %}{% if section == 'manage' %}<link rel="stylesheet" href="/static/benchmark-manage.css?v=1"><script src="/static/benchmark-manage.js?v=1" defer></script>{% endif %}{% if section == 'detail' %}<link rel="stylesheet" href="/static/benchmark-run.css?v=1"><script src="/static/benchmark-run.js?v=4" defer></script>{% endif %}{% if section == 'node-measurements' %}<link rel="stylesheet" href="/static/node-measurements.css?v=2"><script src="/static/node-measurements.js?v=4" defer></script>{% endif %}{% if section in ('runs', 'node-measurements') %}<link rel="stylesheet" href="/static/benchmark-runs.css?v=2">{% endif %}<script src="/static/benchmarks.js?v=8" defer></script>{% endblock %}
+{% block page_class %}benchmark-page{{ ' benchmark-manage' if section == 'manage' }}{% endblock %}
 {% from "parts.html" import card, said_box, page_header, alert %}
 {% from "navigation_parts.html" import pills, pill_link, model_type_choices %}
 {% block main %}
@@ -11,10 +11,7 @@
 {% if section != 'manage' %}{{ said_box(said, failed, partial) }}{% endif %}
 {% if catalogue_warning %}{% call alert('warning', tag='p', role='status') %}{{ catalogue_warning }}{% endcall %}{% endif %}
 {% if section == 'node-measurements' %}{% from 'node_measurement_parts.html' import overview %}{{ overview(matrix.nodes|length, matrix.rows|length, matrix.coverage, matrix.current, matrix.total) }}{% endif %}
-{% if section == 'results' %}
-{% call pills('Model family') %}{% call(value,label) model_type_choices([('llm','LLM'),('classifier','Classifier')]) %}{{ pill_link(label, '/benchmarks/results?kind=' ~ value, kind == value) }}{% endcall %}{% endcall %}
-{% include 'benchmark_results.html' %}
-{% elif section == 'node-measurements' %}
+{% if section == 'node-measurements' %}
 {% include "node_measurements.html" %}
 <section id="measurement-runs" aria-label="Measurement runs" class="mt-4">
 <div hx-get="/benchmarks/node-measurements?{{ live_query }}" hx-trigger="every 2s" hx-swap="none" data-benchmark-poller data-refresh-companions="#benchmark-active, #benchmark-queue"></div>

@@ -141,5 +141,5 @@ def test_benchmark_follows_multiple_renames_and_never_reused_name(desk,tmp_path)
     assert number in browser.get('/models/final-model?part=benchmark&benchmark=load').text
     models.remove('final-model');models.put('old-model',{'flags':{'model':str(file),'ctx-size':2048}})
     assert models.identity('old-model')!=identity
-    assert number not in browser.get('/benchmarks/results?benchmark=load&model=old-model').text
+    assert number not in browser.get('/api/v1/benchmarks/results?benchmark=load&model=old-model').text
     assert store.db.execute('SELECT * FROM benchmark_samples').fetchall()==before

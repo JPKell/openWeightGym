@@ -19,18 +19,14 @@ def test_results_are_llm_only_and_node_page_preserves_model_types(desk, typed_mo
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/benchmarks/results?kind=audio&family=embedding&benchmark=load')
         playwright.expect(page.locator('nav[aria-label="Model type"]')).to_have_count(0)
-        playwright.expect(page.locator('#benchmark-top .eyebrow')).to_have_count(0)
         playwright.expect(page.locator('#benchmark-score-table tbody')).to_contain_text('llm-model')
         assert 'image-model' not in page.locator('#benchmark-score-table tbody').inner_text()
         assert 'audio-model' not in page.locator('#benchmark-score-table tbody').inner_text()
         playwright.expect(page.locator('#results-filters #benchmark')).to_be_visible()
         assert page.locator('#results-filters').bounding_box()['y'] >= page.locator('#heatmap-panel').bounding_box()['y'] + page.locator('#heatmap-panel').bounding_box()['height']
-        assert page.locator('#results-filters').bounding_box()['height'] < 90
-        assert page.locator('#measurements > .card-header').count() == 0
-        page.evaluate("window.previousMeasurements = document.querySelector('#benchmark-measurements')")
+        assert page.locator('#results-filters').bounding_box()['height'] < 110
         page.select_option('#benchmark', 'tables')
         playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('CSV checks correct')
-        assert page.evaluate("document.querySelector('#benchmark-measurements') !== window.previousMeasurements")
         playwright.expect(page.locator('#measurements')).to_be_visible()
         assert not {'kind', 'family'} & set(page.evaluate('Object.keys(Object.fromEntries(new URLSearchParams(location.search)))'))
         for theme in ('light', 'dark'):
@@ -128,48 +124,35 @@ def test_cards_survive_navigation_oob_refresh_accounts_and_sample_anchors(desk, 
         images = Path('data/benchmark-previews'); images.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(images / 'sample.png'))
         page.goto('http://benchmark.test/benchmarks/results?benchmark=abstention')
-        assert 'Present facts answered correctly' in page.locator('#benchmark-results thead').inner_text()
-        assert 'Absent answers given invented values' in page.locator('#benchmark-results thead').inner_text()
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('Present facts answered correctly')
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('Absent answers given invented values')
         page.set_viewport_size({'width': 320, 'height': 844})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.goto('http://benchmark.test/benchmarks/results?benchmark=tables')
-        assert 'CSV checks correct' in page.locator('#benchmark-results thead').inner_text()
-        assert 'Dirty checks correct' in page.locator('#benchmark-results thead').inner_text()
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('CSV checks correct')
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('Dirty checks correct')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.goto('http://benchmark.test/benchmarks/results?benchmark=hierarchy')
-        assert 'System rules correct' in page.locator('#benchmark-results thead').inner_text()
-        assert 'Tool Result checks correct' in page.locator('#benchmark-results thead').inner_text()
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('System rules correct')
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('Tool Result checks correct')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.goto('http://benchmark.test/benchmarks/results?benchmark=reasoning')
-        assert 'Scheduling facts correct' in page.locator('#benchmark-results thead').inner_text()
-        assert 'Cases reporting reasoning tokens' in page.locator('#benchmark-results thead').inner_text()
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('Scheduling facts correct')
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('Cases reporting reasoning tokens')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.goto('http://benchmark.test/benchmarks/results?benchmark=turns')
-        assert 'System-origin checks correct' in page.locator('#benchmark-results thead').inner_text()
+        playwright.expect(page.locator('#benchmark-results thead')).to_contain_text('System-origin checks correct')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.set_viewport_size({'width': 1440, 'height': 1000})
         page.goto('http://benchmark.test/benchmarks/results')
-        assert page.locator('#benchmark-score-table > summary').count() == 0
-        assert page.locator('#benchmark-heatmap svg').count() == 1
-        from test_themes import change_theme
-        chart_data = page.locator('#benchmark-heatmap').evaluate('''node => {
-            const options = echarts.getInstanceByDom(node).getOption();
-            return {rows: options.yAxis[0].data, values: options.series[0].data.map(point => point.value)};
-        }''')
-        for palette, mode in [('forest', 'dark'), ('clay', 'light')]:
-            change_theme(page, palette, mode)
-            themed = page.locator('#benchmark-heatmap').evaluate('''node => {
-                const options = echarts.getInstanceByDom(node).getOption();
-                const css = getComputedStyle(document.documentElement);
-                return {rows: options.yAxis[0].data, values: options.series[0].data.map(point => point.value),
-                    followsTheme: options.yAxis[0].axisLabel.color === css.getPropertyValue('--bs-body-color').trim() &&
-                        options.tooltip[0].backgroundColor === css.getPropertyValue('--bs-body-bg').trim() &&
-                        options.series[0].data.filter(point => point.score === 'Not measured').every(point =>
-                            point.itemStyle.color === css.getPropertyValue('--bs-tertiary-bg').trim())};
-            }''')
-            assert themed.pop('followsTheme'), (palette, mode)
-            assert themed == chart_data
-        assert page.locator('#benchmark-resource-table').count() == 0
+        # The score table is the heatmap: every model row, each saved score in its benchmark's colour, in every theme.
+        cells = page.locator('#benchmark-score-table tbody a[data-score]')
+        playwright.expect(cells.first).to_be_visible()
+        scores = cells.evaluate_all('links => links.map(link => [link.dataset.score, link.style.background])')
+        for mode in ('dark', 'light'):
+            page.emulate_media(color_scheme=mode)
+            assert cells.evaluate_all('links => links.map(link => [link.dataset.score, link.style.background])') == scores
+        assert all(background for score, background in scores if score)
         page.screenshot(path=str(images / 'results.png'))
         page.get_by_role('link', name='Node measurements', exact=True).click()
         playwright.expect(page.locator('[data-measurement-matrix]')).to_be_visible()

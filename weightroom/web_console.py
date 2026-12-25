@@ -34,6 +34,7 @@ MIGRATED: tuple[str, ...] = (
     "/alerts",
     "/apps",
     "/batches",
+    "/benchmarks/results",
     "/databases",
     "/chat",
     "/fingerprints",

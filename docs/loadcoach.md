@@ -4138,7 +4138,6 @@ A table wider than a phone scrolls inside its own box. The page itself never scr
 |---|---|
 | `tabler.min.css` | Tabler 1.4's style sheet, vendored locally. Not ours |
 | `htmx.min.js` | htmx 2.0.4, as fetched: 50,917 bytes. Not ours |
-| `echarts.min.js` | Apache ECharts 6.1.0, as fetched: 1,121,883 bytes. Not ours. Loaded only by a page that has charts |
 | `style.css` | Console layout and shared form styling |
 | `sort.js` | Sorting tables, and finding rows in one as you type, about seventy lines |
 | `pieces.js` | What to do with the page that comes back when a form changes one piece, about twenty lines |
@@ -7814,19 +7813,13 @@ Missing scores are not zero. Context, Speed and Load time are excluded from the 
 heatmap; their live [Fleet matrix contract](../benchmarks/README.md#pages-scores-and-result-identity)
 defines node coverage, measured values, score display and evidence states. Component measurements
 remain on run detail pages. The run picker gives each available model/node pair its own checkbox.
-Quality heatmap colours scale independently per benchmark; the older Embedders resource chart
-scales per node. Results and Embedders use the existing vendored ECharts library for these charts.
-`benchmark-heatmap.js` reads each authorized server-rendered table's labels, colours and links;
-it does not fetch a second catalogue or score source. Cells show compact labels, full-score
-tooltips and rerun markers, and open their run details when clicked. The chart
-resizes with the sidebar and scrolls horizontally within its panel on narrow screens. An
-expandable score table preserves keyboard links; without JavaScript it stays fully visible.
-Clicking a chart or table column header sorts models best to worst using that benchmark’s
-high/low green direction and full-precision scores. Missing scores stay last; ties retain
-the original model order. The chart and expandable table reorder together without navigation,
-and the selected chart header says “best first”. Table headers expose the numeric sort direction
-to assistive technology and support Enter/Space. Cell links still open the matching run.
-The Measurements partial update leaves the chart in place and preserves scroll position.
+Quality heatmap colours scale independently per benchmark. Results is a React console page
+(phase 11): `GET /api/v1/benchmarks/results` gives the heatmap's models, benchmarks and saved
+scores with their colours, from the same authorized catalogue and run list, and the score table
+is the heatmap. Each cell is a link to its run, labelled with the model, benchmark and full score;
+it scrolls inside its panel on narrow screens with the model column pinned. A benchmark heading
+focuses that benchmark's measurements, whose headings sort by their full-precision values
+(missing last) and announce the direction to assistive technology.
 
 Compact benchmark displays use K, M, B and T suffixes with one decimal place. The Fleet matrix
 uses readable measured values and up to six significant digits for fractional scores;

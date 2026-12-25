@@ -1,8 +1,0 @@
-{% from "parts.html" import card %}
-{% from "benchmark_score_parts.html" import score_grid %}
-{% call card('Model × benchmark', id='heatmap-panel', key='benchmark-scores', hint='Select a column to sort; select a score to inspect its saved run.', class_='results-heatmap', body=false) %}
-<div class="heatmap-guide px-3 py-2 d-flex flex-wrap justify-content-between align-items-center gap-2 small text-secondary"><span>{{ score_models|length }} models · {{ score_benchmarks|length }} benchmarks</span><button class="btn btn-sm btn-outline-secondary" type="button" data-score-table-toggle aria-expanded="false" aria-controls="benchmark-score-table">Accessible score table</button></div>
-<div id="benchmark-heatmap-scroll" class="benchmark-heatmap-scroll" hidden><div id="benchmark-heatmap" class="benchmark-heatmap" role="img" aria-label="Benchmark scores by model. Keyboard links are available in the score grid."></div></div>
-{{ score_grid(score_models, score_benchmarks, latest, colours) }}
-<div class="heat-legend px-3 py-2"><span>Bad</span><span class="heat-gradient" aria-hidden="true"></span><span>Good</span><span class="ms-auto">Scaled per benchmark · — not measured · <span class="flag-settings">† settings changed</span> · <span class="flag-version">* benchmark changed</span> · <span class="flag-environment">* environment changed</span></span></div>
-{% endcall %}

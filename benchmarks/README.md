@@ -104,6 +104,15 @@ Use [Scores and results](../docs/guide/benchmarks/scores.md),
 [Compare](../docs/guide/benchmarks/compare.md) and
 [Manage scoring](../docs/guide/benchmarks/manage.md) for page controls.
 
+**Results** (`/benchmarks/results`) opens with the complete heatmap: every model you may use
+against every quality benchmark of the chosen family (LLM or Classifier), each saved score coloured
+within its own benchmark, — where nothing is measured, † where the model's settings changed and *
+where a rerun is recommended. Select a score to open its saved run, or a benchmark's heading to focus
+it. Below, **Find a model**, **Focus benchmark**, **Compare against** and **Evidence** filter the
+focused benchmark's measurements, which list every recorded metric under its group; select a column
+heading to sort by it. The findings and **Benchmark leaders** rank current-protocol scores, with
+deltas against the chosen baseline. The address keeps the filters, so a view can be bookmarked.
+
 Run evidence retains model ID/fingerprint, engine/machine provenance, protocol identity,
 frozen configuration, samples and scoring inputs. A renamed or reused model name cannot by
 itself prove identity. An obsolete benchmark version remains readable but is unranked.

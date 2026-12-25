@@ -1,9 +1,11 @@
 """Choose recorded benchmark evidence without hiding it when model settings change."""
 
+from typing import Any
+
 from loadcoach.log import LEGACY  # the old default node, which rows and catalogues without a node name mean
 
 
-def metric_sections(benchmark):
+def metric_sections(benchmark: dict[str, Any]) -> list[dict[str, Any]]:
     """Group every configured metric, preserving the registry's order and labels."""
     sections = []
     json_groups = {'accuracy': 'Free decoding', 'recorded_samples': 'Coverage',
@@ -432,3 +434,55 @@ def measurement_matrix(catalogue, inventory, models, benchmarks, selected, runs,
     return dict(nodes=nodes, rows=rows, metric=metric, unit=value_unit, score_unit=selected['score_unit'], higher=measurement != 'load',
                 score_higher=selected.get('green') != 'low', current=current, total=total,
                 coverage=f'{round(100 * current / total)}%' if total else '—')
+
+
+def result_view(run: Any) -> Any:
+    """A saved run as the React Results page shows it: its score and metrics, protocol, flags and end in UTC; None when not run."""
+    from weightroom.request_views import instant
+
+    if not run:
+        return None
+    return {'id': run['id'], 'score': run.get('score'), 'metrics': run.get('metrics') or {}, 'ended': instant(run.get('ended')),
+            'version': run.get('version', 1), 'latest_version': run.get('latest_version'), 'rerun': run.get('rerun') or [],
+            'settings_changed': run.get('current_fingerprint') is False, 'context_size': run.get('context_size'),
+            'status_label': run.get('status_label')}
+
+
+def definition_view(bench: dict[str, Any]) -> dict[str, Any]:
+    """A benchmark definition's public face: name, unit, direction, protocol, method, formula and metrics with their groups."""
+    return {'id': bench['id'], 'name': bench['name'], 'score_unit': bench.get('score_unit', ''), 'green': bench.get('green', 'high'),
+            'version': bench.get('version', 1), 'method': bench.get('method', ''), 'formula': bench.get('formula', ''),
+            'classifier': bool(bench.get('classifier')), 'kpis': [list(kpi) for kpi in bench.get('kpis', [])],
+            'metric_sections': [{'name': section['name'], 'metrics': [list(metric) for metric in section['metrics']]}
+                                for section in metric_sections(bench)]}
+
+
+def results_payload(context: dict[str, Any], kinds: list[str]) -> dict[str, Any]:
+    """`GET /api/v1/benchmarks/results`: the Results briefing's data from the shared benchmark context."""
+    view, latest, colours = context['results'], context['latest'], context['colours']
+    score_models, score_benchmarks = context['score_models'], context['score_benchmarks']
+    def leader(row: Any) -> Any:
+        """A ranked result: its model, rank, delta from the baseline, bar width and run."""
+        return row and {'model': row['model'], 'rank': row.get('rank'), 'delta': row.get('delta'), 'bar': row.get('bar'), 'run': result_view(row['run'])}
+    return {
+        'kind': 'classifier' if context['kind'] == 'classifier' else 'llm', 'kinds': kinds, 'catalogue_warning': context['catalogue_warning'],
+        'benchmarks': [{'id': bench['id'], 'name': bench['name'], 'metrics': len(bench.get('kpis', []))} for bench in context['benchmarks']],
+        'models': [model['id'] for model in context['models']],
+        'benchmark': definition_view(context['benchmark']),
+        'heatmap': {
+            'models': [model['id'] for model in score_models],
+            'benchmarks': [definition_view(bench) for bench in score_benchmarks],
+            'cells': {model['id']: {bench['id']: {**result_view(run), 'colour': colours.get((model['id'], bench['id']))}
+                                    for bench in score_benchmarks if (run := latest.get(model['id'], {}).get(bench['id']))}
+                      for model in score_models},
+        },
+        'results': {
+            'rows': [{'model': model['id'], 'run': result_view(latest.get(model['id'], {}).get(view['benchmark']['id']))} for model in view['models']],
+            'search': view['search'], 'evidence': view['evidence'], 'baseline': view['baseline'],
+            'model_count': view['model_count'], 'benchmark_count': view['benchmark_count'], 'scored': view['scored'], 'total': view['total'],
+            'coverage': view['coverage'], 'review': view['review'], 'gaps': view['gaps'],
+            'leaders': [leader(row) for row in view['leaders']], 'leader': leader(view['leader']), 'specialist': leader(view['specialist']),
+            'reasoning': view['reasoning'] and {'name': view['reasoning']['name'], 'score_unit': view['reasoning'].get('score_unit', '')},
+            'baseline_scored': view['baseline_scored'],
+        },
+    }

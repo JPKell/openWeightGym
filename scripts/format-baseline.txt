@@ -189,7 +189,6 @@ scripts/preview-account-designs.py
 scripts/preview-audio-designs.py
 scripts/preview-benchmark-designs.py
 scripts/preview-benchmark-manage-designs.py
-scripts/preview-benchmark-results-designs.py
 scripts/preview-benchmark-run-designs.py
 scripts/preview-cloud-designs.py
 scripts/preview-collection-designs.py
@@ -290,7 +289,6 @@ tests/test_benchmark_manage_designs.py
 tests/test_benchmark_pages.py
 tests/test_benchmark_progress.py
 tests/test_benchmark_receipts.py
-tests/test_benchmark_results_designs.py
 tests/test_benchmark_results.py
 tests/test_benchmark_run_browser.py
 tests/test_benchmark_run_designs.py

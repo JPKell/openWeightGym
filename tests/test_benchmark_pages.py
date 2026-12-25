@@ -45,16 +45,13 @@ def test_results_are_llm_only_and_node_comparisons_keep_types_separate(desk, typ
     browser, _, users = desk
     sign_in(browser, 'jordan')
     for kind, (name, number) in typed_models.items():
-        result = browser.get('/benchmarks/results', params={'kind': kind, 'benchmark': 'load'})
-        assert result.status_code == 200
-        assert 'id="benchmark-resource-table"' not in result.text
+        result = browser.get('/api/v1/benchmarks/results', params={'kind': kind, 'benchmark': 'load'})
+        assert result.status_code == 200 and result.json()['kind'] == 'llm'
         assert number not in result.text
-        table = result.text.split('id="benchmark-results"', 1)[1].split('</table>', 1)[0]
-        assert 'llm-model' in table and 'image-model' not in table and 'audio-model' not in table
-        assert 'aria-label="Model type"' not in result.text
-        assert 'name="kind"' not in result.text and 'name="family"' not in result.text
-        options = result.text.split('<select id="benchmark"', 1)[1].split('</select>', 1)[0]
-        assert all(f'value="{resource}"' not in options for resource in ('context', 'speed', 'load'))
+        shown = [row['model'] for row in result.json()['results']['rows']]
+        assert 'llm-model' in shown and 'image-model' not in shown and 'audio-model' not in shown
+        options = [bench['id'] for bench in result.json()['benchmarks']]
+        assert all(resource not in options for resource in ('context', 'speed', 'load'))
         nodes = browser.get('/benchmarks/node-measurements', params={'kind': kind, 'benchmark': 'load'})
         grid = nodes.text.split('id="benchmark-resource-table"', 1)[1].split('</table>', 1)[0]
         assert name in grid and number in grid and 'data-label="compute"' in grid
@@ -62,8 +59,8 @@ def test_results_are_llm_only_and_node_comparisons_keep_types_separate(desk, typ
         assert f'kind={kind}#node-measurements' in nodes.text
     users.change('pat', own={'models': ['llm-model']})
     sign_in(browser, 'pat')
-    for section in ('results', 'node-measurements'):
-        page = browser.get('/benchmarks/' + section + '?kind=audio')
+    for address in ('/api/v1/benchmarks/results?kind=audio', '/benchmarks/node-measurements?kind=audio'):
+        page = browser.get(address)
         assert page.status_code == 200 and 'audio-model' not in page.text
         assert typed_models['audio'][1] not in page.text
 
@@ -84,7 +81,7 @@ def test_scores_exclude_media_and_run_lanes_offer_only_compatible_models(desk, t
             return response
         monkeypatch.setattr(route, 'app', request_response(without_engine_id))
     sign_in(browser, 'jordan')
-    scores = browser.get('/benchmarks/results').text.split('id="benchmark-score-table"', 1)[1].split('</table>', 1)[0]
+    scores = browser.get('/api/v1/benchmarks/results').json()['heatmap']['models']
     assert 'llm-model' in scores and 'image-model' not in scores and 'audio-model' not in scores
     for benchmark in ('load', 'context', 'extraction'):
         page = browser.get('/benchmarks/runs', params={'benchmark': benchmark})
@@ -138,20 +135,20 @@ def test_benchmark_pages_filter_models_before_rendering_or_comparing(desk, tmp_p
     models.put("private-model", {"flags": {"model": str(tmp_path / "private.gguf")}})
     users.change("pat", own={"models": ["visible-model"]})
     sign_in(browser, "pat")
-    for address in ["/benchmarks", "/benchmarks/results", "/benchmarks/node-measurements", "/benchmarks/runs", "/benchmarks/compare?selection=1&model=private-model&model=visible-model&bench=context&bench=load"]:
+    for address in ["/benchmarks", "/api/v1/benchmarks/results", "/benchmarks/node-measurements", "/benchmarks/runs", "/benchmarks/compare?selection=1&model=private-model&model=visible-model&bench=context&bench=load"]:
         page = browser.get(address)
         assert page.status_code == 200
         assert "visible-model" in page.text and "private-model" not in page.text
         assert "Setup in progress" not in page.text
-    results = browser.get("/benchmarks/results?benchmark=speed&model=visible-model").text
-    assert "First token" not in results and "Correct fields" in results and "run-details" not in results
-    assert 'id="benchmark-resource-heatmap"' not in results and 'id="benchmark-resource-table"' not in results
+    results = browser.get("/api/v1/benchmarks/results?benchmark=speed&model=visible-model")
+    assert "First token" not in results.text and "Correct fields" in results.text
+    assert results.json()['benchmark']['id'] == 'json_schema'
+    assert {'model': 'visible-model', 'run': None} in results.json()['results']['rows']
     nodes = browser.get('/benchmarks/node-measurements?benchmark=speed').text
     assert 'data-measurement-matrix' in nodes and 'id="benchmark-resource-table"' in nodes
     assert 'id="benchmark-resource-heatmap"' not in nodes
     old_link = browser.get("/benchmarks?benchmark=speed&model=visible-model", follow_redirects=False)
     assert old_link.headers['location'] == '/benchmarks/results?benchmark=speed&model=visible-model'
-    assert "Not run" in results and "score-missing" in results
     runs = browser.get("/benchmarks/runs").text
     # Shared cards include their headers in polling; remembered state restores after OOB swaps.
     for key in ('benchmark-running', 'benchmark-start', 'benchmark-queue', 'benchmark-history'):
@@ -448,7 +445,7 @@ def test_removed_history_is_visible_to_managers_without_name_reuse_or_private_le
     removed = browser.get('/benchmarks/compare?history_filter=retired').text
     assert ids[0] in removed and ids[1] not in removed
     assert 'Removed model' in browser.get('/benchmarks/run/' + ids[0]).text
-    assert ids[0] not in browser.get('/benchmarks/results').text
+    assert ids[0] not in browser.get('/api/v1/benchmarks/results').text
     users.change('pat', own={'models': ['base-1-3b-q4_k_m']})
     sign_in(browser, 'pat')
     assert browser.get('/benchmarks/run/' + ids[0]).status_code == 404
@@ -501,17 +498,17 @@ def test_results_show_one_quality_result_per_model_across_nodes(fleet):
         store.finish(ref, 'completed'); store.synced(ref)
         saved.append(ref)
     for requested in ('extraction', 'context', 'speed', 'load', 'embedding_load'):
-        html = browser.get('/benchmarks/results', params={'benchmark': requested, 'kind': 'llm'}).text
-        table = html.split('id="benchmark-results"', 1)[1].split('</table>', 1)[0]
-        assert table.count('data-model="local-model"') == 1 and table.count('data-model="private-model"') == 1
+        found = browser.get('/api/v1/benchmarks/results', params={'benchmark': requested, 'kind': 'llm'}).json()
+        rows = [row['model'] for row in found['results']['rows']]
+        assert rows.count('local-model') == 1 and rows.count('private-model') == 1
         if requested == 'extraction':
-            assert saved[1] in table and saved[0] not in table
-        options = html.split('<select id="benchmark"', 1)[1].split('</select>', 1)[0]
-        assert all(f'value="{key}"' not in options for key in ('context', 'speed', 'load'))
-        assert 'value="extraction"' in options
-    legacy = browser.get('/benchmarks/results?kind=image&family=embedding&benchmark=embedding_load').text
-    assert 'id="benchmark-results"' in legacy and 'local-model' in legacy
-    assert 'name="kind"' not in legacy and 'name="family"' not in legacy
+            kept = [row['run']['id'] for row in found['results']['rows'] if row['run']]
+            assert saved[1] in kept and saved[0] not in kept
+        options = [bench['id'] for bench in found['benchmarks']]
+        assert all(key not in options for key in ('context', 'speed', 'load'))
+        assert 'extraction' in options
+    legacy = browser.get('/api/v1/benchmarks/results?kind=image&family=embedding&benchmark=embedding_load').json()
+    assert legacy['kind'] == 'llm' and 'local-model' in [row['model'] for row in legacy['results']['rows']]
 
 
 def test_a_classifier_sample_shows_its_graded_labels_instead_of_a_blank_answer(desk, tmp_path):

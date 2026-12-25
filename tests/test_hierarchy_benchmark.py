@@ -168,5 +168,5 @@ def test_hierarchy_ui_keeps_supported_score_and_unsupported_category_separate(de
     assert page.status_code==200
     assert 'tool_result' in page.text and 'Unsupported' in page.text and 'Template lacks tools.' in page.text
     assert '4 / 4' in page.text and 'user_plain-1' in page.text
-    assert 'System rules correct' in browser.get('/benchmarks/results?benchmark=hierarchy').text
+    assert 'System rules correct' in browser.get('/api/v1/benchmarks/results?benchmark=hierarchy').text
     models.db.close()
