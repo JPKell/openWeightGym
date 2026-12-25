@@ -4181,8 +4181,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """`POST /api/v1/settings/{program}`: save one program's typed values, or take one change away.
 
         The body is `{"values": {name: text or true/false}, "services": [names], "reset": name}`; only values that
-        differ from what holds now are sent on, as the settings forms do. LoadCoach and Spotter are saved on one node,
-        named by `"node"` (Downloads and credentials). A value the setting cannot take is 422 `validation_failed`
+        differ from what holds now are sent on, as the settings forms do. LoadCoach, Spotter, Voice and Wake
+        (`machines`) are saved on one node, named by `"node"` (Compute nodes, Downloads and credentials). A value the setting cannot take is 422 `validation_failed`
         with `details.fields`."""
         program = request.path_params["program"]
         if 'manage-settings' not in person.can:
@@ -4192,9 +4192,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         except ValueError:
             body = None
         node = body.get('node', '') if isinstance(body, dict) else ''
-        if not isinstance(node, str) or bool(node) != (program in ('loadcoach', 'spotter')) or program in ('voice', 'voice-gateway', 'machines'):
+        on_node = ('loadcoach', 'spotter', 'voice', 'machines')
+        if not isinstance(node, str) or program == 'voice-gateway' or bool(node) != (program in on_node):
             return suite_errors.error_response(400, "bad_request", "That program's settings are saved on its own page." if not node
-                                               else "Only LoadCoach and Spotter are saved on a node.")
+                                               else "Only LoadCoach, Spotter, Voice and Wake are saved on a node.")
         settings_path = "/turnstile/machines/" + quote(node, safe="") + "/settings" if node else "/loadcoach/settings"
         values, services, reset = (body.get('values', {}), body.get('services'), body.get('reset', '')) if isinstance(body, dict) else (None, None, None)
         if not isinstance(values, dict) or not isinstance(reset, str) or services is not None and not isinstance(services, list) \
@@ -4212,8 +4213,14 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         settings = next((one["settings"] for one in found["programs"] if one["program"] == program), None)
         if settings is None:
             return suite_errors.error_response(404, "not_found", "No service by that name reports settings here.")
+        models: list[str] = []
+        if program == 'voice':
+            catalog = await api_fetch(person, "/v1/models")
+            if isinstance(catalog, Response):
+                return catalog
+            models = [model["id"] for model in catalog["data"]]
         try:
-            asked = settings_asked(program, settings, form, [])
+            asked = settings_asked(program, settings, form, models)
         except settings_views.BadSetting as why:
             return suite_errors.error_response(422, "validation_failed", str(why), {"fields": {why.field: why.why}})
         except ValueError as why:
@@ -4326,160 +4333,239 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         status, message = await save_file_locations(person, machine, form)
         return go("/settings?file_machine=" + quote(machine, safe="") + ("&failed=1" if status != 200 else "") + "&said=" + quote(message))
 
-    async def compute_nodes_page(request: Request, person: Person, said: str = "", failed: bool = False,
-                                 typed_in: dict | None = None, opened: str = "", gpu_disabled: list | None = None,
-                                 pairing_code: dict | None = None) -> Response:
-        """Render configured compute nodes and their active engine availability."""
-        form = typed_in or {}
-        selected = form.get("machine") or request.query_params.get("machine")
-        machines_answer = await ask("GET", "/turnstile/machines?include_retired=1", person.key)
+    def node_choice_view(row: dict[str, Any]) -> dict[str, Any]:
+        """One node in the Compute nodes navigator: its state as a person reads it, and its lifecycle."""
+        state = 'monitoring stopped' if row.get('lifecycle') == 'retired' else \
+            'not answering' if row.get('state') == 'ready' and row.get('status_live') is False else row.get('state', '')
+        changed = row.get('lifecycle_changed') or None
+        return {'name': row['name'], 'hostname': row.get('hostname') or '', 'state': state, 'lifecycle': row.get('lifecycle') or 'active',
+                'configured': row.get('configured', True) is not False, 'gpus': len(row['cards']) if isinstance(row.get('cards'), list) else None,
+                'lifecycle_changed': {'by': changed.get('changed_by', ''), 'at': settings_views.instant(changed.get('changed_at'))} if changed else None}
+
+    async def compute_nodes_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/compute-nodes?machine=`: every registered node (`nodes`) and the chosen one's controls (`node`):
+        GPUs and host RAM, inference runtimes, its own settings in purpose sections, the machine key and lifecycle.
+        A retired or unconfigured node has lifecycle only (`editable` false). Secret fields are never reported."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Compute node settings require manage-settings.")
+        machines_answer = await ask("GET", "/turnstile/machines?include_retired=1", person.key or '')
         if machines_answer.status_code == 403:
-            return page(request, "refused.html", person, status=403, why="Compute node settings require manage-settings.")
+            return suite_errors.error_response(403, "forbidden", "Compute node settings require manage-settings.")
         if not machines_answer.is_success:
-            return page(request, 'refused.html', person, status=machines_answer.status_code,
-                        why='Compute node inventory is unavailable. Try again.')
-        choices = machines_answer.json().get("machines", []) if machines_answer.status_code == 200 else []
-        for row in choices:
-            if row.get("lifecycle") == "retired":
-                row["state"] = "monitoring stopped"
-            elif row.get("state") == "ready" and row.get("status_live") is False:
-                row["state"] = "not answering"
-        if not selected:
-            selected = choices[0]['name'] if choices else ''
-        if selected and selected not in {row.get("name") for row in choices}:
-            return Response("That compute node is not configured.", status_code=404)
+            return suite_errors.error_response(503, "dependency_unavailable", "Compute node inventory is unavailable. Try again.", {"dependency": "turnstile"})
+        choices = machines_answer.json().get("machines", [])
+        selected = request.query_params.get("machine") or (choices[0]['name'] if choices else '')
+        body: dict[str, Any] = {'nodes': [node_choice_view(row) for row in choices], 'machine': selected,
+                                'may_pair': 'superuser' in person.can, 'may_restart': 'restart-services' in person.can, 'node': None}
         if not choices:
-            return page(request, 'compute_nodes.html', person, status=400 if failed else 200,
-                        said=said or request.query_params.get('said', ''), failed=failed, selected_machine='',
-                        selected_node=None, machine_choices=[], programs=[], typed_in=form, opened=opened or request.query_params.get('open', ''),
-                        may_pair='superuser' in person.can, pairing_code=pairing_code)
-        selected_node = next(row for row in choices if row["name"] == selected)
-        if selected_node.get("lifecycle") == "retired" or not selected_node.get("configured", True):
-            return page(request, "compute_nodes.html", person, status=400 if failed else 200,
-                        said=said or request.query_params.get("said", ""), failed=failed,
-                        selected_machine=selected, selected_node=selected_node, machine_choices=choices,
-                        programs=[], typed_in=form, opened=opened or request.query_params.get('open', ''),
-                        may_pair="superuser" in person.can, pairing_code=pairing_code)
+            return JSONResponse(body, headers={'Cache-Control': 'no-store'})
+        chosen = next((row for row in body['nodes'] if row['name'] == selected), None)
+        if chosen is None:
+            return suite_errors.error_response(404, "not_found", "That compute node is not configured.")
+        editable = chosen['lifecycle'] != 'retired' and chosen['configured']
+        body['node'] = {'editable': editable}
+        if not editable:
+            return JSONResponse(body, headers={'Cache-Control': 'no-store'})
         base = "/turnstile/machines/" + quote(selected, safe="")
-        settings_answer = await ask("GET", base + "/settings", person.key)
+        settings_answer, engine_answer, cards, known = await asyncio.gather(
+            ask("GET", base + "/settings", person.key or ''), ask("GET", base + "/engines", person.key or ''),
+            ask("GET", base + "/cards", person.key or ''), ask("GET", base + "/machine-key", person.key or ''))
         if settings_answer.status_code not in (200, 503):
-            return page(request, "refused.html", person, status=settings_answer.status_code, why=settings_answer.json()["error"]["message"])
+            return suite_errors.error_response(settings_answer.status_code, API_CODES.get(settings_answer.status_code, 'bad_request'),
+                                               settings_answer.json()["error"]["message"])
         found = settings_answer.json() if settings_answer.is_success else {"programs": []}
         hidden = {"engines", "llama_server", "disabled_gpus", "engine_gpus", "gpus", "models", "hub_token_file", "toollocker_runs_on_front",
                   "front_tasks", "front_toollocker"}  # the last two: names before the rename, still in older node reports
-        resources, llama_settings = {}, []
+        resource_names = ("card_margin", "host_ram_headroom_mib", "gpu_host_ram_mib", "host_ram_limit_mib", "disable_ram_offload")
+        resources: dict[str, Any] = {}
+        llama: list[dict[str, Any]] = []
         engine_setting = next((setting for program in found["programs"] if program["program"] == "loadcoach"
                                for setting in program["settings"] if setting["name"] == "engines"), None)
         pending_engines = engine_setting["changed"]["value"] if engine_setting and engine_setting.get("changed") else None
-        engine_answer = await ask("GET", base + "/engines", person.key)
-        engine_choices = engine_answer.json().get("engines", []) if engine_answer.is_success else []
-        for entry in engine_choices:
+        engines = []
+        for entry in engine_answer.json().get("engines", []) if engine_answer.is_success else []:
             pending = (pending_engines or {}).get(entry["id"], {})
             active = entry.get("settings", {"enabled": entry["enabled"], "executable": entry["executable"]})
-            entry["configured"] = {field["name"]: pending.get(field["name"], active.get(field["name"], field.get("default")))
-                                   for field in entry["schema"]["node"]}
-            entry["pending"] = bool(pending_engines is not None and entry["configured"] != active)
-            if form.get("engine") == entry["id"] and form.get("do") != "reset":
-                entry["configured"] = {field["name"]: field["name"] in form if field["type"] == "boolean" else form.get(field["name"], "")
-                                       for field in entry["schema"]["node"]}
+            configured = {field["name"]: pending.get(field["name"], active.get(field["name"], field.get("default"))) for field in entry["schema"]["node"]}
+            engines.append({'id': entry['id'], 'label': entry['label'], 'available': bool(entry.get('available')), 'enabled': bool(entry.get('enabled')),
+                            'why': entry.get('why') or '', 'pending': bool(pending_engines is not None and configured != active),
+                            'fields': [{key: field[key] for key in ('name', 'label', 'type', 'minimum', 'maximum') if key in field} for field in entry["schema"]["node"]],
+                            'configured': configured})
         for program in found["programs"]:
             if program["program"] == "loadcoach":
                 for setting in program["settings"]:
-                    if setting["name"] in ("card_margin", "disable_ram_offload", "host_ram_headroom_mib", "host_ram_limit_mib", "gpu_host_ram_mib"):
+                    if setting["name"] in resource_names:
                         resources[setting["name"]] = setting
                     elif setting['name'] == 'model_defaults':
-                        llama_settings.append(setting)
-                program["settings"] = [setting for setting in program["settings"]
-                                       if setting["name"] not in hidden | set(resources) | {'model_defaults'}]
-        gpu_inventory, gpu_error = {}, ""
-        cards = await ask("GET", base + "/cards", person.key)
+                        llama.append(setting)
+                program["settings"] = [setting for setting in program["settings"] if setting["name"] not in hidden | set(resources) | {'model_defaults'}]
+        gpu: dict[str, Any] = {'error': '', 'cards': [], 'engines': [], 'engine_gpus': {}, 'missing_disabled': []}
         if cards.is_success:
-            gpu_inventory = cards.json()
-            # Older workers may still include integrated graphics in their PCI inventory.
             from loadcoach.gpu_type import is_integrated
-            gpu_inventory['cards'] = [device for device in gpu_inventory.get('cards', []) if not is_integrated(device)]
+            inventory = cards.json()
+            gpu.update({'engines': [{'id': one['id'], 'label': one['label']} for one in inventory.get('engines', [])],
+                        'engine_gpus': inventory.get('engine_gpus', {}), 'missing_disabled': inventory.get('missing_disabled', []),
+                        'cards': [{'id': device['id'], 'key': device.get('key', device['id']), 'description': device.get('description') or '',
+                                   'vendor': device.get('vendor') or '', 'pci': device.get('pci') or '', 'models': device.get('models', []),
+                                   'disabled': bool(device.get('disabled')), 'compatible_engines': device.get('compatible_engines', [])}
+                                  for device in inventory.get('cards', []) if not is_integrated(device)]})  # older workers list integrated graphics
         else:
-            gpu_error = f"GPU controls are unavailable (HTTP {cards.status_code}). Check LoadCoach on {selected}."
-        known = await ask("GET", base + "/machine-key", person.key)
-        machine_key = known.json() if known.status_code == 200 else None
-        asked = request.query_params
-        return page(request, "compute_nodes.html", person, status=400 if failed else 200,
-                    programs=found["programs"], said=said or asked.get("said", ""), failed=failed,
-                    typed_in=form, opened=opened or asked.get("open", ""), selected_machine=selected,
-                    machine_choices=choices, selected_node=selected_node, gpu_inventory=gpu_inventory, gpu_error=gpu_error,
-                    gpu_disabled=gpu_disabled, machine_key=machine_key, resource_settings=resources, llama_settings=llama_settings,
-                    may_pair="superuser" in person.can, pairing_code=pairing_code,
-                    node_settings_pending=found.get('pending', False), node_settings_error=found.get('pending_error', ''),
-                    engine_choices=engine_choices, engine_error="" if engine_answer.is_success else "Engine controls require a matching LoadCoach update.")  # fmt: skip
+            gpu['error'] = f"GPU controls are unavailable (HTTP {cards.status_code}). Check LoadCoach on {selected}."
+        key = known.json() if known.status_code == 200 else None
+        body['node'].update({
+            'pending': bool(found.get('pending', False)), 'pending_error': found.get('pending_error', '') or '', 'gpu': gpu,
+            'resources': [settings_views.row_view(resources[name], 'loadcoach') for name in resource_names if name in resources],
+            'llama': [settings_views.row_view(setting, 'loadcoach') for setting in llama],
+            'engines': engines, 'engine_error': '' if engine_answer.is_success else 'Engine controls require a matching LoadCoach update.',
+            # Model files comes first and open, as the fixed card it was on the Jinja page.
+            'sections': sorted(({**section, 'open': True} if section['title'] == 'Model files' else section
+                                for section in settings_views.sections_view(found['programs'], compute_node=True)),
+                               key=lambda section: section['title'] != 'Model files'),
+            'machine_key': {'changed': settings_views.instant(key.get('changed')), 'rotation_days': key.get('rotation_days', 0),
+                            'next_rotation': settings_views.instant(key.get('next_rotation')), 'last_error': key.get('last_error') or ''} if key else None})
+        return JSONResponse(body, headers={'Cache-Control': 'no-store'})
 
-    async def change_node_lifecycle(request: Request, person: Person) -> Response:
-        """Save lifecycle on the control node without requiring the selected compute node to answer."""
-        form = await typed(request)
-        machine = form.get("machine", "")
-        state = form.get("state", "")
-        answer = await ask("POST", "/turnstile/machines/" + quote(machine, safe="") + "/lifecycle",
-                           person.key, json={"state": state})
-        if not answer.is_success:
-            return await compute_nodes_page(request, person, answer.json()["error"]["message"], True, typed_in=form)
-        message = {"active": "Node enabled for new work.",
-                   "disabled": "Node disabled for new work. Telemetry remains visible; existing work can finish.",
-                   "retired": "Node retired and hidden from telemetry. Historical logs are preserved."}[state]
-        return go("/compute-nodes?machine=" + quote(machine, safe="") + "&said=" + quote(message))
-
-    async def change_node_engine(request: Request, person: Person) -> Response:
-        """Save validated node engine settings with restart requirements visible."""
-        form = await typed(request)
-        machine, engine_id = form.get("machine", ""), form.get("engine", "")
+    async def compute_body(request: Request, person: Person) -> dict[str, Any] | Response:
+        """A Compute nodes JSON body naming its node, or the refusal to send back."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Compute node settings require manage-settings.")
         try:
-            if not engine_id:
-                raise ValueError("Choose an inference engine.")
+            body = json.loads(await request.body() or b'{}')
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or not isinstance(body.get('machine'), str) or not body['machine']:
+            return suite_errors.error_response(400, "bad_request", "Send the node as machine.")
+        return body
+
+    def refused_by(answer: Any) -> Response:
+        """A node or Turnstile refusal in the suite's shape."""
+        try:
+            message = answer.json()["error"]["message"]
+        except (ValueError, KeyError, TypeError):
+            message = "The service did not answer as expected; try again."
+        if answer.status_code >= 500:
+            return suite_errors.error_response(503, "dependency_unavailable", message)
+        code = 422 if answer.status_code == 400 else answer.status_code
+        return suite_errors.error_response(code, API_CODES.get(code, 'bad_request'), message)
+
+    async def compute_lifecycle_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/compute-nodes/lifecycle {"machine", "state": active|disabled|retired}`: saved on the control
+        node, so the node itself need not answer."""
+        body = await compute_body(request, person)
+        if isinstance(body, Response):
+            return body
+        messages = {"active": "Node enabled for new work.",
+                    "disabled": "Node disabled for new work. Telemetry remains visible; existing work can finish.",
+                    "retired": "Node retired and hidden from telemetry. Historical logs are preserved."}
+        if body.get('state') not in messages:
+            return suite_errors.error_response(400, "bad_request", "Choose active, disabled or retired.")
+        answer = await ask("POST", "/turnstile/machines/" + quote(body['machine'], safe="") + "/lifecycle", person.key or '', json={"state": body['state']})
+        return JSONResponse({'said': messages[body['state']]}) if answer.is_success else refused_by(answer)
+
+    async def compute_gpus_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/compute-nodes/gpus {"machine", "disabled": [card keys], "engines": {engine: [card keys]}}`:
+        exclusions and per-runtime assignments. Exclusions and assignments of cards missing now are kept."""
+        body = await compute_body(request, person)
+        if isinstance(body, Response):
+            return body
+        disabled, wanted = body.get('disabled', []), body.get('engines', {})
+        if not isinstance(disabled, list) or not isinstance(wanted, dict) or not all(isinstance(one, list) for one in wanted.values()):
+            return suite_errors.error_response(400, "bad_request", "Send disabled as a list and engines as lists of cards.")
+        base = "/turnstile/machines/" + quote(body['machine'], safe="")
+        found = await api_fetch(person, base + "/cards")
+        if isinstance(found, Response):
+            return found
+        policy = dict(found.get('engine_gpus', {}))
+        detected = {key for card in found['cards'] for key in (card['id'], card.get('key', card['id']))}
+        for engine in found.get('engines', []):
+            if engine['id'] in wanted:
+                policy[engine['id']] = list(dict.fromkeys([*wanted[engine['id']], *(card for card in policy.get(engine['id'], []) if card not in detected)]))
+        payload: dict[str, Any] = {'disabled_gpus': list(dict.fromkeys([*disabled, *found["missing_disabled"]]))}
+        if wanted:
+            payload['engine_gpus'] = policy
+        answer = await ask("POST", base + "/cards", person.key or '', json=payload)
+        return JSONResponse({'said': 'Saved. GPU assignments apply to all models and benchmarks on this node.'}) if answer.status_code == 200 else refused_by(answer)
+
+    async def compute_engine_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/compute-nodes/engines {"machine", "engine", "options": {field: value}}` saves one runtime's
+        paths and limits, checked before they are sent; `{"machine", "engine", "do": "reset"}` puts back the file's."""
+        body = await compute_body(request, person)
+        if isinstance(body, Response):
+            return body
+        engine_id, options_typed = body.get('engine'), body.get('options', {})
+        if not isinstance(engine_id, str) or not isinstance(options_typed, dict):
+            return suite_errors.error_response(400, "bad_request", "Send the engine and its options.")
+        try:
             selected_engine = engine_for(engine_id)
         except ValueError as problem:
-            return await compute_nodes_page(request, person, str(problem), True, typed_in=form)
-        base = "/turnstile/machines/" + quote(machine, safe="")
-        settings_answer = await ask("GET", base + "/settings", person.key)
-        if not settings_answer.is_success:
-            return await compute_nodes_page(request, person, settings_answer.json()["error"]["message"], True, typed_in=form)
-        entries = next((row["settings"] for row in settings_answer.json()["programs"] if row["program"] == "loadcoach"), [])
+            return suite_errors.error_response(404, "not_found", str(problem))
+        base = "/turnstile/machines/" + quote(body['machine'], safe="")
+        reported = await api_fetch(person, base + "/settings")
+        if isinstance(reported, Response):
+            return reported
+        entries = next((row["settings"] for row in reported["programs"] if row["program"] == "loadcoach"), [])
         current = next((row for row in entries if row["name"] == "engines"), None)
         configured = dict((current["changed"]["value"] if current.get("changed") else current["value"]) or {}) if current else {}
-        if form.get("do") == "reset":
+        if body.get('do') == 'reset':
             configured.pop(engine_id, None)
             file_engine = (current.get("file") or {}).get(engine_id) if current else None
             if file_engine is not None:
                 configured[engine_id] = file_engine
-            body = {"engines": configured or None}
+            asked: dict[str, Any] = {"engines": configured or None}
             if engine_id == "llama_cpp":
-                body["llama_server"] = None
+                asked["llama_server"] = None
         else:
             try:
-                options = {}
+                options: dict[str, Any] = {}
                 for field in selected_engine.schema()["node"]:
-                    name = field["name"]
-                    options[name] = name in form if field["type"] == "boolean" else int(form.get(name, "0")) if field["type"] == "integer" else form.get(name, "").strip()
+                    name, typed_value = field["name"], options_typed.get(field["name"])
+                    if field["type"] == "boolean":
+                        options[name] = typed_value is True
+                    elif field["type"] == "integer":
+                        options[name] = int(typed_value if typed_value not in (None, '') else 0)
+                    else:
+                        options[name] = str(typed_value or '').strip()
                 from engines import checked_installations
                 checked_installations({engine_id: options}, "llama-server")
-            except ValueError as problem:
-                return await compute_nodes_page(request, person, str(problem), True, typed_in=form)
+            except (TypeError, ValueError) as problem:
+                return suite_errors.error_response(422, "validation_failed", str(problem))
             configured[engine_id] = options
-            body = {"engines": configured}
+            asked = {"engines": configured}
             if engine_id == "llama_cpp":
-                body["llama_server"] = options["executable"]
-        answer = await ask("POST", base + "/settings/loadcoach", person.key, json=body)
-        if not answer.is_success:
-            return await compute_nodes_page(request, person, answer.json()["error"]["message"], True, typed_in=form)
-        return go("/compute-nodes?machine=" + quote(machine, safe="") + "&said=" + quote("Saved. Engine settings apply after LoadCoach restarts.") + "#inference-engines")
+                asked["llama_server"] = options["executable"]
+        answer = await ask("POST", base + "/settings/loadcoach", person.key or '', json=asked)
+        return JSONResponse({'said': 'Saved. Engine settings apply after LoadCoach restarts.' if body.get('do') != 'reset'
+                             else 'The file value is back. It applies after LoadCoach restarts.'}) if answer.is_success else refused_by(answer)
 
-    async def make_pairing_code(request: Request, person: Person) -> Response:
-        """Make a one-time code that lets a GPU node join, and show the command to run there."""
+    async def compute_machine_key_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/compute-nodes/machine-key {"machine"}` replaces the node's key once the node accepts it;
+        with `"rotation_days"` (0–3650, 0 for never) it saves the rotation schedule instead."""
+        body = await compute_body(request, person)
+        if isinstance(body, Response):
+            return body
+        machine = body['machine']
+        path = "/turnstile/machines/" + quote(machine, safe="") + "/machine-key"
+        if 'rotation_days' in body:
+            days = body['rotation_days']
+            if not isinstance(days, int) or isinstance(days, bool) or not 0 <= days <= 3650:
+                return suite_errors.error_response(422, "validation_failed", "Rotation days must be a whole number from 0 through 3650.",
+                                                   {"fields": {"rotation_days": "Use a whole number from 0 through 3650."}})
+            answer = await ask("POST", path, person.key or '', json={"rotation_days": days})
+            return JSONResponse({'said': "Scheduled key rotation disabled." if days == 0 else f"Machine key will rotate every {days} days."}) \
+                if answer.is_success else refused_by(answer)
+        answer = await ask("POST", path, person.key or '')
+        return JSONResponse({'said': f"A new machine key is in use on the control node and {machine}. The old one counts for ten more minutes."}) \
+            if answer.status_code == 200 else refused_by(answer)
+
+    async def compute_pair_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/compute-nodes/pair`: a one-time code that lets a GPU node join, and the command to run there."""
         if "superuser" not in person.can:
-            return page(request, "refused.html", person, status=403, why="Adding a GPU node requires the superuser ability.")
+            return suite_errors.error_response(403, "forbidden", "Adding a GPU node requires the superuser ability.")
         code, expires = pairing.make_code(Path(settings.data), person.name)
         console = (pairing.proxied_console_url(settings.host, request.url.hostname or "", request.url.port)
                    or pairing.console_url(request.url.hostname or "", settings.port))
-        form = await typed(request)
-        return await compute_nodes_page(request, person, typed_in={'machine': form.get('machine', '')}, opened="add-node", pairing_code={
-            "code": code, "expires": expires, "command": pairing.command(console, code)})
+        return JSONResponse({"code": code, "expires": settings_views.instant(expires), "command": pairing.command(console, code)},
+                            headers={'Cache-Control': 'no-store'})
 
     pairing_failures: dict[str, list[float]] = {}
 
@@ -4523,36 +4609,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         suite_log.emit("nodes.paired", f"GPU node {joined['name']} paired from {address}", node=joined["name"], stderr=True)
         return JSONResponse({"name": joined["name"], "machine_key": joined["machine_key"], "restarting": restarting,
                              "front": f"http://{pairing.url_host(pairing.lan_address() if settings.host in pairing.LOOPBACK else request.url.hostname or pairing.lan_address())}:8442", **extra})
-
-    async def new_machine_key(request: Request, person: Person) -> Response:
-        """Have turnstile replace one selected node's key only after that node accepts it."""
-        form = await typed(request)
-        machine = form.get("machine") or first_node(person)
-        answer = await ask("POST", "/turnstile/machines/" + quote(machine, safe="") + "/machine-key", person.key)
-        if answer.status_code != 200:
-            return await compute_nodes_page(request, person, answer.json()["error"]["message"], failed=True,
-                                            typed_in={"machine": machine}, opened="machine-key")
-        return go("/compute-nodes?machine=" + quote(machine, safe="") + "&said=" + quote(
-            "A new machine key is in use on the control node and " + machine + ". The old one counts for ten more minutes."))
-
-    async def schedule_machine_key(request: Request, person: Person) -> Response:
-        """Validate and save the selected node's key-rotation schedule."""
-        form = await typed(request)
-        machine = form.get("machine") or first_node(person)
-        try:
-            days = int(form.get("rotation_days", ""))
-            if not 0 <= days <= 3650:
-                raise ValueError
-        except ValueError:
-            return await compute_nodes_page(request, person, "Rotation days must be a whole number from 0 through 3650.",
-                                            failed=True, typed_in=form, opened="machine-key")
-        answer = await ask("POST", "/turnstile/machines/" + quote(machine, safe="") + "/machine-key",
-                           person.key, json={"rotation_days": days})
-        if not answer.is_success:
-            return await compute_nodes_page(request, person, answer.json()["error"]["message"], failed=True,
-                                            typed_in=form, opened="machine-key")
-        message = "Scheduled key rotation disabled." if days == 0 else f"Machine key will rotate every {days} days."
-        return go("/compute-nodes?machine=" + quote(machine, safe="") + "&said=" + quote(message))
 
     async def tools_page(request: Request, person: Person, said: str = "", failed: bool = False, **unused) -> Response:
         """Render the authorized tool catalogue and gateway configuration."""
@@ -4626,32 +4682,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         said = request.query_params.get('said', '')
         return go('/compute-nodes' + ('?said=' + quote(said) if said else '') + '#manage-gpus')
 
-    async def change_cards(request: Request, person: Person) -> Response:
-        """Save exclusions on compute, preserving exclusions for temporarily missing cards."""
-        form = await typed_lists(request)
-        machine = (form.get("machine") or [first_node(person)])[-1]
-        base = "/turnstile/machines/" + quote(machine, safe="")
-        found = await fetch(request, person, base + "/cards")
-        if isinstance(found, Response):
-            return found
-        excluded = list(dict.fromkeys(form.get("disabled", []) + found["missing_disabled"]))
-        policy = dict(found.get('engine_gpus', {}))
-        detected = {key for card in found['cards'] for key in (card['id'], card.get('key', card['id']))}
-        for engine in found.get('engines', []):
-            engine_id = engine['id']
-            if engine_id in form.get('gpu-engine-present', []):
-                policy[engine_id] = list(dict.fromkeys(form.get('gpu-engine-' + engine_id, []) +
-                    [card for card in policy.get(engine_id, []) if card not in detected]))
-        payload = {'disabled_gpus': excluded}
-        if form.get('gpu-engine-present'):
-            payload['engine_gpus'] = policy
-        answer = await ask("POST", base + "/cards", person.key, json=payload)
-        if answer.status_code != 200:
-            return await compute_nodes_page(request, person, answer.json()["error"]["message"], failed=True,
-                                            typed_in={"machine": machine, 'gpu_engines': policy}, gpu_disabled=form.get("disabled", []))
-        return go("/compute-nodes?machine=" + quote(machine, safe="") + "&said=" + quote(
-            "Saved. GPU assignments apply to all models and benchmarks on this node.") + '#manage-gpus')
-
     def settings_asked(program: str, settings: list[dict[str, Any]], form: dict[str, str], models: list[str]) -> dict[str, Any]:
         """What one program's typed form changes: only what differs from what holds now, or the one setting `reset` takes away.
 
@@ -4696,7 +4726,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         voice_return = program in ('voice', 'voice-gateway')
         selected_machine = form.get("machine", "") or (first_node(person) if program == 'voice' else '')
         node_return = bool(selected_machine) or program in ("loadcoach", "spotter")
-        render_settings = voice_admin_page if voice_return else compute_nodes_page if node_return else settings_page
+        async def compute_nodes_back(request: Request, person: Person, said: str = "", failed: bool = False, **unused: Any) -> Response:
+            """Compute nodes is a React page now (phase 11): a refused node form goes back there with its message."""
+            return go('/compute-nodes?' + urlencode({'machine': selected_machine or first_node(person), 'said': said, **({'failed': '1'} if failed else {})}))
+        render_settings = voice_admin_page if voice_return else compute_nodes_back if node_return else settings_page
         destination = '/system/voice' if voice_return else '/compute-nodes' if node_return else '/settings'
         if selected_machine and program not in ("loadcoach", "spotter", 'voice', 'machines'):
             return Response("Only LoadCoach and Spotter use a host selection.", status_code=400)
@@ -6882,7 +6915,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/system/voice/status', web_page),  # moved to the React console; before `{action}`, which would take it
             route('/system/voice/{action}', voice_admin_do),
             route('/system/voice/{action}', voice_admin_do, 'POST'),
-            route("/compute-nodes", compute_nodes_page),
+            route("/compute-nodes", web_page),  # moved to the React console (phase 11)
             route('/settings/image', web_page),  # moved to the React console; before `{section}`
             route('/settings/retention/prune-log', prune_event_log, 'POST'),
             # The settings groups drawn by the React console (phase 11); before `{section}`, which would take them.
@@ -6909,15 +6942,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/tools", change_tools, "POST"),
             route("/tools/message", tools_message, "POST"),
             route("/cards", cards_page),
-            route("/cards", change_cards, "POST"),
-            route("/settings/gpus", change_cards, "POST"),
-            route("/compute-nodes/engines", change_node_engine, "POST"),
-            route("/compute-nodes/lifecycle", change_node_lifecycle, "POST"),
-            route("/compute-nodes/gpus", change_cards, "POST"),
-            route("/compute-nodes/machine-key", new_machine_key, "POST"),
-            route("/compute-nodes/pair", make_pairing_code, "POST"),
-            route("/compute-nodes/machine-key/schedule", schedule_machine_key, "POST"),
-            route("/settings/machine-key", new_machine_key, "POST"),
             route("/settings/model-files", change_file_locations, "POST"),
             route("/settings/{program}", change_settings, "POST"),
             route('/workflows',workflows_page),
@@ -7025,6 +7049,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/settings", for_api(general_settings_api)),
             Route("/api/v1/settings/machine", for_api(machine_settings_api)),
             Route("/api/v1/settings/image", for_api(image_settings_api), methods=["GET", "POST"]),
+            Route("/api/v1/compute-nodes", for_api(compute_nodes_api)),
+            Route("/api/v1/compute-nodes/lifecycle", for_api(compute_lifecycle_api), methods=["POST"]),
+            Route("/api/v1/compute-nodes/gpus", for_api(compute_gpus_api), methods=["POST"]),
+            Route("/api/v1/compute-nodes/engines", for_api(compute_engine_api), methods=["POST"]),
+            Route("/api/v1/compute-nodes/machine-key", for_api(compute_machine_key_api), methods=["POST"]),
+            Route("/api/v1/compute-nodes/pair", for_api(compute_pair_api), methods=["POST"]),
             Route("/api/v1/settings/history", for_api(settings_history_api), methods=["GET", "POST"]),
             Route("/api/v1/settings/model-files", for_api(model_files_api), methods=["POST"]),
             Route("/api/v1/settings/{program}", for_api(settings_save_api), methods=["POST"]),

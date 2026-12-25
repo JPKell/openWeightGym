@@ -236,12 +236,12 @@ def test_console_model_and_node_forms_use_engine_schema_and_keep_changes_pending
     assert '/models?part=list&amp;node=compute' in listing
     assert '/models/explicit?node=compute' in listing
     # desk omits the worker lifespan; the GPU endpoint refreshes its settings report.
-    assert browser.post("/compute-nodes/gpus", data={"machine": "compute"}).status_code == 200
-    saved = browser.post("/compute-nodes/engines", data={"machine": "compute", "engine": "llama_cpp", "enabled": "on", "executable": "/pending/server"})
-    assert saved.status_code == 200, re.findall(r'<div class="alert[^>]+>(.*?)</div>', saved.text)
-    assert "pending restart" in saved.text.lower()
-    settings = browser.get("/compute-nodes?machine=compute").text
-    assert '/pending/server' in settings and "Changes pending restart" in settings
+    assert browser.post("/api/v1/compute-nodes/gpus", json={"machine": "compute"}).status_code == 200
+    saved = browser.post("/api/v1/compute-nodes/engines", json={"machine": "compute", "engine": "llama_cpp", "options": {"enabled": True, "executable": "/pending/server"}})
+    assert saved.status_code == 200, saved.text
+    assert "restarts" in saved.json()["said"]
+    engine = next(one for one in browser.get("/api/v1/compute-nodes?machine=compute").json()["node"]["engines"] if one["id"] == "llama_cpp")
+    assert engine["configured"]["executable"] == "/pending/server" and engine["pending"] is True
     # Unknown node selection must not write to the primary instance.
     refused = browser.post("/models?node=missing", data={"engine": "llama_cpp", "name": "wrong-node", "file": "wrong.gguf", "ctx": "512", "cards": "0"})
     assert refused.status_code >= 400

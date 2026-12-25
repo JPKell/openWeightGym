@@ -173,15 +173,14 @@ def test_reservations_unload_idle_models_reject_held_models_and_survive_restart(
 def test_web_editors_only_offer_their_engines_cards(desk):
     server, _, _ = desk
     sign_in(server, 'jordan')
-    assert server.post('/compute-nodes/gpus', data={'machine': 'compute',
-        'gpu-engine-present': ['llama_cpp', 'sdcpp', 'audiocpp'], 'gpu-engine-llama_cpp': ['A'],
-        'gpu-engine-sdcpp': ['B'], 'gpu-engine-audiocpp': ['A']}).is_success
+    assert server.post('/api/v1/compute-nodes/gpus', json={'machine': 'compute',
+        'engines': {'llama_cpp': ['A'], 'sdcpp': ['B'], 'audiocpp': ['A']}}).is_success
     assert server.get('/mirrorwall-models').json()['cards'] == ['B']
     assert server.get('/soundroom-models').json()['cards'] == ['A']
-    shown = server.get('/compute-nodes').text
-    assert 'Allow A for llama.cpp' in shown and 'Allow B for stable-diffusion.cpp' in shown
-    result = server.post('/compute-nodes/gpus', data={'machine': 'compute',
-        'gpu-engine-present': ['llama_cpp', 'sdcpp'], 'gpu-engine-llama_cpp': ['A'], 'gpu-engine-sdcpp': ['B']})
+    gpu = server.get('/api/v1/compute-nodes?machine=compute').json()['node']['gpu']
+    compatible = {card['id']: card['compatible_engines'] for card in gpu['cards']}
+    assert 'llama_cpp' in compatible['A'] and 'sdcpp' in compatible['B']
+    result = server.post('/api/v1/compute-nodes/gpus', json={'machine': 'compute', 'engines': {'llama_cpp': ['A'], 'sdcpp': ['B']}})
     assert result.is_success
     assert server.get('/mirrorwall-models').json()['cards'] == ['B']
     assert server.get('/soundroom-models').json()['cards'] == ['A']
@@ -198,7 +197,7 @@ def test_browser_saves_engine_assignments_and_image_editor_only_offers_its_card(
         page.get_by_role('checkbox', name='Allow B for llama.cpp', exact=True).uncheck()
         page.get_by_role('checkbox', name='Allow A for stable-diffusion.cpp', exact=True).uncheck()
         page.get_by_role('button', name='Save GPUs', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('GPU assignments apply')
+        playwright.expect(page.get_by_text('GPU assignments apply', exact=False)).to_be_visible()
         playwright.expect(page.get_by_role('checkbox', name='Allow B for llama.cpp', exact=True)).not_to_be_checked()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.goto('http://console.test/models/images?new=1')

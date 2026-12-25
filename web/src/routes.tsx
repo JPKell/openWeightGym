@@ -8,6 +8,7 @@ import { BenchmarkCompare } from './pages/BenchmarkCompare';
 import { SystemLogs } from './pages/SystemLogs';
 import { Databases } from './pages/Databases';
 import { Chat } from './pages/Chat';
+import { ComputeNodes } from './pages/ComputeNodes';
 import { Components } from './pages/Components';
 import { EventLog } from './pages/EventLog';
 import { Fingerprints } from './pages/Fingerprints';
@@ -42,6 +43,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/output': SystemLogs,
   '/databases': Databases,
   '/chat': Chat,
+  '/compute-nodes': ComputeNodes,
   '/fingerprints': Fingerprints,
   '/log': EventLog,
   '/plugins/activity': PluginLogs,

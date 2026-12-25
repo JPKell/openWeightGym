@@ -279,6 +279,19 @@ def setting_rows(found: dict) -> dict:
     return {row["name"]: row for section in found["sections"] for program in section["programs"] for row in program["settings"]}
 
 
+def compute_node(browser, machine: str = "compute") -> dict:
+    """One node on Compute nodes, as the React page reads it (`GET /api/v1/compute-nodes`)."""
+    found = browser.get("/api/v1/compute-nodes?machine=" + machine)
+    assert found.status_code == 200, found.text
+    return found.json()
+
+
+def node_rows(found: dict) -> dict:
+    """A Compute nodes node's setting rows by name: its sections, GPU & RAM policy and model defaults."""
+    node = found["node"]
+    return {**setting_rows(node), **{row["name"]: row for row in node.get("resources", []) + node.get("llama", [])}}
+
+
 def said(response) -> str:
     """What a form handler said, from the address it sent the browser to (`?said=`), as the React pages show it."""
     from urllib.parse import parse_qs, urlsplit

@@ -120,13 +120,14 @@ def test_compute_nodes_generates_installer_command_and_old_deploy_routes_are_rem
     assert browser.get('/deploy').status_code == 404
     for action in ('pull', 'deploy', 'restart', 'setup', 'add'):
         assert browser.post('/deploy', data={'do': action, 'node': 'compute'}).status_code == 404
-    page = browser.get('/compute-nodes')
-    assert page.status_code == 200 and 'href="/deploy"' not in page.text
-    assert 'action="/compute-nodes/pair"' in page.text
-    generated = browser.post('/compute-nodes/pair')
+    assert browser.get('/compute-nodes').status_code == 200
+    assert browser.get('/api/v1/compute-nodes').json()['may_pair'] is True
+    generated = browser.post('/api/v1/compute-nodes/pair', json={})
     assert generated.status_code == 200
     # This console listens on its 127.0.0.1 default, so a page opened at another name came through a proxy.
-    assert 'id="pairing-command"' in generated.text and '--join https://testserver --code ' in generated.text
+    assert '--join https://testserver --code ' in generated.json()['command'] and generated.json()['code'] in generated.json()['command']
+    sign_in(browser, 'jordan')
+    assert browser.post('/api/v1/compute-nodes/pair', json={}).status_code == 403
 
 
 def test_pairing_over_http_gives_the_key_once_and_turns_away_guessing(console, monkeypatch):

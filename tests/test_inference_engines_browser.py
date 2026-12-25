@@ -12,7 +12,7 @@ def test_engine_model_selection_and_pending_node_settings_in_browser(desk, tmp_p
     server, _, _ = desk
     sign_in(server, "jordan")
     # The in-process desk omits worker startup; refresh its settings report explicitly.
-    assert server.post("/compute-nodes/gpus", data={"machine": "compute"}).status_code == 200
+    assert server.post("/api/v1/compute-nodes/gpus", json={"machine": "compute"}).status_code == 200
     weights = tmp_path / "example.gguf"
     gguf(weights, general__architecture="qwen", qwen__context_length=2048)
     library = Models(str(tmp_path / "loadcoach.db"))

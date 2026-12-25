@@ -370,8 +370,8 @@ def test_offline_node_folder_reset_preserves_other_queued_locations(desk, tmp_pa
     storage = str(tmp_path / 'former')  # a retired second folder, still set on an older node
     browser.post('/settings/model-files', data={'file_machine': 'compute', 'models_folder': str(tmp_path / 'storage'),
                                               'models_storage_folder': storage})
-    reset = browser.post('/settings/loadcoach', data={'machine': 'compute', 'reset': 'models_folder'})
-    assert reset.status_code == 200 and 'File locations are saved on the control node' in reset.text
+    reset = browser.post('/api/v1/settings/loadcoach', json={'node': 'compute', 'reset': 'models_folder'})
+    assert reset.status_code == 200 and reset.json()['said'].startswith('Saved on the control node')
     queued = compute.front.state.console_settings.changes.of('node-files:compute')['pending']['locations']
     assert queued == {'models_folder': None, 'models_storage_folder': storage}
     local = Changes(str(tmp_path / 'loadcoach.db'))

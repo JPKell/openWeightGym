@@ -66,6 +66,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Settings history | `/settings/history` | `web/src/pages/SettingsHistory.tsx` | `GET`/`POST /api/v1/settings/history` by `settings_history_api` and `settings_transfer`; Export JSON stays `GET /settings/history?export=json` |
 | Image settings | `/settings/image` | `web/src/pages/ImageSettings.tsx` | `GET`/`POST /api/v1/settings/image` by `image_settings_api`; gated by `manage-settings` and image services |
 | Downloads and credentials | `/settings/downloads` | `web/src/pages/Settings.tsx` with `Downloads` in `settings/Groups.tsx` | `GET /api/v1/settings?page=downloads&machine=` by `general_settings_api`; node saves through `POST /api/v1/settings/{program}` with `node`; credential forms post to `download_views.routes` |
+| Compute nodes | `/compute-nodes` | `web/src/pages/ComputeNodes.tsx` with `compute-nodes/Panels.tsx` | `GET /api/v1/compute-nodes` by `compute_nodes_api`; `POST /api/v1/compute-nodes/{gpus,engines,lifecycle,machine-key,pair}`; node settings through `POST /api/v1/settings/{program}` with `node` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

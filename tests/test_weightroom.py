@@ -31,7 +31,7 @@ from loadcoach.models import Models
 from loadcoach.runner import free_port
 from loadcoach.groups import ABILITIES, OWN_KEY, Group, read_group
 from loadcoach.users import Users, code_at
-from front_helpers import Later, door, general_settings, machine_key, own_copy, said, setting_rows, turnstile_to
+from front_helpers import Later, door, compute_node, general_settings, machine_key, node_rows, own_copy, said, setting_rows, turnstile_to
 from turnstile.app import Settings as TurnstileSettings, build_app as build_turnstile
 
 GROUPS = {
@@ -1102,15 +1102,13 @@ def test_model_file_locations_are_selected_and_saved_per_machine(live_desk, tmp_
     assert said(locations).startswith("Saved. Restart LoadCoach on that machine")
     assert general_settings(browser, "compute")["model_files"]["locations"]["models_folder"] == str(tmp_path / "storage")
     storage = str(tmp_path / "storage")
-    compute_page = browser.get('/compute-nodes').text
-    assert f'name="value-models_folder" class="form-control font-monospace" value="{storage}"' in compute_page
-    unchanged = browser.post('/settings/loadcoach', data={'machine': 'compute', 'value-models_folder': storage})
-    assert "Nothing was changed." in unchanged.text
+    assert node_rows(compute_node(browser))['models_folder']['value'] == storage
+    unchanged = browser.post('/api/v1/settings/loadcoach', json={'node': 'compute', 'values': {'models_folder': storage}})
+    assert unchanged.json()['said'] == "Nothing was changed."
     storage = str(tmp_path / 'model & "quoted" storage')
-    saved = browser.post('/settings/loadcoach', data={'machine': 'compute', 'value-models_folder': storage})
-    assert saved.status_code == 200 and 'Saved.' in saved.text
-    field = re.search(r'name="value-models_folder"[^>]* value="([^"]*)"', saved.text)
-    assert field and unescape(field[1]) == storage
+    saved = browser.post('/api/v1/settings/loadcoach', json={'node': 'compute', 'values': {'models_folder': storage}})
+    assert saved.status_code == 200 and saved.json()['said'].startswith('Saved')
+    assert node_rows(compute_node(browser))['models_folder']['value'] == storage
     from loadcoach.settings import Changes
     assert Changes(str(tmp_path / 'loadcoach.db')).of('loadcoach') == {'models_folder': storage}
 
@@ -1119,21 +1117,20 @@ def test_the_settings_page_shows_every_program_and_changes_what_may_be_changed(l
     browser, _, _ = live_desk
     assert 'href="/settings"' not in sign_in(browser, "pat").text and browser.get("/api/v1/settings").status_code == 403
     sign_in(browser, 'jordan')
-    assert 'href="/settings"' in browser.get('/compute-nodes').text
+    assert browser.get('/api/v1/settings').status_code == 200
     until = time.monotonic() + 5
     shown = lambda found: {program["program"] for section in found["sections"] for program in section["programs"]}  # noqa: E731
     while 'weightroom' not in (programs := shown(found := general_settings(browser))) and time.monotonic() < until:  # weightroom says what it runs with at its next look at compute
         time.sleep(0.05)
     assert programs == {"weightroom"} and "Display and costs" in [section["title"] for section in found["sections"]]
     # Node-owned programs and hardware policy are grouped by purpose in the navigator.
-    compute_page = browser.get('/compute-nodes').text
-    assert compute_page.index('id="manage-gpus"') < compute_page.index('id="inference-engines"') < compute_page.index('id="machine-key"')
-    assert 'data-compute-nodes' in compute_page and 'data-card-key="settings:Logs and retention"' in compute_page
-    assert 'name="value-keep_text" class="form-control font-monospace" value="50"' in compute_page
-    assert 'name="value-disabled_gpus"' not in compute_page and 'name="value-gpus"' not in compute_page
-    assert 'name="value-disable_ram_offload"' in compute_page and 'name="value-host_ram_headroom_mib"' in compute_page and 'name="value-host_ram_limit_mib"' in compute_page
-    assert 'name="value-llama_server"' not in compute_page and "Inspect machine configuration" in compute_page
-    assert 'href="/settings/machine?machine=compute"' in compute_page
+    node = compute_node(browser)
+    assert node['nodes'][0]['name'] == 'compute' and node['node']['editable']
+    assert 'Logs and retention' in [section['title'] for section in node['node']['sections']]
+    rows = node_rows(node)
+    assert rows['keep_text']['value'] == '50'
+    assert 'disabled_gpus' not in rows and 'gpus' not in rows and 'llama_server' not in rows
+    assert {'disable_ram_offload', 'host_ram_headroom_mib', 'host_ram_limit_mib'} <= {row['name'] for row in node['node']['resources']}
     inspected = browser.get('/api/v1/settings/machine?machine=compute').json()['programs']
     assert any(program['program'] == 'loadcoach' and any(row['name'] == 'port' for row in program['settings']) for program in inspected)
     rows = setting_rows(found)
@@ -1142,17 +1139,17 @@ def test_the_settings_page_shows_every_program_and_changes_what_may_be_changed(l
     assert tracked['label'] == "Third-party services to track"
     assert {service['name']: service['checked'] for service in tracked['services']} == {'ollama': True, 'docker': True, 'apache': False, 'nginx': False}
 
-    saved = browser.post("/settings/loadcoach", data={"machine": "compute", "value-keep_text": "7", "value-unlogged": "true", "value-gpus": '["A"]', "value-max_wait": "600"})
-    assert "Saved." in saved.text and saved.text.count("Changed here by jordan") == 2 and "It is in force." not in saved.text  # what did not differ was not sent, nor the cards, which are the machine's
-    assert 'value="7"' in saved.text and 'data-card-key="settings:Logs and retention"' in saved.text
-    wrong = browser.post("/settings/loadcoach", data={"machine": "compute", "value-keep_text": '"many"'})
-    assert wrong.status_code == 400 and "keep_text must be a whole number." in wrong.text and 'value="&quot;many&quot;"' in wrong.text  # refused in LoadCoach's words, what was typed kept
-    assert "not written as a settings file would hold it" in browser.post("/settings/loadcoach", data={"machine": "compute", "value-keep_text": "many"}).text
-    back = browser.post("/settings/loadcoach", data={"machine": "compute", "reset": "keep_text"})
-    assert 'name="value-keep_text" class="form-control font-monospace" value="50"' in back.text and back.text.count("Changed here by jordan") == 1
-
-    assert "From the file." not in compute_page and "A change holds at once." not in compute_page
-    assert "The file says" not in saved.text and "Back to the file" not in saved.text
+    saved = browser.post("/api/v1/settings/loadcoach", json={"node": "compute", "values": {"keep_text": "7", "unlogged": True, "gpus": '["A"]', "max_wait": "600"}})
+    assert saved.json()["said"] == "Saved." and "gpus" not in saved.json()["changed"] and "max_wait" not in saved.json()["changed"]  # what did not differ was not sent, nor the cards, which are the machine's
+    rows = node_rows(compute_node(browser))
+    assert rows["keep_text"]["value"] == "7" and rows["keep_text"]["changed"]["by"] == "jordan"
+    wrong = browser.post("/api/v1/settings/loadcoach", json={"node": "compute", "values": {"keep_text": '"many"'}})
+    assert wrong.status_code == 422 and "keep_text must be a whole number." in wrong.json()["error"]["message"]  # refused in LoadCoach's words
+    assert "not written as a settings file would hold it" in browser.post("/api/v1/settings/loadcoach", json={"node": "compute", "values": {"keep_text": "many"}}).json()["error"]["message"]
+    back = browser.post("/api/v1/settings/loadcoach", json={"node": "compute", "reset": "keep_text"})
+    assert back.status_code == 200
+    rows = node_rows(compute_node(browser))
+    assert rows["keep_text"]["value"] == "50" and not rows["keep_text"]["changed"]
 
     # The control node applies display time zones immediately.
     front = browser.post("/api/v1/settings/weightroom", json={"values": {"timezone": '"Europe/Paris"'}})

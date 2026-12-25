@@ -14,6 +14,13 @@ Inspect and configure the exact node that owns a model or service.
 2. Select the intended node and review its current settings, GPU/engine assignments and Wake policy.
 3. Save only the fields intended for that node. Inspect pending/restart evidence separately from the configured value.
 
+Choosing another node in the list shows it at once and keeps it in the address. What you have typed for a node stays
+with that node while you look at another, until you save it or leave the page; a dot beside a node marks unsent
+changes. Each card saves on its own, and an edit made while a save is on its way stays unsent. **Disable node**,
+**Retire node** and **Rotate now** each ask a second time. While a node is not answering, the saves that must reach it
+(GPUs, runtimes, its LoadCoach and Spotter settings, the machine key) are held; Wake and lifecycle still save on the
+control node. Escape closes **Add a compute node**.
+
 ## Options
 
 A permitted superuser can use **+ Add compute node → Make a pairing code**. Follow the command shown by the existing installation workflow; [Installation](/docs/operations/installation) is its maintained operating guide. When the console listens only on 127.0.0.1 behind its HTTPS proxy, the command joins at the HTTPS address you opened this page at, and the node is told to reach the gateway at the console's network address on port 8442.

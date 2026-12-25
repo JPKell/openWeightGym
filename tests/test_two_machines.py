@@ -182,7 +182,7 @@ def test_offline_navigation_reuses_metadata_without_retrying_workers(metadata_fr
     browser = TestClient(build_weightroom(WeightRoomSettings(compute='http://compute', key=own,
         data=str(tmp_path / 'web')), door(front.app, 8442)))
     browser.cookies.set('weightroom', key)
-    for path in ('/docs/web-app', '/account/appearance', '/models', '/compute-nodes', '/api/v1/settings?page=requests', '/benchmarks/runs',
+    for path in ('/docs/web-app', '/account/appearance', '/models', '/tools', '/api/v1/settings?page=requests', '/benchmarks/runs',
                  '/api/v1/usage', '/requests?part=page', '/log?part=page'):
         response = browser.get(path)
         assert response.status_code == 200

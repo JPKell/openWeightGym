@@ -20,7 +20,7 @@ PAGES = {
     'machine': ('Machine configuration', '/settings/machine'),
     'history': ('Settings history', '/settings/history'),
 }
-SURFACES = {'compute_nodes.html':'/compute-nodes', 'voice_admin.html':'/system/voice',
+SURFACES = {'voice_admin.html':'/system/voice',
             'soundroom_system.html':'/system/audio',
             'tools.html':'/tools', 'allowances.html':'/allowances'}
 RETURNS = {url for _, url in PAGES.values()} | {'/tools', '/allowances'}
@@ -121,11 +121,13 @@ def row_view(setting: dict[str, Any], program: str, third_party_services: tuple[
     return view
 
 
-def sections_view(programs: list[dict[str, Any]], third_party_services: tuple[tuple[str, str], ...] = ()) -> list[dict[str, Any]]:
-    """General's purpose sections, each saving its programs one after another, as settings_sections.html grouped them."""
+def sections_view(programs: list[dict[str, Any]], third_party_services: tuple[tuple[str, str], ...] = (), *,
+                  compute_node: bool = False) -> list[dict[str, Any]]:
+    """General's purpose sections, each saving its programs one after another, as settings_sections.html grouped them.
+    `compute_node` groups one node's own settings as Compute nodes shows them."""
     from weightroom.setting_labels import sections
     shown = []
-    for number, group in enumerate(sections(programs)):
+    for number, group in enumerate(sections(programs, compute_node=compute_node)):
         rows = [setting for program in group['programs'] for setting in program['settings']]
         shown.append({'key': group['title'].lower().replace(' ', '-'), 'title': group['title'],
                       'open': group.get('open', number == 0) is not False,

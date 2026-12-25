@@ -75,12 +75,15 @@ def test_the_settings_page_makes_a_new_key_for_someone_who_may(desk):
     sign_in(browser, "pat")
     assert "machine key" not in browser.get("/settings").text.lower() or browser.get("/settings").status_code == 403
     sign_in(browser, "jordan")
-    page = browser.get("/compute-nodes").text
-    assert 'id="machine-key"' in page and "loadcoach --replace-key" in page
-    assert "Last rotated" in page and 'name="rotation_days"' in page
-    assert "every 14 days" in browser.post("/compute-nodes/machine-key/schedule", data={"machine": "compute", "rotation_days": "14"}).text
-    made = browser.post("/compute-nodes/machine-key", data={"machine": "compute"})
-    assert made.status_code == 200 and "A new machine key is in use on the control node and compute." in made.text
+    assert browser.get("/api/v1/compute-nodes?machine=compute").status_code == 200
+    key = browser.get("/api/v1/compute-nodes?machine=compute").json()["node"]["machine_key"]
+    assert key["changed"] and isinstance(key["rotation_days"], int)
+    assert browser.post("/api/v1/compute-nodes/machine-key", json={"machine": "compute", "rotation_days": "14"}).status_code == 422
+    scheduled = browser.post("/api/v1/compute-nodes/machine-key", json={"machine": "compute", "rotation_days": 14})
+    assert scheduled.status_code == 200 and "every 14 days" in scheduled.json()["said"]
+    assert browser.get("/api/v1/compute-nodes?machine=compute").json()["node"]["machine_key"]["rotation_days"] == 14
+    made = browser.post("/api/v1/compute-nodes/machine-key", json={"machine": "compute"})
+    assert made.status_code == 200 and "A new machine key is in use on the control node and compute." in made.json()["said"]
 
 
 def test_the_key_is_set_by_hand_and_an_emergency_answers_anyone_here_and_keeps_no_log(fake_llama_server, tmp_path, monkeypatch):

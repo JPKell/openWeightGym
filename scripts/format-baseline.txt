@@ -203,7 +203,6 @@ scripts/preview-image-workflow-designs.py
 scripts/preview-model-designs.py
 scripts/preview-models-designs.py
 scripts/preview-music-designs.py
-scripts/preview-node-designs.py
 scripts/preview-role-designs.py
 scripts/preview-schedule-designs.py
 scripts/preview-speech-designs.py
@@ -434,7 +433,6 @@ tests/test_music_designs.py
 tests/test_nas_mount.py
 tests/test_navigation.py
 tests/test_node_choice.py
-tests/test_node_designs.py
 tests/test_node_lifecycle.py
 tests/test_node_loadouts.py
 tests/test_node_measurements.py

@@ -125,10 +125,10 @@ def test_cancelled_preparation_is_joined_and_private_handoff_removed(settings, m
 def test_engine_node_form_does_not_modify_llama_alias_and_model_controls_are_typed(desk, tmp_path, monkeypatch):
     browser, _, _ = desk
     sign_in(browser, "jordan")
-    assert browser.post("/compute-nodes/gpus", data={"machine": "compute"}).status_code == 200
-    saved = browser.post("/compute-nodes/engines", data={"machine": "compute", "engine": "strata", "do": "save",
-        "enabled": "on", "source": "/fixture/source", "python": "/fixture/venv/bin/python", "executable": "/fixture/strata",
-        "allow_host_ram": "on", "host_ram_mib": "8192"})
+    assert browser.post("/api/v1/compute-nodes/gpus", json={"machine": "compute"}).status_code == 200
+    saved = browser.post("/api/v1/compute-nodes/engines", json={"machine": "compute", "engine": "strata", "options": {
+        "enabled": True, "source": "/fixture/source", "python": "/fixture/venv/bin/python", "executable": "/fixture/strata",
+        "allow_host_ram": True, "host_ram_mib": "8192"}})
     assert saved.status_code == 200, saved.text
     from loadcoach.settings import Changes
     changes = Changes(str(tmp_path/"loadcoach.db"))
@@ -145,9 +145,9 @@ def test_engine_node_form_does_not_modify_llama_alias_and_model_controls_are_typ
     assert 'name="tokenizer"' in page.text and 'id="placement-cpu"' not in page.text
     assert 'name="flag"' not in page.text and 'id="allow-split"' not in page.text
     assert '>llama-server</dt>' not in page.text  # never attribute the node's llama.cpp build to Strata
-    browser.post("/compute-nodes/engines", data={"machine": "compute", "engine": "llama_cpp", "do": "save",
-        "enabled": "on", "executable": "/fixture/llama-server"})
-    browser.post("/compute-nodes/engines", data={"machine": "compute", "engine": "strata", "do": "reset"})
+    assert browser.post("/api/v1/compute-nodes/engines", json={"machine": "compute", "engine": "llama_cpp",
+        "options": {"enabled": True, "executable": "/fixture/llama-server"}}).status_code == 200
+    assert browser.post("/api/v1/compute-nodes/engines", json={"machine": "compute", "engine": "strata", "do": "reset"}).status_code == 200
     assert changes.of("loadcoach").get("engines", {}).get("strata") is None
     assert changes.of("loadcoach")["engines"]["llama_cpp"]["executable"] == "/fixture/llama-server"
     library.db.close()

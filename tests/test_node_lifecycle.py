@@ -142,13 +142,13 @@ def test_removed_registration_can_be_selected_and_retired_from_settings(metadata
         server.cookies.set("weightroom", key)
         hostnames = lambda: [host["hostname"] for host in server.get("/api/v1/telemetry").json()["hosts"]]
         assert "uninstalled" in hostnames()
-        selected = server.get("/compute-nodes?machine=removed")
-        assert selected.status_code == 200 and "retained registration" in selected.text
-        assert 'name="machine" value="removed"' in selected.text
-        assert 'value="retired"' in selected.text
-        saved = server.post("/compute-nodes/lifecycle", data={"machine": "removed", "state": "retired"})
-        assert saved.status_code == 200 and "is retired. Reachability:" in saved.text
-        assert "Historical logs are preserved" in saved.text
+        assert server.get("/compute-nodes?machine=removed").status_code == 200
+        selected = server.get("/api/v1/compute-nodes?machine=removed").json()
+        assert selected["machine"] == "removed" and selected["node"] == {"editable": False}
+        assert next(node for node in selected["nodes"] if node["name"] == "removed")["configured"] is False
+        saved = server.post("/api/v1/compute-nodes/lifecycle", json={"machine": "removed", "state": "retired"})
+        assert saved.status_code == 200 and "Historical logs are preserved" in saved.json()["said"]
+        assert next(node for node in server.get("/api/v1/compute-nodes?machine=removed").json()["nodes"] if node["name"] == "removed")["lifecycle"] == "retired"
         assert "uninstalled" not in hostnames()
         historical = server.get("/api/v1/telemetry", params={"identity": fingerprint})
         assert historical.status_code == 200 and historical.json()["host"]["retained_only"]
@@ -178,7 +178,7 @@ def test_offline_node_pills_and_lifecycle_controls_work_in_browser(metadata_fron
         expect(pills.get_by_role("link", name="rig · not answering", exact=True)).to_have_attribute("aria-current", "page")
         # Confirmation preserves the clicked button's state field on a normal form submission.
         page.get_by_role("button", name="Disable node", exact=True).click()
-        page.get_by_role("button", name="Are you sure? Disable node", exact=True).click()
+        page.get_by_role("button", name="Disable rig for new work?", exact=True).click()
         expect(page.locator("#node-lifecycle")).to_contain_text("rig is disabled")
         expect(pills.get_by_role("link", name="rig · disabled", exact=True)).to_be_visible()
         page.goto("http://nodes.test/strip")
@@ -189,9 +189,9 @@ def test_offline_node_pills_and_lifecycle_controls_work_in_browser(metadata_fron
         expect(hosts.get_by_role("link").filter(has_text="rig")).to_have_count(1)
         page.goto("http://nodes.test/compute-nodes?machine=rig")
         page.get_by_role("button", name="Retire node", exact=True).click()
-        page.get_by_role("button", name="Are you sure? Retire node", exact=True).click()
+        page.get_by_role("button", name="Retire rig?", exact=True).click()
         expect(page.locator("#node-lifecycle")).to_contain_text("rig is retired")
-        assert page.locator('form[action="/compute-nodes/engines"]').count() == 0
+        expect(page.locator("#inference-engines")).to_have_count(0)
         expect(page.get_by_role("button", name="Enable node", exact=True)).to_be_enabled()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.goto("http://nodes.test/strip")

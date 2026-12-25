@@ -65,18 +65,18 @@ def test_cards_page_permissions_and_model_settings_round_trip(desk, tmp_path):
     browser, _, _ = desk
     sign_in(browser, "pat")
     assert browser.get("/cards").status_code == 403
-    assert browser.post("/cards", data={"disabled": "A"}).status_code == 403
-    assert browser.post("/settings/gpus", data={"disabled": "A"}).status_code == 403
+    assert browser.get("/api/v1/compute-nodes").status_code == 403
+    assert browser.post("/api/v1/compute-nodes/gpus", json={"machine": "compute", "disabled": ["A"]}).status_code == 403
     sign_in(browser, "jordan")
     moved = browser.get("/cards")
     assert moved.url.path == "/compute-nodes" and moved.url.fragment == "manage-gpus"
-    shown = moved.text
-    assert 'aria-label="Disable A"' in shown and 'aria-label="Disable B"' in shown
-    assert 'href="/cards"' not in shown and 'id="manage-gpus"' in shown
-    assert 'href="/compute-nodes" aria-current="page">Compute nodes' in shown
-    assert "Saved." in browser.post("/compute-nodes/gpus", data={"machine": "compute", "disabled": "B"}).text
-    assert 'value="B" aria-label="Disable B" checked' in browser.get("/compute-nodes").text
-    assert browser.post("/cards", data={"machine": "compute", "disabled": "B"}).url.path == "/compute-nodes"
+    cards = browser.get("/api/v1/compute-nodes?machine=compute").json()["node"]["gpu"]["cards"]
+    assert {card["id"] for card in cards} >= {"A", "B"}
+    saved = browser.post("/api/v1/compute-nodes/gpus", json={"machine": "compute", "disabled": ["B"]})
+    assert saved.status_code == 200 and saved.json()["said"].startswith("Saved.")
+    cards = browser.get("/api/v1/compute-nodes?machine=compute").json()["node"]["gpu"]["cards"]
+    assert [card["id"] for card in cards if card["disabled"]] == ["B"]
+    assert browser.post("/cards", data={"machine": "compute", "disabled": "B"}).status_code == 405  # the old form address is gone
     file = tmp_path / "one.gguf"
     file.touch()
     assert browser.post("/models", data={"name": "one", "file": str(file), "ctx": "2048", "cards": "any", "allow_split": "yes"}).status_code == 200

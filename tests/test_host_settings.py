@@ -82,14 +82,16 @@ def test_host_settings_identity_authorization_outage_and_sleep_policy(tmp_path):
         web = build_web(WebSettings(compute='http://front:8442', key=panel, data=str(tmp_path / 'web')), door(app, 8442))
         with TestClient(web) as browser:
             browser.cookies.set('weightroom', admin)
-            page = browser.get('/compute-nodes?machine=remote')
-            assert page.status_code == 200 and 'name="machine" value="remote"' in page.text
-            assert '1024' in page.text and '45' in page.text
-            assert 'name="value-wake_mac"' in page.text
-            wake_saved = browser.post('/settings/machines', data={'machine': 'remote', 'value-wake_mac': '00:11:22:33:44:55'})
-            assert wake_saved.status_code == 200
+            found = browser.get('/api/v1/compute-nodes?machine=remote')
+            assert found.status_code == 200 and found.json()['machine'] == 'remote'
+            rows = {row['name']: row for section in found.json()['node']['sections'] for program in section['programs'] for row in program['settings']}
+            rows.update({row['name']: row for row in found.json()['node']['resources']})
+            assert rows['host_ram_headroom_mib']['value'] == '1024' and rows['sleep_after']['value'] == '45'
+            assert 'wake_mac' in rows
+            wake_saved = browser.post('/api/v1/settings/machines', json={'node': 'remote', 'values': {'wake_mac': '00:11:22:33:44:55'}})
+            assert wake_saved.status_code == 200, wake_saved.text
             assert app.state.console_settings.changes.of('machines:remote')['wake_mac'] == '00:11:22:33:44:55'
-            saved = browser.post('/settings/loadcoach', data={'machine': 'remote', 'value-host_ram_headroom_mib': '1200'})
+            saved = browser.post('/api/v1/settings/loadcoach', json={'node': 'remote', 'values': {'host_ram_headroom_mib': '1200'}})
             assert saved.status_code == 200 and secondary['loadcoach']['host_ram_headroom_mib'] == 1200
             assert primary['loadcoach']['host_ram_headroom_mib'] == 512
         wire.off = True
