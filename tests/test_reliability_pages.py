@@ -67,7 +67,7 @@ def test_report_feedback_and_reset_follow_permissions_and_keep_history(desk, tmp
     sign_in(browser, 'jordan')
     everyone = report(browser)
     assert everyone['scope'] == 'all users' and everyone['rows'][0]['may_manage']
-    assert '/reliability?model=small&amp;role=chat' in browser.get('/roles').text
+    assert '/reliability?model=${encodeURIComponent(model.name)}&role=${encodeURIComponent(role)}' in (Path(__file__).parents[1] / 'web/src/pages/Roles.tsx').read_text()
     assert browser.get(f'/api/v1/requests/{numbers["pat"]}').json()['feedback']['may_feedback']  # rate-answers: anyone's answer
     rated = browser.post(f'/requests/{numbers["pat"]}/feedback', data={'value': '-1', 'explanation': 'ignored the question'})
     assert rated.url.params['said'] == 'Feedback saved.'

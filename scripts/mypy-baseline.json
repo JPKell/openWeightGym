@@ -263,7 +263,7 @@
  "weightroom/alert_guidance.py": 24,
  "weightroom/alert_views.py": 14,
  "weightroom/alerts.py": 34,
- "weightroom/app.py": 712,
+ "weightroom/app.py": 708,
  "weightroom/benchmark_views.py": 56,
  "weightroom/bootstrap.py": 4,
  "weightroom/chat_migration.py": 5,

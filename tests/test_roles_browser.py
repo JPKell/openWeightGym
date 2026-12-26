@@ -1,4 +1,4 @@
-"""Exercise benchmark preferences through the actual Roles form in Chromium."""
+"""Exercise the React Roles studio and its JSON API in Chromium."""
 
 import pytest
 
@@ -34,11 +34,7 @@ def test_roles_preferences_save_preview_and_fit_phone_viewport(desk, tmp_path):
         page.locator('#context-chat').fill('1024')
         page.locator('[name="requires-stays"]').check()
         page.get_by_role('button', name='Save', exact=True).click()
-        notice = page.locator('.said-box')
-        playwright.expect(notice).to_have_text('Saved.')
-        header = page.locator('header.sticky-top').bounding_box()
-        notice_box = notice.bounding_box()
-        assert header and notice_box and notice_box['y'] >= header['y'] + header['height']
+        playwright.expect(page.locator('#role-said')).to_have_text('Saved.')
         assert roles.get('chat')['benchmarks'] == {'context': 2}
         assert roles.get('chat')['loaded_bonus'] == 30 and roles.get('chat')['fast_loaded_bonus'] == 150
         playwright.expect(page.locator('#loaded-chat')).to_have_value('30')
@@ -46,7 +42,6 @@ def test_roles_preferences_save_preview_and_fit_phone_viewport(desk, tmp_path):
         assert roles.get('chat')['requires']['stays'] and roles.get('chat')['requires']['tokens'] == 1024
         playwright.expect(page.locator('#bench-chat-context')).to_have_value('2')
         page.locator('#role-evidence > summary').click()
-        page.locator('#role-evidence details > summary').first.click()
         playwright.expect(page.get_by_text('no compatible result for the current model fingerprint and benchmark version')).to_be_visible()
         page.screenshot(path=str(tmp_path/'roles-desktop.png'), full_page=True)
         page.set_viewport_size({'width': 390, 'height': 844})
@@ -76,7 +71,7 @@ def test_benchmark_shares_presets_and_saves_are_scoped_to_one_role(desk, tmp_pat
         assert pills.get_by_role('link').evaluate_all('(links) => links.map(link => link.dataset.roleChoice)') == ['code', 'chat']
         pills.get_by_role('link', name='code', exact=True).click()
         playwright.expect(page.locator('#role-name')).to_have_value('code')
-        page.wait_for_url('**/roles?role=code')  # the address follows once the swap settles
+        page.wait_for_url('**/roles?role=code')  # the address follows the chosen role
         playwright.expect(page.locator('#bench-chat-code_retrieval')).to_have_count(0)
         page.locator('#role-tuning > summary').click()
         code = page.locator('form').filter(has=page.locator('#bench-code-code_retrieval'))
@@ -96,9 +91,9 @@ def test_benchmark_shares_presets_and_saves_are_scoped_to_one_role(desk, tmp_pat
         page.locator('#bench-code-ifeval').fill('1')
         playwright.expect(code.locator('[data-benchmark-share="code_retrieval"]')).to_have_text('75.0% share')
         playwright.expect(code.locator('[data-benchmark-share="ifeval"]')).to_have_text('25.0% share')
-        page.evaluate("document.dispatchEvent(new Event('htmx:afterSwap'))")
         playwright.expect(code.locator('[data-benchmark-status]')).to_contain_text('Unsaved changes')
         code.get_by_role('button', name='Save', exact=True).click()
+        playwright.expect(page.locator('#role-said')).to_have_text('Saved.')
         assert roles.get('code')['benchmarks'] == {'code_retrieval':3,'ifeval':1}
         assert roles.get('code')['loaded_bonus'] == 40 and roles.get('code')['fast_loaded_bonus'] == 200
         assert 'loaded_bonus' not in roles.get('chat')
@@ -106,12 +101,12 @@ def test_benchmark_shares_presets_and_saves_are_scoped_to_one_role(desk, tmp_pat
         playwright.expect(page.locator('#role-name')).to_have_value('code')  # saving stays on its role
         pills.get_by_role('link', name='chat', exact=True).click()
         playwright.expect(page.locator('#bench-chat-code_retrieval')).to_have_value('0')
-        if page.locator('#role-tuning').get_attribute('open') is None:
-            page.locator('#role-tuning > summary').click()
+        page.locator('#role-tuning > summary').click()
         chat = page.locator('form').filter(has=page.locator('#bench-chat-code_retrieval'))
         chat.get_by_role('button', name='Use chat weights', exact=True).click()
         playwright.expect(chat.locator('[data-benchmark-share="ifeval"]')).to_have_text('50.0% share')
         chat.get_by_role('button', name='Save', exact=True).click()
+        playwright.expect(page.locator('#role-said')).to_have_text('Saved.')
         assert roles.get('chat')['benchmarks'] == {'ifeval':4,'retrieval':2,'speed':2}
         assert roles.get('chat')['loaded_bonus'] == 25 and roles.get('chat')['fast_loaded_bonus'] == 100
         assert roles.get('code')['loaded_bonus'] == 40 and roles.get('code')['fast_loaded_bonus'] == 200
@@ -147,65 +142,64 @@ def studio(desk, tmp_path):
 
 def test_studio_drafts_survive_switch_refresh_and_selected_role_save(studio):
     page, roles = studio
-    weight = page.locator('[data-model-name="strong"] [data-weight]')
+    weight = page.locator('[data-role-candidate="strong"] [data-weight]')
     weight.fill('7.5')
     playwright.expect(page.locator('[data-role-preview-stale]')).to_be_visible()
-    playwright.expect(page.locator('[data-role-pick]:visible [data-role-pick-label]')).to_have_text('LAST SAVED PICK')
+    playwright.expect(page.locator('[data-role-pick]:visible [data-role-pick-label]')).to_have_text('Last saved pick', ignore_case=True)
     assert roles.get('code')['models']['strong'] == 3
     page.locator('#role-request-mode').select_option(':fast')
     playwright.expect(page.locator('[data-role-pick]:visible code')).to_have_text('code:fast')
     page.get_by_role('navigation', name='Roles', exact=True).get_by_role('link', name='chat', exact=True).click()
     weight.fill('4')
     page.get_by_role('button', name='Save', exact=True).click()
-    playwright.expect(page.locator('.said-box')).to_have_text('Saved.')
+    playwright.expect(page.locator('#role-said')).to_have_text('Saved.')
     assert roles.get('chat')['models']['strong'] == 4
     assert roles.get('code')['models']['strong'] == 3
     page.get_by_role('navigation', name='Roles', exact=True).get_by_role('link', name='code', exact=True).click()
     playwright.expect(weight).to_have_value('7.5')
     playwright.expect(page.locator('[data-role-pick]:visible code')).to_have_text('code:fast')
-    page.get_by_role('link', name='Refresh model state').click()
-    playwright.expect(weight).to_have_value('7.5')
     page.get_by_role('button', name='Save', exact=True).click()
+    playwright.expect(page.locator('#role-said')).to_have_text('Saved.')
     playwright.expect(page.locator('[data-role-save-state]')).to_have_text('No unsaved changes')
     playwright.expect(page.locator('[data-role-preview-stale]')).to_be_hidden()
     assert roles.get('code')['models']['strong'] == 7.5
 
 
-def test_studio_remove_add_pause_and_discard_use_server_form_contract(studio):
+def test_studio_remove_add_pause_and_discard_use_the_api(studio):
     page, roles = studio
     page.get_by_role('button', name='Remove strong from role', exact=True).click()
-    playwright.expect(page.locator('[data-model-name="strong"]')).to_be_hidden()
+    playwright.expect(page.locator('[data-role-candidate="strong"]')).to_be_hidden()
     page.locator('#add-role-model').select_option('strong')
     page.get_by_role('button', name='+ Add model', exact=True).click()
-    playwright.expect(page.locator('[data-model-name="strong"] [data-weight]')).to_have_value('1')
+    playwright.expect(page.locator('[data-role-candidate="strong"] [data-weight]')).to_have_value('1')
     page.get_by_role('button', name='Discard changes').click()
-    playwright.expect(page.locator('[data-model-name="strong"] [data-weight]')).to_have_value('3')
+    playwright.expect(page.locator('[data-role-candidate="strong"] [data-weight]')).to_have_value('3')
     page.get_by_role('button', name='Remove quick from role', exact=True).click()
     page.get_by_role('button', name='Save', exact=True).click()
-    playwright.expect(page.locator('.said-box')).to_have_text('Saved.')
+    playwright.expect(page.locator('#role-said')).to_have_text('Saved.')
     assert roles.get('code')['models'] == {'strong': 3}
     page.locator('#add-role-model').select_option('quick')
     page.get_by_role('button', name='+ Add model', exact=True).click()
-    page.locator('[data-model-name="quick"] [data-weight]').fill('0')
+    page.locator('[data-role-candidate="quick"] [data-weight]').fill('0')
     page.get_by_role('button', name='Save', exact=True).click()
-    playwright.expect(page.locator('.said-box')).to_have_text('Saved.')
+    playwright.expect(page.locator('[data-role-save-state]')).to_have_text('No unsaved changes')
     assert roles.get('code')['models'] == {'strong': 3, 'quick': 0}
-    playwright.expect(page.locator('[data-model-name="quick"] [data-candidate-state]')).to_have_text('Paused · weight is 0')
+    playwright.expect(page.locator('[data-role-candidate="quick"] [data-candidate-state]')).to_have_text('Paused · weight is 0')
 
 
 def test_studio_rejected_save_keeps_draft_and_discard_restores_saved_values(studio):
     page, roles = studio
     page.locator('#role-tuning > summary').click()
     page.locator('#loaded-code').fill('40')
-    page.locator('[data-model-name="strong"] [data-weight]').fill('9')
-    # Bypass browser constraint validation to exercise a real server rejection and replacement.
+    page.locator('[data-role-candidate="strong"] [data-weight]').fill('9')
+    # Bypass browser constraint validation to exercise a real server refusal.
     page.locator('#context-code').fill('12.5')
     page.evaluate("document.querySelector('[data-role-editor]').noValidate = true")
     page.get_by_role('button', name='Save', exact=True).click()
-    playwright.expect(page.locator('.said-box.alert-danger')).to_be_visible()
+    playwright.expect(page.locator('#role-said > *')).to_be_visible()
     playwright.expect(page.locator('#loaded-code')).to_have_value('40')
     playwright.expect(page.locator('#context-code')).to_have_value('12.5')
-    playwright.expect(page.locator('[data-model-name="strong"] [data-weight]')).to_have_value('9')
+    playwright.expect(page.locator('[data-role-candidate="strong"] [data-weight]')).to_have_value('9')
     assert roles.get('code')['models']['strong'] == 3
     page.get_by_role('button', name='Discard changes').click()
     playwright.expect(page.locator('#loaded-code')).to_have_value('25')
@@ -239,7 +233,7 @@ def test_studio_populated_layout_uses_shared_sizes_in_all_states(studio, tmp_pat
 
 def test_studio_create_role_and_keyboard_copy(studio):
     page, roles = studio
-    page.get_by_role('link', name='+ Create role', exact=True).click()
+    page.get_by_role('button', name='+ Create role', exact=True).click()
     page.locator('#new-role').fill('invalid:role')
     assert page.locator('#new-role').evaluate('(el) => el.validationMessage') == 'Letters, digits, dots, underscores, and dashes. Start with a letter or digit.'
     page.locator('#new-role').fill('research')
@@ -253,14 +247,14 @@ def test_studio_create_role_and_keyboard_copy(studio):
     playwright.expect(page.locator('[data-role-copy-status]')).to_contain_text('Copied research')
     assert page.evaluate('window.copiedRole') == 'research'
     assert page.locator('#role-removal input[type=checkbox]').count() == 0
-    page.get_by_role('button', name='Remove the role', exact=True).click()
-    playwright.expect(page.get_by_role('button', name='Are you sure? Remove the role', exact=True)).to_be_visible()
+    page.get_by_role('button', name='Remove the role research', exact=True).click()
+    playwright.expect(page.get_by_role('button', name='Are you sure? Remove the role research', exact=True)).to_be_visible()
     assert roles.get('research') is not None
     page.keyboard.press('Escape')
-    playwright.expect(page.get_by_role('button', name='Remove the role', exact=True)).to_be_visible()
-    page.get_by_role('button', name='Remove the role', exact=True).click()
-    page.get_by_role('button', name='Are you sure? Remove the role', exact=True).click()
-    playwright.expect(page.locator('.said-box')).to_have_text('Removed the role research.')
+    playwright.expect(page.get_by_role('button', name='Remove the role research', exact=True)).to_be_visible()
+    page.get_by_role('button', name='Remove the role research', exact=True).click()
+    page.get_by_role('button', name='Are you sure? Remove the role research', exact=True).click()
+    playwright.expect(page.locator('#role-said')).to_have_text('Removed the role research.')
     assert roles.get('research') is None and roles.get('code') is not None
 
 

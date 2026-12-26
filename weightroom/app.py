@@ -3267,57 +3267,93 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Every way this person can ask for a role: by its name, and by its name with each strength. `of` narrows it to some roles."""
         return [role + strength for role in (of if of is not None else person.me.get("roles", [])) for strength in ("", ":best", ":available", ":fast")]
 
-    async def roles_page(request: Request, person: Person, said: str = "", failed: bool = False, chosen: str = "") -> Response:
-        """The roles as pills, and for the chosen one its models and their weights, and what it would pick at this moment, each way of asking, and why."""
-        published = await ask("POST", "/benchmarks/publish", person.key)
-        found = await fetch(request, person, "/loadcoach/roles")
+    ROLE_PRESETS = {"coding": {"code_retrieval": 4, "json_schema": 2, "ifeval": 2, "extraction": 1, "arithmetic": 1},
+                    "chat": {"ifeval": 4, "retrieval": 2, "speed": 2}}
+
+    async def roles_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/roles?role=NAME`: Roles for the React studio: every role's name, the chosen one (the first when
+        none is named) with its models' weights, loaded-model bonuses, benchmark preferences and their shares, missing
+        and stale evidence policies and requirements; what it would pick now for each way of asking (`ROLE`, `:best`,
+        `:available`, `:fast`) with every candidate's evidence; the caller's models; the benchmark definitions and
+        presets. `publication_warning` says when the evidence snapshot could not be refreshed. Needs `manage-models`.
+
+        `POST {"do": "add" | "save" | "remove", "name", "models": {model: weight}, …}` adds, saves or removes a role. A
+        model left out of `models` (or given an empty weight) is taken out of the role; 0 keeps it, paused. `save` may
+        carry `loaded_bonus`, `fast_loaded_bonus` and `evidence: {benchmarks, missing, stale, max_age_days, requires:
+        {pictures, tools, stays, tokens}}`. A refusal is 422 with the reason."""
+        if 'manage-models' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage roles.')
+        key = person.key or ''
+        if request.method == 'POST':
+            try:
+                body = json.loads(await request.body() or b'{}')
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or not isinstance(body.get('name'), str) or body.get('do') not in ('add', 'save', 'remove'):
+                return suite_errors.error_response(400, 'bad_request', 'Send {"do", "name", …} with do one of add, save or remove.')
+            try:
+                said = await role_change(person, body)
+            except ValueError as problem:
+                return suite_errors.error_response(422, 'validation_failed', str(problem))
+            except ServiceUnavailable:
+                return suite_errors.error_response(503, 'dependency_unavailable', 'The control node is unavailable; nothing was changed.')
+            return JSONResponse({'said': said})
+        published = await ask('POST', '/benchmarks/publish', key)
+        found = await api_fetch(person, '/loadcoach/roles')
         if isinstance(found, Response):
             return found
-        names = [role["name"] for role in found["roles"]]
-        chosen = chosen or request.query_params.get("role", "")
-        role = next((one for one in found["roles"] if one["name"] == chosen), found["roles"][0] if found["roles"] else None)
-        picks = {}
+        chosen = request.query_params.get('role', '')
+        role = next((one for one in found['roles'] if one['name'] == chosen), found['roles'][0] if found['roles'] else None)
+        picks: dict[str, Any] = {}
         if role:
             role['benchmark_shares'] = benchmark_shares(role.get('benchmarks', {}))
-            for asked in asked_as(person, [role["name"]]):
-                answer = await ask("GET", "/loadcoach/pick", person.key, params={"model": asked})
-                picks[asked] = answer.json() if answer.status_code == 200 else {"picked": None, "because": answer.json()["error"]["message"], "models": []}
-        return page(request, "roles.html", person, status=400 if failed else 200, names=names, role=role, picks=picks, models=person.me.get("models", []),
-                    said=said or request.query_params.get("said", ""), failed=failed, address=model_address,
-                    benchmark_definitions=[{**one, 'summary': next((definition['summary'] for definition in benchmarks.state.store.definitions() if definition['id'] == one['id']), '')} for one in found.get("benchmarks", [])],
-                    benchmark_presets={"coding": {"code_retrieval": 4, "json_schema": 2, "ifeval": 2, "extraction": 1, "arithmetic": 1},
-                                       "chat": {"ifeval": 4, "retrieval": 2, "speed": 2}},
-                    publication_warning="" if published.is_success else "Evidence could not be refreshed. LoadCoach keeps the last accepted snapshot.")  # fmt: skip
+            for asked in asked_as(person, [role['name']]):
+                answer = await ask('GET', '/loadcoach/pick', key, params={'model': asked})
+                picks[asked] = answer.json() if answer.status_code == 200 else {'picked': None, 'because': answer.json()['error']['message'], 'models': []}
+        summaries = {definition['id']: definition['summary'] for definition in benchmarks.state.store.definitions()}
+        return JSONResponse({
+            'roles': [one['name'] for one in found['roles']], 'role': role, 'picks': picks, 'models': person.me.get('models', []),
+            'benchmarks': [{**one, 'summary': summaries.get(one['id'], '')} for one in found.get('benchmarks', [])], 'presets': ROLE_PRESETS,
+            'publication_warning': '' if published.is_success else 'Evidence could not be refreshed. LoadCoach keeps the last accepted snapshot.',
+        }, headers={'cache-control': 'no-store'})
 
-    async def roles_do(request: Request, person: Person) -> Response:
-        """Add a role, set the weights of its models, or remove it. A model whose weight is emptied is taken out of the role."""
-        form = await typed_lists(request)
-        name, do = form.get("name", [""])[-1].strip(), form.get("do", [""])[-1]
+    async def role_change(person: Person, body: dict[str, Any]) -> str:
+        """Add, save or remove one role and say what was done; a refusal raises `ValueError` with the reason."""
+        name, key = body['name'].strip(), person.key or ''
         where = f"/loadcoach/roles/{quote(name, safe='')}"
-        if do == "remove":
-            answer, done = await ask("DELETE", where, person.key), f"Removed the role {name}."
+        if body['do'] == 'remove':
+            answer, done = await ask('DELETE', where, key), f'Removed the role {name}.'
         else:
-            models = {model: read(weight.strip()) for model, weight in zip(form.get("model", []), form.get("weight", [])) if model and weight.strip()}
-            payload = {"models": models}
-            try:
-                check_weights(models)
-                for key in ('loaded_bonus', 'fast_loaded_bonus'):
-                    if key in form:
-                        payload[key] = read(form[key][-1])
-                check_loaded_bonuses(payload)
-                if "evidence-settings" in form:
-                    benchmarks = {key: read(weight.strip()) for key, weight in zip(form.get("benchmark", []), form.get("benchmark-weight", [])) if key and weight.strip() and read(weight.strip()) != 0}
-                    check_weights(benchmarks)
-                    payload.update(benchmarks=benchmarks, missing=form.get("missing", ["manual"])[-1], stale=form.get("stale", ["warn"])[-1],
-                                   max_age_days=read(form.get("max_age_days", ["0"])[-1]),
-                                   requires={"pictures": "requires-pictures" in form, "tools": "requires-tools" in form, "stays": "requires-stays" in form,
-                                             "tokens": read(form.get("requires-tokens", ["0"])[-1])})
-            except ValueError as problem:
-                return await roles_page(request, person, str(problem), failed=True, chosen=name)
-            answer, done = await ask("POST", where, person.key, json=payload, params={"new": "1"} if do == "add" else None), "Saved."
+            def number(value: Any) -> Any:
+                """A typed number read as the form reads it; anything else is passed on for the check to refuse."""
+                return read(str(value).strip()) if isinstance(value, str | int | float) and not isinstance(value, bool) else value  # type: ignore[no-untyped-call]
+            weights = body.get('models')
+            if not isinstance(weights, dict):
+                raise ValueError('Send the role\'s models as {"model": weight}.')
+            models = {str(model): number(weight) for model, weight in weights.items() if model and str(weight).strip()}
+            check_weights(models)
+            payload: dict[str, Any] = {'models': models}
+            for bonus in ('loaded_bonus', 'fast_loaded_bonus'):
+                if bonus in body:
+                    payload[bonus] = number(body[bonus])
+            check_loaded_bonuses(payload)
+            evidence = body.get('evidence')
+            if isinstance(evidence, dict):
+                asked = evidence.get('benchmarks') or {}
+                if not isinstance(asked, dict):
+                    raise ValueError('Send benchmark preferences as {"benchmark": weight}.')
+                chosen = {str(benchmark): number(weight) for benchmark, weight in asked.items() if benchmark and str(weight).strip()}
+                chosen = {benchmark: weight for benchmark, weight in chosen.items() if weight != 0}
+                check_weights(chosen)
+                requires = evidence.get('requires') or {}
+                payload.update(benchmarks=chosen, missing=evidence.get('missing', 'manual'), stale=evidence.get('stale', 'warn'),
+                               max_age_days=number(evidence.get('max_age_days', 0)),
+                               requires={'pictures': bool(requires.get('pictures')), 'tools': bool(requires.get('tools')), 'stays': bool(requires.get('stays')),
+                                         'tokens': number(requires.get('tokens', 0))})
+            answer, done = await ask('POST', where, key, json=payload, params={'new': '1'} if body['do'] == 'add' else None), 'Saved.'
         if not answer.is_success:
-            return await roles_page(request, person, answer.json()["error"]["message"], failed=True, chosen=name)
-        return go("/roles?said=" + quote(done) + ("" if do == "remove" else "&role=" + quote(name, safe="")))
+            raise ValueError(answer.json()['error']['message'])
+        return done
 
     # ---- backup and recovery ---------------------------------------------------------------
 
@@ -7210,8 +7246,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/files", files_do, "POST"),
             route("/file", file_page),
             route("/file", change_file, "POST"),
-            route("/roles", roles_page),
-            route("/roles", roles_do, "POST"),
+            route("/roles", web_page),
+            Route("/api/v1/roles", for_api(roles_api), methods=["GET", "POST"]),
             route("/cloud-apis", web_page),
             Route("/api/v1/cloud-apis", for_api(cloud_apis_api), methods=["GET", "POST"]),
             Route("/api/v1/cloud-apis/{name}/models", for_api(cloud_offers_api)),

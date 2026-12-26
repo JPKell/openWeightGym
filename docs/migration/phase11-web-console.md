@@ -77,6 +77,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Schedules | `/schedules` (`view`, `new`, `find`, `status`, `function`, `page`) | `web/src/pages/Schedules.tsx` | `GET`/`POST /api/v1/schedules`, `GET /api/v1/schedules/timing`, `POST /api/v1/schedules/{id}` (`{do: save, pause, resume or delete}`) in `weightroom/app.py` |
 | Backups | `/backups` (`node`), `/backups/ID?node=` | `web/src/pages/Backups.tsx`, `web/src/pages/BackupPreview.tsx` | `GET`/`POST /api/v1/backups` (`{nodes}`), `POST /api/v1/backups/retention`, `GET /api/v1/backups/{id}?node=` in `weightroom/app.py` |
 | Cloud APIs | `/cloud-apis` (`account`, `section`, `find`, `state`, `open`, `offers`) | `web/src/pages/CloudApis.tsx` | `GET`/`POST /api/v1/cloud-apis` (`{do, name, …}`), `GET /api/v1/cloud-apis/{name}/models` in `weightroom/app.py` |
+| Roles | `/roles` (`role`) | `web/src/pages/Roles.tsx` | `GET`/`POST /api/v1/roles` (`{do, name, models, …}`) in `weightroom/app.py` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

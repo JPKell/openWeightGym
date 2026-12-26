@@ -24,7 +24,9 @@ Use an account with [model management](/docs/system/abilities#ability-manage-mod
 
 ## Limits and troubleshooting
 
-The preview uses saved settings; unsaved changes do not alter it. Actual admission also checks model permission, context, images, tools and sensitivity. **No eligible model** needs a candidate or requirement/access correction. A timing estimate is not a response-time guarantee.
+The chosen role is kept in the address (`/roles?role=NAME`), so it can be bookmarked. Unsent changes stay with each role while you switch between them, marked in **Your roles**; **Discard changes** puts the saved values back, and leaving the page with unsent changes asks first. **Remove the role** asks **Are you sure?** before it removes anything.
+
+The preview uses saved settings; unsaved changes do not alter it, and it says so until you save. Actual admission also checks model permission, context, images, tools and sensitivity. **No eligible model** needs a candidate or requirement/access correction. A timing estimate is not a response-time guarantee.
 
 ## Related
 

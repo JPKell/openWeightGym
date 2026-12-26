@@ -1292,13 +1292,14 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
     pieces = {"/account/logs": "usage", "/hub": "hub-found",
-              "/benchmarks/runs": "benchmark-choice", "/roles": "page-content"}  # fmt: skip
+              "/benchmarks/runs": "benchmark-choice"}  # fmt: skip
     for address, piece in pieces.items():
         page = browser.get(address)
         named = set(re.findall(r'hx-select="#([^"]+)"', page.text))
         assert page.status_code == 200 and piece in named and all(f'id="{name}"' in page.text for name in named), address
     # A form that changes something leaves the address bar alone. One that shows something puts what was asked for in it.
-    assert 'hx-push-url="false"' in browser.get("/roles").text and 'hx-push-url="false"' not in browser.get("/hub").text
+    swaps = (Path(__file__).parents[1] / "weightroom" / "pages" / "parts.html").read_text()
+    assert '{% if not push %} hx-push-url="false"{% endif %}' in swaps and 'hx-push-url="false"' not in browser.get("/hub").text
     assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/hub").text
 
 
