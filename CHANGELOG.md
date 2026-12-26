@@ -2,7 +2,11 @@
 
 The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
-## Unreleased: suite standards, phases 4 and 5
+## Unreleased
+
+## 1.0.0 (2026-12-26): suite standards
+
+The first major release: openWeightGym meets the suite standards. The control node runs in Docker behind the suite's proxy, the console is the React app with the suite's sign-in, and the Voice desktop app is gone. Two clean-ups follow in the next release: the settings files' TOML fallback (phase 6) and the control node's old systemd units (phase 9).
 
 - Removed: the console's old single sign-on paths (owner, 2026-12-26). Since phase 10 the console signs in through the issuer as an ordinary client, so the handover that let its own form start a shared sign-in is gone: the console's `/sso/console`, `/sso/console/done` and `/sso/adopt`, Turnstile's `POST /owg/sso/adopt`, `/owg/sso/console` and `/owg/sso/console/redeem`, the `sso` field of `/loadcoach/sign-in` and the `owg_sso_tried` cookie. Without an issuer the console's `/sign-in` form signs people in to the console alone, as before; `POST /owg/sso/console/client` stays.
 - Removed: the **Voice desktop app** (owner, 2026-12-26). The native client (`voice/desktop.py`, `voice/desktop_audio.py`, the `desktop/` launchers, the `voice-desktop` extra and command, `sounddevice`), its ZIP (`/static/LoadCoach-Voice.zip`, built by `scripts/package-voice-desktop.py` in the image and by `owg update`) and its page (**Interact → Desktop apps**, `/voice/desktop`) are gone, with their guide and tests. The voice gateway no longer has the `/desktop/stream` socket or its LAN listener; `desktop_host` and `desktop_port` are retired, so a settings file that still has them starts as before. **Voice status** lists Browser, Phone and Hermes. `owg update` deletes a download an earlier build left behind. Use **Voice chat** in a browser, or the [realtime voice API](docs/guide/api/realtime-voice.md) for a program of your own.
