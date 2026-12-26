@@ -1327,16 +1327,15 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     browser, _, _, users, _ = desk_with_machine
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
-    pieces = {"/account/logs": "usage", "/hub": "hub-found",
-              "/benchmarks/runs": "benchmark-choice"}  # fmt: skip
+    pieces = {"/account/logs": "usage", "/benchmarks/runs": "benchmark-choice"}  # fmt: skip
     for address, piece in pieces.items():
         page = browser.get(address)
         named = set(re.findall(r'hx-select="#([^"]+)"', page.text))
         assert page.status_code == 200 and piece in named and all(f'id="{name}"' in page.text for name in named), address
     # A form that changes something leaves the address bar alone. One that shows something puts what was asked for in it.
     swaps = (Path(__file__).parents[1] / "weightroom" / "pages" / "parts.html").read_text()
-    assert '{% if not push %} hx-push-url="false"{% endif %}' in swaps and 'hx-push-url="false"' not in browser.get("/hub").text
-    assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/hub").text
+    assert '{% if not push %} hx-push-url="false"{% endif %}' in swaps and 'hx-push-url="false"' not in browser.get("/account/logs").text
+    assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/account/logs").text
 
 
 def test_every_button_result_uses_the_shared_temporary_notice():
@@ -1606,51 +1605,59 @@ def test_a_model_file_is_found_at_hugging_face_and_brought_down_from_the_site(de
         assert wanted()
 
     sign_in(browser, "pat")
-    assert browser.get("/hub?q=tiny").status_code == 403 and "acme" not in browser.get("/hub?q=tiny").text
+    assert browser.get("/api/v1/hub?q=tiny").status_code == 403 and "acme" not in browser.get("/api/v1/hub?q=tiny").text
     browser.post("/sign-out")
     sign_in(browser, "jordan")
     assert browser.get("/api/v1/files").json()["downloads"]  # the Files page lists the downloads (web/src/components/Downloads.tsx)
     assert '"/hub"' in browser.get("/api/v1/shell?path=/files").text  # and Hugging Face is in its menu
 
-    found = browser.get("/hub?q=tiny").text
-    assert '<h1 class="page-title wrap">Hugging Face</h1>' in found
-    assert 'href="/hub?repository=acme/tiny-GGUF&amp;kind=">acme/tiny-GGUF</a>' in found and "Nothing found" in browser.get("/hub?q=llama").text
-    files = browser.get("/hub?q=acme/tiny-GGUF").text  # a repository typed out goes straight to its files
-    assert 'name="file" value="tiny-q4.gguf"' in files and "and the other 1 of its 2 parts" in files
+    found = browser.get("/api/v1/hub?q=tiny").json()
+    assert [one["repository"] for one in found["found"]] == ["acme/tiny-GGUF"] and found["files"] is None
+    assert found["sources"] == {"hub": True, "civitai": True} and found["sort"]["description"] == "Most downloaded first"
+    assert browser.get("/api/v1/hub?q=llama").json()["found"] == []
+    typed = browser.get("/api/v1/hub?q=acme/tiny-GGUF").json()  # a repository typed out goes straight to its files
+    assert typed["found"] is None and typed["repository"] == "acme/tiny-GGUF"
+    tiny = next(one for one in typed["files"]["files"] if one["file"] == "tiny-q4.gguf")
+    assert any(one.get("parts") == 2 for one in typed["files"]["files"]) and not tiny.get("here")  # split weights come as one
+    both = browser.get("/api/v1/hub?q=tiny&repository=acme/tiny-GGUF").json()  # opened from the results, which stay
+    assert both["found"] and both["files"]["repository"] == "acme/tiny-GGUF"
     # With no model storage there is nowhere to choose, and a model's own folder is refused when asked for anyway.
-    assert 'name="place"' not in files and 'href="/settings#model-files">Set a model storage folder</a>' in files
-    refused = browser.post("/hub", data={"repository": there.repository, "file": ["tiny-q4.gguf"], "place": str(fast)})
-    assert "Set a model storage folder" in refused.text and not (fast / "acme--tiny-GGUF").exists()
-    none = browser.get("/hub?repository=acme/none")
-    assert none.status_code == 403 and "no such repository" in none.text
-    unticked = browser.post("/hub", data={"repository": there.repository, "place": "llm"})
-    assert unticked.status_code == 400 and "Tick the files you want." in unticked.text and 'value="tiny-q4.gguf"' in unticked.text
+    assert typed["files"]["places"] == []
+    refused = browser.post("/api/v1/hub", json={"repository": there.repository, "files": ["tiny-q4.gguf"], "place": str(fast)})
+    assert refused.status_code == 409 and "Set a model storage folder" in refused.json()["error"]["message"] and not (fast / "acme--tiny-GGUF").exists()
+    none = browser.get("/api/v1/hub?repository=acme/none")
+    assert none.status_code == 403 and "no such repository" in none.json()["error"]["message"]
+    unticked = browser.post("/api/v1/hub", json={"repository": there.repository, "files": [], "place": "llm"})
+    assert unticked.status_code == 422 and unticked.json()["error"]["message"] == "Tick the files you want."
 
     # With model storage on the control node, its places are offered.
     browser.post("/settings/model-files", data={"file_machine": "front", "models_folder": str(storage)})
     store = switch.front.state.front_files
     browser.portal.call(store.web.aclose)
     store.web = there.client()
-    files = browser.get("/hub?repository=acme/tiny-GGUF").text
-    assert re.search(r'<option value="llm"( selected)?>', files) and 'storage_llm' not in files
+    places = [one["name"] for one in browser.get("/api/v1/hub?repository=acme/tiny-GGUF").json()["files"]["places"]]
+    assert "llm" in places and "storage_llm" not in places
 
-    # It comes down, is stopped, and is gone on with. The list of downloads shows each step and has the button for the next.
+    # It comes down, is stopped, and is gone on with. The list of downloads shows each step.
+    def coming():
+        return browser.get("/api/v1/downloads").json()["downloads"]
     there.slow = 0.02
-    started = browser.post("/hub", data={"repository": there.repository, "file": ["tiny-q4.gguf"], "place": "llm"})
-    assert "1 file, " in started.text and "coming down to llm." in started.text and str(started.url).split("?")[0].endswith("/hub")
-    until(lambda: 'value="stop"' in browser.get("/downloads").text)
-    assert "acme/tiny-GGUF" in browser.get("/downloads").text
-    browser.post("/downloads", data={"do": "stop", "path": str(target)})
-    until(lambda: 'value="continue"' in browser.get("/downloads").text)
-    assert "stopped" in browser.get("/downloads").text and not target.exists()
+    started = browser.post("/api/v1/hub", json={"repository": there.repository, "files": ["tiny-q4.gguf"], "place": "llm"})
+    assert started.json()["said"].startswith("1 file, ") and "coming down to llm." in started.json()["said"]
+    until(lambda: any(one["state"] == "coming" for one in coming()))
+    assert coming()[0]["repository"] == "acme/tiny-GGUF"
+    browser.post("/api/v1/downloads", json={"do": "stop", "path": str(target)})
+    until(lambda: any(one["state"] == "stopped" for one in coming()))
+    assert not target.exists()
     there.slow = 0
-    browser.post("/downloads", data={"do": "continue", "repository": there.repository, "file": "tiny-q4.gguf", "place": "llm"})
+    browser.post("/api/v1/downloads", json={"do": "continue", "repository": there.repository, "file": "tiny-q4.gguf", "place": "llm"})
     until(target.exists)
-    assert target.read_bytes() == there.files["tiny-q4.gguf"] and "tiny-q4.gguf" not in browser.get("/downloads").text
+    until(lambda: not coming())
+    assert target.read_bytes() == there.files["tiny-q4.gguf"]
 
     # What is here already is marked and cannot be ticked. It is on Files, to be added as a model.
-    again = browser.get("/hub?repository=acme/tiny-GGUF").text
-    assert "in llm</span>" in again and 'value="tiny-q4.gguf" type="checkbox" class="form-check-input" disabled' in again
+    again = browser.get("/api/v1/hub?repository=acme/tiny-GGUF").json()["files"]["files"]
+    assert next(one for one in again if one["file"] == "tiny-q4.gguf")["here"] == "llm"  # the page marks it and disables its box
     assert "tiny-q4.gguf" in {row["name"] for row in browser.get("/api/v1/files").json()["found"]["library"]}
     assert not any(path.name.startswith("tiny-q4") for path in fast.rglob("*"))  # nothing of it went into the models' own folder
 

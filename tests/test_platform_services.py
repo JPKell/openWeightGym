@@ -91,8 +91,9 @@ def test_general_switches_apply_immediately_to_links_fragments_and_api_requests(
     # Re-enabling downloads keeps Hugging Face available and Civitai hidden while Images is off.
     restored = save_services(server, allow_model_downloads=True)
     assert restored.status_code == 200 and '"/hub"' in navigation_of(server) and '"/civitai"' not in navigation_of(server)
-    hub = server.get('/hub')
-    assert hub.status_code == 200 and 'href="/civitai"' not in hub.text
+    hub = server.get('/api/v1/hub')
+    assert hub.status_code == 200 and hub.json()['sources'] == {'hub': True, 'civitai': False}
+    assert server.get('/api/v1/civitai').status_code == 403  # the Civitai page's choices are Images work
     assert api.post('/turnstile/artifacts/downloads', json={'repository': 'civitai/123/456'}, headers=headers).status_code == 403
     assert api.post('/turnstile/models/install', json={'name': 'disabled-image', 'machines': ['compute'],
         'settings': {'engine': 'sdcpp'}}, headers=headers).status_code == 403

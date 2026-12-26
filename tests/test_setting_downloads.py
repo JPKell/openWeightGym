@@ -302,7 +302,7 @@ def test_offline_save_does_not_queue_or_replace_credentials(desk):
     switch.off=False
     assert credential(browser,name,'hub_token')['saved'] is True
     # The upstream key remains the earlier one when the real provider reader runs again.
-    browser.get('/hub?repository='+switch.hub.repository)
+    browser.get('/api/v1/hub?repository='+switch.hub.repository)
     authenticated=[headers.get('authorization') for host,path,headers in switch.hub.seen if host=='huggingface.co']
     assert 'Bearer fake-existing' in authenticated and 'Bearer fake-offline-change' not in authenticated
 

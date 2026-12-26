@@ -383,10 +383,10 @@ def test_front_downloads_use_the_existing_verified_hub_contract(desk, tmp_path):
     store = compute.front.state.front_files
     browser.portal.call(store.web.aclose)
     store.web = compute.hub.client()
-    page = browser.get('/hub?repository=acme/tiny-GGUF')
-    assert page.status_code == 200 and 'tiny-q4.gguf' in page.text
-    started = browser.post('/hub', data={'repository': 'acme/tiny-GGUF', 'file': 'tiny-q4.gguf', 'place': 'llm'})
-    assert started.status_code == 200 and 'coming down to llm' in started.text
+    page = browser.get('/api/v1/hub?repository=acme/tiny-GGUF')
+    assert page.status_code == 200 and 'tiny-q4.gguf' in [one['file'] for one in page.json()['files']['files']]
+    started = browser.post('/api/v1/hub', json={'repository': 'acme/tiny-GGUF', 'files': ['tiny-q4.gguf'], 'place': 'llm'})
+    assert started.status_code == 200 and 'coming down to llm' in started.json()['said']
     target = storage / 'llm' / 'acme--tiny-GGUF' / 'tiny-q4.gguf'
     deadline = time.monotonic() + 3
     while not target.exists() and time.monotonic() < deadline:
@@ -409,11 +409,11 @@ def test_front_download_uses_its_saved_token_with_compute_offline(desk, tmp_path
     for token in ['fake-old-token', 'good']:
         saved = browser.post(endpoint, data={'operation': 'save', 'credential': token})
         assert saved.status_code == 200
-    page = browser.get('/hub?repository=acme/tiny-GGUF')
-    assert page.status_code == 200 and 'tiny-q4.gguf' in page.text
+    page = browser.get('/api/v1/hub?repository=acme/tiny-GGUF')
+    assert page.status_code == 200 and 'tiny-q4.gguf' in [one['file'] for one in page.json()['files']['files']]
     assert compute.hub.seen[-1][2]['authorization'] == 'Bearer good'
-    started = browser.post('/hub', data={'repository': 'acme/tiny-GGUF', 'file': 'tiny-q4.gguf', 'place': 'llm'})
-    assert started.status_code == 200 and 'coming down to llm' in started.text
+    started = browser.post('/api/v1/hub', json={'repository': 'acme/tiny-GGUF', 'files': ['tiny-q4.gguf'], 'place': 'llm'})
+    assert started.status_code == 200 and 'coming down to llm' in started.json()['said']
     target = storage / 'llm' / 'acme--tiny-GGUF' / 'tiny-q4.gguf'
     deadline = time.monotonic() + 3
     while not target.exists() and time.monotonic() < deadline:
@@ -475,8 +475,8 @@ def test_front_downloads_need_model_storage_and_offer_its_llm_folder_first(desk,
     assert listed['places'] == []
     storage = tmp_path / 'storage'
     browser.post('/settings/model-files', data={'file_machine': 'front', 'models_folder': str(storage)})
-    page = browser.get('/hub?repository=acme/tiny-GGUF').text
-    assert '<option value="llm" selected>' in page and 'Download to model storage' in page
+    places = [one['name'] for one in browser.get('/api/v1/hub?repository=acme/tiny-GGUF').json()['files']['places']]
+    assert 'llm' in places  # the page offers it first (web/src/pages/discovery.test.tsx)
 
 
 def test_front_civitai_search_uses_civitai_metadata_and_current_preview_policy(desk, monkeypatch, tmp_path):
@@ -538,7 +538,7 @@ def test_civitai_cards_reject_wrong_provider_data_and_show_model_metadata(desk):
         result['found'] = [{'name': 'Test model · v1', 'repository': 'civitai/123', 'kind': 'Checkpoint',
                             'base_model': 'SDXL', 'url': 'https://civitai.com/models/1?modelVersionId=123'}]
         page.get_by_role('button', name='Search', exact=True).click()
-        playwright.expect(page.locator('#mw-found .card-heading')).to_have_text('Test model · v1')
+        playwright.expect(page.locator('#mw-found h3')).to_have_text('Test model · v1')
         playwright.expect(page.locator('#mw-found')).to_contain_text('Checkpoint · SDXL')
         assert 'undefined' not in page.locator('#mw-found').inner_text()
         assert not errors

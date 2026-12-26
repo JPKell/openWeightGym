@@ -93,9 +93,9 @@ class PlatformServices:
             return self.classifiers
         if path == '/api/v1/media-models':
             return self.images and (query.get('kind') != 'video' or self.videos)
-        if path.startswith(('/civitai', '/mirrorwall-discovery')):
+        if path.startswith(('/civitai', '/mirrorwall-discovery', '/api/v1/civitai')):
             return self.images and self.downloads
-        if path.startswith(('/hub', '/downloads', '/api/v1/downloads')):
+        if path.startswith(('/hub', '/downloads', '/api/v1/downloads', '/api/v1/hub')):
             return self.downloads
         if path.startswith(('/chat/images', '/models/images', '/mirrorwall-', '/settings/image', '/api/v1/settings/image', '/mirrorwall/')):
             return self.images

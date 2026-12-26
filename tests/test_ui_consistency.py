@@ -542,11 +542,10 @@ def test_dynamic_image_cards_use_shared_templates(ui_console):
             page.goto('http://console.test/civitai')
             page.locator('#mw-q').fill('fixture')
             page.get_by_role('button', name='Search', exact=True).click()
-            heading = page.locator('#mw-found .card-heading')
+            heading = page.locator('#mw-found article h3')  # the React Civitai page (phase 11) escapes provider names too
             playwright.expect(heading).to_have_text(unsafe_name)
             assert heading.locator('img').count() == 0
-            assert heading.evaluate('(e) => getComputedStyle(e).fontSize') == '14px'
-            assert page.locator('#mw-found [data-discovery-body]').count() == 1
+            assert page.locator('#mw-found article').count() == 1
             assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
             page.goto('http://console.test/models/images/workflows')
             playwright.expect(page.locator('#workflow-name')).to_be_visible()

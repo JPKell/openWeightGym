@@ -13,6 +13,8 @@ import { MediaModels } from './pages/MediaModels';
 import { Files } from './pages/Files';
 import { FilePage } from './pages/FilePage';
 import { DryFit } from './pages/DryFit';
+import { Hub } from './pages/Hub';
+import { Civitai } from './pages/Civitai';
 import { Models } from './pages/Models';
 import { ModelConfiguration } from './pages/ModelConfiguration';
 import { Roles } from './pages/Roles';
@@ -100,6 +102,8 @@ export const ROUTES: Record<string, ComponentType> = {
   '/files': Files,
   '/file': FilePage,
   '/dry-fit': DryFit,
+  '/hub': Hub,
+  '/civitai': Civitai,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,

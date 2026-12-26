@@ -6475,64 +6475,74 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         answer = await ask("GET", "/turnstile/artifacts/downloads", person.key)
         return answer.json()["downloads"] if answer.status_code == 200 else []
 
-    async def hub_page(request: Request, person: Person, said: str = "", failed: bool = False, repository: str = "") -> Response:
-        """One page: the downloads, a search, and either what the search found or the files of one repository to tick."""
-        words = request.query_params.get("q", "").strip()
-        repository = repository or request.query_params.get("repository", "").strip()
-        if not repository and "/" in words and " " not in words:  # a repository typed out goes straight to its files
-            repository = words
-        cursors = request.query_params.getlist('cursor')
-        sort, direction = hub_search_order(request.query_params)
-        answer = await ask("GET", "/turnstile/artifacts/hub", person.key, params={"repository": repository, "kind": request.query_params.get("kind", "")} if repository else
-                           {"kind": request.query_params.get("kind", ""), "search": words, "paged": "1", "cursor": cursors[-1] if cursors else "", "sort": sort, "direction": direction})
-        found, status = answer.json(), 400 if failed else answer.status_code
-        if answer.status_code != 200:  # LoadCoach's own words: not allowed, no such repository, or Hugging Face not answering
-            said, failed, found = found["error"]["message"], True, {}
-        elif words and not repository and (found.get('paging') != {'limit': 20, 'sort': sort, 'direction': direction}
-                                           or len(found.get('found', [])) > 20):
-            said = 'The model search service did not apply the requested ordering or page size. Update the model-file service and retry.'
-            failed, found, status = True, {}, 502
-        def result_link(trail, order=sort, way=direction):
-            """Keep previous provider cursors in bookmarkable local result URLs."""
-            return '/hub?' + urlencode([('kind', request.query_params.get('kind', '')), ('q', words), ('sort', order), ('direction', way), *(('cursor', value) for value in trail)])
-        next_cursor = found.get('next_cursor', '')
-        hub_paging = {'previous': result_link(cursors[:-1]) if cursors else '',
-                      'next': result_link([*cursors, next_cursor]) if next_cursor and next_cursor not in cursors else '',
-                      'page': len(cursors) + 1}
-        hub_sort = {'key': sort, 'direction': direction,
-                    'links': {key: result_link([], key, '1' if key == sort == 'createdAt' and direction == '-1' else '-1')
-                              for key in ('downloads', 'likes', 'createdAt')},
-                    'description': {'downloads': 'Most downloaded first', 'likes': 'Most liked first',
-                                    'createdAt': 'Oldest first' if direction == '1' else 'Newest first'}[sort]}
-        return page(request, "hub.html", person, status=status, found=found, words=words or repository, downloads=await coming(person),
-                    said=said or request.query_params.get("said", ""), failed=failed, hub_paging=hub_paging, hub_sort=hub_sort)  # fmt: skip
+    def model_sources() -> dict[str, bool]:
+        """Which model sources Platform services offer now: Hugging Face with downloads, Civitai with images too."""
+        return {'hub': platform().downloads, 'civitai': platform().downloads and platform().images}
 
-    async def hub_start(request: Request, person: Person) -> Response:
-        """Bring the ticked files down."""
-        form = await typed_lists(request)
-        repository, files = form.get("repository", [""])[-1], form.get("file", [])
-        if not files:
-            return await hub_page(request, person, "Tick the files you want.", failed=True, repository=repository)
-        answer = await ask("POST", "/turnstile/artifacts/downloads", person.key, json={"repository": repository, "files": files, "place": form.get("place", [""])[-1]})
+    async def hub_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/hub?q=&kind=&sort=&direction=&cursor=…` or `?repository=OWNER/NAME&kind=`: a Hugging Face search,
+        twenty repositories a page (`found`, with the provider's `next_cursor`; earlier cursors stay in the caller's
+        address), or one repository's `files` with the model-storage `places` to bring them into. Words written as
+        `OWNER/NAME` open that repository; with both `q` and `repository` both are answered, so a repository opened from
+        the results keeps them beside it. `sort` is `downloads`, `likes` or `createdAt`; only `createdAt` goes either
+        way (`direction` 1 or -1). `kind` is empty, `rerank` or `classifier`. A refusal keeps LoadCoach's status and
+        reason. Needs `manage-models`."""
+        if 'manage-models' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'Model management is required.')
+        asked = request.query_params
+        words, kind = asked.get("q", "").strip(), asked.get("kind", "")
+        repository = asked.get("repository", "").strip()
+        cursors = asked.getlist('cursor')
+        sort, direction = hub_search_order(asked)
+        description = {'downloads': 'Most downloaded first', 'likes': 'Most liked first',
+                       'createdAt': 'Oldest first' if direction == '1' else 'Newest first'}[sort]
+        shown: dict[str, Any] = {'words': words, 'kind': kind, 'repository': repository, 'sources': model_sources(), 'files': None, 'found': None,
+                                 'next_cursor': '', 'sort': {'key': sort, 'direction': direction, 'description': description}}
+        typed = not repository and "/" in words and " " not in words
+        if typed:  # a repository typed out goes straight to its files, with no search
+            repository = shown['repository'] = words
+
+        def refusal(answer: httpx.Response) -> Response:
+            """LoadCoach's own words: not allowed, no such repository, or Hugging Face not answering."""
+            message = (answer.json().get('error') or {}).get('message', 'Hugging Face could not be searched. Try again.')
+            return suite_errors.error_response(answer.status_code if answer.status_code in API_CODES else 502,
+                                               API_CODES.get(answer.status_code, 'dependency_unavailable'), message)
+        if repository:
+            answer = await ask("GET", "/turnstile/artifacts/hub", person.key or '', params={"repository": repository, "kind": kind})
+            if answer.status_code != 200:
+                return refusal(answer)
+            listed = answer.json()
+            shown['files'] = {'repository': listed.get('repository', repository), 'files': listed.get('files', []), 'places': listed.get('places', [])}
+        if words and not typed:  # a repository opened from the results keeps them beside it
+            answer = await ask("GET", "/turnstile/artifacts/hub", person.key or '',
+                               params={"kind": kind, "search": words, "paged": "1", "cursor": cursors[-1] if cursors else "", "sort": sort, "direction": direction})
+            if answer.status_code != 200:
+                return refusal(answer)
+            found = answer.json()
+            if found.get('paging') != {'limit': 20, 'sort': sort, 'direction': direction} or len(found.get('found', [])) > 20:
+                return suite_errors.error_response(502, 'dependency_unavailable',
+                    'The model search service did not apply the requested ordering or page size. Update the model-file service and retry.')
+            shown.update(found=found.get('found', []), next_cursor=found.get('next_cursor', ''))
+        return JSONResponse(shown)
+
+    async def hub_start_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/hub {repository, files: [FILE, …], place}`: bring the files down into the model-storage `place`.
+        Split weights come down together. Answers `{said}` with how many, how much and where; a refusal is LoadCoach's
+        reason. Needs `manage-models` and Platform services' downloads."""
+        if 'manage-models' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'Model management is required.')
+        body = await json_body(request)
+        files = body.get('files') if body else None
+        if body is None or not isinstance(files, list) or not files or not all(isinstance(one, str) for one in files):
+            return suite_errors.error_response(422, 'validation_failed', 'Tick the files you want.')
+        answer = await ask("POST", "/turnstile/artifacts/downloads", person.key or '',
+                           json={"repository": str(body.get('repository', '')), "files": files, "place": str(body.get('place', ''))})
         if answer.status_code != 202:
-            return await hub_page(request, person, answer.json()["error"]["message"], failed=True, repository=repository)
+            return suite_errors.error_response(answer.status_code if answer.status_code in API_CODES else 422,
+                                               API_CODES.get(answer.status_code, 'validation_failed'), answer.json()["error"]["message"])
         started = answer.json()
-        said = f"{len(started['downloading'])} file{'s' * (len(started['downloading']) != 1)}, {size(started['size'])}, coming down to {started['to']}. How far each has got is shown here and on Files."
-        return go(f"/hub?repository={quote(repository, safe='')}&kind={quote(form.get('kind', [''])[-1])}&said={quote(said)}")
-
-    async def downloads_part(request: Request, person: Person, told: str = "") -> Response:
-        """The list of downloads alone, for the page that shows it to ask for again."""
-        return page(request, "downloads.html", person, downloads=await coming(person), told=told)
-
-    async def downloads_do(request: Request, person: Person) -> Response:
-        """Stop a download, go on with one, or throw one away. The list comes back, with LoadCoach's words if it said no."""
-        form = await typed(request)
-        if form.get("do") == "continue":  # asked for again, by its name: LoadCoach goes on from what is there
-            body = {"repository": form.get("repository", ""), "files": [form.get("file", "")], "place": form.get("place", "")}
-            answer = await ask("POST", "/turnstile/artifacts/downloads", person.key, json=body)
-        else:
-            answer = await ask("POST", "/turnstile/artifacts/downloads/" + ("stop" if form.get("do") == "stop" else "discard"), person.key, json={"path": form.get("path", "")})
-        return await downloads_part(request, person, "" if answer.is_success else answer.json()["error"]["message"])
+        count = len(started['downloading'])
+        return JSONResponse({'said': f"{count} file{'s' * (count != 1)}, {size(started['size'])}, coming down to {started['to']}. How far each has got is shown here and on Files."})
 
     async def downloads_api(request: Request, person: Person) -> Response:
         """`GET /api/v1/downloads`: the downloads from Hugging Face (`downloads`: coming, queued, being checked, failed
@@ -7363,10 +7373,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/batches", web_page),
             route("/batches", batch_do, "POST"),
             route("/batches/{number}", batch_file),
-            route("/hub", hub_page),
-            route("/hub", hub_start, "POST"),
-            route("/downloads", downloads_part),
-            route("/downloads", downloads_do, "POST"),
+            route("/hub", web_page),  # moved to the React console (phase 11)
+            Route("/api/v1/hub", for_api(hub_api)),
+            Route("/api/v1/hub", for_api(hub_start_api), methods=["POST"]),
             route("/account/password", change_password, "POST"),
             route("/account/keys", make_key, "POST"),
             route("/account/keys/{key_id}/remove", remove_key, "POST"),

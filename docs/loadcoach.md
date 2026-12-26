@@ -8915,15 +8915,16 @@ retry; [delivery evidence](../data/qualification/gates-2026-10-16/worker-deliver
 
 ### The pages
 
-**HuggingFace** is at `/hub`, reached from the Models navigation. A box takes words or a
+**HuggingFace** is at `/hub`, reached from the Models navigation: since phase 11 the React
+console's `web/src/pages/Hub.tsx`, over `GET`/`POST /api/v1/hub`. A box takes words or a
 repository written `OWNER/NAME`. Words give a table of repositories. A repository gives its
 files with a tick box each, a storage place to choose, and one button. A file that is in a place
 already is marked and cannot be ticked.
 
-**The list of downloads** is `downloads.html` on that page and `web/src/components/Downloads.tsx`
-(over `GET`/`POST /api/v1/downloads`) on Files. Each asks again every 2 seconds. Each line has a bar, how much has come, the speed and the
+**The list of downloads** is `web/src/components/Downloads.tsx` (over `GET`/`POST /api/v1/downloads`),
+on that page, on Civitai and on Files. It asks again every 2 seconds. Each line has a bar, how much has come, the speed and the
 minutes left, and the buttons that fit its state: Stop, or Continue and Discard. A button
-sends its form with htmx (on Files, a JSON request) and gets the list back, so the page around it stays as it was.
+sends a JSON request and gets the list back, so the page around it stays as it was.
 
 ### Limits
 

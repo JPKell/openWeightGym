@@ -18,6 +18,8 @@ Use an account with [model management](/docs/system/abilities#ability-manage-mod
 2. Choose an available storage destination and start the offered download action. Review the download queue's state and errors.
 3. For image and video sources, **Civitai** offers its supported model/version search. Install a downloaded file through the relevant model editor after the transfer completes.
 
+On **Hugging Face**, the words, the model type, the order and the result page are kept in the address, so a search can be bookmarked and **Back** returns to the page before. A repository opened from the results stays beside them. On **Civitai**, the search, **Model type**, **Base model** and **File format** are kept in the address, and opening a bookmark searches again. On both pages, **Download activity** shows the downloads under way, refreshed every two seconds; **Stop** asks **Stop this download?** first.
+
 ## Civitai filters
 
 Use **Base model** to narrow searches by family. Choices include Wan video variants, MiniMax H3, MOSS Image and the Flux Dev, Schnell, Krea, Kontext and Klein variants. Video families also include Hunyuan Video, Mochi, CogVideoX and LTXV. Changing the base model starts a fresh provider search; **All base models** clears that restriction.

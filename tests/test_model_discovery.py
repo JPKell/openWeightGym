@@ -80,7 +80,7 @@ def test_hub_sort_reaches_both_storage_authorities(desk, tmp_path, monkeypatch):
         if front_storage:
             server.post('/settings/model-files', data={'file_machine': 'front', 'models_folder': '', 'models_storage_folder': str(tmp_path / 'storage')})
         for sort in ('downloads', 'likes', 'createdAt'):
-            response = server.get('/hub', params={'q': 'model', 'sort': sort, 'direction': '1', 'cursor': 'older'})
+            response = server.get('/api/v1/hub', params={'q': 'model', 'sort': sort, 'direction': '1', 'cursor': 'older'})
             assert response.status_code == 200
             assert calls[-1] == ('model', 'older', sort, '1' if sort == 'createdAt' else '-1')
 
@@ -115,9 +115,9 @@ def test_hub_sorts_full_provider_catalogue_before_pagination(desk, tmp_path, mon
     for sort, direction in [('downloads', '-1'), ('likes', '-1'), ('createdAt', '-1'), ('createdAt', '1')]:
         ordered = sorted(catalogue, key=lambda row: row[sort], reverse=direction == '-1')
         for cursor, offset in [('', 0), ('20', 20)]:
-            response = server.get('/hub', params={'q': 'model', 'sort': sort, 'direction': direction, 'cursor': cursor})
+            response = server.get('/api/v1/hub', params={'q': 'model', 'sort': sort, 'direction': direction, 'cursor': cursor})
             assert response.status_code == 200
-            names = re.findall(r'class="discovery-repository"[^>]*>([^<]+)</a>', response.text)
+            names = [one['repository'] for one in response.json()['found']]
             assert names == [row['id'] for row in ordered[offset:offset+20]]
             assert seen[-1]['limit'] == '20'
             assert seen[-1]['sort'] == sort and seen[-1]['direction'] == direction
@@ -132,10 +132,9 @@ def test_hub_refuses_legacy_unpaged_search_response(desk, monkeypatch):  # noqa:
         return {'found': [{'repository': f'acme/model-{i}'} for i in range(40)]}
     monkeypatch.setattr(hub, 'search_page', legacy)
     sign_in(server, 'jordan')
-    response = server.get('/hub?q=model&sort=likes')
+    response = server.get('/api/v1/hub?q=model&sort=likes')
     assert response.status_code == 502
-    assert 'did not apply the requested ordering or page size' in response.text
-    assert 'class="discovery-repository"' not in response.text
+    assert 'did not apply the requested ordering or page size' in response.json()['error']['message']
 
 
 def test_paginated_discovery_proxies_keep_filters_and_access_checks(desk, tmp_path, monkeypatch):  # noqa: F811
@@ -231,7 +230,7 @@ def test_civitai_bounded_pages_filters_errors_and_download(desk, tmp_path, width
                 value = {'files': [{'file': 'weights.safetensors', 'size': 2**30}],
                          'places': [{'name': 'image'}, {'name': 'storage_image'}]}
             elif fail:
-                route.fulfill(status=502, content_type='application/json', body='{"error":{"message":"Provider unavailable. Please retry."}}'); return True
+                route.fulfill(status=502, content_type='application/json', body='{"error":{"code":"dependency_unavailable","message":"Provider unavailable. Please retry."}}'); return True
             elif params.get('kind') == ['LORA']:
                 value = {'found': [], 'next_cursor': ''}
             else:

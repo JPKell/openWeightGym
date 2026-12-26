@@ -46,6 +46,7 @@ def test_reranker_matrix_control_roundtrip_and_type_filter(setup_desk,tmp_path,w
         assert page.locator('table th', has_text='Family').count() == 0
         page.goto('http://console.test/hub?kind=rerank&q=acme')
         playwright.expect(page.locator('#hub-kind')).to_have_value('rerank')
-        playwright.expect(page.locator('#hub-results a.discovery-repository').first).to_have_attribute('href', '/hub?repository=acme/tiny-GGUF&kind=rerank')
+        link = page.locator('#hub-results a.discovery-repository').first  # opening one keeps the search and its type beside it
+        playwright.expect(link).to_have_attribute('href', '/hub?kind=rerank&q=acme&sort=downloads&direction=-1&repository=acme%2Ftiny-GGUF')
         browser.close()
     library.db.close()

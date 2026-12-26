@@ -297,39 +297,45 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
             answer = await model_api(request, person, "POST", "/loadcoach/images/check", json={"settings": body["settings"]})
         return relayed(answer)
 
-    async def discovery_page(request, person):
-        """Render image and video source discovery for model administrators."""
+    async def civitai_api(request: Request, person: Any) -> Response:
+        """`GET /api/v1/civitai`: what the Civitai page offers to filter by (`types`, `[value, label]`; `base_groups`,
+        `[family, [base model, …]]`), which model `sources` Platform services offer, and whether this account may
+        change image preview `settings`. Searching, files and downloads stay at `/mirrorwall-discovery`. Needs
+        `manage-models`."""
         if 'manage-models' not in person.can:
-            return page(request,'refused.html',person,status=403,why='Model management is required.')
-        return page(request,'mirrorwall_discovery.html',person,civitai_base_model_groups=BASE_MODEL_GROUPS,
-                    civitai_model_type_choices=MODEL_TYPE_CHOICES)
+            return suite_errors.refusal(403, 'Model management is required.')
+        downloads, images = (platform().downloads, platform().images) if platform else (True, True)
+        return JSONResponse({'types': [list(one) for one in MODEL_TYPE_CHOICES], 'base_groups': [[family, list(bases)] for family, bases in BASE_MODEL_GROUPS],
+                             'sources': {'hub': downloads, 'civitai': downloads and images},
+                             'settings': 'manage-settings' in person.can})
 
     async def discovery(request,person):
         """Search or download Civitai versions through the existing artifact authority."""
         if 'manage-models' not in person.can:
-            return JSONResponse({'error':{'message':'Model management is required.'}},403)
+            return suite_errors.refusal(403,'Model management is required.')
         if request.method=='POST':
             try:
                 body=await Front.read_json(request)
                 if not str(body.get('repository','')).startswith('civitai/'):
                     raise ValueError('Choose a Civitai version.')
             except ValueError as problem:
-                return JSONResponse({'error':{'message':str(problem)}},400)
+                return suite_errors.refusal(400,str(problem))
             answer=await ask('POST','/turnstile/artifacts/downloads',person.key,json=body)
         else:
             preferences=await ask('GET','/mirrorwall/preferences',person.key)
             adult=preferences.is_success and preferences.json().get('adult_previews',False)
             repository=request.query_params.get('repository','')
             if repository and not repository.startswith('civitai/'):
-                return JSONResponse({'error':{'message':'Choose a Civitai version.'}},400)
+                return suite_errors.refusal(400,'Choose a Civitai version.')
             answer=await ask('GET','/turnstile/artifacts/hub',person.key,
                              params={'repository':repository,'search':request.query_params.get('q',''),
                                      'source':'civitai','adult':str(bool(adult)).lower(),
                                      **{key:request.query_params[key] for key in ('paged','cursor','kind','base') if key in request.query_params}})
-        return Response(answer.content,answer.status_code,media_type='application/json',headers={'cache-control':'no-store'})
+        return relayed(answer)
 
     model_pages = ([Route('/models/video', for_people(web_page)), Route('/models/images', for_people(web_page)),
-                    Route('/models/images/workflows', for_people(web_page)), Route('/api/v1/media-models', for_api(media_api))]
+                    Route('/models/images/workflows', for_people(web_page)), Route('/api/v1/media-models', for_api(media_api)),
+                    Route('/civitai', for_people(web_page)), Route('/api/v1/civitai', for_api(civitai_api))]
                    if for_api is not None and web_page is not None else [])  # the React console serves the model pages
     return [*model_pages, Route('/chat/video',for_people(videos)),
             Route('/video-api',for_people(video_proxy)),
@@ -344,6 +350,5 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
             Route("/mirrorwall-models", for_people(model_save), methods=["POST"]),
             Route("/mirrorwall-models/check", for_people(model_check), methods=["POST"]),
             Route("/mirrorwall-models/rename", for_people(model_rename), methods=["POST"]),
-            Route('/civitai',for_people(discovery_page)),
             Route('/mirrorwall-discovery',for_people(discovery),methods=['GET','POST']),
             Route("/mirrorwall-api/{action:path}", for_people(proxy), methods=["GET", "POST", "DELETE"])]

@@ -28,7 +28,7 @@ def download_model(page, origin, repository, filename, place):
     deadline = time.monotonic() + 600
     while time.monotonic() < deadline:
         page.goto(origin + '/files')
-        page.wait_for_function("!document.querySelector('[data-deferred-loader][aria-busy=true]')", timeout=60000)
+        page.wait_for_selector('#files-storage-table', timeout=60000)  # the React page has read the files
         if page.locator('a[href^="/file?"]').filter(has_text=Path(filename).name).count():
             return {'downloaded': filename}
         page.wait_for_timeout(1000)
