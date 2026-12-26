@@ -89,6 +89,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | A benchmark run | `/benchmarks/run/ID` (`baseline`, `find`, `outcome`, `budget`, `columns`, `order`; `#sample-N`) | `web/src/pages/BenchmarkRun.tsx`, `web/src/pages/benchmark-run/run.ts` | `GET /api/v1/benchmarks/run/{number}` (`benchmark_run_api`, `benchmark_views.run_payload`) in `weightroom/app.py` |
 | Manage benchmarks | `/benchmarks/manage` (`benchmark`) | `web/src/pages/BenchmarkManage.tsx` | `GET`/`POST /api/v1/benchmarks/manage` (`benchmarks_api`, `benchmark_manage_api`, `benchmark_views.manage_payload`) in `weightroom/app.py` |
 | Collections | `/collections` (`q`, `state`, `new`), `/collections/ID`, `/collections/ID/sources/CHUNK` | `web/src/pages/Collections.tsx` | `GET`/`POST /api/v1/collections`, `/api/v1/collections/{collection}`, `GET /api/v1/collections/{collection}/sources/{chunk}` in `weightroom/app.py` |
+| Workflows | `/workflows` (`q`, `state`, `new`, `collection`), `/workflows/ID` | `web/src/pages/Workflows.tsx` | `GET`/`POST /api/v1/workflows`, `/api/v1/workflows/{workflow}` in `weightroom/app.py` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

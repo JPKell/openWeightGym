@@ -186,7 +186,6 @@ scripts/install-classifier-tools.py
 scripts/install-sdcpp.py
 scripts/install-suite-support.py
 scripts/preview-account-designs.py
-scripts/preview-collection-designs.py
 scripts/preview-docs-designs.py
 scripts/preview-extraction-designs.py
 scripts/preview-generation-designs.py
@@ -284,7 +283,6 @@ tests/test_classifier_browser.py
 tests/test_classifier_conversion.py
 tests/test_classifiers.py
 tests/test_cloud_apis_browser.py
-tests/test_collection_designs.py
 tests/test_collection_pages.py
 tests/test_collections.py
 tests/test_components.py

@@ -25,7 +25,7 @@ HOST = '5855323a162516e680c785a3dd60f563bfc44129d809af71eb8674ff7316901d'
 # Explicit routes keep this check portable: it does not depend on ignored audit artifacts.
 PAGES = (
     '/chat/video','/models/video','/settings/video',
-    '/chat', '/chat/classifier', '/workflows', '/chat/images', '/chat/music',
+    '/chat', '/chat/classifier', '/chat/images', '/chat/music',
     '/chat/sounds', '/chat/speech', '/chat/transcribe', '/voice', '/voice/desktop', '/models',
     '/models/images/workflows', '/models/audio', '/dry-fit', '/roles', '/files',
     '/hub', '/civitai', '/fingerprints', '/cloud-apis', '/benchmarks/runs',
@@ -1154,7 +1154,6 @@ def test_every_account_has_usage_help_but_source_reference_stays_private(desk):
     assert server.get('/docs/web-app').status_code == 200
     assert server.get('/docs/web-app/chat').status_code == 200
     assert 'href="/docs/web-app/chat"' not in server.get('/chat').text
-    assert 'href="/docs/web-app/workflows"' in server.get('/workflows').text
     assert 'href="/docs/web-app/api-keys"' in server.get('/account').text
     assert server.get('/docs').url.path == '/docs'
     assert server.get('/docs/api').status_code == 403

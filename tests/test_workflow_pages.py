@@ -33,33 +33,41 @@ def seed(browser,users):
 
 
 def test_workflow_forms_history_and_offline_owner_access(desk):
-    browser,switch,users=desk;number=seed(browser,users);path='/workflows/'+number
+    browser,switch,users=desk;number=seed(browser,users);path='/workflows/'+number;api=f'/api/v1/workflows/{number}'
     sign_in(browser,'jordan')
-    page=browser.get(path)
-    assert page.status_code==200,page.text
-    for label in ('Cedar draft','Accepted','Resume / retry draft','Attempts and usage','Unavailable','22','Frozen configuration'):
-        assert label in page.text
-    helper='Research from your private collections, review and accept the research'
-    assert '>All workflows</a>' not in page.text and 'What is the budget?' in page.text
-    assert 'Refresh request usage' not in page.text
-    assert helper in browser.get('/workflows').text
-    assert '<script>research as data</script>' not in page.text
-    assert '&lt;script&gt;research as data&lt;/script&gt;' in page.text
-    response=browser.post('/workflows',data={'do':'prompt','name':'Brief','kind':'research','body':'Keep source facts. <script>prompt as data</script>'})
-    assert response.status_code==200 and 'Brief' in response.text
-    response=browser.post('/workflows',data={'do':'prompt','name':'Brief','kind':'research','body':'A later immutable version.'})
-    assert response.status_code==200 and 'v2' in response.text
+    assert browser.get(path).status_code==200 and browser.get('/workflows').status_code==200  # the React page
+    run=browser.get(api).json()['workflow']
+    assert run['title']=='Cedar draft' and run['question']=='What is the budget?' and run['research_accepted']
+    assert run['next_action']=='Resume / retry draft' and run['state']=='failed_draft' and run['step']==2
+    assert run['research']['answer'].startswith('<script>research as data</script>')  # React writes it as text
+    assert run['attempts'][0]['usage']['prompt_tokens']==22 and run['attempts'][0]['usage']['cost'] is None
+    assert run['config']['prompts']['research']['version']==1 and run['config']['systems']['draft']['digest']
+    listing=browser.get('/api/v1/workflows').json()
+    assert [r['title'] for r in listing['workflows']]==['Cedar draft'] and listing['counts']['attention']==1
+    assert {p['kind'] for p in listing['prompts']}=={'research','draft'} and listing['collections'][0]['title']=='Cedar sources'
+    response=browser.post('/api/v1/workflows',json={'do':'prompt','name':'Brief','kind':'research','body':'Keep source facts. <script>prompt as data</script>'})
+    assert response.status_code==200 and response.json()['said']=='Prompt version saved.'
+    response=browser.post('/api/v1/workflows',json={'do':'prompt','name':'Brief','kind':'research','body':'A later immutable version.'})
+    assert response.status_code==200
+    assert sorted(p['version'] for p in browser.get('/api/v1/workflows').json()['prompts'] if p['name']=='Brief')==[1,2]
+    bad=browser.post('/api/v1/workflows',json={'do':'create','title':'x','minimum':'2'})
+    assert bad.status_code==400 and bad.json()['error']['message']=='Enter a similarity from 0 to 1.'
+    assert browser.post('/api/v1/workflows',json={'do':'start'}).status_code==400
+    assert browser.post(api,json={'do':'unknown'}).status_code==400
     switch.off=True
-    page=browser.get(path);assert page.status_code==200 and 'research as data' in page.text and 'compute is not answering' in page.text
+    offline=browser.get(api)
+    assert offline.status_code==200 and 'research as data' in offline.json()['workflow']['research']['answer']
     switch.off=False;sign_in(browser,'sam')
-    assert browser.get(path).status_code==404
+    assert browser.get(path).status_code==404 and browser.get(api).status_code==404
+    assert browser.post(api,json={'do':'delete'}).status_code==404
     sign_in(browser,'jordan')
-    assert browser.post(path,data={'do':'delete'}).status_code==200
-    assert browser.get(path).status_code==404
+    assert browser.post(api,json={'do':'delete'}).status_code==200
+    assert browser.get(path).status_code==404 and browser.get(api).status_code==404
 
 
 def test_workflow_pages_and_prompt_versions_in_chromium(desk):
     from playwright.sync_api import sync_playwright,expect
+    from front_helpers import serve_browser_request
     server,_,users=desk;number=seed(server,users);sign_in(server,'jordan')
     folder=Path('data/m106-verification');folder.mkdir(parents=True,exist_ok=True)
     with sync_playwright() as engine:
@@ -68,32 +76,21 @@ def test_workflow_pages_and_prompt_versions_in_chromium(desk):
         context.add_init_script('window.EventSource = class { close() {} };')
         page=context.new_page();errors=[]
         page.on('pageerror',lambda error:errors.append(str(error)))
-        def serve(route):
-            if route.request.url.split('?', 1)[0] == 'http://workflow.test/strip/stream':
-                from front_helpers import serve_browser_request
-                return serve_browser_request(server, 'http://workflow.test', route)
-            request=route.request
-            response=server.request(request.method,request.url.replace('http://workflow.test',''),content=request.post_data_buffer,
-                headers={'HX-Request':request.headers.get('hx-request','false')})
-            route.fulfill(status=response.status_code,headers={k:v for k,v in response.headers.items() if k in ('content-type','location')},body=response.content)
-        context.route('http://workflow.test/**',serve)
+        context.route('http://workflow.test/**',lambda route:serve_browser_request(server,'http://workflow.test',route))
         for width in (1440,390,320):
             page.set_viewport_size({'width':width,'height':1000})
             page.goto('http://workflow.test/workflows/'+number)
             expect(page.get_by_role('button',name='Resume / retry draft')).to_be_visible()
             expect(page.locator('#research-output')).to_contain_text('<script>research as data</script>')
-            summary=page.get_by_text('Frozen configuration and prompt versions',exact=True)
-            if not summary.evaluate('(element)=>element.closest("details").open'):summary.click()
+            page.locator('#workflow-configuration > summary').click()
+            expect(page.get_by_text('Effective system prompt').first).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             page.screenshot(path=str(folder/f'workflow-{width}.png'),full_page=True)
         page.goto('http://workflow.test/workflows')
-        library=page.locator('#prompt-library > summary')
-        if not library.evaluate('(element)=>element.closest("details").open'):library.click()
+        page.get_by_role('button',name='Prompt library').click()
         page.locator('#prompt-name').fill('Browser prompt')
         page.locator('#prompt-body').fill('Write a brief source-based note.')
         page.get_by_role('button',name='Save new prompt version').click()
-        library=page.locator('#prompt-library > summary')
-        if not library.evaluate('(element)=>element.closest("details").open'):library.click()
         expect(page.get_by_text('Browser prompt · research · v1',exact=True)).to_be_visible()
         assert not errors
         browser.close()

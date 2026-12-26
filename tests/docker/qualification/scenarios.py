@@ -174,7 +174,7 @@ def tools(page, origin):
 
 
 def workflow(page, origin, name, collection):
-    page.goto(origin + '/workflows')
+    page.goto(origin + '/workflows?new=1')
     page.locator('#workflow-title').fill('Qualification complete workflow')
     choice = page.locator('#workflow-collection option').filter(has_text=collection).first
     expect(choice).to_have_count(1)

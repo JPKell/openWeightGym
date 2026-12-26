@@ -8,7 +8,7 @@ covers = ["/workflows"]
 
 ## Run a workflow {#workflows}
 
-[Open Workflows](/workflows) to choose a saved run beside its research and draft. Search or filter by stage, or select New workflow to choose a collection, question, models and prompt versions. Unsent plans stay in this tab while switching runs. Start research, review its sources and accept the result. Then explicitly start and review the draft.
+[Open Workflows](/workflows) to choose a saved run beside its research and draft. Search or filter by stage, or select New workflow to choose a collection, question, models and prompt versions. Unsent plans stay in this tab while switching runs; each run has its own address, and the search and stage stay in it. A running step shows its output when it is ready, without a refresh. Start research, review its sources and accept the result. Then explicitly start and review the draft.
 
 ## Retries and changes {#workflows-retry}
 

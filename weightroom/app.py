@@ -5288,91 +5288,94 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return Response(answer.content,status_code=answer.status_code,headers={key:value for key,value in answer.headers.items()
             if key in ('content-type','content-disposition','cache-control','x-content-type-options')})
 
-    async def workflows_page(request: Request, person: Person, said='', failed=False, form=None) -> Response:
-        """Render owner-private workflows, prompt versions and attempt history."""
-        listed=await fetch(request,person,'/loadcoach/workflows')
-        if isinstance(listed,Response):
-            return listed
-        number=request.path_params.get('workflow')
-        run=await fetch(request,person,'/loadcoach/workflows/'+quote(number,safe='')) if number else None
-        if isinstance(run,Response):
-            return run
-        collections=await fetch(request,person,'/loadcoach/collections')
-        if isinstance(collections,Response):
-            return collections
-        query = request.query_params.get('q', '')
-        status_filter = request.query_params.get('state', '')
-        workspace = evaluation_views.workflow_workspace(listed['workflows'], collections['collections'], query, status_filter)
-        new_open = bool(request.query_params.get('new') or (form or {}).get('do') == 'create' or not listed['workflows'])
-        if run is None and not new_open:
-            first = next((item for item in workspace['rows'] if item['matches']), None)
-            if first:
-                run = await fetch(request, person, '/loadcoach/workflows/' + quote(first['id'], safe=''))
-                if isinstance(run, Response):
-                    return run
-        if run:
-            run = evaluation_views.workflow_summary(run, collections['collections'])
-        workflow_form = dict(form or {})
-        if not form and request.query_params.get('collection') in {item['id'] for item in collections['collections']}:
-            workflow_form['collection'] = request.query_params['collection']
-        chats=await fetch(request,person,'/loadcoach/conversations')
-        models=[]
-        unavailable=''
-        try:
-            catalog=await ask('GET','/v1/models',person.key)
-            if catalog.is_success:
-                models=[m for m in catalog.json()['data'] if m.get('owned_by')=='loadcoach' and not m.get('embedding') and not m.get('capabilities', {}).get('video_generation') and not m.get('capabilities', {}).get('image_generation') and not m.get('capabilities', {}).get('audio') and not m.get('capabilities', {}).get('classifier') and not m.get('rerank') and not m.get('capabilities', {}).get('rerank') and m.get('local_model_guard')]
-            else:
-                unavailable='The model catalogue is unavailable. Saved prompts and outputs remain on the control node.'
-        except ServiceUnavailable:
-            unavailable='Compute is unavailable. Saved prompts and outputs remain on the control node; generation needs compute.'
-        response=page(request,'workflows.html',person,status=400 if failed else 200,workflows=listed['workflows'],
-            workflow=run,prompts=listed['prompts'],builtins=listed['builtins'],collections=collections['collections'],
-            workflow_models=models,unavailable=unavailable,said=said,failed=failed,form=workflow_form,
-            workspace=workspace,query=query,status_filter=status_filter,selected_path=bool(number),new_open=new_open,
-            filter_query={key: value for key, value in {'q': query, 'state': status_filter}.items() if value},
-            conversations=chats.get('conversations',[]) if isinstance(chats,dict) else [])
-        response.headers['cache-control']='no-store'
-        return response
+    async def workflow_web_page(request: Request, person: Person) -> Response:
+        """`/workflows/ID`: the React page (phase 11), once the run is known to be the caller's; anyone else's keeps its 404 page."""
+        answer = await ask('GET', '/loadcoach/workflows/' + quote(request.path_params['workflow'], safe=''), person.key or '')
+        if answer.status_code != 200:
+            return page(request, 'refused.html', person, status=answer.status_code, why=answer.json()['error']['message'])
+        return web_console.index(request)
 
-    async def workflows_do(request: Request, person: Person) -> Response:
-        """Validate and submit an owner-scoped workflow or prompt operation."""
-        form=await typed(request)
-        action=form.get('do')
-        number=request.path_params.get('workflow')
-        root='/loadcoach/workflows'
-        destination='/workflows'
-        method='POST'
-        body={}
-        if action=='create' and not number:
-            body={key:form.get(key,'') for key in ('title','question','collection','research_model','draft_model','research_prompt','draft_prompt')}
-            try:
-                body['minimum']=float(form.get('minimum','.65'))
-                if not 0<=body['minimum']<=1:
-                    raise ValueError()
-            except ValueError:
-                return await workflows_page(request,person,'Enter a similarity from 0 to 1.',True,form)
-        elif action=='prompt' and not number:
-            root+='/prompts'
-            body={key:form.get(key,'') for key in ('name','kind','body')}
-        elif number and action in ('start','cancel','usage','accept','delete'):
-            root+='/'+quote(number,safe='')
-            destination+='/'+quote(number,safe='')
-            if action=='delete':
-                method='DELETE'
-                destination='/workflows'
+    async def workflows_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/workflows`: the caller's research-to-draft runs (each with its stage `group`, label, next action and
+        collection), the counts, the built-in and saved prompt versions, the collections and the local text models a new run
+        may use. `GET /api/v1/workflows/{workflow}`: one run with its outputs, sources, frozen configuration and attempts.
+        Runs and prompts are owner-private, even from administrators."""
+        number = request.path_params.get('workflow')
+        collections = await api_fetch(person, '/loadcoach/collections')
+        if isinstance(collections, Response):
+            return collections
+        if number:
+            run = await api_fetch(person, '/loadcoach/workflows/' + quote(number, safe=''))
+            if isinstance(run, Response):
+                return run
+            return JSONResponse({'workflow': evaluation_views.workflow_summary(run, collections['collections'])}, headers={'cache-control': 'no-store'})
+        listed = await api_fetch(person, '/loadcoach/workflows')
+        if isinstance(listed, Response):
+            return listed
+        workspace = evaluation_views.workflow_workspace(listed['workflows'], collections['collections'])
+        models: list[str] = []
+        unavailable = ''
+        try:
+            catalog = await ask('GET', '/v1/models', person.key or '')
+            if catalog.is_success:
+                models = [m['id'] for m in catalog.json()['data'] if m.get('owned_by') == 'loadcoach' and m.get('local_model_guard')
+                          and not m.get('embedding') and not m.get('rerank') and not any(m.get('capabilities', {}).get(skill) for skill in (
+                              'video_generation', 'image_generation', 'audio', 'classifier', 'rerank'))]
             else:
-                body={'action':action}
-                if action=='accept':
-                    body['step']=form.get('step','')
+                unavailable = 'The model catalogue is unavailable. Saved prompts and outputs remain on the control node.'
+        except ServiceUnavailable:
+            unavailable = 'Compute is unavailable. Saved prompts and outputs remain on the control node; generation needs compute.'
+        keys = ('id', 'title', 'question', 'collection', 'collection_title', 'group', 'state', 'state_label', 'tone', 'next_action', 'search')
+        return JSONResponse({
+            'workflows': [{key: row.get(key) for key in keys} for row in workspace['rows']],
+            'counts': {key: workspace[key] for key in ('count', 'review', 'attention', 'completed')},
+            'prompts': [*listed['builtins'], *listed['prompts']],
+            'collections': [{key: item.get(key) for key in ('id', 'title', 'level')} for item in collections['collections']],
+            'models': models, 'unavailable': unavailable,
+        }, headers={'cache-control': 'no-store'})
+
+    async def workflows_change_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/workflows` `{"do": "create", "title", "question", "collection", "research_model", "draft_model",
+        "research_prompt", "draft_prompt", "minimum"}` creates a run (`id` in the answer); `{"do": "prompt", "name", "kind",
+        "body"}` saves the next version of a prompt. `POST /api/v1/workflows/{workflow}` with `do` one of `start`, `cancel`,
+        `usage`, `accept` (with `step`) or `delete` acts on one run. A refusal keeps LoadCoach's message."""
+        try:
+            form = json.loads(await request.body() or b'{}')
+            action = str(form.get('do', ''))
+        except (ValueError, AttributeError):
+            return suite_errors.error_response(400, 'bad_request', 'Send a JSON object with "do".')
+        number = request.path_params.get('workflow')
+        root, method = '/loadcoach/workflows', 'POST'
+        body: dict[str, Any] = {}
+        if action == 'create' and not number:
+            body = {key: str(form.get(key, '')) for key in ('title', 'question', 'collection', 'research_model', 'draft_model', 'research_prompt', 'draft_prompt')}
+            try:
+                body['minimum'] = float(form.get('minimum', .65))
+                if not 0 <= body['minimum'] <= 1:
+                    raise ValueError()
+            except (ValueError, TypeError):
+                return suite_errors.error_response(400, 'bad_request', 'Enter a similarity from 0 to 1.')
+        elif action == 'prompt' and not number:
+            root += '/prompts'
+            body = {key: str(form.get(key, '')) for key in ('name', 'kind', 'body')}
+        elif number and action in ('start', 'cancel', 'usage', 'accept', 'delete'):
+            root += '/' + quote(number, safe='')
+            if action == 'delete':
+                method = 'DELETE'
+            else:
+                body = {'action': action, **({'step': str(form.get('step', ''))} if action == 'accept' else {})}
         else:
-            return Response('Unknown workflow action.',status_code=400)
-        response=await ask(method,root,person.key,json=body)
-        if not response.is_success:
-            return await workflows_page(request,person,response.json()['error']['message'],True,form)
-        if action=='create':
-            destination='/workflows/'+response.json()['id']
-        return go(destination)
+            return suite_errors.error_response(400, 'bad_request', 'Unknown workflow action.')
+        try:
+            answer = await ask(method, root, person.key or '', json=body)
+        except ServiceUnavailable:
+            return suite_errors.error_response(503, 'dependency_unavailable', 'The workflow service is not answering; nothing was changed.')
+        if not answer.is_success:
+            return service_refusal(answer, 'workflows', 'The workflow service did not answer as expected; try again.')
+        said = {'create': 'Workflow created. Review its configuration, then select Start research.', 'prompt': 'Prompt version saved.',
+                'start': 'Step started.', 'cancel': 'Current step cancelled.', 'usage': 'Usage refreshed.', 'delete': 'Workflow deleted.',
+                'accept': f"{str(form.get('step', '')).capitalize()} accepted."}[action]
+        return JSONResponse({'said': said, **({'id': answer.json()['id']} if action == 'create' else {})})
 
     CHAT_REF = web_console.CONVERSATION_REF  # a kept conversation's number, or a temporary one's after "t"
 
@@ -7358,10 +7361,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/cards", cards_page),
             route("/settings/model-files", change_file_locations, "POST"),
             route("/settings/{program}", change_settings, "POST"),
-            route('/workflows',workflows_page),
-            route('/workflows',workflows_do,'POST'),
-            route('/workflows/{workflow}',workflows_page),
-            route('/workflows/{workflow}',workflows_do,'POST'),
+            route('/workflows',web_page),
+            route('/workflows/{workflow}',workflow_web_page),
             route('/collections',web_page),
             route('/collections/{collection}',collection_web_page),
             route('/collections/{collection}/sources/{chunk}',collection_web_page),
@@ -7459,6 +7460,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/collections/{collection}", for_api(collections_api)),
             Route("/api/v1/collections/{collection}", for_api(collections_change_api), methods=["POST"]),
             Route("/api/v1/collections/{collection}/sources/{chunk}", for_api(collection_source_api)),
+            Route("/api/v1/workflows", for_api(workflows_api)),
+            Route("/api/v1/workflows", for_api(workflows_change_api), methods=["POST"]),
+            Route("/api/v1/workflows/{workflow}", for_api(workflows_api)),
+            Route("/api/v1/workflows/{workflow}", for_api(workflows_change_api), methods=["POST"]),
             Route("/api/v1/benchmarks/{section}", for_api(benchmarks_api)),
             Route("/api/v1/requests/{number:int}", for_api(request_api)),
             Route("/api/v1/log/{number:int}", for_api(entry_api)),

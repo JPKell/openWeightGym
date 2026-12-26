@@ -23,6 +23,7 @@ import { Batches } from './pages/Batches';
 import { BenchmarkRun } from './pages/BenchmarkRun';
 import { BenchmarkManage } from './pages/BenchmarkManage';
 import { Collection, CollectionSource, Collections } from './pages/Collections';
+import { Workflows } from './pages/Workflows';
 import { BenchmarkRuns } from './pages/BenchmarkRuns';
 import { BenchmarkResults } from './pages/BenchmarkResults';
 import { NodeMeasurements } from './pages/NodeMeasurements';
@@ -67,6 +68,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/benchmarks/runs': BenchmarkRuns,
   '/benchmarks/manage': BenchmarkManage,
   '/collections': Collections,
+  '/workflows': Workflows,
   '/benchmarks/results': BenchmarkResults,
   '/benchmarks/node-measurements': NodeMeasurements,
   '/benchmarks/compare': BenchmarkCompare,
@@ -134,6 +136,8 @@ export const BENCHMARK_RUN = /^\/benchmarks\/run\/[A-Za-z0-9_-]{1,128}$/;
 /** One collection's page and one of its excerpts (weightroom/web_console.py `COLLECTION`). */
 export const COLLECTION = /^\/collections\/[A-Za-z0-9_-]{1,128}$/;
 export const COLLECTION_SOURCE = /^\/collections\/[A-Za-z0-9_-]{1,128}\/sources\/[A-Za-z0-9_-]{1,128}$/;
+/** One research-to-draft run's page (weightroom/web_console.py `WORKFLOW`). */
+export const WORKFLOW = /^\/workflows\/[A-Za-z0-9_-]{1,128}$/;
 /** One stored response's page (weightroom/web_console.py `RESPONSE`). */
 export const RESPONSE = /^\/responses\/[A-Za-z0-9_-]{1,128}$/;
 /** One account's and one group's page (weightroom/web_console.py `ACCOUNT`, `GROUP`). */
@@ -149,7 +153,7 @@ export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
   return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry
     : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse : BENCHMARK_RUN.test(plain) ? BenchmarkRun
-      : COLLECTION.test(plain) ? Collection : COLLECTION_SOURCE.test(plain) ? CollectionSource
+      : COLLECTION.test(plain) ? Collection : COLLECTION_SOURCE.test(plain) ? CollectionSource : WORKFLOW.test(plain) ? Workflows
       : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : BACKUP.test(plain) ? BackupPreview : PLUGIN.test(plain) ? Plugins
         : MODEL.test(plain) ? ModelConfiguration : null);
 }

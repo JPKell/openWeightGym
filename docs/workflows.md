@@ -24,13 +24,12 @@ review is [owner-accepted with model-specific limits recorded](loadcoach.md#h3-i
 
 ## Using Workflows
 
-Three coordinated, offline Collections and Workflows proposals are available in the
-[design previews](collections.md#design-previews), including sample review gates and retry states.
-
-The live page uses **01 Evaluation desk**: saved runs sit beside the selected run's question,
-progress, pinned models/prompts, research and draft. The latest matching run opens by default.
-Search and stage filters also work as native GET forms. **New workflow** and **Prompt library**
-open native disclosures; unsent form values stay in page memory while switching runs.
+The page (React console, phase 11) sets saved runs beside the selected run's question,
+progress, pinned models/prompts, research and draft. The first matching run opens by default;
+a run's own address is `/workflows/ID`, and Back and Forward step between the runs you opened.
+Search and stage filters are kept in the address. **New workflow** and **Prompt library**
+open disclosures; unsent form values stay in page memory while switching runs. While a step
+runs, the page checks the run every three seconds and shows its output when it is ready.
 Attempts, usage and full frozen configuration remain expandable below the run workspace.
 
 1. Index sources in an owner-private [collection](collections.md).
