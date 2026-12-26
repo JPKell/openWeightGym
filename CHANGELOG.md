@@ -4,6 +4,7 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+- Phase 9 closes: the control node's systemd user units (`weightroom`, `turnstile`, `toollocker`), kept disabled for one release after the move to Docker, are removed from k-srv. Going back is `owg rollback`, one image.
 ## 1.0.1 (2026-12-26)
 
 - Fixed: in Docker, every `owg update` left its image behind, so the disk filled (k-srv reached 100% with 64 images and a restart failed). A successful `owg restart` now keeps only the image it started and the one it replaced (for `owg rollback`), and removes the other `openweightgym` images.

@@ -119,6 +119,10 @@ the checkout's own `data`, `settings` and `keys`, which the switchover copied an
 pick up where they stopped (changes made while in Docker stay in `/srv/suite/openweightgym`). Keep the
 units for one release after the switchover.
 
+*Closed 2026-12-26 (1.0.2):* the units were kept through 1.0.0 and 1.0.1 and are now removed from k-srv
+(`weightroom`, `turnstile` and `toollocker` user units; a copy is in `~/owg-retired-units-2026-12-26`).
+Going back is `owg rollback`, one image.
+
 ## Switchover record (2026-12-23)
 
 - 09:40 rehearsal on copies, on an `internal` network: found ToolLocker's code tool needing git (the

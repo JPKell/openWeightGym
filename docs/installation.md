@@ -414,8 +414,9 @@ TLS). The same commands then drive the containers (`scripts/lib/compose.sh`):
   and health; `owg logs [PROGRAM] [-f] [-n LINES]` reads `docker compose logs`.
 - `owg rollback` starts `previous_image` again, and swaps the two.
 
-The systemd units stay installed but disabled for one release, for going back
-([phase 9 runbook](migration/phase9-runbook.md)). In a container a few things that need the host are
+Going back to the systemd units is no longer offered: they were kept disabled for one release after the
+switchover and removed in 1.0.2 ([phase 9 runbook](migration/phase9-runbook.md)); `owg rollback` goes
+back one image. In a container a few things that need the host are
 not available: pairing a new node does not restart the console by itself (run `owg restart` afterwards),
 the Components page shows the control node's programs without systemd's states, and the database
 migration jobs, which stop services through systemd, are for a systemd installation.
