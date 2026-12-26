@@ -21,9 +21,8 @@ PAGES = {
     'history': ('Settings history', '/settings/history'),
 }
 SURFACES = {'voice_admin.html':'/system/voice',
-            'soundroom_system.html':'/system/audio',
-            'tools.html':'/tools'}
-RETURNS = {url for _, url in PAGES.values()} | {'/tools'}
+            'soundroom_system.html':'/system/audio'}
+RETURNS = {url for _, url in PAGES.values()}
 
 
 def filtered(programs: list[dict[str, Any]], page: str) -> list[dict[str, Any]]:
@@ -40,7 +39,7 @@ def filtered(programs: list[dict[str, Any]], page: str) -> list[dict[str, Any]]:
 
 def surface(path: str) -> bool:
     """Identify pages using the shared settings workspace and navigation."""
-    return path.startswith('/settings') or path in ('/compute-nodes', '/system/voice', '/system/audio', '/tools')
+    return path.startswith('/settings') or path in ('/compute-nodes', '/system/voice', '/system/audio')
 
 
 def node_rows(node: str, programs: list[dict[str, Any]], page: str) -> list[dict[str, Any]]:

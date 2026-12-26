@@ -156,7 +156,6 @@ UNSIGNED = {
     ("weightroom", "POST", "/schedules/{identifier}/edit"): 303,
     ("weightroom", "POST", "/settings/machine-key"): 303,
     ("weightroom", "POST", "/tools/credentials/web_search_key"): 303,
-    ("weightroom", "POST", "/tools/remotes/{server}"): 303,
 }
 
 # Docs library sections no other test opens by name.

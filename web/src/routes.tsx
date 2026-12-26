@@ -26,6 +26,7 @@ import { SettingsHistory } from './pages/SettingsHistory';
 import { Settings } from './pages/Settings';
 import { Status } from './pages/Status';
 import { Telemetry } from './pages/Telemetry';
+import { Tools } from './pages/Tools';
 import { Usage } from './pages/Usage';
 import { Users } from './pages/Users';
 import { Groups } from './pages/Groups';
@@ -70,6 +71,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,
+  '/tools': Tools,
   '/usage': Usage,
   '/users': Users,
   '/voice/desktop': VoiceDesktop,

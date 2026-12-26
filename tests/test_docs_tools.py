@@ -94,7 +94,7 @@ def test_public_and_admin_reads_use_the_same_library_visibility(docs_gateway):
 def test_every_tool_works_through_settings_try_a_tool(docs_gateway):
     server, _, _ = docs_gateway
     sign_in(server,'jordan')
-    assert 'Try a tool' in server.get('/tools').text
+    assert server.get('/api/v1/tools').status_code == 200  # Try a tool sends each call below
     examples = {
         'list_topics':{}, 'search':{'q':'chat'}, 'read':{'url':'/docs/web-app/chat','anchor':'chat-options'},
         'find_endpoint':{'q':'/v1/responses'}, 'lookup_setting':{'q':'chat_keep_days'},
@@ -102,10 +102,10 @@ def test_every_tool_works_through_settings_try_a_tool(docs_gateway):
         'code_symbol':{'module':'loadcoach/users.py','symbol':'Users.sign_in'},
     }
     for name, arguments in examples.items():
-        response = server.post('/tools/message',json={'toolset':'docs','message':{
+        response = server.post('/api/v1/tools/message',json={'toolset':'docs','message':{
             'id':1,'method':'tools/call','params':{'name':'docs__'+name,'arguments':arguments}}})
         assert response.status_code == 200, (name,response.text)
-        data = result_data(response.json())
+        data = result_data(response.json()['answer'])
         assert data
         if 'text' in data:
             assert len(data['text']) <= 8000

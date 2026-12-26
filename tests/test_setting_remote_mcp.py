@@ -245,14 +245,15 @@ def test_remote_editor_native_empty_error_secret_and_offline_states(remote_conso
             playwright.expect(page.get_by_text('No site-managed remote servers.',exact=True)).to_be_visible()
             page.locator('#remote-new-name').fill('sample');page.locator('#remote-new-url').fill('http://localhost:9/mcp')
             page.get_by_role('button',name='Add server',exact=True).click()
-            playwright.expect(page.locator('.said-box')).to_contain_text('private server key')
+            playwright.expect(page.locator('#remote-servers').get_by_text('private server key',exact=False)).to_be_visible()
             assert page.locator('#remote-new-key').input_value()==''
-            # Native save through the same route uses a deliberately unreachable local receiver.
-            response=console.post('/tools/remotes',data={'operation':'save','name':'sample','url':'http://127.0.0.1:9/mcp',
-                'description':'Local receiver test','level':'normal','credential':'fake-ui-private'})
-            assert response.status_code==200,response.text
+            # A save through the same route uses a deliberately unreachable local receiver.
+            response=console.post('/api/v1/tools/remotes',json={'operation':'save','name':'sample','server':{'url':'http://127.0.0.1:9/mcp',
+                'description':'Local receiver test','level':'normal'},'credential':'fake-ui-private'})
+            assert response.status_code==200 and response.json()=={'said':'Remote server updated.'},response.text
             page.goto('http://console.test/tools')
-            assert 'fake-ui-private' not in page.content()
+            playwright.expect(page.locator('#remote-sample-url')).to_have_value('http://127.0.0.1:9/mcp')
+            assert 'fake-ui-private' not in page.content() and 'fake-ui-private' not in console.get('/api/v1/tools').text
             assert page.locator('#remote-sample-key').input_value()==''
             page.locator('#settings-search').fill('no-such-remote-setting')
             playwright.expect(page.locator('[data-settings-no-match]')).to_be_visible()
@@ -268,9 +269,9 @@ def test_remote_editor_native_empty_error_secret_and_offline_states(remote_conso
                 page.goto('http://console.test/tools')
                 playwright.expect(page.get_by_text('The control node tool service is unavailable.',exact=False)).to_be_visible()
                 assert page.locator('#remote-new-name').count()==0
-                failed=console.post('/tools/remotes',data={'operation':'save','name':'not-queued','url':'http://127.0.0.1:9/mcp',
-                    'level':'normal','credential':'fake-must-not-save'})
-                assert failed.status_code==503
+                failed=console.post('/api/v1/tools/remotes',json={'operation':'save','name':'not-queued','server':{'url':'http://127.0.0.1:9/mcp',
+                    'level':'normal'},'credential':'fake-must-not-save'})
+                assert failed.status_code==503 and failed.json()['error']['code']=='dependency_unavailable'
                 assert 'not-queued' not in caller.compute.state.remote_settings.values()
                 assert not caller.compute.state.remote_settings.keys.status('not-queued')['saved']
                 assert 'fake-must-not-save' not in failed.text
@@ -301,9 +302,9 @@ def test_postgresql_remote_metadata_and_secret_isolation(postgres,tmp_path):
 def test_ordinary_manager_has_no_remote_editor_or_write_access(remote_console):
     console,caller=remote_console
     console.cookies.set('weightroom',caller.test_headers['admin']['authorization'][7:])
-    response=console.get('/tools')
-    assert response.status_code==200 and 'id="remote-servers"' not in response.text
-    assert console.post('/tools/remotes',data={'operation':'save'}).status_code==403
+    found=console.get('/api/v1/tools')
+    assert found.status_code==200 and found.json()['remote'] is None and found.json()['web_credentials'] is None
+    assert console.post('/api/v1/tools/remotes',json={'operation':'save'}).status_code==403
 
 
 def test_registered_mcp_app_receives_only_call_assertions(tmp_path, monkeypatch):

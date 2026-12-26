@@ -29,7 +29,8 @@ def test_toollocker_setup_guide_is_available_without_compute_and_stays_private(d
     browser, switch, _ = desk
     sign_in(browser, 'jordan')
     switch.off = True
-    assert 'href="/docs/modules/toollocker"' in browser.get('/tools').text
+    assert browser.get('/tools').status_code == 200  # the React page, which links the guide:
+    assert 'href="/docs/modules/toollocker"' in (Path(__file__).parents[1] / 'web/src/pages/Tools.tsx').read_text()
     response = browser.get('/docs/modules/toollocker')
     assert response.status_code == 200
     for anchor in ('requirements', 'install-toollocker-on-the-control-node', 'verify-the-connection', 'add-a-python-tool', 'troubleshooting'):

@@ -381,13 +381,13 @@ def test_system_logs_selection_refresh_and_tools_console(desk_with_machine, tmp_
         if path == '/api/v1/ask':
             sent.append(json.loads(route.request.post_data))
             route.fulfill(status=200, content_type='application/json', body=json.dumps({'content': 'Mock answer', 'reasoning': '', 'number': None, 'model': 'sample'})); return True
-        if path == '/tools/message':
+        if path == '/api/v1/tools/message':
             message = json.loads(route.request.post_data)['message']; tools.append(message)
             result = {'protocolVersion': '2025-06-18'} if message['method'] == 'initialize' else (
                 {'tools': [{'name': 'files__read', 'description': 'Read a file', 'inputSchema': {'type': 'object', 'properties': {'path': {'type': 'string'}}, 'required': ['path']}}]}
                 if message['method'] == 'tools/list' else {'content': [{'type': 'text', 'text': 'example contents'}]})
-            route.fulfill(status=200, content_type='application/json', headers={'mcp-session-id': 'mock'},
-                          body=json.dumps({'jsonrpc': '2.0', 'id': message['id'], 'result': result})); return True
+            route.fulfill(status=200, content_type='application/json',
+                          body=json.dumps({'answer': {'jsonrpc': '2.0', 'id': message['id'], 'result': result}, 'session': 'mock'})); return True
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server, capture=capture)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))

@@ -634,12 +634,12 @@ def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch)
     original = Jinja2Templates.TemplateResponse
 
     def broken_page(self, request, name, *args, **kwargs):
-        if name == 'tools.html':
+        if name == 'backups.html':
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
     monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_page)
-    failed = server.get('/tools')
+    failed = server.get('/backups')
     assert failed.status_code == 500 and 'Something went wrong' in failed.text
     assert failed.headers['x-request-id'] in failed.text
     assert 'private exception details' not in failed.text and 'jordan</summary>' in failed.text

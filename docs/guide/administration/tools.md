@@ -14,6 +14,11 @@ Inspect tool servers, access levels, sets and real connection checks.
 2. Use **Tool levels** and **Tool sets** to narrow access. Save the intended section.
 3. Under **Try a tool**, select a set/tool, inspect its schema, supply arguments and run it. Results use the signed-in caller.
 
+**Find a setting** and **Changed only** filter the tool settings, the remote servers and the web search key, and stay
+in the address. What is typed in **Tool levels**, **Tool sets** or a remote server stays on the page until it is
+saved, marked **Unsaved changes.**; each save says beside its button whether it was taken. A tool set without tools is
+refused before anything is sent.
+
 Typed fields show and check the schema's numeric range, text length and pattern before a call, so an out-of-range value is named without a round trip. The tool server still validates every argument; other schema rules, and anything sent as raw JSON, are checked only there. The same fields are used in Tool chat.
 
 ## Options

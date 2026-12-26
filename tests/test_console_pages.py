@@ -265,14 +265,16 @@ def test_tools_configuration_and_access(desk):
         store.db.execute('CREATE TABLE IF NOT EXISTS tool_schemas (tool TEXT PRIMARY KEY, schema TEXT NOT NULL)')
         store.db.execute('INSERT INTO tool_schemas VALUES (?, ?)', ('files__read', json.dumps({'name': 'read', 'description': 'Read a file'})))
     sign_in(browser, 'jordan')
-    page = browser.get('/tools')
-    assert page.status_code == 200 and 'files__read' in page.text and '/mcp/reading' in page.text
-    assert 'Try a tool' in page.text and 'Tool service settings' in page.text
-    assert 'name="key"' not in page.text
-    assert browser.post('/tools/message', json={'message': {'method': 'unknown'}}).status_code == 400
+    assert browser.get('/tools').status_code == 200  # the React page
+    found = browser.get('/api/v1/tools').json()
+    assert [tool['name'] for tool in found['tools']] == ['files__read'] and found['toolsets'] == {'reading': ['files__*']}
+    assert found['call_timeout'] == 30 and found['servers'][0]['target'] == 'python -m toollocker.tools.files'
+    assert 'reading' in found['try_sets'] and found['remote'] is None and found['web_credentials'] is None
+    assert browser.post('/api/v1/tools/message', json={'message': {'method': 'unknown'}}).status_code == 400
     sign_in(browser, 'pat')
     assert browser.get('/tools').status_code == 403
-    assert browser.post('/tools/message', json={'message': {'method': 'tools/list'}}).status_code == 403
+    assert browser.get('/api/v1/tools').status_code == 403
+    assert browser.post('/api/v1/tools/message', json={'message': {'method': 'tools/list'}}).status_code == 403
 
 
 def test_tool_messages_use_the_session_identity(desk, tmp_path):
@@ -287,17 +289,17 @@ def test_tool_messages_use_the_session_identity(desk, tmp_path):
                              tools_client=httpx.AsyncClient(transport=httpx.MockTransport(tool_service), base_url='http://tools'))) as browser:
         sign_in(browser, 'jordan')
         session_key = browser.cookies['weightroom']
-        response = browser.post('/tools/message', json={'message': {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'},
-                                                       'toolset': 'reading', 'mcp-session-id': 'session-1'})
-        assert response.status_code == 200 and response.headers['mcp-session-id'] == 'session-1'
+        response = browser.post('/api/v1/tools/message', json={'message': {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'},
+                                                              'toolset': 'reading', 'mcp-session-id': 'session-1'})
+        assert response.status_code == 200 and response.json() == {'answer': {'jsonrpc': '2.0', 'id': 1, 'result': {'tools': []}}, 'session': 'session-1'}
         calls = [request for request in forwarded if request.url.path == '/mcp/reading']
         assert len(calls) == 1
         assert calls[0].url.path == '/mcp/reading'
         assert calls[0].headers['authorization'] == 'Bearer ' + session_key
         assert calls[0].headers['mcp-session-id'] == 'session-1'
-        assert session_key not in response.text and session_key not in browser.get('/tools').text
+        assert session_key not in response.text and session_key not in browser.get('/api/v1/tools').text
         for toolset in ['../private', '/reading', 'reading?key=secret']:
-            assert browser.post('/tools/message', json={'message': {'method': 'tools/list'}, 'toolset': toolset}).status_code == 400
+            assert browser.post('/api/v1/tools/message', json={'message': {'method': 'tools/list'}, 'toolset': toolset}).status_code == 400
         assert len([request for request in forwarded if request.url.path != '/mcp']) == 1
 
 

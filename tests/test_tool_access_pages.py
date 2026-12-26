@@ -20,22 +20,27 @@ def test_tool_levels_and_tool_sets_are_changed_on_the_tools_page(desk, tmp_path)
         log.db.execute("INSERT INTO tool_schemas VALUES (?, ?)", (name, json.dumps({"name": name})))
     sign_in(browser, "jordan")
 
-    page = browser.get("/tools").text
-    assert "the NAS" in page and "http://nas:9100/mcp" in page and "as its server (sensitive)" in page and 'name="set:reading"' in page
+    found = browser.get("/api/v1/tools").json()
+    server = next(row for row in found["servers"] if row["name"] == "nas")
+    assert server["description"] == "the NAS" and server["level"] == "sensitive"
+    assert server["target"] == "http://nas:9100/mcp" and found["toolsets"] == {"reading": ["nas__*"]}
+    assert {tool["name"]: (tool["server_level"], tool["level"]) for tool in found["tools"]} == {"nas__list_folder": ("sensitive", ""), "nas__read_file": ("sensitive", "")}
 
-    saved = browser.post("/tools", data={"do": "levels", "level:nas__read_file": "normal", "level:nas__list_folder": ""})
-    assert "Saved." in saved.text and Changes(database).of("toollocker")["tool_levels"] == {"nas__read_file": "normal"}
+    saved = browser.post("/api/v1/tools", json={"do": "levels", "levels": {"nas__read_file": "normal", "nas__list_folder": ""}})
+    assert saved.json()["said"].startswith("Saved.") and Changes(database).of("toollocker")["tool_levels"] == {"nas__read_file": "normal"}
 
-    browser.post("/tools", data={"do": "toolsets", "set:reading": "nas__read_file\nnas__list_folder", "new_set": "code", "new_tools": "code__*, files__read_file"})
+    browser.post("/api/v1/tools", json={"do": "toolsets", "sets": {"reading": ["nas__read_file", "nas__list_folder"], "code": ["code__*", "files__read_file"]}})
     assert Changes(database).of("toollocker")["toolsets"] == {"reading": {"tools": ["nas__read_file", "nas__list_folder"]}, "code": {"tools": ["code__*", "files__read_file"]}}
-    browser.post("/tools", data={"do": "toolsets", "set:reading": "nas__*", "set:code": "code__*", "drop:code": "on"})
+    browser.post("/api/v1/tools", json={"do": "toolsets", "sets": {"reading": ["nas__*"]}})
     assert Changes(database).of("toollocker")["toolsets"] == {"reading": {"tools": ["nas__*"]}}
 
-    bad_name = browser.post("/tools", data={"do": "toolsets", "set:reading": "nas__*", "new_set": "Bad Name", "new_tools": "x"})
-    empty = browser.post("/tools", data={"do": "toolsets", "set:reading": ""})
-    assert bad_name.status_code == empty.status_code == 400 and "needs at least one tool" in empty.text
+    bad_name = browser.post("/api/v1/tools", json={"do": "toolsets", "sets": {"reading": ["nas__*"], "Bad Name": ["x"]}})
+    empty = browser.post("/api/v1/tools", json={"do": "toolsets", "sets": {"reading": []}})
+    assert bad_name.status_code == empty.status_code == 422 and "needs at least one tool" in empty.json()["error"]["message"]
+    assert browser.post("/api/v1/tools", json={"do": "levels", "levels": {"nas__read_file": "secret"}}).status_code == 422
+    assert browser.post("/api/v1/tools", json={"do": "other"}).status_code == 400
     sign_in(browser, "pat")
-    assert browser.post("/tools", data={"do": "levels", "level:nas__read_file": "normal"}).status_code == 403
+    assert browser.post("/api/v1/tools", json={"do": "levels", "levels": {"nas__read_file": "normal"}}).status_code == 403
 
 
 def test_a_group_and_an_account_are_shown_the_tools_typed_on_their_pages(desk):  # noqa: F811

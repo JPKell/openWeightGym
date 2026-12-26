@@ -64,6 +64,7 @@ MIGRATED: tuple[str, ...] = (
     "/system/components",
     "/system/voice/status",
     "/telemetry",
+    "/tools",
     "/usage",
     "/users",
     "/voice/desktop",
@@ -108,6 +109,7 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/groups": ("manage-users|manage-groups", "Your group may not add, change and remove groups, within what one may do oneself."),
     "/output": ("restart-services", "Your account needs the restart-services ability to read system logs."),
     "/plugins/activity": ("front-plugins|front-manage-plugins|see-log", "You may not read adaptor activity."),
+    "/tools": ("manage-settings", "Your account may not manage tools."),
     **{
         path: ("manage-settings", "Your account may not manage settings.")
         for path in (

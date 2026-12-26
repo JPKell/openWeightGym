@@ -4610,53 +4610,107 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return JSONResponse({"name": joined["name"], "machine_key": joined["machine_key"], "restarting": restarting,
                              "front": f"http://{pairing.url_host(pairing.lan_address() if settings.host in pairing.LOOPBACK else request.url.hostname or pairing.lan_address())}:8442", **extra})
 
-    async def tools_page(request: Request, person: Person, said: str = "", failed: bool = False, **unused) -> Response:
-        """Render the authorized tool catalogue and gateway configuration."""
+    def tool_sets_tried(config: dict[str, Any], remotes: dict[str, Any]) -> list[str]:
+        """The tool sets Try a tool offers: each remote server's own set, Docs and Web when they are on, and the named sets."""
+        return list({**{row['toolset']: {} for row in remotes.get('remote_status', {}).get('servers', []) if row.get('toolset') and not row.get('shadowed')},
+                     **({'docs': {}} if config.get('docs_url') else {}), **config.get('toolsets', {}),
+                     **({'web': {}} if config.get('web_search_provider') in ('searxng', 'hosted') else {})})
+
+    async def tools_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/tools`: the tool service for the React Tools page: when it last reported and its call timeout,
+        its servers, the tools' levels (`tools`, each with its server's level and the level chosen for it), the tool sets,
+        the sets Try a tool offers, the recorded tool descriptions, the tool settings in purpose sections, and for a
+        superuser the site-managed remote MCP servers (`remote`) and the web search credential (`web_credentials`).
+        Saved keys are never reported, only whether one is saved and when.
+
+        `POST /api/v1/tools` saves the levels (`{"do": "levels", "levels": {tool: level}}`, a blank level is the
+        server's) or the tool sets (`{"do": "toolsets", "sets": {name: [tools]}}`, the whole list), as one ToolLocker
+        setting each. A set without tools, or a name that is not lowercase letters, digits and dashes, is 422."""
         if 'manage-settings' not in person.can:
-            return page(request, 'refused.html', person, status=403, why='Your account may not manage tools.')
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage tools.")
+        if request.method == 'POST':
+            try:
+                body = json.loads(await request.body() or b'{}')
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or body.get('do') not in ('levels', 'toolsets'):
+                return suite_errors.error_response(400, "bad_request", "Send do as levels or toolsets.")
+            if body['do'] == 'levels':
+                levels = body.get('levels')
+                if not isinstance(levels, dict) or not all(isinstance(name, str) and value in ('', 'normal', 'sensitive', 'restricted') for name, value in levels.items()):
+                    return suite_errors.error_response(422, "validation_failed", "A tool's level is normal, sensitive or restricted, or blank for its server's.")
+                asked: dict[str, Any] = {"tool_levels": {name: value for name, value in levels.items() if value}}
+            else:
+                sets = body.get('sets')
+                if not isinstance(sets, dict) or not all(isinstance(tools, list) and all(isinstance(one, str) for one in tools) for tools in sets.values()):
+                    return suite_errors.error_response(400, "bad_request", "Send sets as an object of tool lists.")
+                for name, tools in sets.items():
+                    if not NAME.fullmatch(name):
+                        return suite_errors.error_response(422, "validation_failed", f"{name}: a tool set's name is lowercase letters, digits and dashes.",
+                                                           {"fields": {name: "Lowercase letters, digits and dashes."}})
+                    if not [one for one in tools if one.strip()]:
+                        return suite_errors.error_response(422, "validation_failed", f"{name}: a tool set needs at least one tool. Remove it to take it away.",
+                                                           {"fields": {name: "List at least one tool."}})
+                asked = {"toolsets": {name: {"tools": [one.strip() for one in tools if one.strip()]} for name, tools in sets.items()}}
+            answer = await ask("POST", "/loadcoach/settings/toollocker", person.key or '', json=asked)
+            if answer.status_code != 200:
+                return service_refusal(answer, 'toollocker')
+            return JSONResponse({'said': 'Saved. The ToolLocker takes it on within a few seconds.'})
         try:
-            found = await fetch(request, person, '/loadcoach/tools')
+            found = await api_fetch(person, '/loadcoach/tools')
         except ServiceUnavailable:
             found = {'program': None, 'tools': []}
         if isinstance(found, Response):
             return found
-        config = {entry['name']: entry['value'] for entry in (found['program'] or {}).get('settings', [])}
-        reported = await ask('GET', '/loadcoach/settings', person.key)
+        program = found['program'] or {}
+        rows = program.get('settings', [])
+        config = {entry['name']: entry['value'] for entry in rows}
+        reported = await ask('GET', '/loadcoach/settings', person.key or '')
         programs = settings_views.filtered(reported.json().get('programs', []), 'tools') if reported.is_success else []
-        for program in programs:
-            program['settings'] = [row for row in program['settings'] if row['name'] not in ('toolsets', 'tool_levels', 'remote_servers')]
+        for one in programs:
+            one['settings'] = [row for row in one['settings'] if row['name'] not in ('toolsets', 'tool_levels', 'remote_servers')]
         from weightroom.remote_views import context as remote_context
-        remotes = await remote_context(tool_http,person)
-        return page(request, 'tools.html', person, status=unused.get('status',400 if failed else 200), **remotes, tool_info=found, tool_config=config, tool_try_sets={**{row['toolset']: {} for row in remotes.get('remote_status', {}).get('servers', []) if row.get('toolset') and not row.get('shadowed')}, **({'docs': {}} if config.get('docs_url') else {}), **config.get('toolsets', {}), **({'web': {}} if config.get('web_search_provider') in ('searxng', 'hosted') else {})}, tool_server_source=next((row.get('source','settings/toollocker.toml') for row in (found['program'] or {}).get('settings',[]) if row['name']=='servers'),'settings/toollocker.toml'), tool_changed={row['name']: bool(row.get('changed')) for row in (found['program'] or {}).get('settings', [])}, programs=programs, settings_return_to='/tools', typed_in=unused.get('typed_in', {}), opened=unused.get('opened', ''),
-                    said=said or request.query_params.get("said", ""), failed=failed)  # fmt: skip
+        remotes = await remote_context(tool_http, person)
+        servers = config.get('servers', {})
+        levels = config.get('tool_levels', {})
+        changed = {row['name']: bool(row.get('changed')) for row in rows}
+        remote = None
+        if remotes.get('remote_admin'):
+            status = remotes['remote_status']
+            remote = {'available': bool(status.get('available')), 'label': remotes['remote_contract'].label,
+                      'credential_label': remotes['remote_credential'].label,
+                      'fields': [{'name': field.name, 'label': field.label, 'kind': field.kind, 'choices': list(field.choices or ()), 'default': field.default}
+                                 for field in remotes['remote_fields']],
+                      'servers': [{**row, 'credential': {'saved': bool(row.get('credential', {}).get('saved')),
+                                                         'changed': settings_views.instant(row.get('credential', {}).get('changed'))}}
+                                  for row in status.get('servers', [])]}
+        return JSONResponse({
+            'seen': settings_views.instant(program.get('seen')) if program else None,
+            'call_timeout': config.get('call_timeout', 120),
+            'servers': [{'name': name, 'description': server.get('description') or '', 'level': server.get('level', 'normal'),
+                         'target': server.get('url') or ' '.join(server.get('command', []))} for name, server in servers.items()],
+            'server_source': next((row.get('source', 'settings/toollocker.toml') for row in rows if row['name'] == 'servers'), 'settings/toollocker.toml'),
+            'tools': [{'name': tool['name'], 'server_level': servers.get(tool['name'].split('__')[0], {}).get('level', 'normal'),
+                       'level': levels.get(tool['name'], ''), 'schema': tool['schema']} for tool in found['tools']],
+            'toolsets': {name: toolset.get('tools', []) for name, toolset in config.get('toolsets', {}).items()},
+            'changed': {'tool_levels': changed.get('tool_levels', False), 'toolsets': changed.get('toolsets', False)},
+            'try_sets': tool_sets_tried(config, remotes),
+            'sections': settings_views.sections_view(programs, THIRD_PARTY_SERVICES),
+            'may_restart': 'restart-services' in person.can,
+            'remote': remote,
+            'web_credentials': settings_views.credentials_view(remotes['web_credentials'], remotes['web_key_status']) if remote is not None else None,
+        }, headers={'Cache-Control': 'no-store'})
 
-    async def change_tools(request: Request, person: Person) -> Response:
-        """Save the tools' own levels, or the tool sets. Each is one of ToolLocker's settings, sent whole."""
-        form = await typed_lists(request)
-        one = lambda field: form.get(field, [""])[-1].strip()  # noqa: E731
-        if one("do") == "levels":  # a level chosen for a tool; one left at its server's is left out
-            asked = {"tool_levels": {name.removeprefix("level:"): values[-1] for name, values in form.items() if name.startswith("level:") and values[-1]}}
-        else:  # tool sets: each kept one with its tools as typed, and a new one if named
-            sets = {name.removeprefix("set:"): {"tools": names_in(values[-1])} for name, values in form.items()
-                    if name.startswith("set:") and f"drop:{name.removeprefix('set:')}" not in form}  # fmt: skip
-            if new := one("new_set"):
-                if not NAME.fullmatch(new) or new in sets:
-                    return await tools_page(request, person, f"{new}: a tool set's name is lowercase letters, digits and dashes, and not one there is.", failed=True)
-                sets[new] = {"tools": names_in(one("new_tools"))}
-            if any(not toolset["tools"] for toolset in sets.values()):
-                return await tools_page(request, person, "A tool set needs at least one tool. Tick Remove to take one away.", failed=True)
-            asked = {"toolsets": sets}
-        answer = await ask("POST", "/loadcoach/settings/toollocker", person.key, json=asked)
-        if answer.status_code != 200:
-            return await tools_page(request, person, answer.json()["error"]["message"], failed=True)
-        return go("/tools?said=" + quote("Saved. The ToolLocker takes it on within a few seconds."))
-
-    async def tools_message(request: Request, person: Person) -> Response:
-        """Forward a tool test as the signed-in person; never expose their session key."""
+    async def tools_message_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/tools/message`: one MCP message of Try a tool (`initialize`, `tools/list` or `tools/call`),
+        sent as the signed-in person to all their tools or one tool set (`toolset`), with an optional
+        `mcp-session-id`, `x-loadcoach-trace` and `x-loadcoach-sensitivity`. ToolLocker's JSON-RPC answer comes back
+        whole as `answer`, with its MCP session as `session`; a refusal is ToolLocker's status and message. The
+        person's key is never exposed."""
         if 'manage-settings' not in person.can:
-            return JSONResponse({'error': 'You may not manage tools.'}, status_code=403)
+            return suite_errors.error_response(403, "forbidden", "You may not manage tools.")
         try:
-            body = await request.json()
+            body = json.loads(await request.body() or b'{}')
             message, toolset = body['message'], body.get('toolset', '')
             if (not isinstance(message, dict) or message.get('method') not in ('initialize', 'tools/list', 'tools/call')
                     or not isinstance(toolset, str) or (toolset and not NAME.fullmatch(toolset))):
@@ -4667,13 +4721,19 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     if not isinstance(value, str):
                         raise ValueError
                     headers[name] = value
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return suite_errors.error_response(400, "bad_request", "Send a valid tool message and tool set.")
+        try:
             answer = await tool_http.post('/mcp' + ('/' + toolset if toolset else ''), json=message, headers=headers)
-            return JSONResponse(answer.json(), status_code=answer.status_code,
-                headers={'mcp-session-id': answer.headers.get('mcp-session-id', ''), 'cache-control': 'no-store'})
-        except (ValueError, KeyError, TypeError):
-            return JSONResponse({'error': 'Send a valid tool message and tool set.'}, status_code=400)
-        except httpx.HTTPError:
-            return JSONResponse({'error': 'ToolLocker is not answering.'}, status_code=503)
+            found = answer.json()
+        except (httpx.HTTPError, ValueError):
+            return suite_errors.error_response(503, "dependency_unavailable", "ToolLocker is not answering.", {"dependency": "toollocker"})
+        if not answer.is_success:
+            said = found.get('error') if isinstance(found, dict) else None
+            message_text = said if isinstance(said, str) else said.get('message') if isinstance(said, dict) else None
+            status = 503 if answer.status_code >= 500 else answer.status_code
+            return suite_errors.error_response(status, API_CODES.get(status, "bad_request"), message_text or f"ToolLocker said {answer.status_code}.")
+        return JSONResponse({'answer': found, 'session': answer.headers.get('mcp-session-id', '')}, headers={'cache-control': 'no-store'})
 
     async def cards_page(request: Request, person: Person) -> Response:
         """Keep existing GPU bookmarks pointing to their controls in Settings."""
@@ -4738,9 +4798,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         settings_return = form.get('return_to', '')
         if not node_return and not voice_return and settings_return in settings_views.RETURNS:
             destination = settings_return
-            if settings_return == '/tools':
-                render_settings = tools_page
-            elif settings_return.startswith('/settings/'):
+            if settings_return.startswith('/settings/'):
                 async def render_settings(request, person, *args, **kwargs):
                     """Render operation feedback on the selected settings surface."""
                     return await settings_page(request, person, *args, settings_section=settings_return.rsplit('/', 1)[-1], **kwargs)
@@ -6968,10 +7026,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/databases/migrations/{profile}/preview", database_migration_preview, "POST"),
             route("/databases/migrations/{profile}/start", database_migration_start, "POST"),
             route("/databases/{machine}/{database}/dump", database_dump),
-            *remote_routes(for_people, tool_http, typed, tools_page, go),
-            route("/tools", tools_page),
-            route("/tools", change_tools, "POST"),
-            route("/tools/message", tools_message, "POST"),
+            *remote_routes(for_people, for_api, tool_http, typed, go),
+            route("/tools", web_page),
+            Route("/api/v1/tools", for_api(tools_api), methods=["GET", "POST"]),
+            Route("/api/v1/tools/message", for_api(tools_message_api), methods=["POST"]),
             route("/cards", cards_page),
             route("/settings/model-files", change_file_locations, "POST"),
             route("/settings/{program}", change_settings, "POST"),

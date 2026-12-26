@@ -69,6 +69,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Compute nodes | `/compute-nodes` | `web/src/pages/ComputeNodes.tsx` with `compute-nodes/Panels.tsx` | `GET /api/v1/compute-nodes` by `compute_nodes_api`; `POST /api/v1/compute-nodes/{gpus,engines,lifecycle,machine-key,pair}`; node settings through `POST /api/v1/settings/{program}` with `node` |
 | Users and Groups | `/users`, `/users/NAME`, `/groups`, `/groups/NAME` | `web/src/pages/Users.tsx`, `Groups.tsx` with `users/Account.tsx`, `users/Policy.tsx`, `users/Parts.tsx` | `GET /api/v1/users` (`users_api`), `/api/v1/groups` (`groups_api`); `POST /api/v1/users`, `/api/v1/users/NAME`, `/api/v1/groups`, `/api/v1/groups/NAME`; the `ACCOUNT` and `GROUP` address patterns |
 | Spending allowances | `/allowances` | `web/src/pages/Allowances.tsx`; the settings sections shared with Settings in `settings/Sections.tsx` | `GET /api/v1/allowances` and `POST /api/v1/allowances` (`allowances_api`); settings saves through `POST /api/v1/settings/{program}` |
+| Tools | `/tools` | `web/src/pages/Tools.tsx`; `components/ToolArguments.tsx` (for Tool chat too) | `GET`/`POST /api/v1/tools` (`tools_api`), `POST /api/v1/tools/message` (`tools_message_api`, replaces `/tools/message`), `POST /api/v1/tools/remotes` (replaces `/tools/remotes[/NAME]`); the web search key keeps its form post |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

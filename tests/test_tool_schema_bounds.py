@@ -19,15 +19,15 @@ def test_typed_tool_arguments_apply_and_describe_schema_bounds(desk):
     calls = []
 
     def capture(route, path):
-        if path == '/tools/message':
+        if path == '/api/v1/tools/message':
             message = json.loads(route.request.post_data)['message']
             if message['method'] == 'tools/call':
                 calls.append(message['params'])
             result = {'protocolVersion': '2025-06-18'} if message['method'] == 'initialize' else (
                 {'tools': [{'name': 'docs__search', 'description': 'Search', 'inputSchema': SCHEMA}]}
                 if message['method'] == 'tools/list' else {'content': [{'type': 'text', 'text': 'found'}]})
-            route.fulfill(status=200, content_type='application/json', headers={'mcp-session-id': 'mock'},
-                          body=json.dumps({'jsonrpc': '2.0', 'id': message['id'], 'result': result}))
+            route.fulfill(status=200, content_type='application/json',
+                          body=json.dumps({'answer': {'jsonrpc': '2.0', 'id': message['id'], 'result': result}, 'session': 'mock'}))
             return True
 
     with playwright.sync_playwright() as engine:
