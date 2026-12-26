@@ -53,7 +53,6 @@ SCOPES = {
 }
 CHALLENGE_SECONDS = 600  # time to sign in on the sign-in page
 CODE_SECONDS = 60  # an authorization code must be exchanged at once
-TICKET_SECONDS = 30  # a hand-over between the console and the issuer
 ID_TOKEN_SECONDS = 300
 VIA = ("sign-in page", "console", "fallback")
 
@@ -959,51 +958,6 @@ class SingleSignOn:
         return row[0] if row else None
 
     # ---- the console --------------------------------------------------------------------------
-
-    def ticket(self, purpose: str, sid: str) -> str:
-        """A short, single-use hand-over between the console's host and the issuer's."""
-        token = secrets.token_urlsafe(32)
-        with self.db:
-            self.db.execute("INSERT INTO sso_tickets (hash,purpose,session,expires) VALUES (?,?,?,?)",
-                            (digest(token), purpose, sid, time.time() + TICKET_SECONDS))
-        return token
-
-    def redeem(self, token: str, purpose: str) -> dict:
-        """Use a ticket once: the shared sign-in it carries."""
-        with self.db:
-            row = self.db.execute("SELECT session FROM sso_tickets WHERE hash=? AND purpose=? AND expires>?",
-                                  (digest(token or ""), purpose, time.time())).fetchone()
-            self.db.execute("DELETE FROM sso_tickets WHERE hash=?", (digest(token or ""),))
-        session = row and self.session_by_id(row[0])
-        if not session:
-            raise Refused("invalid_request", "This hand-over has run out or was already used. Sign in again.", 404)
-        return session
-
-    def console_signed_in(self, name: str, group, code_used: bool, key: str, address: str, agent: str) -> str:
-        """The console's form signed someone in: start a shared sign-in for that session. Returns the ticket that hands it to the issuer."""
-        sid = self.start(name, group, code_used, "console", address, agent)
-        with self.db:
-            self.db.execute("UPDATE keys SET sso=? WHERE hash=?", (sid, digest(key)))
-        return self.ticket("adopt", sid)
-
-    def adopt(self, token: str) -> dict:
-        """The issuer takes over a shared sign-in the console started, as its cookie."""
-        session = self.redeem(token, "adopt")
-        return {"session": self.cookie_for(session["id"]), "expires": session["expires"]}
-
-    def console_ticket(self, cookie: str | None) -> str | None:
-        """For the console's silent sign-in: a ticket for this browser's shared sign-in, or None if there is none."""
-        session = self.session(cookie)
-        return self.ticket("console", session["id"]) if session else None
-
-    def console_session(self, token: str) -> dict:
-        """Redeem a console ticket: an ordinary console session key, ending with the shared sign-in."""
-        session = self.redeem(token, "console")
-        key = self.users.new_key(session["name"], "session", max(1, session["expires"] - time.time()) / 3600)
-        with self.db:
-            self.db.execute("UPDATE keys SET sso=? WHERE hash=?", (session["id"], digest(key)))
-        self.log.add("sso", "signed-in", session["name"], app="Console", via="shared sign-in")
-        return {"key": key, "name": session["name"], "ends": session["expires"]}
 
     def sso_of_key(self, key: str) -> str | None:
         """The shared sign-in a session key was made from, if any."""

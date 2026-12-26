@@ -12,7 +12,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
   "Ported" with the commit, "Verified live" with the date checked on k-srv or the node, and a bug
   that is not fixed during the move as "known, unchanged" in Notes (rule 1).
 
-1481 features; 17 without a test that names them.
+1475 features; 17 without a test that names them.
 
 ## Summary
 
@@ -25,10 +25,10 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | Routes: plugin-worker | 10 | 0 |
 | Routes: spotter | 8 | 0 |
 | Routes: toollocker | 6 | 0 |
-| Routes: turnstile | 255 | 0 |
+| Routes: turnstile | 252 | 0 |
 | Routes: voice | 8 | 0 |
 | Routes: voice-gateway | 12 | 0 |
-| Routes: weightroom | 378 | 0 |
+| Routes: weightroom | 375 | 0 |
 | Settings | 346 | 1 |
 | Abilities | 38 | 0 |
 | Commands | 80 | 0 |
@@ -297,12 +297,12 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `turnstile DELETE /loadcoach/groups/{name}` | `DELETE /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:568 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /loadcoach/groups/{name}` | `DELETE /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:559 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /loadcoach/roles/{name}` | `DELETE /loadcoach/roles/{name}` (JSON; needs manage-models) | turnstile/roles.py:582 | test_batches, test_docs_help, test_model_parallel +10 | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /loadcoach/services/{name}` | `DELETE /loadcoach/services/{name}` (other; needs manage-hosted) | turnstile/app.py:4123 | test_classifiers, test_hosted_front, test_outside +3 | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /loadcoach/sessions/{identifier}` | `DELETE /loadcoach/sessions/{identifier}` (JSON) | turnstile/accounts.py:274 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /loadcoach/users/{name}` | `DELETE /loadcoach/users/{name}` (JSON; needs manage-users) | turnstile/accounts.py:485 | test_app, test_benchmarks, test_front_chat +11 | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /loadcoach/users/{name}/keys/{key_id}` | `DELETE /loadcoach/users/{name}/keys/{key_id}` (JSON) | turnstile/accounts.py:632 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /loadcoach/sessions/{identifier}` | `DELETE /loadcoach/sessions/{identifier}` (JSON) | turnstile/accounts.py:265 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /loadcoach/users/{name}` | `DELETE /loadcoach/users/{name}` (JSON; needs manage-users) | turnstile/accounts.py:476 | test_app, test_benchmarks, test_front_chat +11 | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /loadcoach/users/{name}/keys/{key_id}` | `DELETE /loadcoach/users/{name}/keys/{key_id}` (JSON) | turnstile/accounts.py:623 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /mirrorwall/assets/{identifier}` | `DELETE /mirrorwall/assets/{identifier}` (JSON, file) | mirrorwall/front.py:334 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /mirrorwall/comparisons` | `DELETE /mirrorwall/comparisons` (JSON) | mirrorwall/front.py:587 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /mirrorwall/graphs/{identifier}` | `DELETE /mirrorwall/graphs/{identifier}` (JSON; needs manage-workflows) | mirrorwall/front.py:803 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
@@ -313,8 +313,8 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile DELETE /owg/extraction-presets/{preset}` | `DELETE /owg/extraction-presets/{preset}` (JSON) | turnstile/extractions.py:352 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /owg/extractions/{job}` | `DELETE /owg/extractions/{job}` (JSON) | turnstile/extractions.py:311 | test_app_view, test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /owg/jobs/{identifier}` | `DELETE /owg/jobs/{identifier}` (JSON) | turnstile/media_jobs.py:266 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /owg/sso/apps/{name}` | `DELETE /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:341 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile DELETE /owg/sso/sessions/{sid}` | `DELETE /owg/sso/sessions/{sid}` (JSON) | turnstile/sso_routes.py:432 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /owg/sso/apps/{name}` | `DELETE /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:329 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile DELETE /owg/sso/sessions/{sid}` | `DELETE /owg/sso/sessions/{sid}` (JSON) | turnstile/sso_routes.py:420 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /soundroom/assets/{identifier}` | `DELETE /soundroom/assets/{identifier}` (JSON, file) | soundroom/front.py:353 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /soundroom/voices/{identifier}` | `DELETE /soundroom/voices/{identifier}` (JSON) | soundroom/front.py:529 | test_parity_characterisation, test_voice_gateway | FastAPI router, same path (7) |  |  |  |
 | `turnstile DELETE /turnstile/machines/{name}/model-api/{operation:path}` | `DELETE /turnstile/machines/{name}/model-api/{operation:path}` (JSON) | turnstile/app.py:3566 | test_benchmarks, test_file_model_helpers, test_model_install +2 | FastAPI router, same path (7) |  |  |  |
@@ -326,15 +326,15 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile DELETE /v1/voices/{identifier}` | `DELETE /v1/voices/{identifier}` (JSON) | soundroom/front.py:662 | test_voices_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | turnstile/sso_routes.py:120 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/account-events` | `GET /loadcoach/account-events` (JSON) | turnstile/events.py:284 | test_account_settings, test_dashboard | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/account-notices` | `GET /loadcoach/account-notices` (JSON) | turnstile/accounts.py:288 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/account-notices` | `GET /loadcoach/account-notices` (JSON) | turnstile/accounts.py:279 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/alert-evidence` | `GET /loadcoach/alert-evidence` (JSON; needs manage-settings, mirror-users) | turnstile/roles.py:731 | test_alerts, test_turnstile, test_weightroom | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/allowances` | `GET /loadcoach/allowances` (other) | turnstile/allowances.py:228 | test_allowances | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/batches` | `GET /loadcoach/batches` (JSON) | turnstile/app.py:3125 | test_batches | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/event-choices` | `GET /loadcoach/event-choices` (JSON; needs see-log) | turnstile/events.py:131 | test_console_pages, test_deferred_pages | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/events` | `GET /loadcoach/events` (JSON; needs see-capture, see-log) | turnstile/events.py:60 | test_app, test_chat_restart, test_console_pages +10 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/events/{entry:int}` | `GET /loadcoach/events/{entry:int}` (JSON; needs see-capture, see-log) | turnstile/events.py:143 | test_app | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/groups` | `GET /loadcoach/groups` (JSON; needs manage-groups, manage-users) | turnstile/accounts.py:510 | test_app, test_tool_access | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/me` | `GET /loadcoach/me` (JSON) | turnstile/accounts.py:221 | test_account_settings, test_app, test_app_view +33 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/groups` | `GET /loadcoach/groups` (JSON; needs manage-groups, manage-users) | turnstile/accounts.py:501 | test_app, test_tool_access | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/me` | `GET /loadcoach/me` (JSON) | turnstile/accounts.py:212 | test_account_settings, test_app, test_app_view +33 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/observation-metrics` | `GET /loadcoach/observation-metrics` (JSON; needs see-log) | turnstile/observations.py:90 | test_alert_guidance, test_alerts, test_turnstile | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/observations` | `GET /loadcoach/observations` (JSON; needs see-log) | turnstile/observations.py:17 | test_observability | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/pick` | `GET /loadcoach/pick` (JSON) | turnstile/roles.py:507 | test_model_residency, test_reliability, test_role_evidence +3 | FastAPI router, same path (7) |  |  |  |
@@ -347,10 +347,10 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile GET /loadcoach/roles` | `GET /loadcoach/roles` (JSON; needs manage-models) | turnstile/roles.py:527 | test_role_evidence, test_roles | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/services` | `GET /loadcoach/services` (other; needs manage-hosted) | turnstile/app.py:4123 | test_hosted_front, test_outside | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/services/{name}/models` | `GET /loadcoach/services/{name}/models` (other; needs manage-hosted) | turnstile/app.py:4123 | test_outside | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/sessions` | `GET /loadcoach/sessions` (JSON) | turnstile/accounts.py:274 | test_account_settings, test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/sessions` | `GET /loadcoach/sessions` (JSON) | turnstile/accounts.py:265 | test_account_settings, test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /loadcoach/usage` | `GET /loadcoach/usage` (JSON; needs see-summaries) | turnstile/events.py:260 | test_dashboard, test_deferred_pages, test_turnstile_hardening +1 | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/users` | `GET /loadcoach/users` (JSON; needs manage-users) | turnstile/accounts.py:333 | test_app, test_postgresql, test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /loadcoach/users/{name}` | `GET /loadcoach/users/{name}` (JSON; needs manage-settings, manage-users) | turnstile/accounts.py:337 | test_app, test_benchmarks, test_front_chat +11 | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/users` | `GET /loadcoach/users` (JSON; needs manage-users) | turnstile/accounts.py:324 | test_app, test_postgresql, test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /loadcoach/users/{name}` | `GET /loadcoach/users/{name}` (JSON; needs manage-settings, manage-users) | turnstile/accounts.py:328 | test_app, test_benchmarks, test_front_chat +11 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /mirrorwall/assets` | `GET /mirrorwall/assets` (JSON) | mirrorwall/front.py:304 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /mirrorwall/assets/{identifier}/content` | `GET /mirrorwall/assets/{identifier}/content` (JSON, file) | mirrorwall/front.py:334 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /mirrorwall/assets/{identifier}/thumbnail` | `GET /mirrorwall/assets/{identifier}/thumbnail` (JSON, file) | mirrorwall/front.py:334 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
@@ -376,14 +376,14 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile GET /owg/jobs` | `GET /owg/jobs` (JSON) | turnstile/media_jobs.py:344 | test_video_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /owg/jobs/{identifier}` | `GET /owg/jobs/{identifier}` (JSON) | turnstile/media_jobs.py:266 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /owg/jobs/{identifier}/events` | `GET /owg/jobs/{identifier}/events` (JSON, stream, file) | turnstile/media_jobs.py:301 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/access/accounts/{name}` | `GET /owg/sso/access/accounts/{name}` (JSON; needs superuser) | turnstile/sso_routes.py:363 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/access/groups/{name}` | `GET /owg/sso/access/groups/{name}` (JSON; needs manage-groups, superuser) | turnstile/sso_routes.py:386 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/apps` | `GET /owg/sso/apps` (JSON) | turnstile/sso_routes.py:298 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/apps/{name}` | `GET /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:305 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/access/accounts/{name}` | `GET /owg/sso/access/accounts/{name}` (JSON; needs superuser) | turnstile/sso_routes.py:351 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/access/groups/{name}` | `GET /owg/sso/access/groups/{name}` (JSON; needs manage-groups, superuser) | turnstile/sso_routes.py:374 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/apps` | `GET /owg/sso/apps` (JSON) | turnstile/sso_routes.py:286 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/apps/{name}` | `GET /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:293 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /owg/sso/challenges/{challenge}` | `GET /owg/sso/challenges/{challenge}` (other) | turnstile/sso_routes.py:168 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /owg/sso/config` | `GET /owg/sso/config` (JSON) | turnstile/sso_routes.py:208 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/my-apps` | `GET /owg/sso/my-apps` (JSON) | turnstile/sso_routes.py:353 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /owg/sso/sessions` | `GET /owg/sso/sessions` (JSON) | turnstile/sso_routes.py:419 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/my-apps` | `GET /owg/sso/my-apps` (JSON) | turnstile/sso_routes.py:341 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /owg/sso/sessions` | `GET /owg/sso/sessions` (JSON) | turnstile/sso_routes.py:407 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /soundroom/assets/{identifier}/content` | `GET /soundroom/assets/{identifier}/content` (JSON, file) | soundroom/front.py:353 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /soundroom/preferences` | `GET /soundroom/preferences` (JSON) | soundroom/front.py:850 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /soundroom/state` | `GET /soundroom/state` (JSON; needs manage-models, unlogged) | soundroom/front.py:283 | test_two_machines | FastAPI router, same path (7) |  |  |  |
@@ -413,7 +413,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile GET /turnstile/models` | `GET /turnstile/models` (JSON; needs manage-models) | turnstile/app.py:3198 | test_deferred_pages, test_file_model_helpers, test_image_inventory +2 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /turnstile/models/files` | `GET /turnstile/models/files` (JSON; needs manage-models) | turnstile/app.py:2376 | test_deferred_pages, test_deferred_pages_browser | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /turnstile/models/upscalers` | `GET /turnstile/models/upscalers` (JSON; needs manage-models, manage-workflows) | turnstile/app.py:2385 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile GET /turnstile/notification-feed` | `GET /turnstile/notification-feed` (JSON; needs manage-settings, mirror-users) | turnstile/accounts.py:293 | test_setting_notifications | FastAPI router, same path (7) |  |  |  |
+| `turnstile GET /turnstile/notification-feed` | `GET /turnstile/notification-feed` (JSON; needs manage-settings, mirror-users) | turnstile/accounts.py:284 | test_setting_notifications | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /turnstile/pick` | `GET /turnstile/pick` (JSON) | turnstile/app.py:1598 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /turnstile/ready` | `GET /turnstile/ready` (JSON) | turnstile/app.py:1623 | test_turnstile, test_voice_gateway, test_voice_latency +3 | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /turnstile/settings/history` | `GET /turnstile/settings/history` (JSON; needs manage-settings) | turnstile/events.py:113 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
@@ -438,25 +438,25 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile GET /v1/voices` | `GET /v1/voices` (JSON) | soundroom/front.py:643 | test_voices_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/voices/{identifier}` | `GET /v1/voices/{identifier}` (JSON) | soundroom/front.py:662 | test_voices_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile GET /v1/workflows` | `GET /v1/workflows` (JSON) | turnstile/api_contract.py | test_api_guide, test_evaluation_studio, test_image_workflow_run +2 | FastAPI router, same path (7) |  |  |  |
-| `turnstile PATCH /loadcoach/groups/{name}` | `PATCH /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:532 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
+| `turnstile PATCH /loadcoach/groups/{name}` | `PATCH /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:523 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
 | `turnstile PATCH /owg/extractions/{job}/review` | `PATCH /owg/extractions/{job}/review` (JSON) | turnstile/extractions.py:323 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/allowances` | `POST /loadcoach/allowances` (other) | turnstile/allowances.py:228 | test_allowances | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/groups/{name}` | `POST /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:532 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/groups/{name}/members` | `POST /loadcoach/groups/{name}/members` (JSON; needs manage-users) | turnstile/accounts.py:584 | test_app | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/me` | `POST /loadcoach/me` (JSON; needs manage-settings) | turnstile/accounts.py:259 | test_account_settings, test_app, test_app_view +33 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/groups/{name}` | `POST /loadcoach/groups/{name}` (JSON; needs manage-groups) | turnstile/accounts.py:523 | test_app, test_sso, test_tool_access | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/groups/{name}/members` | `POST /loadcoach/groups/{name}/members` (JSON; needs manage-users) | turnstile/accounts.py:575 | test_app | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/me` | `POST /loadcoach/me` (JSON; needs manage-settings) | turnstile/accounts.py:250 | test_account_settings, test_app, test_app_view +33 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/reliability` | `POST /loadcoach/reliability` (JSON; needs manage-models) | turnstile/roles.py:629 | test_outside, test_reliability | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/requests/{entry:int}/feedback` | `POST /loadcoach/requests/{entry:int}/feedback` (JSON; needs rate-answers) | turnstile/roles.py:685 | test_reliability | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/role-evidence` | `POST /loadcoach/role-evidence` (JSON; needs manage-models) | turnstile/roles.py:538 | test_role_evidence | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/roles/{name}` | `POST /loadcoach/roles/{name}` (JSON; needs manage-models) | turnstile/roles.py:559 | test_batches, test_docs_help, test_model_parallel +10 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/services/{name}` | `POST /loadcoach/services/{name}` (other; needs manage-hosted) | turnstile/app.py:4123 | test_classifiers, test_hosted_front, test_outside +3 | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /loadcoach/services/{name}/key` | `POST /loadcoach/services/{name}/key` (other; needs manage-hosted) | turnstile/app.py:4123 | test_outside, test_source_docs | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/sessions/end-others` | `POST /loadcoach/sessions/end-others` (JSON) | turnstile/accounts.py:274 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/sign-in` | `POST /loadcoach/sign-in` (JSON; needs sign-in) | turnstile/accounts.py:152 | test_app, test_app_view, test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/sign-out` | `POST /loadcoach/sign-out` (JSON) | turnstile/accounts.py:209 | test_app, test_sso, test_voice_phone_registration | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/users` | `POST /loadcoach/users` (JSON; needs manage-users) | turnstile/accounts.py:362 | test_app, test_postgresql, test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/users/{name}` | `POST /loadcoach/users/{name}` (JSON; needs manage-users) | turnstile/accounts.py:386 | test_app, test_benchmarks, test_front_chat +11 | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/users/{name}/keys` | `POST /loadcoach/users/{name}/keys` (JSON) | turnstile/accounts.py:614 | test_app | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /loadcoach/users/{name}/rename` | `POST /loadcoach/users/{name}/rename` (JSON; needs manage-users) | turnstile/accounts.py:448 | test_app, test_front_chat, test_reliability | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/sessions/end-others` | `POST /loadcoach/sessions/end-others` (JSON) | turnstile/accounts.py:265 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/sign-in` | `POST /loadcoach/sign-in` (JSON; needs sign-in) | turnstile/accounts.py:152 | test_app, test_app_view | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/sign-out` | `POST /loadcoach/sign-out` (JSON) | turnstile/accounts.py:200 | test_app, test_voice_phone_registration | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/users` | `POST /loadcoach/users` (JSON; needs manage-users) | turnstile/accounts.py:353 | test_app, test_postgresql, test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/users/{name}` | `POST /loadcoach/users/{name}` (JSON; needs manage-users) | turnstile/accounts.py:377 | test_app, test_benchmarks, test_front_chat +11 | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/users/{name}/keys` | `POST /loadcoach/users/{name}/keys` (JSON) | turnstile/accounts.py:605 | test_app | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /loadcoach/users/{name}/rename` | `POST /loadcoach/users/{name}/rename` (JSON; needs manage-users) | turnstile/accounts.py:439 | test_app, test_front_chat, test_reliability | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /mirrorwall/assets` | `POST /mirrorwall/assets` (JSON; needs unlogged) | mirrorwall/front.py:317 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /mirrorwall/graph-runs/{identifier}/stop` | `POST /mirrorwall/graph-runs/{identifier}/stop` (JSON) | mirrorwall/front.py:1027 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /mirrorwall/graphs` | `POST /mirrorwall/graphs` (JSON; needs manage-workflows) | mirrorwall/front.py:766 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
@@ -469,8 +469,8 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile POST /oauth/revoke` | `POST /oauth/revoke` (other) | turnstile/sso_routes.py:142 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /oauth/token` | `POST /oauth/token` (JSON) | turnstile/sso_routes.py:133 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /oauth/userinfo` | `POST /oauth/userinfo` (JSON) | turnstile/sso_routes.py:152 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/account/password` | `POST /owg/account/password` (JSON) | turnstile/sso_routes.py:463 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/account/second-step` | `POST /owg/account/second-step` (JSON) | turnstile/sso_routes.py:486 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/account/password` | `POST /owg/account/password` (JSON) | turnstile/sso_routes.py:451 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/account/second-step` | `POST /owg/account/second-step` (JSON) | turnstile/sso_routes.py:474 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/assets` | `POST /owg/assets` (JSON) | turnstile/assets.py:206 | test_video_api | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/classifier-tools/classify` | `POST /owg/classifier-tools/classify` (JSON) | turnstile/classifier.py:15 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/extraction-assets` | `POST /owg/extraction-assets` (JSON) | turnstile/extractions.py:266 | test_extraction, test_source_docs | FastAPI router, same path (7) |  |  |  |
@@ -479,18 +479,15 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `turnstile POST /owg/extractions` | `POST /owg/extractions` (JSON) | turnstile/extractions.py:302 | test_extraction, test_extraction_browser, test_source_docs | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/extractions/{job}/cancel` | `POST /owg/extractions/{job}/cancel` (JSON) | turnstile/extractions.py:319 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/jobs/{identifier}/cancel` | `POST /owg/jobs/{identifier}/cancel` (JSON) | turnstile/media_jobs.py:284 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/access/accounts/{name}` | `POST /owg/sso/access/accounts/{name}` (JSON; needs superuser) | turnstile/sso_routes.py:363 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/access/groups/{name}` | `POST /owg/sso/access/groups/{name}` (JSON; needs manage-groups, superuser) | turnstile/sso_routes.py:386 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/adopt` | `POST /owg/sso/adopt` (other) | turnstile/sso_routes.py:252 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/apps/{name}` | `POST /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:313 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/apps/{name}/secret` | `POST /owg/sso/apps/{name}/secret` (JSON) | turnstile/sso_routes.py:329 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/access/accounts/{name}` | `POST /owg/sso/access/accounts/{name}` (JSON; needs superuser) | turnstile/sso_routes.py:351 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/access/groups/{name}` | `POST /owg/sso/access/groups/{name}` (JSON; needs manage-groups, superuser) | turnstile/sso_routes.py:374 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/apps/{name}` | `POST /owg/sso/apps/{name}` (JSON) | turnstile/sso_routes.py:301 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/apps/{name}/secret` | `POST /owg/sso/apps/{name}/secret` (JSON) | turnstile/sso_routes.py:317 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/sso/authorize` | `POST /owg/sso/authorize` (other) | turnstile/sso_routes.py:225 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/sso/challenges/{challenge}/cancel` | `POST /owg/sso/challenges/{challenge}/cancel` (other) | turnstile/sso_routes.py:200 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/sso/challenges/{challenge}/sign-in` | `POST /owg/sso/challenges/{challenge}/sign-in` (JSON; needs sign-in-page) | turnstile/sso_routes.py:174 | test_sso, test_sso_issuer | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/sso/consent` | `POST /owg/sso/consent` (other) | turnstile/sso_routes.py:239 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/console` | `POST /owg/sso/console` (other) | turnstile/sso_routes.py:256 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/console/client` | `POST /owg/sso/console/client` (other) | turnstile/sso_routes.py:264 | test_sso | FastAPI router, same path (7) |  |  |  |
-| `turnstile POST /owg/sso/console/redeem` | `POST /owg/sso/console/redeem` (other) | turnstile/sso_routes.py:260 | test_sso | FastAPI router, same path (7) |  |  |  |
+| `turnstile POST /owg/sso/console/client` | `POST /owg/sso/console/client` (other) | turnstile/sso_routes.py:252 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/sso/end-session` | `POST /owg/sso/end-session` (other) | turnstile/sso_routes.py:244 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /owg/sso/resume` | `POST /owg/sso/resume` (other) | turnstile/sso_routes.py:235 | test_sso | FastAPI router, same path (7) |  |  |  |
 | `turnstile POST /soundroom/assets` | `POST /soundroom/assets` (JSON; needs unlogged) | soundroom/front.py:333 | test_parity_characterisation | FastAPI router, same path (7) |  |  |  |
@@ -587,7 +584,7 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 
 | Id | Feature | Today | Tests | New home | Ported | Verified live | Notes |
 |---|---|---|---|---|---|---|---|
-| `weightroom DELETE /api/v1/chat/{ref}` | `DELETE /api/v1/chat/{ref}` (JSON) | weightroom/app.py:5428 | test_chat_controls, test_classifier_browser, test_classifiers +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom DELETE /api/v1/chat/{ref}` | `DELETE /api/v1/chat/{ref}` (JSON) | weightroom/app.py:5405 | test_chat_controls, test_classifier_browser, test_classifiers +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /chat/extraction/api/{path:path}` | `DELETE /chat/extraction/api/{path:path}` (JSON) | weightroom/extraction_views.py:28 | test_qa_followthrough | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /loadcoach/collections/{collection}` | `DELETE /loadcoach/collections/{collection}` (JSON) | weightroom/knowledge.py:374 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /loadcoach/collections/{collection}/documents/{document}` | `DELETE /loadcoach/collections/{collection}/documents/{document}` (JSON, file) | weightroom/knowledge.py:390 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -596,150 +593,150 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom DELETE /mirrorwall-api/{action:path}` | `DELETE /mirrorwall-api/{action:path}` (other; needs unlogged) | mirrorwall/ui.py:144 | test_generation_canvas, test_image_compare, test_image_studio +8 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /soundroom-api/{action:path}` | `DELETE /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:92 | test_account_settings, test_audio_translations, test_audio_translations_browser +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom DELETE /video-api/{action:path}` | `DELETE /video-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:88 | test_video_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /` | `GET /` (redirect) | weightroom/app.py:1486 | api_shapes, benchmark_clients, chat_clients +347 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | weightroom/sso_views.py:288 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /account` | `GET /account` (page) | weightroom/app.py:6662 | test_account_settings, test_console_browser, test_console_pages +24 | React page (11) |  |  |  |
-| `weightroom GET /account/appearance` | `GET /account/appearance` (page) | weightroom/app.py:6662 | test_account_settings, test_console_browser, test_console_pages +7 | React page (11) |  |  |  |
-| `weightroom GET /account/audio` | `GET /account/audio` (page) | weightroom/app.py:6662 | test_account_settings, test_console_pages, test_platform_services +2 | React page (11) |  |  |  |
-| `weightroom GET /account/keys` | `GET /account/keys` (page) | weightroom/app.py:6662 | test_account_settings, test_console_browser, test_console_pages +2 | React page (11) |  |  |  |
-| `weightroom GET /account/logs` | `GET /account/logs` (page) | weightroom/app.py:6662 | test_account_settings, test_console_pages, test_dashboard +3 | React page (11) |  |  |  |
+| `weightroom GET /` | `GET /` (redirect) | weightroom/app.py:1463 | api_shapes, benchmark_clients, chat_clients +347 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /.well-known/openid-configuration` | `GET /.well-known/openid-configuration` (JSON) | weightroom/sso_views.py:257 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /account` | `GET /account` (page) | weightroom/app.py:6639 | test_account_settings, test_console_browser, test_console_pages +24 | React page (11) |  |  |  |
+| `weightroom GET /account/appearance` | `GET /account/appearance` (page) | weightroom/app.py:6639 | test_account_settings, test_console_browser, test_console_pages +7 | React page (11) |  |  |  |
+| `weightroom GET /account/audio` | `GET /account/audio` (page) | weightroom/app.py:6639 | test_account_settings, test_console_pages, test_platform_services +2 | React page (11) |  |  |  |
+| `weightroom GET /account/keys` | `GET /account/keys` (page) | weightroom/app.py:6639 | test_account_settings, test_console_browser, test_console_pages +2 | React page (11) |  |  |  |
+| `weightroom GET /account/logs` | `GET /account/logs` (page) | weightroom/app.py:6639 | test_account_settings, test_console_pages, test_dashboard +3 | React page (11) |  |  |  |
 | `weightroom GET /account/notices` | `GET /account/notices` (JSON) | weightroom/account_views.py:154 | test_account_settings, test_weightroom | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /account/preferences.json` | `GET /account/preferences.json` (JSON, file) | weightroom/account_views.py:171 | test_account_settings | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /account/privacy` | `GET /account/privacy` (page) | weightroom/app.py:6662 | test_account_settings, test_console_pages, test_setting_notifications +1 | React page (11) |  |  |  |
-| `weightroom GET /account/workspace` | `GET /account/workspace` (page) | weightroom/app.py:6662 | test_account_settings, test_console_pages, test_mirrorwall +1 | React page (11) |  |  |  |
-| `weightroom GET /alerts` | `GET /alerts` (page) | weightroom/app.py:6662 | test_alert_desk, test_alert_guidance, test_alerts +6 | React page (11) |  |  |  |
-| `weightroom GET /allowances` | `GET /allowances` (page) | weightroom/app.py:6662 | test_allowances, test_console_pages, test_setting_spending +1 | React page (11) |  |  |  |
-| `weightroom GET /api/v1/account` | `GET /api/v1/account` (JSON; needs front-phone) | weightroom/app.py:1819 | test_account_settings, test_rebrand, test_review_regressions +5 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/account/logs` | `GET /api/v1/account/logs` (JSON; needs hosted) | weightroom/app.py:1899 | test_account_settings, test_dashboard, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /account/privacy` | `GET /account/privacy` (page) | weightroom/app.py:6639 | test_account_settings, test_console_pages, test_setting_notifications +1 | React page (11) |  |  |  |
+| `weightroom GET /account/workspace` | `GET /account/workspace` (page) | weightroom/app.py:6639 | test_account_settings, test_console_pages, test_mirrorwall +1 | React page (11) |  |  |  |
+| `weightroom GET /alerts` | `GET /alerts` (page) | weightroom/app.py:6639 | test_alert_desk, test_alert_guidance, test_alerts +6 | React page (11) |  |  |  |
+| `weightroom GET /allowances` | `GET /allowances` (page) | weightroom/app.py:6639 | test_allowances, test_console_pages, test_setting_spending +1 | React page (11) |  |  |  |
+| `weightroom GET /api/v1/account` | `GET /api/v1/account` (JSON; needs front-phone) | weightroom/app.py:1796 | test_account_settings, test_rebrand, test_review_regressions +5 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/account/logs` | `GET /api/v1/account/logs` (JSON; needs hosted) | weightroom/app.py:1876 | test_account_settings, test_dashboard, test_weightroom | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/account/{page}` | `GET /api/v1/account/{page}` (JSON; needs manage-models, manage-settings) | weightroom/account_views.py:76 | test_account_settings, test_dashboard, test_mirrorwall +4 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/alerts` | `GET /api/v1/alerts` (JSON, stream, file; needs manage-settings) | weightroom/app.py:7106 | test_alert_desk, test_alert_guidance, test_alerts | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/allowances` | `GET /api/v1/allowances` (JSON; needs manage-settings, restart-services) | weightroom/app.py:5501 | test_allowances, test_setting_spending | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/apps` | `GET /api/v1/apps` (JSON; needs manage-settings) | weightroom/app.py:1579 | test_suite_apps | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/alerts` | `GET /api/v1/alerts` (JSON, stream, file; needs manage-settings) | weightroom/app.py:7083 | test_alert_desk, test_alert_guidance, test_alerts | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/allowances` | `GET /api/v1/allowances` (JSON; needs manage-settings, restart-services) | weightroom/app.py:5478 | test_allowances, test_setting_spending | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/apps` | `GET /api/v1/apps` (JSON; needs manage-settings) | weightroom/app.py:1556 | test_suite_apps | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/audio-models` | `GET /api/v1/audio-models` (JSON; needs manage-models) | soundroom/ui.py:79 | test_audio_models_browser, test_platform_services, test_soundroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/backups` | `GET /api/v1/backups` (JSON; needs manage-settings) | weightroom/app.py:3497 | test_alerts, test_schedules, test_source_docs +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/backups/{backup_id}` | `GET /api/v1/backups/{backup_id}` (JSON; needs manage-settings) | weightroom/app.py:3618 | test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/batches` | `GET /api/v1/batches` (JSON, file) | weightroom/app.py:3162 | test_batches_browser, test_console_pages, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/benchmarks/run/{number}` | `GET /api/v1/benchmarks/run/{number}` (JSON) | weightroom/app.py:2294 | test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/benchmarks/{section}` | `GET /api/v1/benchmarks/{section}` (JSON; needs stop) | weightroom/app.py:2259 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_manage_browser +14 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/chat` | `GET /api/v1/chat` (JSON, file; needs unlogged) | weightroom/app.py:5396 | test_account_settings, test_chat_controls, test_plugin_front +5 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/backups` | `GET /api/v1/backups` (JSON; needs manage-settings) | weightroom/app.py:3474 | test_alerts, test_schedules, test_source_docs +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/backups/{backup_id}` | `GET /api/v1/backups/{backup_id}` (JSON; needs manage-settings) | weightroom/app.py:3595 | test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/batches` | `GET /api/v1/batches` (JSON, file) | weightroom/app.py:3139 | test_batches_browser, test_console_pages, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/benchmarks/run/{number}` | `GET /api/v1/benchmarks/run/{number}` (JSON) | weightroom/app.py:2271 | test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/benchmarks/{section}` | `GET /api/v1/benchmarks/{section}` (JSON; needs stop) | weightroom/app.py:2236 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_manage_browser +14 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/chat` | `GET /api/v1/chat` (JSON, file; needs unlogged) | weightroom/app.py:5373 | test_account_settings, test_chat_controls, test_plugin_front +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/chat/classifier/{action}` | `GET /api/v1/chat/classifier/{action}` (JSON; needs manage-models) | weightroom/classifier_views.py:42 | test_classifier_browser, test_classifiers, test_qa_followthrough | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/chat/tools` | `GET /api/v1/chat/tools` (JSON) | weightroom/app.py:5119 | test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/chat/tools/{operation:path}` | `GET /api/v1/chat/tools/{operation:path}` (JSON) | weightroom/app.py:5135 | test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/chat/{ref}` | `GET /api/v1/chat/{ref}` (JSON) | weightroom/app.py:5428 | test_chat_controls, test_classifier_browser, test_classifiers +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/chat/{ref}/stream` | `GET /api/v1/chat/{ref}/stream` (stream) | weightroom/app.py:5445 | test_chat_controls, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/chat/tools` | `GET /api/v1/chat/tools` (JSON) | weightroom/app.py:5096 | test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/chat/tools/{operation:path}` | `GET /api/v1/chat/tools/{operation:path}` (JSON) | weightroom/app.py:5112 | test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/chat/{ref}` | `GET /api/v1/chat/{ref}` (JSON) | weightroom/app.py:5405 | test_chat_controls, test_classifier_browser, test_classifiers +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/chat/{ref}/stream` | `GET /api/v1/chat/{ref}/stream` (stream) | weightroom/app.py:5422 | test_chat_controls, test_weightroom | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/civitai` | `GET /api/v1/civitai` (JSON; needs manage-models, manage-settings) | mirrorwall/ui.py:279 | test_platform_services | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/cloud-apis` | `GET /api/v1/cloud-apis` (JSON; needs manage-hosted) | weightroom/app.py:3237 | test_bookmarkable_views, test_cloud_apis_browser, test_console_browser +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/cloud-apis/{name}/models` | `GET /api/v1/cloud-apis/{name}/models` (JSON; needs manage-hosted) | weightroom/app.py:3271 | test_outside_page | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/collections` | `GET /api/v1/collections` (JSON) | weightroom/app.py:5176 | test_collection_pages, test_evaluation_studio, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/collections/{collection}` | `GET /api/v1/collections/{collection}` (JSON) | weightroom/app.py:5176 | test_collection_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/collections/{collection}/sources/{chunk}` | `GET /api/v1/collections/{collection}/sources/{chunk}` (JSON) | weightroom/app.py:5268 | test_collection_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/components` | `GET /api/v1/components` (JSON; needs manage-settings, restart-services) | weightroom/app.py:6841 | test_components | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/compute-nodes` | `GET /api/v1/compute-nodes` (JSON; needs manage-settings, restart-services, superuser) | weightroom/app.py:4601 | front_helpers, test_cards, test_compute_nodes_browser +7 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/databases/{operation:path}` | `GET /api/v1/databases/{operation:path}` (JSON; needs manage-settings) | weightroom/app.py:3722 | test_database_console, test_database_migration, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/docs` | `GET /api/v1/docs` (other) | weightroom/app.py:6815 | test_console_pages, test_doc_markdown, test_docs_browser +4 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/cloud-apis` | `GET /api/v1/cloud-apis` (JSON; needs manage-hosted) | weightroom/app.py:3214 | test_bookmarkable_views, test_cloud_apis_browser, test_console_browser +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/cloud-apis/{name}/models` | `GET /api/v1/cloud-apis/{name}/models` (JSON; needs manage-hosted) | weightroom/app.py:3248 | test_outside_page | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/collections` | `GET /api/v1/collections` (JSON) | weightroom/app.py:5153 | test_collection_pages, test_evaluation_studio, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/collections/{collection}` | `GET /api/v1/collections/{collection}` (JSON) | weightroom/app.py:5153 | test_collection_pages | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/collections/{collection}/sources/{chunk}` | `GET /api/v1/collections/{collection}/sources/{chunk}` (JSON) | weightroom/app.py:5245 | test_collection_pages | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/components` | `GET /api/v1/components` (JSON; needs manage-settings, restart-services) | weightroom/app.py:6818 | test_components | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/compute-nodes` | `GET /api/v1/compute-nodes` (JSON; needs manage-settings, restart-services, superuser) | weightroom/app.py:4578 | front_helpers, test_cards, test_compute_nodes_browser +7 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/databases/{operation:path}` | `GET /api/v1/databases/{operation:path}` (JSON; needs manage-settings) | weightroom/app.py:3699 | test_database_console, test_database_migration, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/docs` | `GET /api/v1/docs` (other) | weightroom/app.py:6792 | test_console_pages, test_doc_markdown, test_docs_browser +4 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/docs/ask` | `GET /api/v1/docs/ask` (JSON; needs manage-settings, use-tools) | weightroom/docs_help.py:105 | test_docs_help | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/docs/gaps` | `GET /api/v1/docs/gaps` (JSON; needs manage-settings) | weightroom/docs_help.py:181 | test_docs_help | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/docs/{section}` | `GET /api/v1/docs/{section}` (other) | weightroom/app.py:6815 | test_console_pages, test_docs_help, test_docs_library +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/docs/{section}/{topic}` | `GET /api/v1/docs/{section}/{topic}` (other) | weightroom/app.py:6815 | test_console_pages, test_docs_library, test_source_docs | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/downloads` | `GET /api/v1/downloads` (JSON) | weightroom/app.py:6597 | test_deferred_pages, test_platform_services, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/dry-fit` | `GET /api/v1/dry-fit` (JSON) | weightroom/app.py:2628 | test_fit_page, test_loadouts_browser, test_model_order +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/dry-fit/roles` | `GET /api/v1/dry-fit/roles` (JSON) | weightroom/app.py:2655 | test_fit_page | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/file` | `GET /api/v1/file` (JSON) | weightroom/app.py:6416 | test_file_inspector, test_file_library, test_file_model_helpers +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/files` | `GET /api/v1/files` (JSON) | weightroom/app.py:6270 | test_deferred_pages, test_file_index, test_file_inspector +4 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/fingerprints` | `GET /api/v1/fingerprints` (JSON; needs see-log) | weightroom/app.py:3807 | test_fingerprints, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/groups` | `GET /api/v1/groups` (JSON; needs manage-groups, manage-users, see-log) | weightroom/app.py:6077 | front_helpers, test_benchmark_pages, test_groups_browser +4 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/hub` | `GET /api/v1/hub` (JSON; needs manage-models) | weightroom/app.py:6532 | test_front_artifacts, test_model_discovery, test_platform_services +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/log` | `GET /api/v1/log` (JSON, file; needs stop) | weightroom/app.py:5542 | test_batch_history, test_collection_pages, test_log_workspace +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/log/choices` | `GET /api/v1/log/choices` (JSON; needs see-log) | weightroom/app.py:5613 | test_log_workspace, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/log/{number:int}` | `GET /api/v1/log/{number:int}` (JSON; needs manage-models, restart-services) | weightroom/app.py:5695 | test_diagnostic_models, test_log_workspace, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/docs/{section}` | `GET /api/v1/docs/{section}` (other) | weightroom/app.py:6792 | test_console_pages, test_docs_help, test_docs_library +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/docs/{section}/{topic}` | `GET /api/v1/docs/{section}/{topic}` (other) | weightroom/app.py:6792 | test_console_pages, test_docs_library, test_source_docs | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/downloads` | `GET /api/v1/downloads` (JSON) | weightroom/app.py:6574 | test_deferred_pages, test_platform_services, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/dry-fit` | `GET /api/v1/dry-fit` (JSON) | weightroom/app.py:2605 | test_fit_page, test_loadouts_browser, test_model_order +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/dry-fit/roles` | `GET /api/v1/dry-fit/roles` (JSON) | weightroom/app.py:2632 | test_fit_page | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/file` | `GET /api/v1/file` (JSON) | weightroom/app.py:6393 | test_file_inspector, test_file_library, test_file_model_helpers +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/files` | `GET /api/v1/files` (JSON) | weightroom/app.py:6247 | test_deferred_pages, test_file_index, test_file_inspector +4 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/fingerprints` | `GET /api/v1/fingerprints` (JSON; needs see-log) | weightroom/app.py:3784 | test_fingerprints, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/groups` | `GET /api/v1/groups` (JSON; needs manage-groups, manage-users, see-log) | weightroom/app.py:6054 | front_helpers, test_benchmark_pages, test_groups_browser +4 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/hub` | `GET /api/v1/hub` (JSON; needs manage-models) | weightroom/app.py:6509 | test_front_artifacts, test_model_discovery, test_platform_services +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/log` | `GET /api/v1/log` (JSON, file; needs stop) | weightroom/app.py:5519 | test_batch_history, test_collection_pages, test_log_workspace +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/log/choices` | `GET /api/v1/log/choices` (JSON; needs see-log) | weightroom/app.py:5590 | test_log_workspace, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/log/{number:int}` | `GET /api/v1/log/{number:int}` (JSON; needs manage-models, restart-services) | weightroom/app.py:5672 | test_diagnostic_models, test_log_workspace, test_weightroom | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/media-models` | `GET /api/v1/media-models` (JSON; needs manage-models, manage-workflows) | mirrorwall/ui.py:67 | test_mirrorwall, test_platform_services, test_video_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/models` | `GET /api/v1/models` (JSON; needs front-manage-plugins, manage-models) | weightroom/app.py:2450 | test_audio_model_install_browser, test_context, test_deferred_pages +11 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/models/editor` | `GET /api/v1/models/editor` (JSON; needs manage-models) | weightroom/app.py:2494 | test_deferred_pages, test_deferred_pages_browser, test_inference_engines +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/models/{name:path}` | `GET /api/v1/models/{name:path}` (JSON) | weightroom/app.py:2847 | model_form, test_deferred_pages, test_deferred_pages_browser +5 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/output` | `GET /api/v1/output` (JSON; needs restart-services) | weightroom/app.py:5763 | test_console_pages, test_diagnostic_models, test_system_logs +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/models` | `GET /api/v1/models` (JSON; needs front-manage-plugins, manage-models) | weightroom/app.py:2427 | test_audio_model_install_browser, test_context, test_deferred_pages +11 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/models/editor` | `GET /api/v1/models/editor` (JSON; needs manage-models) | weightroom/app.py:2471 | test_deferred_pages, test_deferred_pages_browser, test_inference_engines +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/models/{name:path}` | `GET /api/v1/models/{name:path}` (JSON) | weightroom/app.py:2824 | model_form, test_deferred_pages, test_deferred_pages_browser +5 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/output` | `GET /api/v1/output` (JSON; needs restart-services) | weightroom/app.py:5740 | test_console_pages, test_diagnostic_models, test_system_logs +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/plugins` | `GET /api/v1/plugins` (JSON) | weightroom/plugin_pages.py:53 | test_front_artifacts, test_plugin_front | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/plugins/activity` | `GET /api/v1/plugins/activity` (JSON, stream, file; needs front-manage-plugins) | weightroom/plugin_pages.py:182 | test_plugin_activity, test_plugin_front | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/plugins/{plugin}` | `GET /api/v1/plugins/{plugin}` (JSON) | weightroom/plugin_pages.py:65 | test_plugin_activity, test_plugin_front | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/plugins/{plugin}/instances/{instance}` | `GET /api/v1/plugins/{plugin}/instances/{instance}` (JSON) | weightroom/plugin_pages.py:101 | test_plugin_front | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/reliability` | `GET /api/v1/reliability` (JSON, file) | weightroom/app.py:5628 | test_reliability_pages, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/requests` | `GET /api/v1/requests` (JSON, file) | weightroom/app.py:1657 | test_console_pages, test_observability, test_qa_followthrough +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/requests/{number:int}` | `GET /api/v1/requests/{number:int}` (JSON, file; needs manage-models, restart-services) | weightroom/app.py:1743 | test_console_pages, test_reliability_pages, test_request_diagnostics_pages +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/reliability` | `GET /api/v1/reliability` (JSON, file) | weightroom/app.py:5605 | test_reliability_pages, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/requests` | `GET /api/v1/requests` (JSON, file) | weightroom/app.py:1634 | test_console_pages, test_observability, test_qa_followthrough +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/requests/{number:int}` | `GET /api/v1/requests/{number:int}` (JSON, file; needs manage-models, restart-services) | weightroom/app.py:1720 | test_console_pages, test_reliability_pages, test_request_diagnostics_pages +2 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/responses` | `GET /api/v1/responses` (JSON) | weightroom/response_views.py:52 | test_response_storage | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/responses/{identifier}` | `GET /api/v1/responses/{identifier}` (JSON) | weightroom/response_views.py:94 | test_response_storage | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/roles` | `GET /api/v1/roles` (JSON; needs manage-models) | weightroom/app.py:3357 | test_roles_page | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/schedules` | `GET /api/v1/schedules` (JSON; needs manage-settings) | weightroom/app.py:6947 | test_schedule_studio, test_schedules, test_setting_chat_retention +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/schedules/timing` | `GET /api/v1/schedules/timing` (JSON; needs manage-settings) | weightroom/app.py:7014 | test_schedule_studio | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/settings` | `GET /api/v1/settings` (JSON; needs manage-settings, restart-services) | weightroom/app.py:4368 | front_helpers, test_event_log_prune, test_model_image_settings +10 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/settings/history` | `GET /api/v1/settings/history` (JSON; needs manage-settings) | weightroom/app.py:4278 | test_setting_notifications, test_settings_history | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/settings/image` | `GET /api/v1/settings/image` (JSON; needs manage-settings) | weightroom/app.py:4554 | test_model_image_settings | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/settings/machine` | `GET /api/v1/settings/machine` (JSON; needs manage-settings) | weightroom/app.py:4306 | test_settings_history, test_settings_machine, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/shell` | `GET /api/v1/shell` (JSON) | weightroom/app.py:6627 | test_account_settings, test_dashboard, test_platform_services +7 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/status` | `GET /api/v1/status` (JSON; needs clear-line, drain, manage-models, stop, unload) | weightroom/app.py:1490 | test_console_browser, test_console_pages, test_polling_selection +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/strip/stream` | `GET /api/v1/strip/stream` (JSON, stream) | weightroom/app.py:6639 | front_helpers, test_allowances, test_console_browser +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/roles` | `GET /api/v1/roles` (JSON; needs manage-models) | weightroom/app.py:3334 | test_roles_page | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/schedules` | `GET /api/v1/schedules` (JSON; needs manage-settings) | weightroom/app.py:6924 | test_schedule_studio, test_schedules, test_setting_chat_retention +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/schedules/timing` | `GET /api/v1/schedules/timing` (JSON; needs manage-settings) | weightroom/app.py:6991 | test_schedule_studio | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/settings` | `GET /api/v1/settings` (JSON; needs manage-settings, restart-services) | weightroom/app.py:4345 | front_helpers, test_event_log_prune, test_model_image_settings +10 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/settings/history` | `GET /api/v1/settings/history` (JSON; needs manage-settings) | weightroom/app.py:4255 | test_setting_notifications, test_settings_history | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/settings/image` | `GET /api/v1/settings/image` (JSON; needs manage-settings) | weightroom/app.py:4531 | test_model_image_settings | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/settings/machine` | `GET /api/v1/settings/machine` (JSON; needs manage-settings) | weightroom/app.py:4283 | test_settings_history, test_settings_machine, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/shell` | `GET /api/v1/shell` (JSON) | weightroom/app.py:6604 | test_account_settings, test_dashboard, test_platform_services +7 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/status` | `GET /api/v1/status` (JSON; needs clear-line, drain, manage-models, stop, unload) | weightroom/app.py:1467 | test_console_browser, test_console_pages, test_polling_selection +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/strip/stream` | `GET /api/v1/strip/stream` (JSON, stream) | weightroom/app.py:6616 | front_helpers, test_allowances, test_console_browser +3 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /api/v1/system/audio` | `GET /api/v1/system/audio` (JSON; needs manage-settings, restart-services) | soundroom/ui.py:27 | test_front_artifacts, test_settings_filters, test_soundroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/system/voice` | `GET /api/v1/system/voice` (JSON; needs manage-settings, restart-services) | weightroom/app.py:4006 | test_voice_admin, test_voice_admin_workspace, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/system/voice/telephone` | `GET /api/v1/system/voice/telephone` (JSON; needs manage-settings) | weightroom/app.py:3927 | test_voice_telephone_keys | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/telemetry` | `GET /api/v1/telemetry` (JSON; needs front-wake, manage-settings) | weightroom/app.py:6713 | test_machines, test_node_lifecycle, test_telemetry_log_links +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/tools` | `GET /api/v1/tools` (JSON; needs manage-settings, restart-services) | weightroom/app.py:4875 | test_console_pages, test_docs_tools, test_setting_remote_mcp +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/usage` | `GET /api/v1/usage` (JSON) | weightroom/app.py:5486 | test_console_pages, test_qa_followthrough, test_setting_display +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/users` | `GET /api/v1/users` (JSON; needs manage-groups, see-log) | weightroom/app.py:5932 | front_helpers, test_sso_issuer, test_tool_access_pages +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/voice/status` | `GET /api/v1/voice/status` (JSON; needs manage-settings) | weightroom/app.py:4074 | test_voice_admin, test_voice_status_page | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/workflows` | `GET /api/v1/workflows` (JSON) | weightroom/app.py:5289 | test_evaluation_studio, test_weightroom, test_workflow_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /api/v1/workflows/{workflow}` | `GET /api/v1/workflows/{workflow}` (JSON) | weightroom/app.py:5289 | test_evaluation_studio, test_workflow_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /apps` | `GET /apps` (page) | weightroom/app.py:6662 | front_helpers, test_compose_mode, test_sso +3 | React page (11) |  |  |  |
+| `weightroom GET /api/v1/system/voice` | `GET /api/v1/system/voice` (JSON; needs manage-settings, restart-services) | weightroom/app.py:3983 | test_voice_admin, test_voice_admin_workspace, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/system/voice/telephone` | `GET /api/v1/system/voice/telephone` (JSON; needs manage-settings) | weightroom/app.py:3904 | test_voice_telephone_keys | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/telemetry` | `GET /api/v1/telemetry` (JSON; needs front-wake, manage-settings) | weightroom/app.py:6690 | test_machines, test_node_lifecycle, test_telemetry_log_links +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/tools` | `GET /api/v1/tools` (JSON; needs manage-settings, restart-services) | weightroom/app.py:4852 | test_console_pages, test_docs_tools, test_setting_remote_mcp +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/usage` | `GET /api/v1/usage` (JSON) | weightroom/app.py:5463 | test_console_pages, test_qa_followthrough, test_setting_display +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/users` | `GET /api/v1/users` (JSON; needs manage-groups, see-log) | weightroom/app.py:5909 | front_helpers, test_sso_issuer, test_tool_access_pages +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/voice/status` | `GET /api/v1/voice/status` (JSON; needs manage-settings) | weightroom/app.py:4051 | test_voice_admin, test_voice_status_page | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/workflows` | `GET /api/v1/workflows` (JSON) | weightroom/app.py:5266 | test_evaluation_studio, test_weightroom, test_workflow_pages | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /api/v1/workflows/{workflow}` | `GET /api/v1/workflows/{workflow}` (JSON) | weightroom/app.py:5266 | test_evaluation_studio, test_workflow_pages | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /apps` | `GET /apps` (page) | weightroom/app.py:6639 | front_helpers, test_compose_mode, test_sso +3 | React page (11) |  |  |  |
 | `weightroom GET /auth/{path}` | `GET /auth/{path}` (file) | AuthRoutes | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /backups` | `GET /backups` (page) | weightroom/app.py:6662 | test_alerts, test_backups, test_console_browser +14 | React page (11) |  |  |  |
-| `weightroom GET /backups/{backup_id}` | `GET /backups/{backup_id}` (page) | weightroom/app.py:6662 | test_backups, test_console_browser, test_default_node_inventory +4 | React page (11) |  |  |  |
-| `weightroom GET /batches` | `GET /batches` (page) | weightroom/app.py:6662 | test_batch_history, test_batches, test_batches_browser +12 | React page (11) |  |  |  |
-| `weightroom GET /batches/{number}` | `GET /batches/{number}` (page, file) | weightroom/app.py:3225 | test_app, test_batches, test_hosted_front +2 | React page (11) |  |  |  |
-| `weightroom GET /benchmarks` | `GET /benchmarks` (other) | weightroom/app.py:2333 | test_backups, test_benchmark_lanes, test_benchmark_manage_browser +21 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /benchmarks/compare` | `GET /benchmarks/compare` (page) | weightroom/app.py:6662 | test_benchmark_browser, test_benchmark_pages, test_embedding_benchmarks +2 | React page (11) |  |  |  |
-| `weightroom GET /benchmarks/manage` | `GET /benchmarks/manage` (page) | weightroom/app.py:6662 | test_benchmark_manage_browser, test_benchmark_pages, test_paired_json +3 | React page (11) |  |  |  |
-| `weightroom GET /benchmarks/node-measurements` | `GET /benchmarks/node-measurements` (page) | weightroom/app.py:6662 | test_benchmark_browser, test_benchmark_pages, test_console_pages +8 | React page (11) |  |  |  |
-| `weightroom GET /benchmarks/results` | `GET /benchmarks/results` (page) | weightroom/app.py:6662 | test_benchmark_browser, test_benchmark_pages, test_benchmark_results +8 | React page (11) |  |  |  |
-| `weightroom GET /benchmarks/run/{number}` | `GET /benchmarks/run/{number}` (page, redirect) | weightroom/app.py:2249 | test_benchmark_run_browser, test_ui_consistency, test_weightroom | React page (11) |  |  |  |
-| `weightroom GET /benchmarks/runs` | `GET /benchmarks/runs` (page) | weightroom/app.py:6662 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_pages +9 | React page (11) |  |  |  |
-| `weightroom GET /benchmarks/{section}` | `GET /benchmarks/{section}` (other) | weightroom/app.py:2333 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_manage_browser +28 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /cards` | `GET /cards` (redirect; needs manage-settings) | weightroom/app.py:4994 | model_form, test_alerts, test_app +54 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /chat` | `GET /chat` (page) | weightroom/app.py:6662 | fake_llama_server, test_account_settings, test_alembic_history +75 | React page (11) |  |  |  |
-| `weightroom GET /chat/classifier` | `GET /chat/classifier` (page) | weightroom/app.py:6662 | test_classifier_browser, test_classifiers | React page (11) |  |  |  |
-| `weightroom GET /chat/extraction` | `GET /chat/extraction` (page) | weightroom/app.py:6662 | test_extraction_browser, test_platform_services, test_qa_followthrough | React page (11) |  |  |  |
+| `weightroom GET /backups` | `GET /backups` (page) | weightroom/app.py:6639 | test_alerts, test_backups, test_console_browser +14 | React page (11) |  |  |  |
+| `weightroom GET /backups/{backup_id}` | `GET /backups/{backup_id}` (page) | weightroom/app.py:6639 | test_backups, test_console_browser, test_default_node_inventory +4 | React page (11) |  |  |  |
+| `weightroom GET /batches` | `GET /batches` (page) | weightroom/app.py:6639 | test_batch_history, test_batches, test_batches_browser +12 | React page (11) |  |  |  |
+| `weightroom GET /batches/{number}` | `GET /batches/{number}` (page, file) | weightroom/app.py:3202 | test_app, test_batches, test_hosted_front +2 | React page (11) |  |  |  |
+| `weightroom GET /benchmarks` | `GET /benchmarks` (other) | weightroom/app.py:2310 | test_backups, test_benchmark_lanes, test_benchmark_manage_browser +21 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /benchmarks/compare` | `GET /benchmarks/compare` (page) | weightroom/app.py:6639 | test_benchmark_browser, test_benchmark_pages, test_embedding_benchmarks +2 | React page (11) |  |  |  |
+| `weightroom GET /benchmarks/manage` | `GET /benchmarks/manage` (page) | weightroom/app.py:6639 | test_benchmark_manage_browser, test_benchmark_pages, test_paired_json +3 | React page (11) |  |  |  |
+| `weightroom GET /benchmarks/node-measurements` | `GET /benchmarks/node-measurements` (page) | weightroom/app.py:6639 | test_benchmark_browser, test_benchmark_pages, test_console_pages +8 | React page (11) |  |  |  |
+| `weightroom GET /benchmarks/results` | `GET /benchmarks/results` (page) | weightroom/app.py:6639 | test_benchmark_browser, test_benchmark_pages, test_benchmark_results +8 | React page (11) |  |  |  |
+| `weightroom GET /benchmarks/run/{number}` | `GET /benchmarks/run/{number}` (page, redirect) | weightroom/app.py:2226 | test_benchmark_run_browser, test_ui_consistency, test_weightroom | React page (11) |  |  |  |
+| `weightroom GET /benchmarks/runs` | `GET /benchmarks/runs` (page) | weightroom/app.py:6639 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_pages +9 | React page (11) |  |  |  |
+| `weightroom GET /benchmarks/{section}` | `GET /benchmarks/{section}` (other) | weightroom/app.py:2310 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_manage_browser +28 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /cards` | `GET /cards` (redirect; needs manage-settings) | weightroom/app.py:4971 | model_form, test_alerts, test_app +54 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /chat` | `GET /chat` (page) | weightroom/app.py:6639 | fake_llama_server, test_account_settings, test_alembic_history +75 | React page (11) |  |  |  |
+| `weightroom GET /chat/classifier` | `GET /chat/classifier` (page) | weightroom/app.py:6639 | test_classifier_browser, test_classifiers | React page (11) |  |  |  |
+| `weightroom GET /chat/extraction` | `GET /chat/extraction` (page) | weightroom/app.py:6639 | test_extraction_browser, test_platform_services, test_qa_followthrough | React page (11) |  |  |  |
 | `weightroom GET /chat/extraction/api/{path:path}` | `GET /chat/extraction/api/{path:path}` (JSON) | weightroom/extraction_views.py:28 | test_qa_followthrough | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /chat/images` | `GET /chat/images` (page) | weightroom/app.py:6662 | test_generation_canvas, test_image_compare, test_mirrorwall +4 | React page (11) |  |  |  |
-| `weightroom GET /chat/music` | `GET /chat/music` (page) | weightroom/app.py:6662 | test_account_settings, test_platform_services, test_soundroom +3 | React page (11) |  |  |  |
-| `weightroom GET /chat/sounds` | `GET /chat/sounds` (page) | weightroom/app.py:6662 | test_platform_services, test_soundroom, test_soundroom_browser +2 | React page (11) |  |  |  |
-| `weightroom GET /chat/speech` | `GET /chat/speech` (page) | weightroom/app.py:6662 | test_platform_services, test_soundroom, test_soundroom_browser +3 | React page (11) |  |  |  |
-| `weightroom GET /chat/tools` | `GET /chat/tools` (page) | weightroom/app.py:6662 | test_tool_chat_browser | React page (11) |  |  |  |
-| `weightroom GET /chat/tools/{ref}` | `GET /chat/tools/{ref}` (page) | weightroom/app.py:5105 | test_tool_chat_browser | React page (11) |  |  |  |
-| `weightroom GET /chat/transcribe` | `GET /chat/transcribe` (page) | weightroom/app.py:6662 | test_audio_translations_browser, test_platform_services, test_soundroom +3 | React page (11) |  |  |  |
-| `weightroom GET /chat/video` | `GET /chat/video` (page) | weightroom/app.py:6662 | test_ui_consistency, test_video_pages | React page (11) |  |  |  |
-| `weightroom GET /chat/{ref}` | `GET /chat/{ref}` (page) | weightroom/app.py:5475 | fake_llama_server, test_account_settings, test_allowances +89 | React page (11) |  |  |  |
-| `weightroom GET /civitai` | `GET /civitai` (page) | weightroom/app.py:6662 | test_front_artifacts, test_mirrorwall, test_model_discovery +6 | React page (11) |  |  |  |
-| `weightroom GET /cloud-apis` | `GET /cloud-apis` (page) | weightroom/app.py:6662 | test_alert_guidance, test_bookmarkable_views, test_cloud_apis_browser +4 | React page (11) |  |  |  |
-| `weightroom GET /collections` | `GET /collections` (page) | weightroom/app.py:6662 | test_chat_migration, test_collection_pages, test_collections +5 | React page (11) |  |  |  |
-| `weightroom GET /collections/{collection}` | `GET /collections/{collection}` (page) | weightroom/app.py:5165 | test_collection_pages, test_parity_characterisation, test_soundroom +1 | React page (11) |  |  |  |
-| `weightroom GET /collections/{collection}/documents/{document}/download` | `GET /collections/{collection}/documents/{document}/download` (other) | weightroom/app.py:5275 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /collections/{collection}/sources/{chunk}` | `GET /collections/{collection}/sources/{chunk}` (page) | weightroom/app.py:5165 | test_collection_pages, test_parity_characterisation, test_soundroom +1 | React page (11) |  |  |  |
-| `weightroom GET /compute-nodes` | `GET /compute-nodes` (page) | weightroom/app.py:6662 | front_helpers, test_cards, test_compute_nodes_browser +11 | React page (11) |  |  |  |
-| `weightroom GET /databases` | `GET /databases` (page) | weightroom/app.py:6662 | test_data_fingerprint, test_database_admin, test_database_console +6 | React page (11) |  |  |  |
-| `weightroom GET /databases/{machine}/operation/{operation:path}` | `GET /databases/{machine}/operation/{operation:path}` (JSON; needs manage-settings) | weightroom/app.py:3743 | test_database_console | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /databases/{machine}/{database}/details` | `GET /databases/{machine}/{database}/details` (other; needs manage-settings) | weightroom/app.py:3765 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /databases/{machine}/{database}/dump` | `GET /databases/{machine}/{database}/dump` (file; needs manage-settings) | weightroom/app.py:3779 | test_alerts, test_database_console, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /docs` | `GET /docs` (page) | weightroom/app.py:6662 | test_baseline_capture, test_console_pages, test_doc_markdown +10 | React page (11) |  |  |  |
-| `weightroom GET /docs/ask` | `GET /docs/ask` (page) | weightroom/app.py:6662 | test_docs_browser, test_docs_help | React page (11) |  |  |  |
-| `weightroom GET /docs/gaps` | `GET /docs/gaps` (page) | weightroom/app.py:6662 | test_docs_browser, test_docs_help, test_parity_characterisation | React page (11) |  |  |  |
-| `weightroom GET /docs/{section}` | `GET /docs/{section}` (page) | weightroom/app.py:6811 | api_shapes, fake_llama_server, test_api_guide +19 | React page (11) |  |  |  |
-| `weightroom GET /docs/{section}/{topic}` | `GET /docs/{section}/{topic}` (page) | weightroom/app.py:6811 | api_shapes, fake_llama_server, test_api_guide +16 | React page (11) |  |  |  |
-| `weightroom GET /dry-fit` | `GET /dry-fit` (page) | weightroom/app.py:6662 | test_fit_browser, test_fit_page, test_loadouts_browser +4 | React page (11) |  |  |  |
-| `weightroom GET /file` | `GET /file` (page) | weightroom/app.py:6662 | fake_hub, model_form, test_app +54 | React page (11) |  |  |  |
-| `weightroom GET /files` | `GET /files` (page) | weightroom/app.py:6662 | test_app, test_audio_model_install_browser, test_audio_models_browser +49 | React page (11) |  |  |  |
-| `weightroom GET /fingerprints` | `GET /fingerprints` (page) | weightroom/app.py:6662 | test_app, test_fingerprints, test_navigation +2 | React page (11) |  |  |  |
-| `weightroom GET /groups` | `GET /groups` (page) | weightroom/app.py:6662 | front_helpers, test_app, test_benchmark_pages +29 | React page (11) |  |  |  |
-| `weightroom GET /groups/{name}` | `GET /groups/{name}` (page) | weightroom/app.py:5923 | front_helpers, test_app, test_bookmarkable_views +10 | React page (11) |  |  |  |
-| `weightroom GET /guide` | `GET /guide` (redirect) | weightroom/app.py:6819 | test_alert_guidance, test_baseline_capture, test_doc_markdown +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /chat/images` | `GET /chat/images` (page) | weightroom/app.py:6639 | test_generation_canvas, test_image_compare, test_mirrorwall +4 | React page (11) |  |  |  |
+| `weightroom GET /chat/music` | `GET /chat/music` (page) | weightroom/app.py:6639 | test_account_settings, test_platform_services, test_soundroom +3 | React page (11) |  |  |  |
+| `weightroom GET /chat/sounds` | `GET /chat/sounds` (page) | weightroom/app.py:6639 | test_platform_services, test_soundroom, test_soundroom_browser +2 | React page (11) |  |  |  |
+| `weightroom GET /chat/speech` | `GET /chat/speech` (page) | weightroom/app.py:6639 | test_platform_services, test_soundroom, test_soundroom_browser +3 | React page (11) |  |  |  |
+| `weightroom GET /chat/tools` | `GET /chat/tools` (page) | weightroom/app.py:6639 | test_tool_chat_browser | React page (11) |  |  |  |
+| `weightroom GET /chat/tools/{ref}` | `GET /chat/tools/{ref}` (page) | weightroom/app.py:5082 | test_tool_chat_browser | React page (11) |  |  |  |
+| `weightroom GET /chat/transcribe` | `GET /chat/transcribe` (page) | weightroom/app.py:6639 | test_audio_translations_browser, test_platform_services, test_soundroom +3 | React page (11) |  |  |  |
+| `weightroom GET /chat/video` | `GET /chat/video` (page) | weightroom/app.py:6639 | test_ui_consistency, test_video_pages | React page (11) |  |  |  |
+| `weightroom GET /chat/{ref}` | `GET /chat/{ref}` (page) | weightroom/app.py:5452 | fake_llama_server, test_account_settings, test_allowances +89 | React page (11) |  |  |  |
+| `weightroom GET /civitai` | `GET /civitai` (page) | weightroom/app.py:6639 | test_front_artifacts, test_mirrorwall, test_model_discovery +6 | React page (11) |  |  |  |
+| `weightroom GET /cloud-apis` | `GET /cloud-apis` (page) | weightroom/app.py:6639 | test_alert_guidance, test_bookmarkable_views, test_cloud_apis_browser +4 | React page (11) |  |  |  |
+| `weightroom GET /collections` | `GET /collections` (page) | weightroom/app.py:6639 | test_chat_migration, test_collection_pages, test_collections +5 | React page (11) |  |  |  |
+| `weightroom GET /collections/{collection}` | `GET /collections/{collection}` (page) | weightroom/app.py:5142 | test_collection_pages, test_parity_characterisation, test_soundroom +1 | React page (11) |  |  |  |
+| `weightroom GET /collections/{collection}/documents/{document}/download` | `GET /collections/{collection}/documents/{document}/download` (other) | weightroom/app.py:5252 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /collections/{collection}/sources/{chunk}` | `GET /collections/{collection}/sources/{chunk}` (page) | weightroom/app.py:5142 | test_collection_pages, test_parity_characterisation, test_soundroom +1 | React page (11) |  |  |  |
+| `weightroom GET /compute-nodes` | `GET /compute-nodes` (page) | weightroom/app.py:6639 | front_helpers, test_cards, test_compute_nodes_browser +11 | React page (11) |  |  |  |
+| `weightroom GET /databases` | `GET /databases` (page) | weightroom/app.py:6639 | test_data_fingerprint, test_database_admin, test_database_console +6 | React page (11) |  |  |  |
+| `weightroom GET /databases/{machine}/operation/{operation:path}` | `GET /databases/{machine}/operation/{operation:path}` (JSON; needs manage-settings) | weightroom/app.py:3720 | test_database_console | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /databases/{machine}/{database}/details` | `GET /databases/{machine}/{database}/details` (other; needs manage-settings) | weightroom/app.py:3742 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /databases/{machine}/{database}/dump` | `GET /databases/{machine}/{database}/dump` (file; needs manage-settings) | weightroom/app.py:3756 | test_alerts, test_database_console, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /docs` | `GET /docs` (page) | weightroom/app.py:6639 | test_baseline_capture, test_console_pages, test_doc_markdown +10 | React page (11) |  |  |  |
+| `weightroom GET /docs/ask` | `GET /docs/ask` (page) | weightroom/app.py:6639 | test_docs_browser, test_docs_help | React page (11) |  |  |  |
+| `weightroom GET /docs/gaps` | `GET /docs/gaps` (page) | weightroom/app.py:6639 | test_docs_browser, test_docs_help, test_parity_characterisation | React page (11) |  |  |  |
+| `weightroom GET /docs/{section}` | `GET /docs/{section}` (page) | weightroom/app.py:6788 | api_shapes, fake_llama_server, test_api_guide +19 | React page (11) |  |  |  |
+| `weightroom GET /docs/{section}/{topic}` | `GET /docs/{section}/{topic}` (page) | weightroom/app.py:6788 | api_shapes, fake_llama_server, test_api_guide +16 | React page (11) |  |  |  |
+| `weightroom GET /dry-fit` | `GET /dry-fit` (page) | weightroom/app.py:6639 | test_fit_browser, test_fit_page, test_loadouts_browser +4 | React page (11) |  |  |  |
+| `weightroom GET /file` | `GET /file` (page) | weightroom/app.py:6639 | fake_hub, model_form, test_app +54 | React page (11) |  |  |  |
+| `weightroom GET /files` | `GET /files` (page) | weightroom/app.py:6639 | test_app, test_audio_model_install_browser, test_audio_models_browser +49 | React page (11) |  |  |  |
+| `weightroom GET /fingerprints` | `GET /fingerprints` (page) | weightroom/app.py:6639 | test_app, test_fingerprints, test_navigation +2 | React page (11) |  |  |  |
+| `weightroom GET /groups` | `GET /groups` (page) | weightroom/app.py:6639 | front_helpers, test_app, test_benchmark_pages +29 | React page (11) |  |  |  |
+| `weightroom GET /groups/{name}` | `GET /groups/{name}` (page) | weightroom/app.py:5900 | front_helpers, test_app, test_bookmarkable_views +10 | React page (11) |  |  |  |
+| `weightroom GET /guide` | `GET /guide` (redirect) | weightroom/app.py:6796 | test_alert_guidance, test_baseline_capture, test_doc_markdown +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /health` | `GET /health` (JSON) | loadcoach/suite_health.py:71 | fake_llama_server, test_app, test_database_admin +16 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /health/ready` | `GET /health/ready` (JSON) | loadcoach/suite_health.py:75 | test_compose_mode, test_host_settings, test_suite_app +4 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /hub` | `GET /hub` (page) | weightroom/app.py:6662 | test_app, test_front_artifacts, test_mirrorwall +7 | React page (11) |  |  |  |
+| `weightroom GET /hub` | `GET /hub` (page) | weightroom/app.py:6639 | test_app, test_front_artifacts, test_mirrorwall +7 | React page (11) |  |  |  |
 | `weightroom GET /loadcoach/collections` | `GET /loadcoach/collections` (JSON) | weightroom/knowledge.py:358 | test_collections, test_default_node_inventory | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /loadcoach/collections/{collection}` | `GET /loadcoach/collections/{collection}` (JSON) | weightroom/knowledge.py:374 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /loadcoach/collections/{collection}/documents/{document}` | `GET /loadcoach/collections/{collection}/documents/{document}` (JSON, file) | weightroom/knowledge.py:390 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -752,29 +749,29 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /loadcoach/tool-conversations/{ref}` | `GET /loadcoach/tool-conversations/{ref}` (JSON) | weightroom/tool_chat.py:110 | test_parity_characterisation, test_tool_chat | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /loadcoach/workflows` | `GET /loadcoach/workflows` (JSON) | weightroom/workflows.py:337 | test_default_node_inventory, test_workflows | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /loadcoach/workflows/{workflow}` | `GET /loadcoach/workflows/{workflow}` (JSON) | weightroom/workflows.py:423 | test_workflows | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /log` | `GET /log` (page) | weightroom/app.py:6662 | test_alert_guidance, test_app, test_batch_history +24 | React page (11) |  |  |  |
-| `weightroom GET /log/{number:int}` | `GET /log/{number:int}` (redirect) | weightroom/app.py:5685 | test_diagnostic_models, test_log_workspace, test_parity_characterisation +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /machines` | `GET /machines` (redirect) | weightroom/app.py:6799 | test_api_guide, test_app, test_audio_install_targets +36 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /log` | `GET /log` (page) | weightroom/app.py:6639 | test_alert_guidance, test_app, test_batch_history +24 | React page (11) |  |  |  |
+| `weightroom GET /log/{number:int}` | `GET /log/{number:int}` (redirect) | weightroom/app.py:5662 | test_diagnostic_models, test_log_workspace, test_parity_characterisation +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /machines` | `GET /machines` (redirect) | weightroom/app.py:6776 | test_api_guide, test_app, test_audio_install_targets +36 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /mirrorwall-api/{action:path}` | `GET /mirrorwall-api/{action:path}` (other; needs unlogged) | mirrorwall/ui.py:144 | test_generation_canvas, test_image_compare, test_image_studio +8 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /mirrorwall-discovery` | `GET /mirrorwall-discovery` (other; needs manage-models) | mirrorwall/ui.py:291 | test_front_artifacts, test_model_discovery, test_model_image_settings_browser +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /mirrorwall-models` | `GET /mirrorwall-models` (JSON; needs manage-models) | mirrorwall/ui.py:191 | test_gpu_inventory, test_image_install_docker, test_image_install_targets +4 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /model-files` | `GET /model-files` (other; needs manage-models) | weightroom/app.py:2578 | test_audio_models_browser, test_compute_nodes_browser, test_console_polish +8 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /models` | `GET /models` (page) | weightroom/app.py:6662 | fake_hub, fake_llama_server, front_helpers +156 | React page (11) |  |  |  |
-| `weightroom GET /models/audio` | `GET /models/audio` (page) | weightroom/app.py:6662 | test_audio_model_install_browser, test_audio_models_browser, test_console_polish +9 | React page (11) |  |  |  |
-| `weightroom GET /models/image-workflows` | `GET /models/image-workflows` (page) | weightroom/app.py:6662 | test_image_workflow_page, test_mirrorwall | React page (11) |  |  |  |
-| `weightroom GET /models/images` | `GET /models/images` (page) | weightroom/app.py:6662 | test_gpu_inventory, test_image_install_docker, test_image_studio +5 | React page (11) |  |  |  |
-| `weightroom GET /models/images/samplers` | `GET /models/images/samplers` (page) | weightroom/app.py:6662 | test_mirrorwall, test_navigation, test_sampler_comparison | React page (11) |  |  |  |
-| `weightroom GET /models/images/workflows` | `GET /models/images/workflows` (page) | weightroom/app.py:6662 | test_image_studio, test_mirrorwall, test_model_image_settings_browser +1 | React page (11) |  |  |  |
-| `weightroom GET /models/video` | `GET /models/video` (page) | weightroom/app.py:6662 | test_alert_guidance, test_ui_consistency, test_video_pages | React page (11) |  |  |  |
-| `weightroom GET /models/{name:path}` | `GET /models/{name:path}` (page, redirect) | weightroom/app.py:2853 | fake_hub, fingerprint_samples, model_form +67 | React page (11) |  |  |  |
-| `weightroom GET /oauth/authorize` | `GET /oauth/authorize` (other) | weightroom/sso_views.py:175 | test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /oauth/authorize/resume` | `GET /oauth/authorize/resume` (other) | weightroom/sso_views.py:184 | test_sso | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /oauth/cancel` | `GET /oauth/cancel` (redirect) | weightroom/sso_views.py:233 | test_parity_characterisation, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /oauth/end-session` | `GET /oauth/end-session` (page, redirect) | weightroom/sso_views.py:242 | test_parity_characterisation, test_sso_issuer | React page (11) |  |  |  |
-| `weightroom GET /oauth/jwks` | `GET /oauth/jwks` (JSON) | weightroom/sso_views.py:288 | test_sso | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /oauth/userinfo` | `GET /oauth/userinfo` (JSON) | weightroom/sso_views.py:288 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /output` | `GET /output` (page) | weightroom/app.py:6662 | plugin_helpers, test_alert_guidance, test_app +43 | React page (11) |  |  |  |
-| `weightroom GET /outside` | `GET /outside` (redirect) | weightroom/app.py:3343 | test_backups, test_database_consolidation, test_database_operations +4 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /model-files` | `GET /model-files` (other; needs manage-models) | weightroom/app.py:2555 | test_audio_models_browser, test_compute_nodes_browser, test_console_polish +8 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /models` | `GET /models` (page) | weightroom/app.py:6639 | fake_hub, fake_llama_server, front_helpers +156 | React page (11) |  |  |  |
+| `weightroom GET /models/audio` | `GET /models/audio` (page) | weightroom/app.py:6639 | test_audio_model_install_browser, test_audio_models_browser, test_console_polish +9 | React page (11) |  |  |  |
+| `weightroom GET /models/image-workflows` | `GET /models/image-workflows` (page) | weightroom/app.py:6639 | test_image_workflow_page, test_mirrorwall | React page (11) |  |  |  |
+| `weightroom GET /models/images` | `GET /models/images` (page) | weightroom/app.py:6639 | test_gpu_inventory, test_image_install_docker, test_image_studio +5 | React page (11) |  |  |  |
+| `weightroom GET /models/images/samplers` | `GET /models/images/samplers` (page) | weightroom/app.py:6639 | test_mirrorwall, test_navigation, test_sampler_comparison | React page (11) |  |  |  |
+| `weightroom GET /models/images/workflows` | `GET /models/images/workflows` (page) | weightroom/app.py:6639 | test_image_studio, test_mirrorwall, test_model_image_settings_browser +1 | React page (11) |  |  |  |
+| `weightroom GET /models/video` | `GET /models/video` (page) | weightroom/app.py:6639 | test_alert_guidance, test_ui_consistency, test_video_pages | React page (11) |  |  |  |
+| `weightroom GET /models/{name:path}` | `GET /models/{name:path}` (page, redirect) | weightroom/app.py:2830 | fake_hub, fingerprint_samples, model_form +67 | React page (11) |  |  |  |
+| `weightroom GET /oauth/authorize` | `GET /oauth/authorize` (other) | weightroom/sso_views.py:172 | test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /oauth/authorize/resume` | `GET /oauth/authorize/resume` (other) | weightroom/sso_views.py:181 | test_sso | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /oauth/cancel` | `GET /oauth/cancel` (redirect) | weightroom/sso_views.py:230 | test_parity_characterisation, test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /oauth/end-session` | `GET /oauth/end-session` (page, redirect) | weightroom/sso_views.py:239 | test_parity_characterisation, test_sso_issuer | React page (11) |  |  |  |
+| `weightroom GET /oauth/jwks` | `GET /oauth/jwks` (JSON) | weightroom/sso_views.py:257 | test_sso | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /oauth/userinfo` | `GET /oauth/userinfo` (JSON) | weightroom/sso_views.py:257 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /output` | `GET /output` (page) | weightroom/app.py:6639 | plugin_helpers, test_alert_guidance, test_app +43 | React page (11) |  |  |  |
+| `weightroom GET /outside` | `GET /outside` (redirect) | weightroom/app.py:3320 | test_backups, test_database_consolidation, test_database_operations +4 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/abilities` | `GET /owg/docs/abilities` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:352 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/article` | `GET /owg/docs/article` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:352 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/catalogue` | `GET /owg/docs/catalogue` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:352 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -782,131 +779,128 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom GET /owg/docs/search` | `GET /owg/docs/search` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:352 | test_docs_tools | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/settings` | `GET /owg/docs/settings` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:352 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /owg/docs/source` | `GET /owg/docs/source` (JSON; needs manage-settings, use-tools) | weightroom/docs_views.py:352 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /owg/sso/challenges/{rest:path}` | `GET /owg/sso/challenges/{rest:path}` (JSON) | weightroom/sso_views.py:288 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /owg/sso/my-apps` | `GET /owg/sso/my-apps` (JSON) | weightroom/sso_views.py:288 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /plugins` | `GET /plugins` (page) | weightroom/app.py:6662 | plugin_helpers, test_api_guide, test_backups +13 | React page (11) |  |  |  |
-| `weightroom GET /plugins/activity` | `GET /plugins/activity` (page) | weightroom/app.py:6662 | test_console_pages, test_plugin_activity, test_plugin_front +2 | React page (11) |  |  |  |
-| `weightroom GET /plugins/{plugin}` | `GET /plugins/{plugin}` (page) | weightroom/app.py:6662 | test_app, test_backups, test_console_pages +8 | React page (11) |  |  |  |
-| `weightroom GET /plugins/{plugin}/instances/{instance}` | `GET /plugins/{plugin}/instances/{instance}` (page) | weightroom/app.py:6662 | test_plugin_front, test_ui_consistency | React page (11) |  |  |  |
+| `weightroom GET /owg/sso/challenges/{rest:path}` | `GET /owg/sso/challenges/{rest:path}` (JSON) | weightroom/sso_views.py:257 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /owg/sso/my-apps` | `GET /owg/sso/my-apps` (JSON) | weightroom/sso_views.py:257 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /plugins` | `GET /plugins` (page) | weightroom/app.py:6639 | plugin_helpers, test_api_guide, test_backups +13 | React page (11) |  |  |  |
+| `weightroom GET /plugins/activity` | `GET /plugins/activity` (page) | weightroom/app.py:6639 | test_console_pages, test_plugin_activity, test_plugin_front +2 | React page (11) |  |  |  |
+| `weightroom GET /plugins/{plugin}` | `GET /plugins/{plugin}` (page) | weightroom/app.py:6639 | test_app, test_backups, test_console_pages +8 | React page (11) |  |  |  |
+| `weightroom GET /plugins/{plugin}/instances/{instance}` | `GET /plugins/{plugin}/instances/{instance}` (page) | weightroom/app.py:6639 | test_plugin_front, test_ui_consistency | React page (11) |  |  |  |
 | `weightroom GET /plugins/{plugin}/instances/{instance}/installer` | `GET /plugins/{plugin}/instances/{instance}/installer` (page) | weightroom/plugin_pages.py:255 | test_plugin_front | React page (11) |  |  |  |
-| `weightroom GET /reliability` | `GET /reliability` (page) | weightroom/app.py:6662 | test_alert_guidance, test_console_pages, test_database_consolidation +6 | React page (11) |  |  |  |
-| `weightroom GET /requests` | `GET /requests` (page) | weightroom/app.py:6662 | test_alert_guidance, test_allowances, test_app +26 | React page (11) |  |  |  |
-| `weightroom GET /requests/{number:int}` | `GET /requests/{number:int}` (page) | weightroom/app.py:1736 | test_app, test_collection_pages, test_console_browser +15 | React page (11) |  |  |  |
-| `weightroom GET /responses` | `GET /responses` (page) | weightroom/app.py:6662 | test_api_guide, test_database_operations, test_docs_help +13 | React page (11) |  |  |  |
+| `weightroom GET /reliability` | `GET /reliability` (page) | weightroom/app.py:6639 | test_alert_guidance, test_console_pages, test_database_consolidation +6 | React page (11) |  |  |  |
+| `weightroom GET /requests` | `GET /requests` (page) | weightroom/app.py:6639 | test_alert_guidance, test_allowances, test_app +26 | React page (11) |  |  |  |
+| `weightroom GET /requests/{number:int}` | `GET /requests/{number:int}` (page) | weightroom/app.py:1713 | test_app, test_collection_pages, test_console_browser +15 | React page (11) |  |  |  |
+| `weightroom GET /responses` | `GET /responses` (page) | weightroom/app.py:6639 | test_api_guide, test_database_operations, test_docs_help +13 | React page (11) |  |  |  |
 | `weightroom GET /responses/{identifier}` | `GET /responses/{identifier}` (page, JSON, redirect, file) | weightroom/response_views.py:115 | test_parity_characterisation, test_response_storage, test_responses +2 | React page (11) |  |  |  |
-| `weightroom GET /roles` | `GET /roles` (page) | weightroom/app.py:6662 | test_backups, test_database_consolidation, test_database_migration +11 | React page (11) |  |  |  |
-| `weightroom GET /schedules` | `GET /schedules` (page) | weightroom/app.py:6662 | test_bookmarkable_views, test_front_tasks, test_installer +7 | React page (11) |  |  |  |
-| `weightroom GET /settings` | `GET /settings` (page) | weightroom/app.py:6662 | front_helpers, plugin_helpers, test_alerts +125 | React page (11) |  |  |  |
-| `weightroom GET /settings/alerts` | `GET /settings/alerts` (page) | weightroom/app.py:6662 | test_setting_notifications, test_settings_workspace, test_ui_consistency | React page (11) |  |  |  |
-| `weightroom GET /settings/downloads` | `GET /settings/downloads` (page) | weightroom/app.py:6662 | test_setting_downloads, test_ui_consistency | React page (11) |  |  |  |
-| `weightroom GET /settings/history` | `GET /settings/history` (page) | weightroom/app.py:6662 | test_parity_characterisation, test_setting_downloads, test_setting_notifications +2 | React page (11) |  |  |  |
-| `weightroom GET /settings/image` | `GET /settings/image` (page) | weightroom/app.py:6662 | test_front_artifacts, test_model_image_settings, test_model_image_settings_browser +2 | React page (11) |  |  |  |
-| `weightroom GET /settings/limits` | `GET /settings/limits` (page) | weightroom/app.py:6662 | test_setting_limits, test_ui_consistency | React page (11) |  |  |  |
-| `weightroom GET /settings/machine` | `GET /settings/machine` (page) | weightroom/app.py:6662 | test_console_browser, test_settings_history, test_settings_machine +2 | React page (11) |  |  |  |
-| `weightroom GET /settings/requests` | `GET /settings/requests` (page) | weightroom/app.py:6662 | test_node_choice, test_setting_admission, test_settings_restart +2 | React page (11) |  |  |  |
-| `weightroom GET /settings/retention` | `GET /settings/retention` (page) | weightroom/app.py:6662 | test_setting_chat_retention, test_settings_workspace, test_ui_consistency | React page (11) |  |  |  |
-| `weightroom GET /settings/security` | `GET /settings/security` (page) | weightroom/app.py:6662 | test_setting_security, test_ui_consistency | React page (11) |  |  |  |
-| `weightroom GET /settings/video` | `GET /settings/video` (page) | weightroom/app.py:6662 | test_ui_consistency, test_video_pages | React page (11) |  |  |  |
-| `weightroom GET /settings/{section}` | `GET /settings/{section}` (page, redirect; needs manage-settings) | weightroom/app.py:4536 | test_alerts, test_app, test_backups +76 | React page (11) |  |  |  |
-| `weightroom GET /sign-in` | `GET /sign-in` (redirect) | weightroom/app.py:1391 | test_app, test_app_view, test_database_migration +16 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /roles` | `GET /roles` (page) | weightroom/app.py:6639 | test_backups, test_database_consolidation, test_database_migration +11 | React page (11) |  |  |  |
+| `weightroom GET /schedules` | `GET /schedules` (page) | weightroom/app.py:6639 | test_bookmarkable_views, test_front_tasks, test_installer +7 | React page (11) |  |  |  |
+| `weightroom GET /settings` | `GET /settings` (page) | weightroom/app.py:6639 | front_helpers, plugin_helpers, test_alerts +125 | React page (11) |  |  |  |
+| `weightroom GET /settings/alerts` | `GET /settings/alerts` (page) | weightroom/app.py:6639 | test_setting_notifications, test_settings_workspace, test_ui_consistency | React page (11) |  |  |  |
+| `weightroom GET /settings/downloads` | `GET /settings/downloads` (page) | weightroom/app.py:6639 | test_setting_downloads, test_ui_consistency | React page (11) |  |  |  |
+| `weightroom GET /settings/history` | `GET /settings/history` (page) | weightroom/app.py:6639 | test_parity_characterisation, test_setting_downloads, test_setting_notifications +2 | React page (11) |  |  |  |
+| `weightroom GET /settings/image` | `GET /settings/image` (page) | weightroom/app.py:6639 | test_front_artifacts, test_model_image_settings, test_model_image_settings_browser +2 | React page (11) |  |  |  |
+| `weightroom GET /settings/limits` | `GET /settings/limits` (page) | weightroom/app.py:6639 | test_setting_limits, test_ui_consistency | React page (11) |  |  |  |
+| `weightroom GET /settings/machine` | `GET /settings/machine` (page) | weightroom/app.py:6639 | test_console_browser, test_settings_history, test_settings_machine +2 | React page (11) |  |  |  |
+| `weightroom GET /settings/requests` | `GET /settings/requests` (page) | weightroom/app.py:6639 | test_node_choice, test_setting_admission, test_settings_restart +2 | React page (11) |  |  |  |
+| `weightroom GET /settings/retention` | `GET /settings/retention` (page) | weightroom/app.py:6639 | test_setting_chat_retention, test_settings_workspace, test_ui_consistency | React page (11) |  |  |  |
+| `weightroom GET /settings/security` | `GET /settings/security` (page) | weightroom/app.py:6639 | test_setting_security, test_ui_consistency | React page (11) |  |  |  |
+| `weightroom GET /settings/video` | `GET /settings/video` (page) | weightroom/app.py:6639 | test_ui_consistency, test_video_pages | React page (11) |  |  |  |
+| `weightroom GET /settings/{section}` | `GET /settings/{section}` (page, redirect; needs manage-settings) | weightroom/app.py:4513 | test_alerts, test_app, test_backups +76 | React page (11) |  |  |  |
+| `weightroom GET /sign-in` | `GET /sign-in` (redirect) | weightroom/app.py:1376 | test_app, test_app_view, test_database_migration +16 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /soundroom-api/{action:path}` | `GET /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:92 | test_account_settings, test_audio_translations, test_audio_translations_browser +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /soundroom-installations` | `GET /soundroom-installations` (JSON; needs manage-models) | soundroom/ui.py:163 | test_audio_install_targets, test_audio_models_browser, test_model_install_browser | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /soundroom-models` | `GET /soundroom-models` (JSON; needs manage-models) | soundroom/ui.py:141 | test_audio_install_targets, test_audio_model_install_browser, test_audio_models_browser +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /sso/adopt` | `GET /sso/adopt` (redirect) | weightroom/sso_views.py:263 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /sso/console` | `GET /sso/console` (redirect) | weightroom/sso_views.py:274 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /sso/console/done` | `GET /sso/console/done` (redirect) | weightroom/sso_views.py:304 | test_sso_issuer | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /static/{path}` | `GET /static/{path}` (file) | StaticFiles | test_installer_update, test_rebrand, test_source_docs +7 | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /status` | `GET /status` (page) | weightroom/app.py:6662 | fake_llama_server, front_helpers, test_account_settings +120 | React page (11) |  |  |  |
-| `weightroom GET /system/audio` | `GET /system/audio` (page) | weightroom/app.py:6662 | test_front_artifacts, test_platform_services, test_settings_filters +2 | React page (11) |  |  |  |
-| `weightroom GET /system/components` | `GET /system/components` (page) | weightroom/app.py:6662 | test_components, test_voice_status_page | React page (11) |  |  |  |
-| `weightroom GET /system/voice` | `GET /system/voice` (page) | weightroom/app.py:6662 | test_front_artifacts, test_platform_services, test_ui_consistency +3 | React page (11) |  |  |  |
-| `weightroom GET /system/voice/recordings` | `GET /system/voice/recordings` (other; needs manage-settings) | weightroom/app.py:4126 | test_voice_admin | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /system/voice/status` | `GET /system/voice/status` (page) | weightroom/app.py:6662 | test_ui_consistency, test_voice_status_page | React page (11) |  |  |  |
-| `weightroom GET /system/voice/telephone` | `GET /system/voice/telephone` (page) | weightroom/app.py:6662 | test_ui_consistency, test_voice_admin_workspace, test_voice_phone_access +3 | React page (11) |  |  |  |
-| `weightroom GET /telemetry` | `GET /telemetry` (page) | weightroom/app.py:6662 | test_alert_guidance, test_backups, test_console_pages +14 | React page (11) |  |  |  |
-| `weightroom GET /telemetry/{fingerprint}` | `GET /telemetry/{fingerprint}` (page) | weightroom/app.py:6803 | test_parity_characterisation, test_telemetry_workspace, test_ui_consistency +1 | React page (11) |  |  |  |
-| `weightroom GET /tools` | `GET /tools` (page) | weightroom/app.py:6662 | fake_llama_server, front_helpers, test_app +56 | React page (11) |  |  |  |
-| `weightroom GET /usage` | `GET /usage` (page) | weightroom/app.py:6662 | fake_llama_server, plugin_helpers, test_account_settings +37 | React page (11) |  |  |  |
-| `weightroom GET /users` | `GET /users` (page) | weightroom/app.py:6662 | front_helpers, test_app, test_backups +17 | React page (11) |  |  |  |
-| `weightroom GET /users/{name}` | `GET /users/{name}` (other) | weightroom/app.py:5918 | front_helpers, test_app, test_benchmarks +21 | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /status` | `GET /status` (page) | weightroom/app.py:6639 | fake_llama_server, front_helpers, test_account_settings +120 | React page (11) |  |  |  |
+| `weightroom GET /system/audio` | `GET /system/audio` (page) | weightroom/app.py:6639 | test_front_artifacts, test_platform_services, test_settings_filters +2 | React page (11) |  |  |  |
+| `weightroom GET /system/components` | `GET /system/components` (page) | weightroom/app.py:6639 | test_components, test_voice_status_page | React page (11) |  |  |  |
+| `weightroom GET /system/voice` | `GET /system/voice` (page) | weightroom/app.py:6639 | test_front_artifacts, test_platform_services, test_ui_consistency +3 | React page (11) |  |  |  |
+| `weightroom GET /system/voice/recordings` | `GET /system/voice/recordings` (other; needs manage-settings) | weightroom/app.py:4103 | test_voice_admin | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /system/voice/status` | `GET /system/voice/status` (page) | weightroom/app.py:6639 | test_ui_consistency, test_voice_status_page | React page (11) |  |  |  |
+| `weightroom GET /system/voice/telephone` | `GET /system/voice/telephone` (page) | weightroom/app.py:6639 | test_ui_consistency, test_voice_admin_workspace, test_voice_phone_access +3 | React page (11) |  |  |  |
+| `weightroom GET /telemetry` | `GET /telemetry` (page) | weightroom/app.py:6639 | test_alert_guidance, test_backups, test_console_pages +14 | React page (11) |  |  |  |
+| `weightroom GET /telemetry/{fingerprint}` | `GET /telemetry/{fingerprint}` (page) | weightroom/app.py:6780 | test_parity_characterisation, test_telemetry_workspace, test_ui_consistency +1 | React page (11) |  |  |  |
+| `weightroom GET /tools` | `GET /tools` (page) | weightroom/app.py:6639 | fake_llama_server, front_helpers, test_app +56 | React page (11) |  |  |  |
+| `weightroom GET /usage` | `GET /usage` (page) | weightroom/app.py:6639 | fake_llama_server, plugin_helpers, test_account_settings +37 | React page (11) |  |  |  |
+| `weightroom GET /users` | `GET /users` (page) | weightroom/app.py:6639 | front_helpers, test_app, test_backups +17 | React page (11) |  |  |  |
+| `weightroom GET /users/{name}` | `GET /users/{name}` (other) | weightroom/app.py:5895 | front_helpers, test_app, test_benchmarks +21 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /video-api` | `GET /video-api` (JSON; needs unlogged) | mirrorwall/ui.py:88 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /video-api/{action:path}` | `GET /video-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:88 | test_video_pages | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /video-models` | `GET /video-models` (JSON; needs manage-models) | mirrorwall/ui.py:191 | test_video_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /voice` | `GET /voice` (page) | weightroom/app.py:6662 | test_account_settings, test_api_guide, test_audio_install_targets +54 | React page (11) |  |  |  |
-| `weightroom GET /voice/browser/config` | `GET /voice/browser/config` (JSON) | weightroom/app.py:3842 | test_voice_admin, test_voice_studio | console API on FastAPI (7) |  |  |  |
+| `weightroom GET /voice` | `GET /voice` (page) | weightroom/app.py:6639 | test_account_settings, test_api_guide, test_audio_install_targets +54 | React page (11) |  |  |  |
+| `weightroom GET /voice/browser/config` | `GET /voice/browser/config` (JSON) | weightroom/app.py:3819 | test_voice_admin, test_voice_studio | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /voice/static/{path}` | `GET /voice/static/{path}` (file) | StaticFiles | test_source_docs, test_voice_admin, test_voice_browser +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom GET /web/assets/{path}` | `GET /web/assets/{path}` (file) | StaticFiles | test_web_console | console API on FastAPI (7) |  |  |  |
-| `weightroom GET /workflows` | `GET /workflows` (page) | weightroom/app.py:6662 | test_api_guide, test_chat_migration, test_default_node_inventory +15 | React page (11) |  |  |  |
-| `weightroom GET /workflows/{workflow}` | `GET /workflows/{workflow}` (page) | weightroom/app.py:5282 | test_evaluation_studio, test_soundroom, test_ui_consistency +2 | React page (11) |  |  |  |
+| `weightroom GET /workflows` | `GET /workflows` (page) | weightroom/app.py:6639 | test_api_guide, test_chat_migration, test_default_node_inventory +15 | React page (11) |  |  |  |
+| `weightroom GET /workflows/{workflow}` | `GET /workflows/{workflow}` (page) | weightroom/app.py:5259 | test_evaluation_studio, test_soundroom, test_ui_consistency +2 | React page (11) |  |  |  |
 | `weightroom PATCH /chat/extraction/api/{path:path}` | `PATCH /chat/extraction/api/{path:path}` (JSON) | weightroom/extraction_views.py:28 | test_qa_followthrough | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /account/notifications/credentials/{kind}` | `POST /account/notifications/credentials/{kind}` (redirect) | weightroom/notification_views.py:40 | test_setting_notifications | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /account/notifications/test/{channel}` | `POST /account/notifications/test/{channel}` (redirect) | weightroom/notification_views.py:68 | test_setting_notifications, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /alerts/{identifier}` | `POST /alerts/{identifier}` (redirect; needs manage-settings) | weightroom/app.py:7155 | test_alert_desk, test_setting_notifications | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/account` | `POST /api/v1/account` (JSON; needs front-phone) | weightroom/app.py:1848 | test_account_settings, test_rebrand, test_review_regressions +5 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /alerts/{identifier}` | `POST /alerts/{identifier}` (redirect; needs manage-settings) | weightroom/app.py:7132 | test_alert_desk, test_setting_notifications | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/account` | `POST /api/v1/account` (JSON; needs front-phone) | weightroom/app.py:1825 | test_account_settings, test_rebrand, test_review_regressions +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/account/images` | `POST /api/v1/account/images` (JSON; needs manage-models) | weightroom/account_views.py:141 | test_mirrorwall | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/account/notices/read` | `POST /api/v1/account/notices/read` (JSON) | weightroom/account_views.py:164 | test_account_settings, test_sso_issuer | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/account/preferences/{section}` | `POST /api/v1/account/preferences/{section}` (JSON) | weightroom/account_views.py:110 | test_account_settings, test_setting_notifications, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/allowances` | `POST /api/v1/allowances` (JSON; needs manage-settings, restart-services) | weightroom/app.py:5501 | test_allowances, test_setting_spending | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/ask` | `POST /api/v1/ask` (JSON) | weightroom/app.py:5721 | test_console_browser, test_system_logs, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/backups` | `POST /api/v1/backups` (JSON; needs manage-settings) | weightroom/app.py:3497 | test_alerts, test_schedules, test_source_docs +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/backups/retention` | `POST /api/v1/backups/retention` (JSON; needs manage-settings) | weightroom/app.py:3582 | test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/benchmarks/manage` | `POST /api/v1/benchmarks/manage` (JSON; needs manage-settings) | weightroom/app.py:2307 | test_benchmark_manage_browser, test_benchmark_pages, test_tool_benchmarks +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/chat` | `POST /api/v1/chat` (JSON, file) | weightroom/app.py:5418 | test_account_settings, test_chat_controls, test_plugin_front +5 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/allowances` | `POST /api/v1/allowances` (JSON; needs manage-settings, restart-services) | weightroom/app.py:5478 | test_allowances, test_setting_spending | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/ask` | `POST /api/v1/ask` (JSON) | weightroom/app.py:5698 | test_console_browser, test_system_logs, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/backups` | `POST /api/v1/backups` (JSON; needs manage-settings) | weightroom/app.py:3474 | test_alerts, test_schedules, test_source_docs +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/backups/retention` | `POST /api/v1/backups/retention` (JSON; needs manage-settings) | weightroom/app.py:3559 | test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/benchmarks/manage` | `POST /api/v1/benchmarks/manage` (JSON; needs manage-settings) | weightroom/app.py:2284 | test_benchmark_manage_browser, test_benchmark_pages, test_tool_benchmarks +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/chat` | `POST /api/v1/chat` (JSON, file) | weightroom/app.py:5395 | test_account_settings, test_chat_controls, test_plugin_front +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/chat/classifier/{action}` | `POST /api/v1/chat/classifier/{action}` (JSON; needs manage-models) | weightroom/classifier_views.py:42 | test_classifier_browser, test_classifiers, test_qa_followthrough | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/chat/tools` | `POST /api/v1/chat/tools` (JSON) | weightroom/app.py:5135 | test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/chat/tools/{operation:path}` | `POST /api/v1/chat/tools/{operation:path}` (JSON) | weightroom/app.py:5135 | test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/chat/{ref}` | `POST /api/v1/chat/{ref}` (JSON) | weightroom/app.py:5428 | test_chat_controls, test_classifier_browser, test_classifiers +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/chat/{ref}/messages` | `POST /api/v1/chat/{ref}/messages` (JSON) | weightroom/app.py:5428 | test_chat_controls, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/chat/{ref}/stop` | `POST /api/v1/chat/{ref}/stop` (JSON) | weightroom/app.py:5428 | test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/cloud-apis` | `POST /api/v1/cloud-apis` (JSON; needs manage-hosted) | weightroom/app.py:3237 | test_bookmarkable_views, test_cloud_apis_browser, test_console_browser +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/collections` | `POST /api/v1/collections` (JSON) | weightroom/app.py:5208 | test_collection_pages, test_evaluation_studio, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/collections/{collection}` | `POST /api/v1/collections/{collection}` (JSON) | weightroom/app.py:5208 | test_collection_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/compute-nodes/engines` | `POST /api/v1/compute-nodes/engines` (JSON) | weightroom/app.py:4745 | test_inference_engines, test_strata_integration | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/compute-nodes/gpus` | `POST /api/v1/compute-nodes/gpus` (JSON) | weightroom/app.py:4721 | test_cards, test_compute_nodes_browser, test_gpu_inventory +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/compute-nodes/lifecycle` | `POST /api/v1/compute-nodes/lifecycle` (JSON) | weightroom/app.py:4707 | test_node_lifecycle | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/compute-nodes/machine-key` | `POST /api/v1/compute-nodes/machine-key` (JSON) | weightroom/app.py:4796 | test_machine_key | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/compute-nodes/pair` | `POST /api/v1/compute-nodes/pair` (JSON; needs superuser) | weightroom/app.py:4816 | test_pairing | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/databases/migrations/{profile}/preview` | `POST /api/v1/databases/migrations/{profile}/preview` (JSON; needs manage-settings) | weightroom/app.py:3686 | test_database_migration | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/databases/{operation:path}` | `POST /api/v1/databases/{operation:path}` (JSON; needs manage-settings) | weightroom/app.py:3722 | test_database_console, test_database_migration, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/chat/tools` | `POST /api/v1/chat/tools` (JSON) | weightroom/app.py:5112 | test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/chat/tools/{operation:path}` | `POST /api/v1/chat/tools/{operation:path}` (JSON) | weightroom/app.py:5112 | test_tool_chat_browser | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/chat/{ref}` | `POST /api/v1/chat/{ref}` (JSON) | weightroom/app.py:5405 | test_chat_controls, test_classifier_browser, test_classifiers +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/chat/{ref}/messages` | `POST /api/v1/chat/{ref}/messages` (JSON) | weightroom/app.py:5405 | test_chat_controls, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/chat/{ref}/stop` | `POST /api/v1/chat/{ref}/stop` (JSON) | weightroom/app.py:5405 | test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/cloud-apis` | `POST /api/v1/cloud-apis` (JSON; needs manage-hosted) | weightroom/app.py:3214 | test_bookmarkable_views, test_cloud_apis_browser, test_console_browser +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/collections` | `POST /api/v1/collections` (JSON) | weightroom/app.py:5185 | test_collection_pages, test_evaluation_studio, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/collections/{collection}` | `POST /api/v1/collections/{collection}` (JSON) | weightroom/app.py:5185 | test_collection_pages | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/compute-nodes/engines` | `POST /api/v1/compute-nodes/engines` (JSON) | weightroom/app.py:4722 | test_inference_engines, test_strata_integration | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/compute-nodes/gpus` | `POST /api/v1/compute-nodes/gpus` (JSON) | weightroom/app.py:4698 | test_cards, test_compute_nodes_browser, test_gpu_inventory +3 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/compute-nodes/lifecycle` | `POST /api/v1/compute-nodes/lifecycle` (JSON) | weightroom/app.py:4684 | test_node_lifecycle | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/compute-nodes/machine-key` | `POST /api/v1/compute-nodes/machine-key` (JSON) | weightroom/app.py:4773 | test_machine_key | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/compute-nodes/pair` | `POST /api/v1/compute-nodes/pair` (JSON; needs superuser) | weightroom/app.py:4793 | test_pairing | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/databases/migrations/{profile}/preview` | `POST /api/v1/databases/migrations/{profile}/preview` (JSON; needs manage-settings) | weightroom/app.py:3663 | test_database_migration | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/databases/{operation:path}` | `POST /api/v1/databases/{operation:path}` (JSON; needs manage-settings) | weightroom/app.py:3699 | test_database_console, test_database_migration, test_weightroom | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/docs/ask` | `POST /api/v1/docs/ask` (JSON, stream; needs use-tools) | weightroom/docs_help.py:119 | test_docs_help | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/docs/gaps` | `POST /api/v1/docs/gaps` (JSON; needs manage-settings) | weightroom/docs_help.py:181 | test_docs_help | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/downloads` | `POST /api/v1/downloads` (JSON) | weightroom/app.py:6597 | test_deferred_pages, test_platform_services, test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/dry-fit` | `POST /api/v1/dry-fit` (JSON; needs manage-models) | weightroom/app.py:2669 | test_fit_page, test_loadouts_browser, test_model_order +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/file` | `POST /api/v1/file` (JSON) | weightroom/app.py:6450 | test_file_inspector, test_file_library, test_file_model_helpers +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/files` | `POST /api/v1/files` (JSON) | weightroom/app.py:6296 | test_deferred_pages, test_file_index, test_file_inspector +4 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/groups` | `POST /api/v1/groups` (JSON) | weightroom/app.py:6116 | front_helpers, test_benchmark_pages, test_groups_browser +4 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/groups/{name}` | `POST /api/v1/groups/{name}` (JSON) | weightroom/app.py:6131 | front_helpers, test_setting_limits, test_sso_issuer +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/hub` | `POST /api/v1/hub` (JSON; needs manage-models) | weightroom/app.py:6578 | test_front_artifacts, test_model_discovery, test_platform_services +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/model-installations/{number}/retry` | `POST /api/v1/model-installations/{number}/retry` (JSON; needs manage-models) | weightroom/app.py:2034 | test_model_install | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/models` | `POST /api/v1/models` (JSON; needs manage-models) | weightroom/app.py:2708 | test_audio_model_install_browser, test_context, test_deferred_pages +11 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/models/measure` | `POST /api/v1/models/measure` (JSON; needs manage-models) | weightroom/app.py:2560 | test_weightroom | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/models/{name:path}` | `POST /api/v1/models/{name:path}` (JSON) | weightroom/app.py:2994 | model_form, test_deferred_pages, test_deferred_pages_browser +5 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/downloads` | `POST /api/v1/downloads` (JSON) | weightroom/app.py:6574 | test_deferred_pages, test_platform_services, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/dry-fit` | `POST /api/v1/dry-fit` (JSON; needs manage-models) | weightroom/app.py:2646 | test_fit_page, test_loadouts_browser, test_model_order +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/file` | `POST /api/v1/file` (JSON) | weightroom/app.py:6427 | test_file_inspector, test_file_library, test_file_model_helpers +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/files` | `POST /api/v1/files` (JSON) | weightroom/app.py:6273 | test_deferred_pages, test_file_index, test_file_inspector +4 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/groups` | `POST /api/v1/groups` (JSON) | weightroom/app.py:6093 | front_helpers, test_benchmark_pages, test_groups_browser +4 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/groups/{name}` | `POST /api/v1/groups/{name}` (JSON) | weightroom/app.py:6108 | front_helpers, test_setting_limits, test_sso_issuer +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/hub` | `POST /api/v1/hub` (JSON; needs manage-models) | weightroom/app.py:6555 | test_front_artifacts, test_model_discovery, test_platform_services +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/model-installations/{number}/retry` | `POST /api/v1/model-installations/{number}/retry` (JSON; needs manage-models) | weightroom/app.py:2011 | test_model_install | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/models` | `POST /api/v1/models` (JSON; needs manage-models) | weightroom/app.py:2685 | test_audio_model_install_browser, test_context, test_deferred_pages +11 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/models/measure` | `POST /api/v1/models/measure` (JSON; needs manage-models) | weightroom/app.py:2537 | test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/models/{name:path}` | `POST /api/v1/models/{name:path}` (JSON) | weightroom/app.py:2971 | model_form, test_deferred_pages, test_deferred_pages_browser +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/plugins/{plugin}` | `POST /api/v1/plugins/{plugin}` (JSON) | weightroom/plugin_pages.py:65 | test_plugin_activity, test_plugin_front | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/plugins/{plugin}/instances/{instance}` | `POST /api/v1/plugins/{plugin}/instances/{instance}` (JSON) | weightroom/plugin_pages.py:101 | test_plugin_front | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/roles` | `POST /api/v1/roles` (JSON; needs manage-models) | weightroom/app.py:3357 | test_roles_page | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/schedules` | `POST /api/v1/schedules` (JSON; needs manage-settings) | weightroom/app.py:6947 | test_schedule_studio, test_schedules, test_setting_chat_retention +1 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/schedules/{identifier}` | `POST /api/v1/schedules/{identifier}` (JSON; needs manage-settings) | weightroom/app.py:7036 | test_schedule_studio | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/settings/history` | `POST /api/v1/settings/history` (JSON; needs manage-settings) | weightroom/app.py:4278 | test_setting_notifications, test_settings_history | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/settings/image` | `POST /api/v1/settings/image` (JSON; needs manage-settings) | weightroom/app.py:4554 | test_model_image_settings | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/settings/model-files` | `POST /api/v1/settings/model-files` (JSON; needs manage-settings) | weightroom/app.py:4501 | test_file_library, test_front_artifacts | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/settings/{program}` | `POST /api/v1/settings/{program}` (JSON; needs manage-settings) | weightroom/app.py:4430 | test_compute_nodes_browser, test_file_library, test_front_artifacts +15 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/system/voice/preview` | `POST /api/v1/system/voice/preview` (JSON; needs manage-settings) | weightroom/app.py:4139 | test_voice_admin | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/system/voice/regenerate` | `POST /api/v1/system/voice/regenerate` (JSON; needs manage-settings) | weightroom/app.py:4162 | test_voice_admin | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/system/voice/telephone` | `POST /api/v1/system/voice/telephone` (JSON; needs manage-settings) | weightroom/app.py:3927 | test_voice_telephone_keys | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/tools` | `POST /api/v1/tools` (JSON; needs manage-settings, restart-services) | weightroom/app.py:4875 | test_console_pages, test_docs_tools, test_setting_remote_mcp +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/tools/message` | `POST /api/v1/tools/message` (JSON; needs manage-settings) | weightroom/app.py:4960 | test_console_browser, test_console_pages, test_docs_tools +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/roles` | `POST /api/v1/roles` (JSON; needs manage-models) | weightroom/app.py:3334 | test_roles_page | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/schedules` | `POST /api/v1/schedules` (JSON; needs manage-settings) | weightroom/app.py:6924 | test_schedule_studio, test_schedules, test_setting_chat_retention +1 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/schedules/{identifier}` | `POST /api/v1/schedules/{identifier}` (JSON; needs manage-settings) | weightroom/app.py:7013 | test_schedule_studio | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/settings/history` | `POST /api/v1/settings/history` (JSON; needs manage-settings) | weightroom/app.py:4255 | test_setting_notifications, test_settings_history | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/settings/image` | `POST /api/v1/settings/image` (JSON; needs manage-settings) | weightroom/app.py:4531 | test_model_image_settings | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/settings/model-files` | `POST /api/v1/settings/model-files` (JSON; needs manage-settings) | weightroom/app.py:4478 | test_file_library, test_front_artifacts | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/settings/{program}` | `POST /api/v1/settings/{program}` (JSON; needs manage-settings) | weightroom/app.py:4407 | test_compute_nodes_browser, test_file_library, test_front_artifacts +15 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/system/voice/preview` | `POST /api/v1/system/voice/preview` (JSON; needs manage-settings) | weightroom/app.py:4116 | test_voice_admin | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/system/voice/regenerate` | `POST /api/v1/system/voice/regenerate` (JSON; needs manage-settings) | weightroom/app.py:4139 | test_voice_admin | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/system/voice/telephone` | `POST /api/v1/system/voice/telephone` (JSON; needs manage-settings) | weightroom/app.py:3904 | test_voice_telephone_keys | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/tools` | `POST /api/v1/tools` (JSON; needs manage-settings, restart-services) | weightroom/app.py:4852 | test_console_pages, test_docs_tools, test_setting_remote_mcp +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/tools/message` | `POST /api/v1/tools/message` (JSON; needs manage-settings) | weightroom/app.py:4937 | test_console_browser, test_console_pages, test_docs_tools +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /api/v1/tools/remotes` | `POST /api/v1/tools/remotes` (JSON; needs superuser) | weightroom/remote_views.py:47 | test_setting_remote_mcp | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/users` | `POST /api/v1/users` (JSON) | weightroom/app.py:5965 | front_helpers, test_sso_issuer, test_tool_access_pages +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/users/{name}` | `POST /api/v1/users/{name}` (JSON) | weightroom/app.py:5997 | front_helpers, test_collection_pages, test_response_storage +2 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/voice/calls/{call_id}/end` | `POST /api/v1/voice/calls/{call_id}/end` (JSON; needs manage-settings) | weightroom/app.py:4096 | test_voice_status_page | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/workflows` | `POST /api/v1/workflows` (JSON) | weightroom/app.py:5328 | test_evaluation_studio, test_weightroom, test_workflow_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /api/v1/workflows/{workflow}` | `POST /api/v1/workflows/{workflow}` (JSON) | weightroom/app.py:5328 | test_evaluation_studio, test_workflow_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /batches` | `POST /batches` (redirect; needs stop) | weightroom/app.py:3188 | test_batch_history, test_batches, test_batches_browser +12 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /benchmarks/{section}` | `POST /benchmarks/{section}` (redirect) | weightroom/app.py:2339 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_manage_browser +28 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/users` | `POST /api/v1/users` (JSON) | weightroom/app.py:5942 | front_helpers, test_sso_issuer, test_tool_access_pages +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/users/{name}` | `POST /api/v1/users/{name}` (JSON) | weightroom/app.py:5974 | front_helpers, test_collection_pages, test_response_storage +2 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/voice/calls/{call_id}/end` | `POST /api/v1/voice/calls/{call_id}/end` (JSON; needs manage-settings) | weightroom/app.py:4073 | test_voice_status_page | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/workflows` | `POST /api/v1/workflows` (JSON) | weightroom/app.py:5305 | test_evaluation_studio, test_weightroom, test_workflow_pages | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /api/v1/workflows/{workflow}` | `POST /api/v1/workflows/{workflow}` (JSON) | weightroom/app.py:5305 | test_evaluation_studio, test_workflow_pages | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /batches` | `POST /batches` (redirect; needs stop) | weightroom/app.py:3165 | test_batch_history, test_batches, test_batches_browser +12 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /benchmarks/{section}` | `POST /benchmarks/{section}` (redirect) | weightroom/app.py:2316 | test_benchmark_browser, test_benchmark_lanes, test_benchmark_manage_browser +28 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /chat/extraction/api/{path:path}` | `POST /chat/extraction/api/{path:path}` (JSON) | weightroom/extraction_views.py:28 | test_qa_followthrough | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /control` | `POST /control` (redirect) | weightroom/app.py:1602 | test_alert_guidance, test_app, test_benchmark_server_cleanup +19 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /databases/migrations/{profile}/start` | `POST /databases/migrations/{profile}/start` (redirect; needs manage-settings) | weightroom/app.py:3701 | test_database_migration | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /databases/{machine}/operation/{operation:path}` | `POST /databases/{machine}/operation/{operation:path}` (JSON; needs manage-settings) | weightroom/app.py:3743 | test_database_console | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /control` | `POST /control` (redirect) | weightroom/app.py:1579 | test_alert_guidance, test_app, test_benchmark_server_cleanup +19 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /databases/migrations/{profile}/start` | `POST /databases/migrations/{profile}/start` (redirect; needs manage-settings) | weightroom/app.py:3678 | test_database_migration | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /databases/{machine}/operation/{operation:path}` | `POST /databases/{machine}/operation/{operation:path}` (JSON; needs manage-settings) | weightroom/app.py:3720 | test_database_console | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /loadcoach/collections` | `POST /loadcoach/collections` (JSON) | weightroom/knowledge.py:358 | test_collections, test_default_node_inventory | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /loadcoach/collections/{collection}` | `POST /loadcoach/collections/{collection}` (JSON) | weightroom/knowledge.py:374 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /loadcoach/collections/{collection}/documents` | `POST /loadcoach/collections/{collection}/documents` (JSON, file) | weightroom/knowledge.py:390 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
@@ -924,47 +918,47 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `weightroom POST /loadcoach/workflows` | `POST /loadcoach/workflows` (JSON) | weightroom/workflows.py:337 | test_default_node_inventory, test_workflows | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /loadcoach/workflows/prompts` | `POST /loadcoach/workflows/prompts` (JSON) | weightroom/workflows.py:407 | test_workflows | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /loadcoach/workflows/{workflow}` | `POST /loadcoach/workflows/{workflow}` (JSON) | weightroom/workflows.py:423 | test_workflows | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /log/reliability` | `POST /log/reliability` (redirect) | weightroom/app.py:5672 | test_reliability_pages | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /machine/power/{action}` | `POST /machine/power/{action}` (other) | weightroom/app.py:6894 | test_telemetry_workspace | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /machine/services/{name}/{action}` | `POST /machine/services/{name}/{action}` (page; needs restart-services) | weightroom/app.py:6863 | test_settings_restart, test_telemetry_workspace, test_weightroom | React page (11) |  |  |  |
+| `weightroom POST /log/reliability` | `POST /log/reliability` (redirect) | weightroom/app.py:5649 | test_reliability_pages | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /machine/power/{action}` | `POST /machine/power/{action}` (other) | weightroom/app.py:6871 | test_telemetry_workspace | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /machine/services/{name}/{action}` | `POST /machine/services/{name}/{action}` (page; needs restart-services) | weightroom/app.py:6840 | test_settings_restart, test_telemetry_workspace, test_weightroom | React page (11) |  |  |  |
 | `weightroom POST /mirrorwall-api/{action:path}` | `POST /mirrorwall-api/{action:path}` (other; needs unlogged) | mirrorwall/ui.py:144 | test_generation_canvas, test_image_compare, test_image_studio +8 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /mirrorwall-discovery` | `POST /mirrorwall-discovery` (other; needs manage-models) | mirrorwall/ui.py:291 | test_front_artifacts, test_model_discovery, test_model_image_settings_browser +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /mirrorwall-models` | `POST /mirrorwall-models` (other; needs manage-models) | mirrorwall/ui.py:221 | test_gpu_inventory, test_image_install_docker, test_image_install_targets +4 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /mirrorwall-models/check` | `POST /mirrorwall-models/check` (other; needs manage-models) | mirrorwall/ui.py:262 | test_image_library_check, test_image_studio, test_model_install_browser +1 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /mirrorwall-models/rename` | `POST /mirrorwall-models/rename` (other; needs manage-models) | mirrorwall/ui.py:247 | test_image_inventory, test_image_studio | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /oauth/consent` | `POST /oauth/consent` (other) | weightroom/sso_views.py:192 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /oauth/end-session` | `POST /oauth/end-session` (page, redirect) | weightroom/sso_views.py:242 | test_parity_characterisation, test_sso_issuer | React page (11) |  |  |  |
-| `weightroom POST /oauth/revoke` | `POST /oauth/revoke` (JSON) | weightroom/sso_views.py:288 | test_sso | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /oauth/sign-in` | `POST /oauth/sign-in` (redirect) | weightroom/sso_views.py:203 | test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /oauth/token` | `POST /oauth/token` (JSON) | weightroom/sso_views.py:288 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /oauth/userinfo` | `POST /oauth/userinfo` (JSON) | weightroom/sso_views.py:288 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /owg/account/{rest:path}` | `POST /owg/account/{rest:path}` (JSON) | weightroom/sso_views.py:288 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /owg/sso/challenges/{rest:path}` | `POST /owg/sso/challenges/{rest:path}` (JSON) | weightroom/sso_views.py:288 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /pair` | `POST /pair` (JSON) | weightroom/app.py:4828 | test_paired_json, test_pairing | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /reliability` | `POST /reliability` (redirect) | weightroom/app.py:5672 | test_alert_guidance, test_console_pages, test_database_consolidation +6 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /requests/unlogged/stop` | `POST /requests/unlogged/stop` (redirect) | weightroom/app.py:1790 | test_console_browser | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /requests/{number:int}/feedback` | `POST /requests/{number:int}/feedback` (redirect) | weightroom/app.py:1797 | test_reliability | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /requests/{number:int}/stop` | `POST /requests/{number:int}/stop` (redirect) | weightroom/app.py:1782 | test_console_browser, test_weightroom | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /oauth/consent` | `POST /oauth/consent` (other) | weightroom/sso_views.py:189 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /oauth/end-session` | `POST /oauth/end-session` (page, redirect) | weightroom/sso_views.py:239 | test_parity_characterisation, test_sso_issuer | React page (11) |  |  |  |
+| `weightroom POST /oauth/revoke` | `POST /oauth/revoke` (JSON) | weightroom/sso_views.py:257 | test_sso | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /oauth/sign-in` | `POST /oauth/sign-in` (redirect) | weightroom/sso_views.py:200 | test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /oauth/token` | `POST /oauth/token` (JSON) | weightroom/sso_views.py:257 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /oauth/userinfo` | `POST /oauth/userinfo` (JSON) | weightroom/sso_views.py:257 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /owg/account/{rest:path}` | `POST /owg/account/{rest:path}` (JSON) | weightroom/sso_views.py:257 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /owg/sso/challenges/{rest:path}` | `POST /owg/sso/challenges/{rest:path}` (JSON) | weightroom/sso_views.py:257 | test_sso, test_sso_issuer | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /pair` | `POST /pair` (JSON) | weightroom/app.py:4805 | test_paired_json, test_pairing | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /reliability` | `POST /reliability` (redirect) | weightroom/app.py:5649 | test_alert_guidance, test_console_pages, test_database_consolidation +6 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /requests/unlogged/stop` | `POST /requests/unlogged/stop` (redirect) | weightroom/app.py:1767 | test_console_browser | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /requests/{number:int}/feedback` | `POST /requests/{number:int}/feedback` (redirect) | weightroom/app.py:1774 | test_reliability | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /requests/{number:int}/stop` | `POST /requests/{number:int}/stop` (redirect) | weightroom/app.py:1759 | test_console_browser, test_weightroom | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /responses/{identifier}` | `POST /responses/{identifier}` (page, JSON, redirect, file) | weightroom/response_views.py:115 | test_parity_characterisation, test_response_storage, test_responses +2 | React page (11) |  |  |  |
 | `weightroom POST /settings/alerts/credentials/{kind}` | `POST /settings/alerts/credentials/{kind}` (redirect) | weightroom/notification_views.py:40 | test_setting_notifications | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /settings/alerts/test/{channel}` | `POST /settings/alerts/test/{channel}` (redirect) | weightroom/notification_views.py:68 | test_setting_notifications | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /settings/downloads/{machine}/credentials/{kind}` | `POST /settings/downloads/{machine}/credentials/{kind}` (redirect; needs manage-settings) | weightroom/download_views.py:32 | test_front_artifacts, test_setting_downloads | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /settings/model-files` | `POST /settings/model-files` (page, redirect; needs manage-settings) | weightroom/app.py:4581 | test_file_index, test_file_library, test_front_artifacts +2 | React page (11) |  |  |  |
-| `weightroom POST /settings/retention/prune-log` | `POST /settings/retention/prune-log` (page, redirect; needs manage-settings) | weightroom/app.py:3602 | test_event_log_prune | React page (11) |  |  |  |
-| `weightroom POST /settings/{program}` | `POST /settings/{program}` (page, redirect) | weightroom/app.py:5038 | test_alerts, test_app, test_backups +76 | React page (11) |  |  |  |
-| `weightroom POST /sign-in` | `POST /sign-in` (redirect) | weightroom/app.py:1412 | test_app, test_app_view, test_database_migration +16 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /sign-out` | `POST /sign-out` (redirect) | weightroom/app.py:1459 | test_app, test_batch_history, test_benchmark_run_browser +12 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /settings/model-files` | `POST /settings/model-files` (page, redirect; needs manage-settings) | weightroom/app.py:4558 | test_file_index, test_file_library, test_front_artifacts +2 | React page (11) |  |  |  |
+| `weightroom POST /settings/retention/prune-log` | `POST /settings/retention/prune-log` (page, redirect; needs manage-settings) | weightroom/app.py:3579 | test_event_log_prune | React page (11) |  |  |  |
+| `weightroom POST /settings/{program}` | `POST /settings/{program}` (page, redirect) | weightroom/app.py:5015 | test_alerts, test_app, test_backups +76 | React page (11) |  |  |  |
+| `weightroom POST /sign-in` | `POST /sign-in` (redirect) | weightroom/app.py:1394 | test_app, test_app_view, test_database_migration +16 | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /sign-out` | `POST /sign-out` (redirect) | weightroom/app.py:1436 | test_app, test_batch_history, test_benchmark_run_browser +11 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /soundroom-api/{action:path}` | `POST /soundroom-api/{action:path}` (JSON; needs unlogged) | soundroom/ui.py:92 | test_account_settings, test_audio_translations, test_audio_translations_browser +5 | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /soundroom-models` | `POST /soundroom-models` (other; needs manage-models) | soundroom/ui.py:181 | test_audio_install_targets, test_audio_model_install_browser, test_audio_models_browser +3 | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /telemetry/nodes/{name}/wake` | `POST /telemetry/nodes/{name}/wake` (redirect) | weightroom/app.py:6668 | test_telemetry_workspace | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /telemetry/nodes/{name}/wake` | `POST /telemetry/nodes/{name}/wake` (redirect) | weightroom/app.py:6645 | test_telemetry_workspace | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /tools/credentials/web_search_key` | `POST /tools/credentials/web_search_key` (redirect; needs superuser) | weightroom/remote_views.py:85 | test_parity_characterisation | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /video-api/{action:path}` | `POST /video-api/{action:path}` (JSON; needs unlogged) | mirrorwall/ui.py:88 | test_video_pages | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /video-models` | `POST /video-models` (other; needs manage-models) | mirrorwall/ui.py:221 | test_video_pages | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /video-models/check` | `POST /video-models/check` (other; needs manage-models) | mirrorwall/ui.py:262 | test_video_pages | console API on FastAPI (7) |  |  |  |
 | `weightroom POST /video-models/rename` | `POST /video-models/rename` (other; needs manage-models) | mirrorwall/ui.py:247 | test_image_inventory | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /voice/browser/sessions` | `POST /voice/browser/sessions` (JSON) | weightroom/app.py:3852 | test_voice_admin, test_voice_studio | console API on FastAPI (7) |  |  |  |
-| `weightroom POST /wake` | `POST /wake` (redirect; needs front-wake) | weightroom/app.py:1648 | test_node_lifecycle, test_schedule_wake, test_setting_requests +4 | console API on FastAPI (7) |  |  |  |
-| `weightroom WS /voice/browser/sessions/{sid}/stream` | `WS /voice/browser/sessions/{sid}/stream` (websocket) | weightroom/app.py:3871 | test_host_settings, test_voice_admin | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /voice/browser/sessions` | `POST /voice/browser/sessions` (JSON) | weightroom/app.py:3829 | test_voice_admin, test_voice_studio | console API on FastAPI (7) |  |  |  |
+| `weightroom POST /wake` | `POST /wake` (redirect; needs front-wake) | weightroom/app.py:1625 | test_node_lifecycle, test_schedule_wake, test_setting_requests +4 | console API on FastAPI (7) |  |  |  |
+| `weightroom WS /voice/browser/sessions/{sid}/stream` | `WS /voice/browser/sessions/{sid}/stream` (websocket) | weightroom/app.py:3848 | test_host_settings, test_voice_admin | console API on FastAPI (7) |  |  |  |
 
 ## Settings
 
@@ -1421,12 +1415,12 @@ navigation, the settings catalogue, the abilities, the commands and the backgrou
 | `command turnstile serve` | `turnstile serve` | turnstile/app.py:4196 | conftest, fake_tool_server, test_allowances +15 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice-gateway serve` | `voice-gateway serve` | voice/gateway.py:1255 | conftest, fake_tool_server, test_allowances +15 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command voice serve` | `voice serve` | voice/service.py:840 | conftest, fake_tool_server, test_allowances +15 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom pair` | `weightroom pair` | weightroom/app.py:7544 | test_benchmark_results, test_database_consolidation, test_model_image_settings +6 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom accounts-from` | `weightroom accounts-from` | weightroom/app.py:7566 | test_allowances, test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom roles-from` | `weightroom roles-from` | weightroom/app.py:7590 | test_app, test_roles | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom outside-from` | `weightroom outside-from` | weightroom/app.py:7615 | test_hosted_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom batches-from` | `weightroom batches-from` | weightroom/app.py:7633 | test_hosted_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
-| `command weightroom log-from` | `weightroom log-from` | weightroom/app.py:7666 | test_log_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom pair` | `weightroom pair` | weightroom/app.py:7517 | test_benchmark_results, test_database_consolidation, test_model_image_settings +6 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom accounts-from` | `weightroom accounts-from` | weightroom/app.py:7539 | test_allowances, test_app | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom roles-from` | `weightroom roles-from` | weightroom/app.py:7563 | test_app, test_roles | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom outside-from` | `weightroom outside-from` | weightroom/app.py:7588 | test_hosted_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom batches-from` | `weightroom batches-from` | weightroom/app.py:7606 | test_hosted_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
+| `command weightroom log-from` | `weightroom log-from` | weightroom/app.py:7639 | test_log_front | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg status` | `owg status` | scripts/owg | fake_llama_server, front_helpers, test_app +81 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg start` | `owg start` | scripts/owg | test_alert_desk, test_app, test_arithmetic_hardening +21 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |
 | `command owg stop` | `owg stop` | scripts/owg | fake_llama_server, test_app, test_benchmark_server_cleanup +26 | unchanged (owg CLI; 9 changes what it runs) |  |  |  |

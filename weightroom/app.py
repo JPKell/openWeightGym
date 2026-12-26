@@ -1181,21 +1181,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Return a redirect that follows form submissions with a GET request."""
         return RedirectResponse(where, status_code=303)  # 303: come back with a GET, whatever was just sent
 
-    async def silent_sign_in(request: Request) -> str | None:
-        """Where to ask the issuer whether this browser is signed in elsewhere already, or None to show the form.
-
-        Only for a full page on the console's configured address, and not again for a minute after
-        the issuer said there was no shared sign-in.
-        """
-        if request.method != 'GET' or request.cookies.get('owg_sso_tried'):
-            return None
-        shared = await shared_sign_in()
-        if not shared or request.headers.get('host') != urlsplit(shared['console']).netloc:
-            return None
-        target = sign_in_url(request)
-        wanted = parse_qs(urlsplit(target).query).get('next', ['/'])[0]
-        return shared['issuer'] + '/sso/console?' + urlencode({'next': wanted})
-
     def browser_redirect(request: Request, where: str) -> Response:
         """An authentication redirect: the page's own address goes to sign-in (the console's API answers 401 instead)."""
         return go(where)
@@ -1292,7 +1277,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     if 'auth_error' in request.query_params:  # back from the issuer without a sign-in: say so, never loop
                         return go('/sign-in?' + urlencode({'auth_error': request.query_params['auth_error']}))
                     return browser_redirect(request, '/auth/login?' + urlencode({'return_to': return_path(request)}))
-                return browser_redirect(request, await silent_sign_in(request) or sign_in_url(request))
+                return browser_redirect(request, sign_in_url(request))
             if not await console_auth.csrf_ok(request):
                 return Response("This page's safety token has expired. Reload the page and try again.", status_code=403)
             try:
@@ -1391,7 +1376,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     async def sign_in_page(request: Request) -> Response:
         """Render the sign-in form without retaining its response in caches.
 
-        Back from the issuer with no shared sign-in (`sso=none`), it is not asked again for a minute.
         When the console signs in through its issuer, this address sends the browser there instead, and says
         why a sign-in came back without one (`auth_error`).
         """
@@ -1405,8 +1389,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             why = AUTH_ERRORS.get(request.query_params['auth_error'], AUTH_ERRORS['sign_in_failed'])
             return issuer_view(request, "sign_in.html", status=401, why=why, sso_restart=restart)
         answer = issuer_view(request, "sign_in.html", back="back" in request.query_params, next=sign_in_next(request.query_params['next']) if 'next' in request.query_params else '')
-        if request.query_params.get('sso') == 'none':
-            answer.set_cookie('owg_sso_tried', '1', max_age=60, httponly=True, samesite='lax', secure=settings.secure)
         return answer
 
     async def sign_in(request: Request) -> Response:
@@ -1423,9 +1405,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return again("The two new passwords are not the same.", wants="password")
         asked = {"name": name, "password": password}
         asked |= {field: form[field].strip() for field in ("code", "new_password") if form.get(field)}
-        shared = await shared_sign_in()
-        if shared:  # the sign-in also lets this browser into every app that uses single sign-on
-            asked["sso"] = True
         try:
             # Turnstile checks it, from the accounts on this machine. weightroom only says where the person is, for the log.
             from_where = {"x-loadcoach-from": browser_address(request),
@@ -1442,8 +1421,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 wanted = told.get('choices', {}).get('start_page', '/status')
                 if wanted in ('/status', '/chat', '/requests') and platform().path_enabled(wanted):
                     destination = wanted
-            if told.get("adopt") and shared:  # by way of the issuer, which keeps the shared sign-in, and straight back
-                destination = shared["issuer"] + "/sso/adopt?" + urlencode({"ticket": told["adopt"], "next": shared["console"] + destination})
             return welcome(told["key"], datetime.fromisoformat(told["ends"]).timestamp() - time.time(), destination)
         why = told.get("error", {})
         if answer.status_code == 429:
@@ -7226,10 +7203,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     from weightroom.docs_help import routes as docs_help_routes
     from weightroom import sso_views
 
-    def console_cookie(response: Response, key: str, seconds: float) -> None:
-        """Set the console's own sign-in cookie, as welcome() does."""
-        response.set_cookie(COOKIE, key, max_age=max(1, int(seconds)), httponly=True, samesite="lax", secure=settings.secure)
-
     app = suite_app.create(
         lifespan=lifespan,
         exception_handlers={HTTPException: http_error, 500: server_error},
@@ -7262,7 +7235,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/chat/classifier', web_page),  # before Text chat's /chat/{ref}
             route('/chat/tools', tool_chat_web_page),
             route('/chat/tools/{ref}', tool_chat_web_page),
-            *sso_views.routes(issuer, issuer_view, ours, typed, browser_address, console_cookie),
+            *sso_views.routes(issuer, issuer_view, ours, typed, browser_address),
             Route("/sign-in", sign_in_page),
             Route("/sign-in", sign_in, methods=["POST"]),
             Mount(console_auth_module.PREFIX, app=console_auth.endpoint(own_session)),  # suite-auth: login, callback, session, logout

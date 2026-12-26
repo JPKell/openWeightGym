@@ -1355,16 +1355,6 @@
    "type": "string"
   }
  },
- "POST /owg/sso/adopt 200": {
-  "expires": "number",
-  "session": "string"
- },
- "POST /owg/sso/adopt 404": {
-  "error": {
-   "code": "string",
-   "message": "string"
-  }
- },
  "GET /owg/sso/apps 200": {
   "apps": [
    {
@@ -1600,14 +1590,6 @@
  },
  "POST /owg/sso/consent 200": {
   "redirect": "string"
- },
- "POST /owg/sso/console 200": {
-  "ticket": "null|string"
- },
- "POST /owg/sso/console/redeem 200": {
-  "ends": "number",
-  "key": "string",
-  "name": "string"
  },
  "POST /owg/sso/end-session 200": {
   "redirect": "string",

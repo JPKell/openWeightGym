@@ -98,8 +98,8 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
     `ask_compute(user, method, path, body)` asks compute as that user, or gives None if it is not answering.
     `roles_for(models)` are the roles someone who may use those models may ask for.
     `outside(user)` are the names of the hosted models that user may ask for, which are the control node's own.
-    `sso` is single sign-on (turnstile/sso.py): a console sign-in starts a shared sign-in, and
-    signing out or changing a password ends them."""
+    `sso` is single sign-on (turnstile/sso.py): signing out or changing a password ends the
+    person's shared sign-ins."""
 
     signed_in_here = partial(signed_in, caller, log)
 
@@ -162,7 +162,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         if not trusted and address(request) not in LOOPBACK:
             return error(403, "Sign in at the control node's site or on this machine itself. "
                               "Apps sign people in through single sign-on, and never see their password.", "use_single_sign_on")
-        asked = await read_json(request, {"name", "password", "code", "new_password", "sso"})
+        asked = await read_json(request, {"name", "password", "code", "new_password"})
         if isinstance(asked, Response):
             return asked
         name, password = asked.get("name"), asked.get("password")
@@ -173,18 +173,9 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         seen = {"at_front_from": request.headers["x-loadcoach-from"]} if trusted and "x-loadcoach-from" in request.headers else {}
         if trusted:
             seen['proxy_seen'] = request.headers.get('x-loadcoach-proxy-seen') == '1'
-        shared = asked.get("sso") is True and trusted and sso is not None and bool(sso.issuer)
-        adopt = None
         try:
-            if shared:  # the console's form: its session starts a shared sign-in, for the issuer to adopt
-                group, code_used = await users.verify(name, password, asked.get("code"), asked.get("new_password"),
-                                                      address=seen.get('at_front_from', address(request)))
-                key = users.new_key(name, "session", group.session_hours)
-                adopt = sso.console_signed_in(name, group, code_used, key, seen.get('at_front_from', address(request)),
-                                              request.headers.get('x-loadcoach-agent', ''))
-            else:
-                key = await users.sign_in(name, password, asked.get("code"), asked.get("new_password"),
-                                          address=seen.get('at_front_from', address(request)))
+            key = await users.sign_in(name, password, asked.get("code"), asked.get("new_password"),
+                                      address=seen.get('at_front_from', address(request)))
         except SignInRefused as refused:
             if refused.status == 429:
                 log.add('sign-in','throttled',name,address(request), retry_after=refused.retry_after, **seen)
@@ -204,7 +195,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         log.add("user", "signed-in", name, address(request), hours=user.group.session_hours, **seen)
         ends = datetime.fromtimestamp(user.until).isoformat(timespec="seconds")
         return JSONResponse({"key": key, "name": name, "group": user.group_name, "can": sorted(user.group.can), "ends": ends,
-                             'choices': users.choices(name), **({"adopt": adopt} if adopt else {})}, status_code=201)
+                             'choices': users.choices(name)}, status_code=201)
 
     async def sign_out(request: Request, user: User) -> Response:
         """End the sign-in this request came with. An API key is not a sign-in and is left alone."""

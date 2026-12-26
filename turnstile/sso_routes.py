@@ -11,7 +11,7 @@ Who may call what:
 - `/oauth/userinfo`: a single sign-on access token.
 - `/owg/sso/challenges/…`: a key with `sign-in-page` (the owner's sign-in page) or `sign-in`
   (weightroom's fallback form). Only these keys are believed about where the person is.
-- `/owg/sso/authorize`, `resume`, `consent`, `end-session`, `adopt`, `console…`, `config`: the
+- `/owg/sso/authorize`, `resume`, `consent`, `end-session`, `console/client`, `config`: the
   issuer, which is weightroom, with its `sign-in` key.
 - `/owg/sso/apps…`: `manage-users`, within the caller's reach.
 - `/owg/sso/my-apps`: any key or access token of a person: the apps they may sign in to, and the console if they are shown it.
@@ -248,18 +248,6 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
             params = asked.get("params") if isinstance(asked.get("params"), dict) else {}
             return sso.end_session(asked.get("session"), {str(key): str(value) for key, value in params.items()})
         return await issuer_call(request, api.SsoEndSession, work)
-
-    async def adopt(request: Request) -> Response:
-        """The issuer takes over a shared sign-in the console's form started."""
-        return await issuer_call(request, api.SsoTicket, lambda asked: sso.adopt(str(asked.get("ticket"))))
-
-    async def console(request: Request) -> Response:
-        """For the console's silent sign-in: a ticket for this browser's shared sign-in, or null."""
-        return await issuer_call(request, api.SsoConsole, lambda asked: {"ticket": sso.console_ticket(asked.get("session"))})
-
-    async def console_redeem(request: Request) -> Response:
-        """Turn a console ticket into a console session."""
-        return await issuer_call(request, api.SsoTicket, lambda asked: sso.console_session(str(asked.get("ticket"))))
 
     async def console_client(request: Request) -> Response:
         """A new secret for the console's own OAuth client, for Weight Room as it starts (phase 10). It takes no body."""
@@ -525,9 +513,6 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         Route("/owg/sso/resume", resume, methods=["POST"]),
         Route("/owg/sso/consent", consent, methods=["POST"]),
         Route("/owg/sso/end-session", end_session, methods=["POST"]),
-        Route("/owg/sso/adopt", adopt, methods=["POST"]),
-        Route("/owg/sso/console", console, methods=["POST"]),
-        Route("/owg/sso/console/redeem", console_redeem, methods=["POST"]),
         Route("/owg/sso/console/client", console_client, methods=["POST"]),
         Route("/owg/sso/apps", app_list),
         Route("/owg/sso/apps/{name}", app_one),

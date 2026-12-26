@@ -10,8 +10,6 @@ Turnstile decides everything (turnstile/sso.py). Weightroom is the face a browse
 - `/oauth/token`, `/oauth/userinfo`, `/oauth/revoke`, `/oauth/jwks`, discovery, and the sign-in
   page's own calls (`/owg/sso/challenges/…`, `/owg/account/…`) are passed to turnstile as they
   came, with the caller's own credentials and nothing of weightroom's.
-- `/sso/adopt` takes over a shared sign-in the console's form started, and `/sso/console` hands
-  this browser's shared sign-in to the console for its silent sign-in.
 
 On any other host these addresses say why they do not answer (404 elsewhere, 503 while off), and on the issuer's host nothing else answers.
 """
@@ -33,7 +31,7 @@ RELAYED = ("/.well-known/openid-configuration", "/oauth/jwks", "/oauth/token", "
 RELAYED_UNDER = ("/owg/sso/challenges/", "/owg/account/")
 PASSED_HEADERS = ("authorization", "content-type", "accept", "x-loadcoach-from", "x-loadcoach-agent")
 PAGES = ("/oauth/authorize", "/oauth/authorize/resume", "/oauth/consent", "/oauth/sign-in", "/oauth/cancel",
-         "/oauth/end-session", "/sso/adopt", "/sso/console")
+         "/oauth/end-session")
 # `same-origin`: no other site learns an issuer address (with its challenge), while the issuer's own forms still say
 # where they came from; under `no-referrer` a browser posts them with `Origin: null`, which `ours()` refuses.
 FRAMING = {"x-frame-options": "DENY", "content-security-policy": "frame-ancestors 'none'", "cache-control": "no-store",
@@ -89,10 +87,9 @@ class Issuer:
         return ok
 
 
-def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> list[Route]:
+def routes(issuer: Issuer, page, ours, typed, address_of) -> list[Route]:
     """The issuer's addresses. `page(request, template, **more)` renders; `typed(request)` reads a form;
-    `address_of(request)` is where the browser is;
-    `console_cookie(response, key, seconds)` sets the console's own sign-in cookie."""
+    `address_of(request)` is where the browser is."""
 
     async def here(request: Request) -> dict | None:
         """Turnstile's settings, if this request came to the issuer's host; else None."""
@@ -255,34 +252,6 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
         answer.delete_cookie(SESSION_COOKIE, path="/", secure=secure(told), httponly=True, samesite="lax")
         return answer
 
-    def back_to_console(told: dict, value: str) -> str:
-        """A console address to return to: only the configured console's own pages."""
-        console = told.get("console", "")
-        return value if console and (value == console or value.startswith(console + "/")) else (console or "/") + "/"
-
-    async def adopt(request: Request) -> Response:
-        """The console's form started a shared sign-in: keep it here, then go back to the console."""
-        if not (told := await here(request)):
-            return await elsewhere(request)
-        decision = await issuer.call("POST", "/owg/sso/adopt", json={"ticket": request.query_params.get("ticket", "")})
-        answer = go(back_to_console(told, request.query_params.get("next", "")))
-        if decision.status_code == 200:
-            said = decision.json()
-            keep(answer, told, said["session"], said["expires"])
-        return answer
-
-    async def console(request: Request) -> Response:
-        """The console's silent sign-in: hand it this browser's shared sign-in, or say there is none."""
-        if not (told := await here(request)) or not told.get("console"):
-            return await elsewhere(request)
-        next_path = request.query_params.get("next", "/")
-        next_path = next_path if next_path.startswith("/") and not next_path.startswith("//") else "/"
-        decision = await issuer.call("POST", "/owg/sso/console", json={"session": request.cookies.get(SESSION_COOKIE)})
-        ticket = decision.json().get("ticket") if decision.status_code == 200 else None
-        if ticket:
-            return go(told["console"] + "/sso/console/done?" + urlencode({"ticket": ticket, "next": next_path}))
-        return go(told["console"] + "/sign-in?" + urlencode({"next": next_path, "sso": "none"}))
-
     # ---- passed to turnstile as they came ------------------------------------------------------
 
     async def relayed(request: Request) -> Response:
@@ -299,23 +268,6 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
         kept = {name: value for name, value in answer.headers.items() if name in ("content-type", "cache-control", "pragma", "www-authenticate")}
         return Response(answer.content, status_code=answer.status_code, headers=kept)
 
-    # ---- on the console's own host ------------------------------------------------------------
-
-    async def console_done(request: Request) -> Response:
-        """Back from the issuer with this browser's shared sign-in: start a console session from it."""
-        told = await issuer.config()
-        next_path = request.query_params.get("next", "/")
-        next_path = next_path if next_path.startswith("/") and not next_path.startswith("//") else "/"
-        if not told.get("issuer"):
-            return RedirectResponse("/sign-in", status_code=303)
-        decision = await issuer.call("POST", "/owg/sso/console/redeem", json={"ticket": request.query_params.get("ticket", "")})
-        if decision.status_code != 200:
-            return RedirectResponse("/sign-in?" + urlencode({"next": next_path, "sso": "none"}), status_code=303)
-        said = decision.json()
-        answer = RedirectResponse(next_path, status_code=303)
-        console_cookie(answer, said["key"], said["ends"] - time.time())
-        return answer
-
     return [
         *[Route(path, relayed, methods=["GET", "POST"] if path == "/oauth/userinfo" else ["POST"] if path in ("/oauth/token", "/oauth/revoke") else ["GET"])
           for path in RELAYED],
@@ -328,9 +280,6 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
         Route("/oauth/sign-in", sign_in, methods=["POST"]),
         Route("/oauth/cancel", cancel),
         Route("/oauth/end-session", end_session, methods=["GET", "POST"]),
-        Route("/sso/adopt", adopt),
-        Route("/sso/console", console),
-        Route("/sso/console/done", console_done),
     ]
 
 

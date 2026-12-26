@@ -335,28 +335,6 @@ def test_the_sign_in_page_shows_each_step_the_console_form_does(fake_llama_serve
     assert parse_qs(urlsplit(gave_up["redirect"]).query)["error"] == ["access_denied"]
 
 
-def test_the_console_form_starts_the_shared_sign_in_and_its_sign_out_ends_it(fake_llama_server):
-    with gateway(fake_llama_server, groups=PEOPLE) as caller:
-        it = Setup(caller)
-        signed = caller.post("/loadcoach/sign-in", headers=it.front, json={"name": "pat", "password": "correct horse", "sso": True}).json()
-        adopted = caller.post("/owg/sso/adopt", headers=it.front, json={"ticket": signed["adopt"]}).json()
-        twice = caller.post("/owg/sso/adopt", headers=it.front, json={"ticket": signed["adopt"]})
-        silent = it.authorize(session=adopted["session"], prompt="none").json()
-        # Silent console sign-in in another tab: a ticket for the shared sign-in, redeemed for a console session.
-        ticket = caller.post("/owg/sso/console", headers=it.front, json={"session": adopted["session"]}).json()["ticket"]
-        console = caller.post("/owg/sso/console/redeem", headers=it.front, json={"ticket": ticket}).json()
-        nobody = caller.post("/owg/sso/console", headers=it.front, json={"session": "not-a-cookie"}).json()
-        caller.post("/loadcoach/sign-out", headers=bearer(signed["key"]))
-        other_tab = caller.get("/loadcoach/me", headers=bearer(console["key"]))
-        after = it.authorize(session=adopted["session"], prompt="none").json()
-
-    assert adopted["session"] and twice.status_code == 404
-    assert "code" in parse_qs(urlsplit(silent["redirect"]).query)
-    assert console["name"] == "pat" and nobody == {"ticket": None}
-    assert other_tab.status_code == 401
-    assert parse_qs(urlsplit(after["redirect"]).query)["error"] == ["login_required"]
-
-
 def test_registering_apps_needs_manage_users_and_secrets_are_shown_once(fake_llama_server):
     with gateway(fake_llama_server, groups=PEOPLE) as caller:
         it = Setup(caller)
@@ -609,9 +587,6 @@ def test_each_sso_body_refuses_any_other_field_and_names_the_fields_it_may_set(f
                  ("/owg/sso/resume", it.front, ["challenge", "flow"]),
                  ("/owg/sso/consent", it.front, ["allow", "challenge", "flow"]),
                  ("/owg/sso/end-session", it.front, ["params", "session"]),
-                 ("/owg/sso/adopt", it.front, ["ticket"]),
-                 ("/owg/sso/console", it.front, ["session"]),
-                 ("/owg/sso/console/redeem", it.front, ["ticket"]),
                  ("/owg/sso/apps/kitchen", it.admin, apps),
                  ("/owg/sso/access/accounts/pat", it.admin, ["apps"]),
                  ("/owg/sso/access/groups/plain", it.admin, ["apps"])]

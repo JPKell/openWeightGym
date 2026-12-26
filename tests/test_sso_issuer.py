@@ -180,31 +180,19 @@ def test_the_console_signs_in_through_its_issuer_and_old_cookies_no_longer_count
     assert elsewhere.headers["location"] == CONSOLE + "/requests?part=x"  # the session cookie is the console address's alone
 
 
-def test_without_the_console_extra_the_console_signs_in_itself_through_the_shared_sign_in(issuer, monkeypatch):
+def test_without_the_console_extra_the_console_signs_in_itself(issuer, monkeypatch):
     browser, users, landing, app, secret, _ = issuer
     monkeypatch.setattr("weightroom.console_auth.available", lambda: False)  # suite-auth is not installed
     nobody = browser.get(CONSOLE + "/requests", follow_redirects=False)
-    asked = browser.get(nobody.headers["location"], follow_redirects=False)  # the issuer: nobody is signed in here
-    form = browser.get(asked.headers["location"], follow_redirects=False)
-    again = browser.get(CONSOLE + "/requests", follow_redirects=False)  # not asked again for a minute
+    form = browser.get(CONSOLE + nobody.headers["location"].removeprefix(CONSOLE), follow_redirects=False)
     signed = browser.post(CONSOLE + "/sign-in", data={"name": "pat", "password": "correct horse", "next": "/status"}, follow_redirects=False)
-    adopted = browser.get(signed.headers["location"], follow_redirects=False)
-    silent = browser.get(authorize(client_id=app.client_id, prompt="none"), follow_redirects=False)
-    # Another browser profile signed in on the issuer only: the console signs it in silently.
-    browser.cookies.delete("weightroom")
-    browser.cookies.delete("owg_sso_tried")
-    asked_again = browser.get(browser.get(CONSOLE + "/requests", follow_redirects=False).headers["location"], follow_redirects=False)
-    done = browser.get(asked_again.headers["location"], follow_redirects=False)
+    retired = [browser.get(CONSOLE + path, follow_redirects=False).status_code for path in ("/sso/console", "/sso/console/done", "/sso/adopt")]
 
-    assert nobody.headers["location"] == ISSUER + "/sso/console?next=%2Frequests"
-    assert asked.headers["location"] == CONSOLE + "/sign-in?next=%2Frequests&sso=none"
-    assert form.status_code == 200 and "owg_sso_tried" in form.headers["set-cookie"]
-    assert again.headers["location"] == "/sign-in?next=%2Frequests"
-    assert signed.headers["location"].startswith(ISSUER + "/sso/adopt?ticket=")
-    assert adopted.headers["location"] == CONSOLE + "/status" and "owg_sso=" in adopted.headers["set-cookie"]
-    assert "code=" in silent.headers["location"]
-    assert asked_again.headers["location"].startswith(CONSOLE + "/sso/console/done?ticket=")
-    assert done.headers["location"] == "/requests" and users.by_key(browser.cookies.get("weightroom", domain="owg.example")).name == "pat"
+    assert nobody.headers["location"].endswith("/sign-in?next=%2Frequests")
+    assert form.status_code == 200 and "owg_sso_tried" not in form.headers.get("set-cookie", "")
+    assert signed.headers["location"] == "/status"
+    assert users.by_key(browser.cookies.get("weightroom", domain="owg.example")).name == "pat"
+    assert all(code == 404 for code in retired)
 
 
 def test_the_console_session_uses_its_token_refreshes_it_and_ends_with_the_shared_sign_in(issuer, monkeypatch):

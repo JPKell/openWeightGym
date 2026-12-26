@@ -89,21 +89,6 @@ class SsoEndSession(Body):
     params: Any = None
 
 
-class SsoTicket(Body):
-    """POST /owg/sso/adopt and /owg/sso/console/redeem: exchange a one-time ticket."""
-
-    ticket: Any = None
-
-
-class SsoConsole(Body):
-    """POST /owg/sso/console: a ticket for the console from an issuer session."""
-
-    session: Any = None
-
-
-# ---- single sign-on: app registrations and access (account managers) -------------------------------------
-
-
 class SsoApp(Body):
     """POST /owg/sso/apps/{name}: register an account as an app, or change its registration."""
 
@@ -236,9 +221,6 @@ BODIES: dict[tuple[str, str], type[Body]] = {
     ("POST", "/owg/sso/resume"): SsoResume,
     ("POST", "/owg/sso/consent"): SsoConsent,
     ("POST", "/owg/sso/end-session"): SsoEndSession,
-    ("POST", "/owg/sso/adopt"): SsoTicket,
-    ("POST", "/owg/sso/console"): SsoConsole,
-    ("POST", "/owg/sso/console/redeem"): SsoTicket,
     ("POST", "/owg/sso/apps/{name}"): SsoApp,
     ("POST", "/owg/sso/access/accounts/{name}"): AppAccess,
     ("POST", "/owg/sso/access/groups/{name}"): AppAccess,
