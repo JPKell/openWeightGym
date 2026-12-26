@@ -1426,6 +1426,7 @@ mistaken for options.
 | `Retry-After` | Seconds to wait, on 429 and 503 |
 | `X-Content-Type-Options`, `X-Accel-Buffering` | Standard `nosniff` and stream buffering hints |
 | `X-Frame-Options` | `DENY` on the single sign-on issuer's pages, which may not be framed |
+| `Referrer-Policy` | `same-origin` on the single sign-on issuer's pages: an app is not told the issuer address a person came from |
 
 An app is not told how the system is built. `X-LoadCoach-Model-ID`, `X-LoadCoach-Configured-Fingerprint`,
 `X-LoadCoach-Fingerprint`, `X-LoadCoach-Build`, `X-LoadCoach-Answered-ID`, `X-LoadCoach-Answered-Fingerprint`

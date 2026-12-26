@@ -34,8 +34,10 @@ RELAYED_UNDER = ("/owg/sso/challenges/", "/owg/account/")
 PASSED_HEADERS = ("authorization", "content-type", "accept", "x-loadcoach-from", "x-loadcoach-agent")
 PAGES = ("/oauth/authorize", "/oauth/authorize/resume", "/oauth/consent", "/oauth/sign-in", "/oauth/cancel",
          "/oauth/end-session", "/sso/adopt", "/sso/console")
+# `same-origin`: no other site learns an issuer address (with its challenge), while the issuer's own forms still say
+# where they came from; under `no-referrer` a browser posts them with `Origin: null`, which `ours()` refuses.
 FRAMING = {"x-frame-options": "DENY", "content-security-policy": "frame-ancestors 'none'", "cache-control": "no-store",
-           "referrer-policy": "no-referrer"}
+           "referrer-policy": "same-origin"}
 
 
 class Issuer:
@@ -120,8 +122,11 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
         return told["issuer"].startswith("https://")
 
     def framed(response: Response) -> Response:
-        """Nobody may frame the issuer's pages, cache them or be told where they came from."""
-        response.headers.update(FRAMING)
+        """Nobody may frame the issuer's pages, cache them or be told where they came from.
+
+        A page's own policy (the issuer pages' strict one, which already says `frame-ancestors 'none'`) is kept."""
+        response.headers.update({name: value for name, value in FRAMING.items()
+                                 if not (name == "content-security-policy" and name in response.headers)})
         return response
 
     def go(where: str) -> Response:
@@ -330,7 +335,8 @@ def routes(issuer: Issuer, page, ours, typed, address_of, console_cookie) -> lis
 
 
 class IssuerHost:
-    """ASGI middleware: on the issuer's host name, only the issuer's addresses answer.
+    """ASGI middleware: on the issuer's host name, only the issuer's addresses answer, with the files its pages load
+    (`/static/`, and `/web/assets/` for the React app that draws them).
 
     The console stays on its own host, so its cookie and pages never mix with the shared sign-in's.
     """
@@ -346,7 +352,7 @@ class IssuerHost:
             told = await self.issuer.config()
             path = scope.get("path", "")
             if told.get("issuer") and host == self.issuer.host(told) and path not in (*RELAYED, *PAGES) \
-                    and not path.startswith(("/static/", *RELAYED_UNDER)):
+                    and not path.startswith(("/static/", "/web/assets/", *RELAYED_UNDER)):  # the pages' own files
                 await Response("This address is only for signing in.", status_code=404, media_type="text/plain")(scope, receive, send)
                 return
         await self.app(scope, receive, send)

@@ -61,6 +61,8 @@ Once the issuer and the console address are both set, the console is an ordinary
 
 Without an issuer or a console address, the console signs people in with its own form, as before. The issuer's sign-in form remains the fallback for your sign-in page.
 
+The issuer's own pages (its sign-in form, **Allow APP?**, **Signed out** and **Sign-in problem**) and the console's `/sign-in` need JavaScript, as the console does. On the issuer address they load only the console's own files from `/web/assets/`, under the strict content policy, and tell other sites nothing of the address they came from (`Referrer-Policy: same-origin`).
+
 ## Use your own sign-in page
 
 Register the sign-in page as an app as above, tick **This is the sign-in page**, and give its account's own key the **sign-in-page** ability under **Permissions**. Put that key on the page's server only. [Building a sign-in page](/docs/api/sign-in-page) walks through the calls the page makes.

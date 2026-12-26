@@ -20,6 +20,12 @@ from turnstile.app import Settings, build_app
 KEY = "the machine key the tests share"
 
 
+def issuer_state(html: str) -> dict:
+    """What an issuer page (sign-in, consent, a sign-in problem, signed out) was given to draw: its `#owg-issuer` data block."""
+    start = html.index('<script type="application/json" id="owg-issuer">') + len('<script type="application/json" id="owg-issuer">')
+    return json.loads(html[start:html.index("</script>", start)])
+
+
 def serve_browser_request(client, origin, route):
     """Bridge finite browser requests; use one real strip snapshot for unrelated SSE.
 

@@ -1,6 +1,7 @@
 """The issuer's pages: a browser signs in once, on the owner's sign-in page or the console, and every app follows."""
 
 import base64
+import json
 import hashlib
 from urllib.parse import parse_qs, urlsplit
 
@@ -10,6 +11,7 @@ import front_helpers
 from front_helpers import account, account_save, group_save, group_view
 from test_weightroom import desk  # noqa: F401  (a fixture)
 from turnstile.sso import b64
+from weightroom import web_console
 
 ISSUER, CONSOLE, PAGE, BACK = "https://auth.example", "https://owg.example", "https://home.example/sign-in", "https://kitchen.example/cb"
 VERIFIER = "a-long-random-pkce-verifier-of-at-least-forty-three-characters"
@@ -121,13 +123,15 @@ def test_without_the_sign_in_page_the_issuer_shows_its_own_form(issuer):
     browser.app.state.issuer.told = (0.0, {})
     browser.app.state.issuer.checked["https://home.example/health"] = (1e18, False)  # it did not answer
     form = browser.get(authorize(client_id=app.client_id), follow_redirects=False)
-    challenge = form.text.split('name="challenge" value="')[1].split('"')[0]
+    challenge = front_helpers.issuer_state(form.text)["hidden"]["challenge"]
     wrong = browser.post(ISSUER + "/oauth/sign-in", data={"challenge": challenge, "name": "pat", "password": "wrong horse"}, follow_redirects=False)
     right = browser.post(ISSUER + "/oauth/sign-in", data={"challenge": challenge, "name": "pat", "password": "correct horse"}, follow_redirects=False)
     back = browser.get(right.headers["location"], follow_redirects=False)
 
-    assert form.status_code == 200 and 'action="/oauth/sign-in"' in form.text and "Cancel" in form.text
-    assert wrong.status_code == 401 and "Wrong name or password." in wrong.text
+    drawn = front_helpers.issuer_state(form.text)
+    assert form.status_code == 200 and drawn["view"] == "sign-in" and drawn["action"] == "/oauth/sign-in" and drawn["restart"].startswith("/oauth/cancel?")
+    assert wrong.status_code == 401 and front_helpers.issuer_state(wrong.text)["why"] == "Wrong name or password."
+    assert front_helpers.issuer_state(wrong.text)["password"] == ""  # no second question: what was typed is not sent back
     assert right.status_code == 303 and back.headers["location"].startswith(BACK + "?code=")
 
 
@@ -264,9 +268,10 @@ def test_a_sign_in_that_comes_back_without_one_says_why_and_never_loops(issuer):
     unknown = browser.get(CONSOLE + "/sign-in?auth_error=other")
 
     assert cancelled.headers["location"] == "/sign-in?auth_error=sign_in_cancelled"
-    assert page.status_code == 401 and "The sign-in was cancelled." in page.text
-    assert 'href="/auth/login?return_to=%2Fstatus"' in page.text and 'name="password"' not in page.text
-    assert "could not be completed" in unknown.text
+    drawn = front_helpers.issuer_state(page.text)
+    assert page.status_code == 401 and drawn["why"] == "The sign-in was cancelled."
+    assert drawn["sso_restart"] == "/auth/login?return_to=%2Fstatus"  # only a link back to the issuer, no form
+    assert "could not be completed" in front_helpers.issuer_state(unknown.text)["why"]
 
 
 def test_an_administrator_registers_an_app_and_ends_a_shared_sign_in_from_the_users_page(issuer):
@@ -376,3 +381,54 @@ def test_the_users_and_groups_pages_choose_who_may_use_each_app(issuer):
     assert registered.status_code == 200 and listed["apps"][0]["home"] == "https://kitchen.example/"
 
 
+
+
+@pytest.mark.skipif(not (web_console.WEB_DIR / "index.html").exists(), reason="the React console is not built (make web)")
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_issuer_pages_sign_in_and_ask_consent_under_the_strict_policy(issuer, desk, width):  # noqa: F811
+    """The issuer's own form and the consent page in a browser, with their real headers: the strict policy holds
+    (nothing is refused), and the forms' answers still redirect to the app at its own address."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    browser, users, landing, app, secret, told = issuer
+    told["sso_sign_in_page_health"] = "https://home.example/health"
+    browser.app.state.issuer.told = (0.0, {})
+    browser.app.state.issuer.checked["https://home.example/health"] = (1e18, False)  # the sign-in page is not answering
+    shy, _ = desk[1].front.state.sso.register("kitchen", {"title": "Notes", "redirects": [BACK], "groups": ["plain"], "trusted": False})
+
+    def serve(route):
+        asked = route.request
+        sent = {name: value for name, value in asked.headers.items() if name in ("content-type", "origin", "referer")}
+        answer = browser.request(asked.method, asked.url, content=asked.post_data_buffer, headers=sent, follow_redirects=False)
+        if answer.is_redirect:  # a fulfilled redirect is not routed again, so the browser is sent on by a page of the test's
+            there = json.dumps(answer.headers["location"])
+            return route.fulfill(status=200, content_type="text/html", body=f"<!doctype html><script>location.replace({there})</script>")
+        route.fulfill(status=answer.status_code, body=answer.content,
+                      headers={name: value for name, value in answer.headers.items() if name not in ("content-length", "content-encoding", "set-cookie")})
+
+    with playwright.sync_playwright() as engine:
+        chromium = engine.chromium.launch(headless=True, args=["--disable-gpu"])
+        context = chromium.new_context(viewport={"width": width, "height": 900})
+        context.route(ISSUER + "/**", serve)
+        context.route("https://kitchen.example/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<!doctype html><h1>Back in Notes</h1>"))
+        page = context.new_page()
+        refused, errors = [], []
+        page.on("console", lambda message: refused.append(message.text) if "Content Security Policy" in message.text else None)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(authorize(client_id=shy.client_id))
+        playwright.expect(page.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
+        playwright.expect(page.get_by_label("Name", exact=True)).to_be_focused()
+        page.get_by_label("Name", exact=True).fill("pat")
+        page.get_by_label("Password", exact=True).fill("wrong horse")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        playwright.expect(page.get_by_role("alert")).to_contain_text("Wrong name or password.")
+        page.get_by_label("Password", exact=True).fill("correct horse")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        playwright.expect(page.get_by_role("heading", name="Allow Notes?", exact=True)).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.get_by_role("button", name="Allow", exact=True).click()
+        playwright.expect(page.get_by_role("heading", name="Back in Notes")).to_be_visible()
+        assert page.url.startswith(BACK + "?code=")
+        assert refused == [] and errors == []
+        chromium.close()
+    shown = browser.get(authorize(client_id=shy.client_id, prompt="login"), follow_redirects=False)
+    assert shown.headers["referrer-policy"] == "same-origin" and shown.headers["x-frame-options"] == "DENY"

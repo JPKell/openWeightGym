@@ -343,10 +343,12 @@ window.suiteNodeLabel = name => name === 'front' ? 'Control node' : name;
   // A closed stream may mean the session ended (signed out, or the account removed): say so and offer sign-in.
   async function ended() {
     try {
-      // The page names who is signed in; a sign-in page names nobody.
-      const answer = await fetch('/', {cache: 'no-store', credentials: 'same-origin'});
-      const who = (await answer.text()).match(/data-theme-user="([^"]*)"/)?.[1];
-      return who !== undefined && who !== document.documentElement.dataset.themeUser;
+      // The console's frame names who is signed in (401 for nobody); another account here also ends this page's.
+      const answer = await fetch('/api/v1/shell?path=%2Fstatus', {cache: 'no-store', credentials: 'same-origin'});
+      if (answer.status === 401) return true;
+      if (!answer.ok) return false;
+      const who = (await answer.json())?.person?.identity;
+      return typeof who === 'string' && who !== document.documentElement.dataset.themeUser;
     } catch { return false; }
   }
   document.addEventListener('suite:connection', async event => {

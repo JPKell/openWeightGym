@@ -37,7 +37,7 @@ PAGES = (
     '/settings/requests', '/settings/retention', '/settings/alerts', '/settings/security', '/settings/limits',
     '/settings/downloads', '/settings/machine', '/settings/history', '/docs',
     *(url for section in SECTIONS for url in (section['url'], *(topic['url'] for topic in section['topics'])) if url != '/docs'),
-    '/account', '/account/keys', '/account/appearance', '/account/audio', '/account/workspace', '/account/privacy', '/account/logs', '/sign-in',
+    '/account', '/account/keys', '/account/appearance', '/account/audio', '/account/workspace', '/account/privacy', '/account/logs',
     '/docs/modules/weightroom?module=weightroom%2Fapp.py', '/groups/admin',
     '/models/sample', '/plugins/hermes', f'/telemetry/{HOST}', '/users/pat',
     '/users/jordan', '/plugins/hermes/instances/jeeves',
@@ -316,8 +316,7 @@ def audit_sizes(server, paths, tmp_path, width, theme, palette, part=''):
                 problems.append(('raw display values', result['rawValues']))
             if result['overflow']:
                 problems.append(('horizontal overflow', width))
-            expected_palette = 'harbour' if path == '/sign-in' else palette
-            if (result['theme'], result['palette']) != (theme, expected_palette):
+            if (result['theme'], result['palette']) != (theme, palette):
                 problems.append(('appearance', result['theme'], result['palette']))
             if problems:
                 failures.append(f'{path}: {problems}')
@@ -421,7 +420,7 @@ def test_all_console_pages_share_outer_layout_when_resized(ui_console, tmp_path,
                     problems.append(('container bounds', layout['start'], layout['mainLeft'], layout['mainRight']))
                 if layout['overflow']:
                     problems.append(('overflow', layout['overflowing']))
-                if path != '/sign-in' and layout['headerLeft'] is not None:
+                if layout['headerLeft'] is not None:
                     if abs(layout['headerLeft'] - layout['contentLeft']) > 1:
                         problems.append(('header alignment', layout['headerLeft'], layout['contentLeft']))
                 if layout['hasRail']:
@@ -938,9 +937,10 @@ def test_sign_in_keeps_safe_deep_links_and_rejects_external_destinations(desk):
     redirect = server.get(path, follow_redirects=False)
     assert redirect.status_code == 303 and 'next=' in redirect.headers['location']
     login = server.get(redirect.headers['location'])
-    assert 'name="next" value="/account/logs?scope=mine"' in login.text
+    from front_helpers import issuer_state
+    assert issuer_state(login.text)['next'] == '/account/logs?scope=mine'  # the form's hidden `next` (web/src/issuer/)
     failure = server.post('/sign-in', data={'name': 'pat', 'password': 'wrong', 'next': path})
-    assert failure.status_code == 401 and 'name="next" value="/account/logs?scope=mine"' in failure.text
+    assert failure.status_code == 401 and issuer_state(failure.text)['next'] == '/account/logs?scope=mine'
     fragment = server.get('/chat?part=main&model=small', follow_redirects=False)
     assert fragment.headers['location'] == '/sign-in?next=%2Fchat%3Fmodel%3Dsmall'
     success = server.post('/sign-in', data={'name': 'pat', 'password': 'correct horse', 'next': path}, follow_redirects=False)

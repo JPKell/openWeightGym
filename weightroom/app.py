@@ -1100,6 +1100,40 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         api_host = request.url.hostname if api.hostname in ('localhost', '127.0.0.1', '::1') else api.hostname
         return f'{api.scheme}://{pairing.url_host(api_host or request.url.hostname)}:{api.port}'
 
+    issuer_templates = {"sign_in.html": "sign-in", "sso_consent.html": "consent", "sso_error.html": "problem", "sso_signed_out.html": "signed-out"}
+
+    def issuer_view(request: Request, template: str, status: int = 200, **more: Any) -> Response:
+        """A signed-out page (the sign-in form, consent, a sign-in problem, signed out), drawn by `web/src/issuer/`.
+
+        Called with the name and values its Jinja template took. Only what the page shows goes into it: the password
+        typed before travels back (unseen, as the form's hidden field did) only while a second question is asked.
+        """
+        view = issuer_templates[template]
+        state: dict[str, Any] = {"site_name": settings.site_name, "banner": display.site_banner(settings.site_banner),
+                                 "theme_defaults": {"palette": settings.default_palette, "mode": settings.default_appearance},
+                                 "csrf": console_auth.csrf(request)}
+        title = settings.site_name or "openWeightGym"
+        if view == "sign-in":
+            wants = more.get("wants") or ""
+            state |= {"why": more.get("why") or "", "back": bool(more.get("back")), "front_down": front_state.up is False,
+                      "sso_restart": more.get("sso_restart") or "", "action": more.get("action") or "/sign-in",
+                      "hidden": {str(key): str(value) for key, value in (more.get("hidden") or {}).items()},
+                      "next": more.get("next") or "/", "name": more.get("name") or "", "wants": wants,
+                      "password": (more.get("password") or "") if wants else "", "minimum": int(more.get("minimum") or 8),
+                      "secret": more.get("secret") or "", "restart": more.get("restart") or ""}
+            title = "Sign in · " + title
+        elif view == "consent":
+            told = more["consent"]
+            state["consent"] = {"app": str(told.get("app", "")), "name": str(told.get("name", "")), "challenge": str(told.get("challenge", "")),
+                                "scopes": [{"means": str(one.get("means", ""))} for one in told.get("scopes", [])]}
+            title = f"Allow {state['consent']['app']} · {title}"
+        elif view == "problem":
+            state["why"] = str(more.get("why") or "")
+            title = "Sign-in problem · " + title
+        else:
+            title = "Signed out · " + title
+        return web_console.issuer_page(view, state, title, status)
+
     def page(request: Request, template: str, person: Person | None = None, status: int = 200, **more) -> Response:
         """One of the pages in pages/, filled in. Every page is told who is signed in and how compute is."""
         # The strip of meters is shown to someone signed in at compute, unless they chose not to see it.
@@ -1433,8 +1467,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             if 'auth_error' not in request.query_params:
                 return go(restart)
             why = AUTH_ERRORS.get(request.query_params['auth_error'], AUTH_ERRORS['sign_in_failed'])
-            return page(request, "sign_in.html", status=401, why=why, sso_restart=restart)
-        answer = page(request, "sign_in.html", back="back" in request.query_params, next=sign_in_next(request.query_params['next']) if 'next' in request.query_params else '')
+            return issuer_view(request, "sign_in.html", status=401, why=why, sso_restart=restart)
+        answer = issuer_view(request, "sign_in.html", back="back" in request.query_params, next=sign_in_next(request.query_params['next']) if 'next' in request.query_params else '')
         if request.query_params.get('sso') == 'none':
             answer.set_cookie('owg_sso_tried', '1', max_age=60, httponly=True, samesite='lax', secure=settings.secure)
         return answer
@@ -1448,7 +1482,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return go('/auth/login?' + urlencode({'return_to': sign_in_next(form.get('next', '/status'))}))
         form = await typed(request)
         name, password = form.get("name", "").strip(), form.get("password", "")
-        again = lambda why, status=401, **more: page(request, "sign_in.html", name=name, password=password, why=why, next=sign_in_next(form['next']) if form.get('next') else '', status=status, **more)  # noqa: E731
+        again = lambda why, status=401, **more: issuer_view(request, "sign_in.html", name=name, password=password, why=why, next=sign_in_next(form['next']) if form.get('next') else '', status=status, **more)  # noqa: E731
         if form.get("new_password", "") != form.get("new_again", ""):
             return again("The two new passwords are not the same.", wants="password")
         asked = {"name": name, "password": password}
@@ -7302,7 +7336,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/chat/classifier', web_page),  # before Text chat's /chat/{ref}
             route('/chat/tools', tool_chat_web_page),
             route('/chat/tools/{ref}', tool_chat_web_page),
-            *sso_views.routes(issuer, page, ours, typed, browser_address, console_cookie),
+            *sso_views.routes(issuer, issuer_view, ours, typed, browser_address, console_cookie),
             Route("/sign-in", sign_in_page),
             Route("/sign-in", sign_in, methods=["POST"]),
             Mount(console_auth_module.PREFIX, app=console_auth.endpoint(own_session)),  # suite-auth: login, callback, session, logout

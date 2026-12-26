@@ -32,7 +32,7 @@ from loadcoach.models import Models
 from loadcoach.runner import free_port
 from loadcoach.groups import ABILITIES, OWN_KEY, Group, read_group
 from loadcoach.users import Users, code_at
-from front_helpers import Later, account, change_account, change_group, door, group_view, compute_node, ticks, general_settings, machine_key, node_rows, own_copy, said, setting_rows, turnstile_to
+from front_helpers import Later, account, issuer_state, change_account, change_group, door, group_view, compute_node, ticks, general_settings, machine_key, node_rows, own_copy, said, setting_rows, turnstile_to
 from turnstile.app import Settings as TurnstileSettings, build_app as build_turnstile
 
 GROUPS = {
@@ -282,19 +282,20 @@ def test_signing_in_is_checked_by_loadcoach_and_the_browser_gets_a_session(desk,
 def test_a_first_sign_in_chooses_a_password_and_sets_up_a_code_on_the_same_page(desk):
     browser, _, users = desk
     temporary = users.temporary_password("pat")
-    asked = sign_in(browser, "pat", temporary)
-    assert "A password of your own" in asked.text and f'name="password" value="{temporary}"' in asked.text
+    asked = issuer_state(sign_in(browser, "pat", temporary).text)  # the page asks again, carrying what was typed (web/src/issuer/)
+    assert asked["wants"] == "password" and asked["password"] == temporary and asked["name"] == "pat"
     unequal = sign_in(browser, "pat", temporary, new_password="battery staple", new_again="battery stable")
-    assert "not the same" in unequal.text
+    assert "not the same" in issuer_state(unequal.text)["why"]
     assert landed(sign_in(browser, "pat", temporary, new_password="battery staple", new_again="battery staple"))
     browser.post("/sign-out")
 
-    setup = sign_in(browser, "cleo")
-    secret = re.search(r'<pre class="secret"[^>]*>(\w+)</pre>', setup.text).group(1)
-    assert "authenticator app" in setup.text
+    setup = issuer_state(sign_in(browser, "cleo").text)
+    secret = setup["secret"]
+    assert setup["wants"] == "code" and re.fullmatch(r"\w+", secret)
     assert landed(sign_in(browser, "cleo", code=code_at(secret, int(time.time() // 30))))
     browser.post("/sign-out")
-    assert "Code from your authenticator app" in sign_in(browser, "cleo").text and "secret" not in sign_in(browser, "cleo").text
+    again = issuer_state(sign_in(browser, "cleo").text)
+    assert again["wants"] == "code" and again["secret"] == ""  # the secret is shown only until a code from it is accepted
 
 
 def test_my_account_shows_and_changes_what_is_ones_own(desk):

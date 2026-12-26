@@ -9,10 +9,12 @@ the Jinja frame uses, so abilities and platform switches are still decided here.
 
 from __future__ import annotations
 
+import json
 import re
 import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -269,6 +271,43 @@ def index(request: Request) -> Response:
         headers={
             "cache-control": "no-store",
             "content-security-policy": f"{POLICY}; style-src-elem 'self' 'nonce-{nonce}'",
+        },
+    )
+
+
+# The issuer's signed-out pages (sign-in, consent, a sign-in problem, signed out) post forms whose answer is a
+# redirect to the app that asked, at its own address; browsers hold such redirects to `form-action`, so these
+# pages carry the strict policy without it. Nothing else is relaxed: no script runs but the app's own files.
+ISSUER_POLICY = "; ".join(part for part in POLICY.split("; ") if not part.startswith("form-action"))
+ISSUER_VIEWS = frozenset({"sign-in", "consent", "problem", "signed-out"})
+
+
+def issuer_page(view: str, state: dict[str, Any], title: str, status: int = 200) -> Response:
+    """One of the issuer's signed-out pages, drawn by `web/src/issuer/`: the same app without the console's frame.
+
+    `state` travels in a JSON data block (`#owg-issuer`), which no browser runs, so the strict policy holds; its
+    `<`, `>` and `&` are escaped so no value can end the block. The page's forms are ordinary posts, answered by the
+    same handlers as before. 503 without a build, as every React page.
+    """
+    built = WEB_DIR / "index.html"
+    if view not in ISSUER_VIEWS:
+        raise ValueError(view)
+    if not built.is_file():
+        return HTMLResponse(MISSING, status_code=503, headers={"cache-control": "no-store"})
+    nonce = secrets.token_urlsafe(18)
+    data = json.dumps({"view": view, **state}).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    html = (
+        built.read_text(encoding="utf-8")
+        .replace(NONCE_PLACEHOLDER, nonce)
+        .replace("<title>openWeightGym</title>", f"<title>{escape(title)}</title>", 1)
+        .replace('<div id="root"></div>', f'<div id="root"></div><script type="application/json" id="owg-issuer">{data}</script>', 1)
+    )
+    return HTMLResponse(
+        html,
+        status_code=status,
+        headers={
+            "cache-control": "no-store",
+            "content-security-policy": f"{ISSUER_POLICY}; style-src-elem 'self' 'nonce-{nonce}'",
         },
     )
 

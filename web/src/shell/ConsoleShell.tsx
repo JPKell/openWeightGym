@@ -192,7 +192,7 @@ function AccountMenu({ shell }: { shell: Shell }) {
 }
 
 /** The site announcement, until its end time. */
-function SiteBanner({ banner }: { banner: NonNullable<Shell['banner']> }) {
+export function SiteBanner({ banner }: { banner: NonNullable<Shell['banner']> }) {
   const [shown, setShown] = useState(() => banner.ends_at === null || banner.ends_at * 1000 > Date.now());
   useEffect(() => {
     if (banner.ends_at === null) return;

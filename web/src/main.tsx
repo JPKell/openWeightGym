@@ -3,6 +3,7 @@ import { configureStyleNonce, EmptyState, ThemeProvider, ToastProvider, TooltipP
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { IssuerPage, issuerState } from './issuer/Issuer';
 import { pageFor } from './routes';
 import { SHELL_PATH } from './shell/path';
 import { ConsoleShell } from './shell/ConsoleShell';
@@ -17,7 +18,17 @@ const queries = new QueryClient({ defaultOptions: { queries: { retry: (n, e) => 
 const path = SHELL_PATH;
 const Page = pageFor(path);
 
-createRoot(document.getElementById('root')!).render(
+// The issuer's signed-out pages (sign-in, consent, signed out) carry their state in a data block and have no session:
+// they are drawn without the console's frame, its session and its queries.
+const issuer = issuerState();
+
+createRoot(document.getElementById('root')!).render(issuer ? (
+  <StrictMode>
+    <ThemeProvider app="weight-room" defaultDensity="comfortable">
+      <IssuerPage state={issuer} />
+    </ThemeProvider>
+  </StrictMode>
+) : (
   <StrictMode>
     <ThemeProvider app="weight-room" defaultDensity="comfortable" onChange={saveForJinja}>
       <SessionProvider>
@@ -32,5 +43,5 @@ createRoot(document.getElementById('root')!).render(
         </QueryClientProvider>
       </SessionProvider>
     </ThemeProvider>
-  </StrictMode>,
-);
+  </StrictMode>
+));

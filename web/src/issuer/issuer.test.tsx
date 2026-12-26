@@ -1,0 +1,81 @@
+import { ThemeProvider } from '@jpkell/ui';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { IssuerPage, issuerState, type IssuerState, type SignInState } from './Issuer';
+
+afterEach(() => { cleanup(); document.getElementById('owg-issuer')?.remove(); });
+
+const common = { site_name: 'Lab', banner: null, theme_defaults: { palette: 'galaxy', mode: 'dark' }, csrf: '' };
+const signIn = (more: Partial<SignInState> = {}): SignInState => ({
+  view: 'sign-in', ...common, why: '', back: false, front_down: false, sso_restart: '', action: '/sign-in', hidden: {}, next: '/chat',
+  name: '', wants: '', password: '', minimum: 8, secret: '', restart: '', ...more,
+});
+const draw = (state: IssuerState) => render(<ThemeProvider app="weight-room" defaultDensity="comfortable"><IssuerPage state={state} /></ThemeProvider>);
+const form = () => document.querySelector('form')!;
+const field = (name: string) => form().querySelector<HTMLInputElement>(`[name="${name}"]`);
+
+describe('issuer pages', () => {
+  it('read their state from the data block, and none elsewhere', () => {
+    expect(issuerState()).toBeNull();
+    document.body.insertAdjacentHTML('beforeend', '<script type="application/json" id="owg-issuer">{"view":"signed-out","site_name":"Lab"}</script>');
+    expect(issuerState()).toMatchObject({ view: 'signed-out' });
+  });
+
+  it('sign in with a native post that carries next and no password echo', () => {
+    draw(signIn());
+    expect(form().getAttribute('method')).toBe('post');
+    expect(form().getAttribute('action')).toBe('/sign-in');
+    expect(field('next')!.value).toBe('/chat');
+    expect(field('password')!.type).toBe('password');
+    expect(field('password')!.value).toBe('');
+    expect(field('csrf_token')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+  });
+
+  it("carry the issuer's challenge and the earlier password while asking for a code", () => {
+    draw(signIn({ action: '/oauth/sign-in', hidden: { challenge: 'c1' }, wants: 'code', name: 'pat', password: 'typed', secret: 'ABCD', restart: '/oauth/cancel?challenge=c1', why: 'Enter the code.' }));
+    expect(form().getAttribute('action')).toBe('/oauth/sign-in');
+    expect(field('challenge')!.value).toBe('c1');
+    expect(field('next')).toBeNull();
+    expect(field('password')!.type).toBe('hidden');
+    expect(field('password')!.value).toBe('typed');
+    expect(field('name')!.readOnly).toBe(true);
+    expect(field('code')!.getAttribute('pattern')).toBe('[0-9]{6}');
+    expect(screen.getByText('ABCD')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Enter the code.');
+    expect(screen.getByRole('link', { name: 'Start again' }).getAttribute('href')).toBe('/oauth/cancel?challenge=c1');
+  });
+
+  it('ask for a password of their own, at least the minimum', () => {
+    draw(signIn({ wants: 'password', minimum: 12, csrf: 't0' }));
+    expect(field('new_password')!.minLength).toBe(12);
+    expect(field('new_again')!.minLength).toBe(12);
+    expect(field('csrf_token')!.value).toBe('t0');
+    expect(screen.getByRole('link', { name: 'Start again' }).getAttribute('href')).toBe('/sign-in');
+  });
+
+  it('send back to the issuer when the console signs in there', () => {
+    draw(signIn({ sso_restart: '/auth/login?return_to=%2Fstatus', why: 'The sign-in was cancelled.' }));
+    expect(document.querySelector('form')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/auth/login?return_to=%2Fstatus');
+  });
+
+  it('ask for consent with Allow and Do not allow', () => {
+    draw({ view: 'consent', ...common, consent: { app: 'Notes', name: 'pat', challenge: 'c2', scopes: [{ means: 'Know who you are' }] } });
+    expect(screen.getByRole('heading', { name: 'Allow Notes?' })).toBeTruthy();
+    expect(screen.getByText('Know who you are')).toBeTruthy();
+    expect(form().getAttribute('action')).toBe('/oauth/consent');
+    expect(field('challenge')!.value).toBe('c2');
+    const allow = screen.getByRole('button', { name: 'Allow' });
+    expect([allow.getAttribute('name'), allow.getAttribute('value')]).toEqual(['allow', 'yes']);
+    expect(screen.getByRole('button', { name: 'Do not allow' }).getAttribute('value')).toBe('no');
+  });
+
+  it('say what went wrong, and that one is signed out', () => {
+    draw({ view: 'problem', ...common, why: 'This sign-in has run out.' });
+    expect(screen.getByRole('alert').textContent).toContain('This sign-in has run out.');
+    cleanup();
+    draw({ view: 'signed-out', ...common });
+    expect(screen.getByRole('heading', { name: 'Signed out' })).toBeTruthy();
+  });
+});
