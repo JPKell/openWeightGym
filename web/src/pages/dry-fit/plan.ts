@@ -62,8 +62,11 @@ const exclusiveOf = (model: FitModel) => model.exclusive || Boolean(placementOf(
 /** The slider's range: past the configured limits only with Override limits. */
 export const sliderRange = (model: FitModel): [number, number] => model.override_limits
   ? [1, Math.min(LARGEST, Math.max(model.max * 2, model.context || 1))] : [model.min, model.max];
+/** The theme's colours the models take in turn: each status colour, then each one blended with the next. */
+const SOLID = ['info', 'success', 'warning', 'highlight', 'danger'].map((name) => `var(--color-${name})`);
+const MODEL_COLOURS = [...SOLID, ...SOLID.map((colour, i) => `color-mix(in oklab, ${colour}, ${SOLID[(i + 1) % SOLID.length]})`)];
 /** A colour for each model, the same in its row and its bar segments. */
-export const colourOf = (models: FitModel[], model: FitModel) => `hsl(${models.indexOf(model) * 137.5 % 360} 55% 43%)`;
+export const colourOf = (models: FitModel[], model: FitModel) => MODEL_COLOURS[models.indexOf(model) % MODEL_COLOURS.length];
 
 /** The value on a measured curve at `at`, straight between points and carried on past the last two. */
 export function interpolate(points: Point[], at: number, index: number | null = null): number {

@@ -472,7 +472,7 @@ def results_payload(context: dict[str, Any], kinds: list[str]) -> dict[str, Any]
         'heatmap': {
             'models': [model['id'] for model in score_models],
             'benchmarks': [definition_view(bench) for bench in score_benchmarks],
-            'cells': {model['id']: {bench['id']: {**result_view(run), 'colour': colours.get((model['id'], bench['id']))}
+            'cells': {model['id']: {bench['id']: {**result_view(run), 'good': colours.get((model['id'], bench['id']))}
                                     for bench in score_benchmarks if (run := latest.get(model['id'], {}).get(bench['id']))}
                       for model in score_models},
         },

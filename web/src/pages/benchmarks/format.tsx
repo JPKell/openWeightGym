@@ -15,7 +15,7 @@ export function number(value: unknown, unit = ''): string {
 export interface ResultRun {
   id: string; score: number | null; metrics: Record<string, number | null>; ended: string | null;
   version: number; latest_version?: number | null; rerun: string[]; settings_changed: boolean; context_size?: number | null;
-  status_label?: string | null; colour?: string | null;
+  status_label?: string | null; good?: number | null;
 }
 
 /** The Jinja `flags(run)`: † when the model's settings changed since the run, * when a rerun is recommended. */

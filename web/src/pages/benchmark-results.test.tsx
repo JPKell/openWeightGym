@@ -9,7 +9,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); history.replaceState(null, '
 
 const run = (more: Partial<ResultRun> = {}): ResultRun => ({
   id: 'r1', score: 92.5, metrics: { accuracy: 0.925, speed: 40 }, ended: '2026-12-24T10:00:00+00:00', version: 2, latest_version: 2,
-  rerun: [], settings_changed: false, context_size: null, status_label: 'Completed', colour: 'rgb(41,152,121)', ...more,
+  rerun: [], settings_changed: false, context_size: null, status_label: 'Completed', good: 100, ...more,
 });
 const definition = (more: Partial<Definition> = {}): Definition => ({
   id: 'json_schema', name: 'JSON schema', score_unit: '%', green: 'high', version: 2, method: 'Checks JSON.', formula: 'accuracy * 100',
@@ -62,7 +62,7 @@ describe('Results', () => {
     const heatmap = await screen.findByRole('table', { name: 'Saved scores by model and benchmark' });
     const cell = within(heatmap).getByRole('link', { name: 'alpha, JSON schema: 92.5' });
     expect(cell.getAttribute('href')).toBe('/benchmarks/run/r1');
-    expect(cell.getAttribute('style')).toContain('rgb(41, 152, 121)');
+    expect(cell.getAttribute('style')).toContain('var(--color-success) 100%');
     expect(within(heatmap).getByRole('link', { name: 'beta, Reasoning: —' }).getAttribute('href')).toBe('/benchmarks/runs?benchmark=reasoning');
     expect(within(heatmap).getByLabelText('Settings changed; saved result uses recorded configuration')).toBeTruthy();
     expect(within(heatmap).getByLabelText('Rerun recommended: protocol')).toBeTruthy();

@@ -4,6 +4,8 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+- Phase 14: the console's last literal colours use the theme (UI-001; conformance shows no errors). The Results heatmap blends the theme's warning colour (the lowest score in a benchmark) into its success colour (the highest), with the theme's text colour for those; `/api/v1/benchmarks/results` sends each cell's place on that scale as `good` (0–100) in place of an `rgb()` `colour`. Dry fit gives models the theme's status colours in turn, then blends of neighbouring ones. The Images, Dry fit and model setup dialogs dim the page as the suite's dialogs do.
+
 ## 1.0.0 (2026-12-26): suite standards
 
 The first major release: openWeightGym meets the suite standards. The control node runs in Docker behind the suite's proxy, the console is the React app with the suite's sign-in, and the Voice desktop app is gone. Two clean-ups follow in the next release: the settings files' TOML fallback (phase 6) and the control node's old systemd units (phase 9).

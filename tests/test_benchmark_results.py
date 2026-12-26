@@ -80,7 +80,7 @@ def test_live_results_remove_requested_copy_and_keep_saved_metrics(scored_librar
     alpha = next(row for row in results['results']['rows'] if row['model'] == 'alpha-model')
     assert alpha['run']['metrics']['free_output_tokens_per_second'] == 40.0  # Actual 750 tokens / 18.75 request seconds.
     assert alpha['run']['id'] == ids['alpha-model'] and alpha['run']['ended'].endswith('+00:00')
-    assert results['heatmap']['cells']['alpha-model']['json_schema']['colour'].startswith('rgb(')
+    assert results['heatmap']['cells']['alpha-model']['json_schema']['good'] in range(101)
     filtered = server.get('/api/v1/benchmarks/results', params={'q': 'alpha', 'baseline': 'beta-model'}).json()
     assert [row['model'] for row in filtered['results']['rows']] == ['alpha-model']
     assert set(filtered['heatmap']['models']) >= {'alpha-model', 'beta-model', 'unmeasured-model'}

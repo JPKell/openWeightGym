@@ -1064,7 +1064,7 @@ export function ImageStudio() {
       </div>
       {gallery && header}
       <dialog id="mw-dialog" ref={dialogRef} aria-labelledby="mw-dialog-title" onClose={() => setDialog(null)}
-        className="m-auto max-h-90dvh w-dialog-md rounded-lg border border-border bg-surface p-4 text-text backdrop:bg-black/50">
+        className="m-auto max-h-90dvh w-dialog-md rounded-lg border border-border bg-surface p-4 text-text backdrop:bg-text/40">
         <div className="flex items-start justify-between gap-2">
           <h3 id="mw-dialog-title" className="m-0 text-base font-semibold">{dialog ? dialogs[dialog][0] : ''}</h3>
           <Button variant="ghost" aria-label="Close" onClick={() => setDialog(null)}>×</Button>

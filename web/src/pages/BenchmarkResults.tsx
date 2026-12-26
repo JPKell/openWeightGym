@@ -44,6 +44,8 @@ export const benchmarkResultsQuery = (query: string) => ({
   queryFn: () => apiFetch<ResultsPayload>('/api/v1/benchmarks/results' + (query ? `?${query}` : '')),
 });
 
+/** A heatmap cell: the theme's warning colour for the worst score here, its success colour for the best. */
+const heat = (good: number) => ({ background: `color-mix(in oklab, var(--color-success) ${good}%, var(--color-warning))`, color: 'var(--color-success-fg)' });
 const runLink = (run: ResultRun | null | undefined, benchmark: string) => run ? `/benchmarks/run/${encodeURIComponent(run.id)}` : `/benchmarks/runs?benchmark=${encodeURIComponent(benchmark)}`;
 
 /** The complete heatmap: every model against every quality benchmark, each saved score coloured within its benchmark. */
@@ -78,7 +80,7 @@ function Heatmap({ data, focus, onFocus }: { data: ResultsPayload; focus: string
                       <td key={bench.id} className="p-0.5">
                         <a href={runLink(run, bench.id)} data-score={scored ? run.score : ''} aria-label={`${model}, ${bench.name}: ${number(run?.score)}`}
                           className={`block rounded px-2 py-1 text-center ${scored ? 'font-semibold' : 'text-text-muted'}`}
-                          style={scored && run.colour ? { background: run.colour, color: '#101a13' } : undefined}>
+                          style={scored && typeof run.good === 'number' ? heat(run.good) : undefined}>
                           {number(run?.score)}<Flags run={run} />
                         </a>
                       </td>
@@ -91,7 +93,7 @@ function Heatmap({ data, focus, onFocus }: { data: ResultsPayload; focus: string
           </table>
         </div>
         <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
-          <span className="flex items-center gap-2">Bad <span aria-hidden="true" className="inline-block h-2 w-24 rounded-sm" style={{ background: 'linear-gradient(90deg, rgb(223,134,57), rgb(41,152,121))' }} /> Good</span>
+          <span className="flex items-center gap-2">Bad <span aria-hidden="true" className="inline-block h-2 w-24 rounded-sm" style={{ background: 'linear-gradient(90deg, var(--color-warning), var(--color-success))' }} /> Good</span>
           <span>Scaled per benchmark · — not measured · † settings changed · * benchmark or environment changed</span>
         </p>
       </div>

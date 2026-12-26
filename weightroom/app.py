@@ -2126,7 +2126,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     fraction = (run['score'] - min(values)) / (max(values) - min(values)) if max(values) != min(values) else .5
                     if bench.get('green') == 'low':
                         fraction = 1 - fraction
-                    colours[(model, bench['id'])] = 'rgb(%d,%d,%d)' % tuple(round(a + fraction * (b-a)) for a,b in zip((223,134,57),(41,152,121)))
+                    colours[(model, bench['id'])] = round(fraction * 100)  # 0 the worst here, 100 the best
         picks = set(request.query_params.getlist('model'))
         chosen = [model for model in models if model['id'] in picks]
         detail = None
