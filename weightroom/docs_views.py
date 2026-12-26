@@ -1,6 +1,8 @@
 """Permission-scoped documentation reading and full-text search over current rendered articles."""
 
 import asyncio
+from collections.abc import Callable, Iterable
+from typing import Any
 from html import escape
 from html.parser import HTMLParser
 from urllib.parse import urlencode
@@ -121,7 +123,7 @@ def search(environment, sections, person, api_base, query, scope, source_reader,
     return sorted(results, key=lambda item: (-item['score'], item['title'].casefold()))
 
 
-def place(path, can, query_string='', module=''):
+def place(path: str, can: Iterable[str], query_string: str = '', module: str = '') -> tuple[Any, ...]:
     """Where a documentation address leads for these abilities: `('redirect', url)`, `('refused', why)`,
     `('missing', text)` or `('page', section, topic)`; the home page is `('page', None, None)`."""
     refused = ('refused', 'Your account may not view system documentation.')
@@ -158,7 +160,7 @@ def place(path, can, query_string='', module=''):
     return ('page', section, topic)
 
 
-async def documentation_page(request, person, page, index):
+async def documentation_page(request: Request, person: Any, page: Callable[..., Response], index: Callable[[Request], Response]) -> Response:
     """A documentation address: its redirect or refusal as before, otherwise the React console (`index`), which reads
     the page from `GET /api/v1/docs…`."""
     found = place(request.url.path, person.can, request.url.query, request.query_params.get('module', ''))
@@ -171,12 +173,13 @@ async def documentation_page(request, person, page, index):
     return index(request)
 
 
-def _link(item):
+def _link(item: dict[str, Any]) -> dict[str, Any]:
     """A page of the library as the console shows it in lists: its title, summary and address."""
     return {'slug': item['slug'], 'title': item['title'], 'summary': item['summary'], 'url': item['url']}
 
 
-async def documentation_api(request, person, environment, source_reader, api_reader, cache):
+async def documentation_api(request: Request, person: Any, environment: Any, source_reader: Callable[..., Any], api_reader: Callable[..., Any],
+                            cache: dict[Any, Any]) -> Response:
     """`GET /api/v1/docs`, `/api/v1/docs/{section}` and `/api/v1/docs/{section}/{topic}`: one documentation page for
     this account, the library's sections, and with `q` or `scope` the matching pages.
 

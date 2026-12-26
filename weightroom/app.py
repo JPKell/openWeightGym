@@ -6852,7 +6852,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return page(request, "refused.html", person, status=404, why="That machine fingerprint is not known to the control node.")
         return await web_page(request, person)
 
-    docs_search_cache = {}
+    docs_search_cache: dict[Any, Any] = {}
 
     async def docs_page(request: Request, person: Person) -> Response:
         """A documentation page (moved to the React console): its redirect, refusal or not found as before, else the app."""

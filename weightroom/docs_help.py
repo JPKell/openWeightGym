@@ -1,6 +1,7 @@
 """Docs Ask and Gaps for the React console: streamed answers over caller-key Responses requests."""
 
 import json
+from typing import Any
 import re
 from urllib.parse import urlsplit
 
@@ -84,7 +85,7 @@ def error_message(answer):
     return 'The help model could not finish the answer. Use Search or try again.'
 
 
-def routes(for_api, ask, http, unavailable):
+def routes(for_api: Any, ask: Any, http: Any, unavailable: type[Exception]) -> list[Route]:
     """`/api/v1/docs/ask` and `/api/v1/docs/gaps`, registered before the documentation page routes."""
     from starlette.responses import JSONResponse
     from loadcoach import suite_errors
