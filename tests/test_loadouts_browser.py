@@ -1,6 +1,5 @@
 """Real Dry fit forms/scripts with fake CPU inference, never model-generated code."""
 
-import json
 from dataclasses import replace
 
 import pytest
@@ -56,14 +55,15 @@ def test_dry_fit_saves_cpu_selection_reviews_loads_holds_and_undoes(loadout_desk
         playwright.expect(page.locator('#fit-replace')).to_be_checked()
         page.get_by_role('button', name='Save current selection', exact=True).click()
         playwright.expect(page.locator('#fit-saved')).to_contain_text('version 2')
-        # A stale replacement is refused, keeping the name and the Replace choice (QA-063).
+        # A stale replacement is refused, keeping the name and the Replace choice (QA-063): another save makes version 3.
         page.get_by_role('button', name='Select', exact=True).click()
-        page.locator('[data-loadout-name]').first.evaluate("row => row.dataset.version = '1'")
+        assert server.post('/api/v1/dry-fit', json={'do': 'save', 'name': 'Daily <fit>', 'version': 2,
+                           'models': [{'model': 'cpu', 'cards': [], 'context': 2048}]}).status_code == 200
         page.get_by_role('button', name='Save current selection', exact=True).click()
-        playwright.expect(page.locator('.said-box, [role=alert]').first).to_be_visible()
+        playwright.expect(page.locator('#fit-said [role=alert], #fit-said').first).to_contain_text('version')
         playwright.expect(page.locator('#fit-name')).to_have_value('Daily <fit>')
         playwright.expect(page.locator('#fit-replace')).to_be_checked()
-        playwright.expect(page.locator('#fit-saved')).to_contain_text('version 2')
+        playwright.expect(page.locator('#fit-saved')).to_contain_text('version 3')
         page.get_by_role('button', name='Preview', exact=True).click()
         playwright.expect(page.locator('#loadout-review')).to_be_visible()
         playwright.expect(page.locator('#loadout-review')).to_contain_text('2048')
@@ -80,12 +80,11 @@ def test_dry_fit_saves_cpu_selection_reviews_loads_holds_and_undoes(loadout_desk
         playwright.expect(page.get_by_role('table', name='Your load-out holds')).to_have_count(0)
         playwright.expect(page.get_by_label('Select cpu', exact=True)).to_be_checked()  # CPU readiness uses loaded state, not GPU cards
         page.get_by_role('button', name='Preview undo', exact=True).click()
-        page.wait_for_load_state('load')  # the reloaded page's deferred scripts arm two-click confirmation
         page.get_by_role('button', name='Restore settings', exact=True).click()
         assert library.get('cpu')['flags']['ctx-size'] == 2048
         page.get_by_role('button', name='Are you sure? Restore settings', exact=True).click()
+        playwright.expect(page.locator('#fit-said')).to_contain_text('Restored the reviewed configuration.')
         assert library.stored('cpu') == settings
-        playwright.expect(page.locator('.said-box')).to_contain_text('Restored the reviewed configuration.')
         page.get_by_role('button', name='Delete saved set', exact=True).click()
         page.get_by_role('button', name='Are you sure? Delete saved set', exact=True).click()
         playwright.expect(page.locator('#fit-saved')).to_contain_text('No saved load-outs.')
@@ -96,6 +95,9 @@ def test_dry_fit_saves_cpu_selection_reviews_loads_holds_and_undoes(loadout_desk
 def test_dry_fit_post_keeps_origin_checks_and_bounds(loadout_desk):
     server, _, _ = loadout_desk
     sign_in(server, 'jordan')
-    form = {'do': 'save', 'name': 'Work', 'selection': json.dumps([])}
-    assert server.post('/dry-fit', data=form, headers={'Origin': 'https://elsewhere.test'}).status_code == 403
-    assert server.post('/dry-fit', data={**form, 'selection': 'x' * (257 * 1024)}).status_code == 413
+    body = {'do': 'save', 'name': 'Work', 'models': []}
+    assert server.post('/api/v1/dry-fit', json=body, headers={'Origin': 'https://elsewhere.test'}).status_code == 403
+    assert server.post('/api/v1/dry-fit', json={**body, 'name': 'x' * (257 * 1024)}).status_code == 413
+    assert server.post('/api/v1/dry-fit', json={**body, 'models': 'all'}).status_code == 422
+    assert server.post('/api/v1/dry-fit', json={**body, 'version': '2'}).status_code == 422
+    assert server.post('/api/v1/dry-fit', json={'do': 'load-everything'}).status_code == 400

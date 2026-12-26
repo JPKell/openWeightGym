@@ -68,9 +68,9 @@ def test_live_thirty_model_catalogue_exact_context_locks_and_drafts(cpu_fit_desk
         page.locator('#catalogue-kind').select_option('audio')
         page.locator('#catalogue-kind').select_option('all')
         page.get_by_label('Select model-10', exact=True).check()
-        playwright.expect(page.locator('#fit-save button[value="save"]')).to_be_disabled()
+        playwright.expect(page.get_by_role('button', name='Save current selection', exact=True)).to_be_disabled()
         page.locator('#fit-picks tr').nth(1).locator('[data-context]').fill('2001')
-        playwright.expect(page.locator('#fit-save button[value="save"]')).to_be_enabled()
+        playwright.expect(page.get_by_role('button', name='Save current selection', exact=True)).to_be_enabled()
         page.locator('#fit-name').fill('Exact set')
         page.get_by_role('button', name='Save current selection', exact=True).click()
         playwright.expect(page.locator('#fit-saved')).to_contain_text('Exact set')
@@ -165,7 +165,7 @@ def test_named_set_member_limit_does_not_limit_the_catalogue(cpu_fit_desk):
         for index in range(17):
             page.get_by_label(f'Select model-{index:02}', exact=True).check()
         playwright.expect(page.locator('#fit-selection-message')).to_contain_text('up to 16 models')
-        playwright.expect(page.locator('#fit-save button[value="save"]')).to_be_disabled()
+        playwright.expect(page.get_by_role('button', name='Save current selection', exact=True)).to_be_disabled()
         playwright.expect(page.locator('[data-catalogue-select]')).to_have_count(30)
         browser.close()
 

@@ -24,7 +24,9 @@ VRAM and system RAM are separate budgets, charged as admission charges them. A m
 
 A model with automatic placement offers each card and, with two or more cards, each pair as a split. Every placement uses what was measured at that layout. A split needs its cards to itself. A placement not yet measured reserves its cards whole, because the first load there calibrates on empty cards. A split saved in a set loads at those cards even when the model's **Allow split across GPUs** is off; automatic loading then still uses one card.
 
-**Apply settings** changes configuration without inference. **Apply, load and hold 10 minutes** additionally requests the reviewed set; its admission checks still protect active work and independent holds.
+The node is kept in the address, so a view can be bookmarked. The selection, with each model's placement, context, **Lock** and **Override limits**, is kept in this browser tab for each node, so a reload or a switch to another node and back brings it back; a model whose placements or context limits have changed since is left out and named. **Select** on a saved set puts its exact saved settings in place of the selection. **Role preview** is asked again at each change of the selection.
+
+**Apply settings** changes configuration without inference. **Apply, load and hold 10 minutes** additionally requests the reviewed set; its admission checks still protect active work and independent holds. Each asks **Are you sure?** first, as does **Delete saved set**.
 
 ## Limits and troubleshooting
 

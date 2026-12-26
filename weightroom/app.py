@@ -2582,37 +2582,32 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return suite_errors.error_response(answer.status_code, API_CODES.get(answer.status_code, "dependency_unavailable"), message)
         return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control":"no-store"})
 
-    async def fit_page(request: Request, person: Person, said: str = '', failed: bool = False, review: dict | None = None, machine_override: str = '',
-                       save_draft: dict | None = None) -> Response:
-        """Render the node-local split browser and combined memory estimate without loading models.
-
-        The bars, the sliders and the automatic fit are static/fit.js, which works from what
-        this page hands it. The roles are worked out here, by the same rule LoadCoach picks
-        with: each model of a role counts as warm if it is ticked. With `?part=roles` and the
-        ticked models as `on`, only that piece is sent. The page asks for it at every tick.
-        """
-        known = await all_models(request, person)
+    async def fit_scope(request: Request, person: Person) -> tuple[dict[str, Any], str, bool] | Response:
+        """The catalogue Dry fit plans from, the node it is for (`?machine=`, else the first) and whether there are several."""
+        if 'manage-models' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'You may not plan model memory.')
+        try:
+            known = await all_models(request, person)
+        except ServiceUnavailable:
+            return suite_errors.error_response(503, 'dependency_unavailable', 'The models could not be read. Try again.')
         if isinstance(known, Response):
-            return known
-        asked = request.query_params
+            return suite_errors.error_response(known.status_code if known.status_code >= 400 else 502, 'dependency_unavailable', 'The models could not be read. Try again.')
         multi_node = bool(known.get("nodes")) or bool(known.get('unavailable_machines'))
         nodes = known.get("nodes") or {first_node(person): {key: known.get(key) for key in ('cards', 'defaults', 'engine_cards', 'devices', 'memory_policy')}}
         nodes = {**nodes, **{name: {} for name in known.get('unavailable_machines', []) if name not in nodes}}
-        known = {**known, 'nodes': nodes}
-        machine = node_named(person, machine_override or asked.get("machine") or next(iter(nodes)))
+        machine = node_named(person, request.query_params.get("machine") or next(iter(nodes)))
         if machine not in nodes:
-            return page(request, "refused.html", person, status=404, why=f"There is no answering compute node named {machine}.")
-        known = fit_node(known, machine)
-        local = {model["name"] for model in known["models"]}
-        # The page opens with what is loaded right now ticked, each model at the context it was loaded with.
-        on = set(asked.getlist("on")) if "part" in asked else {model["name"] for model in known["models"] if model.get("loaded") == 'ready'}
-        found = await fetch(request, person, "/loadcoach/roles")
-        if isinstance(found, Response):
-            found = {'roles': []}
-        for role in found["roles"]:
-            answer = await ask("GET", "/loadcoach/pick", person.key, params={"model": role["name"]})
+            return suite_errors.error_response(404, 'not_found', f"There is no answering compute node named {machine}.")
+        return {**known, 'nodes': nodes}, machine, multi_node
+
+    async def fit_roles(person: Person, local: set[str], on: set[str]) -> list[dict[str, Any]]:
+        """What each role would pick with exactly the `on` models of this node loaded, by the rule LoadCoach picks with:
+        each of the node's models counts as warm if it is on, and one at an outside service stays as LoadCoach said."""
+        found = await ask("GET", "/loadcoach/roles", person.key or '')
+        roles: list[dict[str, Any]] = found.json()["roles"] if found.status_code == 200 else []
+        for role in roles:
+            answer = await ask("GET", "/loadcoach/pick", person.key or '', params={"model": role["name"]})
             seen = answer.json()["models"] if answer.status_code == 200 else []  # refused: a role with no model this person may use
-            # A model on this machine is warm if it is ticked. One at an outside service needs no loading, and stays as LoadCoach said.
             able = [{**one, 'resident': one['name'] in local and one['name'] in on,
                      "warm": one["name"] in on if one["name"] in local else one["warm"],
                      **loaded_factors(role, one['name'] in local and one['name'] in on)} for one in seen if not one["why_not"]]
@@ -2621,56 +2616,87 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     one['estimate'] = completion({'seconds': 0 if one['name'] in on else one['load']},
                         one['estimate']['work'], one['speed'], one['prompt_speed'])
             role["picks"] = {":".join(filter(None, [role["name"], strength])): pick(strength, able) for strength in (None, *STRENGTHS)}
-        if "part" in asked:
-            return page(request, "fit_roles.html", person, roles=found["roles"], on=on, address=model_address)
+        return [{'name': role['name'], 'order': role.get('order', []), 'picks': role['picks']} for role in roles]
+
+    async def fit_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/dry-fit?machine=`: one compute node's planning data for Dry fit, without loading anything:
+        `{nodes, machine, workspace, loadouts, roles}`. `workspace` (weightroom/fit.py) holds each local model's measured
+        memory curves, placements and context limits, with what is loaded now selected, and each memory pool's budget;
+        `loadouts` the node's saved sets and this account's holds, or `why` they cannot be used now; `roles` whether
+        any role exists to preview. Needs `manage-models`."""
+        scope = await fit_scope(request, person)
+        if isinstance(scope, Response):
+            return scope
+        known, machine, multi_node = scope
+        nodes = list(known['nodes'])
+        known = fit_node(known, machine)
         status_path = f"/turnstile/machines/{quote(machine, safe='')}/control/status" if multi_node else "/loadcoach/status"
-        now_answer = await ask("GET", status_path, person.key)
+        now_answer = await ask("GET", status_path, person.key or '')
         available = now_answer.status_code == 200
         now = now_answer.json() if available else {'memory': {}, 'margin': 0, 'system_memory': {}}
         loadout_path = f'/turnstile/machines/{quote(machine, safe="")}/control/loadouts' if multi_node else '/loadcoach/loadouts'
-        saved = await ask('GET', loadout_path, person.key) if available else None
+        saved = await ask('GET', loadout_path, person.key or '') if available else None
         loadouts = saved.json() if saved is not None and saved.is_success else {'loadouts': [], 'leases': [], 'why': saved.json().get('error', {}).get('message', 'Matching compute update is required.') if saved is not None else f'Node {machine} is unavailable. Reconnect to save, review or load its sets.'}
         known['cards'] = known.get('cards') or []
         from weightroom.fit import workspace as fit_workspace
         workspace = fit_workspace(known, now, fit_line, fit_cpu_mib)
         workspace.update(machine=machine, api_path=loadout_path, available=available)
-        return page(request, "fit.html", person, status=400 if failed else 200, known=known, roles=found["roles"], on=on,
-                    machine=machine, nodes=nodes,
-                    loadouts=loadouts, review=review, said=said or asked.get('said', ''), failed=failed, workspace=workspace, save_draft=save_draft or {},
-                    address=lambda name: model_address(name) + '?node=' + quote(machine, safe=''))
+        roles = await ask("GET", "/loadcoach/roles", person.key or '')
+        return JSONResponse({'nodes': nodes, 'machine': machine, 'workspace': workspace, 'loadouts': loadouts,
+                             'roles': roles.status_code == 200 and bool(roles.json().get('roles'))})
 
-    async def fit_do(request: Request, person: Person) -> Response:
-        """Validate and apply the selected Dry fit operation."""
-        form = await typed(request)
-        machine = node_named(person, form.get('machine') or request.query_params.get('machine') or first_node(person))
-        action = form.get('do', '')
-        if action == 'preview-undo':
-            action = 'preview'
-            form['undo'] = '1'
-        body = {'action': action, 'name': form.get('name', '')}
-        try:
-            if action == 'save':
-                body['models'] = json.loads(form.get('selection', '[]'))
-            if form.get('version'):
-                body['version'] = int(form['version'])
-            if action in ('preview', 'apply', 'request'):
-                body.update(undo=form.get('undo') == '1', token=form.get('token', ''), acknowledge='acknowledge' in form)
-            if action in ('renew', 'release'):
-                body['lease'] = form.get('lease', '')
-        except (ValueError, RecursionError):
-            return await fit_page(request, person, 'The selection or version is not valid. Review the controls and try again.', True, machine_override=machine)
-        # Always target the named node, including primary compute. No fallback can apply another node's set.
-        answer = await ask('POST', f'/turnstile/machines/{quote(machine, safe="")}/control/loadouts', person.key, json=body, timeout=None)
+    async def fit_roles_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/dry-fit/roles?machine=&on=NAME…`: `{roles: [{name, order, picks}]}`, what each role would pick
+        with exactly the `on` models of the node loaded. `picks` maps each way of asking (`chat`, `chat:fast`, …) to
+        `[model, why]`, or null when none of the role's models can answer this account. Needs `manage-models`."""
+        scope = await fit_scope(request, person)
+        if isinstance(scope, Response):
+            return scope
+        known, machine, _ = scope
+        local = {model["name"] for model in fit_node(known, machine)["models"]}
+        return JSONResponse({'roles': await fit_roles(person, local, set(request.query_params.getlist("on")))})
+
+    FIT_SAID = {'save': 'Saved selection. Preview it before applying or loading.', 'request': 'All load-out members are ready and held for ten minutes.',
+                'renew': 'Renewed this set hold for ten minutes.', 'release': 'Released this set hold.', 'delete': 'Deleted the saved selection.'}
+
+    async def fit_change_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/dry-fit {do, machine, name, …}`: a named load-out on the node `machine` (never another).
+        `save` takes `models` ([{model, cards, context | profile}]) and, to replace a saved name, its `version`;
+        `preview` (with `undo` for the guarded undo) answers `{review}`, every change and warning with a `token`;
+        `apply` and `request` take that `token` and `acknowledge`; `renew` and `release` take a `lease`; `delete` a name.
+        Others answer `{said}`. A refusal keeps the node's status and message. Needs `manage-models`."""
+        if 'manage-models' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'You may not plan model memory.')
+        body = await json_body(request)
+        if body is None:
+            return suite_errors.error_response(400, 'bad_request', 'Send a JSON object.')
+        machine = node_named(person, str(body.get('machine') or first_node(person)))
+        action = str(body.get('do', ''))
+        if action not in ('save', 'preview', 'apply', 'request', 'renew', 'release', 'delete'):
+            return suite_errors.error_response(400, 'bad_request', 'That load-out action is not available.')
+        version = body.get('version')
+        if (action == 'save' and not isinstance(body.get('models'), list)) or (version is not None and (type(version) is not int)):
+            return suite_errors.error_response(422, 'validation_failed', 'The selection or version is not valid. Review the controls and try again.')
+        sent: dict[str, Any] = {'action': action, 'name': str(body.get('name', ''))}
+        if action == 'save':
+            sent['models'] = body['models']
+        if version is not None:
+            sent['version'] = version
+        if action in ('preview', 'apply', 'request'):
+            sent.update(undo=body.get('undo') is True, token=str(body.get('token', '')), acknowledge=body.get('acknowledge') is True)
+        if action in ('renew', 'release'):
+            sent['lease'] = str(body.get('lease', ''))
+        # Always the named node, the primary one included: no fallback can apply another node's set.
+        answer = await ask('POST', f'/turnstile/machines/{quote(machine, safe="")}/control/loadouts', person.key or '', json=sent, timeout=None)
         if not answer.is_success:
-            # A refused save keeps the typed name and the Replace choice (a version is sent only when replacing) (QA-063).
-            kept = {'name': form.get('name', ''), 'replace': bool(form.get('version'))} if action == 'save' else None
-            return await fit_page(request, person, answer.json().get('error', {}).get('message', 'The operation failed.'), True, machine_override=machine, save_draft=kept)
+            message = (answer.json().get('error') or {}).get('message', 'The operation failed.')
+            return suite_errors.error_response(answer.status_code if answer.status_code in API_CODES else 422,
+                                               API_CODES.get(answer.status_code, 'validation_failed'), message)
         if action == 'preview':
-            return await fit_page(request, person, review=answer.json(), machine_override=machine)
-        message = {'save': 'Saved selection. Preview it before applying or loading.', 'apply': 'Restored the reviewed configuration.' if body.get('undo') else 'Applied the complete reviewed configuration.',
-                   'request': 'All load-out members are ready and held for ten minutes.', 'renew': 'Renewed this set hold for ten minutes.',
-                   'release': 'Released this set hold.', 'delete': 'Deleted the saved selection.'}.get(action, 'Done.')
-        return go('/dry-fit?' + urlencode({'machine': machine, 'said': message}))
+            return JSONResponse({'review': answer.json()})
+        if action == 'apply':
+            return JSONResponse({'said': 'Restored the reviewed configuration.' if sent['undo'] else 'Applied the complete reviewed configuration.'})
+        return JSONResponse({'said': FIT_SAID[action]})
 
     async def add_model_api(request: Request, person: Person) -> Response:
         """`POST /api/v1/models {"fields": {NAME: value | [values]}, "nodes": [NODE, …], "artifact": {"path", "machine"}}`:
@@ -7295,8 +7321,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/groups/{name}", group_web_page),
             route("/models", web_page),  # moved to the React console (phase 11)
             route("/model-files", model_files_picker),
-            route("/dry-fit", fit_page),  # not under /models/, where everything after is a model's name
-            route('/dry-fit', fit_do, 'POST'),
+            route("/dry-fit", web_page),  # moved to the React console (phase 11); not under /models/, where everything after is a model's name
+            Route("/api/v1/dry-fit", for_api(fit_api)),
+            Route("/api/v1/dry-fit", for_api(fit_change_api), methods=["POST"]),
+            Route("/api/v1/dry-fit/roles", for_api(fit_roles_api)),
             route("/models/{name:path}", model_web_page),  # moved to the React console (phase 11)
             Route("/strip", for_people(strip_piece)),
             Route("/strip/stream", for_people(strip_stream)),

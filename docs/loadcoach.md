@@ -11274,11 +11274,11 @@ automatic placement and GPU probes still require full model-layer and KV offload
 
 | Piece | Where | What it does |
 |---|---|---|
-| `fit_page()` | `weightroom/app.py` | Asks LoadCoach for the models, the roles and the status, and hands the page what it needs |
+| `fit_api()`, `fit_roles_api()`, `fit_change_api()` | `weightroom/app.py` | `GET /api/v1/dry-fit` asks LoadCoach for the models and the status and answers the node's planning data and load-outs; `GET /api/v1/dry-fit/roles` what each role would pick; `POST /api/v1/dry-fit` saves, previews, applies and requests load-outs on the named node |
 | `fit_line()` | `weightroom/app.py` | For one model: the cards it may go on, how many it takes, and the points its memory is drawn through |
-| `fit.html` | `weightroom/pages/` | The switch for Auto fit, a bar for each card, the lines of the ticked models with their sliders, the list of models |
-| `fit_roles.html` | `weightroom/pages/` | What each role would pick. The inside of the piece `#fit-roles` |
-| `fit.js` | `weightroom/static/` | Everything that moves: the ticks, the sliders, the bars, the figures, the automatic fit |
+| `workspace()` | `weightroom/fit.py` | Each local model's placements, curves and context limits, and each memory pool's budget |
+| `DryFit.tsx`, `dry-fit/Loadouts.tsx` | `web/src/pages/` | The React page (phase 11): the bars, the catalogue, the selected models with their sliders, the load-outs and the role preview |
+| `dry-fit/plan.ts` | `web/src/pages/` | Everything that is worked out in the browser: each model's memory, the verdict, the automatic fit and the draft |
 
 LoadCoach gained one thing for it: `GET /loadcoach/status` says `margin`, the `card_margin`
 in force. Everything else was there: `measurements` of each model in `GET /loadcoach/models`,
@@ -11288,7 +11288,7 @@ and each card's `total` and `others` in the status.
 
 A row of the list carries `data-points`, a list of `[context, [MiB on each card]]`, lowest
 context first. They are the model's measurements (section 29) that loaded, on as many cards
-as the model needs now. `takes()` in `fit.js` reads a context off them: on the straight line
+as the model needs now. `interpolate()` in `dry-fit/plan.ts` reads a context off them: on the straight line
 through the two points nearest to it. Below the first point and above the last, the nearest
 line is carried on.
 
@@ -11305,8 +11305,7 @@ boxes.
 
 The list has no sliders. Every measured model also has a line in `#fit-picks`, close under
 the bars: its name, its slider, its context in tokens and what it takes there on each card.
-The page sends all of those lines, hidden, and `draw()` in `fit.js` shows a line while its
-model is ticked. So only the chosen models have a slider, and they are beside the bars. A
+The page draws a line only while its model is ticked. So only the chosen models have a slider, and they are beside the bars. A
 model that is unticked and ticked again comes back at the context it was left at. The list
 itself says each model's maximum context and what it measured at the highest context that
 loaded.
@@ -11332,7 +11331,7 @@ know has no size, so only what is needed is said, and it counts as fitting.
 
 ### Auto fit
 
-`autoFit()` in `fit.js`, run at every tick while the switch is on:
+`autoFit()` in `dry-fit/plan.ts`, run by **Fit unlocked contexts**:
 
 1. Every ticked model is put at its lowest: its `min_context`, or the bottom of its slider.
 2. A model on a card that is too full so gets a lower lowest, the bottom of its slider, and
@@ -11355,23 +11354,20 @@ It relies on a model taking no less at a larger context, which measures bear out
 
 ### The roles
 
-`fit_page()` asks `GET /loadcoach/pick?model=ROLE` once for each role, which lists the role's
+`fit_roles()` asks `GET /loadcoach/pick?model=ROLE` once for each role, which lists the role's
 models with whether each can answer and how fast it has been. It then calls `pick()` from
 `loadcoach/roles.py` itself, four times, with each model on this machine counted as warm if
 it is ticked. An outside model stays as LoadCoach said: it needs no loading. So the rule is
 the one in section 35 and is written once.
 
-At every tick `fit.js` sends the event `ticked` to `#fit-roles`, which asks for
-`/dry-fit?part=roles` with the boxes of the list as `on`, of which a browser sends those that
-are ticked, and puts the answer inside itself. A tick
-made while an answer is on its way is asked about after it, so the piece ends at the last
-state. The picks count every ticked model as loaded, whether or not the bars say they fit.
+At every change of the selection the page asks `GET /api/v1/dry-fit/roles` with the selected
+models as `on`, and shows the last answer until the next one comes. The picks count every ticked model as loaded, whether or not the bars say they fit.
 
 ### Checks
 
 `tests/test_fit_page.py`: the points of a model in the four cases, who may open the page,
 what a row and a line carry, that the list has no slider, and what a role picks with nothing ticked and with its second model
-ticked. `fit.js` was checked in Chromium against two made-up cards of 16,000 MiB: the ticks
+ticked. The Jinja `fit.js` was checked in Chromium against two made-up cards of 16,000 MiB: the ticks
 of one-card and two-card models, a line appearing for each ticked model and for no other, a
 slider moved by hand, Auto fit where everything fits,
 where a model has to go under its minimum, where one card cannot fit and where both cannot, the roles after ticks in quick succession,

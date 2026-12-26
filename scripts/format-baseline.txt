@@ -192,7 +192,6 @@ scripts/preview-benchmark-run-designs.py
 scripts/preview-collection-designs.py
 scripts/preview-docs-designs.py
 scripts/preview-extraction-designs.py
-scripts/preview-fit-designs.py
 scripts/preview-generation-designs.py
 scripts/preview-image-workflow-designs.py
 scripts/preview-music-designs.py
@@ -343,7 +342,6 @@ tests/test_file_inspector.py
 tests/test_file_library.py
 tests/test_file_model_helpers.py
 tests/test_fit_browser.py
-tests/test_fit_designs.py
 tests/test_fit_page.py
 tests/test_fit_workspace.py
 tests/test_forms.py

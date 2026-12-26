@@ -1,8 +1,5 @@
 """Checks of the dry fit page: what it is handed of each model, and what the roles would pick with the ticked models loaded."""
 
-import json
-import re
-
 from weightroom.app import fit_cpu_limit, fit_cpu_mib, fit_line, fit_node
 from loadcoach.models import Models, at_context
 from loadcoach.roles import Roles
@@ -54,13 +51,13 @@ def test_the_dry_fit_page_lists_measured_models_to_tick_and_says_what_each_role_
     roles.put("chat", {"models": {"quick": 1, "strong": 2}})
 
     sign_in(browser, "pat")
-    assert browser.get("/dry-fit").status_code == 403
+    assert browser.get("/api/v1/dry-fit").status_code == 403 and browser.get("/api/v1/dry-fit/roles").status_code == 403
+    assert browser.post("/api/v1/dry-fit", json={"do": "delete", "name": "x"}).status_code == 403
     browser.post("/sign-out")
     sign_in(browser, "jordan")
-    shown = browser.get("/dry-fit").text
-    assert '<a class="section-link active" href="/dry-fit" aria-current="page">Dry fit</a>' in shown  # beside Models, in its category
-    assert "Tick models in the list onto the cards" not in shown
-    workspace = json.loads(re.search(r'<script type="application/json" id="fit-data">(.*?)</script>', shown, re.S)[1])
+    answer = browser.get("/api/v1/dry-fit").json()
+    assert answer["roles"] is True and answer["machine"] in answer["nodes"]
+    workspace = answer["workspace"]
     strong = next(one for one in workspace['models'] if one['name'] == 'strong')
     assert strong['id'] == kept.identity('strong') and strong['points'] == [[4096, [5000]], [8192, [9000]]]
     assert strong['min'] == 4096 and strong['max'] == 8192
@@ -70,30 +67,32 @@ def test_the_dry_fit_page_lists_measured_models_to_tick_and_says_what_each_role_
     assert workspace['resources'][0]['budget'] is None
     assert workspace['resources'][-1]['name'] == 'System RAM'
     assert not any(one['selected'] for one in workspace['models'])
-    assert 'id="catalogue-search"' in shown and 'id="fit-table"' in shown
-    assert shown.count("has to be loaded") == 4
+    assert browser.get("/api/v1/dry-fit", params={"machine": "nowhere"}).status_code == 404
+    nothing = picks(browser)
+    assert [name for name, _ in nothing.values()] == ['strong'] * 4  # each has to be loaded
 
     kept.put("processor", {"gpus": 0, "flags": {"model": gguf(tmp_path / "processor.gguf"), "ctx-size": 2048}})
-    cpu_shown = browser.get("/dry-fit").text
-    cpu_workspace = json.loads(re.search(r'<script type="application/json" id="fit-data">(.*?)</script>', cpu_shown, re.S)[1])
+    cpu_workspace = browser.get("/api/v1/dry-fit").json()["workspace"]
     cpu = next(one for one in cpu_workspace['models'] if one['name'] == 'processor')
     assert cpu['placements'] == [{'cards': [], 'label': 'System RAM'}] and cpu['ram_points']
 
     # A loaded model at half the quality preference cannot win an ordinary 25% bonus.
     # :available and :fast can still favor it; :best keeps the quality order.
-    ticked = browser.get("/dry-fit", params={"part": "roles", "on": "quick"}).text
-    assert "fit-table" not in ticked and "quick ✓" in ticked
-    rows = {row.split("</code>")[0]: row for row in ticked.split("<code>")[1:]}
-    assert all('<a href="/models/quick">quick</a></td><td>loaded' in rows[asked] for asked in ("chat:available", "chat:fast"))
-    assert all('<a href="/models/strong">strong</a></td><td><span class="text-warning-emphasis">has to be loaded' in rows[asked] for asked in ('chat', 'chat:best'))
+    roles_seen = browser.get("/api/v1/dry-fit/roles", params={"on": "quick"}).json()["roles"]
+    assert roles_seen[0]["name"] == "chat" and "quick" in roles_seen[0]["order"]
+    ticked = picks(browser, "quick")
+    assert ticked["chat:available"][0] == ticked["chat:fast"][0] == "quick"
+    assert ticked["chat"][0] == ticked["chat:best"][0] == "strong"
     roles.put('chat', {'models': {'quick': 1, 'strong': 2}, 'loaded_bonus':100})
-    ticked = browser.get('/dry-fit', params={'part':'roles', 'on':'quick'}).text
-    rows = {row.split('</code>')[0]:row for row in ticked.split('<code>')[1:]}
-    assert '<a href="/models/quick">quick</a></td><td>loaded' in rows['chat']
-    assert '100% loaded-model bonus' in rows['chat']
-    unticked = browser.get('/dry-fit', params={'part':'roles'}).text
-    rows = {row.split('</code>')[0]:row for row in unticked.split('<code>')[1:]}
-    assert '<a href="/models/strong">strong</a>' in rows['chat']  # removes the hypothetical residency bonus
+    ticked = picks(browser, "quick")
+    assert ticked['chat'][0] == 'quick' and '100% loaded-model bonus' in ticked['chat'][1]
+    assert picks(browser)['chat'][0] == 'strong'  # removes the hypothetical residency bonus
+
+
+def picks(browser, *on):
+    """What the chat role would pick, by way of asking, with exactly `on` loaded."""
+    roles = browser.get("/api/v1/dry-fit/roles", params={"on": list(on)}).json()["roles"]
+    return next(role for role in roles if role["name"] == "chat")["picks"]
 
 
 def test_dry_fit_fast_estimate_uses_hypothetical_residency_instead_of_the_live_load(desk, tmp_path):
@@ -105,6 +104,5 @@ def test_dry_fit_fast_estimate_uses_hypothetical_residency_instead_of_the_live_l
         switch.front.state.log.add('request', 'done', model=name, tokens_per_second=10, prompt_tokens_per_second=100)
     Roles(str(tmp_path / 'data' / 'roles.db')).put('chat', {'models': {'longload': 1, 'shortload': 1}})
     sign_in(browser, 'jordan')
-    shown = browser.get('/dry-fit', params={'part': 'roles', 'on': 'longload'}).text
-    row = next(row for row in shown.split('<code>') if row.startswith('chat:fast</code>'))
-    assert '<a href="/models/longload">longload</a></td><td>loaded' in row
+    assert picks(browser, 'longload')['chat:fast'][0] == 'longload'
+

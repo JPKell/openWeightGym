@@ -76,6 +76,7 @@ MIGRATED: tuple[str, ...] = (
     "/models/video",
     "/files",
     "/file",
+    "/dry-fit",
     "/system/components",
     "/system/voice/status",
     "/telemetry",
@@ -158,6 +159,7 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/models/video": ("manage-models", "Your account may not manage video models."),
     "/files": ("manage-models", "Your account may not manage model files."),
     "/file": ("manage-models", "Your account may not manage model files."),
+    "/dry-fit": ("manage-models", "You may not plan model memory."),
     "/tools": ("manage-settings", "Your account may not manage tools."),
     **{
         path: ("manage-settings", "Your account may not manage settings.")

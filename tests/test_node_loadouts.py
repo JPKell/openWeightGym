@@ -1,8 +1,5 @@
 """Explicit node routing must not mutate primary sets, lose caller headers or wake hosts."""
 
-import json
-from urllib.parse import parse_qs, urlsplit
-
 from starlette.testclient import TestClient
 from front_helpers import door
 from test_console_browser import browser_context, playwright
@@ -51,29 +48,27 @@ def test_console_node_drafts_survive_navigation_and_unavailability(metadata_fron
             errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
             answer = page.goto('http://console.test/dry-fit?machine=rig')
             assert answer.status == 200, page.locator('body').inner_text()
-            assert page.locator('#fit-data').count(), page.locator('body').inner_text()
-            assert page.locator('[data-catalogue-select]').count(), (page.locator('#fit-data').inner_text(), errors)
+            playwright.expect(page.locator('[data-catalogue-select]').first).to_be_visible()
             page.get_by_label('Select small', exact=True).check()
             page.locator('[data-context]').fill('2001')
-            page.locator('[data-fit-node="compute"]').click()
+            page.get_by_role('navigation', name='Compute node').get_by_role('link', name='compute', exact=True).click()
             page.get_by_label('Select small', exact=True).check()
             page.locator('[data-context]').fill('3001')
-            page.locator('[data-fit-node="rig"]').click()
+            page.get_by_role('navigation', name='Compute node').get_by_role('link', name='rig', exact=True).click()
             playwright.expect(page.locator('[data-context]')).to_have_value('2001')
             wire.down = True
             page.reload()
             playwright.expect(page.locator('#verdict-title')).to_have_text('Node unavailable')
-            assert page.locator('[data-fit-node="compute"]').count() == 1
+            playwright.expect(page.get_by_role('navigation', name='Compute node').get_by_role('link', name='compute', exact=True)).to_have_count(1)
             wire.down = False
             page.reload()
             playwright.expect(page.locator('[data-context]')).to_have_value('2001')
             assert not errors
             browser.close()
-        # A posted node is retained in the destination and the redirect; primary is untouched.
-        response = server.post('/dry-fit', data={'machine': 'rig', 'do': 'save', 'name': 'Node set',
-                               'selection': json.dumps([{'model': 'small', 'cards': [], 'context': 2001}])}, follow_redirects=False)
-        assert response.status_code == 303
-        assert parse_qs(urlsplit(response.headers['location']).query)['machine'] == ['rig']
+        # A posted node is the one the set is saved on; primary is untouched.
+        response = server.post('/api/v1/dry-fit', json={'machine': 'rig', 'do': 'save', 'name': 'Node set',
+                               'models': [{'model': 'small', 'cards': [], 'context': 2001}]})
+        assert response.status_code == 200 and response.json()['said'].startswith('Saved selection.')
         headers = {'authorization': 'Bearer ' + key}
         assert front.get('/turnstile/machines/compute/control/loadouts', headers=headers).json()['loadouts'] == []
         assert front.get('/turnstile/machines/rig/control/loadouts', headers=headers).json()['loadouts'][0]['name'] == 'Node set'

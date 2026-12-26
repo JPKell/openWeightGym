@@ -52,8 +52,8 @@ def test_the_sort_order_is_set_on_a_models_page_and_every_list_follows_it(desk, 
 
     listed = browser.get("/api/v1/models").json()["catalogue"]["rows"]
     assert [row["name"] for row in listed] == ["zebra", "apple", "mango"] and [row["order"] for row in listed] == [0, 10, 10]  # each row's details
-    fit = browser.get("/dry-fit").text  # Dry fit draws its rows from the workspace data, in its order
-    assert fit.index('"local_name": "zebra"') < fit.index('"local_name": "apple"')
+    fit = [one["local_name"] for one in browser.get("/api/v1/dry-fit").json()["workspace"]["models"]]  # Dry fit's rows, in order
+    assert fit.index("zebra") < fit.index("apple")
 
     # A prior result must not move a model below models that have not run yet.
     store = browser.app.state.benchmarks.state.store

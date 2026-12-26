@@ -12,6 +12,7 @@ import { AudioModels } from './pages/AudioModels';
 import { MediaModels } from './pages/MediaModels';
 import { Files } from './pages/Files';
 import { FilePage } from './pages/FilePage';
+import { DryFit } from './pages/DryFit';
 import { Models } from './pages/Models';
 import { ModelConfiguration } from './pages/ModelConfiguration';
 import { Roles } from './pages/Roles';
@@ -98,6 +99,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/models/video': MediaModels,
   '/files': Files,
   '/file': FilePage,
+  '/dry-fit': DryFit,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,
