@@ -190,7 +190,6 @@ scripts/preview-audio-designs.py
 scripts/preview-benchmark-designs.py
 scripts/preview-benchmark-manage-designs.py
 scripts/preview-benchmark-run-designs.py
-scripts/preview-cloud-designs.py
 scripts/preview-collection-designs.py
 scripts/preview-docs-designs.py
 scripts/preview-extraction-designs.py
@@ -299,7 +298,6 @@ tests/test_classifier_browser.py
 tests/test_classifier_conversion.py
 tests/test_classifiers.py
 tests/test_cloud_apis_browser.py
-tests/test_cloud_designs.py
 tests/test_collection_designs.py
 tests/test_collection_pages.py
 tests/test_collections.py

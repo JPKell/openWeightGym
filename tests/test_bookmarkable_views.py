@@ -24,7 +24,7 @@ def fresh(page):
 def test_users_groups_and_cloud_accounts_keep_their_directory_filters(desk):
     server, _, _ = desk
     sign_in(server, 'jordan')
-    assert server.post('/cloud-apis', data={'do': 'add', 'name': 'qa-browser', 'url': 'https://provider.example/v1', 'ceiling': '25'}).status_code == 200
+    assert server.post('/api/v1/cloud-apis', json={'do': 'add', 'name': 'qa-browser', 'url': 'https://provider.example/v1', 'ceiling': '25'}).status_code == 200
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))

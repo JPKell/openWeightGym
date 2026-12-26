@@ -67,6 +67,7 @@ MIGRATED: tuple[str, ...] = (
     "/system/voice/telephone",
     "/schedules",
     "/backups",
+    "/cloud-apis",
     "/system/components",
     "/system/voice/status",
     "/telemetry",
@@ -138,6 +139,7 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/system/voice/telephone": ("manage-settings", "Your account may not manage telephone."),
     "/schedules": ("manage-settings", "You may not manage schedules."),
     "/backups": ("manage-settings", "You may not manage backups."),
+    "/cloud-apis": ("manage-hosted", "You may not manage cloud APIs."),
     "/tools": ("manage-settings", "Your account may not manage tools."),
     **{
         path: ("manage-settings", "Your account may not manage settings.")

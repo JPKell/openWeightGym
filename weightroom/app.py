@@ -51,7 +51,7 @@ from markupsafe import Markup
 import uvicorn
 from weightroom.forms import refill, error_message
 from weightroom.model_catalogue import catalogue as model_catalogue
-from weightroom.cloud_views import accounts_view, SECTIONS as CLOUD_SECTIONS
+from weightroom.cloud_views import accounts_view
 from weightroom.account_views import routes as account_routes, device_name, chat_models
 from weightroom import batch_views
 from weightroom import suite_apps
@@ -3148,77 +3148,113 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     # ---- cloud APIs ---------------------------------------------------------------------------
 
-    async def cloud_apis_page(request: Request, person: Person, said: str = "", failed: bool = False,
-                              selected_name: str = '', add_values: dict | None = None) -> Response:
-        """The cloud APIs, each with its models here. With `?offers=NAME`, also what that service itself says it has, to tick from."""
-        found = await fetch(request, person, "/loadcoach/services")
+    CLOUD_ACCOUNT_FIELDS = ('index', 'name', 'url', 'provider', 'mark', 'ceiling', 'spent', 'state', 'status', 'percent', 'endpoint_context', 'models', 'key')
+
+    async def cloud_apis_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/cloud-apis`: Cloud APIs for the React page: every account (its endpoint, provider, offered models
+        with their prices and image extraction support, rolling 24-hour spending against its limit, and whether a key is
+        installed, never the key or where it is kept), with the endpoint, model and spending totals. Needs `manage-hosted`.
+
+        `POST {"do": "add" | "save" | "key" | "models" | "offer" | "remove", "name", …}` changes one account: `add` and
+        `save` take `url` and `ceiling` (empty for no limit; a field left out keeps its value), `key` takes `api_key`,
+        `models` takes the whole table as `models: [{ours, theirs, in, out, capability}]` (a row without both names is
+        dropped; `capability` is text, vision, schema or classifier) and `offer` adds `offer: [service model IDs]` under
+        their own names. A refusal is 422 with LoadCoach's reason."""
+        if 'manage-hosted' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage cloud APIs.')
+        if request.method == 'POST':
+            try:
+                body = json.loads(await request.body() or b'{}')
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or not isinstance(body.get('name'), str) or body.get('do') not in ('add', 'save', 'key', 'models', 'offer', 'remove'):
+                return suite_errors.error_response(400, 'bad_request', 'Send {"do", "name", …} with do one of add, save, key, models, offer or remove.')
+            try:
+                said = await cloud_change(person, body)
+            except ValueError as problem:
+                return suite_errors.error_response(422, 'validation_failed', str(problem))
+            except ServiceUnavailable:
+                return suite_errors.error_response(503, 'dependency_unavailable', 'The control node is unavailable; nothing was changed.')
+            return JSONResponse({'said': said})
+        found = await api_fetch(person, '/loadcoach/services')
         if isinstance(found, Response):
             return found
-        asked, offers, why = request.query_params.get("offers", ""), [], ""
-        if asked:
-            answer = await ask("GET", f"/loadcoach/services/{quote(asked, safe='')}/models", person.key)
-            offers, why = (answer.json()["models"], "") if answer.status_code == 200 else ([], answer.json()["error"]["message"])
-        view = accounts_view(found['services'], selected_name or asked or request.query_params.get('account', ''),
-                             'models' if asked else request.query_params.get('section', 'connection'))
-        return page(request, "outside.html", person, status=400 if failed else 200, asked=asked, offers=offers, why=why,
-                    said=said or request.query_params.get("said", ""), failed=failed,
-                    adding=add_values is not None or request.query_params.get('open') == 'add' or not view['accounts'],
-                    add_values=add_values or {}, **view)
+        view = accounts_view(found['services'])
+        return JSONResponse({'accounts': [{key: account.get(key) for key in CLOUD_ACCOUNT_FIELDS} for account in view['accounts']],
+                             'endpoints': view['endpoint_count'], 'models': view['model_count'], 'spent': view['spent_total']},
+                            headers={'cache-control': 'no-store'})
 
-    async def cloud_apis_do(request: Request, person: Person) -> Response:
-        """Manage a cloud API, its credential and its offered models."""
-        form = await typed_lists(request)
-        one = lambda field: form.get(field, [""])[-1].strip()  # noqa: E731
-        name, do, where = one("name"), one("do"), f"/loadcoach/services/{quote(one('name'), safe='')}"
-        if do == "key":
-            answer = await ask("POST", where + "/key", person.key, json={"key": one("api_key")})
-            done = f"API key saved for {name}."
-        elif do == "remove":
-            answer, done = await ask("DELETE", where, person.key), f"Removed {name}. Its models cannot be asked for any more."
+    async def cloud_offers_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/cloud-apis/{name}/models`: the model IDs the service itself lists for this account, to choose from;
+        `why` says why there is no list (no key, or the service did not answer with one). Needs `manage-hosted`."""
+        if 'manage-hosted' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage cloud APIs.')
+        answer = await ask('GET', f"/loadcoach/services/{quote(request.path_params['name'], safe='')}/models", person.key)
+        if answer.status_code == 200:
+            return JSONResponse({'models': answer.json()['models'], 'why': ''}, headers={'cache-control': 'no-store'})
+        if answer.status_code in (403, 404):
+            return suite_errors.error_response(answer.status_code, API_CODES[answer.status_code], answer.json()['error']['message'])
+        return JSONResponse({'models': [], 'why': answer.json()['error']['message']}, headers={'cache-control': 'no-store'})
+
+    async def cloud_change(person: Person, body: dict[str, Any]) -> str:
+        """Make one Cloud APIs change and say what was done; a refusal raises `ValueError` with the reason."""
+        def text(field: str) -> str:
+            """A field as trimmed text."""
+            value = body.get(field, '')
+            return str(value).strip() if isinstance(value, str | int | float) and not isinstance(value, bool) else ''
+        name, do = text('name'), body['do']
+        where = f"/loadcoach/services/{quote(name, safe='')}"
+        if do == 'key':
+            answer, done = await ask('POST', where + '/key', person.key, json={'key': text('api_key')}), f'API key saved for {name}.'
+        elif do == 'remove':
+            answer, done = await ask('DELETE', where, person.key), f'Removed {name}. Its models cannot be asked for any more.'
         else:
-            # LoadCoach is given a service whole. What this form does not carry is taken from the service as it is.
-            known = await ask("GET", "/loadcoach/services", person.key)
-            now = next((service for service in known.json().get("services", []) if service["name"] == name), {})
-            models, url, ceiling = dict(now.get("models", {})), now.get("url", ""), now.get("ceiling")
-            if do in ("add", "save"):
-                if 'url' in form:
-                    url = one('url')
-                if 'ceiling' in form:
-                    ceiling = read(one('ceiling')) if one('ceiling') else None
-            if do == "models":  # the table of its models, as it was sent: a row with a name emptied is a model taken away
+            # LoadCoach is given a service whole. What this change does not carry is taken from the service as it is.
+            known = await ask('GET', '/loadcoach/services', person.key)
+            now = next((service for service in known.json().get('services', []) if service['name'] == name), {})
+            models, url, ceiling = dict(now.get('models', {})), now.get('url', ''), now.get('ceiling')
+            if do in ('add', 'save'):
+                if 'url' in body:
+                    url = text('url')
+                if 'ceiling' in body:
+                    ceiling = read(text('ceiling')) if text('ceiling') else None
+            if do == 'models':  # the table of its models, as it was sent: a row with a name emptied is a model taken away
+                rows = body.get('models')
+                if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+                    raise ValueError('Send the models as a list of rows.')
                 models = {}
-                capabilities = form.get('extraction_capability', ['text'] * len(form.get('ours', [])))
-                for ours, theirs, cost_in, cost_out, capability in zip(form.get("ours", []), form.get("theirs", []), form.get("in", []), form.get("out", []), capabilities):
-                    if ours.strip() and theirs.strip():
-                        for field, text in (("Price in", cost_in), ("Price out", cost_out)):
-                            price = read(text.strip()) if text.strip() else 0
-                            if type(price) not in (int, float) or not (0 <= price < math.inf):
-                                return await cloud_apis_page(request, person, f"{ours.strip()}: {field} must be a number of dollars per million tokens, 0 or more, or left empty. You entered {text.strip()}.",
-                                                             failed=True, selected_name=name)
-                        models[ours.strip()] = {"theirs": theirs.strip()} | {way: read(text.strip()) for way, text in (("in", cost_in), ("out", cost_out)) if text.strip()}
-                        if capability == 'classifier':
-                            models[ours.strip()]['systemone'] = True
-                        if capability in ('vision', 'schema'):
-                            models[ours.strip()]['vision'] = True
-                        if capability == 'schema':
-                            models[ours.strip()]['json_schema'] = True
-            if do == "offer":  # ticked in the service's own list: each is offered under the service's name for it, to be renamed afterwards
-                have = [model["theirs"] for model in models.values()]
-                models |= {theirs: {"theirs": theirs} for theirs in form.get("offer", []) if theirs not in have}
-            body = {"url": url, "models": models} | ({"ceiling": ceiling} if ceiling is not None else {})
-            numbers = [ceiling, *(one.get(way) for one in models.values() for way in ("in", "out"))]
+                for row in rows:
+                    ours, theirs = str(row.get('ours') or '').strip(), str(row.get('theirs') or '').strip()
+                    if not (ours and theirs):
+                        continue
+                    prices = {way: str(row.get(way) if row.get(way) is not None else '').strip() for way in ('in', 'out')}
+                    for field, typed in (('Price in', prices['in']), ('Price out', prices['out'])):
+                        price = read(typed) if typed else 0
+                        if type(price) not in (int, float) or not (0 <= price < math.inf):
+                            raise ValueError(f'{ours}: {field} must be a number of dollars per million tokens, 0 or more, or left empty. You entered {typed}.')
+                    models[ours] = {'theirs': theirs} | {way: read(typed) for way, typed in prices.items() if typed}
+                    capability = row.get('capability', 'text')
+                    if capability == 'classifier':
+                        models[ours]['systemone'] = True
+                    if capability in ('vision', 'schema'):
+                        models[ours]['vision'] = True
+                    if capability == 'schema':
+                        models[ours]['json_schema'] = True
+            if do == 'offer':  # ticked in the service's own list: each is offered under the service's name for it, to be renamed afterwards
+                offered = body.get('offer')
+                if not isinstance(offered, list):
+                    raise ValueError('Send the models to offer as a list.')
+                have = [model['theirs'] for model in models.values()]
+                models |= {theirs: {'theirs': theirs} for theirs in map(str, offered) if theirs not in have}
+            numbers = [ceiling, *(one.get(way) for one in models.values() for way in ('in', 'out'))]
             if any(isinstance(number, float) and not math.isfinite(number) for number in numbers):  # 1e309 reads as infinity
-                return await cloud_apis_page(request, person, "Prices and the daily spending limit must be ordinary numbers of dollars.",
-                    failed=True, selected_name=name, add_values={field: one(field) for field in ('name', 'url', 'ceiling')} if do == 'add' else None)
-            answer = await ask("POST", where, person.key, json=body, params={"new": "1"} if do == "add" else None)
-            done = f"Added {name}. Install its API key below, then ask it what it has." if do == "add" else "Saved."
+                raise ValueError('Prices and the daily spending limit must be ordinary numbers of dollars.')
+            payload = {'url': url, 'models': models} | ({'ceiling': ceiling} if ceiling is not None else {})
+            answer = await ask('POST', where, person.key, json=payload, params={'new': '1'} if do == 'add' else None)
+            done = f'Added {name}. Install its API key below, then ask it what it has.' if do == 'add' else 'Saved.'
         if not answer.is_success:
-            return await cloud_apis_page(request, person, answer.json()["error"]["message"], failed=True,
-                selected_name=name, add_values={field: one(field) for field in ('name', 'url', 'ceiling')} if do == 'add' else None)
-        section = 'access' if do == 'add' else request.query_params.get('section', 'access' if do == 'key' else 'connection')
-        if section not in CLOUD_SECTIONS:
-            section = 'connection'
-        return go('/cloud-apis?' + urlencode({'account': '' if do == 'remove' else name, 'section': section, 'said': done}))
+            raise ValueError(answer.json()['error']['message'])
+        return done
 
     async def outside_redirect(request: Request, person: Person) -> Response:
         """Keep old bookmarks working while making Cloud APIs the canonical page."""
@@ -7176,10 +7212,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/file", change_file, "POST"),
             route("/roles", roles_page),
             route("/roles", roles_do, "POST"),
-            route("/cloud-apis", cloud_apis_page),
-            route("/cloud-apis", cloud_apis_do, "POST"),
+            route("/cloud-apis", web_page),
+            Route("/api/v1/cloud-apis", for_api(cloud_apis_api), methods=["GET", "POST"]),
+            Route("/api/v1/cloud-apis/{name}/models", for_api(cloud_offers_api)),
             route("/outside", outside_redirect),
-            route("/outside", cloud_apis_do, "POST"),
             route("/batches", web_page),
             route("/batches", batch_do, "POST"),
             route("/batches/{number}", batch_file),

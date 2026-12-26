@@ -7,6 +7,7 @@ import { Telephone } from './pages/Telephone';
 import { Schedules } from './pages/Schedules';
 import { Backups } from './pages/Backups';
 import { BackupPreview } from './pages/BackupPreview';
+import { CloudApis } from './pages/CloudApis';
 import { Apps } from './pages/Apps';
 import { Batches } from './pages/Batches';
 import { BenchmarkResults } from './pages/BenchmarkResults';
@@ -81,6 +82,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/system/voice/telephone': Telephone,
   '/schedules': Schedules,
   '/backups': Backups,
+  '/cloud-apis': CloudApis,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,

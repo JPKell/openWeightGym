@@ -1,4 +1,4 @@
-"""The live account desk over isolated apps: scoped saves, drafts and two-click removal."""
+"""Cloud APIs (the React page) over isolated apps: scoped saves, drafts and two-click removal."""
 
 import pytest
 
@@ -10,8 +10,16 @@ from test_console_browser import browser_context, playwright
 expect = playwright.expect
 
 
+GROUPS = {'connection': '01 · Connection', 'access': '02 · API key', 'models': '03 · Models', 'limits': '04 · Spending & removal'}
+
+
+def group_link(page, group):
+    """One of the account's settings groups in its navigation."""
+    return page.get_by_role('navigation', name='Settings groups').get_by_role('link', name=GROUPS[group], exact=True)
+
+
 def add_account(server, name, url='https://provider.example/v1'):
-    response = server.post('/cloud-apis', data={'do':'add','name':name,'url':url,'ceiling':'25'})
+    response = server.post('/api/v1/cloud-apis', json={'do':'add','name':name,'url':url,'ceiling':'25'})
     assert response.status_code == 200
 
 
@@ -29,21 +37,13 @@ def test_ten_accounts_shared_endpoints_filters_themes_and_empty_state(desk, widt
             add_account(server, f'account-{i}')
         page.goto('http://console.test/cloud-apis')
         expect(page.locator('[data-cloud-choice]')).to_have_count(10)
-        expect(page.locator('.ca-provider-group')).to_have_count(1)
+        expect(page.locator('#account-choices > section')).to_have_count(1)
         for theme in ('light','dark'):
-            page.evaluate('''theme => {
-                const mode = document.createElement('select'); mode.name = 'mode';
-                mode.innerHTML = `<option value="${theme}">${theme}</option>`;
-                const form = document.createElement('form'); form.dataset.themeForm = '';
-                form.innerHTML = '<div data-theme-options></div>';
-                form.append(mode); document.body.append(form);
-                mode.dispatchEvent(new Event('change',{bubbles:true})); form.remove();
-            }''',theme)
-            expect(page.locator('html')).to_have_attribute('data-bs-theme',theme)
+            page.emulate_media(color_scheme=theme)
             for group in ('connection','access','models','limits'):
-                page.locator(f'.ca-settings-nav [data-editor-section="{group}"]').click()
+                group_link(page, group).click()
                 expect(page.locator(f'#panel-{group}')).to_be_visible()
-                expect(page.locator(f'.ca-settings-nav [data-editor-section="{group}"]')).to_have_attribute('aria-current','page')
+                expect(group_link(page, group)).to_have_attribute('aria-current','page')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.locator('#search').fill('account-9')
         expect(page.locator('#result-count')).to_have_text('1 of 10 accounts')
@@ -75,22 +75,22 @@ def test_drafts_survive_account_switches_and_saves_of_other_sections(desk, tmp_p
         page.locator('[data-cloud-choice="work"]').click()
         expect(page.locator('#connection-form [name=url]')).to_have_value('https://draft.example/v1')
         expect(page.locator('[data-draft="connection"]')).to_have_text('Unsaved changes')
-        page.locator('.ca-settings-nav [data-editor-section="models"]').click()
+        group_link(page, 'models').click()
         page.locator('#model-rows [name=ours]').first.fill('work-fast')
         page.locator('#model-rows [name=theirs]').first.fill('provider/fast')
         page.locator('#add-model-row').click()
         page.locator('#model-rows [name=ours]').nth(1).fill('work-extra')
         page.locator('#model-rows [name=theirs]').nth(1).fill('provider/extra')
-        page.locator('.ca-settings-nav [data-editor-section="limits"]').click()
+        group_link(page, 'limits').click()
         page.locator('#limits-form [name=ceiling]').fill('42')
         page.locator('#limits-form button').click()
-        expect(page.locator('.said-box')).to_contain_text('Saved')
+        expect(page.locator('#cloud-said')).to_contain_text('Saved')
         expect(page.locator('[data-draft="limits"]')).to_be_empty()
         assert kept.get('work')['ceiling'] == 42
         assert kept.get('work')['url'] == 'https://provider.example/v1'
-        page.locator('.ca-settings-nav [data-editor-section="connection"]').click()
+        group_link(page, 'connection').click()
         expect(page.locator('#connection-form [name=url]')).to_have_value('https://draft.example/v1')
-        page.locator('.ca-settings-nav [data-editor-section="models"]').click()
+        group_link(page, 'models').click()
         expect(page.locator('#model-rows [name=ours]').nth(1)).to_have_value('work-extra')
         page.locator('[data-cloud-choice="personal"]').click()
         expect(page.locator('#account-id')).to_have_value('personal')
@@ -100,7 +100,7 @@ def test_drafts_survive_account_switches_and_saves_of_other_sections(desk, tmp_p
         expect(page.locator('#model-rows [name=ours]').first).to_have_value('work-fast')
         expect(page.locator('#model-rows [name=ours]').nth(1)).to_have_value('work-extra')
         page.locator('#models-form button[name=do]').click()
-        expect(page.locator('.said-box')).to_contain_text('Saved')
+        expect(page.locator('#cloud-said')).to_contain_text('Saved')
         assert set(kept.get('work')['models']) == {'work-fast','work-extra'}
         assert not kept.get('personal')['models']
         assert not errors
@@ -121,8 +121,8 @@ def test_removal_requires_two_clicks_and_resets_on_escape_and_section_change(des
         assert kept.get('work') is not None
         page.keyboard.press('Escape'); expect(button).to_have_text('Remove account')
         button.click()
-        page.locator('.ca-settings-nav [data-editor-section="connection"]').click()
-        page.locator('.ca-settings-nav [data-editor-section="limits"]').click()
+        group_link(page, 'connection').click()
+        group_link(page, 'limits').click()
         expect(button).to_have_text('Remove account')
         button.click(); assert kept.get('work') is not None
         button.click()
@@ -136,7 +136,7 @@ def test_removal_requires_two_clicks_and_resets_on_escape_and_section_change(des
 def test_discovery_preserves_model_drafts_and_add_form_keeps_failed_values(desk, service, tmp_path):
     server, _, _ = desk
     sign_in(server,'jordan'); add_account(server,'rented',service)
-    server.post('/cloud-apis',data={'name':'rented','do':'key','api_key':'good-key'})
+    server.post('/api/v1/cloud-apis',json={'name':'rented','do':'key','api_key':'good-key'})
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine,server)
         errors = []; page.on('pageerror',lambda error: errors.append(str(error)))
@@ -144,7 +144,7 @@ def test_discovery_preserves_model_drafts_and_add_form_keeps_failed_values(desk,
         page.locator('#model-rows [name=ours]').first.fill('my-draft')
         page.locator('#model-rows [name=theirs]').first.fill('vendor/small')
         page.locator('#discover').click()
-        expect(page.locator('#offers-panel')).to_be_visible()
+        expect(page.locator('#offers')).to_be_visible()
         expect(page.locator('#model-rows [name=ours]').first).to_have_value('my-draft')
         page.get_by_label('vendor/big',exact=True).check()
         page.locator('#offers-form button').click()
@@ -156,7 +156,7 @@ def test_discovery_preserves_model_drafts_and_add_form_keeps_failed_values(desk,
         page.locator('#new-url').fill(service)
         page.locator('#new-ceiling').fill('12')
         page.locator('#add-form button[name=do]').click()
-        expect(page.locator('.said-box.alert-danger')).to_be_visible()
+        expect(page.locator('#cloud-said')).to_contain_text('already')
         expect(page.locator('#new-name')).to_have_value('rented')
         expect(page.locator('#new-ceiling')).to_have_value('12')
         page.locator('#new-name').fill('rented-other')

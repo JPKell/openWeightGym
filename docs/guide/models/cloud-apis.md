@@ -20,7 +20,9 @@ Use an account with [provider management](/docs/system/abilities#ability-manage-
 
 ## Options
 
-**04 · Spending & removal** contains **Daily spending limit** and **Remove account**. Separate accounts can share an endpoint while keeping their own key, model names and spending policy. Removing an account also deletes its installed key, so a later account given the same name starts without one. Removing an openWeightGym account configuration does not delete the provider account.
+**04 · Spending & removal** contains **Daily spending limit (USD)** and **Remove account**, which asks **Are you sure?** before it removes anything. Separate accounts can share an endpoint while keeping their own key, model names and spending policy. Removing an account also deletes its installed key, so a later account given the same name starts without one. Removing an openWeightGym account configuration does not delete the provider account.
+
+The chosen account, its settings group and the **Find an account or endpoint** and account-state filters are kept in the address, so a view can be bookmarked. Unsent changes stay with each account and settings group while you switch between them, marked **Draft** in the account list and **Unsaved changes** beside the group's save button; saving one group keeps the others' drafts. Models added with **Add selected models** join an unsent models table instead of replacing it. A typed API key is sent once and never kept in the page.
 
 ## Limits and troubleshooting
 

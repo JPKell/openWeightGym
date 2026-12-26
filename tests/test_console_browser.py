@@ -84,7 +84,7 @@ def browser_context(engine, server, **options):
 def test_cloud_api_key_status_install_and_replace(desk, tmp_path):
     server, _, _ = desk
     sign_in(server, "jordan")
-    added = server.post("/cloud-apis", data={"do": "add", "name": "rented", "url": "https://provider.example/v1"})
+    added = server.post("/api/v1/cloud-apis", json={"do": "add", "name": "rented", "url": "https://provider.example/v1"})
     assert added.status_code == 200
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
@@ -108,8 +108,8 @@ def test_cloud_api_key_status_install_and_replace(desk, tmp_path):
         page.set_viewport_size({"width": 390, "height": 1000})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         # Even server-side validation failures must not refill a secret input.
-        refused = server.post("/cloud-apis", data={"do": "key", "name": "rented", "api_key": "bad secret"})
-        assert refused.status_code == 400 and "bad secret" not in refused.text
+        refused = server.post("/api/v1/cloud-apis", json={"do": "key", "name": "rented", "api_key": "bad secret"})
+        assert refused.status_code == 422 and "bad secret" not in refused.text
         assert credential.read_text() == "replacement-secret\n"
         assert not errors
         browser.close()

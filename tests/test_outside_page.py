@@ -1,4 +1,4 @@
-"""Checks of Cloud APIs: an outside service registered, its models chosen and priced, from the site."""
+"""Checks of Cloud APIs: an outside service registered, its models chosen and priced, through the page's API."""
 
 import pytest
 
@@ -7,43 +7,56 @@ from test_weightroom import desk, sign_in  # noqa: F401  (the first sets a check
 from test_outside import service  # noqa: F401
 
 
+def cloud(browser, **body):
+    """One Cloud APIs change through the page's API."""
+    return browser.post("/api/v1/cloud-apis", json=body)
+
+
+def accounts(browser):
+    """The accounts as the page shows them, by name."""
+    return {one["name"]: one for one in browser.get("/api/v1/cloud-apis").json()["accounts"]}
+
+
 def test_the_cloud_apis_page_registers_a_service_and_its_models_are_ticked_from_its_own_list(desk, service, tmp_path, monkeypatch):
     browser, _, _ = desk
     kept = Services(str(tmp_path / "data" / "accounts.db"), str(tmp_path))  # the services and their keys are the control node's, beside the machine key
     sign_in(browser, "pat")
     assert browser.get("/cloud-apis").status_code == 403
+    assert browser.get("/api/v1/cloud-apis").status_code == 403
     browser.post("/sign-out")
     sign_in(browser, "sam")  # someone who can do everything: adding a service says where requests may leave to
-    page = browser.get("/cloud-apis")
+    assert browser.get("/cloud-apis").status_code == 200
     assert 'href="/cloud-apis"' in browser.get("/models").text
-    assert "Cloud APIs" in page.text and "No cloud API is configured." in page.text
-    assert "A service somewhere else that answers" not in page.text
+    assert browser.get("/api/v1/cloud-apis").json() == {"accounts": [], "endpoints": 0, "models": 0, "spent": 0}
     moved = browser.get("/outside", follow_redirects=False)
     assert moved.status_code == 303 and moved.headers["location"] == "/cloud-apis"
 
-    wrong = browser.post("/cloud-apis", data={"do": "add", "name": "Rented One", "url": service})
-    assert wrong.status_code == 400 and "lowercase letters, digits and dashes" in wrong.text
-    added = browser.post("/cloud-apis", data={"do": "add", "name": "rented", "url": service, "ceiling": "1.5"})
-    assert "Added rented." in added.text and "No API key installed." in added.text and 'type="password"' in added.text
-    assert "did not give a list of its models" in browser.get("/cloud-apis?offers=rented").text
-    installed = browser.post("/cloud-apis", data={"do": "key", "name": "rented", "api_key": "good-key"})
-    assert "API key installed." in installed.text and "good-key" not in installed.text
-    offers = browser.get("/cloud-apis?offers=rented").text
-    assert "API key installed." in offers and 'name="offer" value="vendor/big"' in offers and 'name="offer" value="vendor/small"' in offers
+    wrong = cloud(browser, do="add", name="Rented One", url=service)
+    assert wrong.status_code == 422 and "lowercase letters, digits and dashes" in wrong.json()["error"]["message"]
+    added = cloud(browser, do="add", name="rented", url=service, ceiling="1.5")
+    assert added.json()["said"].startswith("Added rented.")
+    shown = accounts(browser)["rented"]
+    assert not shown["key"] and shown["status"] == "Needs API key" and "key_file" not in shown and "key_env" not in shown
+    assert "did not give a list of its models" in browser.get("/api/v1/cloud-apis/rented/models").json()["why"]
+    installed = cloud(browser, do="key", name="rented", api_key="good-key")
+    assert installed.json()["said"] == "API key saved for rented." and "good-key" not in browser.get("/api/v1/cloud-apis").text
+    assert accounts(browser)["rented"]["key"]
+    assert browser.get("/api/v1/cloud-apis/rented/models").json() == {"models": ["vendor/big", "vendor/small"], "why": ""}
 
     # Ticked in the service's own list, a model is offered under the service's name for it. Then it is given a name of ours and a price.
-    browser.post("/cloud-apis", data={"do": "offer", "name": "rented", "offer": ["vendor/big"]})
+    cloud(browser, do="offer", name="rented", offer=["vendor/big"])
     assert kept.get("rented") == {"url": service, "models": {"vendor/big": {"theirs": "vendor/big"}}, "ceiling": 1.5}
-    assert 'value="vendor/big" type="checkbox" class="form-check-input" checked disabled' in browser.get("/cloud-apis?offers=rented").text
-    browser.post("/cloud-apis", data={"do": "models", "name": "rented", "ours": ["big-out", ""], "theirs": ["vendor/big", ""], "in": ["2", ""], "out": ["6.5", ""]})
+    cloud(browser, do="models", name="rented", models=[{"ours": "big-out", "theirs": "vendor/big", "in": "2", "out": "6.5", "capability": "text"},
+                                                        {"ours": "", "theirs": "", "in": "", "out": ""}])
     assert kept.get("rented")["models"] == {"big-out": {"theirs": "vendor/big", "in": 2, "out": 6.5}}
-    shown = browser.get("/cloud-apis").text
-    assert 'name="ours" class="form-control" value="big-out"' in shown and "1 model" in shown and "$0.00 in the last 24 hours of $1.50" in shown
+    shown = accounts(browser)["rented"]
+    assert shown["models"] == {"big-out": {"theirs": "vendor/big", "in": 2, "out": 6.5}} and shown["ceiling"] == 1.5 and shown["spent"] == 0
 
-    browser.post("/cloud-apis", data={"do": "save", "name": "rented", "url": service, "ceiling": ""})  # the ceiling emptied: none. Its models are as they were
+    cloud(browser, do="save", name="rented", url=service, ceiling="")  # the ceiling emptied: none. Its models are as they were
     assert "ceiling" not in kept.get("rented") and list(kept.get("rented")["models"]) == ["big-out"]
-    removed = browser.post("/cloud-apis", data={"do": "remove", "name": "rented"})
-    assert "Removed rented." in removed.text and kept.get("rented") is None
+    removed = cloud(browser, do="remove", name="rented")
+    assert removed.json()["said"].startswith("Removed rented.") and kept.get("rented") is None
+    assert cloud(browser, do="elsewhere", name="rented").status_code == 400
 
 
 def test_account_desk_section_saves_preserve_other_settings_and_same_endpoint_accounts(desk, tmp_path):
@@ -51,19 +64,15 @@ def test_account_desk_section_saves_preserve_other_settings_and_same_endpoint_ac
     sign_in(browser, 'sam')
     kept = Services(str(tmp_path / 'data/accounts.db'), str(tmp_path))
     for name in ('work', 'personal'):
-        browser.post('/cloud-apis', data={'do':'add', 'name':name, 'url':'https://example.invalid/v1', 'ceiling':'25'})
-    changed = browser.post('/cloud-apis?section=connection', data={'do':'save', 'name':'work', 'url':'https://example.invalid/new/v1'})
-    assert changed.status_code == 200 and 'data-cloud-account="work"' in changed.text
-    assert kept.get('work')['ceiling'] == 25
-    browser.post('/cloud-apis?section=limits', data={'do':'save', 'name':'work', 'ceiling':'42'})
+        cloud(browser, do='add', name=name, url='https://example.invalid/v1', ceiling='25')
+    assert accounts(browser)['work']['endpoint_context'] == 'Also used by personal. Changes here apply only to work.'
+    changed = cloud(browser, do='save', name='work', url='https://example.invalid/new/v1')
+    assert changed.status_code == 200 and kept.get('work')['ceiling'] == 25
+    cloud(browser, do='save', name='work', ceiling='42')
     assert kept.get('work') == {'url':'https://example.invalid/new/v1', 'models':{}, 'ceiling':42}
     assert kept.get('personal')['ceiling'] == 25 and kept.get('personal')['url'] == 'https://example.invalid/v1'
-    browser.post('/cloud-apis?section=limits', data={'do':'save', 'name':'work', 'ceiling':''})
+    cloud(browser, do='save', name='work', ceiling='')
     assert 'ceiling' not in kept.get('work')
-    page = browser.get('/cloud-apis?account=personal&section=limits').text
-    assert 'data-cloud-account="personal"' in page and 'data-cloud-section="limits"' in page
-    removal = page.split('id="remove-form"')[1].split('</form>')[0]
-    assert 'data-confirm-two' in removal and 'data-loss-confirm' not in removal
 
 
 def test_an_overflowing_price_is_refused_beside_the_draft_not_a_server_error(desk, service, tmp_path):
@@ -71,16 +80,15 @@ def test_an_overflowing_price_is_refused_beside_the_draft_not_a_server_error(des
     browser, switch, _ = desk
     kept = Services(str(tmp_path / "data" / "accounts.db"), str(tmp_path))
     sign_in(browser, "sam")
-    browser.post("/cloud-apis", data={"do": "add", "name": "rented", "url": service})
+    cloud(browser, do="add", name="rented", url=service)
     for way in ("in", "out"):
-        prices = {"in": ["2"], "out": ["6.5"]} | {way: ["1e309"]}
-        refused = browser.post("/cloud-apis", data={"do": "models", "name": "rented", "ours": ["big-out"], "theirs": ["vendor/big"], **prices})
+        prices = {"in": "2", "out": "6.5"} | {way: "1e309"}
+        refused = cloud(browser, do="models", name="rented", models=[{"ours": "big-out", "theirs": "vendor/big", **prices}])
         field = "Price in" if way == "in" else "Price out"
-        assert refused.status_code == 400 and f"big-out: {field} must be a number of dollars per million tokens" in refused.text
-        assert 'value="1e309"' in refused.text and 'value="big-out"' in refused.text  # the draft is kept
+        assert refused.status_code == 422 and f"big-out: {field} must be a number of dollars per million tokens" in refused.json()["error"]["message"]
         assert kept.get("rented")["models"] == {}
-    ceiling = browser.post("/cloud-apis", data={"do": "save", "name": "rented", "url": service, "ceiling": "1e309"})
-    assert ceiling.status_code == 400 and "ceiling" not in kept.get("rented")
+    ceiling = cloud(browser, do="save", name="rented", url=service, ceiling="1e309")
+    assert ceiling.status_code == 422 and "ceiling" not in kept.get("rented")
 
 
 @pytest.mark.parametrize('way,typed', [('in', '-1'), ('out', 'abc'), ('in', 'true'), ('out', 'NaN')])
@@ -89,13 +97,13 @@ def test_an_invalid_price_names_its_model_and_field_and_keeps_the_draft(desk, se
     browser, _, _ = desk
     kept = Services(str(tmp_path / "data" / "accounts.db"), str(tmp_path))
     sign_in(browser, "sam")
-    browser.post("/cloud-apis", data={"do": "add", "name": "rented", "url": service})
-    prices = {"in": ["2"], "out": ["6.5"]} | {way: [typed]}
-    refused = browser.post("/cloud-apis", data={"do": "models", "name": "rented", "ours": ["big-out"], "theirs": ["vendor/big"], **prices})
+    cloud(browser, do="add", name="rented", url=service)
+    prices = {"in": "2", "out": "6.5"} | {way: typed}
+    refused = cloud(browser, do="models", name="rented", models=[{"ours": "big-out", "theirs": "vendor/big", **prices}])
     field = "Price in" if way == "in" else "Price out"
-    assert refused.status_code == 400 and f"big-out: {field} must be a number of dollars per million tokens, 0 or more, or left empty. You entered {typed}." in refused.text
-    assert "models is a list" not in refused.text and kept.get("rented")["models"] == {}
-    assert f'value="{typed}"' in refused.text and 'value="big-out"' in refused.text  # the draft is kept
+    message = refused.json()["error"]["message"]
+    assert refused.status_code == 422 and message == f"big-out: {field} must be a number of dollars per million tokens, 0 or more, or left empty. You entered {typed}."
+    assert kept.get("rented")["models"] == {}
 
 
 def test_loadcoach_names_the_model_and_price_it_refuses():
