@@ -67,7 +67,6 @@ effort are as the audit rated them (S small, M medium).
 | Classifier | Identify the source of the developer examples | Medium · S |
 | Stored Responses | Explain how stored Responses appear | Low · S |
 | Schedules | Explain invalid timing in plain language | Low · S |
-| Voice desktop | Link setup directly to API keys | Low · S |
 | Benchmark results | Fit narrow classifier score tables to their columns | Medium · S |
 | Workflows | Group prompt versions and distinguish current choices | Medium · M |
 | Model requests | Label trace search and operational metrics scopes separately | Medium · S |

@@ -358,8 +358,6 @@ def api_headers(relative: str, path: str, method: str) -> tuple[str, ...]:
             headers.append('X-Twilio-Signature')
         if path in ('/browser/sessions', '/browser/sessions/{sid}/stream'):
             headers.append('Origin; Cookie (browser stream, standard HTTP)')
-        if path == '/desktop/stream':
-            headers.append('Authorization: Bearer API_KEY; Origin must be absent')
     if relative == 'voice/service.py' and path in ('/voice/stream', '/voice/sessions/{sid}'):
         headers.append('Authorization: Bearer SESSION_TOKEN')
     if path == '/soundroom/assets/{identifier}/content':

@@ -19,7 +19,6 @@ from xml.sax.saxutils import escape
 import httpx
 import typer
 import uvicorn
-from starlette.applications import Starlette
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route, WebSocketRoute, Mount
 from starlette.staticfiles import StaticFiles
@@ -78,9 +77,8 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
     activity = gateway_status.PhoneActivity()
     live_calls = {}
     gateway_version = gateway_status.version()
-    entry_history = {name: {'last_success_at': None, 'last_rejection': None} for name in ('browser', 'desktop', 'telephone', 'hermes')}
+    entry_history = {name: {'last_success_at': None, 'last_rejection': None} for name in ('browser', 'telephone', 'hermes')}
     sockets = set()
-    desktop_sessions = set()
     assets = Path(__file__).with_name("static")
     prompts = Path(settings.get("prompts", str(Path(__file__).with_name("prompts"))))
     cache_lock = asyncio.Lock()
@@ -404,7 +402,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                 value = dict(value)
                 measured = value.pop('latency', {})
                 number = value.get('turn')
-                if value['type'] == 'session.ready' and source in ('browser','desktop'):
+                if value['type'] == 'session.ready' and source == 'browser':
                     value['queue_clear_ack'] = True
                 if value['type'] == 'turn.started' and type(number) is int:
                     timed_turn = number
@@ -421,7 +419,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                 playback_times[timed_turn].setdefault('audio',time.monotonic())
             if isinstance(value, dict) and value["type"] == "playback.segment" and value["turn"] >= 0:
                 delivered_segments[value["segment"]] = {**value, "acknowledged": False}
-            if source in ("browser", "desktop"):
+            if source == "browser":
                 await send(value)
                 return
             if isinstance(value, bytes):
@@ -494,7 +492,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                 value = await socket.receive()
                 if value["type"] == "websocket.disconnect":
                     raise WebSocketDisconnect()
-                if source in ("browser", "desktop"):
+                if source == "browser":
                     data = value.get("bytes")
                     if data is not None:
                         protocol.check_audio(data)
@@ -542,16 +540,15 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
             nonlocal bridge, token, session_voice
             agent_settings = configuration(settings) if mode == "hermes" and settings.get("hermes") else None
             agent_model = {"agent_model": agent_settings["model"]} if agent_settings else {}
-            readiness = await ask("GET", turnstile + "/turnstile/ready", key if source == "desktop" else app_key,
+            readiness = await ask("GET", turnstile + "/turnstile/ready", app_key,
                                   params={"conversation_mode": mode, "profile": profile_name, **agent_model}, timeout=2)
             if not readiness.is_success:
                 raise ValueError("unauthorized" if readiness.status_code in (401, 403) else "unavailable")
             state = readiness.json().get("state")
             greeting = asyncio.create_task(prompt("connecting" if state == "ready" else "preparing"))
             try:
-                if source in ("desktop", "browser", "twilio"):
+                if source in ("browser", "twilio"):
                     # Turnstile can wake only for this caller's previously accepted key.
-                    # Never sign it out: a desktop API key belongs to its owner.
                     result = await ask("GET", turnstile + "/loadcoach/me", key)
                     if result.status_code in (401, 403):
                         raise ValueError("unauthorized")
@@ -612,7 +609,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
             """Request a bounded Hermes answer and forward its spoken final response."""
             async def progress(state):
                 """Forward bounded Hermes progress events to the current voice client."""
-                if source in ("browser", "desktop"):
+                if source == "browser":
                     await output(dict(type="session.state", state=state))
             try:
                 text = await bridge.answer(event["text"], progress, event["turn"])
@@ -795,7 +792,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                     rejected('hermes', code)
             if not isinstance(problem, (asyncio.CancelledError, WebSocketDisconnect)) and running.done() and not listener.done():
                 with suppress(Exception):
-                    if source in ("browser", "desktop"):
+                    if source == "browser":
                         code = str(problem) if str(problem) in START_FAILURES else "unavailable"
                         await output(dict(type="session.error", code=code))
                     await output(dict(type="playback.clear", turn=turn or 0))
@@ -837,31 +834,6 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                              chosen_profile=item.get('profile'), options=item.get('options'))
         finally:
             browser_sessions.pop(sid, None)
-
-    async def desktop(socket):
-        """Admit one native PCM socket with the owner's API key, never a browser cookie."""
-        scheme, _, key = socket.headers.get("authorization", "").partition(" ")
-        mode = socket.query_params.get("conversation_mode", "direct")
-        voice_id = socket.query_params.get("voice") or None  # a SoundRoom voice of the key's account, when the gateway offers them
-        if (not settings.get("desktop_port") or "origin" in socket.headers or
-                scheme.lower() != "bearer" or not 1 <= len(key) <= 512 or
-                mode not in settings.get("modes", ["direct"]) or
-                voice_id and (not settings.get("soundroom_profile") or mode != "direct" or not protocol.ID.fullmatch(voice_id))):
-            rejected('desktop', 'unauthorized')
-            await socket.close(code=1008)
-            return
-        if len(desktop_sessions) + len(browser_sessions) >= settings.get("max_starting_sessions", 4) + settings.get("max_active_sessions", 1):
-            rejected('desktop', 'busy')
-            await socket.close(code=1013)
-            return
-        sid = secrets.token_hex(16)
-        desktop_sessions.add(sid)
-        await socket.accept()
-        try:
-            await socket.send_json(dict(type="session.state", state="checking_key"))
-            await controller(socket, sid, key, mode, "desktop", voice_id=voice_id)
-        finally:
-            desktop_sessions.discard(sid)
 
     async def telephone(socket):
         """Validate the signed Twilio stream and bridge its telephone audio."""
@@ -1006,14 +978,12 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
                 return False, 'This profile does not allow ' + mode + ' calls.'
             return bool(profile.get('can_start')), profile.get('reason') or ('Ready' if profile.get('can_start') else 'The voice profile is not ready.')
         private_bound = gateway_status.bound(listeners, settings.get('port', 8446))
-        desktop_bound = gateway_status.bound(listeners, settings.get('desktop_port'))
         public_bound = gateway_status.bound(listeners, settings.get('public_port', 8081))
         capacity = len(live_calls) < settings.get('max_active_sessions', 1)
         default_ready, default_reason = profile_state(settings.get('profile', 'default'))
         entries = {}
         for name, configured, listening in [('browser', True, private_bound),
-                ('desktop', bool(settings.get('desktop_port')), desktop_bound),
-                ('hermes', bool(hermes and 'hermes' in settings.get('modes', [])), private_bound or desktop_bound or public_bound)]:
+                ('hermes', bool(hermes and 'hermes' in settings.get('modes', [])), private_bound or public_bound)]:
             ready, reason = profile_state(settings.get('profile', 'default'), 'hermes') if name == 'hermes' else (default_ready, default_reason)
             if name == 'hermes' and hermes_problem:
                 ready, reason = False, hermes_problem
@@ -1241,7 +1211,6 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
         Route('/admin/{action}', admin, methods=['GET', 'POST']),
         Route("/browser/sessions", start, methods=["POST"]),
         WebSocketRoute("/browser/sessions/{sid}/stream", browser),
-        WebSocketRoute("/desktop/stream", desktop),
         Route("/voice/inbound", inbound, methods=["POST", "HEAD"]), Route("/twilio/voice", inbound, methods=["POST", "HEAD"]),
         WebSocketRoute("/voice/stream", telephone), WebSocketRoute("/twilio/media", telephone),
         Mount("/static", StaticFiles(directory=assets), name="static")])
@@ -1256,13 +1225,6 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
 
         async def __call__(self, scope, receive, send):
             """Limit the public telephone listener to its explicitly allowed routes."""
-            if scope["type"] in ("http", "websocket") and scope["server"][1] == settings.get("desktop_port"):
-                if scope["type"] != "websocket" or scope["path"] != "/desktop/stream":
-                    if scope["type"] == "http":
-                        await Response(status_code=404)(scope, receive, send)
-                    else:
-                        await send({"type": "websocket.close", "code": 1008})
-                    return
             if scope["type"] in ("http", "websocket") and scope["server"][1] == settings.get("public_port", 8081):
                 permitted = ("/voice/inbound", "/twilio/voice") if scope["type"] == "http" else ("/voice/stream", "/twilio/media")
                 if scope["path"] not in permitted:
@@ -1275,7 +1237,7 @@ def build_app(settings, client=None, connector=connect, following=None, prompt_c
 
     app.add_middleware(PublicRoutes)
     app.add_middleware(ClientOrigin)
-    # The browser client on "/" records from the microphone; the desktop and telephone ports serve no page.
+    # The browser client on "/" records from the microphone; the telephone port serves no page.
     suite_app.finish(app, 'voice-gateway', permissions={"microphone": "(self)"}, observation_settings=settings)
     app.router.routes[:0] = suite_health.routes("voice-gateway")
 
@@ -1296,8 +1258,6 @@ def serve(config: Annotated[Path, typer.Option()] = Path("settings/voice-gateway
     suite_log.configure("voice-gateway")
     settings, following = with_changes("voice-gateway", config)
     sockets = [listening(settings.get("host", "127.0.0.1"), settings.get("port", 8446))]
-    if settings.get("desktop_port"):
-        sockets.append(listening(settings.get("desktop_host", "127.0.0.1"), settings["desktop_port"]))
     if settings.get("public_port"):
         sockets.append(listening(settings.get("public_host", "0.0.0.0"), settings["public_port"]))
     cache = prompt_recordings.PromptCache(data_folder(config, settings) / "voice-prompts.json")
@@ -1305,5 +1265,5 @@ def serve(config: Annotated[Path, typer.Option()] = Path("settings/voice-gateway
 
 
 def main():
-    """Run the configured private browser, desktop and telephone gateway listeners."""
+    """Run the configured private browser and telephone gateway listeners."""
     cli()

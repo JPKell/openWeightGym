@@ -10,7 +10,6 @@ NAV_SECTIONS = {
         ('Images', ('/chat/images', '/chat/extraction')),
         ('Video', ('/chat/video',)),
         ('Audio', ('/chat/speech', '/chat/transcribe', '/chat/music', '/chat/sounds')),
-        ('Desktop apps', ('/voice/desktop',)),
     ),
     'Models': (
         ('Catalogue', ('/models', '/models/images', '/models/video', '/models/audio', '/cloud-apis')),
@@ -79,7 +78,7 @@ def grouped_links(links, section):
 def navigation(path: str, can: list[str], machine: bool, services: PlatformServices | None = None, *, tool_chat: bool = False) -> dict:
     """Choose the category and page for the current route.
 
-    Detail pages keep their parent highlighted. Voice chat, its desktop app download and administration are local pages.
+    Detail pages keep their parent highlighted. Voice chat and its administration are local pages.
     In Docs the links are its sections, and `children` holds the topics of the section being read, shown beneath it.
     """
     services = services or PlatformServices()
@@ -97,7 +96,6 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
         groups[0]['links'].append(('Tool chat', '/chat/tools'))
     if "front-voice" in can or "superuser" in can:
         groups[0]["links"].append(("Voice chat", '/voice'))
-        groups[0]["links"].append(("Voice desktop app", '/voice/desktop'))
     if "manage-models" in can:
         groups[1]["links"] = [("Models", "/models"), ("Images", "/models/images"), ("Sampler comparison", "/models/images/samplers"),
                               ("Video", "/models/video"), ("Audio", "/models/audio"), ("Roles", "/roles")]
@@ -141,7 +139,7 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
     root = "/" + path.strip("/").split("/")[0]
     active = {"/": "/status", "/file": "/files", "/downloads": "/hub", "/outside": "/cloud-apis",
               "/control": "/status", "/ask": "/log", "/machines": "/telemetry"}.get(root, root)
-    if path.rstrip("/") in ("/plugins/activity", "/voice/desktop", "/system/components"):
+    if path.rstrip("/") in ("/plugins/activity", "/system/components"):
         active = path.rstrip("/")
     if root == "/benchmarks":
         active = path.rstrip("/")

@@ -7,7 +7,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from voice.desktop_audio import Audio
 from voice.echo import Echo
 from voice.telephone import Conversion
 
@@ -59,36 +58,6 @@ def test_echo_removed_and_double_talk_preserved(delay, current_greeting):
     correlation = max(np.corrcoef(caller[68000:108000], result[68000 + lag:108000 + lag])[0, 1]
                       for lag in range(321))
     assert correlation > .6  # high-pass filtering and residual suppression change the waveform
-
-
-@pytest.mark.parametrize("rate", [44100, 48000])
-def test_desktop_real_playback_feedback_and_simultaneous_voice(rate):
-    audio = Audio()
-    audio.input_rate = audio.output_rate = rate
-    audio.capture.set()
-    far = speech("connecting", 24000, 8)
-    caller = speech("ready", rate, 3)
-    audio.event(dict(type="turn.started", turn=1))
-    audio.event(dict(type="playback.segment", turn=1, segment=1, samples=len(far)))
-    delayed = deque([bytes(rate // 50 * 2)] * 6)
-    cleaned = []
-    for frame in range(400):
-        at = 10 + frame * .02
-        audio.receive(pcm(far[frame * 480:(frame + 1) * 480]))
-        played = audio.render(rate // 50, at=at)
-        mic = audioop.mul(delayed.popleft(), 2, .65)
-        delayed.append(played)
-        if 200 <= frame < 350:
-            i = (frame - 200) * (rate // 50)
-            mic = audioop.add(mic, pcm(caller[i:i + rate // 50]), 2)
-        audio.feed(mic, now=at)
-        while not audio.incoming.empty():
-            cleaned.append(audio.incoming.get_nowait())
-        audio.reports(at + .02)
-    result = np.frombuffer(b"".join(cleaned), dtype="<i2").astype(float)
-    assert longest_speech(result[:63000]) < 120
-    assert longest_speech(result[65000:111000]) >= 120
-    assert audio.problem is None
 
 
 def test_telephone_mulaw_feedback_and_voice_after_clear():

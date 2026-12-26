@@ -4804,7 +4804,7 @@
    "method": "GET",
    "path": "/admin/{action}",
    "handler": "admin",
-   "source": "voice/gateway.py:1080",
+   "source": "voice/gateway.py:1050",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4815,7 +4815,7 @@
    "method": "GET",
    "path": "/browser/config",
    "handler": "browser_config",
-   "source": "voice/gateway.py:921",
+   "source": "voice/gateway.py:893",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4826,7 +4826,7 @@
    "method": "HEAD",
    "path": "/twilio/voice",
    "handler": "inbound",
-   "source": "voice/gateway.py:237",
+   "source": "voice/gateway.py:235",
    "abilities": [],
    "returns": [
     "other"
@@ -4837,7 +4837,7 @@
    "method": "HEAD",
    "path": "/voice/inbound",
    "handler": "inbound",
-   "source": "voice/gateway.py:237",
+   "source": "voice/gateway.py:235",
    "abilities": [],
    "returns": [
     "other"
@@ -4848,7 +4848,7 @@
    "method": "POST",
    "path": "/admin/calls/{call_id}/end",
    "handler": "admin",
-   "source": "voice/gateway.py:1080",
+   "source": "voice/gateway.py:1050",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4859,7 +4859,7 @@
    "method": "POST",
    "path": "/admin/{action}",
    "handler": "admin",
-   "source": "voice/gateway.py:1080",
+   "source": "voice/gateway.py:1050",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4870,7 +4870,7 @@
    "method": "POST",
    "path": "/browser/sessions",
    "handler": "start",
-   "source": "voice/gateway.py:170",
+   "source": "voice/gateway.py:168",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4881,7 +4881,7 @@
    "method": "POST",
    "path": "/twilio/voice",
    "handler": "inbound",
-   "source": "voice/gateway.py:237",
+   "source": "voice/gateway.py:235",
    "abilities": [],
    "returns": [
     "other"
@@ -4892,7 +4892,7 @@
    "method": "POST",
    "path": "/voice/inbound",
    "handler": "inbound",
-   "source": "voice/gateway.py:237",
+   "source": "voice/gateway.py:235",
    "abilities": [],
    "returns": [
     "other"
@@ -4903,18 +4903,7 @@
    "method": "WS",
    "path": "/browser/sessions/{sid}/stream",
    "handler": "browser",
-   "source": "voice/gateway.py:825",
-   "abilities": [],
-   "returns": [
-    "websocket"
-   ]
-  },
-  {
-   "program": "voice-gateway",
-   "method": "WS",
-   "path": "/desktop/stream",
-   "handler": "desktop",
-   "source": "voice/gateway.py:841",
+   "source": "voice/gateway.py:822",
    "abilities": [],
    "returns": [
     "websocket"
@@ -4925,7 +4914,7 @@
    "method": "WS",
    "path": "/twilio/media",
    "handler": "telephone",
-   "source": "voice/gateway.py:866",
+   "source": "voice/gateway.py:838",
    "abilities": [],
    "returns": [
     "websocket"
@@ -4936,7 +4925,7 @@
    "method": "WS",
    "path": "/voice/stream",
    "handler": "telephone",
-   "source": "voice/gateway.py:866",
+   "source": "voice/gateway.py:838",
    "abilities": [],
    "returns": [
     "websocket"
@@ -7856,17 +7845,6 @@
    "abilities": [],
    "returns": [
     "JSON"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "GET",
-   "path": "/voice/desktop",
-   "handler": "web_page",
-   "source": "weightroom/app.py:6662",
-   "abilities": [],
-   "returns": [
-    "page"
    ]
   },
   {

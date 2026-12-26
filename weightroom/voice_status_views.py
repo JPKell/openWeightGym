@@ -3,7 +3,7 @@
 from typing import Any
 
 TARGETS = {'end_to_audio_seconds': (2500, 3000), 'clear_ack_seconds': (None, 350)}
-NAMES = {'browser': 'Browser', 'desktop': 'Desktop', 'telephone': 'Phone', 'hermes': 'Hermes'}
+NAMES = {'browser': 'Browser', 'telephone': 'Phone', 'hermes': 'Hermes'}
 
 
 def normalized(status: Any) -> dict[str, Any]:

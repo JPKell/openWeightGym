@@ -16,7 +16,7 @@ The console machine, control node, runs WeightRoom, Turnstile, ToolLocker and, w
 | [WeightRoom](/docs/modules/weightroom) | Control node | The web console: pages, chat, collections and workflows, and the benchmark worker. |
 | [Turnstile](/docs/modules/turnstile) | Control node | Authentication, model and role placement, hosted calls, and signed routing to workers. |
 | [ToolLocker](/docs/modules/toollocker) | Control node | The MCP gateway. File tools run on the hosts that own the files. |
-| [Voice](/docs/modules/voice) | Control node and compute | The gateway on the control node takes browser, desktop and telephone connections; the voice service on compute does speech recognition and synthesis. |
+| [Voice](/docs/modules/voice) | Control node and compute | The gateway on the control node takes browser and telephone connections; the voice service on compute does speech recognition and synthesis. |
 | [LoadCoach](/docs/modules/loadcoach) | Each worker | Model processes, measured admission, inference and scheduling. |
 | [Spotter](/docs/modules/spotter) | Each host | Telemetry, and the service and power controls it allows. |
 | [Plugins](/docs/modules/plugins) | Control node | Adapters that offer external agents and services as models. |

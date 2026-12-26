@@ -17,7 +17,7 @@ It is the core of the suite: every app signs in through its issuer and calls mod
   and share graphics cards by measured memory; roles such as `chat:fast` pick a model for you.
 - **Benchmarks** with saved evidence and comparisons across machines and models.
 - **Tools over MCP** for files and code, on this machine or others, with levels and audit.
-- **Voice** in the browser, on the desktop or by phone.
+- **Voice** in the browser or by phone.
 - **Logs** of usage, costs, requests and traces, and **telemetry** for every machine's cards and memory.
 
 ## Run it locally
@@ -84,7 +84,7 @@ checked with `suite-backup-verify`. Keys are not in backups: keep your own copy.
 | LoadCoach | each GPU machine | starts llama-server for each model, schedules requests, shares the cards |
 | ToolLocker | the console | the authenticated MCP gateway; tool servers run on their owning hosts |
 | Spotter | each GPU machine | telemetry, and the service and power controls it is allowed |
-| Voice and voice gateway | GPU machine and console | speech recognition and voices, and the browser, desktop and phone connections |
+| Voice and voice gateway | GPU machine and console | speech recognition and voices, and the browser and phone connections |
 
 ## Owner
 

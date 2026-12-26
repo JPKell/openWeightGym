@@ -15,7 +15,7 @@ The control node owns shared application services; compute nodes run inference.
 | WeightRoom | Console, conversations, collections/workflows and benchmark coordination. |
 | Turnstile | Authentication, model/role routing, hosted calls and signed compute requests. |
 | ToolLocker | MCP gateway; tools execute on their owning hosts. |
-| Voice gateway | Browser, desktop and telephone connections and adapter integration. |
+| Voice gateway | Browser and telephone connections and adapter integration. |
 | LoadCoach | Compute-node model processes, admission, inference and scheduling. |
 | Spotter | Host telemetry and permitted service/power controls. |
 | Voice service | Compute-side speech recognition and synthesis. |

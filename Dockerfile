@@ -36,7 +36,6 @@ COPY --from=web /web/dist web/dist
 # Editable, as in an installed checkout: the programs read docs/, settings/defaults/ and their
 # pages beside the code.
 RUN uv sync --frozen --no-dev ${EXTRAS} \
-    && .venv/bin/python scripts/package-voice-desktop.py weightroom/static/LoadCoach-Voice.zip \
     && .venv/bin/python -m compileall -q engines mirrorwall soundroom db loadcoach toollocker spotter weightroom turnstile voice
 
 # ---- 3. Runtime: no compilers, curl or package managers ----

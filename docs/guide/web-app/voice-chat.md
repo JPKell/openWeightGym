@@ -37,4 +37,4 @@ If **Start** fails, the notice says which step failed and what to do: the browse
 
 ## Related
 
-[Voice desktop app](/docs/web-app/voice-desktop) · [Voice generation](/docs/web-app/speech)
+[Voice generation](/docs/web-app/speech) · [Realtime voice API](/docs/api/realtime-voice)

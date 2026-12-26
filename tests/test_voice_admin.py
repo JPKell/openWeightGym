@@ -93,7 +93,7 @@ def test_private_gateway_admin_refreshes_actual_front_cache_and_respects_revocat
             return httpx.Response(200, content=prompts.wav(b'\x10\x27' * 240), headers={'content-type': 'audio/wav'})
         raise AssertionError(request.url)
     settings = dict(key_file=str(key), turnstile='http://front:8442', voice='http://compute:8445',
-                    voice_turnstile='http://front:8445', desktop_port=8447, public_port=8081)
+                    voice_turnstile='http://front:8445', public_port=8081)
     app = gateway(settings, httpx.AsyncClient(transport=httpx.MockTransport(respond)), prompt_cache=cache)
     with TestClient(app, base_url='http://private:8446') as client:
         assert client.get('/admin/status').status_code == 401
@@ -102,7 +102,7 @@ def test_private_gateway_admin_refreshes_actual_front_cache_and_respects_revocat
         status = client.get('/admin/status', headers=headers).json()
         assert status['recordings']['speaker'] == 26
         assert status['latency']['count'] == 0
-        app.state.latency.update('private-session',1,'desktop','direct',dict(basis='input_end_received',end_to_audio_seconds=.25))
+        app.state.latency.update('private-session',1,'browser','direct',dict(basis='input_end_received',end_to_audio_seconds=.25))
         assert client.get('/admin/status',headers=headers).json()['latency']['recent'][0]['values']['end_to_audio_seconds'] == .25
         assert any(row['name'] == 'Compute voice' and row['state'] == 'Unavailable' for row in status['services'])
         assert client.get('/admin/recordings?name=ready', headers=headers).content.startswith(b'RIFF')
@@ -115,7 +115,7 @@ def test_private_gateway_admin_refreshes_actual_front_cache_and_respects_revocat
         revoked.append(True)
         assert client.get('/admin/recordings?name=ready', headers=headers).status_code == 403
         assert client.post('/admin/regenerate', headers=headers).status_code == 403
-        for port in (8447, 8081):
+        for port in (8081,):
             assert client.get(f'http://private:{port}/admin/status', headers=headers).status_code == 404
             assert client.post(f'http://private:{port}/admin/regenerate', headers=headers).status_code == 404
 
@@ -139,7 +139,7 @@ def voice_panel(tmp_path, **more):
     calls = []
     from voice.latency import Recent
     timings = Recent()
-    timings.update('safe-session',1,'desktop','direct',dict(basis='input_end_received',state='completed',
+    timings.update('safe-session',1,'browser','direct',dict(basis='input_end_received',state='completed',
         model='<script>private()</script>',profile='default',revision='r1',end_to_audio_seconds=.25,final_to_audio_seconds=.15))
     def respond(request):
         calls.append(request)
@@ -191,7 +191,7 @@ def test_voice_pages_permissions_configuration_download_and_previews(tmp_path):
             with client.websocket_connect('/voice/browser/sessions/unknown/stream'):
                 pass
         calls.clear()
-        assert client.get('/voice/desktop').status_code in (200, 503)  # the React console's (503 until built); its text is in VoiceDesktop.tsx
+        assert client.get('/voice/desktop').status_code == 404  # the Voice desktop app is retired (1.0.0)
         sign_in(client, 'jordan')
         assert client.get('/system/voice').status_code == 200  # the React page
         found = client.get('/api/v1/system/voice').json()

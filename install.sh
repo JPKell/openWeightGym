@@ -670,12 +670,8 @@ update() {
       "$DIR/engines/whisper_cpp/install.py" --root "$DIR" --update ||
       ui_die 'Code was fetched, but the installed whisper.cpp runtime could not be updated.' 'Resolve the build error, then run owg update again'
   fi
-  if [[ -f $DIR/settings/weightroom.toml ]]; then
-    ui_step 'Building the Voice desktop download' -- as_owner "$DIR/.venv/bin/python" \
-      "$DIR/scripts/package-voice-desktop.py" "$DIR/weightroom/static/LoadCoach-Voice.zip" ||
-      ui_die 'Code was fetched, but the Voice desktop download could not be built.' \
-        'Resolve the packaging error above, then run owg update again'
-  fi
+  # The Voice desktop app is gone (1.0.0): an earlier build's download is not served any more.
+  rm -f "$DIR/weightroom/static/LoadCoach-Voice.zip"
   refresh_component_versions "$DIR" || ui_die 'Code was fetched, but component versions could not be recorded.' \
     'Check the update log, then run owg restart to retry.'
   ui_info "${C_ERR}Code update complete. Restart running services when ready: owg restart${C_RESET}"

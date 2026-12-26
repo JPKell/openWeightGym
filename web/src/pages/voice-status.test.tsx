@@ -12,14 +12,14 @@ const way = (key: string, name: string, can: boolean, reason: string) => ({
 
 const status = (more: Partial<VoiceStatusPage> = {}): VoiceStatusPage => ({
   problem: '',
-  entries: [way('browser', 'Browser', true, 'Ready'), way('desktop', 'Desktop', true, 'Ready'),
+  entries: [way('browser', 'Browser', true, 'Ready'),
     way('telephone', 'Phone', false, 'Telephone is off.'), way('hermes', 'Hermes', false, 'Not configured.')],
-  timings: [{ source: 'desktop', mode: 'direct', profile: 'default', model: '<script>private()</script>', revision: 'r1',
+  timings: [{ source: 'browser', mode: 'direct', profile: 'default', model: '<script>private()</script>', revision: 'r1',
     basis: 'Input end received', label: 'End of speech → first audio', count: 1,
     cells: [{ value: 3200, target: 2500, within: false }, { value: 3200, target: 3000, within: false }] }],
-  calls: [{ id: 'call123', source: 'desktop', number: null, account: 'pat', mode: 'direct', profile: 'default', model: 'small', duration_seconds: 20, turns: 3, state: 'speaking' }],
+  calls: [{ id: 'call123', source: 'browser', number: null, account: 'pat', mode: 'direct', profile: 'default', model: 'small', duration_seconds: 20, turns: 3, state: 'speaking' }],
   numbers: [], profiles: { default: { recognition: true, synthesis: true, model: true, can_start: true, reason: null } },
-  latency: { count: 1, recent: [{ at: '2026-12-24T09:13:00Z', session: 'safe-session-long', turn: 1, source: 'desktop', mode: 'direct', basis: 'Input end received', values: { end_to_audio_seconds: 3.2 } }] },
+  latency: { count: 1, recent: [{ at: '2026-12-24T09:13:00Z', session: 'safe-session-long', turn: 1, source: 'browser', mode: 'direct', basis: 'Input end received', values: { end_to_audio_seconds: 3.2 } }] },
   version: { commit: 'f'.repeat(40), uptime_seconds: 10 }, recordings: { source: 'Cached', revision: 'r1' }, ...more,
 });
 
@@ -50,7 +50,7 @@ describe('Voice status', () => {
   it('ends a call only on the second click and says what happened', async () => {
     const asked = serve({ '/api/v1/voice/status': status(), 'POST /api/v1/voice/calls/call123/end': { message: 'Call ended.' } }, '/system/voice/status');
     show(VoiceStatus);
-    const button = await screen.findByRole('button', { name: 'End the desktop call' });
+    const button = await screen.findByRole('button', { name: 'End the browser call' });
     fireEvent.click(button);
     expect(asked.some((one) => one.startsWith('POST'))).toBe(false);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /End this voice call/ })); });

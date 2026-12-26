@@ -157,7 +157,7 @@ relative links start from the repository root.
 | [Benchmarks](../benchmarks/README.md) | openWeightGym protocols, scoring, retained evidence and worker operation. |
 | [CPU workers](cpu-embedding-hosts.md) | RAM admission, native embedding probes and multi-node limits. |
 | [Collections](collections.md), [workflows](workflows.md), [allowances](allowances.md) | Private data, inference, durable state and usage policy. |
-| [Voice specification](voice.md), [voice brief](../voice/README.md), [desktop instructions](../desktop/README.txt) | Speech/client protocols, capacity and device acceptance. |
+| [Voice specification](voice.md), [voice brief](../voice/README.md) | Speech/client protocols, capacity and device acceptance. |
 | [Plugin guide](../plugins/README.md), [specification](plugins/SPEC.md), [Hermes](../plugins/hermes/README.md) | Adapter runtime, permissions, authoring and delivery. |
 | [Tool authoring](../toollocker/README.md) | Tool folders and remote hosts; shipped with each host. |
 | [Developer tools](../developer_tools/README.md) | Docs MCP tools, external developer integrations and extension checks. |
@@ -183,7 +183,6 @@ Installation/deployment interfaces must change with their contracts:
 - Model file placement: [implementation](../turnstile/model_install.py), [API/file checks](../tests/test_model_install.py), [browser checks](../tests/test_model_install_browser.py); contract in [Models](loadcoach.md#the-models-pages).
 - [Control node deployer](../scripts/deploy-front.sh), [full deployer](../scripts/deploy.sh), [shim retirement](../scripts/prune-frontdesk.py).
 - [Plugin bundler](../plugins/_installer.py), [shipped installer README](../plugins/INSTALLER-README.md).
-- [Desktop packager](../scripts/package-voice-desktop.py), [macOS/Linux launcher](../desktop/Voice.command), [Windows launcher](../desktop/Voice.cmd), [requirements](../desktop/requirements.txt).
 - [Voice assets](../scripts/voice-models.py), `scripts/voice-*-check.py`, [engine updater](../scripts/update-llamacpp.sh), [observation qualification](../scripts/qualify-observability.py).
 - [Service definitions](../services/), [power policy](../services/spotter.rules), [defaults](../settings/defaults/), [examples](../settings/examples/).
 

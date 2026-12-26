@@ -113,7 +113,6 @@ MIGRATED: tuple[str, ...] = (
     "/usage",
     "/users",
     "/voice",
-    "/voice/desktop",
 )
 # Text chat's conversations: `/chat/NUMBER`, or `/chat/tNUMBER` for a temporary one (web/src/routes.tsx `CONVERSATION`).
 # The other words after /chat/ are the studios, which keep their own pages.
@@ -245,7 +244,6 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/system/voice/status": ("manage-settings", "Your account may not manage voice."),
     "/users": ("manage-users", "Your group may not add, change and remove users, within what one may do oneself."),
     "/voice": ("front-voice|superuser", "Your account may not use voice."),
-    "/voice/desktop": ("front-voice|superuser", "Your account may not use voice."),
 }
 
 # The strict policy for React pages: the suite's own (SECURITY-006), plus `<style>` elements that carry

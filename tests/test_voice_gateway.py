@@ -100,13 +100,14 @@ LONG = [{"choices": [{"delta": {"content": piece}}]} for piece in ("One.", " Two
     (LONG, 2, [{"type": "agent.text.delta", "turn": 1, "count": 1, "text": "One."}, {"type": "agent.text.delta", "turn": 1, "count": 2, "text": " Two."},
                {"type": "agent.text.done", "turn": 1, "count": 2}]),
 ])
-def test_desktop_key_goes_only_to_turnstile_which_answers_each_turn(tmp_path, said, answer_tokens, expected):
-    """A native caller owns its API key; neither cookies nor the app's key replace it. Compute's voice is given only a session token."""
+def test_the_callers_key_goes_only_to_turnstile_which_answers_each_turn(tmp_path, said, answer_tokens, expected):
+    """The browser account's key asks for the caller and the model; compute's voice is given only a session token."""
     import asyncio
     import time
     from contextlib import asynccontextmanager
 
     key = tmp_path / "gateway.key"; key.write_text("app-key")
+    caller = tmp_path / "browser.key"; caller.write_text("caller-key")
     requests, frames = [], []
 
     async def upstream(request):
@@ -114,7 +115,8 @@ def test_desktop_key_goes_only_to_turnstile_which_answers_each_turn(tmp_path, sa
         if request.method == "DELETE":  # straight to compute's voice, with the session's own token
             assert request.headers["authorization"] == "Bearer session-token"
             return httpx.Response(200, json={"closed": True})
-        assert request.headers["authorization"] == "Bearer caller-key"
+        # Readiness is the gateway's own question; everything asked for the caller carries the caller's key.
+        assert request.headers["authorization"] == ("Bearer app-key" if request.url.path == "/turnstile/ready" else "Bearer caller-key")
         if request.url.path == "/turnstile/ready":
             return httpx.Response(200, json={"state": "ready"})
         if request.url.path == "/loadcoach/me":
@@ -146,18 +148,11 @@ def test_desktop_key_goes_only_to_turnstile_which_answers_each_turn(tmp_path, sa
         assert options["additional_headers"] == {"authorization": "Bearer session-token"}  # never the caller's key
         yield Compute()
 
-    settings = dict(key_file=str(key), turnstile="http://turnstile:8442", compute="http://compute:8442",
-                    voice="http://compute:8445", desktop_port=8447, prompts=str(tmp_path / "no-prompts"))
+    settings = dict(key_file=str(key), browser_key_file=str(caller), turnstile="http://turnstile:8442", compute="http://compute:8442",
+                    voice="http://compute:8445", origins=["https://private.test"], modes=["direct"], prompts=str(tmp_path / "no-prompts"))
     app = build_app(settings, httpx.AsyncClient(transport=httpx.MockTransport(upstream)), connector)
-    with TestClient(app, base_url="http://front:8447") as client:
-        assert client.get("/").status_code == 404
-        assert client.post("/browser/sessions", json={}).status_code == 404
-        for headers in ({}, {"authorization": "Bearer caller-key", "origin": "http://website"}):
-            with pytest.raises(WebSocketDisconnect):
-                with client.websocket_connect("/desktop/stream", headers=headers):
-                    pass
-        with client.websocket_connect("/desktop/stream", headers={"authorization": "Bearer caller-key"}) as socket:
-            assert socket.receive_json()["state"] == "checking_key"
+    with TestClient(app, base_url="https://private.test:8446") as client:
+        with browser_call(client) as socket:
             assert socket.receive_json()["type"] == "session.ready"
             socket.send_bytes(bytes(640))
             assert socket.receive_json()["text"] == "Hello"
@@ -174,27 +169,35 @@ def test_desktop_key_goes_only_to_turnstile_which_answers_each_turn(tmp_path, sa
     assert len(asked) == 1 and str(asked[0].url).startswith("http://turnstile:8442/") and asked[0].headers["x-loadcoach-trace"]
     assert any(r.method == "DELETE" and r.url.path.startswith("/voice/sessions/") for r in requests)
     assert not any(r.url.path.endswith("sign-out") or r.url.path.endswith("sign-in") for r in requests)
-    with TestClient(app, base_url="http://public:8081") as public:
-        with pytest.raises(WebSocketDisconnect):
-            with public.websocket_connect("ws://public:8081/desktop/stream", headers={"authorization": "Bearer caller-key"}):
-                pass
 
 
-def test_desktop_refused_key_never_prepares_a_session(tmp_path):
+def browser_call(client, origin="https://private.test"):
+    """Reserve a browser call the way the page does and open its stream with the session's cookie."""
+    started = client.post("/browser/sessions", json={}, headers={"origin": origin})
+    assert started.status_code == 200, started.text
+    cookie = started.headers["set-cookie"].split(";", 1)[0]
+    return client.websocket_connect(f"/browser/sessions/{started.json()['session_id']}/stream",
+                                    headers={"origin": origin, "cookie": cookie})
+
+
+def test_a_refused_key_never_prepares_a_session(tmp_path):
     key = tmp_path / "gateway.key"; key.write_text("app-key")
+    caller = tmp_path / "browser.key"; caller.write_text("wrong")
     paths = []
 
     async def upstream(request):
         paths.append((request.method, request.url.path))
         return httpx.Response(401, json={})
 
-    settings = dict(key_file=str(key), turnstile="http://turnstile:8442", compute="http://compute:8442",
-                    voice="http://compute:8445", desktop_port=8447, prompts=str(tmp_path / "no-prompts"))
+    settings = dict(key_file=str(key), browser_key_file=str(caller), turnstile="http://turnstile:8442", compute="http://compute:8442",
+                    voice="http://compute:8445", origins=["https://private.test"], modes=["direct"], prompts=str(tmp_path / "no-prompts"))
     app = build_app(settings, httpx.AsyncClient(transport=httpx.MockTransport(upstream)))
-    with TestClient(app, base_url="http://front:8447") as client:
-        with client.websocket_connect("/desktop/stream", headers={"authorization": "Bearer wrong"}) as socket:
-            assert socket.receive_json()["state"] == "checking_key"
-            assert socket.receive_json() == {"type": "session.error", "code": "unauthorized"}
+    with TestClient(app, base_url="https://private.test:8446") as client:
+        seen = []
+        with browser_call(client) as socket, pytest.raises(WebSocketDisconnect):
+            while True:
+                seen.append(socket.receive_json())
+        assert {"type": "session.error", "code": "unauthorized"} in seen, seen
     assert not any(method == "POST" for method, _ in paths)
 
 

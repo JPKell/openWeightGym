@@ -65,7 +65,6 @@ import { Usage } from './pages/Usage';
 import { Users } from './pages/Users';
 import { Groups } from './pages/Groups';
 import { VoiceChat } from './pages/VoiceChat';
-import { VoiceDesktop } from './pages/VoiceDesktop';
 import { VoiceStatus } from './pages/VoiceStatus';
 import { AccountKeys, AccountPage } from './pages/account/Account';
 import { AccountLogs } from './pages/account/Logs';
@@ -156,7 +155,6 @@ export const ROUTES: Record<string, ComponentType> = {
   '/usage': Usage,
   '/users': Users,
   '/voice': VoiceChat,
-  '/voice/desktop': VoiceDesktop,
 };
 
 /** A conversation's own address: its number, or a temporary one's after "t". The other /chat/… pages are studios. */

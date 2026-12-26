@@ -167,7 +167,7 @@ plugins_dir = "../plugins"
 # turnstile, and the control node keeps its own sampled history by physical-host fingerprint.
 
 # Private voice-gateway listener for System → Voice status, recording and synthesis controls.
-# Do not use its public Twilio or desktop port. Operator sessions are checked by turnstile.
+# Do not use its public Twilio port. Operator sessions are checked by turnstile.
 voice_gateway = "http://127.0.0.1:8446"
 
 # Waking a node: its [machines.NAME] wake_mac (the network card's address, `ip link` on the node

@@ -1,11 +1,7 @@
 """Voice boundary checks: real sockets, deterministic speech, no model/GPU required."""
 
 import asyncio
-import base64
 import json
-import math
-import struct
-from pathlib import Path
 import time
 import threading
 
@@ -15,7 +11,6 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from voice import protocol
-from voice.desktop_audio import Audio
 from voice.service import build_app
 from voice.speech import Speech
 from voice.telephone import Conversion, signature, valid, valid_stream
@@ -492,59 +487,6 @@ def test_late_synthesis_cannot_revive_an_interrupted_turn(voice, monkeypatch):
         time.sleep(.4)
         ws.send_json({"type": "ping", "token": "after-late-worker"})
         assert ws.receive_json() == {"type": "pong", "token": "after-late-worker"}
-        ws.send_json({"type": "session.cancel"})
-
-
-@pytest.mark.parametrize("caller_speaking", [False, True])
-def test_desktop_speaker_feedback_against_service_interrupt_detection(voice, monkeypatch, caller_speaking):
-    """Echo-cancelled capture keeps genuine spoken interruption available."""
-    heard_echo = threading.Event()
-    blocks = 0
-    original = FakeSpeech.hear
-
-    async def hear(self, stream, pcm, finish=False):
-        nonlocal blocks
-        result = await original(self, stream, pcm, finish)
-        if pcm:
-            blocks += 1
-            if blocks == 11:  # initial utterance plus ten feedback frames
-                heard_echo.set()
-        return result
-
-    async def say(self, text, speaker=None):
-        return b"\x10\x27" * 7200
-
-    monkeypatch.setattr(FakeSpeech, "hear", hear)
-    monkeypatch.setattr(FakeSpeech, "say", say)
-    client, _ = voice
-    started(client)
-    audio = Audio()
-    with socket(client) as ws:
-        ws.send_json(protocol.start("one", "direct"))
-        audio.event(ws.receive_json())
-        ws.send_bytes(b"\x10\x27" * 320)
-        ws.send_json({"type": "input.end"})
-        audio.event(ws.receive_json())
-        assert ws.receive_json()["type"] == "transcript.final"
-        answered(client, ws)
-        audio.event(ws.receive_json())
-        for _ in range(10):
-            audio.receive(ws.receive_bytes())
-        for frame in range(11):
-            now = 10 + frame * .02
-            pcm = audio.render(960, at=now)
-            if caller_speaking:
-                pcm = struct.pack("<960h", *(int(10000 * math.sin(i * math.tau * 750 / 48000)) for i in range(960)))
-            audio.feed(pcm, now=now)
-            while not audio.incoming.empty():
-                ws.send_bytes(audio.incoming.get_nowait())
-        assert heard_echo.wait(2)
-        ws.send_json({"type": "ping", "token": "feedback-processed"})
-        if caller_speaking:
-            clear = ws.receive_json()
-            assert clear["type"] == "playback.clear" and clear["why"] == "caller_speaking"
-            assert ws.receive_json()["type"] == "turn.interrupted"
-        assert ws.receive_json() == {"type": "pong", "token": "feedback-processed"}
         ws.send_json({"type": "session.cancel"})
 
 

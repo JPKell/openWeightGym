@@ -26,7 +26,7 @@ HOST = '5855323a162516e680c785a3dd60f563bfc44129d809af71eb8674ff7316901d'
 PAGES = (
     '/chat/video','/models/video','/settings/video',
     '/chat', '/chat/images', '/chat/music',
-    '/chat/sounds', '/chat/speech', '/chat/transcribe', '/voice', '/voice/desktop', '/models',
+    '/chat/sounds', '/chat/speech', '/chat/transcribe', '/voice', '/models',
     '/models/images/workflows', '/models/audio', '/dry-fit', '/roles', '/files',
     '/hub', '/civitai', '/fingerprints', '/cloud-apis', '/benchmarks/runs',
     '/benchmarks/results', '/benchmarks/compare',

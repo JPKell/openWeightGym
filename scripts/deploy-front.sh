@@ -31,7 +31,7 @@ prune_frontdesk() {
 if [ "${FRONT_ONLY:-0}" = 1 ]; then
   echo "Updating weightroom and benchmarks on $FRONT:~/$WHERE"
   ssh "$FRONT" "test -x $WHERE/.venv/bin/python"
-  rsync -a --delete --exclude __pycache__ --exclude LoadCoach-Voice.zip weightroom benchmarks loadcoach engines mirrorwall soundroom db "$FRONT:$WHERE/"
+  rsync -a --delete --exclude __pycache__ weightroom benchmarks loadcoach engines mirrorwall soundroom db "$FRONT:$WHERE/"
   rsync -a --exclude __pycache__ --exclude settings.json --exclude .settings.lock plugins "$FRONT:$WHERE/"
   rsync -a pyproject.toml "$FRONT:$WHERE/"
   ssh "$FRONT" "set -e
@@ -45,9 +45,6 @@ if [ "${FRONT_ONLY:-0}" = 1 ]; then
   prune_frontdesk
   exit 0
 fi
-
-# Build the native-client download from an explicit source list, never from local settings.
-python3 scripts/package-voice-desktop.py weightroom/static/LoadCoach-Voice.zip
 
 echo "Copying the code to $FRONT:~/$WHERE"
 ssh "$FRONT" "mkdir -p $WHERE"

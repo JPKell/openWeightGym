@@ -135,7 +135,7 @@ def test_admin_docs_map_and_component_outlines(desk):
             assert page['topic']['title'] == topic['title']
             assert ('aria-label="Source modules"' in page['article_html']) == bool(topic['source']), topic['url']
     voice = article(browser, '/docs/code/voice')
-    assert 'gateway.py' in voice and 'desktop.py' in voice
+    assert 'gateway.py' in voice and 'telephone.py' in voice and 'desktop.py' not in voice
     assert browser.get('/docs/not-a-topic').status_code == 404 and browser.get('/docs/modules/not-a-topic').status_code == 404
     assert browser.get('/docs/system', follow_redirects=False).status_code in (200, 503)
     assert browser.get('/docs/mirrorwall', follow_redirects=False).headers['location'] == '/docs/modules/mirrorwall'

@@ -62,7 +62,7 @@ class Recent:
 
     def update(self, session, turn, source, mode, values):
         """Merge validated numeric and label evidence for one session turn."""
-        if not isinstance(session,str) or not 1 <= len(session) <= 80 or type(turn) is not int or not 1 <= turn <= 1000000 or source not in ('browser','desktop','twilio') or mode not in ('direct','hermes'):
+        if not isinstance(session,str) or not 1 <= len(session) <= 80 or type(turn) is not int or not 1 <= turn <= 1000000 or source not in ('browser','twilio') or mode not in ('direct','hermes'):
             return
         now = time.time()
         self.prune(now)

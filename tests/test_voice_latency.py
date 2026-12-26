@@ -11,6 +11,7 @@ from starlette.testclient import TestClient
 
 from voice import latency
 from voice.gateway import build_app
+from test_voice_gateway import browser_call
 
 
 def test_compute_durations_keep_first_audio_and_first_synthesis_without_exporting_clocks():
@@ -28,9 +29,9 @@ def test_compute_durations_keep_first_audio_and_first_synthesis_without_exportin
 def test_recent_turns_deduplicate_percentiles_and_keep_different_protocols_apart():
     recent = latency.Recent()
     for n,value in enumerate((.1,.2,.3,.4),1):
-        recent.update('s',n,'desktop','direct',dict(end_to_audio_seconds=value,basis='input_end_received',model='m',profile='p',revision='r1'))
-    recent.update('s',1,'desktop','direct',dict(end_to_audio_seconds=.1))
-    recent.update('s',5,'desktop','direct',dict(end_to_audio_seconds=9,basis='input_end_received',model='m',profile='p',revision='r2'))
+        recent.update('s',n,'browser','direct',dict(end_to_audio_seconds=value,basis='input_end_received',model='m',profile='p',revision='r1'))
+    recent.update('s',1,'browser','direct',dict(end_to_audio_seconds=.1))
+    recent.update('s',5,'browser','direct',dict(end_to_audio_seconds=9,basis='input_end_received',model='m',profile='p',revision='r2'))
     recent.update('s',6,'twilio','hermes',dict(end_to_audio_seconds=5,basis='last_loud_frame_received'))
     snapshot = recent.snapshot()
     assert snapshot['count'] == 6 and len(snapshot['summaries']) == 3
@@ -57,8 +58,9 @@ def test_metrics_reject_nonfinite_boolean_unbounded_private_and_unrecognized_fie
     assert recent.snapshot()['count'] == 0 and recent.snapshot()['summaries'] == []
 
 
-def test_native_gateway_consumes_metrics_and_queue_acks_without_forwarding_them_or_waking_for_status(tmp_path,capsys):
+def test_gateway_consumes_metrics_and_queue_acks_without_forwarding_them_or_waking_for_status(tmp_path,capsys):
     key = tmp_path/'gateway.key';key.write_text('app-key')
+    caller = tmp_path/'browser.key';caller.write_text('caller-key')
     sent = []
     async def respond(request):
         if request.method == 'DELETE':
@@ -91,12 +93,11 @@ def test_native_gateway_consumes_metrics_and_queue_acks_without_forwarding_them_
     @asynccontextmanager
     async def connector(*args,**kwargs):
         yield Compute()
-    app = build_app(dict(key_file=str(key),turnstile='http://front:8442',voice='http://compute:8445',
-                         desktop_port=8447,prompts=str(tmp_path/'none')),
+    app = build_app(dict(key_file=str(key),browser_key_file=str(caller),turnstile='http://front:8442',voice='http://compute:8445',
+                         origins=['https://private.test'],modes=['direct'],prompts=str(tmp_path/'none')),
                     httpx.AsyncClient(transport=httpx.MockTransport(respond)),connector)
-    with TestClient(app,base_url='http://front:8447') as client:
-        with client.websocket_connect('/desktop/stream',headers={'authorization':'Bearer caller-key'}) as ws:
-            assert ws.receive_json()['state'] == 'checking_key'
+    with TestClient(app,base_url='https://private.test:8446') as client:
+        with browser_call(client) as ws:
             assert ws.receive_json()['type'] == 'session.ready'
             ws.send_bytes(bytes(640))
             first = ws.receive_json()

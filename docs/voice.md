@@ -51,14 +51,14 @@ and controlled compute-unavailable control node cache playback. The owner suppli
 per-check timing or device log; no additional test was run to record this acceptance.
 
 
-Chat → Voice links to the configured private web app and provides the desktop download
-and setup. System → Voice requires
+Chat → Voice links to the configured private web app (the desktop download was retired in
+1.0.0). System → Voice requires
 `manage-settings` and shows service/profile readiness, active calls, Direct/Hermes/shared
 configuration, speaker previews, six editable greeting phrases and previews of the actual
 control node recordings. The existing private HTTPS microphone page remains directly available.
 
 The operator's existing session authorizes every private gateway control through turnstile;
-public Twilio and desktop listeners expose no admin routes. Observations and cached playback
+the public Twilio listener exposes no admin routes. Observations and cached playback
 do not wake compute or warm models. Explicit CPU synthesis previews do not alter the selected
 speaker. `voice.greetings` uses fixed names and 1–300 characters per phrase, and participates
 in the existing settings store/reset flow. Speaker, bundle and text determine the recording
@@ -1030,7 +1030,7 @@ backpressure and confirmed-playback history are unchanged.
 
 Control node separately times first PCM received to first positive valid playback-progress report,
 and clear forwarding started to `playback.cleared`. The latter confirms only that a browser
-worklet or desktop application emptied its queue; hardware sound may already be scheduled.
+worklet emptied its queue; hardware sound may already be scheduled.
 Both include network/processing delay. Native progress keeps its existing DAC scheduling;
 browser progress reflects worklet consumption and telephone progress uses returned marks.
 Telephone marks returned after clear do not count as heard and do not provide a queue-clear
@@ -1042,7 +1042,7 @@ Summaries keep source, Direct/Hermes mode, profile, model, configuration revisio
 basis separate. Each retained turn contributes once per available metric. Numeric values are
 finite, nonnegative and bounded; prompt text, PCM, caller keys and telephone numbers are not
 accepted as diagnostics. The existing manager permission and private listener protect status;
-public Twilio/desktop ports cannot expose it, and status reads do not wake compute. Inspect
+the public Twilio port cannot expose it, and status reads do not wake compute. Inspect
 longer-lived numeric events through System logs or `journalctl --user -u voice-gateway` on
 control node and `journalctl --user -u voice` on compute, subject to configured journal retention.
 

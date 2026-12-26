@@ -11,7 +11,7 @@ import { usePolling } from '../hooks/polling';
 import { formatInstant, type TimePreferences } from '../time';
 import { VoiceTabs } from './voice/VoiceTabs';
 
-/** One way into voice (weightroom/voice_status_views.py `workspace`): browser, desktop, phone or Hermes. */
+/** One way into voice (weightroom/voice_status_views.py `workspace`): browser, phone or Hermes. */
 export interface VoiceWay {
   key: string; name: string; can_start: boolean; reason: string; fix: string;
   configured?: boolean; listening?: boolean; last_success_at: string | null;
@@ -178,7 +178,7 @@ export function VoiceStatus() {
               <div id="voice-active-calls">
                 <Card title="Active calls">
                   <Table label="Active voice calls" head={['Source / number', 'Account', 'Mode / profile', 'Model', 'Duration', 'Turns / state', 'Action']}
-                    empty="No active voice calls reported. Start a browser, desktop or telephone call to inspect it here.">
+                    empty="No active voice calls reported. Start a browser or telephone call to inspect it here.">
                     {data.calls.map((call) => (
                       <Tr key={call.id} data-call={call.id}>
                         <Th>{call.source}{call.number && <Sub>{call.number}</Sub>}</Th>

@@ -12,6 +12,7 @@ from voice.gateway import build_app
 from voice.gateway_status import Window, PhoneActivity, bound
 from voice.telephone import signature
 from test_voice_telephone import phone
+from test_voice_gateway import browser_call
 
 
 def test_exact_sliding_phone_counts_and_ring_bounds(monkeypatch):
@@ -36,9 +37,9 @@ def test_v2_status_reports_real_listener_facts_and_no_personal_numbers(tmp_path)
     key = tmp_path / 'gateway.key'; key.write_text('gateway-secret')
     token = tmp_path / 'token.key'; token.write_text('twilio-secret')
     listeners = []
-    for _ in range(3):
+    for _ in range(2):
         listener = socket.socket(); listener.bind(('127.0.0.1', 0)); listener.listen(2); listeners.append(listener)
-    private, desktop, public = [listener.getsockname()[1] for listener in listeners]
+    private, public = [listener.getsockname()[1] for listener in listeners]
     calls = []
     def upstream(request):
         calls.append(request)
@@ -53,16 +54,16 @@ def test_v2_status_reports_real_listener_facts_and_no_personal_numbers(tmp_path)
         return httpx.Response(503, json={})
     config = phone(); config['numbers'] = config['numbers'][:1]
     settings = dict(key_file=str(key), turnstile='http://turnstile:8442', voice='http://compute:8445',
-        telephone_token_file=str(token), telephone=config, port=private, desktop_port=desktop, public_port=public)
+        telephone_token_file=str(token), telephone=config, port=private, public_port=public)
     app = build_app(settings, httpx.AsyncClient(transport=httpx.MockTransport(upstream)), listeners=listeners)
     try:
         with TestClient(app, base_url='http://private:' + str(private)) as client:
             auth = {'authorization': 'Bearer operator'}
             status = client.get('/admin/status', headers=auth)
             payload = status.json()
-            assert set(payload['entries']) == {'browser', 'desktop', 'telephone', 'hermes'}
+            assert set(payload['entries']) == {'browser', 'telephone', 'hermes'}
             assert payload['entries']['telephone']['can_start']
-            assert payload['entries']['browser']['listening'] and payload['entries']['desktop']['listening']
+            assert payload['entries']['browser']['listening']
             assert not payload['entries']['hermes']['configured']
             assert payload['version']['commit'] and payload['version']['started_at'] and payload['version']['uptime_seconds'] >= 0
             assert not payload['calls'] and payload['active'] == 0
@@ -74,7 +75,7 @@ def test_v2_status_reports_real_listener_facts_and_no_personal_numbers(tmp_path)
             assert client.post('/browser/sessions', json={}).status_code == 403
             payload = client.get('/admin/status', headers=auth).json()
             assert payload['entries']['browser']['last_rejection']['reason'] == 'unauthorized'
-            listeners[2].close()
+            listeners[1].close()
             payload = client.get('/admin/status', headers=auth).json()
             assert not payload['entries']['telephone']['can_start'] and not payload['telephone']['public_bound']
             assert 'not bound' in payload['entries']['telephone']['reason']
@@ -85,6 +86,7 @@ def test_v2_status_reports_real_listener_facts_and_no_personal_numbers(tmp_path)
 
 def test_end_call_uses_normal_cleanup_and_fresh_admin_permissions(tmp_path):
     key = tmp_path / 'gateway.key'; key.write_text('app-key')
+    caller = tmp_path / 'browser.key'; caller.write_text('caller')
     paths = []
     def upstream(request):
         paths.append((request.method, request.url.path))
@@ -106,16 +108,16 @@ def test_end_call_uses_normal_cleanup_and_fresh_admin_permissions(tmp_path):
     @asynccontextmanager
     async def connector(uri, **options):
         yield Compute()
-    app = build_app(dict(key_file=str(key), turnstile='http://front:8442', voice='http://compute:8445',
-        desktop_port=8447, prompts=str(tmp_path / 'no-prompts')), httpx.AsyncClient(transport=httpx.MockTransport(upstream)), connector)
-    with TestClient(app, base_url='http://private:8446') as client:
-        with client.websocket_connect('ws://private:8447/desktop/stream', headers={'authorization': 'Bearer caller'}) as ws:
-            assert ws.receive_json()['state'] == 'checking_key'
+    app = build_app(dict(key_file=str(key), browser_key_file=str(caller), turnstile='http://front:8442', voice='http://compute:8445',
+        origins=['https://private.test'], modes=['direct'], prompts=str(tmp_path / 'no-prompts')),
+        httpx.AsyncClient(transport=httpx.MockTransport(upstream)), connector)
+    with TestClient(app, base_url='https://private.test:8446') as client:
+        with browser_call(client) as ws:
             assert ws.receive_json()['type'] == 'session.ready'
             status = client.get('/admin/status', headers={'authorization': 'Bearer operator'}).json()
             assert len(status['calls']) == 1
             call = status['calls'][0]
-            assert call['account'] == 'caller' and call['source'] == 'desktop' and call['model'] == 'small'
+            assert call['account'] == 'caller' and call['source'] == 'browser' and call['model'] == 'small'
             assert not {'key', 'socket', 'task', 'text', 'audio'} & call.keys()
             endpoint = '/admin/calls/' + call['id'] + '/end'
             assert client.post(endpoint).status_code == 401

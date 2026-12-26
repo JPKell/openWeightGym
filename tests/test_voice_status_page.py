@@ -10,11 +10,10 @@ from weightroom import web_console
 
 def payload():
     timings = Recent()
-    timings.update('safe-session', 1, 'desktop', 'direct', {'end_to_audio_seconds': 3.2,
+    timings.update('safe-session', 1, 'browser', 'direct', {'end_to_audio_seconds': 3.2,
         'basis': 'input_end_received', 'profile': 'default', 'model': '<script>private()</script>', 'revision': 'r1'})
     return {'version': {'commit': 'f' * 40, 'uptime_seconds': 10}, 'entries': {
         'browser': {'configured': True, 'listening': True, 'can_start': True, 'reason': 'Ready'},
-        'desktop': {'configured': True, 'listening': True, 'can_start': True, 'reason': 'Ready'},
         'telephone': {'configured': False, 'listening': True, 'can_start': False, 'reason': 'Telephone is off.'},
         'hermes': {'configured': False, 'listening': False, 'can_start': False, 'reason': 'Not configured.'}},
         'calls': [], 'readiness': {'profiles': {'default': {'recognition': True, 'synthesis': True, 'model': True, 'can_start': True, 'reason': None}}},
@@ -32,7 +31,7 @@ def test_status_feature_states_without_false_ready_or_private_text(tmp_path, sta
     elif state == 'phone_ready':
         status['entries']['telephone'].update(configured=True, can_start=True, reason='Ready')
     elif state == 'active':
-        status['calls'] = [{'id': 'call123', 'source': 'desktop', 'number': None, 'account': 'pat', 'mode': 'direct',
+        status['calls'] = [{'id': 'call123', 'source': 'browser', 'number': None, 'account': 'pat', 'mode': 'direct',
             'profile': 'default', 'model': 'small', 'duration_seconds': 20, 'turns': 3, 'state': 'speaking'}]
     elif state == 'no_timings':
         status['latency'] = {}
@@ -45,7 +44,7 @@ def test_status_feature_states_without_false_ready_or_private_text(tmp_path, sta
         assert answer.status_code == 200 and answer.headers['cache-control'] == 'no-store'
         body = answer.json()
         ways = {entry['key']: entry for entry in body['entries']}
-        assert list(ways) == ['browser', 'desktop', 'telephone', 'hermes']
+        assert list(ways) == ['browser', 'telephone', 'hermes']
         if state == 'gateway_down':
             assert body['problem'].startswith('Voice gateway administration is unavailable') and not any(way['can_start'] for way in ways.values())
             assert all(way['reason'] == 'Gateway is not answering.' for way in ways.values())
@@ -84,7 +83,7 @@ def test_status_api_ends_a_call_and_refuses_people_who_may_not_manage_voice(tmp_
 def test_status_browser_polling_retains_selection_disclosures_scroll_and_ends_call(tmp_path):
     from test_console_browser import browser_context, playwright
     status = payload()
-    status['calls'] = [{'id': 'call123', 'source': 'desktop', 'number': None, 'account': 'pat', 'mode': 'direct',
+    status['calls'] = [{'id': 'call123', 'source': 'browser', 'number': None, 'account': 'pat', 'mode': 'direct',
         'profile': 'default', 'model': 'small', 'duration_seconds': 20, 'turns': 3, 'state': 'speaking'}]
     app, _, _, calls, _, _ = voice_panel(tmp_path, voice_status_data=status)
     with TestClient(app) as server, playwright.sync_playwright() as engine:
@@ -113,9 +112,9 @@ def test_status_browser_polling_retains_selection_disclosures_scroll_and_ends_ca
         assert page.locator('#voice-latency-limits').get_attribute('open') is not None
         playwright.expect(page.locator('[data-voice-panel="telephone"]')).to_be_visible()
         assert abs(page.evaluate('scrollY') - before) < 5
-        page.get_by_role('button', name='End the desktop call').click()
+        page.get_by_role('button', name='End the browser call').click()
         assert not any(call.url.path.endswith('/call123/end') for call in calls)
-        page.get_by_role('button', name='End this voice call and release its compute session? End the desktop call').click()
+        page.get_by_role('button', name='End this voice call and release its compute session? End the browser call').click()
         playwright.expect(page.locator('.said')).to_contain_text('Call ended.')
         assert any(call.url.path.endswith('/call123/end') for call in calls)
         for theme in ('light', 'dark'):

@@ -23,7 +23,6 @@ console = ["suite-auth==0.2.0", "sqlalchemy[asyncio]==2.0.59", "aiosqlite==0.22.
 events = ["nats-py[nkeys]==2.17.0"]
 dev = ["nats-py[nkeys]==2.17.0", "pypdf==7.2.0", "pywebrtc-audio==0.2.0", "pytest==9.2.0", "pytest-xdist==3.8.0", "playwright==1.64.1", "numpy==2.5.4", "psycopg[binary]==3.3.7", "websockets==16.1.1", "audioop-lts==0.3.1; python_version >= '3.13'"]
 voice = ["sherpa-onnx==1.13.8", "numpy==2.5.4", "websockets==16.1.1"]
-voice-desktop = ["pywebrtc-audio==0.2.0", "sounddevice==0.5.6", "websockets==16.1.1", "audioop-lts==0.3.1; python_version >= '3.13'"]
 voice-gateway = ["pywebrtc-audio==0.2.0", "websockets==16.1.1", "audioop-lts==0.3.1; python_version >= '3.13'"]
 
 [project.scripts]
@@ -40,7 +39,6 @@ turnstile = "turnstile.app:main"
 suite-adapter = "plugins._runtime:main"
 voice = "voice.service:main"
 voice-gateway = "voice.gateway:main"
-voice-desktop = "voice.desktop:main"
 
 [tool.setuptools]
 packages = ["developer_tools", "engines", "engines.llama_cpp", "engines.whisper_cpp", "engines.strata", "mirrorwall", "soundroom", "db", "db.drivers", "loadcoach", "benchmarks", "benchmarks.suites", "benchmarks.suites.ifeval", "benchmarks.suites.ifeval.vendor", "toollocker", "toollocker.tools", "weightroom", "spotter", "turnstile", "voice", "plugins", "plugins.hermes"]

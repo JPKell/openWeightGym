@@ -41,10 +41,6 @@ data = "../data"
 
 origins = ["https://front.your-tailnet.ts.net", "http://localhost:8446", "http://127.0.0.1:8446"]
 
-# Optional native API-key client on the trusted LAN. Never forward this port from the VPS.
-# desktop_host = "front.lan"
-# desktop_port = 8447
-
 # Telephone setup is under System → Voice → Telephone. These legacy machine-file
 # settings remain supported; the panel can import them without copying credentials.
 # public_port = 8081

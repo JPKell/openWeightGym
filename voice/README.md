@@ -1,6 +1,6 @@
 # Voice service brief
 
-The voice gateway handles browser, desktop and Twilio connections on the control node.
+The voice gateway handles browser and Twilio connections on the control node.
 Compute runs speech recognition, speech synthesis and local inference. Capacity and model
 readiness depend on your configured profiles; inspect **Voice status** before testing.
 Telephone setup, credentials, numbers and caller access are managed in **System → Voice →
@@ -12,11 +12,9 @@ Connection addresses below are examples; use the configured listeners for your i
 
 ```mermaid
 flowchart TD
-    Desktop["Desktop app<br/>Linux / Windows / macOS"]
-    Browser["Phone or desktop browser"]
+    Browser["Phone or computer browser"]
     Twilio["Twilio telephone call"]
 
-    Desktop -->|"LAN · API key · port 8447"| Gateway
     Browser -->|"HTTPS · Tailscale Serve :443"| Serve["control.your-tailnet.ts.net"]
     Serve -->|"localhost :8446"| Gateway
     Twilio -->|"HTTPS / WSS"| VPS["voice.example.com<br/>VPS Caddy :443"]
@@ -59,14 +57,14 @@ flowchart LR
 
 ## Operator pages
 
-**Interact → Voice chat** opens the browser conversation at `/voice`; **Voice desktop app** opens
-the ZIP and platform setup instructions at `/voice/desktop`.
+**Interact → Voice chat** opens the browser conversation at `/voice`. (The Voice desktop app was
+retired in 1.0.0; use Voice chat in a browser, or the realtime API for a program of your own.)
 **System → Voice** (`/system/voice`, `manage-settings`) provides server/readiness status,
 Direct/Hermes/shared settings, voice previews, greeting text editing and regeneration, and
 playback of the actual control node cache. Existing Settings forms edit the same values. Status
 and cached playback do not wake compute; explicit previews use CPU synthesis. Edited
 phrases and speaker selection regenerate a complete versioned set, retained on the control node for
-compute outages. Public Twilio and desktop ports cannot reach the private admin controls.
+compute outages. The public Twilio port cannot reach the private admin controls.
 
 ### Browser call settings
 
@@ -118,7 +116,7 @@ latency. Keep device acceptance evidence separate from current service readiness
 
 Listener defaults and connection setup live in [Installation](/docs/operations/installation).
 Use `owg status` and the configured Voice gateway addresses. Browser microphone access needs
-HTTPS or localhost; desktop clients use the configured LAN listener and their own API key.
+HTTPS or localhost. A program of your own speaks through the [realtime API](/docs/api/realtime-voice).
 
 ## Key endpoints
 
@@ -129,14 +127,12 @@ Twilio audio before sending it through the speech pipeline.
 
 ## Echo cancellation and spoken interruption
 
-Echo cancellation is enabled by default without pausing the microphone. Desktop uses WebRTC
-AEC3 against actual speaker output; browser and phone-browser playback uses a local WebRTC
+Echo cancellation is enabled by default without pausing the microphone. Browser and phone-browser playback uses a local WebRTC
 connection so the browser can cancel it; telephone calls use AEC3 at the control node gateway before
-recognition. Browser and desktop offer an Echo cancellation switch, which can be disabled
+recognition. The browser offers an Echo cancellation switch, which can be disabled
 when using headphones. Speak over a reply to interrupt it. Inspect the transcript and interruption state when diagnosing a call; sent PCM is not physical speaker-stop proof.
 
 The greetings follow the speaker selected in **Settings → voice**. Compute regenerates a
 complete set when the speaker changes; control node refreshes its persistent `data/voice-prompts.json`
 cache through authenticated `GET /voice/prompts` on compute port **8445**. Allow roughly
 20 seconds plus synthesis time. The last complete set stays available while compute is off.
-Speaker changes do not require a desktop-client update.

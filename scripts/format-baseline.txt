@@ -196,10 +196,8 @@ scripts/voice-browser-check.py
 scripts/voice-browser-echo-check.py
 scripts/voice-browser-ui-check.py
 scripts/voice-call-check.py
-scripts/voice-desktop-check.py
 scripts/voice-models.py
 scripts/voice-phone-check.py
-scripts/voice-playback-check.py
 scripts/voice-recognition-check.py
 scripts/voice-speech-check.py
 soundroom/engine.py
@@ -514,7 +512,6 @@ tests/test_video_store.py
 tests/test_voice_admin.py
 tests/test_voice_admin_workspace.py
 tests/test_voice_browser.py
-tests/test_voice_desktop.py
 tests/test_voice_echo.py
 tests/test_voice_gateway.py
 tests/test_voice_hermes.py
@@ -588,8 +585,6 @@ turnstile/sso_routes.py
 turnstile/tasks.py
 turnstile/telephone.py
 turnstile/tool_loop.py
-voice/desktop_audio.py
-voice/desktop.py
 voice/echo.py
 voice/gateway.py
 voice/gateway_status.py

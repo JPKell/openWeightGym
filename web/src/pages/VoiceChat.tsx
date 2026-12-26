@@ -347,7 +347,6 @@ export function VoiceChat() {
       <div id="action-status" role="status" aria-live="polite" className="text-sm">{actionStatus}</div>
       <footer className="flex flex-wrap justify-between gap-2 text-sm text-text-muted">
         <span>Calls use the normal request log. Audio is kept in the audio library only when Record this call is selected.</span>
-        <a href="/voice/desktop" className="text-highlight underline">Get the Voice desktop app →</a>
       </footer>
     </div>
   );
