@@ -24,6 +24,7 @@ import { BenchmarkRun } from './pages/BenchmarkRun';
 import { BenchmarkManage } from './pages/BenchmarkManage';
 import { Collection, CollectionSource, Collections } from './pages/Collections';
 import { Workflows } from './pages/Workflows';
+import { ToolChat } from './pages/ToolChat';
 import { BenchmarkRuns } from './pages/BenchmarkRuns';
 import { BenchmarkResults } from './pages/BenchmarkResults';
 import { NodeMeasurements } from './pages/NodeMeasurements';
@@ -117,6 +118,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,
   '/tools': Tools,
+  '/chat/tools': ToolChat,
   '/usage': Usage,
   '/users': Users,
   '/voice/desktop': VoiceDesktop,
@@ -138,6 +140,8 @@ export const COLLECTION = /^\/collections\/[A-Za-z0-9_-]{1,128}$/;
 export const COLLECTION_SOURCE = /^\/collections\/[A-Za-z0-9_-]{1,128}\/sources\/[A-Za-z0-9_-]{1,128}$/;
 /** One research-to-draft run's page (weightroom/web_console.py `WORKFLOW`). */
 export const WORKFLOW = /^\/workflows\/[A-Za-z0-9_-]{1,128}$/;
+/** One tool conversation (weightroom/web_console.py `TOOL_CONVERSATION`). */
+export const TOOL_CONVERSATION = /^\/chat\/tools\/\d{1,18}$/;
 /** One stored response's page (weightroom/web_console.py `RESPONSE`). */
 export const RESPONSE = /^\/responses\/[A-Za-z0-9_-]{1,128}$/;
 /** One account's and one group's page (weightroom/web_console.py `ACCOUNT`, `GROUP`). */
@@ -153,7 +157,7 @@ export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
   return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry
     : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse : BENCHMARK_RUN.test(plain) ? BenchmarkRun
-      : COLLECTION.test(plain) ? Collection : COLLECTION_SOURCE.test(plain) ? CollectionSource : WORKFLOW.test(plain) ? Workflows
+      : COLLECTION.test(plain) ? Collection : COLLECTION_SOURCE.test(plain) ? CollectionSource : WORKFLOW.test(plain) ? Workflows : TOOL_CONVERSATION.test(plain) ? ToolChat
       : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : BACKUP.test(plain) ? BackupPreview : PLUGIN.test(plain) ? Plugins
         : MODEL.test(plain) ? ModelConfiguration : null);
 }

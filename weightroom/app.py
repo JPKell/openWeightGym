@@ -1080,7 +1080,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         observation.identify(SimpleNamespace(identity=info.get('identity'), name=info['name'], key_identity=None,
                                              can=lambda ability: ability in info['can']))
         info['tool_chat'] = False
-        if 'use-tools' in info['can'] and not request.url.path.startswith('/chat/tools/api/'):
+        if 'use-tools' in info['can'] and not request.url.path.startswith('/api/v1/chat/tools/'):
             from turnstile.tool_loop import ToolClient
             from weightroom.extraction import Problem
             try:
@@ -5120,25 +5120,42 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     # Conversations and their tasks are hosted here, with their own chat-only database.
     # Compute is reached only for authorization, model requests, and request-log details.
 
-    async def tool_chat_page(request: Request, person: Person) -> Response:
-        """Render the shared chat workspace with exact tools and explicit approval controls."""
+    async def tool_chat_web_page(request: Request, person: Person) -> Response:
+        """`/chat/tools` and `/chat/tools/NUMBER`: the React page (phase 11), once the account may use Tool chat (`use-tools` and
+        a visible ToolLocker tool) and the conversation is its own; otherwise the refusal page, 503 when ToolLocker is not answering."""
         if person.me.get('tool_chat_error'):
             return page(request, 'refused.html', person, status=503, why=person.me['tool_chat_error'])
         if not person.me.get('tool_chat'):
             return page(request, 'refused.html', person, status=403, why='Tool chat needs use-tools and at least one visible ToolLocker tool.')
-        listed = await ask('GET', '/loadcoach/tool-conversations', person.key)
-        if not listed.is_success:
-            return page(request, 'refused.html', person, status=listed.status_code, why=listed.json()['error']['message'])
         ref = request.path_params.get('ref')
-        talk = await ask('GET', '/loadcoach/tool-conversations/'+quote(ref,safe=''), person.key) if ref else None
-        if talk is not None and not talk.is_success:
-            return page(request, 'refused.html', person, status=talk.status_code, why=talk.json()['error']['message'])
-        return page(request, 'tool_chat.html', person, conversations=listed.json()['conversations'], talk=talk.json() if talk else None,
-                    models=[name for name, options in person.me.get('chat', {}).get('models', {}).items() if options.get('tools')],
-                    adaptor_names=set(), chat_base='/chat/tools')
+        if ref:
+            talk = await ask('GET', '/loadcoach/tool-conversations/' + quote(ref, safe=''), person.key or '', params={'peek': '1'})
+            if not talk.is_success:
+                return page(request, 'refused.html', person, status=talk.status_code, why=talk.json()['error']['message'])
+        return web_console.index(request)
+
+    async def tool_chat_index_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/chat/tools`: the caller's tool conversations (`id`, `title`, `updated` in UTC) and the models that may
+        propose tool calls. 403 without `use-tools` or a visible ToolLocker tool, 503 when ToolLocker is not answering."""
+        from turnstile.extractions import PRIVATE
+        if person.me.get('tool_chat_error'):
+            return suite_errors.error_response(503, 'dependency_unavailable', person.me['tool_chat_error'], {'dependency': 'toollocker'})
+        if not person.me.get('tool_chat'):
+            return suite_errors.error_response(403, 'forbidden', 'Tool chat needs use-tools and at least one visible ToolLocker tool.')
+        listed = await api_fetch(person, '/loadcoach/tool-conversations')
+        if isinstance(listed, Response):
+            return listed
+        return JSONResponse({
+            'conversations': [{'id': str(one['id']), 'title': one['title'], 'updated': utc_text(one.get('updated', ''))} for one in listed['conversations']],
+            'models': [name for name, options in person.me.get('chat', {}).get('models', {}).items() if options.get('tools')],
+        }, headers=PRIVATE)
 
     async def tool_chat_api(request: Request, person: Person) -> Response:
-        """Proxy browser operations with its private session key and existing CSRF checks."""
+        """Tool chat's operations, passed to LoadCoach's tool conversations with the caller's session key:
+        `POST /api/v1/chat/tools` starts a conversation (`id`); `GET /api/v1/chat/tools/tools?toolset=` lists the caller's
+        tools and narrowing sets; `GET /api/v1/chat/tools/{ref}` reads one (`messages`, `pending`, `tool_state`); `POST` to it
+        renames (`title`) or deletes (`delete: true`) it; `POST /api/v1/chat/tools/{ref}/actions` runs a tool (`direct`), asks a
+        model (`say`), decides a proposed call (`decision`) or stops the task (`stop`). Answers are private and not stored."""
         from turnstile.extractions import PRIVATE
         if request.method == 'POST' and request.headers.get('x-loadcoach-log', '').lower() == 'off':
             return JSONResponse({'error': {'message': 'Tool chat requires logging; omit X-LoadCoach-Log: off.', 'type': 'tool_chat_error', 'code': 'unsupported_parameter'}}, 400, headers=PRIVATE)
@@ -5149,14 +5166,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         answer=await ask(request.method,target,person.key,content=await request.body(),params=[*request.query_params.multi_items(), *([("peek", "1")] if request.method == "GET" else [])],
                          headers={'content-type':'application/json'})
         return JSONResponse(answer.json(),answer.status_code,headers=PRIVATE)
-
-    async def tool_chat_change(request: Request, person: Person) -> Response:
-        """Keep the shared sidebar's rename and delete form contract for Tool chat."""
-        from turnstile.extractions import PRIVATE
-        form = await typed(request)
-        body = {'delete': True} if form.get('do') == 'delete' else {'title': form.get('title', '')}
-        answer = await ask('POST', '/loadcoach/tool-conversations/'+quote(request.path_params['ref'],safe=''), person.key, json=body)
-        return JSONResponse(answer.json(), answer.status_code,headers=PRIVATE)
 
     async def collection_models(person: Person) -> tuple[list[str], list[str], str]:
         """The caller's local embedders and answer models for Collections, and why there are none when compute is not answering."""
@@ -7300,11 +7309,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/plugins/{plugin}/instances/{instance}', web_page),
             *plugin_routes(plugins, plugin_controller, for_people, page, go, typed, for_api),
             *conversations.routes,
-            route('/chat/tools', tool_chat_page),
-            route('/chat/tools/api/{operation:path}', tool_chat_api),
-            route('/chat/tools/api/{operation:path}', tool_chat_api, 'POST'),
-            route('/chat/tools/{ref}', tool_chat_page),
-            route('/chat/tools/{ref}', tool_chat_change, 'POST'),
+            route('/chat/tools', tool_chat_web_page),
+            route('/chat/tools/{ref}', tool_chat_web_page),
             *sso_views.routes(issuer, page, ours, typed, browser_address, console_cookie),
             Route("/sign-in", sign_in_page),
             Route("/sign-in", sign_in, methods=["POST"]),
@@ -7478,6 +7484,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/system/voice/regenerate", for_api(voice_regenerate_api), methods=["POST"]),
             Route("/api/v1/log", for_api(log_api)),
             Route("/api/v1/log/choices", for_api(log_choices_api)),
+            Route("/api/v1/chat/tools", for_api(tool_chat_index_api)),
+            Route("/api/v1/chat/tools", for_api(tool_chat_api), methods=["POST"]),
+            Route("/api/v1/chat/tools/{operation:path}", for_api(tool_chat_api), methods=["GET", "POST"]),
             Route("/api/v1/chat", for_api(chat_api)),
             Route("/api/v1/chat", for_api(chat_start_api), methods=["POST"]),
             Route("/api/v1/chat/{ref}", for_api(chat_conversation_api), methods=["GET", "POST", "DELETE"]),

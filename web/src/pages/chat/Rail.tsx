@@ -9,7 +9,9 @@ import { matches, type ConversationRow } from './api';
  * Your conversations, the one last spoken in first: New conversation, Find a conversation, and each
  * conversation's link. Double-click a title, or press F2 on it, to rename it; the bin asks once more before it deletes.
  */
-export function Rail({ rows, active, preferences, open, rename, remove, error }: {
+export function Rail({ base = '/chat', rows, active, preferences, open, rename, remove, error }: {
+  /** Where the conversations live: Text chat's `/chat`, or Tool chat's `/chat/tools`. */
+  base?: string;
   rows: ConversationRow[];
   active: string;
   preferences: TimePreferences;
@@ -24,14 +26,14 @@ export function Rail({ rows, active, preferences, open, rename, remove, error }:
   const shown = rows.filter((row) => matches(row, query));
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-2" aria-label="Your conversations">
-      <ButtonLink primary href="/chat" onClick={(event) => { if (plainClick(event)) { event.preventDefault(); open(''); } }}>New conversation</ButtonLink>
+      <ButtonLink primary href={base} onClick={(event) => { if (plainClick(event)) { event.preventDefault(); open(''); } }}>New conversation</ButtonLink>
       <SearchBox value={query} onChange={setQuery} placeholder="Find a conversation" aria-label="Find a conversation" autoCapitalize="none" />
       <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {shown.map((row) => (
           <li key={row.id} data-conversation={row.id}>
             {editing === row.id
               ? <RenameForm title={row.title} save={(title) => rename(row.id, title)} close={() => { setEditing(''); setReturnTo(row.id); }} />
-              : <RailRow row={row} active={row.id === active} preferences={preferences} open={open} edit={() => setEditing(row.id)} remove={remove}
+              : <RailRow base={base} row={row} active={row.id === active} preferences={preferences} open={open} edit={() => setEditing(row.id)} remove={remove}
                   focus={returnTo === row.id} focused={() => setReturnTo('')} />}
           </li>
         ))}
@@ -45,8 +47,8 @@ export function Rail({ rows, active, preferences, open, rename, remove, error }:
 
 const plainClick = (event: MouseEvent) => event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 
-function RailRow({ row, active, preferences, open, edit, remove, focus, focused }: {
-  row: ConversationRow; active: boolean; preferences: TimePreferences; open: (ref: string) => void; edit: () => void; remove: (ref: string) => void;
+function RailRow({ base, row, active, preferences, open, edit, remove, focus, focused }: {
+  base: string; row: ConversationRow; active: boolean; preferences: TimePreferences; open: (ref: string) => void; edit: () => void; remove: (ref: string) => void;
   focus: boolean; focused: () => void;
 }) {
   // A single click waits a moment, so that a double-click can rename instead of opening.
@@ -56,7 +58,7 @@ function RailRow({ row, active, preferences, open, edit, remove, focus, focused 
   useEffect(() => { if (focus) { link.current?.focus({ preventScroll: true }); focused(); } }, [focus, focused]);
   return (
     <div className="flex min-w-0 items-center">
-      <a ref={link} href={`/chat/${row.id}`} aria-current={active ? 'page' : undefined} data-chat-title
+      <a ref={link} href={`${base}/${row.id}`} aria-current={active ? 'page' : undefined} data-chat-title
         title={`${row.title} · Double-click to rename · ${formatInstant(row.updated, preferences)}`}
         className={`block min-w-0 flex-1 truncate rounded-sm px-2 py-1 text-sm text-text hover:bg-surface-sunken ${active ? 'bg-surface-sunken font-semibold' : ''}`}
         onClick={(event) => {

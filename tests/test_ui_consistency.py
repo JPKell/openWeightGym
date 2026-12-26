@@ -100,7 +100,8 @@ MEASURE = r"""() => {
     if (parent && visible(parent) && !parent.closest('pre, code, script, style, textarea, select, .answer, .said-user')) renderedText.push(walker.currentNode.textContent);
   }
   const rawValues = [...new Set((renderedText.join(' ').match(/\bNone\b|\bnull\b|\bNaN\b|\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?/g) || []))];
-  const fields = [...main.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea')].filter(visible);
+  // Radix mirrors a checkbox inside a form with an aria-hidden native input; assistive technology never meets it.
+  const fields = [...main.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([aria-hidden=true]), select, textarea')].filter(visible);
   const named = field => [...field.labels || []].some(label => label.textContent.trim()) || field.getAttribute('aria-label')?.trim() ||
     field.getAttribute('aria-labelledby')?.split(/\s+/).some(id => document.getElementById(id)?.textContent.trim()) || field.getAttribute('title')?.trim();
   const namelessFields = fields.filter(field => !named(field)).map(describe);

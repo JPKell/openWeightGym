@@ -24,7 +24,7 @@ The built-in extraction tools work with your private uploaded image assets. In [
 2. For a direct call, choose **Tool**, fill its arguments and select **Run tool**. For nested or advanced inputs, enable **Use raw JSON**; typed fields are inactive until you switch back.
 3. To ask a model, send a message in **Ask with tools**. Review each proposed call and choose **Run**, **Edit arguments** or **Decline**. Inspect the exact tool result before using it.
 
-Tool chat keeps separate private conversations. It can call a tool directly even when no tool-capable model is available. **Stop** ends the model's answer on its compute node as well, and an interrupted tool call is never replayed.
+Tool chat keeps separate private conversations beside the page; on a smaller screen, **Conversations** opens them. Each conversation has its own address, and Back and Forward step between the ones you opened. Arguments typed for a tool, and a proposal you are editing, stay while the conversation is checked. It can call a tool directly even when no tool-capable model is available. **Stop** (select it twice) ends the model's answer on its compute node as well, and an interrupted tool call is never replayed.
 
 ## When no tools appear {#tools-missing}
 

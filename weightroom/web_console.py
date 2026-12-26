@@ -44,6 +44,7 @@ MIGRATED: tuple[str, ...] = (
     "/benchmarks/compare",
     "/databases",
     "/chat",
+    "/chat/tools",
     "/compute-nodes",
     "/fingerprints",
     "/groups",
@@ -106,6 +107,8 @@ RESPONSE = re.compile(r"/responses/[A-Za-z0-9_-]{1,128}")
 BENCHMARK_RUN = re.compile(r"/benchmarks/run/[A-Za-z0-9_-]{1,128}")
 # One collection and one of its excerpts (web/src/routes.tsx `COLLECTION`): weightroom/knowledge_store.py identifiers.
 COLLECTION = re.compile(r"/collections/[A-Za-z0-9_-]{1,128}(?:/sources/[A-Za-z0-9_-]{1,128})?")
+# One tool conversation (web/src/routes.tsx `TOOL_CONVERSATION`): LoadCoach's conversation numbers.
+TOOL_CONVERSATION = re.compile(r"/chat/tools/[0-9]{1,18}")
 # One research-to-draft run (web/src/routes.tsx `WORKFLOW`): weightroom/workflow_store.py identifiers.
 WORKFLOW = re.compile(r"/workflows/[A-Za-z0-9_-]{1,128}")
 # One account's and one group's page (web/src/routes.tsx `ACCOUNT`, `GROUP`): their names are LoadCoach's NAME.
@@ -121,7 +124,7 @@ MODEL = re.compile(r"/models/(?!(?:images|audio|video|image-workflows)(?:/|$)).+
 
 def moved(path: str) -> bool:
     """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations, a host's
-    Telemetry, a request, a log entry, a stored response, a benchmark run, a collection or one of its excerpts, a workflow run, an account, a group, a backup's restore preview, a plugin or
+    Telemetry, a request, a log entry, a stored response, a benchmark run, a collection or one of its excerpts, a workflow run, a tool conversation, an account, a group, a backup's restore preview, a plugin or
     one of its instances, or a model."""
     return path in MIGRATED or any(
         pattern.fullmatch(path)
@@ -134,6 +137,7 @@ def moved(path: str) -> bool:
             BENCHMARK_RUN,
             COLLECTION,
             WORKFLOW,
+            TOOL_CONVERSATION,
             ACCOUNT,
             GROUP,
             BACKUP,
