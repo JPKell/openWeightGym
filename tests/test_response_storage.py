@@ -378,7 +378,7 @@ def test_account_delete_cleans_responses_through_front_hook(desk):
     browser, switch, users = desk
     response = seed_response(browser, users)
     sign_in(browser, 'jordan')
-    answer = browser.post('/users/pat', data={'do': 'remove'})
+    answer = browser.post('/api/v1/users/pat', json={'do': 'remove'})
     assert answer.status_code == 200
     assert browser.app.state.responses.db.execute('SELECT COUNT(*) FROM responses WHERE id=?', (response['id'],)).fetchone()[0] == 0
 

@@ -26,6 +26,8 @@ import { Settings } from './pages/Settings';
 import { Status } from './pages/Status';
 import { Telemetry } from './pages/Telemetry';
 import { Usage } from './pages/Usage';
+import { Users } from './pages/Users';
+import { Groups } from './pages/Groups';
 import { VoiceDesktop } from './pages/VoiceDesktop';
 import { VoiceStatus } from './pages/VoiceStatus';
 
@@ -45,6 +47,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/chat': Chat,
   '/compute-nodes': ComputeNodes,
   '/fingerprints': Fingerprints,
+  '/groups': Groups,
   '/log': EventLog,
   '/plugins/activity': PluginLogs,
   '/reliability': Reliability,
@@ -66,6 +69,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,
   '/usage': Usage,
+  '/users': Users,
   '/voice/desktop': VoiceDesktop,
 };
 
@@ -80,10 +84,14 @@ export const REQUEST = /^\/requests\/\d{1,18}$/;
 export const LOG_ENTRY = /^\/log\/\d{1,18}$/;
 /** One stored response's page (weightroom/web_console.py `RESPONSE`). */
 export const RESPONSE = /^\/responses\/[A-Za-z0-9_-]{1,128}$/;
+/** One account's and one group's page (weightroom/web_console.py `ACCOUNT`, `GROUP`). */
+export const ACCOUNT = /^\/users\/[a-z0-9][a-z0-9._-]{0,63}$/;
+export const GROUP = /^\/groups\/[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */
 export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
   return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry
-    : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse : null);
+    : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse
+      : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : null);
 }

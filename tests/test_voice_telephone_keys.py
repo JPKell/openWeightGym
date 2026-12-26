@@ -100,7 +100,7 @@ def test_phone_permission_and_write_only_forms_in_browser(tmp_path):
         browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
         context = browser.new_context(viewport={'width': 1440, 'height': 1000})
         def serve(route):
-            if route.request.url.split('?', 1)[0] == 'http://voice.test/strip/stream':
+            if route.request.url.split('?', 1)[0] in ('http://voice.test/strip/stream', 'http://voice.test/api/v1/strip/stream'):  # endless streams
                 from front_helpers import serve_browser_request
                 return serve_browser_request(server, 'http://voice.test', route)
             request = route.request
@@ -125,10 +125,11 @@ def test_phone_permission_and_write_only_forms_in_browser(tmp_path):
         for width in (390, 320):
             page.set_viewport_size({'width': width, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        # The Users and Groups pages are React: each ability's words come with its tick.
         page.goto('http://voice.test/users/pat')
-        assert 'call in by telephone as yourself' in page.content()
+        expect(page.get_by_text('call in by telephone as yourself').first).to_be_visible()
         page.goto('http://voice.test/groups/plain')
-        assert 'call in by telephone as yourself' in page.content()
+        expect(page.get_by_text('call in by telephone as yourself').first).to_be_visible()
         assert not errors
         browser.close()
 

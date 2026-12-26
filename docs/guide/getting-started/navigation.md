@@ -56,6 +56,9 @@ content cancels confirmation.
 Checkboxes select items or settings; they no longer arm an action. Keep reviewing the named
 object and scope before confirming. Server permissions and validation still apply.
 
+**Copy** buttons work over plain HTTP as well as HTTPS: where the browser withholds its
+clipboard, the console copies through the page instead.
+
 ## Related
 
 [Chat](/docs/web-app/chat) · [API keys](/docs/web-app/api-keys)

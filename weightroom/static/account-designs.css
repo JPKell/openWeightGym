@@ -117,3 +117,12 @@ body { background: var(--theme-bg); color: var(--theme-text); }
   .review-notes { margin: 1rem .5rem; } .welcome-panel { padding: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+/* The avatar and heading the Users page drew in Jinja (users.css), which these proposals still show. */
+.account-avatar { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: 50%; border: 1px solid var(--bs-border-color); background: var(--tblr-bg-surface-secondary); color: var(--bs-secondary-color); font-size: .7rem; font-weight: 650; letter-spacing: .02em; }
+.account-avatar[data-kind=program] { border-radius: var(--bs-border-radius); font-family: var(--bs-font-monospace); }
+.account-avatar[data-kind=group] { border-radius: 30%; }
+.account-avatar-sm { width: 1.6rem; height: 1.6rem; font-size: .6rem; }
+.account-avatar-lg { width: 2.75rem; height: 2.75rem; font-size: .9rem; background: var(--suite-accent-bg); color: var(--suite-accent); border-color: transparent; }
+.account-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.account-heading .account-title { margin-bottom: .1rem !important; }
+.account-heading .section-title { letter-spacing: -.025em; }

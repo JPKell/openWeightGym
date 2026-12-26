@@ -31,7 +31,7 @@ from loadcoach.models import Models
 from loadcoach.runner import free_port
 from loadcoach.groups import ABILITIES, OWN_KEY, Group, read_group
 from loadcoach.users import Users, code_at
-from front_helpers import Later, door, compute_node, general_settings, machine_key, node_rows, own_copy, said, setting_rows, turnstile_to
+from front_helpers import Later, account, change_account, change_group, door, group_view, compute_node, ticks, general_settings, machine_key, node_rows, own_copy, said, setting_rows, turnstile_to
 from turnstile.app import Settings as TurnstileSettings, build_app as build_turnstile
 
 GROUPS = {
@@ -166,19 +166,19 @@ def test_rename_from_users_page_and_case_insensitive_login(desk):
     assert landed(sign_in(browser, "PaT"))
     pat_key = browser.cookies["weightroom"]
     sign_in(browser, "jordan")
-    assert 'value="rename"' in browser.get("/users/pat").text
+    assert account(browser, "pat")["user"]["why_not"] is None  # so its page offers Rename
     for name in ("sam", "Has Space"):
-        refused = browser.post("/users/pat", data={"do": "rename", "name": name})
-        assert refused.status_code == 400 and users.exists("pat")
-    renamed = browser.post("/users/pat", data={"do": "rename", "name": "alex"})
-    assert renamed.status_code == 200 and renamed.url.path == "/users/alex"
-    assert "Renamed pat." in renamed.text and users.by_key(pat_key).name == "alex"
+        refused = change_account(browser, "pat", do="rename", name=name)
+        assert refused.status_code == 422 and users.exists("pat")
+    renamed = change_account(browser, "pat", do="rename", name="alex")
+    assert renamed.status_code == 200 and renamed.json() == {"said": "Renamed pat.", "name": "alex", "once": []}
+    assert users.by_key(pat_key).name == "alex" and browser.get("/users/alex").status_code == 200
     assert "Wrong name or password" in sign_in(browser, "PAT").text
     assert landed(sign_in(browser, "AlEx"))
-    assert browser.post("/users/alex", data={"do": "rename", "name": "other"}).status_code == 403
+    assert change_account(browser, "alex", do="rename", name="other").status_code == 403
     sign_in(browser, "jordan")
-    assert browser.post("/users/sam", data={"do": "rename", "name": "other"}).status_code == 400
-    renamed = browser.post("/users/jordan", data={"do": "rename", "name": "admin2"})
+    assert change_account(browser, "sam", do="rename", name="other").status_code == 403
+    renamed = change_account(browser, "jordan", do="rename", name="admin2")
     assert renamed.status_code == 200 and landed(browser.get("/"))
 
     # With compute off the accounts are still here, with the same spelling and the same count of wrong tries.
@@ -398,196 +398,182 @@ def test_ticks_become_what_an_account_is_given_and_what_is_taken_from_it():
 
 def test_the_users_page_adds_an_account_and_its_own_page_changes_it(desk):
     browser, _, users = desk
-    assert 'href="/users"' not in sign_in(browser, "pat").text and browser.get("/users").status_code == 403
-    # Nor is anyone who may not read the log shown an account's 30 days: the Usage report would answer with their own requests.
-    assert browser.get("/users/pat?part=activity").status_code == 403
+    sign_in(browser, "pat")
+    assert "/users" not in menu(browser) and browser.get("/users").status_code == 403 and browser.get("/api/v1/users").status_code == 403
     browser.post("/sign-out")
     sign_in(browser, 'jordan')
-    assert 'href="/users"' in browser.get('/users').text
-    # Every account in the directory, each a link that swaps in its page; /users chooses the first.
-    listed = browser.get("/users").text
-    directory = re.findall(r'<a class="nav-link account-choice( active)?" href="/users/([^"/]+)"', listed)
-    assert [name for _, name in directory] == sorted(users.listing()[i]["name"] for i in range(len(users.listing())))
-    assert [name for active, name in directory if active] == [directory[0][1]] and 'data-user-choice="cleo"' in listed
-    assert 'data-user-kind="person"' in listed and 'data-user-search="cleo careful person' in listed and 'id="user-filter"' in listed
-    assert 'id="add-account"' in listed and re.search(r'<section class="card mb-3 users-add" id="add-account" data-add-panel="" hidden', listed)
-    assert re.search(r'<a class="nav-link account-choice active" href="/users/pat"', browser.get("/users/pat").text)
+    assert "/users" in menu(browser) and browser.get("/users").status_code == 200 and browser.get("/users/pat").status_code == 200
+    # Every account in the directory; /users chooses the first.
+    listed = account(browser)
+    assert [one["name"] for one in listed["accounts"]] == sorted(users.listing()[i]["name"] for i in range(len(users.listing())))
+    assert listed["user"]["name"] == listed["accounts"][0]["name"] and account(browser, "pat")["user"]["name"] == "pat"
+    cleo = next(one for one in listed["accounts"] if one["name"] == "cleo")
+    assert (cleo["group"], cleo["kind"], cleo["state"]) == ("careful", "person", "active")
 
-    # Added for a person: a temporary password and no key, shown this once on the account's own page.
-    wrong = browser.post("/users", data={"name": "Ada L", "group": "plain", "password": "on"})
-    assert wrong.status_code == 400 and "a user name is lowercase letters" in wrong.text and 'value="Ada L"' in wrong.text
-    assert re.search(r'<section class="card mb-3 users-add" id="add-account" data-add-panel="">', wrong.text)  # refused, the form stays open with what was typed
-    added = browser.post("/users", data={"name": "ada", "group": "plain", "password": "on"})
-    secret = re.findall(r'<pre class="secret"[^>]*>(.+?)</pre>', added.text)
-    assert "Added ada." in added.text and "Temporary password." in added.text and len(secret) == 1 and "API key." not in added.text
-    assert (users.listing("ada")[0]["password"], users.listing("ada")[0]["keys"]) == ("temporary", []) and secret[0] not in browser.get("/users/ada").text
+    # Added for a person: a temporary password and no key, shown this once.
+    wrong = browser.post("/api/v1/users", json={"name": "Ada L", "group": "plain", "password": True})
+    assert wrong.status_code == 422 and "a user name is lowercase letters" in wrong.json()["error"]["message"]
+    added = browser.post("/api/v1/users", json={"name": "ada", "group": "plain", "password": True})
+    assert added.status_code == 201 and added.json()["said"] == "Added ada." and [one["what"] for one in added.json()["once"]] == ["Temporary password"]
+    secret = added.json()["once"][0]["secret"]
+    assert (users.listing("ada")[0]["password"], users.listing("ada")[0]["keys"]) == ("temporary", []) and secret not in browser.get("/api/v1/users?name=ada").text
 
     # Its page: what it asked for over three spans, the last of which can be chosen.
-    page = browser.get("/users/ada").text
-    assert all(span in page for span in (">Last 24 hours<", ">Last 7 days<", ">Last 28 days<")) and ">Last 3 days<" in browser.get("/users/ada?days=3").text
-    # The day field shows the period applied, not 28 (QA-042).
-    assert re.search(r'id="days" name="days"[^>]*value="3"', browser.get("/users/ada?days=3").text)
-    assert re.search(r'id="days" name="days"[^>]*value="28"', page)
-    assert "Asked for" not in page and 'data-user-draft-status' in page and 'data-state="invited"' in page
-    order = [page.index(f'class="card-heading">{title}</h2>') for title in ("Activity", "Sign-in &amp; group", "API keys", "Permissions", "Limits &amp; tools")]
-    assert order == sorted(order) and page.index('value="enabled-no"') < page.index('<dl class="account-facts">')
-    assert '<legend class="small fw-semibold">Remove the account</legend>' in page and "It has not signed in yet" in page
-    # Someone who may read the log is shown its last 30 days, loaded after the page.
-    assert 'hx-get="/users/ada?part=activity"' in page
-    trend = browser.get("/users/ada?part=activity")
-    assert trend.status_code == 200 and 'id="account-trend"' in trend.text and "Requests per day" in trend.text
+    page = account(browser, "ada")
+    assert [row["days"] for row in page["user"]["usage"]] == [1, 7, 28] and account(browser, "ada", days=3)["user"]["usage"][-1]["days"] == 3
+    assert page["user"]["state"] == "invited" and "It has not signed in yet to choose its own password." in page["user"]["attention"]
+    # Someone who may read the log is shown its last 30 days.
+    assert len(page["activity"]["days"]) >= 30
     # A tick for every ability: its group's are ticked and marked, and one the person looking may not do is greyed.
-    box = lambda name, text: re.search(rf'<input id="can-{name}"[^>]*>', text).group(0)  # noqa: E731
-    assert "checked" in box("load", page) and "checked" not in box("lock", page) and "disabled" in box("superuser", page) and "disabled" not in box("lock", page)
-    assert DISABLED not in page
+    box = ticks(page)
+    assert box["load"]["ticked"] and box["load"]["group"] and not box["lock"]["ticked"] and box["superuser"]["greyed"] and not box["lock"]["greyed"]
+    assert page["user"]["why_not"] is None
 
     # Ticks are turned into what it is given and what is taken away. Ticked as its group is, it has nothing of its own again.
-    saved = browser.post("/users/ada", data={"do": "abilities", "can": ["lock", "see-log"]})
-    assert "Saved." in saved.text and users.own("ada") == {"add": ["lock", "see-log"], "remove": ["load"]} and 'data-user-choice="ada" data-user-kind="person" data-user-state="invited" data-user-attention="yes" data-user-custom="yes"' in browser.get("/users").text
-    assert saved.text.count(">given</span>") == 2 and saved.text.count(">taken away</span>") == 1  # and what differs from its group is pointed at
-    assert saved.text.count('data-ability-diff="given"') == 2 and '<strong>2</strong> given' in saved.text
-    browser.post("/users/ada", data={"do": "abilities", "can": ["load"]})
-    assert users.own("ada") == {} and 'data-user-custom="yes" data-user-search="ada' not in browser.get("/users").text
+    saved = change_account(browser, "ada", do="save", can=["lock", "see-log"])
+    assert saved.json()["said"] == "Saved." and users.own("ada") == {"add": ["lock", "see-log"], "remove": ["load"]}
+    row = next(one for one in account(browser)["accounts"] if one["name"] == "ada")
+    assert (row["kind"], row["state"], bool(row["attention"]), row["custom"]) == ("person", "invited", True, True)
+    change_account(browser, "ada", do="save", can=["load"])
+    assert users.own("ada") == {} and not next(one for one in account(browser)["accounts"] if one["name"] == "ada")["custom"]
 
     # The page's one form saves its abilities, limits and tools together.
-    together = browser.post("/users/ada", data={"do": "save", "can": ["load", "lock"], "fewer": "on", "model": ["small"], "max_requests": "2", "add_tools": "code__diff"})
-    assert "Saved." in together.text and users.own("ada") == {"add": ["lock"], "models": ["small"], "max_requests": 2, "add_tools": ["code__diff"]}
-    browser.post("/users/ada", data={"do": "save", "can": ["load"]})
+    together = change_account(browser, "ada", do="save", can=["load", "lock"], fewer=True, model=["small"], max_requests="2", add_tools="code__diff")
+    assert together.status_code == 200 and users.own("ada") == {"add": ["lock"], "models": ["small"], "max_requests": 2, "add_tools": ["code__diff"]}
+    change_account(browser, "ada", do="save", can=["load"])
     assert users.own("ada") == {}
 
     # Tighter than its group, and what LoadCoach refuses is said in its words.
-    browser.post("/users/ada", data={"do": "limits", "fewer": "on", "model": ["small"], "max_requests": "2", "max_sensitivity": "normal", "priority": "high"})
-    assert users.own("ada") == {"models": ["small"], "max_requests": 2, "max_sensitivity": "normal", "priority": "high"} and "<option selected>high</option>" in browser.get("/users/ada").text
-    assert users.by_name("ada").group.priority == "high" and 'value="small" type="checkbox" class="form-check-input" checked' in browser.get("/users/ada").text
-    refused = browser.post("/users/ada", data={"do": "limits", "max_requests": "0"})
-    assert refused.status_code == 400 and "max_requests must be a whole number, 1 or more." in refused.text
-    browser.post("/users/ada", data={"do": "limits"})
+    change_account(browser, "ada", do="save", can=["load"], fewer=True, model=["small"], max_requests="2", max_sensitivity="normal", priority="high")
+    assert users.own("ada") == {"models": ["small"], "max_requests": 2, "max_sensitivity": "normal", "priority": "high"}
+    assert users.by_name("ada").group.priority == "high" and account(browser, "ada")["user"]["own"]["models"] == ["small"] and "small" in account(browser, "ada")["models"]
+    refused = change_account(browser, "ada", do="save", can=["load"], max_requests="0")
+    assert refused.status_code == 422 and refused.json()["error"]["message"] == "max_requests must be a whole number, 1 or more."
+    change_account(browser, "ada", do="save", can=["load"])
     assert users.own("ada") == {}
 
     # Its group, its password, its keys, and whether it is enabled.
-    browser.post("/users/ada", data={"do": "group", "group": "careful"})
-    assert users.listing("ada")[0]["group"] == "careful" and "No group named" in browser.post("/users/ada", data={"do": "group", "group": "nobody"}).text
-    again = browser.post("/users/ada", data={"do": "password-new"})
-    assert "Temporary password." in again.text and re.search(r'<pre class="secret"[^>]*>(.+?)</pre>', again.text).group(1) != secret[0]
-    made = browser.post("/users/ada", data={"do": "keys-add", "label": "laptop"})
-    key = re.search(r'<pre class="secret"[^>]*>(lc_[\w-]+)</pre>', made.text).group(1)
-    assert users.by_key(key).name == "ada" and "laptop" in made.text
-    browser.post("/users/ada", data={"do": "enabled-no"})
-    assert users.by_key(key) is None and 'class="account-status" data-account-status data-state="disabled">Disabled</span>' in browser.get("/users/ada").text
-    browser.post("/users/ada", data={"do": "enabled-yes"})
-    browser.post("/users/ada", data={"do": "keys-remove", "key": users.listing("ada")[0]["keys"][0]["id"]})
-    assert users.listing("ada")[0]["enabled"] and users.by_key(key) is None and "No keys." in browser.get("/users/ada").text
+    change_account(browser, "ada", do="group", group="careful")
+    assert users.listing("ada")[0]["group"] == "careful" and "No group named" in change_account(browser, "ada", do="group", group="nobody").json()["error"]["message"]
+    again = change_account(browser, "ada", do="password-new").json()
+    assert again["said"] == "Done." and again["once"][0]["what"] == "Temporary password" and again["once"][0]["secret"] != secret
+    made = change_account(browser, "ada", do="keys-add", label="laptop").json()
+    key = made["once"][0]["secret"]
+    assert made["once"][0]["what"] == "API key" and key.startswith("lc_") and users.by_key(key).name == "ada"
+    assert [one["label"] for one in account(browser, "ada")["user"]["keys"]] == ["laptop"]
+    change_account(browser, "ada", do="enabled-no")
+    assert users.by_key(key) is None and account(browser, "ada")["user"]["state"] == "disabled"
+    change_account(browser, "ada", do="enabled-yes")
+    change_account(browser, "ada", do="keys-remove", key=users.listing("ada")[0]["keys"][0]["id"])
+    assert users.listing("ada")[0]["enabled"] and users.by_key(key) is None and account(browser, "ada")["user"]["keys"] == []
 
     # One's own account, and one that may do more, are shown and cannot be changed. Sent anyway, LoadCoach refuses.
-    mine, above = browser.get("/users/jordan").text, browser.get("/users/sam").text
-    assert DISABLED in mine and "with the weightroom command" in mine and 'href="/account"' in mine
-    assert DISABLED in above and "sam may do more than you" in above
-    forced = browser.post("/users/sam", data={"do": "password-new"})
-    assert forced.status_code == 400 and "sam may do more than you" in forced.text and users.listing("sam")[0]["password"] is True
+    mine, above = account(browser, "jordan")["user"]["why_not"], account(browser, "sam")["user"]["why_not"]
+    assert "with the weightroom command" in mine and "sam may do more than you" in above
+    forced = change_account(browser, "sam", do="password-new")
+    assert forced.status_code == 403 and "sam may do more than you" in forced.json()["error"]["message"] and users.listing("sam")[0]["password"] is True
+    assert change_account(browser, "sam", do="nothing").status_code == 400
 
-    removed = browser.post("/users/ada", data={"do": "remove"})
-    assert "Removed ada." in removed.text and str(removed.url).split("?")[0].endswith("/users") and not users.exists("ada")
-    assert browser.get("/users/ada").status_code == 404
+    removed = change_account(browser, "ada", do="remove")
+    assert removed.json() == {"said": "Removed ada.", "name": None, "once": []} and not users.exists("ada")
+    assert browser.get("/users/ada").status_code == 404 and browser.get("/api/v1/users?name=ada").status_code == 404
 
     # Someone who can do everything hands out anything, and the one word for it is what is kept.
     browser.post("/sign-out")
     sign_in(browser, "sam")
-    assert "disabled" not in box("superuser", browser.get("/users/pat").text)
+    assert not ticks(account(browser, "pat"))["superuser"]["greyed"]
     # Their own account is theirs to change too, all but disabling and removing it.
-    mine = browser.get("/users/sam").text
-    assert DISABLED not in mine and 'value="save"' in mine and 'value="enabled-no"' not in mine and 'value="remove"' not in mine
-    browser.post("/users/sam", data={"do": "limits", "priority": "high"})
-    assert users.own("sam") == {"priority": "high"} and browser.post("/users/sam", data={"do": "enabled-no"}).status_code == 400 and users.listing("sam")[0]["enabled"]
-    browser.post("/users/pat", data={"do": "abilities", "can": ["superuser", "load", "power"]})
+    mine = account(browser, "sam")
+    assert mine["user"]["why_not"] is None and mine["me"] == "sam"
+    change_account(browser, "sam", do="save", can=[name for name, row in ticks(mine).items() if row["ticked"]], priority="high")
+    assert users.own("sam") == {"priority": "high"}
+    assert change_account(browser, "sam", do="enabled-no").status_code == 403 and users.listing("sam")[0]["enabled"]
+    change_account(browser, "pat", do="save", can=["superuser", "load", "power"])
     assert users.own("pat") == {"add": ["superuser"]} and "power" in users.listing("pat")[0]["can"]
-    assert "checked" in box("front-wake", browser.get("/users/pat").text)  # the control node's own abilities come with the word
+    assert ticks(account(browser, "pat"))["front-wake"]["ticked"]  # the control node's own abilities come with the word
 
 
 def test_the_groups_page_adds_a_group_and_its_own_page_changes_it(desk):
     browser, _, users = desk
-    assert 'href="/groups"' not in sign_in(browser, "pat").text and browser.get("/groups").status_code == 403
+    sign_in(browser, "pat")
+    assert "/groups" not in menu(browser) and browser.get("/groups").status_code == 403 and browser.get("/api/v1/groups").status_code == 403
     browser.post("/sign-out")
     sign_in(browser, 'jordan')
-    assert 'href="/groups"' in browser.get('/groups').text
-    listed = browser.get("/groups").text
+    assert "/groups" in menu(browser) and browser.get("/groups").status_code == 200 and browser.get("/groups/plain").status_code == 200
+    assert browser.get("/groups/nobody").status_code == 404
     # A directory of every group beside the first one's page.
-    directory = re.findall(r'href="/groups/([^"/]+)"[^>]*data-group-choice="\1"', listed)
-    assert len(directory) == len(GROUPS) and "plain" in directory and 'aria-current="page"' in listed and 'id="selected-group"' in listed
-    assert f"data-group-count role=\"status\" aria-live=\"polite\">{len(GROUPS)}</span>" in listed and 'data-group-filters="editable members' in listed and "superuser" in listed
-    assert browser.get("/groups?open=add").text.count('data-add-panel=""') == 1 and 'data-add-panel="" hidden' in listed
+    listed = group_view(browser)
+    assert len(listed["groups"]) == len(GROUPS) and "plain" in [one["name"] for one in listed["groups"]] and listed["group"]["name"] == listed["groups"][0]["name"]
+    plain = next(one for one in listed["groups"] if one["name"] == "plain")
+    assert plain["filters"][:2] == ["editable", "members"] and any(one["superuser"] for one in listed["groups"]) and listed["may"] == {"users": True, "add": True, "log": True}
 
-    wrong = browser.post("/groups", data={"name": "Read ers"})
-    assert wrong.status_code == 400 and "A group name is lowercase letters" in wrong.text and 'value="Read ers"' in wrong.text
-    added = browser.post("/groups", data={"name": "readers"})
-    assert str(added.url).split("?")[0].endswith("/groups/readers") and "It allows nothing yet" in added.text and users.groups.stored("readers") == {}
-    assert "already a group named" in browser.post("/groups", data={"name": "readers"}).text
+    wrong = browser.post("/api/v1/groups", json={"name": "Read ers"})
+    assert wrong.status_code == 422 and "A group name is lowercase letters" in wrong.json()["error"]["message"]
+    added = browser.post("/api/v1/groups", json={"name": "readers"})
+    assert added.status_code == 201 and "It allows nothing yet" in added.json()["said"] and users.groups.stored("readers") == {}
+    assert "already a group named" in browser.post("/api/v1/groups", json={"name": "readers"}).json()["error"]["message"]
 
     # Every setting is saved as one thing.
     form = {"do": "save", "can": ["load", "lock"], "model": ["small", "big"], "priority": "low", "max_sensitivity": "sensitive", "max_requests": "2", "max_lock": "60",
-            "max_hosted_spend": "1.5", "session_hours": "8", "offline_days": "0", "second_step": "on"}  # fmt: skip
-    saved = browser.post("/groups/readers", data=form)
-    assert "Saved." in saved.text and users.groups.stored("readers") == {
+            "max_hosted_spend": "1.5", "session_hours": "8", "offline_days": "0", "second_step": True}  # fmt: skip
+    saved = change_group(browser, "readers", **form)
+    assert saved.json() == {"said": "Saved.", "name": "readers"} and users.groups.stored("readers") == {
         "can": ["load", "lock"], "models": ["small", "big"], "priority": "low", "max_sensitivity": "sensitive", "max_requests": 2, "max_lock": 60,
         "max_hosted_spend": 1.5, "session_hours": 8, "offline_days": 0, "second_step": True}  # fmt: skip
-    assert 'name="max_hosted_spend" type="number" min="0" step="any" class="form-control form-control-sm" value="1.5"' in saved.text and 'value="big" type="checkbox" class="form-check-input" checked' in saved.text
-    page = browser.get("/groups/readers").text
-    assert '<summary class="card-header fw-semibold">' not in page
-    assert page.index(">Overview</h2>") < page.index(">Members</h2>") < page.index(">What members may do</h2>") < page.index(">Limits and signing in</h2>") < page.index(">Models and tools</h2>")
-    assert page.count('data-ability-category') >= 4 and 'name="do" value="save"' in page and 'id="tools"' in page
-    assert "in seconds" not in page and "for each member, in line or being answered" not in page
-    assert 'id="move-group"' not in page and 'name="do" value="remove"' in page  # nobody to move yet
-    # A save from a page opened before another change is refused, keeping what was typed (QA-045).
-    opened = re.search(r'name="revision" value="([0-9a-f]+)"', page)[1]
-    assert re.search(r'name="revision" value="([0-9a-f]+)"', browser.get("/groups/readers").text)[1] == opened  # stable while nothing changes
-    assert "Saved." in browser.post("/groups/readers", data={**form, "priority": "high", "revision": opened}).text
-    stale = browser.post("/groups/readers", data={**form, "session_hours": "2", "revision": opened})
-    assert stale.status_code == 400 and "changed elsewhere after this page opened, so nothing was saved" in stale.text
+    page = group_view(browser, "readers")["group"]
+    assert page["max_hosted_spend"] == 1.5 and "big" in page["models_offered"] and page["members"] == [] and page["why_not"] is None
+    assert {row["name"] for row in page["limits_rows"]} and all(row["value"] == "" and row["placeholder"].startswith("Inherit: ") for row in page["limits_rows"])
+    # A save from a page opened before another change is refused, keeping what was kept (QA-045).
+    opened = page["revision"]
+    assert group_view(browser, "readers")["group"]["revision"] == opened  # stable while nothing changes
+    assert change_group(browser, "readers", **{**form, "priority": "high", "revision": opened}).status_code == 200
+    stale = change_group(browser, "readers", **{**form, "session_hours": "2", "revision": opened})
+    assert stale.status_code == 409 and "changed elsewhere after this page opened, so nothing was saved" in stale.json()["error"]["message"]
     assert users.groups.stored("readers")["priority"] == "high" and users.groups.stored("readers")["session_hours"] == 8
-    fresh = re.search(r'name="revision" value="([0-9a-f]+)"', stale.text)[1]
-    assert fresh != opened and "Saved." in browser.post("/groups/readers", data={**form, "session_hours": "2", "revision": fresh}).text
-    browser.post("/groups/readers", data=form)
+    fresh = group_view(browser, "readers")["group"]["revision"]
+    assert fresh != opened and change_group(browser, "readers", **{**form, "session_hours": "2", "revision": fresh}).status_code == 200
+    change_group(browser, "readers", **form)
     # The whole page is saved together, its tools with it.
-    tooled = browser.post("/groups/readers", data={**form, "tools": "nas__*"})
-    assert "Saved." in tooled.text and users.groups.stored("readers")["tools"] == ["nas__*"]
-    browser.post("/groups/readers", data=form)
-
-    # Each of the two Save buttons changes its own section and preserves the other one.
-    limits = browser.post("/groups/readers", data={"do": "limits", "priority": "high", "max_sensitivity": "normal", "max_lock": "30", "max_hold": "90",
-                                                       "max_requests": "4", "max_hosted_spend": "2", "session_hours": "6"})
-    assert "Saved." in limits.text and users.groups.stored("readers") == {
-        "can": ["load", "lock"], "models": ["small", "big"], "priority": "high", "max_sensitivity": "normal", "max_requests": 4,
-        "max_lock": 30, "max_hold": 90, "max_hosted_spend": 2, "session_hours": 6, "offline_days": 0, "second_step": False}  # fmt: skip
-    abilities = browser.post("/groups/readers", data={"do": "abilities", "can": ["load"], "every": "on"})
-    assert "Saved." in abilities.text and users.groups.stored("readers")["models"] == "*" and users.groups.stored("readers")["max_requests"] == 4
-    # What LoadCoach refuses is said in its words, and what was typed stays in the form.
-    refused = browser.post("/groups/readers", data={**form, "max_requests": "-1", "every": "on"})
-    assert refused.status_code == 400 and "must be 0 or more" in refused.text and 'value="-1"' in refused.text and users.groups.stored("readers")["max_requests"] == 4
-    too_much = browser.post("/groups/readers", data={**form, "can": ["load", "superuser"]})
-    assert too_much.status_code == 400 and "which you may not do yourself" in too_much.text
+    tooled = change_group(browser, "readers", **{**form, "tools": "nas__*"})
+    assert tooled.status_code == 200 and users.groups.stored("readers")["tools"] == ["nas__*"]
+    change_group(browser, "readers", **{**form, "every_tool": True, "tools": ""})
+    assert users.groups.stored("readers")["tools"] == "*"
+    # Content limits: a whole number overrides the global one; blank inherits it.
+    limit = page["limits_rows"][0]["name"]
+    change_group(browser, "readers", **form, limits={limit: "3"})
+    assert users.groups.stored("readers")["limits"] == {limit: 3} and group_view(browser, "readers")["group"]["limits_rows"][0]["value"] == "3"
+    assert change_group(browser, "readers", **form, limits={limit: "x"}).status_code == 422
+    change_group(browser, "readers", **form, limits={limit: ""})
+    assert not users.groups.stored("readers").get("limits")
+    every = change_group(browser, "readers", **{**form, "can": ["load"], "every": True})
+    assert every.status_code == 200 and users.groups.stored("readers")["models"] == "*"
+    # What LoadCoach refuses is said in its words.
+    refused = change_group(browser, "readers", **{**form, "max_requests": "-1", "every": True})
+    assert refused.status_code == 422 and "must be 0 or more" in refused.json()["error"]["message"] and users.groups.stored("readers")["max_requests"] == 2
+    too_much = change_group(browser, "readers", **{**form, "can": ["load", "superuser"]})
+    assert too_much.status_code in (403, 422) and "which you may not do yourself" in too_much.json()["error"]["message"]
 
     # One's own group, and one that allows more, are shown and cannot be changed.
-    mine, above = browser.get("/groups/admin").text, browser.get("/groups/superuser").text
-    locked = '<fieldset class="account-policy-fields" disabled>'
-    assert locked in mine and "Nobody changes the group they are in" in mine and '<a href="/users/jordan">jordan</a>' in mine
-    assert locked in above and "allows more than you may" in above and "disabled>" not in browser.get("/groups/readers").text.split('data-panel="members"')[1].split("</form>")[0]
-    assert '<fieldset class="account-policy-fields" >' in browser.get("/groups/readers").text
+    mine, above = group_view(browser, "admin")["group"], group_view(browser, "superuser")["group"]
+    assert "Nobody changes the group they are in" in mine["why_not"] and mine["state"] == "read-only" and {"name": "jordan", "kind": "person"}.items() <= mine["members"][0].items()
+    assert "allows more than you may" in above["why_not"]
 
     # Every member can be moved together, after which the empty group can be removed.
     users.add("ada", "readers")
-    assert 'id="move-group"' in browser.get("/groups/readers").text
-    in_use = browser.post("/groups/readers", data={"do": "remove"})
-    assert in_use.status_code == 400 and "Move them to another group first" in in_use.text
+    assert [one["name"] for one in group_view(browser, "readers")["group"]["members"]] == ["ada"]
+    in_use = change_group(browser, "readers", do="remove")
+    assert in_use.status_code == 409 and "Move them to another group first" in in_use.json()["error"]["message"]
     users.add("bob", "readers")
-    moved = browser.post("/groups/readers", data={"do": "move-members", "group": "plain"})
-    assert "Moved 2 members to plain." in moved.text and users.listing("ada")[0]["group"] == users.listing("bob")[0]["group"] == "plain"
-    removed = browser.post("/groups/readers", data={"do": "remove"})
-    assert "Removed readers." in removed.text and "readers" not in users.groups and browser.get("/groups/readers").status_code == 404
+    moved = change_group(browser, "readers", do="move-members", group="plain")
+    assert moved.json()["said"] == "Moved 2 members to plain." and users.listing("ada")[0]["group"] == users.listing("bob")[0]["group"] == "plain"
+    removed = change_group(browser, "readers", do="remove")
+    assert removed.json() == {"said": "Removed readers.", "name": None} and "readers" not in users.groups and browser.get("/groups/readers").status_code == 404
 
     # "superuser" ticked is kept as the one word, whatever else is ticked beside it.
     browser.post("/sign-out")
     sign_in(browser, "sam")
-    browser.post("/groups", data={"name": "owners"})
-    browser.post("/groups/owners", data={"do": "save", "can": ["superuser", "load", "power", "front-wake", "sign-in"], "every": "on", "priority": "normal", "max_sensitivity": "restricted"})
+    browser.post("/api/v1/groups", json={"name": "owners"})
+    change_group(browser, "owners", do="save", can=["superuser", "load", "power", "front-wake", "sign-in"], every=True, priority="normal", max_sensitivity="restricted")
     assert users.groups.stored("owners")["can"] == ["sign-in", "superuser"] and users.groups.stored("owners")["models"] == "*"
 
 
@@ -1306,16 +1292,13 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
     pieces = {"/account/logs": "usage", "/hub": "hub-found",
-              "/benchmarks/runs": "benchmark-choice", "/cloud-apis": "page-content", "/roles": "page-content",
-              "/users/pat": "page-content", "/groups/plain": "page-content"}  # fmt: skip
+              "/benchmarks/runs": "benchmark-choice", "/cloud-apis": "page-content", "/roles": "page-content"}  # fmt: skip
     for address, piece in pieces.items():
         page = browser.get(address)
         named = set(re.findall(r'hx-select="#([^"]+)"', page.text))
         assert page.status_code == 200 and piece in named and all(f'id="{name}"' in page.text for name in named), address
     # A form that changes something leaves the address bar alone. One that shows something puts what was asked for in it.
-    assert 'hx-push-url="false"' in browser.get("/users/pat").text and 'hx-push-url="false"' not in browser.get("/hub").text
-    # Removing an account leads to another page, so that form is sent the usual way.
-    assert "hx-" not in browser.get("/users/pat").text.split('value="remove"')[0].rsplit("<form", 1)[1]
+    assert 'hx-push-url="false"' in browser.get("/cloud-apis").text and 'hx-push-url="false"' not in browser.get("/hub").text
     assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/hub").text
 
 

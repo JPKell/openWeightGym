@@ -1,19 +1,5 @@
-{% from 'navigation_parts.html' import pill_link %}
 {% from 'parts.html' import card, empty_row, confirm_two, alert, swaps %}
-{# The Users directory and its account page (users.html), the Groups directory (groups.html), and the sample proposals (users_designs.html), share these pieces.
-   An account here is a row of LoadCoach's /loadcoach/users with what account_facts in app.py adds: kind, state, attention, custom.
-   A group is a row of /loadcoach/groups with what group_facts adds: kind ("group"), state, superuser, filters. #}
-
-{# How the account page groups the abilities. One missing here is shown under Other. #}
-{% set ability_categories = [
-  ('Models & requests', ['load', 'use-tools', 'hold', 'unload', 'lock', 'break-lock', 'high', 'hosted', 'unlogged', 'benchmark', 'rate-answers', 'front-voice', 'front-phone', 'front-plugins']),
-  ('Visibility', ['see-all', 'see-log', 'see-summaries', 'see-capture']),
-  ('Operations', ['clear-line', 'drain', 'stop', 'restart-services', 'power', 'front-wake']),
-  ('Administration', ['superuser', 'manage-users', 'manage-groups', 'manage-models', 'manage-hosted', 'manage-settings', 'front-manage-plugins']),
-  ('A program’s own key', ['follow-settings', 'mirror-users', 'phone-sessions', 'sign-in', 'sign-in-page']),
-] %}
-
-{% set account_states = {'active': 'Active', 'invited': 'Invited', 'disabled': 'Disabled', 'editable': 'Editable', 'read-only': 'Read only'} %}
+{# Pieces of My account (account.html) and Telephone (voice_telephone.html), and of the My account proposals. The Users and Groups pages are React (web/src/pages/Users.tsx, Groups.tsx). #}
 
 {% macro offline_grant_list(grants, admin_action='') %}
 <ul class="list-group list-group-flush mb-0">
@@ -31,31 +17,6 @@
 </ul>
 {% endmacro %}
 
-{# Single sign-on apps as tick boxes, on an account's page (`marks`: its group's apps shown, and what differs marked as on the
-   abilities beside it) and on a group's page. `apps` is a row of /owg/sso/access/…: client_id, title, allowed, enabled, and on an
-   account's page group. Ticked is "may sign in to it"; the hidden field says the form carries the list, so leaving all unticked counts. #}
-{% macro app_access(apps, marks=false) %}
-  <input type="hidden" name="apps_listed" value="1">
-  <div class="row g-2">
-  {% for app in apps %}
-    {%- set diff = 'taken' if marks and app.group and not app.allowed else 'given' if marks and app.allowed and not app.group else '' %}
-    <div class="col-md-6"{% if diff %} data-ability-diff="{{ diff }}"{% endif %}>
-      <div class="form-check">
-        <input id="app-{{ loop.index }}" name="app" value="{{ app.client_id }}" type="checkbox" class="form-check-input" {{ "checked" if app.allowed }}>
-        <label for="app-{{ loop.index }}" class="form-check-label">{{ app.title }}
-          {%- if marks and app.group %} <span class="badge text-bg-secondary">group</span>{% endif %}
-          {%- if diff == 'taken' %} <span class="badge text-bg-danger">taken away</span>{% endif %}
-          {%- if diff == 'given' %} <span class="badge text-bg-success">given</span>{% endif %}
-          {%- if not app.enabled %} <span class="badge text-bg-warning">turned off</span>{% endif %}
-          {%- if app.client_id == 'console' %} <span class="badge text-bg-light" title="Only whether app lists show it: anyone with an account may still sign in to the console">list only</span>{% endif %}</label>
-      </div>
-    </div>
-  {% else %}
-    <p class="small text-secondary mb-0">No apps are registered for single sign-on yet.</p>
-  {% endfor %}
-  </div>
-{% endmacro %}
-
 {% macro media_storage(values, class_='account-facts') %}
 <dl class="{{ class_ }} mb-0">
   {% for key, label in [('image', 'Images'), ('audio', 'Audio'), ('video', 'Video'), ('upload', 'Uploads')] %}
@@ -68,43 +29,6 @@
 {% macro account_avatar(account=None, class_='') -%}
 <span class="account-avatar{{ ' ' ~ class_ if class_ }}" aria-hidden="true" data-avatar{% if account %} data-kind="{{ account.kind }}"{% endif %}>{{ account.initials if account }}</span>
 {%- endmacro %}
-
-{% macro account_status(account=None) -%}
-<span class="account-status" data-account-status{% if account %} data-state="{{ account.state }}"{% endif %}>{{ account_states[account.state] if account }}</span>
-{%- endmacro %}
-
-{# A row of the directory: a link that swaps in the account's page. Without an account it is the button the sample proposals clone. #}
-{% macro account_choice(account=None, selected='') %}
-{% set label %}
-  {{ account_avatar(account) }}
-  <span class="min-w-0 flex-grow-1"><strong data-user-name>{{ account.name if account }}</strong><small class="d-block text-secondary" data-user-sub>{% if account %}{{ account.group }} · {{ account.kind }}{% if account.state != 'active' %} · {{ account.state }}{% endif %}{% endif %}</small></span>
-  <span class="attention-mark" data-attention-mark{% if not account or not account.attention %} hidden{% endif %} title="Needs attention"></span>
-  <span class="draft-mark" data-draft-mark hidden aria-label="Unsaved changes"></span>
-{% endset %}
-{% if account %}
-{{ pill_link(label, '/users/' ~ account.name|urlencode, account.name == selected, class_='account-choice', target='page-content',
-             attrs={'aria-label': account.name ~ ' · ' ~ account.group ~ ' · ' ~ account_states[account.state] ~ (' · needs attention' if account.attention else ''),
-                    'data-user-choice': account.name, 'data-user-kind': account.kind, 'data-user-state': account.state,
-                    'data-user-attention': 'yes' if account.attention else '', 'data-user-custom': 'yes' if account.custom else '',
-                    'data-user-search': [account.name, account.group, account.kind, account['keys']|map(attribute='label')|join(' ')]|join(' ')}) }}
-{% else %}
-<button type="button" class="account-choice" data-user-choice aria-pressed="false">{{ label }}</button>
-{% endif %}
-{% endmacro %}
-
-{# A row of the Groups directory: a link that swaps in the group's page. #}
-{% macro group_choice(group, selected='') %}
-{% set abilities = 'superuser' if group.superuser else '%d %s'|format(group.can|length, 'ability' if group.can|length == 1 else 'abilities') %}
-{% set label %}
-  {{ account_avatar(group) }}
-  <span class="min-w-0 flex-grow-1"><strong data-group-name>{{ group.name }}</strong><small class="d-block text-secondary">{{ group.members|length }} member{{ '' if group.members|length == 1 else 's' }} · {{ abilities }}{% if group.state == 'read-only' %} · read only{% endif %}</small></span>
-  <span class="draft-mark" data-draft-mark hidden aria-label="Unsaved changes"></span>
-{% endset %}
-{{ pill_link(label, '/groups/' ~ group.name|urlencode, group.name == selected, class_='account-choice', target='page-content',
-             attrs={'aria-label': group.name ~ ' · ' ~ group.members|length ~ ' members · ' ~ abilities ~ (' · read only' if group.state == 'read-only' else ''),
-                    'data-group-choice': group.name, 'data-group-filters': group.filters,
-                    'data-group-search': [group.name, group.members|join(' '), group.priority, group.max_sensitivity]|join(' ')}) }}
-{% endmacro %}
 
 {% macro phone_numbers_section(numbers, own=false, registration=None, owner='') %}
 {% call card('Phone numbers', attrs={'id':'phone-numbers'}) %}

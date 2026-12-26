@@ -41,6 +41,7 @@ MIGRATED: tuple[str, ...] = (
     "/chat",
     "/compute-nodes",
     "/fingerprints",
+    "/groups",
     "/log",
     "/output",
     "/plugins/activity",
@@ -63,6 +64,7 @@ MIGRATED: tuple[str, ...] = (
     "/system/voice/status",
     "/telemetry",
     "/usage",
+    "/users",
     "/voice/desktop",
 )
 # Text chat's conversations: `/chat/NUMBER`, or `/chat/tNUMBER` for a temporary one (web/src/routes.tsx `CONVERSATION`).
@@ -76,12 +78,17 @@ REQUEST = re.compile(r"/requests/[0-9]{1,18}")
 LOG_ENTRY = re.compile(r"/log/[0-9]{1,18}")
 # One stored response's page (web/src/routes.tsx `RESPONSE`).
 RESPONSE = re.compile(r"/responses/[A-Za-z0-9_-]{1,128}")
+# One account's and one group's page (web/src/routes.tsx `ACCOUNT`, `GROUP`): their names are LoadCoach's NAME.
+ACCOUNT = re.compile(r"/users/[a-z0-9][a-z0-9._-]{0,63}")
+GROUP = re.compile(r"/groups/[a-z0-9][a-z0-9._-]{0,63}")
 
 
 def moved(path: str) -> bool:
     """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations, a host's
-    Telemetry, a request, a log entry or a stored response."""
-    return path in MIGRATED or any(pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE))
+    Telemetry, a request, a log entry, a stored response, an account or a group."""
+    return path in MIGRATED or any(
+        pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE, ACCOUNT, GROUP)
+    )
 
 
 def allowed(path: str, can: Iterable[str]) -> bool:
@@ -97,6 +104,7 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/apps": ("manage-settings", "You may not see the suite's apps."),
     "/compute-nodes": ("manage-settings", "Compute node settings require manage-settings."),
     "/databases": ("manage-settings", "You may not inspect databases."),
+    "/groups": ("manage-users|manage-groups", "Your group may not add, change and remove groups, within what one may do oneself."),
     "/output": ("restart-services", "Your account needs the restart-services ability to read system logs."),
     "/plugins/activity": ("front-plugins|front-manage-plugins|see-log", "You may not read adaptor activity."),
     **{
@@ -117,6 +125,7 @@ REQUIRES: dict[str, tuple[str, str]] = {
     },
     "/system/components": ("manage-settings", "Seeing what each machine has installed requires manage-settings."),
     "/system/voice/status": ("manage-settings", "Your account may not manage voice."),
+    "/users": ("manage-users", "Your group may not add, change and remove users, within what one may do oneself."),
     "/voice/desktop": ("front-voice|superuser", "Your account may not use voice."),
 }
 

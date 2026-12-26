@@ -12,6 +12,7 @@ import { usePolling } from '../hooks/polling';
 import { formatInstant, type TimePreferences } from '../time';
 import { cost, fact, ledgerReturn, nodeName, requestQueryOptions, seconds, tokens, type RequestRecord } from './requests/api';
 import { SecurityBadge, StatusBadge, Spans } from './Requests';
+import { copyText } from '../clipboard';
 
 const VIEWS = [
   { value: 'diagnostics', label: 'Diagnostics' },
@@ -336,7 +337,7 @@ export function Request() {
   const choose = (next: View) => keepInAddress({ view: next === 'diagnostics' ? null : next });
   const copy = async (what: 'link' | 'metadata') => {
     try {
-      await navigator.clipboard.writeText(what === 'link' ? location.href : JSON.stringify(record?.view.metadata ?? {}, null, 2));
+      await copyText(what === 'link' ? location.href : JSON.stringify(record?.view.metadata ?? {}, null, 2));
       setNote(what === 'link' ? 'Request link copied.' : 'Request metadata copied.');
     } catch { setNote('Clipboard unavailable. Use Export metadata to save the evidence.'); }
   };

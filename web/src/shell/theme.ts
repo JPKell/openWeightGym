@@ -26,6 +26,8 @@ export function accountChoice(who: string): Pick<ThemeChoice, 'theme' | 'mode'> 
 /** Remember who is signed in, so later changes reach the Jinja pages' key too. */
 export function signedIn(who: string): void {
   identity = who;
+  // As on the Jinja pages, the page names whose theme it shows.
+  document.documentElement.dataset.themeUser = who;
 }
 
 /** ThemeProvider's onChange: copy the choice to the Jinja pages' key for this account. */

@@ -11,6 +11,7 @@ import { ButtonLink } from '../components/links';
 import { NativeSelect, type Choice } from '../components/NativeSelect';
 import { keepInAddress, setAddress, useAddress } from '../hooks/address';
 import { zoneOf } from '../time';
+import { Spark } from '../components/Spark';
 
 /** The figures of one report row (loadcoach/usage.py); costs in USD. */
 export interface Figures {
@@ -100,17 +101,6 @@ function withChosen(all: string, values: string[], chosen: string, label: (v: st
     ...values.map((value) => ({ value, label: label(value) }))];
 }
 const nodeLabel = (name: string) => (name === 'front' ? 'Control node' : name);
-
-function Spark({ values }: { values: number[] }) {
-  const top = Math.max(...values, 1), step = values.length > 1 ? 120 / (values.length - 1) : 120;
-  const points = values.map((value, index) => `${(index * step).toFixed(2)},${(30 - (28 * value) / top).toFixed(2)}`);
-  return (
-    <svg className="mt-3 block h-9 w-full overflow-visible" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true" data-spark>
-      <path d={`M0,32 L${points.join(' L')} L120,32 Z`} className="fill-highlight" fillOpacity="0.12" />
-      <polyline points={points.join(' ')} fill="none" strokeWidth="1.6" vectorEffect="non-scaling-stroke" className="stroke-highlight" />
-    </svg>
-  );
-}
 
 function Figure({ label, value, title, figure, children }: { label: string; value: string; title: string; figure: string; children?: ReactNode }) {
   return (

@@ -9,6 +9,7 @@ import { usePolling } from '../hooks/polling';
 import { choicesQuery, FILTERS, logQuery, type LogEvent } from './event-log/api';
 import { BatchCard, EventTable, Inspector, Timeline, TraceList, type Opener } from './event-log/Evidence';
 import { Filters } from './event-log/Filters';
+import { copyText } from '../clipboard';
 
 const href = (values: Record<string, string>) => {
   const query = new URLSearchParams(Object.entries(values).filter(([, value]) => value !== '')).toString();
@@ -67,7 +68,7 @@ export function EventLog() {
     window.clearTimeout(holding.current);
     holding.current = window.setTimeout(() => setHeld(false), 600);
   };
-  const copyView = () => navigator.clipboard.writeText(location.href).then(() => setFeedback('Copied.'),
+  const copyView = () => copyText(location.href).then(() => setFeedback('Copied.'),
     () => setFeedback('Clipboard unavailable. Select and copy the JSON or browser address.'));
   const filterKey = [...FILTERS, 'period', 'limit'].map((key) => params.get(key) ?? '').join('\u0000') + (data ? '' : '\u0000loading');
   const filtered = FILTERS.some((key) => params.get(key));

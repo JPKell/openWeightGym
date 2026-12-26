@@ -21,7 +21,7 @@ Use the account menu to change your own preferences and security choices.
 | Page | Use |
 |---|---|
 | **API keys** | Manage application credentials in the [API keys guide](/docs/web-app/api-keys). |
-| **Appearance** | Preview **Color theme** and **Light or dark**, then **Save theme**. **Use default** resumes inheritance. Shared tabs, badges and action text adapt to the palette. Display/accessibility settings follow the account; theme choices belong to this account in this browser. |
+| **Appearance** | Preview **Color theme** and **Light or dark**, then **Save theme**. **Use default** resumes inheritance. Shared tabs, badges and action text adapt to the palette. Display/accessibility settings follow the account; theme choices belong to this account in this browser, and a saved theme reaches the account's other open tabs at once. |
 | **Audio** | Save personal playback and audio workspace choices. |
 | **Workspace** | Choose **Open after sign-in**, **Default chat model or role** and **Time zone**. Times are shown in that zone and named by its offset from UTC, such as "12:59 UTC−7", rather than an abbreviation such as PDT or MST. Existing chats keep their selected model. For Civitai preview controls, see [Downloads](/docs/model-guides/downloads#civitai-previews). |
 | **Alerts & privacy** | Choose personal notices and optional delivery; inspect **My delivery status**, **Recent notices** and **Data & access**. |

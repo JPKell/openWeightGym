@@ -10,6 +10,7 @@ import { Sub } from '../components/Table';
 import { keepInAddress, useAddress } from '../hooks/address';
 import { formatClock, formatInstant, fromLocalInput, toLocalInput, zoneOf, type TimePreferences } from '../time';
 import { nodeName } from './requests/api';
+import { copyText } from '../clipboard';
 
 /** One journal entry (`system_log_views.workspace`): its original text, message, inferred level and instant. */
 export interface Entry {
@@ -211,7 +212,7 @@ export function SystemLogs() {
   }, [entries, entry]);
   const copy = async () => {
     if (!entry) return;
-    try { await navigator.clipboard.writeText(entry.raw); setSaid('Original entry copied.'); } catch {
+    try { await copyText(entry.raw); setSaid('Original entry copied.'); } catch {
       const range = document.createRange();
       if (raw.current) range.selectNodeContents(raw.current);
       getSelection()?.removeAllRanges(); getSelection()?.addRange(range);

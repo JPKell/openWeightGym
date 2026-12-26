@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+import front_helpers
+from front_helpers import account, account_save, group_save, group_view
 from test_weightroom import desk  # noqa: F401  (a fixture)
 from turnstile.sso import b64
 
@@ -93,7 +95,7 @@ def test_a_browser_signs_in_on_the_sign_in_page_and_comes_back_to_the_app(issuer
     assert console_here.status_code == 404 and issuer_elsewhere.status_code == 404
     assert ISSUER in issuer_elsewhere.text  # says where single sign-on answers
     console_sign_in(browser, landing, 'jordan')
-    assert f'id="account-sign-in-id" class="text-break">{info["sub"]}</code>' in browser.get('/users/pat').text
+    assert account(browser, 'pat')['user']['sign_in_id'] == info['sub']
 
 
 def test_while_single_sign_on_is_off_its_addresses_say_so(issuer):
@@ -229,8 +231,8 @@ def test_unsafe_console_requests_need_the_sessions_csrf_token(issuer):
     browser, users, landing, app, secret, _ = issuer
     console_sign_in(browser, landing, "jordan")
     token = browser.headers.pop("x-csrf-token")
-    missing = browser.post("/users/cleo", data={"do": "save"}, follow_redirects=False)
-    wrong = browser.post("/users/cleo", data={"do": "save"}, headers={"x-csrf-token": "not-it"}, follow_redirects=False)
+    missing = browser.post("/api/v1/users/cleo", json={"do": "save"}, follow_redirects=False)
+    wrong = browser.post("/api/v1/users/cleo", json={"do": "save"}, headers={"x-csrf-token": "not-it"}, follow_redirects=False)
     in_form = browser.post("/account/notices/read", data={"csrf_token": token, "theme": "nonsense"}, follow_redirects=False)
     in_header = browser.post("/account/notices/read", data={"theme": "nonsense"}, headers={"x-csrf-token": token}, follow_redirects=False)
 
@@ -274,26 +276,28 @@ def test_an_administrator_registers_an_app_and_ends_a_shared_sign_in_from_the_us
     browser.post(f"{ISSUER}/owg/sso/challenges/{challenge}/sign-in", headers=landing, json={"name": "pat", "password": "correct horse"})
     console_sign_in(browser, landing, "jordan")
     users.add("recipes", "kitchen")
-    registered = browser.post("/users/recipes", data={"do": "sso-save", "sso_title": "Recipes", "sso_kind": "confidential", "offline": "on",
-                                                      "sso_redirects": "https://recipes.example/cb\n", "sso_group": ["plain"], "trusted": "on"})
-    shown = browser.get("/users/recipes")
-    emailed = browser.post("/users/pat", data={"do": "email", "email": "pat@example.com"}, follow_redirects=False)
-    pats = browser.get("/users/pat")
-    sid = pats.text.split('name="session" value="')[1].split('"')[0]
-    ended = browser.post("/users/pat", data={"do": "sso-end", "session": sid}, follow_redirects=False)
+    registered = browser.post("/api/v1/users/recipes", json={"do": "sso-save", "sso_title": "Recipes", "sso_kind": "confidential", "offline": True,
+                                                             "sso_redirects": "https://recipes.example/cb\n", "sso_group": ["plain"], "trusted": True})
+    shown = browser.get("/api/v1/users?name=recipes")
+    emailed = browser.post("/api/v1/users/pat", json={"do": "email", "email": "pat@example.com"})
+    pats = account(browser, "pat")
+    sid = pats["sso"]["sessions"][0]["id"]
+    ended = browser.post("/api/v1/users/pat", json={"do": "sso-end", "session": sid})
     # This browser's own shared sign-in is now jordan's, from signing in to the console, and jordan's group may not use the app.
     as_jordan = browser.get(authorize(client_id=app.client_id, prompt="none"), follow_redirects=False)
     left = users.db.execute("SELECT COUNT(*) FROM sso_sessions WHERE account=?", (users.identity("pat"),)).fetchone()[0]
-    bad = browser.post("/users/recipes", data={"do": "sso-save", "sso_redirects": "http://recipes.example/cb"})
+    bad = browser.post("/api/v1/users/recipes", json={"do": "sso-save", "sso_redirects": "http://recipes.example/cb"})
 
-    assert registered.status_code == 200 and "Client secret" in registered.text and "owgs_" in registered.text
-    assert "Recipes" in shown.text and "Save registration" in shown.text and "owgs_" not in shown.text
-    assert 'name="offline" type="checkbox" class="form-check-input" checked' in shown.text
-    assert emailed.status_code == 303 and users.email("pat") == "pat@example.com"
-    assert "none yet" in pats.text and "sign-in page" in pats.text  # signed in, not yet back at any app
-    assert ended.status_code == 303 and left == 0
+    once = registered.json()["once"]
+    assert registered.status_code == 200 and once[0]["what"] == "Client secret" and once[0]["secret"].startswith("owgs_")
+    app_shown = shown.json()["sso"]["app"]
+    assert app_shown["title"] == "Recipes" and app_shown["offline"] is True and "owgs_" not in shown.text  # so its page says Save registration
+    assert emailed.status_code == 200 and users.email("pat") == "pat@example.com"
+    session = pats["sso"]["sessions"][0]
+    assert session["apps"] == [] and "sign-in page" in session["via"]  # signed in, not yet back at any app
+    assert ended.status_code == 200 and left == 0
     assert "access_denied" in as_jordan.headers["location"]
-    assert bad.status_code == 400 and "must use HTTPS" in bad.text
+    assert bad.status_code == 422 and "must use HTTPS" in bad.json()["error"]["message"]
 
 
 def test_my_account_lists_shared_sign_ins_and_ends_one(issuer):
@@ -319,14 +323,15 @@ def test_offline_grant_can_be_revoked_in_my_account_and_users(issuer):
         with users.db:
             users.db.execute("INSERT INTO sso_offline_grants VALUES (?,?,?,?,?,?,?)",
                              ("offline_console", account, app.client_id, 1, 2e9, 1, '["pwd"]'))
-        page = browser.get("/users/pat" if administrator else "/account")
-        assert "Offline grants" in page.text and "Kitchen" in page.text and ">Revoke</button>" in page.text
         if administrator:
-            answer = browser.post("/users/pat", data={"do": "sso-end", "session": "offline_console"}, follow_redirects=False)
+            assert [grant["app"] for grant in front_helpers.account(browser, "pat")["sso"]["offline_grants"]] == ["Kitchen"]
+            answer = browser.post("/api/v1/users/pat", json={"do": "sso-end", "session": "offline_console"})
+            assert answer.status_code == 200
         else:
+            page = browser.get("/account")
+            assert "Offline grants" in page.text and "Kitchen" in page.text and ">Revoke</button>" in page.text
             answer = browser.post("/account/shared-sign-ins/offline_console/remove", follow_redirects=False)
-            assert "Offline%20access%20revoked" in answer.headers["location"]
-        assert answer.status_code == 303
+            assert "Offline%20access%20revoked" in answer.headers["location"] and answer.status_code == 303
         assert users.db.execute("SELECT 1 FROM sso_offline_grants WHERE id='offline_console'").fetchone() is None
 
 
@@ -343,96 +348,31 @@ def test_a_polling_fragment_is_sent_to_sign_in_as_its_whole_page(issuer):
     assert page.headers["location"] == "/auth/login?return_to=%2Frequests"
 
 
-def policy_form(html: str) -> list[tuple[str, str]]:
-    """What a browser sends from the page's one permissions form (class account-policy), as it stands."""
-    from html.parser import HTMLParser
-
-    class Form(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.inside, self.fields, self.select, self.area, self.option = False, [], None, None, None
-
-        def handle_starttag(self, tag, attrs):
-            attrs = dict(attrs)
-            if tag == "form" and "account-policy" in (attrs.get("class") or ""):
-                self.inside = True
-            if not self.inside or "disabled" in attrs:
-                return
-            name = attrs.get("name")
-            if tag == "input" and name and attrs.get("type") not in ("submit", "button"):
-                if attrs.get("type") in ("checkbox", "radio"):
-                    if "checked" in attrs:
-                        self.fields.append((name, attrs.get("value", "on")))
-                else:
-                    self.fields.append((name, attrs.get("value") or ""))
-            elif tag == "select" and name:
-                self.select = [name, None, None]
-            elif tag == "option" and self.select:
-                self.option = [attrs.get("value"), "", "selected" in attrs]  # without a value, a browser sends its text
-            elif tag == "textarea" and name:
-                self.area = [name, ""]
-
-        def handle_data(self, data):
-            if self.area is not None:
-                self.area[1] += data
-            if self.option is not None:
-                self.option[1] += data
-
-        def handle_endtag(self, tag):
-            if tag == "option" and self.option is not None and self.select:
-                value = self.option[0] if self.option[0] is not None else self.option[1].strip()
-                if self.select[2] is None:
-                    self.select[2] = value
-                if self.option[2]:
-                    self.select[1] = value
-                self.option = None
-            if tag == "form" and self.inside:
-                self.inside = False
-            elif tag == "select" and self.select:
-                chosen = self.select[1] if self.select[1] is not None else self.select[2]
-                self.fields.append((self.select[0], chosen or ""))
-                self.select = None
-            elif tag == "textarea" and self.area is not None:
-                self.fields.append(tuple(self.area))
-                self.area = None
-
-    form = Form()
-    form.feed(html)
-    return form.fields
-
-
-def as_data(fields: list[tuple[str, str]]) -> dict[str, list[str]]:
-    """Form fields as the test client sends them: each name with its values in order."""
-    data: dict[str, list[str]] = {}
-    for name, value in fields:
-        data.setdefault(name, []).append(value)
-    return data
-
-
 def test_the_users_and_groups_pages_choose_who_may_use_each_app(issuer):
     browser, users, landing, app, secret, _ = issuer
     console_sign_in(browser, landing, "jordan")
     own = lambda: users.db.execute("SELECT own FROM users WHERE name='cleo'").fetchone()[0]  # noqa: E731
     own_before = own()
-    page = browser.get("/users/cleo").text  # cleo's group may not use Kitchen
-    sent = [field for field in policy_form(page) if field[0] != "app"] + [("app", app.client_id), ("do", "save")]
-    saved = browser.post("/users/cleo", data=as_data(sent), follow_redirects=False)
-    after = browser.get("/users/cleo").text
+    page = account(browser, "cleo")  # cleo's group may not use Kitchen
+    saved = browser.post("/api/v1/users/cleo", json=account_save(page, app=[app.client_id]))
+    after = account(browser, "cleo")
     own_after = own()
-    group_page = browser.get("/groups/careful").text
-    group_sent = [field for field in policy_form(group_page) if field[0] != "app"] + [("app", app.client_id), ("do", "save")]
-    group_saved = browser.post("/groups/careful", data=as_data(group_sent), follow_redirects=False)
-    group_after = browser.get("/groups/careful").text
+    group_page = group_view(browser, "careful")
+    group_saved = browser.post("/api/v1/groups/careful", json=group_save(group_page, app=[app.client_id]))
+    group_after = group_view(browser, "careful")
     kitchen = [row for row in users.db.execute("SELECT groups, accounts_added, accounts_removed FROM sso_apps WHERE client_id=?", (app.client_id,))][0]
-    registered = browser.post("/users/kitchen", data={"do": "sso-save", "sso_title": "Kitchen", "sso_kind": "confidential",
-                                                      "sso_redirects": BACK, "sso_group": ["plain"], "trusted": "on",
-                                                      "sso_home": "https://kitchen.example/"}, follow_redirects=False)
+    registered = browser.post("/api/v1/users/kitchen", json={"do": "sso-save", "sso_title": "Kitchen", "sso_kind": "confidential",
+                                                             "sso_redirects": BACK, "sso_group": ["plain"], "trusted": True,
+                                                             "sso_home": "https://kitchen.example/"})
     listed = browser.get(ISSUER + "/owg/sso/my-apps", headers={"authorization": "Bearer " + users.new_key("pat")}).json()
 
-    assert 'name="apps_listed"' in page and f'value="{app.client_id}" type="checkbox" class="form-check-input" >' in page
-    assert saved.status_code == 303
+    kitchen_row = lambda found: next(row for row in found if row["client_id"] == app.client_id)  # noqa: E731
+    assert not kitchen_row(page["sso"]["access"])["allowed"] and not kitchen_row(page["sso"]["access"])["group"]
+    assert saved.status_code == 200
     assert own_after == own_before  # the rest of the form saved as it was
-    assert f'value="{app.client_id}" type="checkbox" class="form-check-input" checked' in after and "given" in after
-    assert group_saved.status_code == 303 and f'value="{app.client_id}" type="checkbox" class="form-check-input" checked' in group_after
+    assert kitchen_row(after["sso"]["access"])["allowed"] and not kitchen_row(after["sso"]["access"])["group"]  # so its page marks it given
+    assert group_saved.status_code == 200 and kitchen_row(group_after["group"]["apps"])["allowed"]
     assert "careful" in kitchen[0] and users.identity("cleo") in kitchen[1]  # cleo's own gift stays hers, as a given ability does
-    assert registered.status_code == 303 and listed["apps"][0]["home"] == "https://kitchen.example/"
+    assert registered.status_code == 200 and listed["apps"][0]["home"] == "https://kitchen.example/"
+
+

@@ -41,17 +41,20 @@ def test_tool_levels_and_tool_sets_are_changed_on_the_tools_page(desk, tmp_path)
 def test_a_group_and_an_account_are_shown_the_tools_typed_on_their_pages(desk):  # noqa: F811
     browser, _, users = desk
     sign_in(browser, "jordan")
-    browser.post("/groups", data={"name": "readers"})
-    page = browser.get("/groups/readers").text
-    assert ">Tools members are shown</h3>" in page and 'id="every_tool" name="every_tool" type="checkbox" class="form-check-input" checked' in page
+    browser.post("/api/v1/groups", json={"name": "readers"})
+    group = browser.get("/api/v1/groups?name=readers").json()["group"]
+    assert group.get("tools", "*") == "*"  # so its page starts with Every tool on
 
-    browser.post("/groups/readers", data={"do": "tools", "tools": "nas__*\ncode__search, files__read_file"})
+    saved = {"do": "save", "priority": "normal", "max_sensitivity": "normal", "every": True}
+    browser.post("/api/v1/groups/readers", json={**saved, "tools": "nas__*\ncode__search, files__read_file"})
     assert users.groups.stored("readers")["tools"] == ["nas__*", "code__search", "files__read_file"]
-    browser.post("/groups/readers", data={"do": "tools", "tools": "nas__*", "every_tool": "on"})
+    browser.post("/api/v1/groups/readers", json={**saved, "tools": "nas__*", "every_tool": True})
     assert users.groups.stored("readers")["tools"] == "*"
 
-    assert ">Tools of its own<" in browser.get("/users/pat").text and "Its group is shown every tool" in browser.get("/users/pat").text
-    browser.post("/users/pat", data={"do": "tools", "add_tools": "", "remove_tools": "code__diff\nnas__secret"})
+    pat = browser.get("/api/v1/users?name=pat").json()
+    assert pat["group"].get("tools", "*") == "*"  # so its page says its group is shown every tool
+    can = [row["name"] for row in pat["ticks"] if row["ticked"]]
+    browser.post("/api/v1/users/pat", json={"do": "save", "can": can, "add_tools": "", "remove_tools": "code__diff\nnas__secret"})
     assert users.own("pat") == {"remove_tools": ["code__diff", "nas__secret"]}
-    browser.post("/users/pat", data={"do": "limits", "priority": "high"})  # the limits form keeps the tools of its own
+    browser.post("/api/v1/users/pat", json={"do": "save", "can": can, "priority": "high", "remove_tools": "code__diff\nnas__secret"})  # the page sends its tools with its limits
     assert users.own("pat") == {"remove_tools": ["code__diff", "nas__secret"], "priority": "high"}

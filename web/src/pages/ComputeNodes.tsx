@@ -12,6 +12,7 @@ import { computeNodesQuery, inFilter, pair, statusOf, type NodeChoice } from './
 import { Avatar, failure, Gpus, LIVE, Lifecycle, OutcomeText, Runtimes, type Outcome, type PanelProps } from './compute-nodes/Panels';
 import { dirty, draftKey, saveBody, saveProgram, type Drafts, type SettingsSection, type Value } from './settings/api';
 import { SettingField } from './settings/SettingField';
+import { copyText } from '../clipboard';
 
 const TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = { available: 'success', disabled: 'warning', retired: 'neutral', 'not reachable': 'danger', 'not answering': 'danger' };
 
@@ -91,7 +92,7 @@ export function ComputeNodes() {
                 <>
                   <p className="mb-2 text-sm">On the GPU machine, run:</p>
                   <div className="mb-2 flex items-start gap-2"><pre className="m-0 min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md bg-surface-sunken p-2"><code id="pairing-command">{pairing.command}</code></pre>
-                    <Button onClick={() => void navigator.clipboard?.writeText(pairing.command)}>Copy</Button></div>
+                    <Button onClick={() => void copyText(pairing.command)}>Copy</Button></div>
                   <p className="text-sm text-text-muted">Code <strong>{pairing.code}</strong> works once{pairing.expires ? `, until ${formatInstant(pairing.expires, preferences)}` : ''}.</p>
                 </>
               )}

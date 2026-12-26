@@ -214,7 +214,7 @@ def test_admin_can_review_definitions_and_compare_several_benchmarks(desk, tmp_p
     assert browser.get("/api/v1/benchmarks/compare?selection=1&model=model-one").json()["comparisons"] == []
     assert "benchmark" in read_group("admin", {"can": ["superuser"]}).can
     assert "benchmark" not in read_group("reader", {"can": ["load"]}).can
-    assert "benchmark" in browser.get("/groups/admin").text
+    assert "benchmark" in {row["name"] for row in browser.get("/api/v1/groups?name=admin").json()["group"]["ticks"]}
 
 
 def test_context_details_show_exact_capacity_and_actual_token_counts(desk, tmp_path):

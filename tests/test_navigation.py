@@ -48,7 +48,7 @@ def test_desktop_and_mobile_render_the_same_menus(desk):
         browser, page = browser_context(engine, server)
         # Jinja pages only: the React console draws its own menu (tests/test_web_console.py). Every Logs page is React.
         for path, section in [('/chat/classifier','Interact'),('/models','Models'),('/benchmarks/runs','Benchmark'),
-                              ('/schedules','System'),('/users','Settings'),('/docs','Docs'),
+                              ('/schedules','System'),('/tools','Settings'),('/docs','Docs'),
                               ('/account/appearance','My account')]:
             page.set_viewport_size({'width':1440, 'height':1000})
             page.goto('http://console.test' + path)

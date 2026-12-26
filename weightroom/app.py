@@ -5513,84 +5513,125 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return {"kind": "person" if person_like else "program", "state": "disabled" if not user["enabled"] else "invited" if user["password"] == "temporary" else "active",
                 "attention": attention, "custom": bool(user.get("own")), "initials": re.sub(r"[^a-z0-9]", "", user["name"])[:2].upper() or "?"}  # fmt: skip
 
-    def spark_paths(values: list[int]) -> dict:
-        """A day-by-day line and the area under it, in the 120 × 32 box the Usage sparklines are drawn in."""
-        most, step = max([*values, 1]), 120 / max(len(values) - 1, 1)
-        points = " L".join(f"{index * step:.1f},{30 - 28 * value / most:.1f}" for index, value in enumerate(values))
-        return {"line": f"M{points}", "area": f"M0,32 L{points} L120,32 Z", "total": sum(values), "most": max(values, default=0)}
+    def json_form(body: dict[str, Any]) -> dict[str, list[str]]:
+        """A console JSON body as the form the account and group pages sent: each field a list of strings.
+        True is a ticked box and false or null one left unticked, so the same rules read both."""
+        form: dict[str, list[str]] = {}
+        for key, value in body.items():
+            if value is None or value is False:
+                continue
+            form[key] = [str(item) for item in value] if isinstance(value, list) else ["on" if value is True else str(value)]
+        return form
 
-    async def users_page(request: Request, person: Person, said: str = "", failed: bool = False, form: dict | None = None) -> Response:
-        """The directory of accounts, with the first one chosen. A refused new account comes back here with what was typed."""
-        return await user_page(request, person, said, failed, opened="add" if failed else "", form=form)
+    async def json_of(request: Request) -> dict[str, Any] | Response:
+        """A console JSON body that is an object, or the refusal to send back."""
+        try:
+            body = json.loads(await request.body() or b"{}")
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return suite_errors.error_response(400, "bad_request", "Send a JSON object.")
+        return body
 
-    async def add_user(request: Request, person: Person) -> Response:
-        """Validate and submit creation of a manageable account."""
-        form = await typed(request)
-        name = form.get("name", "").strip()
-        asked = {"name": name, "group": form.get("group", ""), "temporary_password": "password" in form, "key": "key" in form, "label": form.get("label", "").strip()[:60] or "first"}
-        answer = await ask("POST", "/loadcoach/users", person.key, json=asked)
-        if answer.status_code != 201:
-            return await users_page(request, person, answer.json()["error"]["message"], failed=True, form=form)
-        return await user_page(request, person, f"Added {name}.", once=shown_once(answer.json()), name=name)
-
-    def shown_once(made: dict) -> list[tuple[str, str]]:
+    def secrets_of(made: dict[str, Any]) -> list[dict[str, str]]:
         """The secrets in an answer of LoadCoach's, each with what to call it. They can be seen this one time."""
-        return [(what, made[field]) for what, field in (("Temporary password", "temporary_password"), ("API key", "key"),
-                                                        ("Client secret", "client_secret")) if field in made]
+        return [{"what": what, "secret": made[field]} for what, field in (("Temporary password", "temporary_password"), ("API key", "key"),
+                                                                         ("Client secret", "client_secret")) if field in made]
 
-    async def user_activity(request: Request, person: Person, name: str) -> Response:
-        """An account's requests per day over the last 30 days, and its 24-hour spending against its allowance.
-        Only for someone who may read the log: for anyone else the Usage report would answer with their own requests."""
+    async def activity_of(person: Person, scope: str, name: str) -> dict[str, Any] | None:
+        """An account's or a group's requests per day over the last 30 days and its 24-hour spending against its allowance,
+        and for a group its busiest members. Only for someone who may read the log: for anyone else the Usage report would
+        answer with their own requests."""
         if "see-log" not in person.can:
-            return page(request, "refused.html", person, status=403, why="Reading another account's activity needs the see-log ability.")
-        params = {"period": "30", "user": name, "group_by": "user", "timezone": settings.timezone or "UTC"}
-        usage, allowances = await asyncio.gather(ask("GET", "/loadcoach/usage", person.key, params=params), ask("GET", "/loadcoach/allowances", person.key))
+            return None
+        params = {"period": "30", scope: name, "group_by": "user", "timezone": settings.timezone or "UTC"}
+        usage, allowances = await asyncio.gather(ask("GET", "/loadcoach/usage", person.key or "", params=params),
+                                                 ask("GET", "/loadcoach/allowances", person.key or ""))
         if not usage.is_success:
-            return fragment_error(request, person, "account-trend", "activity", usage)
-        return page(request, "user_activity.html", person, trend=spark_paths([day["requests"] for day in usage.json()["daily"]]), spend=spend_of(allowances, "user", name))
+            return {"error": "The last 30 days could not be read. Try again."}
+        found = usage.json()
+        busiest = sorted(({"name": row["name"], "requests": row["requests"]} for row in found["breakdown"] if row["requests"]),
+                         key=lambda row: (-row["requests"], row["name"]))[:5]
+        return {"days": [day["requests"] for day in found["daily"]], "spend": spend_of(allowances, scope, name),
+                **({"busiest": busiest} if scope == "group" else {})}
 
-    def spend_of(allowances: httpx.Response, scope: str, name: str) -> dict | None:
+    def spend_of(allowances: httpx.Response, scope: str, name: str) -> dict[str, Any] | None:
         """What an account or a group spent in the last 24 hours against its allowance, from LoadCoach's /loadcoach/allowances."""
         row = next((one for one in (allowances.json()["rows"] if allowances.is_success else []) if one["scope"] == scope and one["name"] == name), None)
         if not row:
             return None
         share = 100 * row["recorded"] / row["allowance"] if row["allowance"] else 0
-        return {"recorded": row["recorded"], "allowance": row["allowance"], "share": min(100.0, share), "near": share >= 90, "manage": row.get("manage")}
+        return {"recorded": row["recorded"], "allowance": row["allowance"], "share": min(100.0, share), "near": share >= 90, "manage": bool(row.get("manage"))}
 
-    async def user_page(request: Request, person: Person, said: str = "", failed: bool = False, opened: str = "", once=(), name: str = "", form: dict | None = None) -> Response:
-        """The directory of accounts beside the one chosen. `opened` names a panel to show open (`add` for adding an account),
-        `once` is what was just made and is shown this one time, and `form` what was typed into a refused new account."""
-        name, asked = name or request.path_params.get("name", ""), request.query_params
-        if name and asked.get("part") == "activity":
-            return await user_activity(request, person, name)
-        listing = await fetch(request, person, "/loadcoach/users")
+    async def user_web_page(request: Request, person: Person) -> Response:
+        """An account's own address, `/users/NAME`: the React Users page, once the account is known to be there."""
+        found = await fetch(request, person, f"/loadcoach/users/{quote(request.path_params['name'], safe='')}")
+        return found if isinstance(found, Response) else web_console.index(request)
+
+    async def group_web_page(request: Request, person: Person) -> Response:
+        """A group's own address, `/groups/NAME`: the React Groups page, once the group is known to be there."""
+        found = await fetch(request, person, "/loadcoach/groups")
+        if isinstance(found, Response):
+            return found
+        if not any(one["name"] == request.path_params["name"] for one in found["groups"]):
+            return page(request, "refused.html", person, status=404, why=f"There is no group named {request.path_params['name']}.")
+        return web_console.index(request)
+
+    async def users_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/users?name=&days=`: every account the one asking may manage (`accounts`), and the chosen one
+        (`user`, the first without `name`) with its group, every ability as a tick (`ticks`), the models to choose from,
+        its single sign-on and what the one asking may do here (`may`). `days` is the span of the last usage figure."""
+        asked = request.query_params
+        listing = await api_fetch(person, "/loadcoach/users")
         if isinstance(listing, Response):
             return listing
-        accounts = [{**one, **account_facts(one)} for one in listing["users"]]
-        name = name or (accounts[0]["name"] if accounts else person.name)
-        user, known = await asyncio.gather(fetch(request, person, f"/loadcoach/users/{quote(name, safe='')}", params={"days": asked.get("days", "28")}),
-                                           fetch(request, person, "/loadcoach/groups"))  # fmt: skip
+        accounts = [{**one, **account_facts(one), "keys": [{**key, "created": settings_views.instant(key.get("created"))} for key in one["keys"]]}
+                    for one in listing["users"]]
+        name = asked.get("name") or (accounts[0]["name"] if accounts else person.name)
+        user, known = await asyncio.gather(api_fetch(person, f"/loadcoach/users/{quote(name, safe='')}", params={"days": asked.get("days", "28")}),
+                                           api_fetch(person, "/loadcoach/groups"))  # fmt: skip
         for answer in (user, known):
             if isinstance(answer, Response):
                 return answer
+        assert isinstance(user, dict) and isinstance(known, dict)
         group = next((one for one in known["groups"] if one["name"] == user["group"]), {"can": []})  # its group may have been removed
         # The models to choose from are those the one looking may use, since nobody hands out more. One already chosen stays in the list.
         models = list(dict.fromkeys([*person.me.get("models", []), *user["own"].get("models", [])]))
         sso = await single_sign_on_of(person, name)
-        return page(request, "users.html", person, status=400 if failed else 200, user=user, facts=account_facts(user), accounts=accounts, group_names=listing["groups"],
-                    sso=sso,
-                    known=known, ticks=tick_list(person, known, user["can"], group["can"]), models=models, form=form or {},
-                    trend_url=f"/users/{quote(name, safe='')}?part=activity", said=said or asked.get("said", ""), failed=failed,
-                    opened=opened or asked.get("open", ""), once=once)  # fmt: skip
+        for listed in ("sessions", "offline_grants"):
+            sso[listed] = [{**one, "created": settings_views.instant(one.get("created")), "expires": settings_views.instant(one.get("expires"))}
+                           for one in sso.get(listed, [])]
+        shown = {**user, **account_facts(user), "keys": [{**key, "created": settings_views.instant(key.get("created"))} for key in user["keys"]]}
+        return JSONResponse({
+            "accounts": accounts, "group_names": listing["groups"], "user": shown,
+            "group": {key: group.get(key) for key in ("name", "can", "priority", "max_requests", "max_sensitivity", "tools")},
+            "levels": known["levels"], "ticks": tick_list(person, known, user["can"], group["can"]), "models": models, "sso": sso,
+            "activity": await activity_of(person, "user", name), "me": person.name,
+            "may": {"groups": "manage-groups" in person.can, "log": "see-log" in person.can},
+        }, headers={"cache-control": "no-store"})
 
-    async def single_sign_on_of(person: Person, name: str) -> dict:
+    async def add_user_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/users {"name", "group", "password": bool, "key": bool, "label"}`: a new account. Its secrets
+        come back in `once`, this one time."""
+        body = await json_of(request)
+        if isinstance(body, Response):
+            return body
+        name = str(body.get("name") or "").strip()
+        asked = {"name": name, "group": str(body.get("group") or ""), "temporary_password": bool(body.get("password")), "key": bool(body.get("key")),
+                 "label": str(body.get("label") or "").strip()[:60] or "first"}
+        answer = await ask("POST", "/loadcoach/users", person.key or "", json=asked)
+        if answer.status_code != 201:
+            return service_refusal(answer, "loadcoach")
+        return JSONResponse({"said": f"Added {name}.", "name": name, "once": secrets_of(answer.json())}, status_code=201)
+
+    async def single_sign_on_of(person: Person, name: str) -> dict[str, Any]:
         """An account's single sign-on: whether it is on, its registration as an app, and its shared sign-ins."""
         if "manage-users" not in person.can:
             return {}
         told = await issuer.config()
-        app, sessions, access = await asyncio.gather(ask("GET", f"/owg/sso/apps/{quote(name, safe='')}", person.key),
-                                                     ask("GET", "/owg/sso/sessions", person.key, params={"name": name}),
-                                                     ask("GET", f"/owg/sso/access/accounts/{quote(name, safe='')}", person.key))
+        app, sessions, access = await asyncio.gather(ask("GET", f"/owg/sso/apps/{quote(name, safe='')}", person.key or ""),
+                                                     ask("GET", "/owg/sso/sessions", person.key or "", params={"name": name}),
+                                                     ask("GET", f"/owg/sso/access/accounts/{quote(name, safe='')}", person.key or ""))
         listed = sessions.json() if sessions.is_success else {}
         return {"on": bool(told.get("issuer")), "issuer": told.get("issuer", ""),
                 "app": app.json() if app.status_code == 200 else None,
@@ -5601,212 +5642,196 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """The non-empty lines of a text area, trimmed."""
         return [line.strip() for line in value.splitlines() if line.strip()]
 
-    async def change_user(request: Request, person: Person) -> Response:
-        """Every form on a user's page comes here. `do` says which: the name of its card, and after a dash what to do there."""
-        name, form = request.path_params["name"], await typed_lists(request)
+    async def change_user_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/users/NAME {"do", …}`: one change to an account, as its page's controls send it. `do` is one of
+        remove, rename (`name`), keys-add (`label`), keys-remove (`key`), group (`group`), password-new, password-code,
+        enabled-yes, enabled-no, email (`email`), sso-save, sso-secret, sso-remove, sso-end (`session`), or save: its
+        permissions (`can`), limits (`fewer`, `model`, `max_requests`, `max_sensitivity`, `priority`), tools (`add_tools`,
+        `remove_tools`) and, with `apps_listed`, its single sign-on apps (`app`). Answers `said`, the account's `name`
+        (new after a rename, null once removed) and any secret made, in `once`."""
+        body = await json_of(request)
+        if isinstance(body, Response):
+            return body
+        name, form = request.path_params["name"], json_form(body)
         one = lambda field: form.get(field, [""])[-1].strip()  # noqa: E731
-        do, where = one("do"), f"/loadcoach/users/{quote(name, safe='')}"
+        do, where, key = one("do"), f"/loadcoach/users/{quote(name, safe='')}", person.key or ""
         simple = {"group": {"group": one("group")}, "password-new": {"temporary_password": True}, "password-code": {"second_step": False},
                   "enabled-yes": {"enabled": True}, "enabled-no": {"enabled": False}}  # fmt: skip
+        said, now_named = "Saved.", name
         if do == "remove":
-            answer = await ask("DELETE", where, person.key)
-            if answer.status_code == 200:
-                return go("/users?said=" + quote(f"Removed {name}."))
+            answer = await ask("DELETE", where, key)
+            said, now_named = f"Removed {name}.", None
         elif do == "rename":
-            answer = await ask("POST", where + "/rename", person.key, json={"name": one("name")})
+            answer = await ask("POST", where + "/rename", key, json={"name": one("name")})
             if answer.status_code == 200:
-                return go(f"/users/{quote(answer.json()['name'], safe='')}?said=" + quote(f"Renamed {name}."))
+                said, now_named = f"Renamed {name}.", answer.json()["name"]
         elif do == "keys-add":
-            answer = await ask("POST", where + "/keys", person.key, json={"label": one("label")[:60]})
+            answer = await ask("POST", where + "/keys", key, json={"label": one("label")[:60]})
         elif do == "keys-remove":
-            answer = await ask("DELETE", f"{where}/keys/{quote(one('key'), safe='')}", person.key)
+            answer = await ask("DELETE", f"{where}/keys/{quote(one('key'), safe='')}", key)
         elif do in simple:
-            answer = await ask("POST", where, person.key, json=simple[do])
+            answer = await ask("POST", where, key, json=simple[do])
         elif do == "email":
-            answer = await ask("POST", where, person.key, json={"email": one("email")})
+            answer = await ask("POST", where, key, json={"email": one("email")})
         elif do == "sso-save":  # register the account as an app for single sign-on, or change its registration
-            answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}", person.key, json={
+            answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}", key, json={
                 "title": one("sso_title") or name, "kind": one("sso_kind") or "confidential",
                 "redirects": lines_of(one("sso_redirects")), "logout_redirects": lines_of(one("sso_logout")),
                 "groups": form.get("sso_group", []), **{field: field in form for field in ("trusted", "sign_in_page", "models", "offline")},
-                "home": one("sso_home"),
-                "icon": one("sso_icon"), "description": one("sso_description"),
+                "home": one("sso_home"), "icon": one("sso_icon"), "description": one("sso_description"),
                 "enabled": "sso_off" not in form})
         elif do == "sso-secret":
-            answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}/secret", person.key)
+            answer = await ask("POST", f"/owg/sso/apps/{quote(name, safe='')}/secret", key)
         elif do == "sso-remove":
-            answer = await ask("DELETE", f"/owg/sso/apps/{quote(name, safe='')}", person.key)
+            answer = await ask("DELETE", f"/owg/sso/apps/{quote(name, safe='')}", key)
         elif do == "sso-end":
-            answer = await ask("DELETE", f"/owg/sso/sessions/{quote(one('session'), safe='')}", person.key)
-        else:
+            answer = await ask("DELETE", f"/owg/sso/sessions/{quote(one('session'), safe='')}", key)
+        elif do == "save":
             # What the account has of its own is kept as one thing, so it is read, changed in part, and sent back whole.
-            now, known = await ask("GET", where, person.key), await ask("GET", "/loadcoach/groups", person.key)
+            now, known = await ask("GET", where, key), await ask("GET", "/loadcoach/groups", key)
             answer = known if now.status_code == 200 else now
             if answer.status_code == 200:
-                own = now.json()["own"]
-                # `save` is the account page's one form: its limits, then its abilities, then its tools, as each card's own form would.
-                if do not in ("abilities", "tools"):  # limits: fewer models, fewer requests at once, a lower level, and a priority of its own
-                    own = {key: value for key, value in own.items() if key in ("add", "remove", "add_tools", "remove_tools")}
-                    own |= {"models": form.get("model", [])} if "fewer" in form else {}
-                    own |= {key: read(one(key)) for key in ("max_requests", "max_sensitivity", "priority") if one(key)}
-                if do in ("abilities", "save"):
-                    group_can = next((group["can"] for group in known.json()["groups"] if group["name"] == now.json()["group"]), [])
-                    own |= of_its_own(form.get("can", []), group_can, known.json())
-                if do in ("tools", "save"):  # tools shown to it as well as its group's, and tools hidden from it
-                    own |= {key: names_in(one(key)) for key in ("add_tools", "remove_tools")}
+                own = {field: value for field, value in now.json()["own"].items() if field in ("add", "remove", "add_tools", "remove_tools")}
+                own |= {"models": form.get("model", [])} if "fewer" in form else {}  # fewer models, fewer requests at once, a lower level, a priority of its own
+                own |= {field: read(one(field)) for field in ("max_requests", "max_sensitivity", "priority") if one(field)}
+                group_can = next((group["can"] for group in known.json()["groups"] if group["name"] == now.json()["group"]), [])
+                own |= of_its_own(form.get("can", []), group_can, known.json())
+                own |= {field: names_in(one(field)) for field in ("add_tools", "remove_tools")}  # tools shown to it as well as its group's, and hidden
                 # A list left empty is left out, so that an account with nothing of its own is its group again. No models at all is something of its own.
-                answer = await ask("POST", where, person.key, json={"own": {key: value for key, value in own.items() if value != [] or key == "models"}})
-                if do == "save" and answer.status_code < 300 and "apps_listed" in form:  # the single sign-on apps ticked with its permissions
-                    answer = await ask("POST", f"/owg/sso/access/accounts/{quote(name, safe='')}", person.key, json={"apps": form.get("app", [])})
-        card = do.partition("-")[0]
+                answer = await ask("POST", where, key, json={"own": {field: value for field, value in own.items() if value != [] or field == "models"}})
+                if answer.status_code < 300 and "apps_listed" in form:  # the single sign-on apps ticked with its permissions
+                    answer = await ask("POST", f"/owg/sso/access/accounts/{quote(name, safe='')}", key, json={"apps": form.get("app", [])})
+        else:
+            return suite_errors.error_response(400, "bad_request", "Say what to change in do.")
         if answer.status_code >= 300:
-            return await user_page(request, person, answer.json()["error"]["message"], failed=True, opened=card)
-        if once := shown_once(answer.json()):
-            return await user_page(request, person, "Done.", opened=card, once=once)
-        return go(f"/users/{quote(name, safe='')}?open={card}&said=Saved.")
+            return service_refusal(answer, "loadcoach")
+        once = secrets_of(answer.json()) if answer.content else []
+        return JSONResponse({"said": "Done." if once else said, "name": now_named, "once": once})
 
     # ---- groups -----------------------------------------------------------------------------
 
-    def group_facts(group: dict) -> dict:
+    def group_facts(group: dict[str, Any]) -> dict[str, Any]:
         """What the Groups directory says of a group beside its name: whether the one looking may change it, and the words its filter matches."""
         state = "read-only" if group.get("why_not") else "editable"
         superuser = "superuser" in group["can"]
         filters = [state, "members" if group["members"] else "empty", *(["superuser"] if superuser else []), *(["second-step"] if group.get("second_step") else [])]
-        return {"kind": "group", "state": state, "superuser": superuser, "filters": " ".join(filters),
-                "initials": re.sub(r"[^a-z0-9]", "", group["name"])[:2].upper() or "?"}  # fmt: skip
+        return {"kind": "group", "state": state, "superuser": superuser, "filters": filters}
 
-    async def groups_page(request: Request, person: Person, said: str = "", failed: bool = False, form: dict | None = None) -> Response:
-        """The directory of groups, with the first one chosen. A refused new group comes back here with what was typed."""
-        return await group_page(request, person, said, failed, opened="add" if failed else "", form=form)
-
-    async def group_activity(request: Request, person: Person, name: str) -> Response:
-        """A group's requests per day over the last 30 days, its busiest members, and its 24-hour spending against its allowance."""
-        if "see-log" not in person.can:
-            return page(request, "refused.html", person, status=403, why="Reading a group's activity needs the see-log ability.")
-        params = {"period": "30", "group": name, "group_by": "user", "timezone": settings.timezone or "UTC"}
-        usage, allowances = await asyncio.gather(ask("GET", "/loadcoach/usage", person.key, params=params), ask("GET", "/loadcoach/allowances", person.key))
-        if not usage.is_success:
-            return fragment_error(request, person, "account-trend", "activity", usage)
-        found = usage.json()
-        busiest = sorted((row for row in found["breakdown"] if row["requests"]), key=lambda row: (-row["requests"], row["name"]))[:5]
-        return page(request, "user_activity.html", person, trend=spark_paths([day["requests"] for day in found["daily"]]), spend=spend_of(allowances, "group", name),
-                    busiest=busiest, most=max([row["requests"] for row in busiest], default=1))  # fmt: skip
-
-    async def add_group(request: Request, person: Person) -> Response:
-        """Validate and submit a new group within the caller's privilege boundary."""
-        name = (await typed(request)).get("name", "").strip()
-        if not NAME.fullmatch(name):  # it goes into an address, so it is checked before it is sent
-            return await groups_page(request, person, "A group name is lowercase letters, digits, dot, dash or underscore, at most 64.", failed=True, form={"name": name})
-        # `new`: add only. Without it LoadCoach would replace a group that has this name already.
-        answer = await ask("POST", f"/loadcoach/groups/{name}", person.key, json={}, params={"new": "1"})
-        if answer.status_code != 201:
-            return await groups_page(request, person, answer.json()["error"]["message"], failed=True, form={"name": name})
-        return go(f"/groups/{name}?said=" + quote(f"Added {name}. It allows nothing yet: tick what its members may do, and save."))
-
-    def group_revision(group: dict) -> str:
+    def group_revision(group: dict[str, Any]) -> str:
         """A short fingerprint of a group as kept, so a save from a page opened before another change can be refused (QA-045)."""
         import hashlib
         return hashlib.sha256(json.dumps(group, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
-    async def group_page(request: Request, person: Person, said: str = "", failed: bool = False, typed_in: dict | None = None,
-                         opened: str = "", form: dict | None = None) -> Response:
-        """The directory of groups beside the one chosen, at /groups and /groups/<name>. `typed_in` is what was typed into the
-        chosen group if saving it failed, `opened` names a panel to show open (`add`), and `form` what was typed into a refused new group."""
-        name, asked = request.path_params.get("name", ""), request.query_params
-        if name and asked.get("part") == "activity":
-            return await group_activity(request, person, name)
-        wanted = [fetch(request, person, "/loadcoach/groups")]
+    async def groups_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/groups?name=`: every group (`groups`) and the chosen one (`group`, the first without `name`) with its
+        abilities as ticks, its members' kinds and states, the models to choose from, its content limits as settings rows
+        (`limits`), its single sign-on apps (`apps`, null when single sign-on is off or not the asker's to choose), and its
+        `revision`, which a save sends back so that one made over a later change is refused."""
+        name = request.query_params.get("name", "")
+        wanted = [api_fetch(person, "/loadcoach/groups")]
         if "manage-users" in person.can:  # each member's kind and state, beside their name
-            wanted.append(ask("GET", "/loadcoach/users", person.key))
+            wanted.append(ask("GET", "/loadcoach/users", person.key or ""))
         known, *listing = await asyncio.gather(*wanted)
         if isinstance(known, Response):
             return known
+        assert isinstance(known, dict)
         groups = [{**one, **group_facts(one)} for one in known["groups"]]
         group = next((one for one in groups if one["name"] == name), None) if name else (groups[0] if groups else None)
         if name and group is None:
-            return page(request, "refused.html", person, status=404, why=f"There is no group named {name}.")
-        kept = next((one for one in known["groups"] if one["name"] == group["name"]), None) if group else None
-        accounts = {one["name"]: {**one, **account_facts(one)} for one in listing[0].json()["users"]} if listing and listing[0].is_success else {}
-        showing = {**group, **(typed_in or {})} if group else {}  # what was just typed if saving it failed, otherwise what is kept
-        models = list(dict.fromkeys([*person.me.get("models", []), *(showing["models"] if isinstance(showing.get("models"), list) else [])]))
-        app_access_rows = None  # the single sign-on apps its members may use, when single sign-on is on and the one looking may choose them
-        if group and "manage-groups" in person.can and (await issuer.config()).get("issuer"):
-            listed = await ask("GET", f"/owg/sso/access/groups/{quote(group['name'], safe='')}", person.key)
-            app_access_rows = listed.json()["apps"] if listed.status_code == 200 else None
-        return page(request, "groups.html", person, app_access_rows=app_access_rows, status=400 if failed else 200, group=group, groups=groups, showing=showing, known=known, content_contracts=content_contracts(), global_limits=content_limits.for_user(),
-                    ticks=tick_list(person, known, showing["can"]) if group else [], models=models, form=form or {},
-                    members=[accounts.get(member, {"name": member}) for member in (group or {}).get("members", [])],
-                    trend_url=f"/groups/{quote(group['name'], safe='')}?part=activity" if group else "",
-                    revision=group_revision(kept) if kept else "",
-                    said=said or asked.get("said", ""), failed=failed, opened=opened or asked.get("open", ""))  # fmt: skip
+            return suite_errors.error_response(404, "not_found", f"There is no group named {name}.")
+        chosen: dict[str, Any] | None = None
+        if group:
+            kept = next(one for one in known["groups"] if one["name"] == group["name"])
+            answer = listing[0] if listing else None
+            accounts = {one["name"]: {**one, **account_facts(one)} for one in answer.json()["users"]} if isinstance(answer, httpx.Response) and answer.is_success else {}
+            models = list(dict.fromkeys([*person.me.get("models", []), *(group["models"] if isinstance(group.get("models"), list) else [])]))
+            apps = None  # the single sign-on apps its members may use, when single sign-on is on and the one looking may choose them
+            if "manage-groups" in person.can and (await issuer.config()).get("issuer"):
+                listed = await ask("GET", f"/owg/sso/access/groups/{quote(group['name'], safe='')}", person.key or "")
+                apps = listed.json()["apps"] if listed.status_code == 200 else None
+            global_limits = content_limits.for_user()
+            limits = [settings_views.row_view({"name": entry.name, "value": (group.get("limits") or {}).get(entry.name, ""), "when": "now", "inherit": True,
+                                               "placeholder": f"Inherit: {global_limits[entry.name]}", "ceiling_exempt": "superuser" in group["can"]}, "weightroom")
+                      for entry in content_contracts()]  # fmt: skip
+            members = [{key: one.get(key) for key in ("name", "kind", "state", "custom", "initials")} for one in
+                       (accounts.get(member, {"name": member}) for member in group["members"])]
+            chosen = {**group, "ticks": tick_list(person, known, group["can"]), "models_offered": models, "apps": apps, "limits_rows": limits,
+                      "members": members, "revision": group_revision(kept), "activity": await activity_of(person, "group", group["name"])}
+        return JSONResponse({"groups": groups, "group": chosen, "levels": known["levels"],
+                             "may": {"users": "manage-users" in person.can, "add": "manage-groups" in person.can, "log": "see-log" in person.can}},
+                            headers={"cache-control": "no-store"})
 
-    async def change_group(request: Request, person: Person) -> Response:
-        """Validate group updates while preserving self-management and privilege limits."""
-        name, form = request.path_params["name"], await typed_lists(request)
+    async def add_group_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/groups {"name"}`: a new group, which allows nothing until its page is saved."""
+        body = await json_of(request)
+        if isinstance(body, Response):
+            return body
+        name = str(body.get("name") or "").strip()
+        if not NAME.fullmatch(name):  # it goes into an address, so it is checked before it is sent
+            return suite_errors.error_response(422, "validation_failed", "A group name is lowercase letters, digits, dot, dash or underscore, at most 64.",
+                                               {"fields": {"name": "Lowercase letters, digits, dot, dash or underscore, at most 64."}})
+        # `new`: add only. Without it LoadCoach would replace a group that has this name already.
+        answer = await ask("POST", f"/loadcoach/groups/{name}", person.key or "", json={}, params={"new": "1"})
+        if answer.status_code != 201:
+            return service_refusal(answer, "loadcoach")
+        return JSONResponse({"said": f"Added {name}. It allows nothing yet: tick what its members may do, and save.", "name": name}, status_code=201)
+
+    async def change_group_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/groups/NAME {"do", …}`: move-members (`group`), remove, or save the whole group as its page shows
+        it: `can`, `every` or `model`, `priority`, `max_sensitivity`, `second_step`, the numbers, `every_tool` or `tools`,
+        `limits` ({name: whole number or ""}), `revision` and, with `apps_listed`, `app`. A save over a change made since
+        `revision` is refused with 409 and changes nothing."""
+        body = await json_of(request)
+        if isinstance(body, Response):
+            return body
+        name, form = request.path_params["name"], json_form({key: value for key, value in body.items() if key != "limits"})
         one = lambda field: form.get(field, [""])[-1].strip()  # noqa: E731
-        where = f"/loadcoach/groups/{quote(name, safe='')}"
+        where, key = f"/loadcoach/groups/{quote(name, safe='')}", person.key or ""
         if one("do") == "move-members":
-            answer = await ask("POST", where + "/members", person.key, json={"group": one("group")})
+            answer = await ask("POST", where + "/members", key, json={"group": one("group")})
             if answer.status_code != 200:
-                return await group_page(request, person, answer.json()["error"]["message"], failed=True)
+                return service_refusal(answer, "loadcoach")
             moved = len(answer.json()["moved"])
-            target = answer.json()["group"]
-            return go(f"/groups/{quote(name, safe='')}?said=" + quote(f"Moved {moved} member{'' if moved == 1 else 's'} to {target}."))
+            return JSONResponse({"said": f"Moved {moved} member{'' if moved == 1 else 's'} to {answer.json()['group']}.", "name": name})
         if one("do") == "remove":
-            answer = await ask("DELETE", where, person.key)
+            answer = await ask("DELETE", where, key)
             if answer.status_code != 200:
-                return await group_page(request, person, answer.json()["error"]["message"], failed=True)
-            return go("/groups?said=" + quote(f"Removed {name}."))
-        made, answer = {}, await ask("GET", "/loadcoach/groups", person.key)  # asked for what "superuser" stands for
+                return service_refusal(answer, "loadcoach")
+            return JSONResponse({"said": f"Removed {name}.", "name": None})
+        if one("do") != "save":
+            return suite_errors.error_response(400, "bad_request", "Say what to change in do.")
+        answer = await ask("GET", "/loadcoach/groups", key)  # asked for what "superuser" stands for
         if answer.status_code == 200:
             known = answer.json()
-            do = one("do")
-            limits = ("priority", "max_sensitivity", "max_hold", "max_lock", "max_requests", "max_hosted_spend", "session_hours", "offline_days")
-            if do == "abilities":
-                can = set(form.get("can", []))
-                made = {
-                    "can": sorted(can - covered(known) if "superuser" in can else can),  # the one word says them all
-                    "models": "*" if "every" in form else form.get("model", []),
-                }
-            elif do == "tools":
-                made = {"tools": "*" if "every_tool" in form else names_in(one("tools"))}
-            elif do == "limits":
-                made = {
-                    "priority": one("priority"),
-                    "max_sensitivity": one("max_sensitivity"),
-                    "second_step": "second_step" in form,
-                    **{number: read(one(number)) for number in limits[2:] if one(number)},
-                }
-            else:  # do=save: the whole group as its page shows it, which replaces what is kept
-                can = set(form.get("can", []))
-                made = {
-                    "can": sorted(can - covered(known) if "superuser" in can else can),
-                    "models": "*" if "every" in form else form.get("model", []),
-                    "priority": one("priority"),
-                    "max_sensitivity": one("max_sensitivity"),
-                    "second_step": "second_step" in form,
-                    **{number: read(one(number)) for number in limits[2:] if one(number)},
-                    # A form without the tools leaves them out, as the former combined form did.
-                    **({"tools": "*" if "every_tool" in form else names_in(one("tools"))} if "tools" in form or "every_tool" in form else {}),
-                }
+            can = set(form.get("can", []))
+            made = {
+                "can": sorted(can - covered(known) if "superuser" in can else can),  # the one word says them all
+                "models": "*" if "every" in form else form.get("model", []),
+                "priority": one("priority"),
+                "max_sensitivity": one("max_sensitivity"),
+                "second_step": "second_step" in form,
+                **{number: read(one(number)) for number in ("max_hold", "max_lock", "max_requests", "max_hosted_spend", "session_hours", "offline_days") if one(number)},
+                # A body without the tools leaves them out.
+                **({"tools": "*" if "every_tool" in form else names_in(one("tools"))} if "tools" in form or "every_tool" in form else {}),
+            }
             current = next((group for group in known["groups"] if group["name"] == name), None)
-            if do == "save" and one("revision") and current and one("revision") != group_revision(current):
-                return await group_page(request, person, f"{name} was changed elsewhere after this page opened, so nothing was saved. "
-                                        "It now shows what you typed over the latest settings; review it and save again.", failed=True, typed_in=made)
-            if do in ("save", "limits") and any("value-" + entry.name in form for entry in content_contracts()):
+            if one("revision") and current and one("revision") != group_revision(current):
+                return suite_errors.error_response(409, "conflict", f"{name} was changed elsewhere after this page opened, so nothing was saved. "
+                                                   "Your changes are still here over the latest settings; review them and save again.")
+            if isinstance(body.get("limits"), dict):
                 try:
-                    made["limits"] = {entry.name: int(one("value-" + entry.name)) for entry in content_contracts() if one("value-" + entry.name)}
+                    made["limits"] = {entry.name: int(str(body["limits"][entry.name]).strip()) for entry in content_contracts()
+                                      if str(body["limits"].get(entry.name, "")).strip()}
                 except ValueError:
-                    return await group_page(request, person, "Content limits must be whole numbers; leave blank to inherit.", failed=True, typed_in=made)
-            answer = await ask("PATCH" if do in ("abilities", "limits", "tools") else "POST", where, person.key, json=made,
-                               params=None if do in ("abilities", "limits", "tools") else {"replace": "1"})  # QA-046
+                    return suite_errors.error_response(422, "validation_failed", "Content limits must be whole numbers; leave blank to inherit.")
+            answer = await ask("POST", where, key, json=made, params={"replace": "1"})  # QA-046
         if answer.status_code == 404:
-            return page(request, "refused.html", person, status=404, why=f"There is no group named {name}: it was removed, so nothing was saved.")
-        if answer.status_code == 200 and one("do") == "save" and "apps_listed" in form:  # the single sign-on apps ticked with its permissions
-            answer = await ask("POST", f"/owg/sso/access/groups/{quote(name, safe='')}", person.key, json={"apps": form.get("app", [])})
+            return suite_errors.error_response(404, "not_found", f"There is no group named {name}: it was removed, so nothing was saved.")
+        if answer.status_code == 200 and "apps_listed" in form:  # the single sign-on apps ticked with its permissions
+            answer = await ask("POST", f"/owg/sso/access/groups/{quote(name, safe='')}", key, json={"apps": form.get("app", [])})
         if answer.status_code != 200:
-            return await group_page(request, person, answer.json()["error"]["message"], failed=True, typed_in=made)
-        return go(f"/groups/{quote(name, safe='')}?said=Saved.")
+            return service_refusal(answer, "loadcoach")
+        return JSONResponse({"said": "Saved.", "name": name})
 
     # ---- files ------------------------------------------------------------------------------
 
@@ -6968,14 +6993,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/allowances", allowances_page, "POST"),
             route("/log/{number:int}", entry_web_page),
             route("/output", web_page),
-            route("/users", users_page),
-            route("/users", add_user, "POST"),
-            route("/users/{name}", user_page),
-            route("/users/{name}", change_user, "POST"),
-            route("/groups", groups_page),
-            route("/groups", add_group, "POST"),
-            route("/groups/{name}", group_page),
-            route("/groups/{name}", change_group, "POST"),
+            route("/users", web_page),  # moved to the React console (phase 11)
+            route("/users/{name}", user_web_page),
+            route("/groups", web_page),
+            route("/groups/{name}", group_web_page),
             route("/models", models_page),
             route("/model-files", model_files_picker),
             route("/models", add_model, "POST"),
@@ -7022,6 +7043,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/shell", for_api(shell_api)),
             Route("/api/v1/strip/stream", for_api(strip_api)),
             Route("/api/v1/apps", for_api(apps_api)),
+            Route("/api/v1/users", for_api(users_api)),
+            Route("/api/v1/users", for_api(add_user_api), methods=["POST"]),
+            Route("/api/v1/users/{name}", for_api(change_user_api), methods=["POST"]),
+            Route("/api/v1/groups", for_api(groups_api)),
+            Route("/api/v1/groups", for_api(add_group_api), methods=["POST"]),
+            Route("/api/v1/groups/{name}", for_api(change_group_api), methods=["POST"]),
             Route("/api/v1/components", for_api(components_api)),
             Route("/api/v1/fingerprints", for_api(fingerprints_api)),
             Route("/api/v1/telemetry", for_api(telemetry_api)),

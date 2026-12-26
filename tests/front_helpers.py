@@ -297,3 +297,59 @@ def said(response) -> str:
     from urllib.parse import parse_qs, urlsplit
 
     return parse_qs(urlsplit(str(response.url)).query).get("said", [""])[0]
+
+
+def account(browser, name: str = "", **params) -> dict:
+    """The Users page as the React page reads it (`GET /api/v1/users`): the directory and the chosen account."""
+    found = browser.get("/api/v1/users", params={**({"name": name} if name else {}), **params})
+    assert found.status_code == 200, found.text
+    return found.json()
+
+
+def change_account(browser, who: str, /, **body):
+    """One change to an account, as its page sends it (`POST /api/v1/users/NAME`)."""
+    return browser.post(f"/api/v1/users/{who}", json=body)
+
+
+def group_view(browser, name: str = "") -> dict:
+    """The Groups page as the React page reads it (`GET /api/v1/groups`): the directory and the chosen group."""
+    found = browser.get("/api/v1/groups", params={"name": name} if name else {})
+    assert found.status_code == 200, found.text
+    return found.json()
+
+
+def change_group(browser, who: str, /, **body):
+    """One change to a group, as its page sends it (`POST /api/v1/groups/NAME`)."""
+    return browser.post(f"/api/v1/groups/{who}", json=body)
+
+
+def ticks(found: dict) -> dict:
+    """An account's or a group's ability ticks by name."""
+    rows = found["ticks"] if "ticks" in found else found["group"]["ticks"]
+    return {row["name"]: row for row in rows}
+
+
+def account_save(found: dict, **changed) -> dict:
+    """The Save body an account's page sends with nothing changed (web/src/pages/users/Policy.tsx `policyOf`), with `changed` over it."""
+    own, sso = found["user"]["own"], found["sso"]
+    body = {"do": "save", "can": [row["name"] for row in found["ticks"] if row["ticked"]], "fewer": "models" in own, "model": own.get("models", []),
+            "max_requests": str(own.get("max_requests", "")), "max_sensitivity": own.get("max_sensitivity", ""), "priority": own.get("priority", ""),
+            "add_tools": "\n".join(own.get("add_tools", [])), "remove_tools": "\n".join(own.get("remove_tools", []))}
+    if sso.get("on") and sso.get("access") is not None:
+        body |= {"apps_listed": True, "app": [app["client_id"] for app in sso["access"] if app["allowed"]]}
+    return body | changed
+
+
+def group_save(found: dict, **changed) -> dict:
+    """The Save body a group's page sends with nothing changed (web/src/pages/Groups.tsx `policyOf`), with `changed` over it."""
+    group = found["group"]
+    numbers = ("max_requests", "max_hosted_spend", "max_lock", "max_hold", "session_hours", "offline_days")
+    body = {"do": "save", "revision": group["revision"], "can": [row["name"] for row in group["ticks"] if row["ticked"]],
+            "every": group["models"] == "*", "model": group["models"] if isinstance(group["models"], list) else [],
+            "priority": group.get("priority") or "normal", "max_sensitivity": group.get("max_sensitivity", ""), "second_step": bool(group.get("second_step")),
+            **{key: "" if group.get(key) is None else str(group[key]) for key in numbers},
+            "every_tool": group.get("tools", "*") == "*", "tools": "\n".join(group["tools"]) if isinstance(group.get("tools"), list) else "",
+            "limits": {row["name"]: row["value"] for row in group["limits_rows"]}}
+    if group["apps"] is not None:
+        body |= {"apps_listed": True, "app": [app["client_id"] for app in group["apps"] if app["allowed"]]}
+    return body | changed

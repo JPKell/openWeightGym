@@ -29,7 +29,7 @@ export function Answer({ answer, live }: { answer: AnswerText; live?: string }) 
   return (
     <>
       {answer.reasoning ? (
-        <details className="group mb-2 rounded-md border border-border bg-surface-sunken" open={writing && !answer.content}>
+        <details data-thinking className="group mb-2 rounded-md border border-border bg-surface-sunken" open={writing && !answer.content}>
           <summary className="cursor-pointer px-3 py-1.5 text-sm text-text-muted">
             {writing && !answer.content ? 'Thinking' : 'Thought first'} <small>{answer.reasoning.length.toLocaleString()} characters</small>
           </summary>

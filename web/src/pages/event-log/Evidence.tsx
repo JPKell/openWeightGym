@@ -4,6 +4,7 @@ import { ButtonLink, ViewLink } from '../../components/links';
 import { TwoClickSubmit } from '../../components/TwoClickSubmit';
 import { formatInstant, type TimePreferences } from '../../time';
 import type { BatchRecord, LogEvent, LogPage, TraceChoice } from './api';
+import { copyText } from '../../clipboard';
 
 const TONES: Record<LogEvent['badge'], Tone> = { red: 'danger', orange: 'warning', green: 'success', secondary: 'neutral' };
 /** An event's outcome: Failed, Denied, Completed or Activity. */
@@ -103,7 +104,7 @@ const Fact = ({ label, value }: { label: string; value: string }) => (
 export function Inspector({ page, preferences, tell }: { page: LogPage; preferences: TimePreferences; tell: (message: string) => void }) {
   const record = page.selected;
   const json = record ? JSON.stringify(record.raw, null, 2) : '{}';
-  const copy = () => navigator.clipboard.writeText(json).then(() => tell('Copied.'),
+  const copy = () => copyText(json).then(() => tell('Copied.'),
     () => tell('Clipboard unavailable. Select and copy the JSON or browser address.'));
   return (
     <div id="inspector">

@@ -32,3 +32,12 @@ export function memory(bytes: number | null | undefined): string {
 
 /** Observed memory in MiB (`|memory_mib`). */
 export const memoryMib = (mib: number | null | undefined) => memory(typeof mib === 'number' ? mib * 2 ** 20 : null);
+
+/** A storage allocation (`|disk_size`): B, KiB, MiB or GiB with one decimal; "unavailable" when unknown. */
+export function diskSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined) return 'unavailable';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KiB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MiB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
+}

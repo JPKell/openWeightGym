@@ -50,7 +50,7 @@ def test_collection_forms_source_links_identity_and_offline_front_reads(desk):
     sign_in(browser,'pat')
     assert browser.get(path).status_code==404 and browser.get(path+'/sources/'+chunk).status_code==404
     sign_in(browser,'jordan')
-    assert browser.post('/users/jordan',data={'do':'rename','name':'renamed-owner'}).status_code==200
+    assert browser.post('/api/v1/users/jordan',json={'do':'rename','name':'renamed-owner'}).status_code==200
     assert browser.get(path).status_code==200
 
 

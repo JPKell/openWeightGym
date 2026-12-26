@@ -287,7 +287,7 @@ def test_direct_image_generation_records_context_settings_and_outputs(api, monke
     stored = api.get('/loadcoach/me').json()['media_bytes']
     assert stored == {'image': len(image.getvalue()), 'audio': 0, 'video': 0, 'upload': 0}
     assert 'Media storage' in api.browser.get('/account').text
-    assert 'Media storage' in api.browser.get('/users/jordan').text
+    assert api.browser.get('/api/v1/users?name=jordan').json()['user']['media_bytes'] == stored
 
 
 def test_unsupported_inputs_foreign_assets_and_platform_switch_fail_before_queueing(api):

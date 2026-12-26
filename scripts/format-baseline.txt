@@ -206,7 +206,6 @@ scripts/preview-music-designs.py
 scripts/preview-role-designs.py
 scripts/preview-schedule-designs.py
 scripts/preview-speech-designs.py
-scripts/preview-user-designs.py
 scripts/preview-video-designs.py
 scripts/preview-voice-chat-designs.py
 scripts/preview-voice-designs.py
@@ -555,7 +554,6 @@ tests/test_twilio_api.py
 tests/test_two_machines.py
 tests/test_ui_consistency.py
 tests/test_usage.py
-tests/test_user_designs.py
 tests/test_users_browser.py
 tests/test_video_api.py
 tests/test_video_designs.py

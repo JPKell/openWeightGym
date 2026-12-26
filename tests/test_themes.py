@@ -1,5 +1,6 @@
 """Browser checks for account-scoped themes, using isolated ASGI apps and no real GPUs."""
 
+import math
 import re
 from pathlib import Path
 
@@ -22,6 +23,14 @@ def change_theme(page, palette, mode):
 
 def contrast(first, second):
     def luminance(color):
+        if color.startswith('oklch('):  # the React console's suite tokens: OKLCH to linear sRGB
+            lightness, chroma, hue = (float(value) for value in re.findall(r'[\d.]+', color)[:3])
+            a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+            l, m, s = ((lightness + x * a + y * b) ** 3 for x, y in ((.3963377774, .2158037573), (-.1055613458, -.0638541728), (-.0894841775, -1.2914855480)))
+            channels = [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s,
+                        -.0041960863 * l - .7034186147 * m + 1.7076147010 * s]
+            channels = [min(max(value, 0), 1) for value in channels]
+            return sum(value * factor for value, factor in zip(channels, (.2126, .7152, .0722)))
         values = [int(color[index:index + 2], 16) for index in (1, 3, 5)] if color.startswith("#") else [int(value) for value in re.findall(r"\d+", color)[:3]]
         channels = [value / 255 for value in values]
         channels = [value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4 for value in channels]
@@ -46,8 +55,9 @@ def test_chat_code_and_thinking_retheme_with_readable_text_in_every_palette(desk
         browser, page = browser_context(engine, server)
         page.goto('http://console.test/account/appearance')
         palettes = page.locator('[name=palette]').evaluate_all('fields => fields.map(field => field.value)')
-        page.goto(f'http://console.test/chat/{ref}')
-        page.locator('.thinking').evaluate_all('nodes => nodes.forEach(node => node.open = true)')
+        page.goto(f'http://console.test/chat/{ref}')  # Text chat is React; its thinking sits on the suite's sunken surface
+        page.locator('[data-thinking]').first.wait_for()
+        page.locator('[data-thinking]').evaluate_all('nodes => nodes.forEach(node => node.open = true)')
         for mode in ('light', 'dark'):
             for palette in palettes:
                 change_theme(page, palette, mode)
@@ -61,17 +71,13 @@ def test_chat_code_and_thinking_retheme_with_readable_text_in_every_palette(desk
                 assert len(samples) >= 4, samples
                 for sample in samples:
                     assert contrast(sample['color'], sample['background']) >= 4.5, (palette, mode, sample)
-                assert page.locator('.thinking pre').first.evaluate('''node => {
-                    const sample = document.createElement('span');
-                    sample.style.background = 'var(--theme-subtle)';
-                    node.after(sample);
-                    const matches = getComputedStyle(node).backgroundColor === getComputedStyle(sample).backgroundColor;
-                    sample.remove(); return matches;
-                }'''), (palette, mode)
         # Streamed answers and fragment replacements inherit the current theme immediately.
-        page.locator('.thinking').first.evaluate('node => node.replaceWith(node.cloneNode(true))')
+        page.locator('[data-thinking]').first.evaluate('node => node.replaceWith(node.cloneNode(true))')
+        before = page.locator('[data-thinking] pre').first.evaluate('node => getComputedStyle(node).color')
         change_theme(page, 'sage', 'light')
-        assert page.locator('.thinking pre').first.evaluate('node => getComputedStyle(node).color') == 'rgb(27, 33, 28)'  # the suite Sage theme's light text
+        page.wait_for_function("document.documentElement.dataset.theme === 'sage'")
+        after = page.locator('[data-thinking] pre').first.evaluate('node => getComputedStyle(node).color')
+        assert after != before and contrast(after, '#ffffff') >= 4.5, (before, after)  # the suite Sage theme's light muted text
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         browser.close()
 
@@ -106,7 +112,7 @@ def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
                 page.goto('http://console.test/account/logs')
                 page.locator('main .table thead th').first.wait_for()  # the list arrives after the page
                 header, nav, subtle = page.evaluate(read, 'main .table thead th')
-                page.goto('http://console.test/system/audio')  # a Jinja page with unit fields (setting_row.html)
+                page.goto('http://console.test/allowances')  # the last Jinja page with unit fields (setting_row.html)
                 page.locator('.input-group-text').first.wait_for(state='attached')
                 field, _, _ = page.evaluate(read, '.input-group-text')
                 colors = {'nav': nav, 'header': header, 'field': field, 'subtle': subtle}

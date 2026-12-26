@@ -29,7 +29,7 @@ def render():
     return pages.get_template('account_designs.html').render(
         sections=SECTIONS,
         css='\n'.join((static / name).read_text() for name in
-                      ('tabler.min.css', 'style.css', 'themes.css', 'users.css', 'account-designs.css')),
+                      ('tabler.min.css', 'style.css', 'themes.css', 'account-designs.css')),
         theme_javascript=(static / 'themes.js').read_text(),
         javascript=(static / 'console.js').read_text() + '\n' + (static / 'account-designs.js').read_text(),
     )

@@ -13,6 +13,7 @@ import { TwoClickSubmit } from '../components/TwoClickSubmit';
 import { keepInAddress, setAddress, useAddress } from '../hooks/address';
 import { usePolling } from '../hooks/polling';
 import { formatInstant, zoneOf, type TimePreferences } from '../time';
+import { copyText } from '../clipboard';
 
 /** One batch (`GET /api/v1/batches`), as `/loadcoach/batches` keeps it, with what this person may do. Instants are UTC. */
 export interface Batch {
@@ -111,7 +112,7 @@ function Inspector({ batch, preferences }: { batch: Batch; preferences: TimePref
   const [copied, setCopied] = useState('');
   const { total, completed, failed } = batch.request_counts;
   const copy = async () => {
-    try { await navigator.clipboard.writeText(batch.id); setCopied('Batch ID copied.'); } catch { setCopied('Clipboard unavailable; select the ID to copy it.'); }
+    try { await copyText(batch.id); setCopied('Batch ID copied.'); } catch { setCopied('Clipboard unavailable; select the ID to copy it.'); }
   };
   return (
     <div id="batch-inspector" className="flex flex-col gap-3">
@@ -151,7 +152,7 @@ function Inspector({ batch, preferences }: { batch: Batch; preferences: TimePref
 function Code({ id, caption, text }: { id: string; caption: string; text: string }) {
   const [said, setSaid] = useState('');
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setSaid('Copied.'); } catch { setSaid('Clipboard unavailable.'); }
+    try { await copyText(text); setSaid('Copied.'); } catch { setSaid('Clipboard unavailable.'); }
   };
   return (
     <figure id={id} className="m-0 flex flex-col gap-1">

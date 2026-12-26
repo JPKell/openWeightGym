@@ -51,7 +51,7 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
     server,wire,users=desk;sign_in(server,'jordan')
     name='Owner <img src=x onerror=alert(1)>'
     save(server,site_name=name,site_banner={'text':'<script>alert(1)</script> Maintenance','level':'danger','ends_at':''})
-    for path in ('/users','/account','/collections','/sign-in','/no-such-page'):  # Jinja pages; the React shell is tests/test_web_console.py
+    for path in ('/tools','/account','/collections','/sign-in','/no-such-page'):  # Jinja pages; the React shell is tests/test_web_console.py
         reply=server.get(path)
         assert 'Owner &lt;img' in reply.text and '<img src=x' not in reply.text,path
         assert '&lt;script&gt;alert(1)&lt;/script&gt; Maintenance' in reply.text,path

@@ -209,15 +209,15 @@ def test_audio_upload_policy_on_same_store(tmp_path,monkeypatch):
 
 def test_native_group_save_inherit_validation_and_authoritative_me(desk):
     browser, switch, users=desk; sign_in(browser,'jordan')
-    assert browser.post('/groups',data={'name':'readers'}).status_code==200
-    fields={'do':'limits','priority':'normal','max_sensitivity':'normal','session_hours':'12','value-chat_max_files':'2'}
-    saved=browser.post('/groups/readers',data=fields)
+    assert browser.post('/api/v1/groups',json={'name':'readers'}).status_code==201
+    fields={'do':'save','priority':'normal','max_sensitivity':'normal','session_hours':'12','limits':{'chat_max_files':'2'}}
+    saved=browser.post('/api/v1/groups/readers',json=fields)
     assert saved.status_code==200, saved.text
     assert users.groups.get('readers').limits=={'chat_max_files':2}
-    rejected=browser.post('/groups/readers',data={**fields,'value-chat_max_files':'33'})
-    assert rejected.status_code==400 and users.groups.get('readers').limits['chat_max_files']==2
-    fields['value-chat_max_files']=''
-    assert browser.post('/groups/readers',data=fields).status_code==200
+    rejected=browser.post('/api/v1/groups/readers',json={**fields,'limits':{'chat_max_files':'33'}})
+    assert rejected.status_code==422 and users.groups.get('readers').limits['chat_max_files']==2
+    fields['limits']={'chat_max_files':''}
+    assert browser.post('/api/v1/groups/readers',json=fields).status_code==200
     assert users.groups.get('readers').limits=={}
     users.groups.put('plain',{**users.groups.stored('plain'),'limits':{'chat_max_files':1}})
     # Move the existing test account; both its current session and direct API resolve current policy.
@@ -234,7 +234,7 @@ def test_native_group_save_inherit_validation_and_authoritative_me(desk):
 @pytest.mark.parametrize('width',[1440,390])
 def test_group_limit_drafts_and_current_hints_at_each_width(desk,width):
     browser, switch, users=desk; sign_in(browser,'jordan')
-    browser.post('/groups',data={'name':'readers'}); browser.post('/groups',data={'name':'writers'})
+    browser.post('/api/v1/groups',json={'name':'readers'}); browser.post('/api/v1/groups',json={'name':'writers'})
     with playwright.sync_playwright() as engine:
         chromium, page=browser_context(engine,browser)
         try:
@@ -247,8 +247,8 @@ def test_group_limit_drafts_and_current_hints_at_each_width(desk,width):
             page.locator('[data-group-choice="writers"]').click()
             page.locator('[data-group-choice="readers"]').click()
             playwright.expect(control).to_have_value('2')
-            page.locator('[name=do][value=save]').click()
-            playwright.expect(page.locator('.said-box')).to_contain_text('Saved.')
+            page.get_by_role('button',name='Save readers').click()
+            playwright.expect(page.get_by_role('status').filter(has_text='Saved.')).to_be_visible()
             assert users.groups.get('readers').limits['chat_max_files']==2
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.goto('http://console.test/settings/limits')

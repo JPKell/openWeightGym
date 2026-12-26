@@ -1,7 +1,7 @@
 import { useSession } from '@jpkell/auth-client';
 import { Alert, Badge, Button, cn, Drawer, DropdownMenu, Icon, IconButton, Modal, ThemePicker, useTheme, type IconName } from '@jpkell/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { shellQuery, type Category, type NavLink, type Shell, type UnavailableNode } from '../api';
 import { usePolling } from '../hooks/polling';
 import { SessionForm } from '../components/SessionForm';
@@ -36,6 +36,21 @@ export function ConsoleShell({ path, children }: { path: string; children: React
     // `theme` changes after set(); reading it here once per shell load is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
+
+  // A theme saved in another tab (Jinja or React) reaches this one at once, as it does on the Jinja pages.
+  const setTheme = useRef(theme.set);
+  setTheme.current = theme.set;
+  const who = data?.person.identity ?? '';
+  useEffect(() => {
+    if (!who) return;
+    const follow = (event: StorageEvent) => {
+      if (event.key !== `weightroom-theme-v2:${encodeURIComponent(who)}`) return;
+      const chosen = accountChoice(who);
+      if (chosen) setTheme.current(chosen);
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, [who]);
 
   const toggleRail = () => {
     setRailOpen((open) => {
