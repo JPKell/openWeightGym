@@ -106,6 +106,9 @@ def test_update_in_docker_builds_the_image_for_the_new_commit_and_keeps_the_defa
     git("-C", origin, "commit", "-m", "defaults")
     (checkout / ".install-receipt").write_text(f"mode=user\ntopology=front\nservices=weightroom,turnstile,toollocker\n"
                                                f"container=compose\nsuite_dir={suite}\nlan_address=192.0.2.10\n")
+    retired = checkout / "weightroom/static/LoadCoach-Voice.zip"  # the image copies the checkout
+    retired.parent.mkdir(parents=True)
+    retired.write_bytes(b"previous download")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "docker").write_text('#!/bin/sh\nprintf "APP_VERSION=%s %s\\n" "$APP_VERSION" "$*" >>"$DOCKER_CALLS"\n')
@@ -119,6 +122,7 @@ def test_update_in_docker_builds_the_image_for_the_new_commit_and_keeps_the_defa
     assert (suite / "settings/defaults/weightroom.toml").read_text() == "shipped\n"
     assert not (suite / "settings/defaults/old.toml").exists()
     assert (suite / "settings/weightroom.toml").read_text() == "kept\n"
+    assert not retired.exists()
     assert "owg restart" in answer.stdout
 
 

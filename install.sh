@@ -652,6 +652,8 @@ update() {
     'The running services are unchanged: do not restart them yet (owg restart retries this first, and stops if it fails again)' \
     'Resolve the error above, then run owg update again' \
     "To go back instead: git -C $(shell_path "$DIR") checkout ${before:-PREVIOUS}, then owg repair"
+  # The Voice desktop app is gone (1.0.0): an earlier build's download is not served any more, natively or from an image built here.
+  rm -f "$DIR/weightroom/static/LoadCoach-Voice.zip"
   if declare -F compose_mode >/dev/null && compose_mode; then
     # The control node in Docker: the checkout's .venv still runs owg's own helpers; the programs run
     # from the image built here (scripts/lib/compose.sh). The pull may have changed how that image is
@@ -670,8 +672,6 @@ update() {
       "$DIR/engines/whisper_cpp/install.py" --root "$DIR" --update ||
       ui_die 'Code was fetched, but the installed whisper.cpp runtime could not be updated.' 'Resolve the build error, then run owg update again'
   fi
-  # The Voice desktop app is gone (1.0.0): an earlier build's download is not served any more.
-  rm -f "$DIR/weightroom/static/LoadCoach-Voice.zip"
   refresh_component_versions "$DIR" || ui_die 'Code was fetched, but component versions could not be recorded.' \
     'Check the update log, then run owg restart to retry.'
   ui_info "${C_ERR}Code update complete. Restart running services when ready: owg restart${C_RESET}"

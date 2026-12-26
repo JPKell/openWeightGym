@@ -41,3 +41,5 @@ video-conversions/
 # The console's web build happens in the image (Dockerfile web stage); never send a local one.
 web/node_modules/
 web/dist/
+# The retired Voice desktop app's download, left in older checkouts.
+weightroom/static/LoadCoach-Voice.zip
