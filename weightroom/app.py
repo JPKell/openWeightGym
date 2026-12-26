@@ -1098,7 +1098,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """One of the pages in pages/, filled in. Every page is told who is signed in and how compute is."""
         # The strip of meters is shown to someone signed in at compute, unless they chose not to see it.
         strip = bool(person and person.key and person.me.get("choices", {}).get("show_telemetry", True))
-        nav_path = more.get('settings_return_to') or settings_views.SURFACES.get(template, request.url.path)
+        nav_path = more.get('settings_return_to') or request.url.path
         nav = navigation(nav_path, person.can, bool(spotter), platform(), tool_chat=person.me.get('tool_chat', False)) if person else None
         error_request_id = ''
         if template == 'refused.html' and status >= 500:
@@ -3740,7 +3740,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         with suppress(RuntimeError):
             await socket.close()
 
-    async def voice_admin_request(person, action, method='GET', **more):
+    async def voice_admin_request(person: Person, action: str, method: str = 'GET', **more: Any) -> httpx.Response:
         """One private gateway, using the operator's existing session and fresh authorization."""
         return await voice_http.request(method, '/admin/' + action,
             headers={'authorization': 'Bearer ' + person.key}, **more)
@@ -3803,50 +3803,73 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             query['number'] = form['number']
         return go('/system/voice/telephone?' + urlencode(query))
 
-    async def voice_admin_page(request: Request, person: Person, said='', failed=False, typed_in=None, opened='', **unused) -> Response:
-        """Render current voice profiles, greetings and diagnostics."""
+    async def voice_settings_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/system/voice`: Voice settings for the React page: how many ways in are ready and the active
+        calls, each voice profile's settings sections (Conversation, Voice and greetings …) and the gateway's
+        (Recognition, Synthesis, Hermes, Capacity), the installed bundle's speakers and the recorded greetings.
+
+        `machine` names the node whose Voice settings are read (the first node when empty). Voice's settings save through
+        `POST /api/v1/settings/voice` with that `node`, the gateway's through `POST /api/v1/settings/voice-gateway`.
+        `problem` says what did not answer. Needs `manage-settings`."""
+        from voice.prompt_recordings import TEXTS as GREETING_TEXTS
         if 'manage-settings' not in person.can:
-            return Response('Your account may not manage voice.', status_code=403)
-        status, problem, programs, models = {}, '', [], []
-        selected_machine = request.query_params.get('machine') or first_node(person)
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage voice.")
+        status: dict[str, Any] = {}
+        problems: list[str] = []
+        programs: list[dict[str, Any]] = []
+        machine = request.query_params.get('machine') or first_node(person)
         try:
             reply = await voice_admin_request(person, 'status', timeout=10)
             if reply.is_success:
                 status = reply.json()
             else:
-                problem = f'Voice gateway administration is unavailable (HTTP {reply.status_code}).'
+                problems.append(f'Voice gateway administration is unavailable (HTTP {reply.status_code}).')
         except (httpx.HTTPError, ValueError):
-            problem = 'Voice gateway is not answering. Check voice-gateway.service on the control node and its private address in Settings.'
+            problems.append('Voice gateway is not answering. Check voice-gateway.service on the control node and its private address in Settings.')
         try:
-            found = await ask('GET', '/loadcoach/settings', person.key)
-            if selected_machine:
-                node_settings = await ask('GET', '/turnstile/machines/' + quote(selected_machine, safe='') + '/settings', person.key)
+            found = await ask('GET', '/loadcoach/settings', person.key or '')
+            reported = found.json().get('programs', []) if found.is_success else []
+            if not found.is_success:
+                problems.append(f'Voice configuration is unavailable (HTTP {found.status_code}).')
+            if machine:
+                node_settings = await ask('GET', '/turnstile/machines/' + quote(machine, safe='') + '/settings', person.key or '')
                 if node_settings.is_success and not node_settings.json().get('unavailable'):
-                    found_body = found.json() if found.is_success else {'programs': []}
-                    found = httpx.Response(200, json={'programs': [*found_body['programs'],
-                        *(program for program in node_settings.json()['programs'] if program['program'] == 'voice')]})
+                    reported = [*reported, *(program for program in node_settings.json()['programs'] if program['program'] == 'voice')]
                 else:
-                    problem += ' Node unavailable: ' + selected_machine
-            if found.is_success:
-                catalog = await ask('GET', '/v1/models', person.key)
-                models = [row['id'] for row in catalog.json().get('data', [])] if catalog.is_success else []
-                for program in found.json()['programs']:
-                    if program['program'] in ('voice', 'voice-gateway'):
-                        fields = voice_settings.fields if program['program'] == 'voice' else voice_settings.gateway_fields
-                        program['settings'] = fields(program['settings'], models)
-                        programs.append(program)
-            else:
-                problem += f' Voice configuration is unavailable (HTTP {found.status_code}).'
+                    problems.append('Node unavailable: ' + machine)
+            catalog = await ask('GET', '/v1/models', person.key or '')
+            models = [row['id'] for row in catalog.json().get('data', [])] if catalog.is_success else []
+            for program in reported:
+                if program['program'] in ('voice', 'voice-gateway'):
+                    shape = voice_settings.fields if program['program'] == 'voice' else voice_settings.gateway_fields
+                    programs.append({**program, 'settings': shape(program['settings'], models)})
         except ServiceUnavailable:
-            problem += ' Compute is unavailable; settings cannot be read or changed.'
-        synthesis = next((program['settings'] for program in programs if program['program'] == 'voice'), [])
-        return page(request, 'voice_admin.html', person, status=400 if failed else 200,
-            voice_admin=True, voice_status=status, voice_problem=problem, speakers=voice_settings.speaker_choices(synthesis),
-            voice_editor=voice_settings.workspace(programs),
-            programs=programs, said=said or request.query_params.get('said', ''), failed=failed,
-            selected_machine=selected_machine,
-            typed_in=typed_in or {}, opened=opened or request.query_params.get('open', 'voice'),
-            greeting_names=list(voice_settings.TEXTS))
+            problems.append('Compute is unavailable; settings cannot be read or changed.')
+        synthesis: list[dict[str, Any]] = next((program['settings'] for program in programs if program['program'] == 'voice'), [])
+        editor = voice_settings.workspace(programs)
+
+        def sections(groups: list[dict[str, Any]], scope: str) -> list[dict[str, Any]]:
+            """The workspace's task cards as the console's settings sections."""
+            return [{'key': scope + '-' + group['title'].lower().replace(' ', '-'), 'title': group['title'], 'open': True,
+                     'needs_restart': any(row['when'] == 'restart' for program in group['programs'] for row in program['settings']),
+                     'programs': [{'program': program['program'], 'restart_control': program['program'] in settings_views.CONTROL_RESTARTS,
+                                   'pending_since': min((when for row in program['settings'] if (when := settings_views.instant(row.get('pending_since')))), default=None),
+                                   'settings': [settings_views.row_view(row, program['program']) for row in program['settings']]}
+                                  for program in group['programs']]} for group in groups]
+        entries = status.get('entries') or {}
+        recordings = status.get('recordings') or {}
+        return JSONResponse({
+            'problem': ' '.join(problems), 'machine': machine,
+            'ready': sum(1 for entry in entries.values() if isinstance(entry, dict) and entry.get('can_start')),
+            'calls': len(status.get('calls') or []),
+            'profiles': [{'id': profile['id'], 'sections': sections(profile['groups'], profile['id'])} for profile in editor['profiles']],
+            'gateway': sections(editor['shared'], 'gateway'),
+            'speakers': [{'value': str(value), 'label': str(label)} for value, label in voice_settings.speaker_choices(synthesis)],
+            'greetings': {'source': recordings.get('source', ''), 'speaker': recordings.get('speaker'),
+                          'texts': {name: (recordings.get('texts') or {}).get(name, '') for name in GREETING_TEXTS}} if recordings else None,
+            'greeting_names': list(GREETING_TEXTS),
+            'may_restart': 'restart-services' in person.can,
+        }, headers={'cache-control': 'no-store'})
 
     async def voice_status_api(request: Request, person: Person) -> Response:
         """`GET /api/v1/voice/status`: each voice way in and whether a call can start there, the active calls, profile
@@ -3888,46 +3911,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return JSONResponse({"message": "Call ended." if result.status_code == 200 else "Call is ending."})
         return suite_errors.error_response(503, "dependency_unavailable", "The call could not be ended. Check the gateway and your permissions.")
 
-    async def voice_admin_do(request: Request, person: Person) -> Response:
-        """Validate and submit an authorized voice administration operation."""
-        if 'manage-settings' not in person.can:
-            return Response('Your account may not manage voice.', status_code=403)
-        action = request.path_params['action']
-        if (action, request.method) not in (('recordings', 'GET'), ('preview', 'POST'), ('regenerate', 'POST')):
-            return Response(status_code=404)
-        form = await typed(request) if request.method == 'POST' else {}
-        if action == 'regenerate':
-            try:
-                machine = request.query_params.get('machine') or first_node(person)
-                configured = await ask('GET', '/turnstile/machines/' + quote(machine, safe='') + '/settings', person.key)
-                if not configured.is_success:
-                    return await voice_admin_page(request, person, 'Voice configuration cannot be checked. Try again when compute is ready.', failed=True)
-                pending = [setting for program in configured.json()['programs'] if program['program'] == 'voice'
-                           for setting in program['settings'] if setting['name'] in ('profiles', 'greetings')
-                           and setting.get('changed') and setting['changed']['value'] != setting['value']]
-                if pending:
-                    return await voice_admin_page(request, person, 'Voice has not reported the saved speaker or greeting changes yet. Wait, refresh status, then regenerate.', failed=True)
-            except ServiceUnavailable:
-                return await voice_admin_page(request, person, 'Compute is unavailable. Previous recordings remain on the control node.', failed=True)
-        try:
-            more = {}
-            if action == 'preview':
-                try:
-                    speaker = int(form.get('speaker', ''))
-                except ValueError:
-                    return Response('Choose a voice.', status_code=400)
-                more['json'] = {'speaker': speaker, 'text': form.get('text', '')}
-            elif action == 'recordings':
-                more['params'] = {'name': request.query_params.get('name', '')}
-            result = await voice_admin_request(person, action, request.method, **more)
-        except httpx.HTTPError:
-            if action != 'regenerate':
-                return Response('Voice service is unavailable. Try again when compute is ready.', status_code=503)
-            return await voice_admin_page(request, person, 'Greeting regeneration did not finish. The previous recordings remain available; refresh status before retrying.', failed=True)
-        if result.is_success:
-            if action == 'regenerate':
-                return go('/system/voice?said=' + quote('Regenerated all greetings and saved the complete set on the control node.'))
-            return Response(result.content, media_type='audio/wav', headers={'cache-control': 'no-store'})
+    def voice_refusal(result: httpx.Response) -> Response:
+        """What Voice said when it refused an administration action, as the suite's error."""
         message = 'Voice could not complete that action (HTTP ' + str(result.status_code) + ').'
         try:
             code = result.json().get('error', {}).get('code', '')
@@ -3935,9 +3920,74 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 message += ' ' + code.replace('_', ' ') + '.'
         except (ValueError, AttributeError):
             pass
-        if action == 'regenerate':
-            return await voice_admin_page(request, person, message, failed=True)
-        return Response(message, status_code=result.status_code)
+        status = 422 if result.status_code == 400 else result.status_code if 400 < result.status_code < 500 else 503
+        return suite_errors.error_response(status, API_CODES.get(status, 'dependency_unavailable'), message)
+
+    async def voice_recordings(request: Request, person: Person) -> Response:
+        """`GET /system/voice/recordings?name=…`: one recorded greeting as the control node holds it (audio/wav), for
+        Voice settings' players; it plays while compute is off."""
+        if 'manage-settings' not in person.can:
+            return Response('Your account may not manage voice.', status_code=403)
+        try:
+            result = await voice_admin_request(person, 'recordings', params={'name': request.query_params.get('name', '')})
+        except httpx.HTTPError:
+            return Response('Voice service is unavailable. Try again when compute is ready.', status_code=503)
+        if result.is_success:
+            return Response(result.content, media_type='audio/wav', headers={'cache-control': 'no-store'})
+        return Response('Voice could not complete that action (HTTP ' + str(result.status_code) + ').', status_code=result.status_code)
+
+    async def voice_preview_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/system/voice/preview` with `{"speaker": number, "text": …}`: one spoken preview from Voice's CPU
+        synthesis on compute, as `{"audio": base64 WAV}`. The chosen voice is not changed. Needs `manage-settings`."""
+        import base64
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage voice.")
+        try:
+            body = json.loads(await request.body() or b'{}')
+        except ValueError:
+            body = None
+        speaker = body.get('speaker') if isinstance(body, dict) else None
+        if isinstance(speaker, str) and speaker.strip().isdigit():
+            speaker = int(speaker)
+        if not isinstance(speaker, int) or isinstance(speaker, bool) or not isinstance(body.get('text', ''), str):
+            return suite_errors.error_response(422, "validation_failed", "Choose a voice.", {"fields": {"speaker": "Choose a voice."}})
+        try:
+            result = await voice_admin_request(person, 'preview', 'POST', json={'speaker': speaker, 'text': body.get('text', '')})
+        except httpx.HTTPError:
+            return suite_errors.error_response(503, "dependency_unavailable", "Voice service is unavailable. Try again when compute is ready.")
+        if not result.is_success:
+            return voice_refusal(result)
+        return JSONResponse({'audio': base64.b64encode(result.content).decode()}, headers={'cache-control': 'no-store'})
+
+    async def voice_regenerate_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/system/voice/regenerate` (`{"machine"}` optional, the first node by default): regenerate every
+        greeting and save the complete set on the control node. Refused (409) until Voice has reported the saved speaker
+        and greeting changes; the previous recordings stay when it fails. Needs `manage-settings`."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage voice.")
+        try:
+            body = json.loads(await request.body() or b'{}')
+        except ValueError:
+            body = {}
+        machine = (body.get('machine') if isinstance(body, dict) else '') or first_node(person)
+        try:
+            configured = await ask('GET', '/turnstile/machines/' + quote(str(machine), safe='') + '/settings', person.key or '')
+            if not configured.is_success:
+                return suite_errors.error_response(503, "dependency_unavailable", 'Voice configuration cannot be checked. Try again when compute is ready.')
+            pending = [setting for program in configured.json()['programs'] if program['program'] == 'voice'
+                       for setting in program['settings'] if setting['name'] in ('profiles', 'greetings')
+                       and setting.get('changed') and setting['changed']['value'] != setting['value']]
+            if pending:
+                return suite_errors.error_response(409, "conflict", 'Voice has not reported the saved speaker or greeting changes yet. Wait, refresh status, then regenerate.')
+        except ServiceUnavailable:
+            return suite_errors.error_response(503, "dependency_unavailable", 'Compute is unavailable. Previous recordings remain on the control node.')
+        try:
+            result = await voice_admin_request(person, 'regenerate', 'POST')
+        except httpx.HTTPError:
+            return suite_errors.error_response(503, "dependency_unavailable", 'Greeting regeneration did not finish. The previous recordings remain available; refresh status before retrying.')
+        if not result.is_success:
+            return voice_refusal(result)
+        return JSONResponse({'said': 'Regenerated all greetings and saved the complete set on the control node.'})
 
     async def settings_inventory(person):
         """Read override evidence from every configured authority without waking nodes."""
@@ -4181,7 +4231,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """`POST /api/v1/settings/{program}`: save one program's typed values, or take one change away.
 
         The body is `{"values": {name: text or true/false}, "services": [names], "reset": name}`; only values that
-        differ from what holds now are sent on, as the settings forms do. LoadCoach, Spotter, Voice and Wake
+        differ from what holds now are sent on, as the settings forms do. The voice gateway's (`voice-gateway`) are its
+        Hermes choices and capacity, as Voice settings shows them. LoadCoach, Spotter, Voice and Wake
         (`machines`) are saved on one node, named by `"node"` (Compute nodes, Downloads and credentials). A value the setting cannot take is 422 `validation_failed`
         with `details.fields`."""
         program = request.path_params["program"]
@@ -4193,8 +4244,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             body = None
         node = body.get('node', '') if isinstance(body, dict) else ''
         on_node = ('loadcoach', 'spotter', 'voice', 'machines')
-        if not isinstance(node, str) or program == 'voice-gateway' or bool(node) != (program in on_node):
-            return suite_errors.error_response(400, "bad_request", "That program's settings are saved on its own page." if not node
+        if not isinstance(node, str) or bool(node) != (program in on_node):
+            return suite_errors.error_response(400, "bad_request", "Name the node these settings are saved on." if not node
                                                else "Only LoadCoach, Spotter, Voice and Wake are saved on a node.")
         settings_path = "/turnstile/machines/" + quote(node, safe="") + "/settings" if node else "/loadcoach/settings"
         values, services, reset = (body.get('values', {}), body.get('services'), body.get('reset', '')) if isinstance(body, dict) else (None, None, None)
@@ -4214,7 +4265,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if settings is None:
             return suite_errors.error_response(404, "not_found", "No service by that name reports settings here.")
         models: list[str] = []
-        if program == 'voice':
+        if program in ('voice', 'voice-gateway'):
             catalog = await api_fetch(person, "/v1/models")
             if isinstance(catalog, Response):
                 return catalog
@@ -4227,6 +4278,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return suite_errors.error_response(422, "validation_failed", str(why))
         if not asked:
             return JSONResponse({'said': 'Nothing was changed.', 'changed': []})
+        if program == 'voice-gateway' and asked.get('telephone') is not None:
+            try:
+                voice_settings.validate_telephone(asked['telephone'])
+            except ValueError as why:
+                return suite_errors.error_response(422, "validation_failed", str(why))
         answer = await ask("POST", settings_path + "/" + quote(program, safe=""), person.key, json=asked)
         if answer.status_code not in (200, 202):
             try:
@@ -4789,7 +4845,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         async def compute_nodes_back(request: Request, person: Person, said: str = "", failed: bool = False, **unused: Any) -> Response:
             """Compute nodes is a React page now (phase 11): a refused node form goes back there with its message."""
             return go('/compute-nodes?' + urlencode({'machine': selected_machine or first_node(person), 'said': said, **({'failed': '1'} if failed else {})}))
-        render_settings = voice_admin_page if voice_return else compute_nodes_back if node_return else settings_page
+        async def voice_back(request: Request, person: Person, said: str = "", failed: bool = False, **unused: Any) -> Response:
+            """Voice settings is a React page now (phase 11): a refused Voice form goes back there with its message."""
+            return go('/system/voice?' + urlencode({'said': said, **({'failed': '1'} if failed else {})}))
+        render_settings = voice_back if voice_return else compute_nodes_back if node_return else settings_page
         destination = '/system/voice' if voice_return else '/compute-nodes' if node_return else '/settings'
         if selected_machine and program not in ("loadcoach", "spotter", 'voice', 'machines'):
             return Response("Only LoadCoach and Spotter use a host selection.", status_code=400)
@@ -7002,12 +7061,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/voice/browser/config', voice_config),
             route('/voice/browser/sessions', voice_start, 'POST'),
             WebSocketRoute('/voice/browser/sessions/{sid}/stream', voice_stream),
-            route('/system/voice', voice_admin_page),
+            route('/system/voice', web_page),
             route('/system/voice/telephone', voice_telephone_page),
             route('/system/voice/telephone/{action}', voice_telephone_do, 'POST'),
             route('/system/voice/status', web_page),  # moved to the React console; before `{action}`, which would take it
-            route('/system/voice/{action}', voice_admin_do),
-            route('/system/voice/{action}', voice_admin_do, 'POST'),
+            route('/system/voice/recordings', voice_recordings),
             route("/compute-nodes", web_page),  # moved to the React console (phase 11)
             route('/settings/image', web_page),  # moved to the React console; before `{section}`
             route('/settings/retention/prune-log', prune_event_log, 'POST'),
@@ -7132,6 +7190,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/status", for_api(status_api)),
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),
+            Route("/api/v1/system/voice", for_api(voice_settings_api)),
+            Route("/api/v1/system/voice/preview", for_api(voice_preview_api), methods=["POST"]),
+            Route("/api/v1/system/voice/regenerate", for_api(voice_regenerate_api), methods=["POST"]),
             Route("/api/v1/log", for_api(log_api)),
             Route("/api/v1/log/choices", for_api(log_choices_api)),
             Route("/api/v1/chat", for_api(chat_api)),

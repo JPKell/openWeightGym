@@ -18,8 +18,10 @@ export const sectionId = (section: SettingsSection) => `settings-section-${secti
  * (`invalid` first clears the page's filters). General settings, the other settings groups and the pages that
  * hold a few settings of their own (Allowances …) use it.
  */
-export function useSectionSaves({ node, refetch, invalid: clear }: {
+export function useSectionSaves({ node, nodeFor, refetch, invalid: clear }: {
   node?: { node: string };
+  /** Where each service saves, when they differ (Voice on its node, the voice gateway on the control node). */
+  nodeFor?: (program: string) => { node?: string };
   refetch: () => Promise<unknown>;
   invalid?: () => void;
 }) {
@@ -67,7 +69,7 @@ export function useSectionSaves({ node, refetch, invalid: clear }: {
         const body = saveBody(one.settings, drafts);
         if (!Object.keys(body.values).length && !body.services) continue;
         program = one.program;
-        const answer = await saveProgram(one.program, { ...body, ...node });
+        const answer = await saveProgram(one.program, { ...body, ...node, ...nodeFor?.(one.program) });
         said = answer.said;
         sent.push(...one.settings.map(draftKey));
         saved++;
@@ -93,7 +95,7 @@ export function useSectionSaves({ node, refetch, invalid: clear }: {
     setBusy(section.key);
     status(section.key, { tone: 'muted', text: 'Reverting…' });
     try {
-      const answer = await saveProgram(row.program, { reset: row.name, ...node });
+      const answer = await saveProgram(row.program, { reset: row.name, ...node, ...nodeFor?.(row.program) });
       setDrafts((before) => { const { [draftKey(row)]: _, ...rest } = before; return rest; });
       await refetch();
       status(section.key, { tone: 'success', text: answer.said === 'Saved.' ? `${row.label} now holds the value in its file.` : answer.said });

@@ -48,7 +48,9 @@ def test_every_service_combination_keeps_navigation_consistent(images, speech, a
 
 def navigation_of(server):
     """The console's navigation as its shell reads it, as text to look for links in."""
-    return server.get('/api/v1/shell?path=/settings').text
+    shell = server.get('/api/v1/shell?path=/settings').json()
+    shell.pop('migrated', None)  # the pages the React console answers, not links
+    return json.dumps(shell, separators=(',', ':'))
 
 
 def save_services(server, **choices):

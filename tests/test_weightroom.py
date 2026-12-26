@@ -1413,6 +1413,18 @@ def test_with_loadcoach_down_and_the_machine_up_someone_can_still_sign_in_and_st
     assert landed(sign_in(browser, "pat")) and "compute is not answering" in browser.get("/account").text
 
 
+def voice_rows(browser, query=""):
+    """Voice settings' rows by name, as the React page reads them from `GET /api/v1/system/voice`."""
+    found = browser.get("/api/v1/system/voice" + query).json()
+    sections = [section for profile in found["profiles"] for section in profile["sections"]] + found["gateway"]
+    return {row["name"]: row for section in sections for program in section["programs"] for row in program["settings"]}
+
+
+def choices(row):
+    """A select row's (value, label) pairs."""
+    return [(choice["value"], choice["label"]) for choice in row["choices"]]
+
+
 def test_voice_settings_edit_single_profile_fields_and_named_speaker(desk, tmp_path):
     from copy import deepcopy
     from loadcoach.settings import Changes, said
@@ -1430,40 +1442,40 @@ def test_voice_settings_edit_single_profile_fields_and_named_speaker(desk, tmp_p
                                    voices="/models/kokoro-multi-lang-v1_0/voices.bin"))
     store.seen("voice", said(original, original, {}))
     sign_in(browser, "jordan")
-    page = browser.get("/system/voice?open=voice").text
-    assert 'name="value-profiles"' not in page
-    assert 'name="value-profiles.default.model"' in page
-    assert 'name="value-profiles.default.model" class="form-select"' in page
-    assert '<option value="small" selected>small</option>' in page
-    assert '<option value="alternate">alternate</option>' in page
-    assert '<option value="not-allowed"' not in page
-    assert 'name="value-profiles.default.system_prompt"' in page
-    assert 'name="value-profiles.default.speaker" class="form-select"' in page
-    assert '<option value="3" selected>3 — af_heart</option>' in page
-    assert '<option value="53">53 — em_santa</option>' in page
-    assert 'name="value-profiles.default.modes"' in page
+    assert browser.get("/system/voice").status_code == 200  # the React page
+    rows = voice_rows(browser)
+    assert "profiles" not in rows
+    model = rows["profiles.default.model"]
+    assert model["control"] == "select" and model["value"] == "small"
+    assert set(choices(model)) == {("small", "small"), ("alternate", "alternate")}  # not-allowed is not offered
+    assert rows["profiles.default.system_prompt"]["control"] == "multiline"
+    speaker = rows["profiles.default.speaker"]
+    assert speaker["control"] == "select" and speaker["value"] == "3"
+    assert ("3", "3 — af_heart") in choices(speaker) and ("53", "53 — em_santa") in choices(speaker)
+    assert rows["profiles.default.modes"]["control"] == "select"
 
     saved = browser.post("/settings/voice", data={"value-profiles.default.speaker": "20",
         "value-profiles.default.model": "alternate",
         "value-profiles.default.system_prompt": 'Say "hello".\nKeep it short.',
         "value-profiles.default.max_output_tokens": "64", "value-idle_seconds": "60"})
-    assert saved.status_code == 200 and "Saved." in saved.text
+    assert saved.status_code == 200 and "said=Saved." in str(saved.url)
     changed = store.of("voice")
     assert changed["idle_seconds"] == 60
     assert changed["profiles"]["default"] == {**profile, "speaker": 20, "model": "alternate",
         "system_prompt": 'Say "hello".\nKeep it short.', "max_output_tokens": 64}
     assert changed["profiles"]["spare"] == original["profiles"]["spare"]
-    assert '<option value="20" selected>20 — bf_alice</option>' in saved.text
-    assert 'value="profiles.default.speaker"' in saved.text  # individual reset
-    assert 'value="profiles.default.modes"' not in saved.text  # unchanged field has no reset
-    assert "voice has not taken it up yet." not in saved.text
+    rows = voice_rows(browser)
+    assert rows["profiles.default.speaker"]["value"] == "20" and ("20", "20 — bf_alice") in choices(rows["profiles.default.speaker"])
+    assert rows["profiles.default.speaker"]["changed"]  # individual reset
+    assert not rows["profiles.default.modes"]["changed"]  # unchanged field has no reset
+    assert rows["profiles.default.speaker"]["pending_since"] is None
 
     # Refused input leaves every change intact, including another valid field in this form.
     for field, value in (("speaker", "999"), ("speaker", "true"), ("max_output_tokens", "0"),
                          ("modes", '["unknown"]'), ("model", ""), ("model", "not-allowed"), ("model", "missing")):
         refused = browser.post("/settings/voice", data={"value-profiles.default." + field: value,
                                                        "value-idle_seconds": "10"})
-        assert refused.status_code == 400
+        assert "failed=1" in str(refused.url)
         assert store.of("voice") == changed
 
     # Reset one field after it took effect, before the service reports the reset.
@@ -1472,14 +1484,13 @@ def test_voice_settings_edit_single_profile_fields_and_named_speaker(desk, tmp_p
     store.seen("voice", said(running, original, {}))
     reset = browser.post("/settings/voice", data={"reset": "profiles.default.speaker"})
     assert reset.status_code == 200
-    assert '<option value="3" selected>3 — af_heart</option>' in reset.text
-    assert "voice has not taken it up yet." not in reset.text
+    assert voice_rows(browser)["profiles.default.speaker"]["value"] == "3"
     assert store.of("voice")["profiles"]["default"]["speaker"] == 3
     assert store.of("voice")["profiles"]["default"]["max_output_tokens"] == 64
     running = deepcopy(original)
     running.update(store.of("voice"))
     store.seen("voice", said(running, original, {}))
-    assert "It is in force." not in browser.get("/system/voice?open=voice").text
+    assert all(row["pending_since"] is None for row in voice_rows(browser).values())
     for name in ("system_prompt", "max_output_tokens", "model"):
         assert browser.post("/settings/voice", data={"reset": "profiles.default." + name}).status_code == 200
     assert store.of("voice") == {"idle_seconds": 60}
@@ -1512,19 +1523,19 @@ def test_hermes_settings_are_separate_editable_and_keep_machine_credentials_read
     store.seen("voice-gateway", said(original, original, {}))
     compute_store.seen("voice", said({"profiles": {"default": {"model": "small"}}}, {}, {}))
     sign_in(browser, "jordan")
-    page = browser.get("/system/voice?open=voice-gateway").text
-    assert 'name="value-hermes_model" class="form-select"' in page
-    assert 'Gateway default — small' in page
-    assert '<option value="alternate">alternate</option>' in page
-    assert '<option value="not-allowed"' not in page
-    assert 'name="value-hermes_system_prompt"' in page
-    assert 'name="value-hermes"' not in page
-    assert 'Conversation profile' in page and 'Hermes agent' in page and 'Hermes and capacity' in page  # task cards, not catalogue sections
+    rows = voice_rows(browser)
+    assert rows["hermes_model"]["control"] == "select"
+    assert choices(rows["hermes_model"])[0] == ("", "Gateway default — small")
+    assert set(choices(rows["hermes_model"])[1:]) == {("small", "small"), ("alternate", "alternate")}
+    assert rows["hermes_system_prompt"]["control"] == "multiline"
+    assert "hermes" not in rows
+    found = browser.get("/api/v1/system/voice").json()
+    assert [section["title"] for section in found["gateway"]][:1] == ["Hermes"]  # task cards, not catalogue sections
     saved = browser.post("/settings/voice-gateway", data={"value-hermes_model": "alternate",
         "value-hermes_system_prompt": 'You are Jeeves.\nSay "sir".', "value-hermes_context_tokens": "4096",
         "value-hermes_max_turns": "4", "value-hermes_max_output_tokens": "256", "value-hermes_reasoning_effort": "low",
         "value-hermes": 'python = "/evil/python"'})
-    assert saved.status_code == 200 and 'Saved.' in saved.text
+    assert saved.status_code == 200 and "said=Saved." in str(saved.url)
     changed = store.of("voice-gateway")
     assert changed == dict(hermes_model="alternate", hermes_system_prompt='You are Jeeves.\nSay "sir".',
                           hermes_context_tokens=4096, hermes_max_turns=4, hermes_max_output_tokens=256,
@@ -1532,9 +1543,12 @@ def test_hermes_settings_are_separate_editable_and_keep_machine_credentials_read
     assert compute_store.of("voice") == {}
     for field, value in (("model", "not-allowed"), ("max_turns", "0"), ("context_tokens", "false"),
                          ("max_output_tokens", "-1"), ("reasoning_effort", "unknown")):
-        assert browser.post("/settings/voice-gateway", data={"value-hermes_" + field: value}).status_code == 400
+        assert "failed=1" in str(browser.post("/settings/voice-gateway", data={"value-hermes_" + field: value}).url)
         assert store.of("voice-gateway") == changed
-    assert browser.post("/settings/voice-gateway", data={"reset": "hermes_model"}).status_code == 200
+        refused = browser.post("/api/v1/settings/voice-gateway", json={"values": {"hermes_" + field: value}})
+        assert refused.status_code == 422 and refused.json()["error"]["code"] == "validation_failed"
+        assert store.of("voice-gateway") == changed
+    assert browser.post("/api/v1/settings/voice-gateway", json={"reset": "hermes_model"}).status_code == 200
     assert "hermes_model" not in store.of("voice-gateway")
     assert store.of("voice-gateway")["hermes_max_turns"] == 4
 

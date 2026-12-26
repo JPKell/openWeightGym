@@ -13,7 +13,7 @@ from starlette.testclient import TestClient
 from front_helpers import Signed, caller, door, machine_key, Later, turnstile_to
 from loadcoach.settings import Changes, said
 from test_voice_prompt_recordings import bundle
-from test_weightroom import GROUPS, Switch, sign_in
+from test_weightroom import voice_rows, GROUPS, Switch, sign_in
 from loadcoach.app import build_app as build_loadcoach
 from loadcoach.config import Config
 from loadcoach.users import Users
@@ -173,7 +173,8 @@ def test_voice_pages_permissions_configuration_download_and_previews(tmp_path):
         sign_in(client, 'pat')
         assert client.get('/voice').status_code == 403
         assert client.get('/system/voice').status_code == 403
-        assert client.post('/system/voice/regenerate').status_code == 403
+        assert client.get('/api/v1/system/voice').status_code == 403
+        assert client.post('/api/v1/system/voice/regenerate', json={}).status_code == 403
         assert not calls
         users.change('pat', own={'add': ['front-voice']})
         chat = client.get('/voice')
@@ -192,72 +193,60 @@ def test_voice_pages_permissions_configuration_download_and_previews(tmp_path):
         calls.clear()
         assert client.get('/voice/desktop').status_code in (200, 503)  # the React console's (503 until built); its text is in VoiceDesktop.tsx
         sign_in(client, 'jordan')
-        page = client.get('/system/voice')
-        assert page.status_code == 200 and 'Voice settings' in page.text
-        assert 'Preview a voice' in page.text and 'af_heart' in page.text
-        assert page.text.count('src="/system/voice/recordings?name=') == len(prompts.TEXTS)
-        assert 'name="value-greetings.ready"' in page.text
-        for method, path in [('get', '/system/voice/recordings?name=ready'), ('post', '/system/voice/preview')]:
-            result = getattr(client, method)(path, **({'data': {'speaker': '3', 'text': 'Hello'}} if method == 'post' else {}))
-            assert result.status_code == 200 and result.content.startswith(b'RIFF')
-        assert client.post('/system/voice/regenerate').url.path == '/system/voice'
+        assert client.get('/system/voice').status_code == 200  # the React page
+        found = client.get('/api/v1/system/voice').json()
+        assert ('20', '20 — bf_alice') in [(one['value'], one['label']) for one in found['speakers']]
+        assert found['greeting_names'] == list(prompts.TEXTS) and found['greetings']['source'] == 'Cached on the control node'
+        rows = voice_rows(client)
+        assert 'greetings.ready' in rows
+        recording = client.get('/system/voice/recordings?name=ready')
+        assert recording.status_code == 200 and recording.content.startswith(b'RIFF')
+        preview = client.post('/api/v1/system/voice/preview', json={'speaker': 3, 'text': 'Hello'})
+        assert preview.status_code == 200 and base64.b64decode(preview.json()['audio']).startswith(b'RIFF')
+        assert client.post('/api/v1/system/voice/preview', json={'speaker': 'nobody'}).status_code == 422
+        regenerated = client.post('/api/v1/system/voice/regenerate', json={})
+        assert regenerated.status_code == 200 and 'Regenerated all greetings' in regenerated.json()['said']
         saved = client.post('/settings/voice', data={'return_to': 'voice', 'value-greetings.ready': 'Hello again.'})
         assert saved.url.path == '/system/voice' and changes.of('voice')['greetings']['ready'] == 'Hello again.'
         before_calls = sum(request.url.path == '/admin/regenerate' for request in calls)
-        waiting = client.post('/system/voice/regenerate')
-        assert waiting.status_code == 400 and 'not reported the saved' in waiting.text
+        waiting = client.post('/api/v1/system/voice/regenerate', json={})
+        assert waiting.status_code == 409 and 'not reported the saved' in waiting.json()['error']['message']
         assert sum(request.url.path == '/admin/regenerate' for request in calls) == before_calls
         before = deepcopy(changes.of('voice'))
-        bad = client.post('/settings/voice', data={'return_to': 'voice', 'value-greetings.ready': ''})
-        assert bad.status_code == 400 and '1 to 300' in bad.text
+        bad = client.post('/api/v1/settings/voice', json={'node': found['machine'], 'values': {'greetings.ready': ''}})
+        assert bad.status_code == 422 and '1 to 300' in bad.json()['error']['message']
+        assert 'failed=1' in str(client.post('/settings/voice', data={'return_to': 'voice', 'value-greetings.ready': ''}).url)
         assert changes.of('voice') == before
-        reset = client.post('/settings/voice', data={'return_to': 'voice', 'reset': 'greetings.ready'})
+        reset = client.post('/api/v1/settings/voice', json={'node': found['machine'], 'reset': 'greetings.ready'})
         assert reset.status_code == 200 and changes.of('voice') == {}
         # CSRF does not reach the gateway.
         before = len(calls)
-        assert client.post('/system/voice/regenerate', headers={'origin': 'https://other.test'}).status_code == 403
+        assert client.post('/api/v1/system/voice/regenerate', json={}, headers={'origin': 'https://other.test'}).status_code == 403
         assert len(calls) == before
         # Compute outage still leaves the gateway and cached recordings visible.
         switch.off = True
-        offline = client.get('/system/voice')
-        assert offline.status_code == 200 and 'compute is not answering' in offline.text and 'Recorded greetings' in offline.text
-
+        offline = client.get('/api/v1/system/voice')
+        assert offline.status_code == 200 and 'unavailable' in offline.json()['problem'] and offline.json()['greetings']
 
 def test_voice_admin_browser_preview_edit_and_mobile_layout(tmp_path):
     from playwright.sync_api import sync_playwright, expect
     app, changes, original, calls, users, switch = voice_panel(tmp_path)
     with TestClient(app) as server, sync_playwright() as engine:
         sign_in(server, 'jordan')
-        browser = engine.chromium.launch(headless=True, args=["--disable-gpu"])
-        context = browser.new_context(viewport={'width': 1440, 'height': 1100})
+        from test_console_browser import browser_context
+        browser, page = browser_context(engine, server)
         errors = []
-        page = context.new_page()
         page.on('pageerror', lambda problem: errors.append(str(problem)))
-        def serve(route):
-            if route.request.url.split('?', 1)[0] == 'http://voice.test/strip/stream':
-                from front_helpers import serve_browser_request
-                return serve_browser_request(server, 'http://voice.test', route)
-            request = route.request
-            headers = {'HX-Request': request.headers.get('hx-request', 'false')}
-            if request.headers.get('content-type'):
-                headers['content-type'] = request.headers['content-type']
-            response = server.request(request.method, request.url.replace('http://voice.test', ''),
-                                      content=request.post_data_buffer, headers=headers)
-            route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content)
-        context.route('http://voice.test/**', serve)
         assert '250.0' in server.get('/api/v1/voice/status').text  # Voice status is the React console's; its timings come from here
-        page.goto('http://voice.test/system/voice')
+        page.goto('http://console.test/system/voice')
         page.select_option('#preview-speaker', '20')
         page.fill('#preview-text', 'A different preview.')
         page.get_by_role('button', name='Generate preview', exact=True).click()
         expect(page.locator('[data-preview-audio]')).to_be_visible()
         assert any(request.url.path == '/admin/preview' and b'A different preview.' in request.content for request in calls)
-        speech = page.locator('[data-card-key="settings:Speech"]')
-        if not speech.get_attribute('open') == '':
-            speech.locator(':scope > summary').click()
         page.locator('[name="value-greetings.ready"]').fill('Welcome from the browser.')
-        page.get_by_role('button', name='Save speech', exact=True).click()
-        expect(page.locator('.said')).to_contain_text('Saved.')
+        page.get_by_role('button', name='Save voice and greetings', exact=True).click()
+        expect(page.get_by_role('status').filter(has_text='Saved.')).to_be_visible()
         assert changes.of('voice')['greetings']['ready'] == 'Welcome from the browser.'
         images = Path('data/voice-admin-previews'); images.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(images / 'desktop.png'), full_page=True)

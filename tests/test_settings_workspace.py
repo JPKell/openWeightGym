@@ -70,15 +70,6 @@ def test_general_saves_only_what_differs_and_names_a_refused_field(desk):
     assert elsewhere.status_code == 403
 
 
-def test_existing_settings_surfaces_share_the_same_workspace(desk):
-    browser, _, _ = desk
-    sign_in(browser, 'jordan')
-    for path in ('/system/voice',):
-        response = browser.get(path)
-        assert response.status_code == 200
-        assert 'data-settings-workspace' in response.text, path
-
-
 def test_catalogue_page_filter_preserves_owner_and_native_form_contract():
     programs = [{'program':'turnstile', 'settings':[
         {'name':'wait','value':180,'when':'now'}, {'name':'keep_days','value':90,'when':'now'},

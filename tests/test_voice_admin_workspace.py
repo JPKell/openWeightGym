@@ -19,8 +19,7 @@ def test_multiple_profile_edits_and_resets_preserve_other_profiles(tmp_path):
     changes.seen('voice', said(original, original, {}))
     with TestClient(app) as client:
         sign_in(client, 'jordan')
-        page = client.get('/system/voice')
-        assert 'data-voice-panel="support"' in page.text
+        assert [one['id'] for one in client.get('/api/v1/system/voice').json()['profiles']] == ['default', 'support']
         changed = client.post('/settings/voice', data={'return_to':'voice', 'value-profiles.support.max_output_tokens':'512'})
         assert changed.status_code == 200
         profiles = changes.of('voice')['profiles']
@@ -29,7 +28,7 @@ def test_multiple_profile_edits_and_resets_preserve_other_profiles(tmp_path):
         assert client.post('/settings/voice', data={'return_to':'voice', 'reset':'profiles.support.max_output_tokens'}).status_code == 200
         assert 'profiles' not in changes.of('voice')
         refused = client.post('/settings/voice', data={'return_to':'voice','value-profiles.support.max_output_tokens':'0'})
-        assert refused.status_code == 400
+        assert 'failed=1' in str(refused.url)
         assert not changes.of('voice')
 
 
@@ -80,8 +79,8 @@ def test_settings_card_save_retains_other_card_draft_and_selection(tmp_path):
         page.goto('http://console.test/system/voice')
         page.locator('[name="value-profiles.default.system_prompt"]').fill('Unsent conversation draft')
         page.locator('[name="value-greetings.ready"]').fill('Saved greeting')
-        page.get_by_role('button',name='Save speech',exact=True).click()
-        playwright.expect(page.locator('.said')).to_contain_text('Saved.')
+        page.get_by_role('button',name='Save voice and greetings',exact=True).click()
+        playwright.expect(page.get_by_role('status').filter(has_text='Saved.')).to_be_visible()
         playwright.expect(page.locator('[name="value-profiles.default.system_prompt"]')).to_have_value('Unsent conversation draft')
         assert changes.of('voice')['greetings']['ready'] == 'Saved greeting'
         assert 'profiles' not in changes.of('voice')
@@ -103,7 +102,8 @@ def test_all_voice_pages_palettes_widths_poll_replacements_and_screenshots(tmp_p
             assert page.get_by_role('navigation',name='Voice administration').is_visible()
             for theme in ('light','dark'):
                 page.emulate_media(color_scheme=theme)
-                playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme',theme)
+                if name=='telephone':  # a Jinja page; the React console follows the colour scheme in its tokens
+                    playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme',theme)
                 for width in (1440,390,320):
                     page.set_viewport_size({'width':width,'height':1000})
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(name,theme,width)
@@ -161,8 +161,8 @@ def test_settings_reset_keeps_other_unsent_fields_in_the_same_card(tmp_path):
         sign_in(server,'jordan');browser,page=browser_context(engine,server)
         page.goto('http://console.test/system/voice')
         page.locator('[name="value-greetings.waiting"]').fill('Unsent waiting phrase')
-        page.locator('button[name="reset"][value="greetings.ready"]').click()
-        playwright.expect(page.locator('.said')).to_contain_text('Saved.')
+        page.locator('[data-setting-row="greetings.ready"]').get_by_role('button',name='Revert to file').click()
+        playwright.expect(page.get_by_role('status').filter(has_text='now holds the value in its file')).to_be_visible()
         playwright.expect(page.locator('[name="value-greetings.ready"]')).to_have_value(voice_settings.TEXTS['ready'])
         playwright.expect(page.locator('[name="value-greetings.waiting"]')).to_have_value('Unsent waiting phrase')
         browser.close()
@@ -175,8 +175,10 @@ def test_a_prompt_edit_saves_beside_the_flat_profile_entries_a_voice_report_carr
     profile = original['profiles']['default']
     with TestClient(app) as client:
         sign_in(client, 'jordan')
-        page = client.get('/system/voice').text
-        assert page.count('name="value-profiles.default.model"') == 1
+        assert client.get('/system/voice').status_code == 200
+        found = client.get('/api/v1/system/voice').json()
+        names = [row['name'] for profile in found['profiles'] for section in profile['sections'] for program in section['programs'] for row in program['settings']]
+        assert names.count('profiles.default.model') == 1
         form = {'return_to': 'voice', 'value-profiles.default.model': profile['model'],
                 'value-profiles.default.modes': '["direct"]', 'value-profiles.default.system_prompt': profile['system_prompt'] + '\n',
                 'value-profiles.default.max_output_tokens': str(profile['max_output_tokens']),

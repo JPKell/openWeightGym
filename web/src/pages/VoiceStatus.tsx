@@ -3,12 +3,13 @@ import { Alert, Badge, Card, PageHeader, Skeleton, StatTile } from '@jpkell/ui';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { shellQuery } from '../api';
-import { ButtonLink, Pills } from '../components/links';
+import { ButtonLink } from '../components/links';
 import { Sub, Table, Td, Th, Tr } from '../components/Table';
 import { TwoClickButton } from '../components/TwoClickButton';
 import { useAddressState } from '../hooks/address';
 import { usePolling } from '../hooks/polling';
 import { formatInstant, type TimePreferences } from '../time';
+import { VoiceTabs } from './voice/VoiceTabs';
 
 /** One way into voice (weightroom/voice_status_views.py `workspace`): browser, desktop, phone or Hermes. */
 export interface VoiceWay {
@@ -118,17 +119,12 @@ export function VoiceStatus() {
     }
     await queryClient.invalidateQueries({ queryKey: voiceStatusQuery.queryKey });
   };
-  const go = (href: string) => () => location.assign(href);
 
   return (
     <div data-voice-status>
       <PageHeader title="Voice status" actions={<ButtonLink href="/docs/modules/voice">Help</ButtonLink>} />
       <div className="mb-4">
-        <Pills label="Voice administration" items={[
-          { label: 'Settings', href: '/system/voice', current: false, go: go('/system/voice') },
-          { label: 'Telephone', href: '/system/voice/telephone', current: false, go: go('/system/voice/telephone') },
-          { label: 'Status', href: '/system/voice/status', current: true, go: () => undefined },
-        ]} />
+        <VoiceTabs current="status" />
       </div>
       <div className="said mb-3" role="status" aria-live="polite">
         {said && <Alert tone={said.failed ? 'danger' : 'success'} title={said.text} />}
