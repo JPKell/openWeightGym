@@ -1444,7 +1444,7 @@ clients, or they need a signature an app cannot make; sending one does nothing u
 `X-LoadCoach-Proxy-Seen`, `X-LoadCoach-Task`, `X-LoadCoach-Probe-ID`, `X-LoadCoach-Image-Owner`,
 `X-LoadCoach-Upscaler-Path`, `X-MirrorWall-Job`, `X-MirrorWall-Line`, `X-MirrorWall-Intermediate`,
 `X-SoundRoom-Job`, `X-SoundRoom-Line`, `X-Hermes-Session-Key`, `X-Twilio-Signature`,
-`X-Weightroom-Form-Return`, `X-Turnstile-Report-Cache`, `X-Forwarded-For`, `X-Real-IP` (believed only from the operator's own reverse proxy), and `X-Forwarded-Host` and
+`X-Turnstile-Report-Cache`, `X-Forwarded-For`, `X-Real-IP` (believed only from the operator's own reverse proxy), and `X-Forwarded-Host` and
 `X-Forwarded-Proto` (set by a reverse proxy; the realtime `ws_url` follows them). Roles are chosen
 with the `model` field, never a header. ToolLocker sends `X-Subscription-Token` only to the
 configured hosted search provider. `X-OWG-On-Behalf-Of` is issued by OWG for outbound

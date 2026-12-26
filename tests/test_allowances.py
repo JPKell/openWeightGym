@@ -169,7 +169,7 @@ def test_allowances_table_in_chromium(desk):
         page.on('pageerror',lambda error:errors.append(str(error)))
         def serve(route):
             request=route.request
-            if request.url.startswith('http://allowance.test/strip/stream'):
+            if request.url.startswith('http://allowance.test/api/v1/strip/stream'):
                 route.fulfill(status=204)  # A live SSE body never completes through TestClient's sync route bridge.
                 return
             response=browser.request(request.method,request.url.replace('http://allowance.test',''),content=request.post_data_buffer)

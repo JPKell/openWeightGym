@@ -94,6 +94,12 @@ jobs:
         run: scripts/audit.sh
       - uses: gitleaks/gitleaks-action@v2
         env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
+      # DEP-002: the image the front runs, built as `owg update` builds it, scanned for fixable HIGH/CRITICAL findings.
+      - name: Image scan
+        env: {NODE_AUTH_TOKEN: "${{ secrets.SUITE_NPM_TOKEN }}"}
+        run: |
+          docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t openweightgym:ci .
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed openweightgym:ci
 
   conformance:
     # Reports where the move stands (audit/migrate-openweightgym.md). It becomes a required check in

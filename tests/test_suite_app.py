@@ -82,7 +82,7 @@ def test_a_service_may_raise_its_limit():
 
 
 def test_without_the_policy_the_other_headers_still_go_and_a_page_keeps_its_own():
-    """Weight Room until phase 11: no suite Content-Security-Policy, every other header, the microphone allowed."""
+    """`policy=False`: no suite Content-Security-Policy, every other header, the microphone allowed."""
     app = suite_app.create(
         [
             Route("/page", lambda request: PlainTextResponse("page")),

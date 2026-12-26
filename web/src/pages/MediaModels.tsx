@@ -75,7 +75,8 @@ function Studio({ start }: { start: Start }) {
       return actual?.image_workflow ? { ...one, image_workflow: actual.image_workflow } : one;
     });
   }, [manage, copies, node, library]);
-  const ready = (!manage || inventory !== undefined || inventoryQuery.isError) && (libraryQuery.isSuccess || libraryQuery.isError);
+  // An account that sets models up lists them from the nodes, so it does not wait for the workflows (Mirrorwall may be down).
+  const ready = manage ? inventory !== undefined || inventoryQuery.isError : libraryQuery.isSuccess || libraryQuery.isError;
   const wanted = address.get('model'), wantedNode = address.get('model_node');
   const selected = ready ? models.find((one) => one.id === wanted && (!wantedNode || !one.node || one.node === wantedNode)) ?? models[0] ?? null : null;
   const available = selected ? catalogued(library, selected) : undefined;
@@ -213,7 +214,9 @@ function Studio({ start }: { start: Start }) {
       if (answer.kind === 'model-install' && answer.id) { window.location.assign(`/models?kind=image&install=${encodeURIComponent(answer.id)}`); return; }
       setupDrafts.current.delete(renamed ? JSON.stringify([setupNode, renamed.name]) : setupKey);
       setupDrafts.current.delete(setupKey);
-      await Promise.all([client.refetchQueries({ queryKey: ['media-inventory', media] }), client.refetchQueries({ queryKey: ['media-workflows', media] })]);
+      // The save is done: the workflows refresh in the background, so an unavailable Mirrorwall does not turn it into an error.
+      void client.invalidateQueries({ queryKey: ['media-workflows', media] });
+      await client.refetchQueries({ queryKey: ['media-inventory', media] });
       setSetupOpen(false);
       keepInAddress({ model: answer.name, model_node: setupNode });
       setStatus(renamed ? `Renamed from ${renamed.was} and saved. Workflow settings are preserved.` : 'Model setup saved. Workflow settings are preserved.');

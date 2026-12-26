@@ -26,7 +26,8 @@ app-builder brief.
 
 A `MIGRATED` address answers with `web/dist/index.html`, with a fresh style nonce in place of
 `__CSP_NONCE__` and the suite's strict Content-Security-Policy (SECURITY-006): no inline scripts or
-style attributes. Sign-in is phase 10's: the session cookie, `/auth/*`, and the safety token
+style attributes. Every other answer (the API, assets, icons, downloads, a plain-text refusal) gets the
+suite's default policy from `suite_app.finish`; a page that sets its own keeps it. Sign-in is phase 10's: the session cookie, `/auth/*`, and the safety token
 that `apiFetch` reads from `/auth/session`. A plain form posted from a React page (the Wake button)
 carries it as `csrf_token`. Without single sign-on, `/auth/session` answers for the console's own
 sign-in with an empty token: no token is checked then, only where the request came from.

@@ -474,19 +474,22 @@ def test_typed_requests_accept_and_refuse_exactly_what_the_handlers_did(tmp_path
 
 
 def test_every_route_declares_its_methods_and_answer_shape(tmp_path):
-    """GET routes still answer HEAD, and routes with a fixed answer name its model."""
-    from fastapi.routing import APIRoute
-
+    """GET routes still answer HEAD, and routes with a fixed answer name its model (read from the OpenAPI
+    document, which sees every route, included routers too)."""
     from spotter import api
 
     settings = Settings(services={"loadcoach": "loadcoach.service"}, database=str(tmp_path / "loadcoach.db"),
                         history=str(tmp_path / "spotter.db"), machine_key_file=str(tmp_path / "machine.key"))
     app = build_app(settings, httpx.AsyncClient())
-    routes = {route.path: route for route in app.routes if isinstance(route, APIRoute)}
-    assert routes["/spotter/now"].methods == {"GET", "HEAD"}
-    assert routes["/spotter/files/prepare"].response_model is api.Upload
-    assert routes["/spotter/files/{token}"].response_model is api.Received
-    assert routes["/spotter/power/{action}"].response_model is api.Power
+    paths = app.openapi()["paths"]
+
+    def answer(path, method):  # the schema a route's 200 answer names
+        return paths[path][method]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]
+
+    assert set(paths["/spotter/now"]) >= {"get", "head"}
+    assert answer("/spotter/files/prepare", "post") == api.Upload.__name__
+    assert answer("/spotter/files/{token}", "put") == api.Received.__name__
+    assert answer("/spotter/power/{action}", "post") == api.Power.__name__
     from loadcoach.suite_app import inferred_inputs
 
     assert inferred_inputs(app) == []

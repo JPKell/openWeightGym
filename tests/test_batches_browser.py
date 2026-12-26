@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 
 import pytest
 
@@ -83,7 +84,7 @@ def test_ledger_fits_themes_dialogs_and_retains_filters_during_refresh(records, 
             page.set_viewport_size({'width': width, 'height': 1000})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         dialog.get_by_role('button', name='Copy ID').click()
-        expect(dialog.get_by_role('status')).to_contain_text('copy')
+        expect(dialog.get_by_role('status')).to_have_text(re.compile(r'Batch ID copied\.|Clipboard unavailable'))  # as the browser allows
         page.keyboard.press('Escape')
         expect(page.get_by_role('dialog')).to_have_count(0)
         page.set_viewport_size({'width': 1440, 'height': 1000})

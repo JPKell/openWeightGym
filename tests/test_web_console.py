@@ -35,6 +35,22 @@ def test_a_moved_page_is_the_react_app_with_a_fresh_nonce_and_the_strict_policy(
     assert browser.get("/web/assets/index-abc.js").text == "console.log('shell')"
 
 
+def test_every_answer_carries_the_suites_strict_policy_and_a_page_keeps_its_own(built, desk):  # noqa: F811
+    """SECURITY-006 everywhere: what sets no policy of its own (the API, assets, icons, a refusal in plain text)
+    gets the suite's; the console's page keeps its nonce and the issuer's sign-in its policy without form-action."""
+    from suite_common.middleware import DEFAULT_CSP
+
+    browser = desk[0]
+    sign_in(browser, "jordan")
+    for path in ("/api/v1/shell?path=/status", "/web/assets/index-abc.js", "/static/favicon.svg", "/health"):
+        assert browser.get(path).headers["content-security-policy"] == DEFAULT_CSP, path
+    page = browser.get("/log").headers["content-security-policy"]
+    assert page.startswith(web_console.POLICY) and "style-src-elem 'self' 'nonce-" in page
+    browser.cookies.clear()
+    signing_in = browser.get("/sign-in").headers["content-security-policy"]
+    assert signing_in.startswith(web_console.ISSUER_POLICY) and "form-action" not in signing_in
+
+
 def test_a_moved_page_sends_someone_signed_out_to_sign_in(built, desk):  # noqa: F811
     browser = desk[0]
     answer = browser.get("/log", follow_redirects=False)
@@ -103,7 +119,7 @@ def test_the_strip_stream_sends_the_meters_as_json(desk):  # noqa: F811
     assert isinstance(meters, list) and all({"hostname", "href", "gpu", "memory_percent", "load"} <= set(meter) for meter in meters)
 
 
-def test_the_strip_meters_are_the_templates_bars():
+def test_the_strip_meters_are_the_hosts_bars():
     hosts = [
         {
             "hostname": "jpk-main",

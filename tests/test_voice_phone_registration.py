@@ -143,8 +143,9 @@ def test_phone_registration_browser_uses_sms_code_without_exposing_it(registrati
         assert code not in page.content()
         page.locator('#phone-verification-code').fill(code)
         page.get_by_role('button', name='Verify number', exact=True).click()
-        playwright.expect(page.locator('#phone-numbers')).to_contain_text('+15555550999')
-        assert page.locator('#phone-verification-code').count() == 0
+        # The pending number is already shown in the choice to verify: wait for the verified table.
+        playwright.expect(page.get_by_role('table', name='Verified phone numbers')).to_contain_text('+15555550999')
+        playwright.expect(page.locator('#phone-verification-code')).to_have_count(0)
         for width in (390, 320):
             page.set_viewport_size({'width': width, 'height': 1000})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')

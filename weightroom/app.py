@@ -49,7 +49,6 @@ import typer
 from markdown_it import MarkdownIt
 from markupsafe import Markup
 import uvicorn
-from weightroom.forms import refill, error_message
 from weightroom.model_catalogue import catalogue as model_catalogue
 from weightroom.cloud_views import accounts_view
 from weightroom.account_views import routes as account_routes, device_name, chat_models
@@ -1217,7 +1216,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         except (UnicodeError, ValueError):
             raise HTTPException(400, "Use a UTF-8 form with at most 4096 fields.") from None
         values.pop(console_auth_module.CSRF_FIELD, None)
-        request.state.form_values = values
         return values
 
     async def typed(request: Request) -> dict[str, str]:
@@ -1311,17 +1309,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     and answer.headers.get('content-type', '').split(';')[0] in ('', 'text/plain')):
                 answer = page(request, 'refused.html', person, status=answer.status_code,
                               why=answer.body.decode('utf-8'))
-            if request.method == 'POST' and answer.status_code == 303:
-                destination = urlsplit(urljoin(str(request.url), answer.headers.get('location', '')))
-                # A Jinja page is drawn in place, keeping what was typed; a React page shows `said` itself, at its own address.
-                if destination.netloc == request.url.netloc and 'failed' in parse_qs(destination.query) and not web_console.moved(destination.path):
-                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=observation.internal(app), client=tuple(request.client) if request.client else ('unknown', 0)), base_url=str(request.base_url)) as here:
-                        returned = await here.get(destination.path + '?' + destination.query,
-                                                  headers={'cookie': request.headers.get('cookie', ''), 'x-weightroom-form-return': '1'})
-                    if returned.headers.get('content-type', '').startswith('text/html'):
-                        answer = Response(returned.content, status_code=max(400, returned.status_code), media_type='text/html')
-            if answer.status_code >= 400 and answer.headers.get('content-type', '').startswith('text/html'):
-                answer = await retain_failed_form(request, answer)
             return answer
 
         return checked
@@ -1367,44 +1354,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 return suite_errors.error_response(503, "dependency_unavailable", "A node this needs is not answering; retrying.", {"dependency": "node"})
 
         return checked
-
-    async def retain_failed_form(request: Request, answer: Response) -> Response:
-        """A failed submission retains raw values, regardless of which handler rejected it."""
-        if getattr(answer, 'form_retained', False) or request.headers.get('x-weightroom-form-return') == '1' or not hasattr(answer, 'body'):
-            return answer
-        if request.method == 'POST':
-            values = getattr(request.state, 'form_values', None)
-            if values is None:
-                return answer
-        elif request.method == 'GET':
-            values = {key: request.query_params.getlist(key) for key in request.query_params}
-        else:
-            return answer
-        html = answer.body.decode('utf-8')
-        restored, found = refill(html, str(request.url), request.url.path, request.method, values)
-        if not found:
-            source = urlsplit(request.headers.get('referer', ''))
-            if source.netloc != request.url.netloc or not source.path:
-                return answer
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=observation.internal(app), client=tuple(request.client) if request.client else ('unknown', 0)), base_url=str(request.base_url)) as here:
-                original = await here.get(source.path + ('?' + source.query if source.query else ''),
-                                          headers={'cookie': request.headers.get('cookie', ''),
-                                                   'x-weightroom-form-return': '1'}, follow_redirects=True)
-            if original.status_code != 200 or not original.headers.get('content-type', '').startswith('text/html'):
-                return answer
-            restored, found = refill(original.text, str(request.url), request.url.path, request.method, values)
-            if not found:
-                return answer
-            message = error_message(html) or 'The form could not be submitted. Please check its values and try again.'
-            marker = '<main id="page-content"'
-            position = restored.find('>', restored.find(marker)) + 1
-            if position > 0 and marker in restored:
-                from html import escape
-                restored = restored[:position] + '<div class="alert alert-danger" role="alert">' + escape(message) + '</div>' + restored[position:]
-        answer.body = restored.encode('utf-8')
-        answer.headers['content-length'] = str(len(answer.body))
-        answer.headers['cache-control'] = 'no-store'
-        return answer
 
     # ---- signing in and out -----------------------------------------------------------------
 
@@ -7532,9 +7481,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     applied_observation_policy = apply_observation_policy(observation_log.db, settings)
     # Handle console failures before observation's generic JSON fallback, retaining its request ID.
     app.add_middleware(ExceptionMiddleware, handlers={Exception: server_error})
-    # Pages keep their inline scripts until the React console (phase 11), so no Content-Security-Policy yet;
+    # Every answer carries the suite's strict Content-Security-Policy (SECURITY-006); a page that sets its own
+    # (the React console's, with its style nonce; the issuer's, without form-action) keeps it.
     # Voice chat, Transcribe and voice recording use the microphone. Uploads are bounded by each route.
-    suite_app.finish(app, "weightroom", log=observation_log, max_body_bytes=None, policy=False,
+    suite_app.finish(app, "weightroom", log=observation_log, max_body_bytes=None,
                      permissions={"microphone": "(self)"})
     # Liveness and readiness in the suite's shape, ahead of every other route. No key: they name nothing.
     app.router.routes[:0] = suite_health.routes("weightroom", {"database": (lambda: observation_log.db.execute("SELECT 1").fetchone(), True)})

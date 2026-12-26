@@ -159,7 +159,6 @@ PACKAGES = ('turnstile', 'loadcoach', 'mirrorwall', 'soundroom', 'weightroom', '
 
 # Ordinary headers the code reads from requests that an app does not send to the API, each with the reason.
 NOT_APP_HEADERS = {
-    'cookie': 'console sign-in; the API takes a bearer key',
     'host': 'console and media-preview address checks',
     'if-none-match': 'the voice gateway caches its own prompt recordings',
     'origin': 'browser cross-origin checks on console and voice pages',

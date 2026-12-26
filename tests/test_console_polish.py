@@ -25,13 +25,13 @@ def test_image_editor_roundtrips_pinned_hardware_and_structured_defaults(desk, t
         page.goto('http://console.test/models/picture')
         assert page.locator('textarea').count() == 0
         page.get_by_role('link', name='Edit settings', exact=True).click()
-        playwright.expect(page.locator('#mw-name')).to_have_value('picture')
         page.locator('#studio-edit-model').click()  # the studio opens the model setup dialog
+        playwright.expect(page.locator('#mw-name')).to_have_value('picture')
         playwright.expect(page.locator('[data-hardware-mode][value="pin"]')).to_be_checked()
         playwright.expect(page.locator('#mw-default-width')).to_have_value('512')
         page.locator('#mw-default-width').fill('768')
         page.get_by_role('button', name='Save model', exact=True).click()
-        playwright.expect(page.locator('#mw-saved')).to_have_text('Saved.')
+        playwright.expect(page.locator('#studio-status')).to_have_text('Model setup saved. Workflow settings are preserved.')  # the dialog closes
         assert library.stored('picture')['gpus'] == ['A']
         assert library.stored('picture')['sdcpp']['defaults']['width'] == 768
         page.reload()

@@ -43,7 +43,7 @@ def test_log_link_opens_its_exact_recorded_host_with_no_invented_samples(telemet
         page.goto('http://console.test/log/' + str(number))
         for width in (768, 375):  # a long detail name stays clear of its value (QA-047)
             page.set_viewport_size({'width': width, 'height': 1000})
-            label = page.locator('dl.facts dt', has_text='machine_fingerprint')
+            label = page.locator('dl[data-entry-rest] dt', has_text='machine_fingerprint')
             gap = label.evaluate('(dt) => dt.nextElementSibling.getBoundingClientRect().left - dt.getBoundingClientRect().right + parseFloat(getComputedStyle(dt).paddingRight)')
             assert label.evaluate('(dt) => dt.scrollWidth <= dt.clientWidth') and gap >= 0, (width, gap)
         page.set_viewport_size({'width': 1440, 'height': 1000})

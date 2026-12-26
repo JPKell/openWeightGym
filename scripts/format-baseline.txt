@@ -322,7 +322,6 @@ tests/test_file_model_helpers.py
 tests/test_fit_browser.py
 tests/test_fit_page.py
 tests/test_fit_workspace.py
-tests/test_forms.py
 tests/test_front_artifacts.py
 tests/test_front_chat.py
 tests/test_front_https.py
@@ -639,7 +638,6 @@ weightroom/extraction_store.py
 weightroom/extraction_views.py
 weightroom/file_views.py
 weightroom/fit.py
-weightroom/forms.py
 weightroom/knowledge.py
 weightroom/knowledge_store.py
 weightroom/log_views.py

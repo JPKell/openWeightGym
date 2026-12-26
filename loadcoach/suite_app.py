@@ -133,7 +133,7 @@ def finish(
         app.add_middleware(BodyLimit, max_bytes=max_body_bytes, unlimited=unlimited)
     if policy:
         app.add_middleware(SecurityHeadersMiddleware, csp=build_csp(csp_extra), permissions=permissions, hsts=False)
-    else:  # Weight Room until its pages carry a nonce (phase 11): every other header still applies
+    else:  # a service whose pages cannot carry the policy yet: every other header still applies
         app.add_middleware(headers_without_policy, permissions=permissions)
     app.add_middleware(RequestIds)
     if observation_settings is not None:

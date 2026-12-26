@@ -156,6 +156,13 @@ def test_removed_registration_can_be_selected_and_retired_from_settings(metadata
         assert log.db.execute("SELECT COUNT(*) FROM machine_hosts WHERE fingerprint=?", (fingerprint,)).fetchone()[0] == 1
 
 
+def meters(server):
+    """One frame of the console's strip: a meter per physical host, with the nodes disabled on it."""
+    text = server.get("/api/v1/strip/stream?once=1").text
+    assert text.startswith("data: "), text
+    return json.loads(text.removeprefix("data: "))
+
+
 @pytest.mark.parametrize("width", [1440, 390])
 def test_offline_node_pills_and_lifecycle_controls_work_in_browser(metadata_front, tmp_path, width):
     front, wire, users, key, own = metadata_front
@@ -181,8 +188,8 @@ def test_offline_node_pills_and_lifecycle_controls_work_in_browser(metadata_fron
         page.get_by_role("button", name="Disable rig for new work?", exact=True).click()
         expect(page.locator("#node-lifecycle")).to_contain_text("rig is disabled")
         expect(pills.get_by_role("link", name="rig · disabled", exact=True)).to_be_visible()
-        page.goto("http://nodes.test/strip")
-        expect(page.locator('.host-meter[title*="disabled: rig"]')).to_have_count(1)
+        # The frame's strip (web/src/shell/TelemetryStrip.tsx) names a disabled node on its host's meter.
+        assert [host["disabled_nodes"] for host in meters(server) if "rig" in host["disabled_nodes"]] == [["rig"]]
         page.goto("http://nodes.test/telemetry")
         # A disabled node's telemetry remains visible; only retirement removes it.
         hosts = page.get_by_role("complementary", name="Host navigation")
@@ -194,8 +201,7 @@ def test_offline_node_pills_and_lifecycle_controls_work_in_browser(metadata_fron
         expect(page.locator("#inference-engines")).to_have_count(0)
         expect(page.get_by_role("button", name="Enable node", exact=True)).to_be_enabled()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.goto("http://nodes.test/strip")
-        expect(page.locator('.host-meter').filter(has_text="rig")).to_have_count(0)
+        assert not [host for host in meters(server) if "rig" in host["disabled_nodes"] or host["hostname"] == "rig"]
         page.goto("http://nodes.test/telemetry")
         expect(page.get_by_role("complementary", name="Host navigation").get_by_role("link").filter(has_text="rig")).to_have_count(0)
         page.goto("http://nodes.test/compute-nodes?machine=rig")
