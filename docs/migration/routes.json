@@ -5014,7 +5014,7 @@
    "method": "DELETE",
    "path": "/mirrorwall-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "mirrorwall/ui.py:158",
+   "source": "mirrorwall/ui.py:151",
    "abilities": [
     "unlogged"
    ],
@@ -5040,7 +5040,7 @@
    "method": "DELETE",
    "path": "/video-api/{action:path}",
    "handler": "routes.<locals>.video_proxy",
-   "source": "mirrorwall/ui.py:102",
+   "source": "mirrorwall/ui.py:95",
    "abilities": [
     "unlogged"
    ],
@@ -5397,7 +5397,7 @@
    "method": "GET",
    "path": "/api/v1/civitai",
    "handler": "routes.<locals>.civitai_api",
-   "source": "mirrorwall/ui.py:293",
+   "source": "mirrorwall/ui.py:286",
    "abilities": [
     "manage-models",
     "manage-settings"
@@ -6861,7 +6861,7 @@
    "method": "GET",
    "path": "/mirrorwall-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "mirrorwall/ui.py:158",
+   "source": "mirrorwall/ui.py:151",
    "abilities": [
     "unlogged"
    ],
@@ -6874,7 +6874,7 @@
    "method": "GET",
    "path": "/mirrorwall-discovery",
    "handler": "routes.<locals>.discovery",
-   "source": "mirrorwall/ui.py:305",
+   "source": "mirrorwall/ui.py:298",
    "abilities": [
     "manage-models"
    ],
@@ -6887,7 +6887,7 @@
    "method": "GET",
    "path": "/mirrorwall-models",
    "handler": "routes.<locals>.inventory",
-   "source": "mirrorwall/ui.py:205",
+   "source": "mirrorwall/ui.py:198",
    "abilities": [
     "manage-models"
    ],
@@ -6969,11 +6969,9 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/models/images/samplers",
-   "handler": "routes.<locals>.samplers",
-   "source": "mirrorwall/ui.py:95",
-   "abilities": [
-    "manage-models"
-   ],
+   "handler": "web_page",
+   "source": "weightroom/app.py:6708",
+   "abilities": [],
    "returns": [
     "page"
    ]
@@ -7781,7 +7779,7 @@
    "method": "GET",
    "path": "/video-api",
    "handler": "routes.<locals>.video_proxy",
-   "source": "mirrorwall/ui.py:102",
+   "source": "mirrorwall/ui.py:95",
    "abilities": [
     "unlogged"
    ],
@@ -7794,7 +7792,7 @@
    "method": "GET",
    "path": "/video-api/{action:path}",
    "handler": "routes.<locals>.video_proxy",
-   "source": "mirrorwall/ui.py:102",
+   "source": "mirrorwall/ui.py:95",
    "abilities": [
     "unlogged"
    ],
@@ -7807,7 +7805,7 @@
    "method": "GET",
    "path": "/video-models",
    "handler": "routes.<locals>.inventory",
-   "source": "mirrorwall/ui.py:205",
+   "source": "mirrorwall/ui.py:198",
    "abilities": [
     "manage-models"
    ],
@@ -9038,7 +9036,7 @@
    "method": "POST",
    "path": "/mirrorwall-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "mirrorwall/ui.py:158",
+   "source": "mirrorwall/ui.py:151",
    "abilities": [
     "unlogged"
    ],
@@ -9051,7 +9049,7 @@
    "method": "POST",
    "path": "/mirrorwall-discovery",
    "handler": "routes.<locals>.discovery",
-   "source": "mirrorwall/ui.py:305",
+   "source": "mirrorwall/ui.py:298",
    "abilities": [
     "manage-models"
    ],
@@ -9064,7 +9062,7 @@
    "method": "POST",
    "path": "/mirrorwall-models",
    "handler": "routes.<locals>.model_save",
-   "source": "mirrorwall/ui.py:235",
+   "source": "mirrorwall/ui.py:228",
    "abilities": [
     "manage-models"
    ],
@@ -9077,7 +9075,7 @@
    "method": "POST",
    "path": "/mirrorwall-models/check",
    "handler": "routes.<locals>.model_check",
-   "source": "mirrorwall/ui.py:276",
+   "source": "mirrorwall/ui.py:269",
    "abilities": [
     "manage-models"
    ],
@@ -9090,7 +9088,7 @@
    "method": "POST",
    "path": "/mirrorwall-models/rename",
    "handler": "routes.<locals>.model_rename",
-   "source": "mirrorwall/ui.py:261",
+   "source": "mirrorwall/ui.py:254",
    "abilities": [
     "manage-models"
    ],
@@ -9409,7 +9407,7 @@
    "method": "POST",
    "path": "/video-api/{action:path}",
    "handler": "routes.<locals>.video_proxy",
-   "source": "mirrorwall/ui.py:102",
+   "source": "mirrorwall/ui.py:95",
    "abilities": [
     "unlogged"
    ],
@@ -9422,7 +9420,7 @@
    "method": "POST",
    "path": "/video-models",
    "handler": "routes.<locals>.model_save",
-   "source": "mirrorwall/ui.py:235",
+   "source": "mirrorwall/ui.py:228",
    "abilities": [
     "manage-models"
    ],
@@ -9435,7 +9433,7 @@
    "method": "POST",
    "path": "/video-models/check",
    "handler": "routes.<locals>.model_check",
-   "source": "mirrorwall/ui.py:276",
+   "source": "mirrorwall/ui.py:269",
    "abilities": [
     "manage-models"
    ],
@@ -9448,7 +9446,7 @@
    "method": "POST",
    "path": "/video-models/rename",
    "handler": "routes.<locals>.model_rename",
-   "source": "mirrorwall/ui.py:261",
+   "source": "mirrorwall/ui.py:254",
    "abilities": [
     "manage-models"
    ],

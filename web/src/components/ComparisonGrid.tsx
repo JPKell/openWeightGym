@@ -12,11 +12,14 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
  * shows the same region; image size (remembered per browser under `store`), Lock position, Selected
  * only and a filter over the values the run varied act on the whole grid. `prefix` names every id, as
  * the Jinja `comparison_viewer` did. `run` names the open run: a new one clears the filter and picks.
+ * `captions` orders the varied settings in each caption (the filter keeps `varied`'s order); `tools`
+ * joins the zoom and size controls (Sampler comparison's Hide settings).
  */
-export function ComparisonGrid({ prefix, store, run, varied, lines, active, progress, title, help, before }: {
-  prefix: string; store: string; run: string; varied: string[]; lines: Line[]; active?: number | null;
-  progress?: { stage?: string; step?: number } | null; title: ReactNode; help: ReactNode; before?: ReactNode;
+export function ComparisonGrid({ prefix, store, run, varied, captions, lines, active, progress, title, help, before, tools: more }: {
+  prefix: string; store: string; run: string; varied: string[]; captions?: string[]; lines: Line[]; active?: number | null;
+  progress?: { stage?: string; step?: number } | null; title: ReactNode; help: ReactNode; before?: ReactNode; tools?: ReactNode;
 }) {
+  const named = captions ?? varied;
   const [zoom, setZoomValue] = useState(1);
   const [focus, setFocusValue] = useState({ x: 50, y: 50 });
   const [lock, setLock] = useState(false);
@@ -91,6 +94,7 @@ export function ComparisonGrid({ prefix, store, run, varied, lines, active, prog
         onClick={() => setOpen(!open)}>{visible < lines.length && !only ? `Filter · ${visible}/${lines.length}` : 'Filter'}</Button>
       <label htmlFor={`${prefix}-size`} className="text-sm">Image size <output id={`${prefix}-size-value`} htmlFor={`${prefix}-size`}>{size} px</output></label>
       <input id={`${prefix}-size`} type="range" className="w-40 accent-highlight" min={80} max={800} step={10} value={size} onChange={(event) => setSize(Number(event.target.value))} />
+      {more}
     </div>
   );
 
@@ -134,7 +138,7 @@ export function ComparisonGrid({ prefix, store, run, varied, lines, active, prog
           className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,var(--cg-tile,180px)),1fr))] content-start gap-2.5 overflow-auto min-[1000px]:max-h-[calc(100vh-170px)]"
           onPointerMove={(event) => { if (!lock) point(event); }} onClick={(event) => { if (lock) point(event as unknown as PointerEvent<HTMLDivElement>); }}>
           {lines.map((row) => {
-            const label = varied.map((key) => part(key, row[key] ?? '—')).join(' · ') || `image ${row.line + 1}`;
+            const label = named.map((key) => part(key, row[key] ?? '—')).join(' · ') || `image ${row.line + 1}`;
             const state = row.state === 'waiting' && row.line === active ? 'running' : row.state;
             const done = row.state === 'done' && row.asset_id;
             const isPicked = picked.includes(row.line);
@@ -163,7 +167,7 @@ export function ComparisonGrid({ prefix, store, run, varied, lines, active, prog
                     <input type="checkbox" className="mt-0.5 size-4 accent-highlight" data-pick aria-label={`Select ${label}`} checked={isPicked}
                       onChange={(event) => pick(row.line, event.target.checked)} />
                     <span data-caption className="font-mono">
-                      {varied.length ? varied.map((key, index) => (
+                      {named.length ? named.map((key, index) => (
                         <span key={key}>{index ? ' · ' : ''}{index ? <span data-axis={key}>{part(key, row[key] ?? '—')}</span> : <strong data-axis={key}>{part(key, row[key] ?? '—')}</strong>}</span>
                       )) : label}
                     </span>

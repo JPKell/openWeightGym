@@ -10,6 +10,7 @@ import { BackupPreview } from './pages/BackupPreview';
 import { CloudApis } from './pages/CloudApis';
 import { AudioModels } from './pages/AudioModels';
 import { MediaModels } from './pages/MediaModels';
+import { SamplerComparison } from './pages/SamplerComparison';
 import { Files } from './pages/Files';
 import { FilePage } from './pages/FilePage';
 import { DryFit } from './pages/DryFit';
@@ -115,6 +116,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/models/audio': AudioModels,
   '/models/images': MediaModels,
   '/models/images/workflows': MediaModels,
+  '/models/images/samplers': SamplerComparison,
   '/models/video': MediaModels,
   '/files': Files,
   '/file': FilePage,

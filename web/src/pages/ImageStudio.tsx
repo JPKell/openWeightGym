@@ -12,6 +12,7 @@ import {
   applied, base64, blank, cfgLocked, downloadJSON, exported, factsOf, imageURL, referenceProblem, referenceRules, requestFor, resizePlan,
   STYLES, sweepSettings, tooSmall, type Asset, type Job, type Settings, type State, type Tool, type Values, type View,
 } from './images/api';
+import { movedEarlier, ReferenceRow } from './images/References';
 import { Compare } from './images/Compare';
 import { QueueRow } from './images/Queue';
 
@@ -729,21 +730,10 @@ export function ImageStudio() {
         const used = index < rules.most, size = sizes[id], tiny = tooSmall(size, rules.pixels);
         const bad = !used || (tiny && !rules.upscaler);
         return (
-          <div key={id} className={cn('mw-reference flex items-center gap-2 rounded-md border p-1.5', bad ? 'border-danger' : 'border-border', !used && 'opacity-60')}>
-            <img src={imageURL(id)} alt={`Reference ${index + 1}`} className="size-11 rounded object-cover" />
-            <span className="min-w-0 flex-1">
-              <strong data-name className="block truncate text-sm">{index + 1}. {data?.references.find((row) => row.id === id)?.filename || 'Reference image'}</strong>
-              <small data-detail className="text-text-muted">{size ? `${size.width} × ${size.height}` : 'Saved reference'}</small>
-              <span data-reference-state className={cn('mt-1 block w-fit rounded-full px-2 text-xs font-semibold', bad ? 'bg-danger-soft text-danger' : 'bg-surface-sunken text-text-muted')}>
-                {!used ? 'Not used' : tiny && !rules.upscaler ? 'Too small' : tiny ? 'AI enlargement' : rules.editing ? 'Start image' : 'Conditioning'}
-              </span>
-            </span>
-            <div className="flex">
-              <Button variant="secondary" data-up aria-label="Move reference earlier" disabled={!index}
-                onClick={() => { setReferences((now) => { const next = [...now]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; }); setMask(null); }}>↑</Button>
-              <Button variant="secondary" data-remove aria-label="Remove reference" onClick={() => { setReferences((now) => now.filter((one) => one !== id)); setMask(null); }}>×</Button>
-            </div>
-          </div>
+          <ReferenceRow key={id} id={id} index={index} className="mw-reference" name={data?.references.find((row) => row.id === id)?.filename} size={size}
+            bad={bad} unused={!used} state={!used ? 'Not used' : tiny && !rules.upscaler ? 'Too small' : tiny ? 'AI enlargement' : rules.editing ? 'Start image' : 'Conditioning'}
+            onUp={() => { setReferences((now) => movedEarlier(now, index)); setMask(null); }}
+            onRemove={() => { setReferences((now) => now.filter((one) => one !== id)); setMask(null); }} />
         );
       })}
     </div>

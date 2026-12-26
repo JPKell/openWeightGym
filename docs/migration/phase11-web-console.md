@@ -98,6 +98,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Transcribe | `/chat/transcribe` | `web/src/pages/Transcribe.tsx`, `web/src/pages/audio/api.ts` | `/soundroom-api/state` (also `defaults`, `upload_mib`), `…/assets`, `…/transcribe` in `soundroom/ui.py` |
 | Music, Sounds and Voice generation | `/chat/music`, `/chat/sounds`, `/chat/speech` | `web/src/pages/AudioStudio.tsx`, `web/src/pages/audio/studio.ts`, `audio/Player.tsx`, `audio/Voices.tsx` | `/soundroom-api/state` (also `defaults`, `upload_mib`), `…/jobs`, `…/assets`, `…/voices`, `…/lyrics`, `…/transcribe` in `soundroom/ui.py` |
 | Voice chat | `/voice` | `web/src/pages/VoiceChat.tsx`, `web/src/pages/voice/settings.ts`, `voice/call.ts` | `/voice/browser/config`, `/voice/browser/sessions`, `/voice/browser/sessions/{id}/stream` in `weightroom/app.py` |
+| Sampler comparison | `/models/images/samplers` | `web/src/pages/SamplerComparison.tsx`, `web/src/pages/images/References.tsx`, `components/ComparisonGrid.tsx` | `/mirrorwall-api/state` (also `comparison_images`), `…/jobs`, `…/jobs/{id}/lines`, `…/comparisons`, `…/assets` in `mirrorwall/front.py` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

@@ -149,7 +149,7 @@ def test_page_runs_a_comparison_and_zooms_every_image_to_the_same_region(compari
         expect(page.locator('#sc-references .ig-reference')).to_have_count(1)
         expect(page.locator('#sc-references')).to_contain_text('400 × 400')
         expect(page.locator('#sc-upload')).to_be_disabled()  # this model takes one
-        expect(page.locator('#sc-count')).to_contain_text('smaller than the reference size')
+        expect(page.locator('#sc-count')).to_contain_text('smaller than this model’s reference size')
         expect(page.locator('#sc-run')).to_be_disabled()
         page.locator('#sc-reference-mp').fill('0.1')
         expect(page.locator('#sc-count')).to_have_text('2 schedulers × 3 samplers = 6 images')

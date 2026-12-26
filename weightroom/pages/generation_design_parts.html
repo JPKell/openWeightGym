@@ -1,7 +1,0 @@
-{# Parts Sampler comparison still shares: a chosen reference image. Image and Video
-   generation moved to the React console (web/src/pages/ImageStudio.tsx, web/src/pages/VideoStudio.tsx). #}
-
-{# One chosen reference image: thumbnail, name, size, optional state badge, reorder and remove. Also used by Sampler comparison. #}
-{% macro reference_row(live=false) -%}
-<div class="ig-reference{{ ' mw-reference' if live }}"><img alt=""><span class="min-w-0"><strong class="small d-block text-truncate" data-name></strong><small class="text-secondary" data-detail></small>{% if live %}<span class="badge d-block mt-1" data-reference-state></span>{% endif %}</span><div class="d-flex ms-auto"><button type="button" class="btn btn-sm btn-outline-secondary" data-up aria-label="Move reference earlier">↑</button><button type="button" class="btn btn-sm btn-outline-secondary" data-remove aria-label="Remove reference">×</button></div></div>
-{%- endmacro %}

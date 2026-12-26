@@ -298,7 +298,7 @@ class Front:
         return JSONResponse({'models':models,'assets':self.store.listing(user.identity,kind='output'),
              'references':self.store.listing(user.identity,kind='reference'),'presets':self.visible_presets(user,models),
              'jobs':jobs,'preferences':self.store.preferences(user.identity),'can_manage':user.can('manage-models'),'can_unlogged':bool(user.can('unlogged') and await self.batches.can_unlogged(user)),
-             'samplers':list(SAMPLERS),'schedulers':list(SCHEDULERS),'sweep_fields':[list(one) for one in SWEEP_FIELDS],
+             'samplers':list(SAMPLERS),'schedulers':list(SCHEDULERS),'sweep_fields':[list(one) for one in SWEEP_FIELDS],'comparison_images':COMPARISON_IMAGES,
              'image_max_megapixels':self.limits.for_user(user)['image_max_megapixels']},headers={'cache-control':'no-store'})
 
     async def assets(self,request,user):

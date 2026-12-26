@@ -1,7 +1,6 @@
 /**
  * The rules of an image comparison: which settings a run varied, how many images it makes, whether it
- * can be compared and how its lines read. Shared by Image generation's Compare view and, when it moves,
- * Sampler comparison (which still loads weightroom/static/comparison-grid.js until then).
+ * can be compared and how its lines read. Shared by Image generation's Compare view and Sampler comparison.
  */
 
 /** One line of an image job (`GET /mirrorwall-api/jobs/ID/lines`): its settings, state and image. */
