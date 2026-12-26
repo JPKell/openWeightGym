@@ -5,3 +5,7 @@
 @import "@jpkell/tokens/apps/weight-room.css";
 @import "@jpkell/ui/ui.css";
 /* No colours, sizes or fonts here: tokens only (UI-001). */
+
+/* Account-wide accessibility choices (My account → Appearance), as the Jinja frame's preferences.css. */
+:root[data-text-size='large'] { font-size: 18px; }
+:root[data-motion='reduce'] *, :root[data-motion='reduce'] *::before, :root[data-motion='reduce'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

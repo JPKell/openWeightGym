@@ -457,8 +457,8 @@ def test_personal_channels_are_owner_scoped_and_operational_subscription_is_auth
     sign_in(server,'pat')
     owner = server.cookies['weightroom']
     assert server.post('/settings/alerts/test/ntfy').status_code == 403
-    assert server.post('/account/preferences/notifications',data={'value-notify_ntfy_enabled':'true','value-notify_ntfy_url':url,
-                       'value-notify_ntfy_topic':'personal'}).status_code == 200
+    assert server.post('/api/v1/account/preferences/notifications',json={'values':{'notify_ntfy_enabled':True,'notify_ntfy_url':url,
+                       'notify_ntfy_topic':'personal'}}).status_code == 200
     saved = server.post('/account/notifications/credentials/notify_ntfy_token',data={'credential':'fake-personal-private','operation':'save'})
     assert saved.status_code == 200 and 'fake-personal-private' not in saved.text
     assert server.post('/account/notifications/test/ntfy').status_code == 200
@@ -469,14 +469,14 @@ def test_personal_channels_are_owner_scoped_and_operational_subscription_is_auth
     feed = account_api(server,switch,internal,'GET','/turnstile/notification-feed')
     assert feed.status_code == 200 and len(feed.json()['targets'])==1
     assert feed.json()['targets'][0]['identity']==users.identity('pat') and 'fake-personal-private' not in feed.text
-    assert server.post('/account/keys',data={'label':'Notice test'}).status_code == 200
+    assert server.post('/api/v1/account',json={'do':'key-add','label':'Notice test'}).status_code == 200
     server.portal.call(server.app.state.collect_alerts,internal)
     targets = account_api(server,switch,internal,'GET','/turnstile/notification-feed').json()['targets']
     server.portal.call(server.app.state.notifications.process,targets)
     assert len(records)>=2 and all(json.loads(record[2])['topic']=='personal' for record in records)
     # A different account has neither the token nor its delivery history.
     sign_in(server,'jordan')
-    assert 'fake-personal-private' not in server.get('/account/privacy').text
+    assert 'fake-personal-private' not in server.get('/api/v1/account/privacy').text
     assert server.app.state.notifications.keys.read('notify_ntfy_token',users.identity('jordan'))==''
 
 
@@ -546,20 +546,18 @@ def test_notification_forms_fit_and_search_credentials_without_retaining_values(
         browser.close()
 
 
-def test_personal_notification_preferences_save_without_javascript(desk):
-    from test_console_browser import playwright
-    from front_helpers import serve_browser_request
+def test_personal_notification_preferences_save_from_the_page(desk):
+    from test_console_browser import browser_context, playwright
     server,_,users = desk
     sign_in(server,'pat')
     with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True)
-        page = browser.new_page(java_script_enabled=False,viewport={'width':390,'height':1000})
-        page.route('http://console.test/**',lambda route:serve_browser_request(server,'http://console.test',route))
+        browser,page = browser_context(engine,server)
+        page.set_viewport_size({'width':390,'height':1000})
         page.goto('http://console.test/account/privacy')
         page.locator('[name="value-notify_ntfy_url"]').fill('http://127.0.0.1:1')
         page.locator('[name="value-notify_ntfy_topic"]').fill('private-test')
         page.get_by_role('button',name='Save delivery preferences',exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Preferences saved')
+        playwright.expect(page.locator('#account-said')).to_contain_text('Preferences saved')
         assert users.choices('pat')['notify_ntfy_topic']=='private-test'
         assert not users.choices('pat')['notify_ntfy_enabled']
         browser.close()

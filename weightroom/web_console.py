@@ -88,6 +88,13 @@ MIGRATED: tuple[str, ...] = (
     "/docs",
     "/docs/ask",
     "/docs/gaps",
+    "/account",
+    "/account/keys",
+    "/account/appearance",
+    "/account/workspace",
+    "/account/privacy",
+    "/account/logs",
+    "/account/audio",
     "/models/images",
     "/models/images/samplers",
     "/models/images/workflows",
@@ -305,7 +312,7 @@ def shell(nav: dict[str, Any], person_name: str, identity: str, can: list[str], 
         "theme_defaults": frame.theme_defaults,
         "person": {"name": person_name, "identity": identity, "may_wake": "front-wake" in can},
         # How times are shown (My account → Workspace): the zone, 12 or 24 hours, and the date style.
-        "preferences": {key: (me.get("choices") or {}).get(key) for key in ("timezone", "clock", "date_format")},
+        "preferences": {key: (me.get("choices") or {}).get(key) for key in ("timezone", "clock", "date_format", "text_size", "motion")},
         # Every category with its pages, for the bar and the mobile menu; `links` is the open section's rail.
         "categories": [
             {"name": group["name"], "href": group["links"][0][1], "links": links(group["links"], group.get("headings") or {})}

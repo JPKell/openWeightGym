@@ -51,7 +51,7 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
     server,wire,users=desk;sign_in(server,'jordan')
     name='Owner <img src=x onerror=alert(1)>'
     save(server,site_name=name,site_banner={'text':'<script>alert(1)</script> Maintenance','level':'danger','ends_at':''})
-    for path in ('/account','/account/keys','/sign-in','/no-such-page'):  # Jinja pages; the React shell is tests/test_web_console.py
+    for path in ('/sign-in','/no-such-page'):  # Jinja pages; the React shell is tests/test_web_console.py
         reply=server.get(path)
         assert 'Owner &lt;img' in reply.text and '<img src=x' not in reply.text,path
         assert '&lt;script&gt;alert(1)&lt;/script&gt; Maintenance' in reply.text,path
@@ -59,11 +59,11 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
         assert 'Owner &lt;img src=x onerror=alert(1)&gt;</title>' in reply.text,path
     assert 'weightroom' in server.cookies
     save(server,site_banner={'text':'Expired','ends_at':'2000-01-01T00:00:00Z'})
-    assert 'id="site-banner"' not in server.get('/account').text
+    assert 'id="site-banner"' not in server.get('/no-such-page').text
     server.post('/settings/weightroom',data={'reset':'site_name'})
-    assert '<span>openWeightGym</span>' in server.get('/account').text
+    assert '<span>openWeightGym</span>' in server.get('/no-such-page').text
     save(server,site_banner={'text':''})
-    assert 'id="site-banner"' not in server.get('/account').text
+    assert 'id="site-banner"' not in server.get('/no-such-page').text
 
 
 def test_global_chat_model_or_role_yields_to_personal_explicit_and_permission_scope(desk,tmp_path):
@@ -98,22 +98,25 @@ def test_defaults_inherit_live_saved_theme_wins_reset_resumes_and_banner_expires
         page.on('pageerror',lambda error:errors.append(str(error)))
         try:
             page.set_viewport_size({'width':width,'height':1000});page.goto('http://console.test/account/appearance')
-            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','sage')
-            playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme','dark')
+            html=page.locator('html')
+            # An account that has chosen no theme follows the site's default (data-theme and data-mode, the suite's frame).
+            playwright.expect(html).to_have_attribute('data-theme','sage')
+            playwright.expect(html).to_have_attribute('data-mode','dark')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            page.locator('[name=palette][value=galaxy]').check();page.select_option('#theme-mode','light')
-            page.get_by_role('button',name='Save theme',exact=True).click()
+            page.get_by_role('combobox',name='Theme',exact=True).click();page.get_by_role('option',name='Galaxy',exact=True).click()
+            page.get_by_role('combobox',name='Light or dark',exact=True).click();page.get_by_role('option',name='Light',exact=True).click()
+            playwright.expect(html).to_have_attribute('data-theme','galaxy')  # a choice applies, and is kept, at once
             save(server,default_palette='rosewood',default_appearance='dark')
             page.reload()
-            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','galaxy')
-            playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme','light')
+            playwright.expect(html).to_have_attribute('data-theme','galaxy')
+            playwright.expect(html).to_have_attribute('data-mode','light')
             page.get_by_role('button',name='Use default',exact=True).click()
-            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','rosewood')
+            playwright.expect(html).to_have_attribute('data-theme','rosewood')
             assert page.evaluate('localStorage.getItem("weightroom-theme-v2:"+encodeURIComponent(document.documentElement.dataset.themeUser))') is None
             save(server,default_palette='ember',default_appearance='light')
             page.reload()
-            playwright.expect(page.locator('html')).to_have_attribute('data-site-theme','ember')
-            playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme','light')
+            playwright.expect(html).to_have_attribute('data-theme','ember')
+            playwright.expect(html).to_have_attribute('data-mode','light')
             end=datetime.fromtimestamp(time.time()+20,UTC).isoformat()
             save(server,site_banner={'text':'Scheduled maintenance test','level':'warning','ends_at':end})
             page.clock.install();page.goto('http://console.test/status')
@@ -143,7 +146,7 @@ def test_native_display_refusals_preserve_effective_policy_and_permissions(desk)
                    {'value-site_banner':'text = "Maintenance"\nlevel = "success"'}):
         response=server.post('/settings/weightroom',data={'return_to':'/settings',**fields})
         assert response.status_code==200 and 'failed=1' in str(response.url) and said(response)  # General shows why
-        assert '<span>Training room</span>' in server.get('/account').text
+        assert '<span>Training room</span>' in server.get('/no-such-page').text
     sign_in(server,'pat')
     assert server.post('/settings/weightroom',data={'value-site_name':'Unauthorized'}).status_code==403
-    assert '<span>Training room</span>' in server.get('/account').text
+    assert '<span>Training room</span>' in server.get('/no-such-page').text

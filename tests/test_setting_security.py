@@ -190,18 +190,18 @@ def test_throttling_has_http_retry_after_and_audit_event_only_in_local_tests(des
 def test_account_controls_show_key_expiry_and_current_password_policy(desk):
     browser, switch, _ = desk
     sign_in(browser,'pat')
-    page = browser.get('/account/keys')
-    for days in (0,30,90,365):
-        assert f'value="{days}"' in page.text
-    saved = browser.post('/account/keys',data={'label':'Expiring notebook','days':'30'})
-    assert saved.status_code == 200 and 'Expiring notebook' in saved.text and 'Expires' in saved.text
+    # The page offers Never, 30, 90 and 365 days up to `api_key_max_days` (`lifetimes` in web/src/pages/account/api.ts).
+    assert browser.get('/api/v1/account').json()['me']['api_key_max_days'] == 0
+    saved = browser.post('/api/v1/account', json={'do': 'key-add', 'label': 'Expiring notebook', 'days': 30})
+    assert saved.status_code == 200 and saved.json()['key']
+    keys = browser.get('/api/v1/account').json()['me']['keys']
+    assert [row['label'] for row in keys] == ['Expiring notebook'] and keys[0]['expires']
     switch.front.state.console_settings.changes.put('turnstile','password_min_length',16,'test')
-    assert 'minlength="16"' in browser.get('/account').text
+    assert browser.get('/api/v1/account').json()['me']['password_min_length'] == 16
     switch.front.state.console_settings.changes.put('turnstile','api_key_max_days',15,'test')
-    bounded = browser.get('/account/keys').text
-    assert 'value="15" selected' in bounded and 'value="0"' not in bounded
-    failed = browser.post('/account/keys',data={'label':'Forbidden never','days':'0'})
-    assert failed.status_code == 400 and '15 days' in failed.text
+    assert browser.get('/api/v1/account').json()['me']['api_key_max_days'] == 15
+    failed = browser.post('/api/v1/account', json={'do': 'key-add', 'label': 'Forbidden never', 'days': 0})
+    assert failed.status_code == 400 and '15 days' in failed.json()['error']['message']
 
 
 def test_cli_lists_and_unlocks_persistent_locks(accounts):

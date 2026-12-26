@@ -1,13 +1,14 @@
-import { Alert, Badge, Button, Card } from '@jpkell/ui';
+import { Alert, Button, Card } from '@jpkell/ui';
 import { useState } from 'react';
 import { CredentialForms } from '../../components/CredentialForms';
+import { Deliveries } from '../../components/Deliveries';
 import { DisclosureCard } from '../../components/DisclosureCard';
 import { MachineValues } from '../../components/MachineValues';
 import { Labelled } from '../../components/Labelled';
 import { NativeSelect } from '../../components/NativeSelect';
 import { SessionForm } from '../../components/SessionForm';
 import { Table, Td, Th, Tr } from '../../components/Table';
-import { formatInstant, type TimePreferences } from '../../time';
+import type { TimePreferences } from '../../time';
 import type { DownloadNode, GeneralSettings } from './api';
 
 /** Per-node settings: what each compute node holds for this group's settings. Each is changed on Compute nodes. */
@@ -57,8 +58,6 @@ export function PruneLog({ days }: { days: number }) {
   );
 }
 
-const STATE: Record<string, 'danger' | 'success' | 'neutral'> = { failed: 'danger', sent: 'success' };
-
 /** Alerts and notifications' cards: the write-only channel credentials, test sends and the latest deliveries. */
 export function Notifications({ found, preferences, refused, words, changedOnly }: {
   found: NonNullable<GeneralSettings['notifications']>; preferences: TimePreferences; refused: string; words: string[]; changedOnly: boolean;
@@ -78,18 +77,7 @@ export function Notifications({ found, preferences, refused, words, changedOnly 
               </SessionForm>
             ))}
           </div>
-          <Table label="Episode deliveries" head={['Episode', 'Channel', 'State', 'Attempts', 'Last attempt', 'Result']} empty="No episode deliveries yet.">
-            {found.deliveries.map((row, index) => (
-              <Tr key={`${row.episode}:${row.channel}:${index}`}>
-                <Td><a href={row.href}>{row.phase}</a></Td>
-                <Td>{row.channel}{row.personal && <span className="ml-1 text-sm text-text-muted">Mine</span>}</Td>
-                <Td><Badge tone={STATE[row.state] ?? 'neutral'}>{row.state}</Badge></Td>
-                <Td>{row.attempts} / 3</Td>
-                <Td>{row.at ? formatInstant(row.at, preferences) : 'Pending'}</Td>
-                <Td className="break-words">{row.result}</Td>
-              </Tr>
-            ))}
-          </Table>
+          <Deliveries rows={found.deliveries} preferences={preferences} />
         </Card>
       </section>}
     </>

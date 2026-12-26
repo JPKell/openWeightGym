@@ -39,30 +39,3 @@ def test_model_and_download_routes_keep_their_category(path, active):
     assert nav['section'] == 'Models' and nav['active'] == active
     assert nav['headings'] == MODEL_HEADINGS
 
-
-def test_desktop_and_mobile_render_the_same_menus(desk):
-    from test_console_browser import browser_context, playwright
-    server, _, _ = desk
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        # Jinja pages only: the React console draws its own menu (tests/test_web_console.py). Every Logs, Settings, Models and Docs page is React.
-        for path, section in [('/account/appearance','My account')]:
-            page.set_viewport_size({'width':1440, 'height':1000})
-            page.goto('http://console.test' + path)
-            sidebar = page.locator(f'#site-sidebar nav[aria-label="{section} pages"]')
-            links = sidebar.locator(':scope > a').all_text_contents()
-            headings = sidebar.locator(':scope > .section-label').all_text_contents()
-            assert headings, section
-            assert 'Other' not in headings, section
-            playwright.expect(sidebar.locator('a[aria-current="page"]')).to_have_count(1)
-            page.set_viewport_size({'width':390, 'height':844})
-            page.locator('#mobile-menu-toggle').click()
-            if path == '/chat':
-                page.get_by_role('button', name='Show main menu', exact=True).click()
-            mobile = page.locator('#mobile-navigation .mobile-category').filter(has=page.locator('summary').filter(has_text=section))
-            assert mobile.locator(':scope > a').all_text_contents() == links, section
-            assert mobile.locator(':scope > .section-label').all_text_contents() == headings, section
-            assert not page.evaluate('document.documentElement.scrollWidth > innerWidth'), section
-            page.keyboard.press('Escape')
-        browser.close()

@@ -15,10 +15,11 @@ export interface AudioAsset {
   id: string; filename: string; kind: string; seconds: number;
   metadata?: { transcripts?: Transcript[]; job?: string } & Record<string, unknown>;
 }
-/** `GET state?kinds=…`; `defaults` are the administrator's first model choices and `upload_mib` the account's upload limit, added by the console. */
+/** `GET state?kinds=…`; `defaults` are the administrator's first model choices, `upload_mib` the account's upload limit and `speech` whether speech is offered, added by the console. */
 export interface AudioState {
   models: AudioModel[]; assets: AudioAsset[]; next?: Record<string, string> | null;
   preferences?: Record<string, string>; defaults?: Record<string, string>; upload_mib?: number;
+  voices?: { id: string; name: string }[]; speech?: boolean;
 }
 
 /** What apiFetch says when an error answer carries no message of its own. */

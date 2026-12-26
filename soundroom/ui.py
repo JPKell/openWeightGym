@@ -22,10 +22,6 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
         """The administrator's first choices for the audio pages."""
         return {kind: getattr(current_settings(), "audio_" + kind + "_model", "") for kind in ("lyrics", "music", "sound", "speech", "transcription")}
 
-    async def preferences(request, person):
-        """Render the person's own audio choices."""
-        return page(request, "soundroom_preferences.html", person)
-
     DEFAULTS = tuple((entry.name, entry.label, entry.help) for entry in entries('weightroom') if entry.page == 'audio')
 
     async def system_api(request, person):
@@ -131,9 +127,10 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
         if answer.is_error and answer.headers.get("content-type", "").startswith("application/json"):
             return suite_errors.relayed(answer)
         if action == "state" and answer.is_success:
-            # The React audio pages read the administrator's first choices and the upload limit here.
+            # The React audio pages read the administrator's first choices, the upload limit and whether speech is offered here.
             from loadcoach.content_limits import value as limit
-            body = {**answer.json(), "defaults": defaults(), "upload_mib": limit(content_limits.for_user(person), "audio_upload_mib")}
+            body = {**answer.json(), "defaults": defaults(), "upload_mib": limit(content_limits.for_user(person), "audio_upload_mib"),
+                    "speech": bool(services().speech)}
             return JSONResponse(body, headers={"cache-control": "no-store", "x-content-type-options": "nosniff",
                                                **({"x-suite-audio-temporary": "1"} if answer.headers.get("x-suite-audio-temporary") == "1" else {})})
         headers = {key: value for key, value in answer.headers.items()
@@ -209,7 +206,7 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
             Route("/chat/sounds", for_people(web_page)),
             Route("/chat/speech", for_people(web_page)),
             Route("/chat/transcribe", for_people(web_page)),
-            Route("/account/audio", for_people(preferences)),
+            Route("/account/audio", for_people(web_page)),  # moved to the React console (phase 11)
             *([Route("/system/audio", for_people(web_page)), Route("/api/v1/system/audio", for_api(system_api))] if for_api and web_page else []),
             *([Route("/models/audio", for_people(web_page)), Route("/api/v1/audio-models", for_api(models_api))] if for_api and web_page else []),
             Route("/soundroom-models", for_people(inventory)),

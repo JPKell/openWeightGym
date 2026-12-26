@@ -67,6 +67,9 @@ import { Groups } from './pages/Groups';
 import { VoiceChat } from './pages/VoiceChat';
 import { VoiceDesktop } from './pages/VoiceDesktop';
 import { VoiceStatus } from './pages/VoiceStatus';
+import { AccountKeys, AccountPage } from './pages/account/Account';
+import { AccountLogs } from './pages/account/Logs';
+import { AccountAppearance, AccountAudio, AccountPrivacy, AccountWorkspace } from './pages/account/Preferences';
 
 /**
  * The pages that have moved to React, by address. The server answers these addresses with this app
@@ -143,6 +146,13 @@ export const ROUTES: Record<string, ComponentType> = {
   '/docs': Docs,
   '/docs/ask': DocsAsk,
   '/docs/gaps': DocsGaps,
+  '/account': AccountPage,
+  '/account/keys': AccountKeys,
+  '/account/appearance': AccountAppearance,
+  '/account/workspace': AccountWorkspace,
+  '/account/privacy': AccountPrivacy,
+  '/account/logs': AccountLogs,
+  '/account/audio': AccountAudio,
   '/usage': Usage,
   '/users': Users,
   '/voice': VoiceChat,

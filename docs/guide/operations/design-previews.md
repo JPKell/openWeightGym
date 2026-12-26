@@ -10,8 +10,8 @@ Render sample proposals locally without contacting live services.
 
 ## Do it
 
-For My account proposals, run `.venv/bin/python scripts/preview-account-designs.py` and open `build/account-designs/index.html`. Sample edits and keys stay in page memory; proposed controls are labelled and no real account changes. Repository `AGENTS.md` lists other preview scripts and owning components.
+For the desktop Voice client proposals, run `.venv/bin/python scripts/preview-voice-designs.py` and open `build/voice-designs/index.html`. Simulated calls stay in page memory; nothing reaches the network or the microphone. The console's pages have moved to React and no longer have proposals; repository `AGENTS.md` lists the owning components.
 
 ## Related
 
-[Find your way](/docs/getting-started/navigation), [My account](/docs/web-app/my-account).
+[Find your way](/docs/getting-started/navigation), [Voice desktop app](/docs/web-app/voice-desktop).

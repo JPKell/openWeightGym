@@ -85,9 +85,6 @@ catch { document.documentElement.dataset.sidebar = "closed"; }
   <div class="section-label">{{ nav.section }}</div>
   <nav aria-label="{{ nav.section }} pages">
     {{ section_links(nav.links, nav.headings|default({})) }}
-    {% if nav.section == 'My account' %}
-    <form method="post" action="/sign-out" class="m-0"><button type="submit" class="section-link btn w-100 text-start">Logout</button></form>
-    {% endif %}
   </nav>
 </aside>
 <button type="button" class="sidebar-shade" tabindex="-1" aria-label="Close section pages" hidden></button>

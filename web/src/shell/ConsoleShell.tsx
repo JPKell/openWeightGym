@@ -6,7 +6,7 @@ import { shellQuery, type Category, type NavLink, type Shell, type UnavailableNo
 import { usePolling } from '../hooks/polling';
 import { SessionForm } from '../components/SessionForm';
 import { TelemetryStrip } from './TelemetryStrip';
-import { accountChoice, signedIn } from './theme';
+import { accountChoice, inherit, signedIn, siteDefault } from './theme';
 
 /** Each category's icon in the bar, as the Jinja frame draws them. */
 const CATEGORY_ICONS: Record<string, IconName> = {
@@ -30,9 +30,15 @@ export function ConsoleShell({ path, children }: { path: string; children: React
     const page = data.links.flatMap((link) => [link, ...link.children]).find((link) => link.href === data.active);
     document.title = page ? `${page.label} · ${data.site_name}` : data.site_name;
     signedIn(data.person.identity);
+    // Text size and motion follow the account (My account → Appearance), as the Jinja frame's preferences.css does.
+    document.documentElement.dataset.textSize = data.preferences.text_size === 'large' ? 'large' : 'standard';
+    document.documentElement.dataset.motion = data.preferences.motion === 'reduce' ? 'reduce' : 'system';
     // The Jinja pages hold this account's theme until every page has moved: follow it when it differs.
+    // An account that has chosen none follows the site's default (Settings → General), which may change.
     const chosen = accountChoice(data.person.identity);
+    const site = chosen ? null : siteDefault(data.theme_defaults);
     if (chosen && (chosen.theme !== theme.theme || chosen.mode !== theme.mode)) theme.set(chosen);
+    else if (site && (site.theme !== theme.theme || site.mode !== theme.mode)) inherit(theme.set, site);
     // `theme` changes after set(); reading it here once per shell load is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);

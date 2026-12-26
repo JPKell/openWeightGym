@@ -149,7 +149,7 @@ def test_adult_previews_require_global_permission_and_each_users_opt_in(desk,mon
     assert api.post(setting,headers=jordan,json={'image_adult_previews':'true'}).status_code==400
     assert api.post(setting,headers=jordan,json={'image_adult_previews':True}).status_code==200
     assert 'id="mw-adult"' not in browser.get('/civitai').text
-    assert 'id="mw-adult"' in browser.get('/account/workspace').text
+    assert 'image_preferences' in browser.get('/api/v1/account/workspace').json()  # My account → Workspace offers the opt-in
     # Global permission alone does not opt anyone in, even through a forged query.
     assert api.get(searches[0],headers=jordan).status_code==200 and captured[-1] is False
     assert browser.post('/mirrorwall-api/preferences',json={'adult_previews':True}).json()['adult_previews'] is True
@@ -232,7 +232,7 @@ def test_civitai_preview_choice_is_saved_in_user_workspace(desk, monkeypatch, wi
     policy = [True]
     monkeypatch.setattr(switch.front.state.mirrorwall, 'adult_previews_allowed', lambda: policy[0])
     sign_in(server, 'jordan')
-    assert server.post('/account/preferences/images', headers={'origin': 'https://other.test'}, data={'mw-adult': 'on'}).status_code == 403
+    assert server.post('/api/v1/account/images', headers={'origin': 'https://other.test'}, json={'adult_previews': True}).status_code == 403
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.set_viewport_size({'width': width, 'height': 1000})
@@ -246,26 +246,28 @@ def test_civitai_preview_choice_is_saved_in_user_workspace(desk, monkeypatch, wi
         adult.check()
         page.get_by_role('button', name='Save preview preferences', exact=True).click()
         playwright.expect(adult).to_be_checked()
+        playwright.expect(page.locator('#account-said')).to_contain_text('Preview preferences saved.')
         assert server.get('/mirrorwall-api/preferences').json()['adult_previews'] is True
         assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
         policy[0] = False
         page.goto('http://console.test/account/workspace')
         assert adult.count() == 0
         playwright.expect(page.get_by_text('Adult previews are disabled in system settings.', exact=True)).to_be_visible()
-        refused = server.post('/account/preferences/images', data={'mw-adult': 'on'})
-        assert refused.status_code == 400 and 'Adult previews are disabled' in refused.text
+        refused = server.post('/api/v1/account/images', json={'adult_previews': True})
+        assert refused.status_code == 403 and 'Adult previews are disabled' in refused.json()['error']['message']  # the image policy's refusal, relayed
         policy[0] = True
         page.goto('http://console.test/account/workspace')
         playwright.expect(adult).to_be_checked()
         adult.uncheck()
         page.get_by_role('button', name='Save preview preferences', exact=True).click()
         playwright.expect(adult).not_to_be_checked()
+        playwright.expect(page.locator('#account-said')).to_contain_text('Preview preferences saved.')
         assert server.get('/mirrorwall-api/preferences').json()['adult_previews'] is False
         assert not errors, errors
         browser.close()
     sign_in(server, 'pat')
-    assert 'id="mw-adult"' not in server.get('/account/workspace').text
-    assert server.post('/account/preferences/images', data={'mw-adult': 'on'}).status_code == 403
+    assert 'image_preferences' not in server.get('/api/v1/account/workspace').json()
+    assert server.post('/api/v1/account/images', json={'adult_previews': True}).status_code == 403
 
 
 def test_sweeps_expand_to_bounded_sequential_image_lines():

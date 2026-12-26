@@ -2,7 +2,7 @@ import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-libr
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { keepInAddress, useAddressState } from '../hooks/address';
 import { NodeNotices, SectionRail } from './ConsoleShell';
-import { accountChoice, saveForJinja, signedIn } from './theme';
+import { accountChoice, followSiteDefault, inherit, saveForJinja, signedIn, siteDefault } from './theme';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -68,5 +68,20 @@ describe('theme bridge', () => {
     signedIn('jordan');
     saveForJinja({ theme: 'moss', mode: 'system', density: 'compact' });
     expect(JSON.parse(localStorage.getItem('weightroom-theme-v2:jordan')!)).toEqual({ palette: 'moss', mode: 'system' });
+  });
+
+  it('shows the site default without saving it as the account choice, until one is chosen', () => {
+    localStorage.clear();
+    signedIn('pat');
+    const site = siteDefault({ palette: 'sage', mode: 'dark' })!;
+    expect(site).toEqual({ theme: 'sage', mode: 'dark' });
+    expect(siteDefault({ palette: '', mode: 'dark' })).toBeNull();
+    const set = (choice: object) => saveForJinja({ theme: 'hearth', mode: 'system', density: 'comfortable', ...choice } as Parameters<typeof saveForJinja>[0]);
+    inherit(set, site);
+    expect(localStorage.getItem('weightroom-theme-v2:pat')).toBeNull();
+    set({ theme: 'galaxy', mode: 'light' });
+    expect(accountChoice('pat')).toEqual({ theme: 'galaxy', mode: 'light' });
+    followSiteDefault(set, site);
+    expect(localStorage.getItem('weightroom-theme-v2:pat')).toBeNull();
   });
 });

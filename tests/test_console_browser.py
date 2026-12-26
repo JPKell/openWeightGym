@@ -121,7 +121,7 @@ def test_expired_telemetry_session_opens_one_login_and_keeps_password_focus(desk
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/account')  # a page in the Jinja frame, whose strip htmx refreshes
+        page.goto('http://console.test/no-such-page')  # the Jinja frame (its 404 page), whose strip htmx refreshes
         playwright.expect(page.locator('#strip .strip')).to_be_visible()
         server.cookies.clear()
         # A background refresh must navigate to sign-in, rather than nest a
@@ -219,13 +219,13 @@ def test_api_key_removal_confirmation_has_no_repeated_body_text(desk):
         browser, page = browser_context(engine, server)
         page.goto('http://console.test/account/keys')
         row = page.locator('#keys tbody tr').filter(has_text='confirmation-check')
-        remove = row.locator('button[data-confirm-two]')
+        remove = row.get_by_role('button')
         playwright.expect(remove).to_have_text('Remove…')
-        before = page.locator('main').inner_text()
+        before = page.locator('#account-desk').inner_text()  # the page itself; the shell's connection notice may come and go
         # The shared two-click confirmation arms the button itself; nothing is added to the page body.
         remove.click()
-        playwright.expect(remove).to_have_text('Are you sure?')
-        assert page.locator('main').inner_text().replace('Are you sure?', 'Remove…') == before
+        playwright.expect(remove).to_have_text('Remove this key?')
+        assert page.locator('#account-desk').inner_text().replace('Remove this key?', 'Remove…') == before
         page.keyboard.press('Escape')
         playwright.expect(remove).to_have_text('Remove…')
         playwright.expect(row).to_have_count(1)
@@ -249,29 +249,29 @@ def test_account_sections_pagination_and_display_preferences(desk, tmp_path):
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         images = Path('data/console-previews'); images.mkdir(parents=True, exist_ok=True)
         page.goto('http://console.test/account')
-        assert page.locator('.category-links a.active').count() == 0
-        assert 'btn-primary' in page.locator('.user-menu > summary').get_attribute('class')
-        assert page.locator('#site-sidebar .section-link').all_text_contents() == ['Account', 'API keys', 'Appearance', 'Audio', 'Workspace', 'Alerts & privacy', 'Logs', 'Logout']
-        assert page.locator('#page-content details.card').count() == 0
+        pages = page.get_by_role('complementary', name='Section pages')
+        playwright.expect(pages.get_by_role('link', name='API keys', exact=True)).to_be_visible()
+        assert [name for name in ['Account', 'API keys', 'Appearance', 'Audio', 'Workspace', 'Alerts & privacy', 'Logs']
+                if pages.get_by_role('link', name=name, exact=True).count() == 1] == ['Account', 'API keys', 'Appearance', 'Audio', 'Workspace', 'Alerts & privacy', 'Logs']
+        assert page.get_by_role('navigation', name='Categories').locator('[aria-current="page"]').count() == 0  # My account has no top tab
         page.screenshot(path=str(images / 'account.png'))
-        page.get_by_role('link', name='Appearance', exact=True).click()
-        page.locator('#show_telemetry').uncheck()
+        pages.get_by_role('link', name='Appearance', exact=True).click()
+        strip = page.get_by_label('Machine telemetry', exact=True)
+        playwright.expect(strip).to_be_visible()
+        page.get_by_role('switch', name='Machine meters in the top navigation').click()
         page.get_by_role('button', name='Save display preferences', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_have_text('Preferences saved.')
-        playwright.expect(page.locator('#show_telemetry')).not_to_be_checked()
-        playwright.expect(page.locator('header .band')).to_have_count(0)
-        playwright.expect(page.locator('#pulse')).to_have_count(0)
+        playwright.expect(page.locator('#account-said')).to_have_text('Preferences saved.')
+        playwright.expect(strip).to_have_count(0)
         page.goto('http://console.test/account/appearance')
-        playwright.expect(page.locator('#show_telemetry')).not_to_be_checked()
-        playwright.expect(page.locator('header .band')).to_have_count(0)
-        assert page.locator('[name="palette"]').count() == 16  # the suite's themes, Hearth to Steel
-        assert page.locator('#page-content details.card').count() == 0
+        playwright.expect(page.get_by_role('switch', name='Machine meters in the top navigation')).not_to_be_checked()
+        playwright.expect(strip).to_have_count(0)
         page.screenshot(path=str(images / 'account-appearance.png'))
-        page.locator('#site-sidebar').get_by_role('link', name='Logs', exact=True).click()
+        pages.get_by_role('link', name='Logs', exact=True).click()
         page.select_option('#account-log-limit', '10')
-        playwright.expect(page.locator('#account-events nav')).to_contain_text('Page 1 of 4')
-        page.get_by_role('link', name='Next', exact=True).click()
-        playwright.expect(page.locator('#account-events nav')).to_contain_text('Page 2 of 4')
+        results = page.get_by_role('navigation', name='Results pages')
+        playwright.expect(results).to_contain_text('Page 1 of 4')
+        results.get_by_role('link', name='Next', exact=True).click()
+        playwright.expect(results).to_contain_text('Page 2 of 4')
         page.screenshot(path=str(images / 'account-logs.png'))
         assert not errors
         browser.close()
@@ -435,7 +435,7 @@ def test_enter_in_an_option_search_picks_a_match_not_the_kept_selection(desk):
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        page.goto('http://console.test/account')
+        page.goto('http://console.test/no-such-page')  # console.js serves the Jinja frame's pages
         page.evaluate("""() => document.querySelector('main').insertAdjacentHTML('beforeend',
           '<input id="find" type="search" data-filter-options="weights"><select id="weights">' +
           '<option value="">Choose</option><option value="early" selected>GTM Krea2</option><option value="late">Jib_Mix_Moss_V2</option></select>')""")

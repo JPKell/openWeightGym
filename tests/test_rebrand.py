@@ -35,7 +35,7 @@ def test_old_signin_cookie_still_works_and_signout_clears_both_names(desk):
     browser.cookies.clear()
     browser.cookies.set('frontdesk', key)
     assert browser.get('/account').status_code == 200
-    assert 'My account' in browser.get('/account').text
+    assert browser.get('/api/v1/account').json()['me']['name'] == 'jordan'
     signed_out = browser.post('/sign-out', follow_redirects=False)
     assert 'frontdesk=' in '\n'.join(signed_out.headers.get_list('set-cookie'))
     assert 'weightroom=' in '\n'.join(signed_out.headers.get_list('set-cookie'))
@@ -66,19 +66,16 @@ def test_legacy_browser_preferences_and_icons(desk):
         context.route('http://branding.test/**', serve)
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto('http://branding.test/account/privacy')
+        page.goto('http://branding.test/no-such-page')  # the error pages keep the Jinja frame, which moves the old keys
         engine_api.expect(page.locator('html')).to_have_attribute('data-site-theme','galaxy')
         engine_api.expect(page.locator('html')).to_have_attribute('data-bs-theme','dark')
         engine_api.expect(page.locator('html')).to_have_attribute('data-sidebar','closed')
-        engine_api.expect(page.locator('[data-card-key="account:delivery-status"]')).to_have_attribute('open','')
         assert 'openWeightGym' in page.title()
         assert page.locator('.navbar-brand use').get_attribute('href') == '/static/icons.svg?v=3#barbell'
         assert page.locator('link[rel="icon"]').get_attribute('href') == '/static/favicon.svg'
-        page.goto('http://branding.test/account/appearance')
-        page.locator('[name=palette][value=rosewood]').check()
-        page.get_by_role('button',name='Save theme',exact=True).click()
-        page.reload()
-        engine_api.expect(page.locator('html')).to_have_attribute('data-site-theme','rosewood')
+        # The React console reads the account's theme from the key the old one moved to (web/src/shell/theme.ts).
+        moved = page.evaluate('identity => JSON.parse(localStorage.getItem("weightroom-theme-v2:" + encodeURIComponent(identity)))', identity)
+        assert moved == {'palette': 'galaxy', 'mode': 'dark'}, moved
         images=Path('data/rebrand-previews');images.mkdir(parents=True,exist_ok=True)
         page.screenshot(path=str(images/'weightroom.png'))
         page.set_viewport_size({'width':390,'height':844})

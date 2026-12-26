@@ -164,6 +164,16 @@ def status_of(browser) -> dict:
     return browser.get("/api/v1/status").json()
 
 
+def offline(browser) -> list[str]:
+    """The nodes the console's frame says are not answering (the React shell's notice; the Jinja frame's said "… is not answering")."""
+    return [node["name"] for node in browser.get("/api/v1/shell?path=/status").json()["unavailable_nodes"]]
+
+
+def may_wake(browser) -> bool:
+    """Whether the frame's notice offers a node's own Wake button."""
+    return any(node["wake"] for node in browser.get("/api/v1/shell?path=/status").json()["unavailable_nodes"])
+
+
 def said_by(answer) -> str:
     """What a control said: the message its redirect back to Status carries, which the page shows."""
     return parse_qs(urlsplit(str(answer.url)).query).get("said", [""])[0]
@@ -231,7 +241,7 @@ def test_rename_from_users_page_and_case_insensitive_login(desk):
 
     # With compute off the accounts are still here, with the same spelling and the same count of wrong tries.
     switch.off = True
-    assert landed(sign_in(browser, "WaNdA")) and "compute is not answering" in browser.get("/account").text and browser.cookies["weightroom"].startswith("lc_")
+    assert landed(sign_in(browser, "WaNdA")) and offline(browser) == ["compute"] and browser.cookies["weightroom"].startswith("lc_")
     for name in ("WANDA", "wanda", "Wanda", "wAnda"):
         assert "Wrong name or password" in sign_in(browser, name, "wrong").text
     locked = sign_in(browser, "waNda", "wrong")  # the fifth wrong try locks the name, whatever its spelling
@@ -253,12 +263,12 @@ def test_signing_in_is_checked_by_loadcoach_and_the_browser_gets_a_session(desk,
     assert wrong.status_code == 401 and "Wrong name or password." in wrong.text
     home = sign_in(browser, "pat")
     assert landed(home)
-    home = browser.get("/account")  # the Jinja frame, which pages not yet in the React console keep
-    assert home.status_code == 200 and '>System</a>' in home.text
+    home = browser.get("/no-such-page")  # the Jinja frame, which the error pages keep until wave 6
+    assert home.status_code == 404 and '>System</a>' in home.text
     # The categories stay in view. Section pages have a collapsible rail; the name opens the account menu.
     assert '<header class="sticky-top bg-body">' in home.text and 'pat</summary>' in home.text
     assert '<a class="dropdown-item" href="/account">My account</a>' in home.text and '<button class="dropdown-item">Sign out</button>' in home.text
-    assert 'aria-controls="site-sidebar"' in home.text and home.text.count('<a class="dropdown-item" href="/account">') == 1  # the account is reached from the name, and from nowhere else
+    assert home.text.count('<a class="dropdown-item" href="/account">') == 1  # the account is reached from the name, and from nowhere else
     key = browser.cookies["weightroom"]
     assert users.by_key(key).name == "pat" and users.by_key(key).until  # the cookie is pat's own session key, and it ends
 
@@ -290,25 +300,22 @@ def test_a_first_sign_in_chooses_a_password_and_sets_up_a_code_on_the_same_page(
 def test_my_account_shows_and_changes_what_is_ones_own(desk):
     browser, _, users = desk
     sign_in(browser, "pat")
-    account = browser.get("/account").text
-    assert "plain" in account and "1 place" in account
-    assert "No keys." in browser.get("/account/keys").text
+    account = browser.get("/api/v1/account").json()
+    assert account["me"]["group"] == "plain" and account["me"]["sessions"] == 1 and account["me"]["keys"] == []
 
-    made = browser.post("/account/keys", data={"label": "<b>laptop</b>"})
-    key = re.search(r'<pre class="secret"[^>]*>(lc_[\w-]+)</pre>', made.text).group(1)
-    assert users.by_key(key).name == "pat"
-    assert "&lt;b&gt;laptop&lt;/b&gt;" in made.text and "<b>laptop</b>" not in made.text  # what a person typed is never run as HTML
-    assert made.history[0].status_code == 303
-    refreshed = browser.get(str(made.url))
-    assert key not in refreshed.text and len(users.listing('pat')[0]['keys']) == 1
+    made = browser.post("/api/v1/account", json={"do": "key-add", "label": "<b>laptop</b>"})
+    key = made.json()["key"]
+    assert key.startswith("lc_") and users.by_key(key).name == "pat"
+    # What a person typed is kept as typed; React draws it as text, never as HTML.
+    assert [row["label"] for row in browser.get("/api/v1/account").json()["me"]["keys"]] == ["<b>laptop</b>"]
     key_id = users.listing("pat")[0]["keys"][0]["id"]
-    assert key not in browser.get("/account").text  # shown once
-    assert "Key removed." in browser.post(f"/account/keys/{key_id}/remove").text and users.by_key(key) is None
+    assert key not in browser.get("/api/v1/account").text  # shown once
+    assert browser.post("/api/v1/account", json={"do": "key-remove", "id": key_id}).json()["said"] == "Key removed." and users.by_key(key) is None
 
-    refused = browser.post("/account/password", data={"current_password": "wrong", "new_password": "another one", "new_again": "another one"})
-    assert refused.status_code == 400 and "current password" in refused.text
-    changed = browser.post("/account/password", data={"current_password": "correct horse", "new_password": "another one", "new_again": "another one"})
-    assert "Password changed." in changed.text and landed(browser.get("/"))  # still signed in here
+    refused = browser.post("/api/v1/account", json={"do": "password", "current_password": "wrong", "new_password": "another one"})
+    assert refused.status_code == 403 and "current password" in refused.json()["error"]["message"]
+    changed = browser.post("/api/v1/account", json={"do": "password", "current_password": "correct horse", "new_password": "another one"})
+    assert changed.json()["said"] == "Password changed. Your other sign-ins have ended." and landed(browser.get("/"))  # still signed in here
     browser.post("/sign-out")
     assert "Wrong name" in sign_in(browser, "pat").text and landed(sign_in(browser, "pat", "another one"))
 
@@ -331,20 +338,18 @@ def test_with_compute_off_it_says_so_and_anyone_may_sign_in_since_the_accounts_a
 
     switch.off = True
     assert landed(browser.get("/"))
-    off = browser.get("/account")
-    assert off.status_code == 200 and "compute is not answering" in off.text  # every page says so
-    assert "<b>Control node</b>" in browser.get("/pulse").text  # the pulse is the control node's; compute's notice is above
+    assert offline(browser) == ["compute"]  # every page says so
     assert browser.get("/api/v1/models").status_code == 403  # permissions are checked before the compute lookup
     assert browser.cookies["weightroom"] == session  # the sign-in is kept for when compute is back
     switch.off = False
-    assert landed(browser.get("/")) and "compute is not answering" not in browser.get("/account").text
+    assert landed(browser.get("/")) and offline(browser) == []
     assert said_by(browser.post("/wake")) == "Your group may not wake compute." and woken == []
 
     # Off again. Turnstile checks a password on this machine, so anyone may sign in, and see what compute last did.
     switch.off = True
     assert "Wrong name or password" in sign_in(browser, "wanda", "wrong horse").text
-    assert landed(sign_in(browser, "pat")) and '<form method="post" action="/wake"' not in browser.get("/account").text
-    assert landed(sign_in(browser, "wanda")) and "compute is not answering" in browser.get("/account").text
+    assert landed(sign_in(browser, "pat")) and not may_wake(browser)
+    assert landed(sign_in(browser, "wanda")) and offline(browser) == ["compute"]
     # Waking compute is the one thing to do while it is off, for those whose group may.
     # The notice offers a node's own Wake button only for nodes with wake settings; the page's /wake still sends weightroom's packet.
     assert woken == []
@@ -393,8 +398,8 @@ def test_a_form_sent_from_another_site_is_refused(desk):
     elsewhere = {"origin": "http://evil.example"}
     assert browser.post("/sign-in", data={"name": "pat", "password": "correct horse"}, headers=elsewhere).status_code == 403
     sign_in(browser, "pat")
-    assert browser.post("/account/keys", data={"label": "x"}, headers=elsewhere).status_code == 403
-    assert browser.post("/account/keys", data={"label": "x"}, headers={"origin": "http://testserver"}).status_code == 200
+    assert browser.post("/api/v1/account", json={"do": "key-add", "label": "x"}, headers=elsewhere).status_code == 403
+    assert browser.post("/api/v1/account", json={"do": "key-add", "label": "x"}, headers={"origin": "http://testserver"}).status_code == 200
 
 
 def test_the_settings_file_names_where_the_key_is(tmp_path):
@@ -930,7 +935,9 @@ def test_the_first_page_shows_what_compute_is_doing_and_one_request_has_one_page
     assert over["view"]["title"] == "The request ended: stopped." and over["ended"]["by"] == "jordan" and over["looked_at"]
     assert over["state"] is None and not over["may_stop"]  # over: no way to stop it, and the page stops following it
     sign_in(browser, "pat")
-    assert f'<a href="/requests/{number}">request {number}</a>' in browser.get("/account/logs").text  # pat's own latest entries lead to the same page
+    # pat's own latest entries lead to the same page (the Logs page links /requests/N from `of`, `source` or `id`).
+    assert any(str(number) in (str(event.get("of")), str(event.get("source")), str(event.get("id"))) and event["kind"] == "request"
+               for event in browser.get("/api/v1/account/logs").json()["events"])
 
 
 def test_the_log_page_shows_what_is_on_record_and_a_request_page_what_was_said(live_desk):
@@ -1293,11 +1300,8 @@ def desk_with_machine(tmp_path, monkeypatch):
 def test_the_strip_of_meters_is_on_every_page_until_someone_chooses_not_to_see_it(desk_with_machine):
     browser, _, machine, users, _ = desk_with_machine
     sign_in(browser, "pat")
-    home = browser.get("/account").text  # a page in the Jinja frame; the React console draws its own strip
-    assert 'id="strip"' in home and 'data-telemetry-stream="/strip/stream"' in home and 'href="/status"' in home
-    assert 'hx-get="/strip"' not in home and versioned_script("frame.html", "pieces") in home
-    assert home.index('</nav>') < home.index('id="strip"') < home.index('</header>')
-    assert 'href="/telemetry"' in home
+    shell = lambda: browser.get("/api/v1/shell?path=/status").json()  # noqa: E731
+    assert shell()["strip"] is True  # the React frame draws its strip from /api/v1/strip/stream
 
     strip = browser.get("/strip").text
     assert "<html" not in strip and "RAM" in strip and "CPU" in strip
@@ -1305,37 +1309,16 @@ def test_the_strip_of_meters_is_on_every_page_until_someone_chooses_not_to_see_i
     overview = browser.get("/api/v1/telemetry").json()
     assert not any(host["has_inventory"] for host in overview["hosts"])  # this fixture does not start turnstile's background poll
 
-    # Whether to see it is each person's own choice, kept with them on compute.
-    account = browser.get("/account/appearance").text
-    assert 'id="strip"' in account
-    assert 'name="show_telemetry" type="checkbox" class="form-check-input" checked' in account
-    kept = browser.post("/account/display", data={})  # the box unticked
-    assert "Kept." in kept.text and 'id="strip"' not in kept.text
-    assert users.choices("pat")["show_telemetry"] is False
-    home = browser.get("/account").text
-    assert 'id="strip"' not in home
-    appearance = browser.get("/account/appearance").text
-    assert "checked" not in appearance.split('name="show_telemetry"')[1].split(">")[0]
-    restored = browser.post("/account/display", data={"show_telemetry": "on"}).text
-    assert 'id="strip"' in restored
+    # Whether to see it is each person's own choice, kept with them on compute (My account → Appearance).
+    assert browser.get("/api/v1/account/appearance").json()["choices"]["show_telemetry"] is True
+    kept = browser.post("/api/v1/account/preferences/appearance", json={"values": {"show_telemetry": False, "text_size": "standard", "motion": "system"}})
+    assert kept.json()["said"] == "Preferences saved." and users.choices("pat")["show_telemetry"] is False
+    assert shell()["strip"] is False
+    restored = browser.post("/api/v1/account/preferences/appearance", json={"values": {"show_telemetry": True, "text_size": "standard", "motion": "system"}})
+    assert restored.status_code == 200 and shell()["strip"] is True
 
     machine.off = True
     assert "RAM" in browser.get("/strip").text
-
-
-def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(desk_with_machine):
-    browser, _, _, users, _ = desk_with_machine
-    sign_in(browser, "jordan")
-    # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
-    pieces = {"/account/logs": "usage"}  # fmt: skip
-    for address, piece in pieces.items():
-        page = browser.get(address)
-        named = set(re.findall(r'hx-select="#([^"]+)"', page.text))
-        assert page.status_code == 200 and piece in named and all(f'id="{name}"' in page.text for name in named), address
-    # A form that changes something leaves the address bar alone. One that shows something puts what was asked for in it.
-    swaps = (Path(__file__).parents[1] / "weightroom" / "pages" / "parts.html").read_text()
-    assert '{% if not push %} hx-push-url="false"{% endif %}' in swaps and 'hx-push-url="false"' not in browser.get("/account/logs").text
-    assert browser.get("/static/pieces.js").status_code == 200 and versioned_script("frame.html", "pieces") in browser.get("/account/logs").text
 
 
 def test_every_button_result_uses_the_shared_temporary_notice():
@@ -1425,8 +1408,7 @@ def test_with_loadcoach_down_and_the_machine_up_someone_can_still_sign_in_and_st
 
     # A sign-in from before still counts: the accounts are on this machine, and turnstile says whose key it is.
     assert landed(browser.get("/"))
-    off = browser.get("/account")  # a Jinja page, with the frame's notice
-    assert off.status_code == 200 and "compute is not answering" in off.text
+    assert offline(browser) == ["compute"]  # the frame's notice
 
     # A fresh sign-in is checked by turnstile, here, whatever compute is doing.
     browser.post("/sign-out")
@@ -1444,7 +1426,7 @@ def test_with_loadcoach_down_and_the_machine_up_someone_can_still_sign_in_and_st
     # With both down, anyone still signs in, and sees what compute last did.
     compute.off = machine.off = True
     browser.post("/sign-out")
-    assert landed(sign_in(browser, "pat")) and "compute is not answering" in browser.get("/account").text
+    assert landed(sign_in(browser, "pat")) and "compute" in offline(browser)
 
 
 def voice_rows(browser, query=""):

@@ -379,11 +379,8 @@ def test_audio_pages_assets_sharing_and_voices_require_identity_origin_and_conse
     browser, switch, users = desk
     assert browser.get("/chat/music", follow_redirects=False).status_code == 303
     sign_in(browser, "jordan")
-    answer = browser.get("/account/audio")
-    assert answer.status_code == 200 and "Download format" in answer.text
-    for path in ("/chat/music", "/chat/sounds", "/chat/speech", "/chat/transcribe"):
+    for path in ("/account/audio", "/chat/music", "/chat/sounds", "/chat/speech", "/chat/transcribe"):
         assert browser.get(path).status_code == 200, path  # the React console's pages
-    assert browser.get("/soundroom-static/preferences.js").status_code == 200
     # Audio models is a React console page; its start payload comes from the console API.
     assert browser.get("/models/audio").status_code == 200
     assert set(browser.get("/api/v1/audio-models").json()) == {"nodes", "audio", "speech"}

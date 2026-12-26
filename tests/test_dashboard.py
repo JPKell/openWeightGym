@@ -56,23 +56,13 @@ def test_account_logs_remain_personal_for_admins_and_paginate(desk, tmp_path, mo
     assert len(events['events']) == 10 and all(row['user'] == 'jordan' for row in events['events'])
     assert api.get('/loadcoach/account-events?limit=no', headers=headers).status_code == 400
     sign_in(browser, 'jordan')
-    for path in ['/account', '/account/appearance', '/account/logs?limit=10']:
-        html = browser.get(path).text
-        categories = html.split('<div class="navbar-nav category-links d-none d-md-flex">')[1].split('</div>')[0]
-        assert 'nav-link active' not in categories
-        assert 'class="btn btn-primary btn-sm" aria-current="page"' in html
-        assert all('href="' + link + '"' in html for link in ['/account', '/account/appearance', '/account/logs'])
-    account = browser.get('/account').text
-    assert '<details class="card' not in account and 'API keys' in account and 'Password' in account
-    assert 'What I am shown' not in account and 'Asked for' not in account
-    appearance = browser.get('/account/appearance').text
-    # The Settings desk: themes first, then display choices saved with an explicit button.
-    assert appearance.index('Themes') < appearance.index('Machine meters in the top navigation')
-    assert 'data-account-form' in appearance and 'data-theme-form' in appearance and 'Save display preferences' in appearance
-    assert '<details class="card' not in appearance
-    logs = browser.get('/account/logs?limit=10').text
-    assert 'Asked for' in logs and 'id="latest"' in logs and 'Page 1 of' in logs
-    assert 'private-model' not in logs
-    older = browser.get('/account/logs?limit=10&page=2&part=list').text
-    assert 'Page 2 of' in older and 'private-model' not in older
+    for path in ['/account', '/account/appearance', '/account/logs']:
+        shell = browser.get('/api/v1/shell?path=' + path).json()
+        assert shell['section'] == 'My account' and shell['active'] == path  # My account has no top tab of its own
+        assert all(link in [row['href'] for row in shell['links']] for link in ['/account', '/account/appearance', '/account/logs'])
+    logs = browser.get('/api/v1/account/logs?limit=10')
+    assert logs.json()['page'] == 1 and logs.json()['pages'] > 1 and len(logs.json()['events']) == 10
+    assert 'private-model' not in logs.text
+    older = browser.get('/api/v1/account/logs?limit=10&page=2')
+    assert older.json()['page'] == 2 and 'private-model' not in older.text
     log.db.close()

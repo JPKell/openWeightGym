@@ -286,7 +286,7 @@ def test_direct_image_generation_records_context_settings_and_outputs(api, monke
     assert (asset['job'], asset['project'], asset['operation']) == (identifier, 'deck', 'make-1')
     stored = api.get('/loadcoach/me').json()['media_bytes']
     assert stored == {'image': len(image.getvalue()), 'audio': 0, 'video': 0, 'upload': 0}
-    assert 'Media storage' in api.browser.get('/account').text
+    assert api.browser.get('/api/v1/account').json()['me']['media_bytes'] == stored  # My account → Media storage
     assert api.browser.get('/api/v1/users?name=jordan').json()['user']['media_bytes'] == stored
 
 

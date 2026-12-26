@@ -46,7 +46,7 @@ voice-desktop = "voice.desktop:main"
 packages = ["developer_tools", "engines", "engines.llama_cpp", "engines.whisper_cpp", "engines.strata", "mirrorwall", "soundroom", "db", "db.drivers", "loadcoach", "benchmarks", "benchmarks.suites", "benchmarks.suites.ifeval", "benchmarks.suites.ifeval.vendor", "toollocker", "toollocker.tools", "weightroom", "spotter", "turnstile", "voice", "plugins", "plugins.hermes"]
 
 [tool.setuptools.package-data]
-soundroom = ["catalog.toml", "pages/*.html", "static/*"]
+soundroom = ["catalog.toml"]
 "benchmarks.suites" = ["*.json"]
 "benchmarks.suites.ifeval" = ["*.json", "*.jsonl"]
 "benchmarks.suites.ifeval.vendor" = ["LICENSE", "nltk_data/tokenizers/punkt_tab/README", "nltk_data/tokenizers/punkt_tab/english/*"]

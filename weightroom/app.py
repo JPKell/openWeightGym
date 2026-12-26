@@ -712,7 +712,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         moment = display.moment(at)
         return moment.strftime('%d %b %Y, %H:%M UTC') if moment else 'never'
 
-    pages = Jinja2Templates(directory=[HERE / "pages", HERE.parent / "soundroom" / "pages"],
+    pages = Jinja2Templates(directory=[HERE / "pages"],
                             context_processors=[lambda request: {
                                 'server_timezone': display.configured_timezone(settings.timezone),
                                 'log_timezone': settings.timezone or 'UTC',
@@ -1412,7 +1412,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if request.headers.get('hx-request') == 'true' or request.method != 'GET':
             current = urlsplit(request.headers.get('hx-current-url') or request.headers.get('referer', ''))
             path = current.path + ('?' + current.query if current.query else '') if current.netloc == request.url.netloc else '/'
-        if request.url.path in ('/strip', '/strip/stream', '/pulse'):
+        if request.url.path in ('/strip', '/strip/stream'):
             path = '/'
         parsed = urlsplit(path)
         query = [(name, value) for name, value in parse_qsl(parsed.query) if name != 'part']
@@ -1837,121 +1837,115 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         message = 'Feedback saved.' if result.status_code == 200 else result.json()['error']['message']
         return go(f'/requests/{number}?{"failed=1&" if result.status_code != 200 else ""}said=' + quote(message))
 
-    key_disclosures = {}
+    def own_account(me: dict[str, Any]) -> dict[str, Any]:
+        """The account as My account's pages show it beside each page (At a glance) and on its first page."""
+        return {"name": me.get("name", ""), "group": me.get("group", ""), "identity": me.get("identity", ""),
+                "second_step": bool(me.get("second_step")), "session_ends": settings_views.instant(me.get("session_ends")),
+                "sessions": me.get("sessions", 0), "password_min_length": me.get("password_min_length", 8),
+                "api_key_max_days": me.get("api_key_max_days") or 0, "media_bytes": me.get("media_bytes") or None,
+                "keys": [{"id": key["id"], "label": key.get("label", ""), "created": settings_views.instant(key.get("created")),
+                          "expires": settings_views.instant(key.get("expires"))} for key in me.get("keys", [])]}
 
-    async def account(request: Request, person: Person, said: str = "", new_key: str = "", failed: bool = False, opened: str = "") -> Response:
-        """Identity, password and API keys on the account's main page."""
-        asked = request.query_params
-        for token, result in list(key_disclosures.items()):
-            if result['expires'] <= time.monotonic():
-                key_disclosures.pop(token, None)
-        token = asked.get('created', '')
-        result = key_disclosures.get(token)
-        if request.method == 'GET' and result and result['session'] == person.key:
-            new_key = key_disclosures.pop(token)['key']
-            said = 'Copy this key now. It is not shown again.'
-        elif token:
-            said = 'This key has already been shown or its display expired. Remove it and create another if you did not copy it.'
-        me = (await ask("GET", "/loadcoach/me", person.key)).json()
-        sessions = await ask('GET', '/loadcoach/sessions', person.key)
-        rows = sessions.json().get('sessions', []) if sessions.is_success else []
-        for session in rows:
-            session['device'] = device_name(session['agent'])
-        shared = await ask('GET', '/owg/sso/sessions', person.key)  # single sign-on: the apps each shared sign-in reached
+    async def account_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/account`: My account's first page. `me` is the account (name, group, authenticator, this
+        sign-in's end, its keys and policy limits, stored media); `sessions` its browser sign-ins (`sessions_error`
+        when they cannot be read), `shared_sessions` and `offline_grants` its single sign-on, and with `front-phone`
+        `phone_numbers` (verified `numbers`, `pending` ones, whether SMS is `available` and its `sender`)."""
+        key = person.key or ""  # a signed-in person always has one
+        me = (await ask("GET", "/loadcoach/me", key)).json()
+        sessions = await ask("GET", "/loadcoach/sessions", key)
+        shared = await ask("GET", "/owg/sso/sessions", key)
         shared_sign_ins = shared.json() if shared.is_success else {}
-        shared_rows = shared_sign_ins.get('sessions', [])
-        for session in shared_rows:
-            session['device'] = device_name(session['agent'])
-        is_keys = opened == 'keys' or bool(new_key)
+
+        def signed_in(row: dict[str, Any]) -> dict[str, Any]:
+            """One sign-in with a readable device and its times as instants."""
+            return {**row, "device": device_name(row.get("agent", "")),
+                    **{key: settings_views.instant(row.get(key)) for key in ("created", "last_seen", "expires") if key in row}}
         phone_numbers = None
-        if 'front-phone' in person.can and not is_keys:
-            phone_reply = await ask('GET', '/loadcoach/phone-numbers', person.key, timeout=15)
-            phone_numbers = phone_reply.json() if phone_reply.is_success else {'numbers': [], 'pending': [], 'available': False,
-                'reason': 'Phone numbers are unavailable. Try again later.'}
-        return page(request, 'account_keys.html' if is_keys else 'account.html', person,
-                    status=400 if failed else 200, me=me, sessions=rows, shared_sessions=shared_rows,
-                    offline_grants=shared_sign_ins.get('offline_grants', []),
-                    sessions_error=not sessions.is_success, said=said or asked.get("said", ""),
-                    new_key=new_key, failed=failed or asked.get('failed') == '1',
-                    phone_numbers=phone_numbers,
-                    nav=navigation('/account/keys' if is_keys else '/account', person.can, bool(spotter), platform(), tool_chat=person.me.get('tool_chat', False)))
+        if "front-phone" in person.can:
+            reply = await ask("GET", "/loadcoach/phone-numbers", key, timeout=15)
+            phone_numbers = reply.json() if reply.is_success else {"numbers": [], "pending": [], "available": False,
+                                                                     "reason": "Phone numbers are unavailable. Try again later."}
+        return JSONResponse({
+            "me": own_account(me),
+            "sessions": [signed_in(row) for row in (sessions.json().get("sessions", []) if sessions.is_success else [])],
+            "sessions_error": not sessions.is_success,
+            "shared_sessions": [signed_in(row) for row in shared_sign_ins.get("sessions", [])],
+            "offline_grants": [{**grant, "expires": settings_views.instant(grant.get("expires"))} for grant in shared_sign_ins.get("offline_grants", [])],
+            "phone_numbers": phone_numbers,
+        }, headers={"cache-control": "private, no-store"})
 
-    async def account_phone_number(request: Request, person: Person) -> Response:
-        """Require phone permission before forwarding a supported registration action."""
-        if 'front-phone' not in person.can:
-            return Response('Registering phone numbers requires front-phone.', status_code=403)
-        action = request.path_params['action']
-        if action not in ('send', 'verify', 'remove'):
-            return Response(status_code=404)
-        form = await typed(request)
-        payload = {name: form[name] for name in ('number', 'code', 'id') if name in form}
-        result = await ask('POST', '/loadcoach/phone-numbers', person.key, json={'action': action, **payload}, timeout=20)
-        if not result.is_success:
-            return await account(request, person, result.json().get('error', {}).get('message', 'Phone verification could not be completed.'), failed=True)
-        message = {'send': 'SMS code sent. Enter it within 10 minutes.', 'verify': 'Phone number verified. Calls can now use your account.', 'remove': 'Phone number removed.'}[action]
-        return go('/account?said=' + quote(message) + '#phone-numbers')
+    async def account_change_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/account` with `do`: `password` (`current_password`, `new_password`; ends the other sign-ins),
+        `key-add` (`label`, `days`, 0 for never; answers the new `key` once), `key-remove` (`id`), `session-end` (`id`),
+        `sessions-end-others`, `shared-end` (`id`, a shared sign-in or an offline grant), or with `front-phone`
+        `phone-send` (`number`), `phone-verify` (`number`, `code`) and `phone-remove` (`id`). Answers `{said}`; a refusal
+        carries the account service's own message."""
+        key = person.key or ""
+        body = await json_body(request)
+        if body is None:
+            return suite_errors.error_response(400, "bad_request", "Send the change as JSON.")
+        do = body.get("do")
 
-    async def account_appearance(request: Request, person: Person, said: str = '', failed: bool = False) -> Response:
-        """Render the caller's personal display preferences."""
-        return page(request, 'account_appearance.html', person, status=400 if failed else 200, me=person.me,
-                    said=said or request.query_params.get('said', ''), failed=failed,
-                    nav=navigation('/account/appearance', person.can, bool(spotter), platform(), tool_chat=person.me.get('tool_chat', False)))
+        def text(name: str) -> str:
+            """A field of the change as text, empty when left out."""
+            return str(body.get(name) or "")
 
-    async def account_logs(request: Request, person: Person) -> Response:
-        """Render account-specific retained activity and usage."""
+        def said(answer: Any, message: str, more: dict[str, Any] | None = None) -> Response:
+            """The change's outcome: `{said}`, or the service's refusal in the suite's shape."""
+            if not answer.is_success:
+                return suite_errors.relayed(answer, "That change could not be made. Try again.")
+            return JSONResponse({"said": message, **(more or {})}, headers={"cache-control": "private, no-store"})
+        if do == "password":
+            answer = await ask("POST", f"/loadcoach/users/{person.name}", key,
+                               json={"password": text("new_password"), "current_password": text("current_password")})
+            return said(answer, "Password changed. Your other sign-ins have ended.")
+        if do == "key-add":
+            try:  # 0 asks for a key that never expires, which a policy maximum refuses; none takes the policy's lifetime
+                days = None if body.get("days") in (None, "") else int(body["days"])
+            except (TypeError, ValueError):
+                return suite_errors.error_response(422, "validation_failed", "Choose a valid key lifetime.")
+            answer = await ask("POST", f"/loadcoach/users/{person.name}/keys", key, json={"label": text("label").strip()[:60], "days": days})
+            return said(answer, "Copy this key now. It is not shown again.", {"key": answer.json().get("key")} if answer.is_success else None)
+        if do == "key-remove":
+            return said(await ask("DELETE", f"/loadcoach/users/{person.name}/keys/{quote(text('id'), safe='')}", key), "Key removed.")
+        if do == "session-end":
+            return said(await ask("DELETE", "/loadcoach/sessions/" + quote(text("id"), safe=""), key), "Sign-in ended.")
+        if do == "sessions-end-others":
+            return said(await ask("POST", "/loadcoach/sessions/end-others", key), "Other sign-ins ended.")
+        if do == "shared-end":
+            answer = await ask("DELETE", "/owg/sso/sessions/" + quote(text("id"), safe=""), key)
+            return said(answer, "Offline access revoked." if answer.is_success and answer.json().get("offline") else "Signed out of every app that sign-in reached.")
+        if do in ("phone-send", "phone-verify", "phone-remove"):
+            if "front-phone" not in person.can:
+                return suite_errors.error_response(403, "forbidden", "Registering phone numbers requires front-phone.")
+            action = do.removeprefix("phone-")
+            payload = {name: text(name) for name in ("number", "code", "id") if name in body}
+            answer = await ask("POST", "/loadcoach/phone-numbers", key, json={"action": action, **payload}, timeout=20)
+            return said(answer, {"send": "SMS code sent. Enter it within 10 minutes.", "verify": "Phone number verified. Calls can now use your account.",
+                                 "remove": "Phone number removed."}[action])
+        return suite_errors.error_response(400, "bad_request", "Unknown account change.")
+
+    async def account_logs_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/account/logs`: this account's own activity (`events`, filtered by `q` and `kind`, `request` or
+        `user`, paged by `page` and `limit`) and how much it asked for (`usage` over 1, 7 and `days` days, with the log's
+        `keep_days`); `hosted` its hosted answers' spending in the last 24 hours, with `hosted`."""
         asked = request.query_params
         limit, current = controls(asked)
-        found = await fetch(request, person, '/loadcoach/account-events', params={'limit': limit, 'page': current,
-                            'q': asked.get('q', ''), 'kind': asked.get('kind', '')})
+        found = await api_fetch(person, "/loadcoach/account-events", params={"limit": limit, "page": current,
+                                "q": asked.get("q", ""), "kind": asked.get("kind", "")})
         if isinstance(found, Response):
             return found
-        context = dict(events=found['events'], days=asked.get('days', '28'),
-                       activity_total=found['total'], activity_query=asked.get('q', ''), activity_kind=asked.get('kind', ''),
-                       paging=pagination('/account/logs', asked, found['total'], limit, found['page']))
-        if asked.get('part') == 'list':
-            return page(request, 'account_logs_list.html', person, **context)
-        mine = await fetch(request, person, f'/loadcoach/users/{person.name}', params={'days': context['days']})
+        mine = await api_fetch(person, f"/loadcoach/users/{person.name}", params={"days": asked.get("days", "28")})
         if isinstance(mine, Response):
             return mine
-        return page(request, 'account_logs.html', person, me=person.me, usage=mine.get('usage', []),
-                    keep_days=mine.get('keep_days'), **context)
-
-    async def change_password(request: Request, person: Person) -> Response:
-        """Validate the password form and submit the caller's account update."""
-        form = await typed(request)
-        if form.get("new_password", "") != form.get("new_again", ""):
-            return await account(request, person, "The two new passwords are not the same.", failed=True, opened="password")
-        asked = {"password": form.get("new_password", ""), "current_password": form.get("current_password", "")}
-        answer = await ask("POST", f"/loadcoach/users/{person.name}", person.key, json=asked)
-        if answer.status_code != 200:
-            return await account(request, person, answer.json()["error"]["message"], failed=True, opened="password")
-        return await account(request, person, "Password changed. Your other sign-ins have ended.")
-
-    async def make_key(request: Request, person: Person) -> Response:
-        """Create a caller-owned API key and display its value once."""
-        form = await typed(request)
-        label = form.get("label", "").strip()[:60]
-        try:
-            days = int(form['days']) if form.get('days') else None
-        except ValueError:
-            return await account(request,person,'Choose a valid key lifetime.',failed=True,opened='keys')
-        answer = await ask("POST", f"/loadcoach/users/{person.name}/keys", person.key, json={"label": label, 'days':days})
-        if answer.status_code != 201:
-            return await account(request, person, answer.json()["error"]["message"], failed=True, opened="keys")
-        token = secrets.token_urlsafe(24)
-        for old, result in list(key_disclosures.items()):
-            if result['expires'] <= time.monotonic():
-                key_disclosures.pop(old, None)
-        if len(key_disclosures) >= 256:
-            key_disclosures.pop(next(iter(key_disclosures)))
-        key_disclosures[token] = {'session': person.key, 'key': answer.json()['key'], 'expires': time.monotonic() + 60}
-        return go('/account/keys?created=' + token)
-
-    async def remove_key(request: Request, person: Person) -> Response:
-        """Revoke the selected caller-owned API key."""
-        answer = await ask("DELETE", f"/loadcoach/users/{person.name}/keys/{request.path_params['key_id']}", person.key)
-        said = "Key removed." if answer.status_code == 200 else answer.json()["error"]["message"]
-        return await account(request, person, said, failed=answer.status_code != 200, opened="keys")
+        paging = pagination("/account/logs", asked, found["total"], limit, found["page"])
+        return JSONResponse({
+            "events": [{**event, "at": settings_views.instant(event.get("at"))} for event in found["events"]],
+            "total": found["total"], "page": paging["page"], "pages": paging["pages"], "limit": limit, "sizes": paging["sizes"],
+            "usage": mine.get("usage", []), "keep_days": mine.get("keep_days"),
+            "hosted": {"spent": person.me.get("hosted_spent", 0), "limit": person.me.get("max_hosted_spend")} if "hosted" in person.can else None,
+        }, headers={"cache-control": "private, no-store"})
 
     # ---- models -----------------------------------------------------------------------------
 
@@ -6961,19 +6955,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         how = "now, whatever LoadCoach is doing" if "force" in form else "once LoadCoach has finished what it has. Until then it takes no new requests"
         return machine_action_result(destination, f"Compute will {doing} {how}.")
 
-    async def choose_display(request: Request, person: Person) -> Response:
-        """Keep what someone chose about how things are shown to them. A tick box that is not ticked is simply not sent."""
-        shown = "show_telemetry" in await typed(request)
-        answer = await ask("POST", "/loadcoach/me", person.key, json={"show_telemetry": shown})
-        if answer.status_code != 200:
-            return await account_appearance(request, person, answer.json()["error"]["message"], failed=True)
-        # Sent to the page afresh, so that the page itself is drawn by the new choice and not the old one.
-        return go("/account/appearance?said=Kept.")
-
-    async def pulse(request: Request) -> Response:
-        """The small mark in the corner that says whether compute is answering. The page asks for it again by itself."""
-        return page(request, "pulse.html")
-
     async def scheduled_front_backup(identifier, retention):
         """Create the control node's independent scheduled backup."""
         root, files, excluded, rows, stores = front_backup_context()
@@ -7304,8 +7285,13 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *download_routes(for_people, typed, go, ask),
             *response_routes(for_people, for_api, web_page, page, response_store),
             *classifier_routes(for_api, ask, platform, api_base),
-            *account_routes(for_people, page, ask, typed, go, platform, conversations.state.workflows,
-                            notifications=notifications, notification_note=notification_note, keys_page=account),
+            Route('/api/v1/account', for_api(account_api)),
+            Route('/api/v1/account', for_api(account_change_api), methods=['POST']),
+            Route('/api/v1/account/logs', for_api(account_logs_api)),  # before account_routes' /api/v1/account/{page}
+            *account_routes(for_people, for_api, ask, go, platform, conversations.state.workflows,
+                            notifications=notifications, notification_note=notification_note, typed=typed),
+            *(route(path, web_page) for path in ('/account', '/account/keys', '/account/appearance', '/account/workspace',
+                                                '/account/privacy', '/account/logs')),  # moved to the React console (phase 11)
             *notification_routes('/settings/alerts',for_people,typed,go,notifications,notification_render,notification_note),
             route('/plugins/activity', web_page),  # moved to the React console; before `/plugins/{plugin}`, which would take it
             route('/plugins', web_page),
@@ -7321,7 +7307,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/sign-in", sign_in, methods=["POST"]),
             Mount(console_auth_module.PREFIX, app=console_auth.endpoint(own_session)),  # suite-auth: login, callback, session, logout
             Route("/sign-out", sign_out, methods=["POST"]),
-            Route("/pulse", pulse),
             Route("/pair", pair_node, methods=["POST"]),
             Route("/", for_people(landing)),
             route("/control", control, "POST"),
@@ -7330,10 +7315,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/requests/{number:int}/stop", stop_request, "POST"),
             route('/requests/unlogged/stop', stop_unlogged_request, 'POST'),
             route('/requests/{number:int}/feedback', feedback_do, 'POST'),
-            route("/account", account),
-            route('/account/phone-numbers/{action}', account_phone_number, 'POST'),
-            route("/account/appearance", account_appearance),
-            route("/account/logs", account_logs),
             route('/voice/browser/config', voice_config),
             route('/voice/browser/sessions', voice_start, 'POST'),
             WebSocketRoute('/voice/browser/sessions/{sid}/stream', voice_stream),
@@ -7416,7 +7397,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/machine/services/{name}/{action}", act_on_service, "POST"),
             route("/machine/power/{action}", power_action, "POST"),
             Route("/wake", for_people(wake_compute), methods=["POST"]),
-            route("/account/display", choose_display, "POST"),
             route("/files", web_page),  # moved to the React console (phase 11)
             route("/file", web_page),
             Route("/api/v1/files", for_api(files_api)),
@@ -7443,9 +7423,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/hub", web_page),  # moved to the React console (phase 11)
             Route("/api/v1/hub", for_api(hub_api)),
             Route("/api/v1/hub", for_api(hub_start_api), methods=["POST"]),
-            route("/account/password", change_password, "POST"),
-            route("/account/keys", make_key, "POST"),
-            route("/account/keys/{key_id}/remove", remove_key, "POST"),
             Route("/api/v1/shell", for_api(shell_api)),
             Route("/api/v1/strip/stream", for_api(strip_api)),
             Route("/api/v1/apps", for_api(apps_api)),
@@ -7515,7 +7492,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/settings/{program}", for_api(settings_save_api), methods=["POST"]),
             *(Route(path, for_people(web_page)) for path in web_console.MIGRATED),
             Mount("/web/assets", StaticFiles(directory=web_console.assets_dir(), check_dir=False)),
-            Mount("/soundroom-static", StaticFiles(directory=HERE.parent / "soundroom" / "static")),
             Mount("/voice/static", StaticFiles(directory=HERE.parent / "voice" / "static")),
             Mount("/static", StaticFiles(directory=HERE / "static")),
         ]),

@@ -8,6 +8,8 @@ import type { ThemeChoice } from '@jpkell/ui';
  * choice once it knows who is signed in, and every change is written to both.
  */
 let identity = '';
+// The site's default while the account has chosen none; applying it is not the account choosing it.
+let inherited: Pick<ThemeChoice, 'theme' | 'mode'> | null = null;
 const MODES = new Set(['system', 'light', 'dark']);
 
 const accountKey = (who: string) => `weightroom-theme-v2:${encodeURIComponent(who)}`;
@@ -30,9 +32,32 @@ export function signedIn(who: string): void {
   document.documentElement.dataset.themeUser = who;
 }
 
+/** The site's default theme (Settings → General) as a choice, or null when it names no suite theme. */
+export function siteDefault(defaults: { palette: string; mode: string }): Pick<ThemeChoice, 'theme' | 'mode'> | null {
+  if (!defaults.palette) return null;
+  return { theme: defaults.palette as ThemeChoice['theme'], mode: (MODES.has(defaults.mode) ? defaults.mode : 'system') as ThemeChoice['mode'] };
+}
+
+/**
+ * Show the site's default for an account that has chosen no theme, without saving it as the account's: the
+ * account then follows later changes to the default, as on the Jinja pages.
+ */
+export function inherit(set: (choice: Partial<ThemeChoice>) => void, choice: Pick<ThemeChoice, 'theme' | 'mode'>): void {
+  inherited = choice;
+  set(choice);
+}
+
+/** My account → Appearance's Use default: forget the account's choice here and follow the site's default again. */
+export function followSiteDefault(set: (choice: Partial<ThemeChoice>) => void, choice: Pick<ThemeChoice, 'theme' | 'mode'>): void {
+  try { if (identity) localStorage.removeItem(accountKey(identity)); } catch { /* storage blocked */ }
+  inherit(set, choice);
+}
+
 /** ThemeProvider's onChange: copy the choice to the Jinja pages' key for this account. */
 export function saveForJinja(choice: ThemeChoice): void {
   if (!identity) return;
+  if (inherited && choice.theme === inherited.theme && choice.mode === inherited.mode) return;  // the default shown, not chosen
+  inherited = null;
   try {
     localStorage.setItem(accountKey(identity), JSON.stringify({ palette: choice.theme, mode: choice.mode }));
   } catch {

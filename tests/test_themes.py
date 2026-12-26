@@ -10,6 +10,12 @@ from test_weightroom import desk, sign_in  # noqa: F401
 
 playwright = pytest.importorskip("playwright.sync_api")
 
+# The suite's 16 themes, in the picker's order (`themes` in @jpkell/ui; the Jinja frame's tokens in style.css follow them).
+PALETTES = ["hearth", "ember", "sandstone", "moss", "sage", "tide", "harbour", "dusk",
+            "heather", "rosewood", "galaxy", "paper", "graphite", "slate", "ash", "steel"]
+# A page still drawn in the Jinja frame (with its menu and section rail) until wave 6: a missing model's 404.
+JINJA_PAGE = '/models/no-such-model'
+
 
 def change_theme(page, palette, mode):
     """Exercise the same live update used when another tab saves an appearance choice."""
@@ -53,8 +59,7 @@ def test_chat_code_and_thinking_retheme_with_readable_text_in_every_palette(desk
               plugin_events=[{'type': 'tool_result', 'name': 'example', 'output': 'A tool result.'}])
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        page.goto('http://console.test/account/appearance')
-        palettes = page.locator('[name=palette]').evaluate_all('fields => fields.map(field => field.value)')
+        palettes = PALETTES
         page.goto(f'http://console.test/chat/{ref}')  # Text chat is React; its thinking sits on the suite's sunken surface
         page.locator('[data-thinking]').first.wait_for()
         page.locator('[data-thinking]').evaluate_all('nodes => nodes.forEach(node => node.open = true)')
@@ -90,15 +95,16 @@ def test_table_headers_follow_the_saved_theme(desk, width):
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.set_viewport_size({'width': width, 'height': 1000})
+        page.goto('http://console.test' + JINJA_PAGE)
         for mode in ('light', 'dark'):
             previous = None
             for palette in ('harbour', 'hearth', 'slate'):
-                page.goto('http://console.test/account/appearance')
-                page.locator(f'[name=palette][value="{palette}"]').check()
-                page.select_option('#theme-mode', mode)
-                page.get_by_role('button', name='Save theme', exact=True).click()
-                # Usage and Model requests moved to the React console; My account's logs keep a Jinja table. No live Jinja page has a unit
-                # field group since Images moved (the React fields draw the unit as muted text), so only the table and the menu are read.
+                change_theme(page, palette, mode)
+                page.reload()
+                # No live Jinja page lists rows since My account moved (the React tables are the suite's), so a sample
+                # Bootstrap table stands in for the ones the error pages could hold, beside the frame's menu.
+                page.evaluate("""() => document.querySelector('main').insertAdjacentHTML('beforeend',
+                  '<table class="table"><thead><tr><th>Sample</th></tr></thead><tbody><tr><td>row</td></tr></tbody></table>')""")
                 read = '''selector => {
                     const style = getComputedStyle(document.querySelector(selector));
                     const root = getComputedStyle(document.documentElement);
@@ -110,8 +116,6 @@ def test_table_headers_follow_the_saved_theme(desk, width):
                     return [[style.color, style.backgroundColor], [getComputedStyle(document.querySelector('.suite-top')).color,
                             getComputedStyle(document.querySelector('.suite-top')).backgroundColor], subtle];
                 }'''
-                page.goto('http://console.test/account/logs')
-                page.locator('main .table thead th').first.wait_for()  # the list arrives after the page
                 header, nav, subtle = page.evaluate(read, 'main .table thead th')
                 colors = {'nav': nav, 'header': header, 'subtle': subtle}
                 for component in ('nav', 'header'):
@@ -148,96 +152,72 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
             route.fulfill(status=response.status_code, content_type=response.headers.get("content-type", "text/html"), body=response.content)
 
         context.route("http://themes.test/**", serve)
-        page.goto("http://themes.test/account/appearance")
+        page.goto("http://themes.test" + JINJA_PAGE)
         page.add_style_tag(content="*, *::before, *::after { transition: none !important; animation: none !important; }")
-        assert page.locator("[name=palette]").count() == 16
-        assert page.locator("[data-theme-options] > .theme-option").count() == 16
         assert page.locator("html").get_attribute("data-theme-user") == users.identity("jordan")
-        palettes = page.locator("[name=palette]").evaluate_all("inputs => inputs.map(input => input.value)")
-        added = {"hearth", "sandstone", "ash", "steel", "slate"}  # a sample, saved and reloaded below
-        assert added <= set(palettes)
-        assert page.locator(".theme-group-heading").count() == 0
-        removed = {"linen", "amber", "mint", "lavender", "sunflower", "forest", "carbon-cyan", "ocean"}
-        assert not removed & set(palettes)
-        assert palettes == ["hearth", "ember", "sandstone", "moss", "sage", "tide", "harbour", "dusk",
-                            "heather", "rosewood", "galaxy", "paper", "graphite", "slate", "ash", "steel"]  # the suite's 16
         for mode in ("light", "dark"):
-            for palette in palettes:
-                page.locator(f'[name=palette][value="{palette}"]').check()
-                page.select_option("#theme-mode", mode)
+            for palette in PALETTES:
+                change_theme(page, palette, mode)
                 assert page.locator("html").get_attribute("data-site-theme") == palette
                 assert page.locator("html").get_attribute("data-bs-theme") == mode
-                assert not page.locator("#theme-mode").is_disabled()
                 colors = page.evaluate("""() => {
                     const root = getComputedStyle(document.documentElement);
                     const token = name => root.getPropertyValue('--theme-' + name).trim();
                     const body = getComputedStyle(document.body);
-                    const button = getComputedStyle(document.querySelector('[data-theme-form] .btn-primary'));
                     const navbar = getComputedStyle(document.querySelector('.suite-top'));
                     const navLink = getComputedStyle(document.querySelector('.category-links .nav-link'));
                     const rail = getComputedStyle(document.querySelector('.site-sidebar'));
-                    const logout = getComputedStyle(document.querySelector('.site-sidebar button'));
+                    const logout = getComputedStyle(document.querySelector('.site-sidebar .section-link:not(.active)'));  // a rail link
                     return {bg: token('bg'), surface: token('surface'), text: token('text'),
                         muted: token('muted'), accent: token('accent'), button: token('button'),
                         bodyText: body.color, bodyBg: body.backgroundColor,
                         navText: navLink.color, navBg: navbar.backgroundColor,
-                        logoutText: logout.color, logoutBg: logout.backgroundColor, railBg: rail.backgroundColor,
-                        buttonText: button.color, buttonBg: button.backgroundColor};
+                        logoutText: logout.color, logoutBg: logout.backgroundColor, railBg: rail.backgroundColor};
                 }""")
                 for foreground, background in (("text", "bg"), ("text", "surface"), ("muted", "surface"), ("accent", "surface")):
                     assert contrast(colors[foreground], colors[background]) >= 4.5, (palette, mode, foreground)
                 assert contrast("#ffffff", colors["button"]) >= 4.5, (palette, mode, "button")
                 assert contrast(colors["bodyText"], colors["bodyBg"]) >= 4.5, (palette, mode, "body CSS")
-                assert contrast(colors["buttonText"], colors["buttonBg"]) >= 4.5, (palette, mode, "button CSS")
                 assert contrast(colors['navText'], colors['navBg']) >= 4.5, (palette, mode, 'navigation CSS')
-                assert contrast(colors['logoutText'], colors['railBg']) >= 4.5, (palette, mode, 'logout CSS')
-                assert colors['logoutBg'] == 'rgba(0, 0, 0, 0)', (palette, mode, 'logout background')
+                assert contrast(colors['logoutText'], colors['railBg']) >= 4.5, (palette, mode, 'rail link CSS')
+                assert colors['logoutBg'] == 'rgba(0, 0, 0, 0)', (palette, mode, 'rail link background')
 
-        page.locator('[name=palette][value="galaxy"]').check()
-        page.select_option("#theme-mode", "light")
-        page.get_by_role("button", name="Save theme", exact=True).click()
-        assert "Theme saved" in page.locator("#theme-status").inner_text()
+        # My account → Appearance (React) saves the choice for the account in this browser; the Jinja frame follows it.
+        page.goto("http://themes.test/account/appearance")
+        page.get_by_role("combobox", name="Theme", exact=True).click()
+        options = page.get_by_role("option").all_text_contents()
+        assert len(options) == 16, options
+        page.get_by_role("option", name="Galaxy", exact=True).click()
+        page.get_by_role("combobox", name="Light or dark", exact=True).click()
+        page.get_by_role("option", name="Light", exact=True).click()
+        playwright.expect(page.locator("html")).to_have_attribute("data-theme", "galaxy")
         page.reload()
-        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
-        assert page.locator("html").get_attribute("data-bs-theme") == "light"
-        page.goto("http://themes.test/models")  # a React console page: the suite's attributes carry the same choice
         playwright.expect(page.locator("html")).to_have_attribute("data-theme", "galaxy")
         playwright.expect(page.locator("html")).to_have_attribute("data-mode", "light")
+        images = Path("data/theme-previews")
+        images.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(images / "appearance.png"))
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.screenshot(path=str(images / "mobile.png"))
+        page.set_viewport_size({"width": 1440, "height": 1100})
+        page.goto("http://themes.test" + JINJA_PAGE)
+        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
+        assert page.locator("html").get_attribute("data-bs-theme") == "light"
 
-        sign_in(server, "pat")
-        page.goto("http://themes.test/account/appearance")
+        sign_in(server, "pat")  # another account in the same browser keeps its own choice (the site default)
+        page.reload()
         assert page.locator("html").get_attribute("data-site-theme") == "harbour"
         sign_in(server, "jordan")
         page.reload()
         assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
-        page.locator('[name=palette][value="rosewood"]').check()
-        page.get_by_role("button", name="Reset preview", exact=True).click()
-        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
 
-        images = Path("data/theme-previews")
-        images.mkdir(parents=True, exist_ok=True)
-        page.locator('[data-theme-form]').screenshot(path=str(images / "light-palettes.png"), animations="disabled", style="header.sticky-top { visibility: hidden !important; }")
-        page.select_option("#theme-mode", "dark")
-        page.locator('[name=palette][value="dusk"]').check()
-        page.locator('[data-theme-form]').screenshot(path=str(images / "dark-palettes.png"), animations="disabled", style="header.sticky-top { visibility: hidden !important; }")
-        page.set_viewport_size({"width": 390, "height": 844})
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.screenshot(path=str(images / "mobile.png"))
-
-        page.get_by_role("button", name="Use default", exact=True).click()
         page.emulate_media(color_scheme="dark")
-        playwright.expect(page.locator("html")).to_have_attribute("data-bs-theme", "dark")
-        page.emulate_media(color_scheme="light")
-        playwright.expect(page.locator("html")).to_have_attribute("data-bs-theme", "light")
-        page.emulate_media(color_scheme="dark")
-        for palette in sorted(added):
-            page.locator(f'[name=palette][value="{palette}"]').check()
-            page.select_option("#theme-mode", "system")
-            page.get_by_role("button", name="Save theme", exact=True).click()
+        for palette in ("ash", "hearth", "sandstone", "slate", "steel"):
+            change_theme(page, palette, "system")  # follow the device
             page.reload()
             assert page.locator("html").get_attribute("data-site-theme") == palette
             assert page.locator("html").get_attribute("data-bs-theme") == "dark"
-            assert not page.locator("#theme-mode").is_disabled()
             page.emulate_media(color_scheme="light")
             playwright.expect(page.locator("html")).to_have_attribute("data-bs-theme", "light")
             page.emulate_media(color_scheme="dark")
@@ -257,9 +237,6 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
             assert page.evaluate("""identity => [localStorage.getItem('weightroom-theme-v1:' + encodeURIComponent(identity)),
                 JSON.parse(localStorage.getItem('weightroom-theme-v2:' + encodeURIComponent(identity))).palette]""",
                 users.identity("jordan")) == [None, new]
-        page.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('disabled'); }; }")
-        page.get_by_role("button", name="Save theme", exact=True).click()
-        assert "could not save" in page.locator("#theme-status").inner_text()
         assert errors == []
         browser.close()
 
@@ -270,8 +247,8 @@ def test_shared_link_and_danger_buttons_have_readable_text(desk):
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        page.goto('http://console.test/account/appearance')
-        palettes = page.locator('[name=palette]').evaluate_all('fields => fields.map(field => field.value)')
+        page.goto('http://console.test' + JINJA_PAGE)  # the Jinja frame's Bootstrap buttons
+        palettes = PALETTES
         page.evaluate('''() => {
             const card = document.createElement('div'); card.className = 'card'; card.id = 'contrast-samples';
             for (const kind of ['link', 'outline-danger']) {

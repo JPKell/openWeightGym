@@ -139,9 +139,10 @@ def test_audio_task_filters_follow_independent_speech_and_generation_choices(des
     studio = server.get('/api/v1/audio-models')
     assert studio.status_code == 200
     assert (studio.json()['audio'], studio.json()['speech']) == (audio, speech)
-    preferences = server.get('/account/audio')
-    assert preferences.status_code == 200
-    assert ('id="ap-speech"' in preferences.text) == speech
+    # My account → Audio offers the speech, transcription and voice choices only where speech is (`speech` in the state).
+    assert server.get('/account/audio').status_code == 200
+    preferences = server.get('/soundroom-api/state?kinds=speech')
+    assert preferences.status_code == 200 and preferences.json()['speech'] is speech
 
 
 def test_initial_front_install_asks_four_questions_and_records_choices(tmp_path):

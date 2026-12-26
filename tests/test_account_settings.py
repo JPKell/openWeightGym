@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import time
 
 import httpx
@@ -19,19 +20,22 @@ def api(server, switch, key, method, path, **kwargs):
     return server.portal.call(send)
 
 
-def test_key_disclosure_is_single_use_and_bound_to_creating_session(desk):
+def test_a_new_key_is_answered_once_and_never_listed(desk):
     server, _, users = desk
     sign_in(server, 'pat')
-    created = server.post('/account/keys', data={'label': 'Private disclosure'}, follow_redirects=False)
-    assert created.status_code == 303
-    url = created.headers['location']
-    other = users.new_key('jordan')
-    refused = server.get(url, headers={'cookie': 'weightroom=' + other})
-    assert '<pre class="secret"' not in refused.text
-    shown = server.get(url)
-    assert '<pre class="secret"' in shown.text
-    assert '<pre class="secret"' not in server.get(url).text
+    created = server.post('/api/v1/account', json={'do': 'key-add', 'label': 'Private disclosure', 'days': 0})
+    assert created.status_code == 200 and 'no-store' in created.headers['cache-control']
+    secret = created.json()['key']
+    assert secret and created.json()['said'] == 'Copy this key now. It is not shown again.'
+    listed = server.get('/api/v1/account')
+    assert secret not in listed.text and hash_key(secret) not in listed.text
+    keys = listed.json()['me']['keys']
+    assert [key['label'] for key in keys] == ['Private disclosure'] and keys[0]['expires'] is None
     assert len(users.listing('pat')[0]['keys']) == 1
+    assert server.post('/api/v1/account', json={'do': 'key-add', 'label': 'x', 'days': 'soon'}).status_code == 422
+    removed = server.post('/api/v1/account', json={'do': 'key-remove', 'id': keys[0]['id']})
+    assert removed.json()['said'] == 'Key removed.' and users.listing('pat')[0]['keys'] == []
+    assert server.post('/api/v1/account', json={'do': 'nothing'}).status_code == 400
 
 
 def test_preferences_are_validated_atomic_and_account_scoped(desk):
@@ -47,16 +51,21 @@ def test_preferences_are_validated_atomic_and_account_scoped(desk):
         answer = api(server, switch, key, 'POST', '/loadcoach/me', json={'show_telemetry':False, **chosen})
         assert answer.status_code == 400
         assert users.choices('pat')['show_telemetry'] is True
-    saved = server.post('/account/preferences/workspace', data={
-        'timezone':'Asia/Tokyo', 'clock':'12', 'date_format':'iso', 'start_page':'/chat', 'chat_model':''})
-    assert saved.status_code == 200 and 'Preferences saved.' in saved.text
+    saved = server.post('/api/v1/account/preferences/workspace', json={'values': {
+        'timezone':'Asia/Tokyo', 'clock':'12', 'date_format':'iso', 'start_page':'/chat', 'chat_model':''}})
+    assert saved.status_code == 200 and saved.json()['said'] == 'Preferences saved.'
     assert users.choices('pat')['timezone'] == 'Asia/Tokyo'
     assert users.choices('jordan') == DEFAULTS
-    assert server.post('/account/preferences/appearance', data={'text_size':'large','motion':'reduce'}).status_code == 200
-    page = server.get('/account').text
-    assert 'data-text-size="large"' in page and 'data-motion="reduce"' in page
+    assert server.get('/api/v1/account/workspace').json()['choices']['timezone'] == 'Asia/Tokyo'
+    assert server.post('/api/v1/account/preferences/appearance', json={'values': {'text_size':'large','motion':'reduce'}}).status_code == 200
+    # Every console page follows them: the shell carries them (the React frame sets data-text-size and data-motion).
+    shown = server.get('/api/v1/shell?path=/account').json()['preferences']
+    assert shown['text_size'] == 'large' and shown['motion'] == 'reduce'
+    assert users.choices('pat')['show_telemetry'] is False  # left out of the section's values, so back to its default
     before = users.choices('pat')
-    assert server.post('/account/preferences/workspace', headers={'origin':'https://other.test'}, data={'timezone':'UTC'}).status_code == 403
+    assert server.post('/api/v1/account/preferences/workspace', json={'values': 'UTC'}).status_code == 400
+    assert server.post('/api/v1/account/preferences/nothing', json={'values': {}}).status_code == 404
+    assert server.post('/api/v1/account/preferences/workspace', headers={'origin':'https://other.test'}, json={'values': {'timezone':'UTC'}}).status_code == 403
     assert users.choices('pat') == before
 
 
@@ -75,11 +84,14 @@ def test_session_details_are_private_revocation_is_exact_and_keys_survive(desk):
     assert api(server, switch, current, 'DELETE', '/loadcoach/sessions/' + key_identity(hash_key(foreign))).status_code == 404
     assert api(server, switch, current, 'DELETE', '/loadcoach/sessions/' + key_identity(hash_key(permanent))).status_code == 404
     assert api(server, switch, current, 'DELETE', '/loadcoach/sessions/' + key_identity(hash_key(current))).status_code == 404
+    shown = server.get('/api/v1/account')
+    assert all(raw not in shown.text for raw in (first, foreign, permanent, current, hash_key(current)))
+    assert [row['device'] for row in shown.json()['sessions'] if row.get('current')] and not shown.json()['sessions_error']
     other = next(row for row in sessions if not row['current'])
-    assert server.post('/account/sessions/' + other['id'] + '/remove').status_code == 200
+    assert server.post('/api/v1/account', json={'do': 'session-end', 'id': other['id']}).json()['said'] == 'Sign-in ended.'
     assert users.by_key(first) is None and users.by_key(current) and users.by_key(permanent)
     newer = users.new_key('pat', hours=2)
-    assert server.post('/account/sessions/end-others').status_code == 200
+    assert server.post('/api/v1/account', json={'do': 'sessions-end-others'}).json()['said'] == 'Other sign-ins ended.'
     assert users.by_key(newer) is None and users.by_key(permanent) and users.by_key(current)
     assert users.by_key(foreign)
 
@@ -90,11 +102,13 @@ def test_saved_start_page_respects_explicit_deep_links_and_default_chat(desk):
     assert sign_in(server, 'pat').url.path == '/chat'
     assert sign_in(server, 'pat', next='/account/appearance').url.path == '/account/appearance'
     assert sign_in(server, 'pat', next='/status').url.path == '/status'
-    key = server.cookies['weightroom']
-    assert server.post('/account/preferences/workspace', data={'chat_model':'not-allowed'}).status_code == 400
+    refused = server.post('/api/v1/account/preferences/workspace', json={'values': {'chat_model':'not-allowed'}})
+    assert refused.status_code == 422 and refused.json()['error']['code'] == 'validation_failed'
     users.choose('pat', {'chat_model':'missing-saved-model'})
-    assert 'missing-saved-model · currently unavailable' in server.get('/account/workspace').text
-    assert 'value="missing-saved-model"' not in server.get('/chat').text
+    workspace = server.get('/api/v1/account/workspace').json()
+    # The page marks a saved model it no longer offers "currently unavailable" (web/src/pages/account.test.tsx).
+    assert workspace['choices']['chat_model'] == 'missing-saved-model' and 'missing-saved-model' not in workspace['models']
+    assert server.get('/api/v1/chat').json()['preferred_model'] == ''
 
 
 def test_notices_respect_owner_preferences_read_state_and_sensitivity(desk):
@@ -111,8 +125,9 @@ def test_notices_respect_owner_preferences_read_state_and_sensitivity(desk):
     assert 'API key created' in feed.text and 'Batch completed' in feed.text
     assert all(value not in feed.text for value in ('FOREIGN-SECRET-LABEL','PRIVATE-KEY-LABEL','foreign-batch'))
     assert 'no-store' in feed.headers['cache-control']
-    assert server.post('/account/notices/read').status_code == 200
+    assert server.post('/api/v1/account/notices/read').json()['said'] == 'Notices marked as read.'
     assert server.get('/account/notices').json()['unread'] == 0
+    assert [item['title'] for item in server.get('/api/v1/account/privacy').json()['notices']] == [item['title'] for item in server.get('/account/notices').json()['items']]
     users.choose('pat', {'alert_security':False,'alert_jobs':False,'alert_spending':False})
     assert server.get('/account/notices').json()['items'] == []
 
@@ -151,17 +166,19 @@ def test_settings_remain_available_offline_and_unavailable_defaults_can_be_retai
     sign_in(server, 'pat')
     users.choose('pat', {'chat_model':'temporarily-offline'})
     switch.off = True
-    for path in ('/account','/account/keys','/account/appearance','/account/workspace','/account/privacy','/account/notices'):
+    for path in ('/account','/account/keys','/account/appearance','/account/workspace','/account/privacy','/account/logs','/account/audio',
+                 '/account/notices','/api/v1/account','/api/v1/account/appearance','/api/v1/account/workspace','/api/v1/account/privacy'):
         assert server.get(path).status_code == 200, path
-    result = server.post('/account/preferences/workspace', data={
-        'start_page':'/status','chat_model':'temporarily-offline','timezone':'UTC','clock':'24','date_format':'iso'})
+    result = server.post('/api/v1/account/preferences/workspace', json={'values': {
+        'start_page':'/status','chat_model':'temporarily-offline','timezone':'UTC','clock':'24','date_format':'iso'}})
     assert result.status_code == 200 and users.choices('pat')['chat_model'] == 'temporarily-offline'
 
 
 def test_browser_layout_controls_time_and_saved_accessibility(desk, tmp_path):
     from test_console_browser import browser_context, playwright
-    server, _, users = desk
+    server, switch, users = desk
     sign_in(server, 'pat')
+    switch.front.state.log.add('request', 'done', 'pat', model='own-model', status=200)
     errors = []
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
@@ -170,37 +187,38 @@ def test_browser_layout_controls_time_and_saved_accessibility(desk, tmp_path):
             page.set_viewport_size({'width':width,'height':1000})
             for path in ('/account','/account/keys','/account/appearance','/account/audio','/account/workspace','/account/privacy','/account/logs'):
                 page.goto('http://console.test' + path)
+                page.locator('#account-glance').get_by_text('pat').wait_for()
+                page.locator('main form').first.wait_for()
                 assert page.locator('main h1').count() == 1
-                assert page.locator('.account-rail').count() == 0
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,path)
                 assert page.evaluate('''() => [...document.querySelectorAll('main input, main select')]
-                    .filter(el => el.getBoundingClientRect().width && el.type !== 'hidden')
-                    .every(el => el.labels?.length || el.getAttribute('aria-label'))''')
+                    .filter(el => el.getBoundingClientRect().width && el.type !== 'hidden' && !el.closest('[aria-hidden="true"]'))
+                    .every(el => el.labels?.length || el.getAttribute('aria-label'))'''), (width, path)  # aria-hidden: a ui Select's form copy
         page.goto('http://console.test/account/workspace')
         page.locator('#timezone').select_option('Asia/Tokyo')
         page.locator('#date_format').select_option('iso')
         page.locator('#clock').select_option('12')
+        playwright.expect(page.locator('#account-time-preview')).to_contain_text('Asia/Tokyo')  # ISO style names the zone
         page.get_by_role('button', name='Save workspace defaults').click()
+        page.get_by_text('Preferences saved.').wait_for()
         assert users.choices('pat')['timezone'] == 'Asia/Tokyo'
-        page.goto('http://console.test/account')
-        assert 'Asia/Tokyo' == page.evaluate('SuiteTime.zone')
-        result = page.evaluate('SuiteTime.format("2026-11-14T00:00:00Z")')
-        assert '2026-11-14' in result and '9:00' in result
-        # A filtered refresh keeps the account's zone on the new rows (QA-055).
+        # The account's zone, date format and clock reach the rows of every page (QA-055).
         page.goto('http://console.test/account/logs')
-        playwright.expect(page.locator('#latest caption')).to_contain_text('Times: Asia/Tokyo')
+        first = page.locator('#latest tbody tr td').first
+        playwright.expect(first).to_contain_text('Asia/Tokyo')
+        assert re.search(r'\d{4}-\d{2}-\d{2}', first.inner_text()) and re.search(r'[AP]M', first.inner_text())
         page.locator('#account-log-limit').select_option(index=1)
-        page.wait_for_function("document.querySelector('#account-log-limit').selectedIndex === 1 && !document.querySelector('.htmx-request')")
-        playwright.expect(page.locator('#latest caption')).to_contain_text('Times: Asia/Tokyo')
-        assert all('UTC' not in text for text in page.locator('#latest time[data-local-time]').all_text_contents())
+        page.wait_for_url(re.compile(r'limit='))
+        playwright.expect(page.locator('#latest tbody tr td').first).to_contain_text('Asia/Tokyo')
         page.goto('http://console.test/account/appearance')
         page.locator('#text_size').select_option('large')
         page.locator('#motion').select_option('reduce')
-        assert page.locator('html').get_attribute('data-motion') == 'reduce'
         page.get_by_role('button', name='Save display preferences').click()
+        page.get_by_text('Preferences saved.').wait_for()
         page.goto('http://console.test/account/keys')
-        assert page.locator('html').get_attribute('data-text-size') == 'large'
-        assert page.locator('html').get_attribute('data-motion') == 'reduce'
+        playwright.expect(page.locator('html')).to_have_attribute('data-text-size', 'large')
+        playwright.expect(page.locator('html')).to_have_attribute('data-motion', 'reduce')
+        assert page.evaluate('getComputedStyle(document.documentElement).fontSize') == '18px'
         assert not errors
         browser.close()
 
@@ -238,7 +256,7 @@ def test_spending_notice_uses_only_owned_advisory_policies(desk):
     warnings = [row for row in feed['items'] if row['category'] == 'Spending']
     assert len(warnings) == 1 and '85%' in warnings[0]['title']
     assert warnings[0]['unread'] is True and 'jordan' not in warnings[0]['title']
-    server.post('/account/notices/read')
+    server.post('/api/v1/account/notices/read')
     assert not any(item['unread'] for item in server.get('/account/notices').json()['items'])
 
 
@@ -251,25 +269,25 @@ def test_menu_navigation_preserves_nonsensitive_drafts_and_audio_saves(desk):
         page.goto('http://console.test/account/workspace')
         page.locator('#timezone').select_option('Asia/Tokyo')
         page.goto('http://console.test/account/appearance')
-        assert page.locator('a[href="/account/workspace"] [data-account-draft]').first.is_visible()
+        page.locator('#text_size').wait_for()
         page.goto('http://console.test/account/workspace')
-        assert page.locator('#timezone').input_value() == 'Asia/Tokyo'
+        playwright.expect(page.locator('#timezone')).to_have_value('Asia/Tokyo')
+        assert page.get_by_text('Unsaved changes').is_visible()
         assert users.choices('pat')['timezone'] == 'device'
         page.get_by_role('button', name='Discard changes').click()
-        assert page.locator('#timezone').input_value() == 'device'
+        playwright.expect(page.locator('#timezone')).to_have_value('device')
         page.goto('http://console.test/account/audio')
-        page.locator('#ap-fields:not([disabled])').wait_for()
         page.locator('#ap-format').select_option('flac')
-        page.locator('#ap-autoplay').check()
+        page.locator('#ap-autoplay').click()
         page.goto('http://console.test/account/workspace')
+        page.locator('#timezone').wait_for()
         page.goto('http://console.test/account/audio')
-        page.locator('#ap-fields:not([disabled])').wait_for()
-        assert page.locator('#ap-format').input_value() == 'flac'
+        playwright.expect(page.locator('#ap-format')).to_have_value('flac')
         assert page.locator('#ap-autoplay').is_checked()
         page.get_by_role('button', name='Save audio preferences').click()
         page.get_by_text('Saved.', exact=True).wait_for()
         assert server.get('/soundroom-api/preferences').json()['autoplay'] is True
-        assert page.evaluate('Object.keys(sessionStorage).filter(key => key.startsWith("weightroom-account-draft-v1:")).length') == 0
+        assert page.evaluate('Object.keys(sessionStorage).filter(key => key.startsWith("owg.account.draft.")).length') == 0
         browser.close()
 
 
@@ -327,8 +345,10 @@ def test_activity_filters_are_owner_scoped_and_ignore_captured_text(desk):
     assert api(server, switch, key, 'GET', '/loadcoach/account-events?q=private-needle').json()['total'] == 0
     assert api(server, switch, key, 'GET', '/loadcoach/account-events?q=%25').json()['total'] == 0
     assert api(server, switch, key, 'GET', '/loadcoach/account-events?kind=other').status_code == 400
-    page = server.get('/account/logs?q=own-model&kind=request').text
-    assert '1 matching record' in page and 'foreign-model' not in page
+    page = server.get('/api/v1/account/logs?q=own-model&kind=request')
+    assert page.json()['total'] == 1 and 'foreign-model' not in page.text and 'private-needle' not in page.text
+    assert page.json()['events'][0]['at'].endswith('+00:00') and [row['days'] for row in page.json()['usage']][-1] == 28
+    assert server.get('/api/v1/account/logs?kind=other').status_code == 400
 
 
 def test_preferred_time_zone_keeps_existing_filter_wire_values():

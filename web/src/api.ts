@@ -12,7 +12,7 @@ export interface Shell {
   banner: { text: string; level: 'info' | 'warning' | 'danger' | 'success'; ends_at: number | null } | null;
   theme_defaults: { palette: string; mode: string };
   person: { name: string; identity: string; may_wake: boolean };
-  preferences: TimePreferences;
+  preferences: TimePreferences & { text_size?: string | null; motion?: string | null };
   categories: Category[];
   section: string | null;
   active: string | null;

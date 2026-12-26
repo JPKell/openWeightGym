@@ -182,12 +182,12 @@ def test_offline_navigation_reuses_metadata_without_retrying_workers(metadata_fr
     browser = TestClient(build_weightroom(WeightRoomSettings(compute='http://compute', key=own,
         data=str(tmp_path / 'web')), door(front.app, 8442)))
     browser.cookies.set('weightroom', key)
-    for path in ('/account', '/account/appearance', '/api/v1/models', '/api/v1/tools', '/api/v1/settings?page=requests',
-                 '/api/v1/usage', '/requests?part=page', '/log?part=page'):
+    for path in ('/account', '/account/appearance', '/api/v1/shell?path=/account', '/api/v1/account/appearance', '/api/v1/models', '/api/v1/tools',
+                 '/api/v1/settings?page=requests', '/api/v1/usage', '/requests?part=page', '/log?part=page'):
         response = browser.get(path)
         assert response.status_code == 200
-        if '?' not in path and not path.startswith('/api/'):
-            assert 'compute is not answering' in response.text and 'rig is not answering' in response.text
+        if path.startswith('/api/v1/shell'):  # the frame's notice: each node that is not answering
+            assert {node['name'] for node in response.json()['unavailable_nodes']} == {'compute', 'rig'}
         assert wire.calls == before, (path, wire.calls[len(before):])
     assert browser.get('/api/v1/settings').status_code == 200  # General, now read by the React page
     assert browser.get('/api/v1/chat').status_code == 200  # and Text chat's rail and composer

@@ -4,10 +4,10 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { shellQuery } from '../api';
 import { ButtonLink } from '../components/links';
+import { Deliveries, fromEpisode } from '../components/Deliveries';
 import { NativeSelect } from '../components/NativeSelect';
 import { Pager } from '../components/Pager';
 import { SessionForm } from '../components/SessionForm';
-import { Table, Td } from '../components/Table';
 import { keepInAddress, setAddress, useAddress } from '../hooks/address';
 import { usePolling } from '../hooks/polling';
 import { formatInstant, type TimePreferences } from '../time';
@@ -86,24 +86,6 @@ function Details({ summary, children }: { summary: string; children: ReactNode }
   );
 }
 
-function Deliveries({ rows, preferences }: { rows: Delivery[]; preferences: TimePreferences }) {
-  const tone = (state: string) => state === 'failed' ? 'danger' : state === 'sent' ? 'success' : 'neutral';
-  return (
-    <Table label="Notification delivery" head={['Episode', 'Channel', 'State', 'Attempts', 'Last attempt', 'Result']} empty="No episode deliveries yet.">
-      {rows.map((row, index) => (
-        <tr key={index} className="border-b border-border last:border-0">
-          <Td><a href={row.phase === 'notice' ? '/account/privacy' : `/alerts?scope=all&selected=${encodeURIComponent(row.episode)}`}>{row.phase}</a></Td>
-          <Td>{row.channel}{row.personal && <span className="ml-1 text-xs text-text-muted">Mine</span>}</Td>
-          <Td><Badge tone={tone(row.state)}>{row.state}</Badge></Td>
-          <Td>{row.attempts} / 3</Td>
-          <Td>{row.at ? <When at={row.at} preferences={preferences} /> : 'Pending'}</Td>
-          <Td className="break-words">{row.error || (row.state === 'sent' ? 'Delivered' : ['pending', 'sending'].includes(row.state) ? 'Waiting' : '—')}</Td>
-        </tr>
-      ))}
-    </Table>
-  );
-}
-
 function Investigation({ guide }: { guide: Guide }) {
   return (
     <section className="mt-4" data-investigation aria-label="Alert investigation">
@@ -144,7 +126,7 @@ function Inspector({ desk, back, preferences }: { desk: AlertDesk; back: string;
       </p>
       {alert.state === 'unknown' && <p className="mt-1 text-sm font-semibold" data-unknown>Current condition unavailable. Last observed alert remains open.</p>}
       {alert.acknowledged_at && <p className="mt-2 text-sm">Acknowledged by {alert.acknowledged_by} at <When at={alert.acknowledged_at} preferences={preferences} />.</p>}
-      {!!alert.notifications.length && <Details summary="Notification delivery"><Deliveries rows={alert.notifications} preferences={preferences} /></Details>}
+      {!!alert.notifications.length && <Details summary="Notification delivery"><Deliveries label="Notification delivery" rows={alert.notifications.map(fromEpisode)} preferences={preferences} /></Details>}
       {closed && (
         <div data-closure>
           <p className="mt-2 mb-0 text-sm text-text-muted">Closed <When at={alert.resolved_at} preferences={preferences} /></p>

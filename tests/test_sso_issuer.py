@@ -140,7 +140,7 @@ def test_the_console_signs_in_through_its_issuer_and_old_cookies_no_longer_count
     signed = browser.post(f"{ISSUER}/owg/sso/challenges/{challenge}/sign-in", headers=landing, json={"name": "pat", "password": "correct horse"}).json()
     back = browser.get(signed["redirect_to"], follow_redirects=False)
     done = browser.get(back.headers["location"], follow_redirects=False)
-    page = browser.get(CONSOLE + "/account")  # a Jinja page: Model requests is React
+    page = browser.get(CONSOLE + "/no-such-page")  # a page in the Jinja frame (the error pages keep it until wave 6)
     key = console_key(browser)
     token = browser.get(CONSOLE + "/auth/session").json()["csrf_token"]
     silent = browser.get(authorize(client_id=app.client_id, prompt="none"), follow_redirects=False)  # the next app: no questions
@@ -165,7 +165,7 @@ def test_the_console_signs_in_through_its_issuer_and_old_cookies_no_longer_count
     cookie = done.headers["set-cookie"]
     assert done.headers["location"] == "/requests" and "__Host-session=" in cookie
     assert all(flag in cookie.lower() for flag in ("secure", "httponly", "samesite=lax", "path=/"))
-    assert page.status_code == 200 and users.by_key(key).name == "pat"
+    assert page.status_code == 404 and users.by_key(key).name == "pat"
     assert f'<meta name="csrf-token" content="{token}">' in page.text and "/static/csrf.js" in page.text
     assert f'<form method="post" action="/sign-out" class="m-0"><input type="hidden" name="csrf_token" value="{token}">' in page.text
     assert "code=" in silent.headers["location"]
@@ -233,8 +233,8 @@ def test_unsafe_console_requests_need_the_sessions_csrf_token(issuer):
     token = browser.headers.pop("x-csrf-token")
     missing = browser.post("/api/v1/users/cleo", json={"do": "save"}, follow_redirects=False)
     wrong = browser.post("/api/v1/users/cleo", json={"do": "save"}, headers={"x-csrf-token": "not-it"}, follow_redirects=False)
-    in_form = browser.post("/account/notices/read", data={"csrf_token": token, "theme": "nonsense"}, follow_redirects=False)
-    in_header = browser.post("/account/notices/read", data={"theme": "nonsense"}, headers={"x-csrf-token": token}, follow_redirects=False)
+    in_form = browser.post("/account/notifications/test/email", data={"csrf_token": token}, follow_redirects=False)
+    in_header = browser.post("/api/v1/account/notices/read", headers={"x-csrf-token": token}, follow_redirects=False)
 
     assert missing.status_code == 403 and "safety token" in missing.text
     assert wrong.status_code == 403
@@ -303,12 +303,13 @@ def test_an_administrator_registers_an_app_and_ends_a_shared_sign_in_from_the_us
 def test_my_account_lists_shared_sign_ins_and_ends_one(issuer):
     browser, users, landing, app, secret, _ = issuer
     console_sign_in(browser, landing, "pat")  # signing in to the console starts a shared sign-in for this browser
-    page = browser.get("/account")
+    shared = browser.get("/api/v1/account").json()["shared_sessions"]
     sid = users.db.execute("SELECT id FROM sso_sessions WHERE account=?", (users.identity("pat"),)).fetchone()[0]
-    assert "Single sign-on" in page.text and "Signed in on the sign-in page" in page.text and "Current" in page.text
-    ended = browser.post(f"/account/shared-sign-ins/{sid}/remove", follow_redirects=False)
+    assert [row["id"] for row in shared] == [sid] and "sign-in page" in shared[0]["via"] and shared[0].get("current")  # "Signed in on the sign-in page", Current
+    ended = browser.post("/api/v1/account", json={"do": "shared-end", "id": sid}, follow_redirects=False)
     after = browser.get("/account", follow_redirects=False)  # the console's tokens ended with the shared sign-in
-    assert ended.status_code == 303 and users.db.execute("SELECT COUNT(*) FROM sso_sessions").fetchone()[0] == 0
+    assert ended.json()["said"] == "Signed out of every app that sign-in reached."
+    assert users.db.execute("SELECT COUNT(*) FROM sso_sessions").fetchone()[0] == 0
     assert after.headers["location"] == "/auth/login?return_to=%2Faccount"
 
 
@@ -328,10 +329,9 @@ def test_offline_grant_can_be_revoked_in_my_account_and_users(issuer):
             answer = browser.post("/api/v1/users/pat", json={"do": "sso-end", "session": "offline_console"})
             assert answer.status_code == 200
         else:
-            page = browser.get("/account")
-            assert "Offline grants" in page.text and "Kitchen" in page.text and ">Revoke</button>" in page.text
-            answer = browser.post("/account/shared-sign-ins/offline_console/remove", follow_redirects=False)
-            assert "Offline%20access%20revoked" in answer.headers["location"] and answer.status_code == 303
+            assert [grant["app"] for grant in browser.get("/api/v1/account").json()["offline_grants"]] == ["Kitchen"]
+            answer = browser.post("/api/v1/account", json={"do": "shared-end", "id": "offline_console"})
+            assert answer.json()["said"] == "Offline access revoked."
         assert users.db.execute("SELECT 1 FROM sso_offline_grants WHERE id='offline_console'").fetchone() is None
 
 
@@ -339,7 +339,7 @@ def test_a_polling_fragment_is_sent_to_sign_in_as_its_whole_page(issuer):
     browser, *_ = issuer
     fragment = browser.get(CONSOLE + "/requests?part=list", headers={"hx-request": "true", "hx-current-url": CONSOLE + "/requests?state=done"},
                            follow_redirects=False)
-    posted = browser.post(CONSOLE + "/account/notices/read", headers={"referer": CONSOLE + "/requests"}, follow_redirects=False)
+    posted = browser.post(CONSOLE + "/account/notifications/test/email", headers={"referer": CONSOLE + "/requests"}, follow_redirects=False)
     page = browser.get(CONSOLE + "/requests", follow_redirects=False)
 
     assert fragment.status_code == 204 and fragment.headers["hx-redirect"] == "/auth/login?return_to=%2Frequests%3Fstate%3Ddone"

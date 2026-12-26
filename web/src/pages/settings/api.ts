@@ -49,8 +49,8 @@ export interface Link { label: string; href: string }
 /** A value a compute node holds for a setting of this group (Per-node settings). */
 export interface NodeSetting { node: string; program: string; name: string; label: string; value: string; changed: boolean; restart: boolean }
 
-/** One notification delivery of an episode (`settings_views.deliveries_view`). */
-export interface Delivery { episode: string; channel: string; phase: string; state: string; attempts: number; at: string | null; personal: boolean; href: string; result: string }
+import type { Delivery } from '../../components/Deliveries';
+export type { Delivery };
 
 /** The settings groups the React page draws, by address (`settings_views.GROUPS`). */
 export const GROUPS: Record<string, string> = {

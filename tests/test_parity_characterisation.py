@@ -137,8 +137,6 @@ UNSIGNED = {
     ("weightroom", "GET", "/owg/docs/settings"): 401,
     ("weightroom", "GET", "/owg/docs/source"): 401,
     ("weightroom", "GET", "/video-api"): 303,
-    ("weightroom", "POST", "/account/phone-numbers/{action}"): 303,
-    ("weightroom", "POST", "/account/sessions/{identifier}/remove"): 303,
     ("weightroom", "POST", "/loadcoach/collections/{collection}"): 401,
     ("weightroom", "POST", "/loadcoach/collections/{collection}/documents"): 401,
     ("weightroom", "POST", "/loadcoach/collections/{collection}/documents/{document}/cancel"): 401,

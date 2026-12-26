@@ -156,6 +156,7 @@ def test_private_pages_are_not_cacheable(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
     assert browser.get('/account').headers['cache-control'] == 'no-store'
+    assert 'no-store' in browser.get('/api/v1/account').headers['cache-control']
 
 
 @pytest.mark.parametrize('reply', ['wrong-id', 'oversized', 'non-object'])
