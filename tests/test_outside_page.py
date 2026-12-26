@@ -3,7 +3,7 @@
 import pytest
 
 from loadcoach.outside import Services
-from test_weightroom import desk, sign_in  # noqa: F401  (the first sets a check up)
+from test_weightroom import desk, menu, sign_in  # noqa: F401  (the first sets a check up)
 from test_outside import service  # noqa: F401
 
 
@@ -26,7 +26,7 @@ def test_the_cloud_apis_page_registers_a_service_and_its_models_are_ticked_from_
     browser.post("/sign-out")
     sign_in(browser, "sam")  # someone who can do everything: adding a service says where requests may leave to
     assert browser.get("/cloud-apis").status_code == 200
-    assert 'href="/cloud-apis"' in browser.get("/models").text
+    assert "/cloud-apis" in menu(browser, "/models")
     assert browser.get("/api/v1/cloud-apis").json() == {"accounts": [], "endpoints": 0, "models": 0, "spent": 0}
     moved = browser.get("/outside", follow_redirects=False)
     assert moved.status_code == 303 and moved.headers["location"] == "/cloud-apis"

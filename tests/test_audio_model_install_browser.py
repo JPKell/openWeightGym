@@ -142,7 +142,7 @@ def test_add_reopen_edit_and_reject_duplicate_audio_model(audio_install_console,
         while time.monotonic()<deadline and library.stored(name) is None:
             time.sleep(.05)
         saved=library.stored(name)
-        assert saved is not None,client.get('/models?kind=audio').text
+        assert saved is not None,client.get('/api/v1/models',params={'kind':'audio'}).text
         # A file already on the node (in either of its folders) is used where it is; one from the control node is copied in once.
         target=main if tier=='storage' else cache/name/'model.gguf'
         assert saved['flags']['model']==str(target)

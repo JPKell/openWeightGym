@@ -8,7 +8,7 @@ from weightroom.model_settings import PARALLEL_FLAGS, UNUSABLE_MODEL_FLAGS, para
 from loadcoach.models import Models, request_context
 from loadcoach.runner import command_line
 from test_app import add_user, fake_llama_server, gateway, gguf, model  # noqa: F401
-from test_weightroom import desk, sign_in  # noqa: F401
+from test_weightroom import add_model, desk, sign_in  # noqa: F401
 
 
 def test_parallel_fields_start_with_the_training_limit_and_read_existing_settings():
@@ -82,7 +82,7 @@ def test_parallel_model_fields_save_validate_and_remove_the_server_flags(desk, t
     browser, _, _ = desk
     sign_in(browser, "jordan")
     file = gguf(tmp_path / "parallel.gguf", general__architecture="tiny", tiny__context_length=4000)
-    browser.post("/models", data={"name": "one", "file": file, "ctx": "8000", "cards": "1"})
+    add_model(browser, name="one", file=file, ctx="8000", cards="1")
     shown = browser.get("/models/one").text
     assert 'aria-label="requests at once" data-parallel-field disabled' in shown
     assert 'name="parallel_context" type="number" min="0" step="1" class="form-control form-control-sm" value="4000"' in shown
@@ -120,7 +120,7 @@ def test_disabling_parallel_also_suppresses_inherited_model_defaults(desk, tmp_p
     assert native.post("/loadcoach/cards?node=compute", json={"disabled_gpus": []}, headers=headers).status_code == 200
     assert native.post("/loadcoach/settings/loadcoach?node=compute", json={"model_defaults": defaults}, headers=headers).status_code == 200
     file = gguf(tmp_path / "inherited.gguf")
-    browser.post("/models", data={"name": "inherited", "file": file, "ctx": "8000", "cards": "1"})
+    add_model(browser, name="inherited", file=file, ctx="8000", cards="1")
     assert 'data-parallel-switch checked' in browser.get("/models/inherited").text
     saved = browser.post("/models/inherited", data={"do": "save", "file": file, "ctx": "8000", "cards": "1", "parallel_controls": "yes"})
     assert saved.status_code == 200 and 'aria-label="requests at once" data-parallel-field disabled' in saved.text

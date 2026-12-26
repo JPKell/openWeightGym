@@ -139,7 +139,7 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
         group['links'] = [link for link in group['links'] if services.path_enabled(link[1])]
         group['links'], group['headings'] = grouped_links(group['links'], group['name'])
     root = "/" + path.strip("/").split("/")[0]
-    active = {"/": "/status", "/file": "/files", "/downloads": "/hub", "/measure-models": "/models", "/outside": "/cloud-apis",
+    active = {"/": "/status", "/file": "/files", "/downloads": "/hub", "/outside": "/cloud-apis",
               "/control": "/status", "/ask": "/log", "/machines": "/telemetry"}.get(root, root)
     if path.rstrip("/") in ("/plugins/activity", "/voice/desktop", "/system/components"):
         active = path.rstrip("/")

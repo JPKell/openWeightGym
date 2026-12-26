@@ -134,8 +134,8 @@ def test_adapter_models_remain_in_web_chat_when_compute_service_is_off(desk_with
         machine.off = spotter_off
         offered = browser.get('/api/v1/chat').json()['models']  # Text chat marks it "· Plugin" and offers Plugin conversation for it
         assert {'id': 'hermes:gandalf', 'plugin': True} in offered
-        page = browser.get('/models?complete=1')  # the list is loaded after the page
-        assert page.status_code == 200 and 'hermes:gandalf' in page.text and 'Adaptor' in page.text
+        listed = browser.get('/api/v1/models')  # the Models page's Adaptor models
+        assert listed.status_code == 200 and 'hermes:gandalf' in [one['id'] for one in listed.json()['adaptor_models']]
 
 
 def test_front_chat_session_mapping_final_answer_events_and_edit_reset(tmp_path):

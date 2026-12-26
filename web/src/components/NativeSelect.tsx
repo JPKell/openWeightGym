@@ -1,8 +1,8 @@
 import { cn } from '@jpkell/ui';
 import type { SelectHTMLAttributes } from 'react';
 
-/** A choice in a `NativeSelect`, or a labelled group of them. */
-export type Choice = { value: string; label: string } | { group: string; choices: { value: string; label: string }[] };
+/** A choice in a `NativeSelect` (greyed out with `disabled`), or a labelled group of them. */
+export type Choice = { value: string; label: string; disabled?: boolean } | { group: string; choices: { value: string; label: string }[] };
 
 /**
  * The browser's own select, styled like `@jpkell/ui` Input: for long lists, grouped options and
@@ -19,7 +19,7 @@ export function NativeSelect({ choices, className, ...rest }: SelectHTMLAttribut
         <optgroup key={choice.group} label={choice.group}>
           {choice.choices.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
         </optgroup>
-      ) : <option key={choice.value} value={choice.value}>{choice.label}</option>))}
+      ) : <option key={choice.value} value={choice.value} disabled={choice.disabled}>{choice.label}</option>))}
     </select>
   );
 }

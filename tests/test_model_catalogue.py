@@ -81,12 +81,9 @@ def test_catalogue_links_open_the_matching_media_editor_with_the_model_selected(
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         kind='all' if link=='subject' else 'audio' if engine=='audiocpp' else 'image'
         page.goto('http://console.test/models?kind='+kind)
-        row=page.locator(f'#models-table [data-catalogue-row][data-name="{chosen}"]')
-        target=row.locator('.inventory-'+link)
+        row=page.locator(f'#models-table [data-catalogue-row="{chosen}"]')
+        target=row.locator('th a' if link=='subject' else '[data-column="placements"] a')
         playwright.expect(target).to_have_attribute('href',f'/models/{workspace}?model=selected%2F{workspace}%3Amodel&node=compute')
-        if link=='placement':
-            page.evaluate('(kind)=>htmx.ajax("GET","/models?part=list&kind="+kind,{target:"#models",swap:"outerHTML"})',kind)
-            playwright.expect(target).to_be_visible()
         target.click()
         if engine=='audiocpp':
             playwright.expect(page.locator('#am-name')).to_have_value(chosen)
@@ -120,11 +117,11 @@ def test_live_catalogue_keeps_filters_details_scroll_and_add_draft_on_refresh(de
         page.goto('http://console.test/models')
         rows = page.locator('#models-table [data-catalogue-row]')
         playwright.expect(rows).to_have_count(30)
-        playwright.expect(page.locator('#models-overview .kpi-value').nth(0)).to_have_text('30')
+        playwright.expect(page.locator('#models-overview > *').nth(0)).to_contain_text('30')
         assert page.locator('#models-table [data-column="placements"] a').count() == 30
         assert 'node=compute' in page.locator('#models-table [data-column="placements"] a').first.get_attribute('href')
         page.locator('#catalogue-sort').select_option('name')
-        playwright.expect(rows.first).to_have_attribute('data-name','sample-00')
+        playwright.expect(rows.first).to_have_attribute('data-catalogue-row','sample-00')
         page.locator('#catalogue-search').fill('sample-0')
         playwright.expect(page.locator('[data-catalogue-count]')).to_have_text('10 of 30 models')
         assert rows.first.bounding_box()['height'] <= 56
@@ -138,13 +135,14 @@ def test_live_catalogue_keeps_filters_details_scroll_and_add_draft_on_refresh(de
         assert not rows.first.locator('details').evaluate('(el) => el.open')
         page.keyboard.press('Enter')
         playwright.expect(rows.first).to_have_attribute('aria-expanded','true')
-        # Add remains the real file/engine/projector/context form, outside the inventory poll.
+        # Add remains the real file/engine/projector/context form, apart from the inventory poll.
         page.locator('#file').select_option(index=1)
         page.locator('#name').fill('A draft that must survive')
-        region = page.locator('#models .inventory-table-scroll')
+        region = page.locator('[data-catalogue-scroll]')
         region.evaluate('(el) => el.scrollTop = 100')
         assert region.evaluate('(el) => el.scrollTop > 0')
-        page.evaluate('htmx.ajax("GET","/models?part=list",{target:"#models",swap:"outerHTML"})')
+        with page.expect_response(lambda answer: answer.url.startswith('http://console.test/api/v1/models') and '/editor' not in answer.url, timeout=8000):
+            pass  # the list asks for itself again every five seconds
         playwright.expect(page.locator('[data-catalogue-count]')).to_have_text('10 of 30 models')
         playwright.expect(page.locator('#catalogue-search')).to_have_value('sample-0')
         playwright.expect(page.locator('#catalogue-sort')).to_have_value('name')
@@ -163,8 +161,8 @@ def test_live_catalogue_keeps_filters_details_scroll_and_add_draft_on_refresh(de
         page.evaluate('''document.addEventListener('click',event => {
             if (event.target.closest('#models-table a')) event.preventDefault();
         })''')
-        rows.first.locator('.inventory-placement').click()
-        rows.first.locator('.inventory-subject').click()
+        rows.first.locator('[data-column="placements"] a').click()
+        rows.first.locator('th a').click()
         playwright.expect(rows.first).to_have_attribute('aria-expanded','false')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors
@@ -199,7 +197,7 @@ def test_search_between_pills_and_all_models_preserves_type_and_node_filters(des
         playwright.expect(types.get_by_role('link',name='All models',exact=True)).to_have_attribute('aria-current','page')
         rows = page.locator('#models-table [data-catalogue-row]')
         playwright.expect(rows).to_have_count(3)
-        playwright.expect(page.locator('#models-overview .kpi-value').first).to_have_text('3')
+        playwright.expect(page.locator('#models-overview > *').first).to_contain_text('3')
         playwright.expect(page.locator('#models-table')).to_contain_text('8,192')
         playwright.expect(page.locator('#models-table')).to_contain_text('sdxl')
         playwright.expect(page.locator('#models-table')).to_contain_text('ace_step')
@@ -207,13 +205,10 @@ def test_search_between_pills_and_all_models_preserves_type_and_node_filters(des
         nodes.get_by_role('link',name='compute',exact=True).click()
         assert 'kind=all' in page.url and 'node=compute' in page.url
         playwright.expect(rows).to_have_count(3)
-        page.evaluate('htmx.ajax("GET","/models?part=list&kind=all&node=compute",{target:"#models",swap:"outerHTML"})')
-        playwright.expect(rows).to_have_count(3)
-        playwright.expect(page.locator('#models')).to_have_attribute('hx-get','/models?part=list&node=compute&kind=all')
         for label, name in [('LLM','language'),('Image','picture'),('Audio','song')]:
             types.get_by_role('link',name=label,exact=True).click()
             playwright.expect(rows).to_have_count(1)
-            playwright.expect(rows.first).to_have_attribute('data-name',name)
+            playwright.expect(rows.first).to_have_attribute('data-catalogue-row',name)
             playwright.expect(types.get_by_role('link',name='All models',exact=True)).to_have_attribute('href','/models?kind=all&node=compute')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert not errors

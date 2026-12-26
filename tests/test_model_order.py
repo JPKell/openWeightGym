@@ -49,9 +49,8 @@ def test_the_sort_order_is_set_on_a_models_page_and_every_list_follows_it(desk, 
     assert "Saved." in saved.text and 'name="order" type="number" step="1" class="form-control" value="0"' in saved.text and kept.place("zebra") == 0
     assert kept.stored("zebra") == {"gpus": 1, "flags": {"model": str(tmp_path / "zebra.gguf"), "ctx-size": 2048}}  # not among its settings
 
-    listed = browser.get("/models?part=list").text
-    assert listed.index('href="/models/zebra"') < listed.index('href="/models/apple"') < listed.index('href="/models/mango"')
-    assert listed.count('>Order 0 ') + listed.count('>Order 0<') == 1 and listed.count('>Order 10 ') + listed.count('>Order 10<') == 2  # each row's details
+    listed = browser.get("/api/v1/models").json()["catalogue"]["rows"]
+    assert [row["name"] for row in listed] == ["zebra", "apple", "mango"] and [row["order"] for row in listed] == [0, 10, 10]  # each row's details
     fit = browser.get("/dry-fit").text  # Dry fit draws its rows from the workspace data, in its order
     assert fit.index('"local_name": "zebra"') < fit.index('"local_name": "apple"')
 

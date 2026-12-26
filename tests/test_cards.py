@@ -7,7 +7,7 @@ from loadcoach.config import load_config
 from loadcoach.models import Models, check_model
 from loadcoach.settings import Changes
 from test_app import fake_cards, fake_llama_server, gateway, in_an_empty_folder, model  # noqa: F401
-from test_weightroom import desk, sign_in  # noqa: F401
+from test_weightroom import add_model, desk, sign_in  # noqa: F401
 
 
 def test_detection_has_no_fixed_card_count_and_exclusions_survive_restart(tmp_path, monkeypatch, fake_llama_server):
@@ -79,7 +79,7 @@ def test_cards_page_permissions_and_model_settings_round_trip(desk, tmp_path):
     assert browser.post("/cards", data={"machine": "compute", "disabled": "B"}).status_code == 405  # the old form address is gone
     file = tmp_path / "one.gguf"
     file.touch()
-    assert browser.post("/models", data={"name": "one", "file": str(file), "ctx": "2048", "cards": "any", "allow_split": "yes"}).status_code == 200
+    assert add_model(browser, name="one", file=str(file), ctx="2048", cards="any", allow_split="yes").status_code == 201
     saved = Models(str(tmp_path / "loadcoach.db")).stored("one")
     assert saved["gpus"] == "any" and saved["allow_split"] is True
     shown = browser.get("/models/one").text

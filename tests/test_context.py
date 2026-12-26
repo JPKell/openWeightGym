@@ -127,8 +127,8 @@ def test_context_range_saved_and_shown_on_model_pages(desk, tmp_path):
     # The minimum and the maximum are said at the top of the page. The midpoint is not.
     assert "2.9 GB <small class=\"text-secondary\">at 2,000 tokens</small>" in page and "10.7 GB <small class=\"text-secondary\">at 10,000 tokens</small>" in page
     assert "6,000" not in page and "Measured at" not in page
-    table = browser.get("/models?part=list").text
-    assert "Memory at min" in table and "Memory at max" in table and ">Size</th>" not in table
+    copy = browser.get("/api/v1/models").json()["catalogue"]["rows"][0]["placements"][0]["copy"]  # its row's details: Memory at min and at max
+    assert copy["min_context"] == 2000 and {one["context"] for one in copy["measurements"]} >= {2000, 10000}
     refused = browser.post("/models/ranged", data={"file": str(file), "ctx": "1000", "min_context": "2000", "cards": "1"})
     assert refused.status_code == 400 and "no larger than ctx-size" in refused.text
     assert kept.get("ranged")["flags"]["ctx-size"] == 10000

@@ -18,27 +18,26 @@ def test_model_type_pills_and_storage_warning_block_add(desk, tmp_path, monkeypa
     library = Models(str(tmp_path / 'loadcoach.db'))
     library.put('available', {'flags':{'model':file,'ctx-size':2048},'gpus':0})
     sign_in(server,'jordan')
+    low = {'on': False}
     def capture(route,path):
-        if path == '/models?low=1':
-            response = server.get('/models?new=1&complete=1')  # the editor and its inventory, in the page itself
-            text = response.text
-            match = re.search(r'(<script type="application/json" id="model-file-inventory">)(.*?)(</script>)', text, re.S)
-            inventory = json.loads(match[2])
+        if low['on'] and path.split('?')[0] == '/api/v1/models/editor':
+            found = server.get(path).json()
             # The file is only on another node, and the chosen node's model storage has no room for a copy.
+            inventory = found['file_nodes']
             target = inventory[0]; place = target['places'][0]
             place['free'] = SPARE
             stored = {**target['files'][0], 'path': '/vault/llm/available.gguf'}
             inventory.append({'name': 'vault', 'answering': True, 'places': [{**place, 'folder': '/vault/llm', 'free': 100 * SPARE}], 'files': [stored]})
             target['files'] = []
-            text = text[:match.start(2)] + json.dumps(inventory) + text[match.end(2):]
-            text = text.replace(file,'/vault/llm/available.gguf').replace('&#34;machine&#34;: &#34;compute&#34;', '&#34;machine&#34;: &#34;vault&#34;')
-            route.fulfill(content_type='text/html',body=text)
+            found['files'] = [{**one, 'path': '/vault/llm/available.gguf', 'machine': 'vault'} for one in found['files'] if one['path'] == file]
+            route.fulfill(content_type='application/json', body=json.dumps(found))
             return True
+        return False
     with playwright.sync_playwright() as driver:
         browser, page = browser_context(driver, server, capture=capture)
         page.set_viewport_size({'width':width,'height':1000})
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/models?new=1')
+        page.goto('http://console.test/models')
         pills = page.locator('nav[aria-label="Model type"]')
         page.locator('#file').select_option(index=1)
         playwright.expect(page.locator('[data-file-submit]')).to_be_enabled()
@@ -49,7 +48,8 @@ def test_model_type_pills_and_storage_warning_block_add(desk, tmp_path, monkeypa
         pills.get_by_role('link',name='Audio',exact=True).click()
         playwright.expect(page.get_by_role('link',name='Add audio model',exact=True)).to_be_visible()
         # A file on another node needs room in the chosen node's model storage before Add can be used.
-        page.goto('http://console.test/models?low=1')
+        low['on'] = True
+        page.goto('http://console.test/models')
         page.locator('#file').select_option(index=1)
         playwright.expect(page.locator('[data-file-submit]')).to_be_disabled()
         playwright.expect(page.locator('[data-file-warning]')).to_contain_text('Not enough model storage space on compute')
@@ -173,21 +173,17 @@ def test_node_pills_ticked_nodes_and_the_name_a_file_gives(desk, tmp_path):
         playwright.expect(nodes.get_by_role('link', name='compute', exact=True)).to_have_attribute('aria-current', 'page')
         assert '?node=compute' in page.url
         playwright.expect(page.locator('nav[aria-label="Model type"]').get_by_role('link', name='Image', exact=True)).to_have_attribute('href', '/models?kind=image&node=compute')
-        # Add a model is open, and ticks the node on view; there is no separate node browser.
+        # Add model is open, and ticks the node on view; there is no separate node browser.
         added = page.locator('#add-model')
         playwright.expect(added.locator('[data-model-node]')).to_be_checked()
-        header = added.locator('.card-header')
-        playwright.expect(header.locator('#model-nodes')).to_be_visible()
-        assert header.locator('legend').count() == 0
+        playwright.expect(added.locator('#model-nodes')).to_be_visible()
+        assert added.locator('legend').count() == 0
         assert added.locator('#model-nodes').evaluate('el => new FormData(el.closest("form")).getAll("node")') == ['compute']
-        edge = header.locator('.card-actions').evaluate('el => el.getBoundingClientRect().right')
-        assert abs(added.locator('#model-nodes').bounding_box()['x'] + added.locator('#model-nodes').bounding_box()['width'] - edge) < 2
         assert added.get_by_role('button', name='Browse node files', exact=True).count() == 0
         assert added.locator('#projector option').first.inner_text() == 'None'
-        # Files are labelled by where they are, then their own name; the full path is only the title.
+        # Files are labelled by where they are, then their own name; their folders are left out.
         option = added.locator('#file option').nth(1)
         assert option.inner_text().startswith('compute · ') and 'Tiny-Model.Q4.gguf' in option.inner_text() and '/' not in option.inner_text()
-        assert option.get_attribute('title') == file
         # Choosing a file names the model after it, until a name of one's own is typed.
         added.locator('#file').select_option(index=1)
         playwright.expect(added.locator('#name')).to_have_value('tiny-model.q4')
@@ -196,7 +192,7 @@ def test_node_pills_ticked_nodes_and_the_name_a_file_gives(desk, tmp_path):
         added.locator('#file').select_option(index=0); added.locator('#file').select_option(index=1)
         playwright.expect(added.locator('#name')).to_have_value('mine')
         # With no node ticked Add cannot be used, and why is said beneath the fields, not between them.
-        added.locator('#model-nodes .form-selectgroup-label').click()  # the box itself is drawn under its label
+        added.locator('#model-nodes label').click()
         playwright.expect(added.locator('[data-model-node]')).not_to_be_checked()
         playwright.expect(added.locator('[data-file-warning]')).to_have_text('Choose at least one compute node.')
         playwright.expect(added.locator('[data-file-submit]')).to_be_disabled()
@@ -212,21 +208,13 @@ def test_add_a_model_needs_a_compute_node_and_asks_for_every_ticked_one_together
     browser, _, _ = desk
     sign_in(browser, 'jordan')
     file = gguf(tmp_path / 'Tiny-Model.Q4.gguf', general__architecture='tiny')
-    # The picker's value, as the page writes it and a browser sends it back.
-    chosen = {'prepare_files':'yes', 'artifact':json.dumps({'machine':'compute', 'path':file}), 'name':'tiny', 'ctx':'2048'}
-    none = browser.post('/models', data=chosen)
-    assert none.status_code == 400 and 'Choose at least one compute node.' in none.text
-    picker = re.search(r'<select id="file".*?</select>', none.text, re.S)[0]
-    assert 'data-model-node checked' not in none.text
-    selected = [option for option in re.findall(r'<option[^>]*>', picker) if re.search(r'\sselected[\s>]', option)]
-    assert len(selected) == 1 and f'title="{file}"' in selected[0]  # the chosen file stays chosen
+    # The picker's value, as the page sends it.
+    chosen = {'fields': {'prepare_files':'yes', 'name':'tiny', 'ctx':'2048'}, 'artifact': {'machine':'compute', 'path':file}}
+    none = browser.post('/api/v1/models', json=chosen)
+    assert none.status_code == 422 and none.json()['error']['message'] == 'Choose at least one compute node.'
     # Turnstile is asked once for the ticked nodes, each named once; it refuses all of them or none.
-    both = browser.post('/models', data={**chosen, 'node':['compute', 'compute'], 'shown_node':'compute'})
-    assert both.status_code == 400 and 'compute: llama.cpp is not available on compute. Nothing was started.' in both.text
-    assert 'data-model-node checked' in both.text and 'value="tiny"' in both.text
-    # The Embedding model box (llama.cpp's --embedding) stays ticked when the add is refused.
-    embedder = browser.post('/models', data={**chosen, 'embedding':'yes', 'node':'compute', 'shown_node':'compute'})
-    assert re.search(r'<input id="model-embedding" name="embedding" value="yes" type="checkbox"[^>]* checked>', embedder.text)
+    both = browser.post('/api/v1/models', json={**chosen, 'nodes': ['compute', 'compute']})
+    assert both.status_code == 422 and both.json()['error']['message'] == 'compute: llama.cpp is not available on compute. Nothing was started.'
 
 
 @pytest.mark.parametrize('width',[1440,390])

@@ -115,7 +115,7 @@ class PlatformServices:
             return self.downloads and (query.get('source') != 'civitai' or self.images)
         if path in ('/loadcoach/downloads', '/turnstile/artifacts/downloads') and method == 'POST':
             return self.downloads
-        if path in ('/models', '/benchmarks/node-measurements', '/benchmarks/results',
+        if path in ('/models', '/api/v1/models', '/benchmarks/node-measurements', '/benchmarks/results',
                     '/api/v1/benchmarks/node-measurements', '/api/v1/benchmarks/results'):
             return self.kind_enabled(query.get('kind'))
         if path == '/files':

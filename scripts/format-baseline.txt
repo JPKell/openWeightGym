@@ -200,7 +200,6 @@ scripts/preview-generation-designs.py
 scripts/preview-image-designs.py
 scripts/preview-image-workflow-designs.py
 scripts/preview-model-designs.py
-scripts/preview-models-designs.py
 scripts/preview-music-designs.py
 scripts/preview-speech-designs.py
 scripts/preview-video-designs.py
@@ -420,7 +419,6 @@ tests/test_model_matrix.py
 tests/test_model_order.py
 tests/test_model_parallel.py
 tests/test_model_residency.py
-tests/test_models_designs.py
 tests/test_model_setup_browser.py
 tests/test_model_setup.py
 tests/test_model_tools.py

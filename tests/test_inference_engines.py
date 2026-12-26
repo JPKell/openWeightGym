@@ -149,7 +149,7 @@ def test_engine_node_settings_validate_without_executing_programs(tmp_path, monk
     assert audio["enabled"] is False and audio["capabilities"]["audio"] and not audio["capabilities"]["chat"]
     assert strata["enabled"] is False and strata["available"] is False
     assert entry["id"] == "llama_cpp" and entry["available"] is False
-    assert entry["schema"]["create_template"].endswith("create_fields.html")
+    assert entry["schema"]["matrix_template"].endswith("model_matrix.html") and "create_template" not in entry["schema"]  # Add model is React
     checked_installations({"strata": {}}, "llama-server")
     for invalid in ({"llama_cpp": {"enabled": "yes"}}, {"llama_cpp": {"shell": "true"}}, {"strata": {"hooks": "unsafe"}}):
         with pytest.raises(ValueError):
@@ -224,17 +224,17 @@ def test_engine_catalogue_and_explicit_model_api_keep_permissions(fake_llama_ser
 def test_console_model_and_node_forms_use_engine_schema_and_keep_changes_pending(desk, tmp_path):
     browser, _, _ = desk
     sign_in(browser, "jordan")
-    page = browser.get("/models?node=compute&complete=1").text
-    assert 'name="engine"' in page and 'value="llama_cpp"' in page
-    made = browser.post("/models?node=compute", data={"engine": "llama_cpp", "name": "explicit", "file": "missing.gguf", "ctx": "2048", "cards": "0"})
-    assert made.status_code == 200 and made.url.params.get("node") == "compute"
+    offered = browser.get("/api/v1/models/editor", params={"add_to": "compute"}).json()
+    assert offered["engine"] == "llama_cpp" and any(one["id"] == "llama_cpp" and one["enabled"] for one in offered["engines"])
+    added = browser.post("/api/v1/models", params={"node": "compute"}, json={"fields": {"engine": "llama_cpp", "name": "explicit", "file": "missing.gguf", "ctx": "2048", "cards": "0"}})
+    assert added.status_code == 201 and added.json()["href"] == "/models/explicit?node=compute"
+    made = browser.get(added.json()["href"])
     # The engine is fixed on the page; generation defaults apply on every node, and the page says which node it configures.
     assert '<input type="hidden" name="engine" value="llama_cpp">' in made.text and 'Generation defaults' in made.text
     assert 'class="fw-semibold text-reset" aria-current="true">compute</a>' in made.text  # the node matrix's column for compute
     assert '?node=compute&amp;part=state' in made.text
-    listing = browser.get("/models?node=compute&part=list").text
-    assert '/models?part=list&amp;node=compute' in listing
-    assert '/models/explicit?node=compute' in listing
+    listing = browser.get("/api/v1/models", params={"node": "compute"}).json()
+    assert listing["node"] == "compute" and any(row["href"] == "/models/explicit?node=compute" for row in listing["catalogue"]["rows"])
     # desk omits the worker lifespan; the GPU endpoint refreshes its settings report.
     assert browser.post("/api/v1/compute-nodes/gpus", json={"machine": "compute"}).status_code == 200
     saved = browser.post("/api/v1/compute-nodes/engines", json={"machine": "compute", "engine": "llama_cpp", "options": {"enabled": True, "executable": "/pending/server"}})
@@ -243,7 +243,7 @@ def test_console_model_and_node_forms_use_engine_schema_and_keep_changes_pending
     engine = next(one for one in browser.get("/api/v1/compute-nodes?machine=compute").json()["node"]["engines"] if one["id"] == "llama_cpp")
     assert engine["configured"]["executable"] == "/pending/server" and engine["pending"] is True
     # Unknown node selection must not write to the primary instance.
-    refused = browser.post("/models?node=missing", data={"engine": "llama_cpp", "name": "wrong-node", "file": "wrong.gguf", "ctx": "512", "cards": "0"})
+    refused = browser.post("/api/v1/models", params={"node": "missing"}, json={"fields": {"engine": "llama_cpp", "name": "wrong-node", "file": "wrong.gguf", "ctx": "512", "cards": "0"}})
     assert refused.status_code >= 400
     library = Models(str(tmp_path / "loadcoach.db"))
     assert library.stored("wrong-node") is None

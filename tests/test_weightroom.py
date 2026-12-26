@@ -13,7 +13,7 @@ import threading
 import time
 from html import unescape
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 import httpx
 import pytest
@@ -102,6 +102,39 @@ def sign_in(browser, name, password="correct horse", **more):
 def landed(answer) -> bool:
     """A sign-in, or a visit to /, came to Status: the React console's page (503 when it is not built)."""
     return answer.url.path == "/status" and answer.status_code in (200, 503)
+
+
+def add_model(browser, node: str = "", **fields):
+    """Add a model as the Models page's API does (`POST /api/v1/models`) from a file path, without preparing files: on `node`, or the first."""
+    return browser.post("/api/v1/models", json={"fields": fields}, params={"node": node} if node else None)
+
+
+def catalogue(browser, **asked) -> dict:
+    """What the Models page shows (`GET /api/v1/models`), by model name: each row with its copies."""
+    return {row["name"]: row for row in browser.get("/api/v1/models", params=asked).json()["catalogue"]["rows"]}
+
+
+def measured(browser) -> dict[str, list[int]]:
+    """Each model's memory as the Models page shows it at its largest context: its first copy's measure there, in MiB."""
+    found = {}
+    for name, row in catalogue(browser).items():
+        copy = row["placements"][0]["copy"]
+        point = next((one for one in copy.get("measurements") or [] if one["context"] == copy["flags"]["ctx-size"]), None)
+        if point and point.get("mib"):
+            found[name] = point["mib"]
+    return found
+
+
+def unmeasured(browser) -> int:
+    """How many "Not measured" the Models page shows: each copy's minimum and maximum context with no measure."""
+    count = 0
+    for row in catalogue(browser).values():
+        for place in row["placements"]:
+            copy = place["copy"]
+            maximum = copy["flags"].get("ctx-size")
+            for context in (copy.get("min_context") or maximum, maximum):
+                count += not any(one["context"] == context and one.get("mib") for one in copy.get("measurements") or [])
+    return count
 
 
 def menu(browser, path: str = "/status") -> set[str]:
@@ -286,7 +319,7 @@ def test_with_compute_off_it_says_so_and_anyone_may_sign_in_since_the_accounts_a
     off = browser.get("/account")
     assert off.status_code == 200 and "compute is not answering" in off.text  # every page says so
     assert "<b>Control node</b>" in browser.get("/pulse").text  # the pulse is the control node's; compute's notice is above
-    assert browser.get("/models?complete=1").status_code == 403  # permissions are checked before the compute lookup
+    assert browser.get("/api/v1/models").status_code == 403  # permissions are checked before the compute lookup
     assert browser.cookies["weightroom"] == session  # the sign-in is kept for when compute is back
     switch.off = False
     assert landed(browser.get("/")) and "compute is not answering" not in browser.get("/account").text
@@ -580,10 +613,10 @@ def test_the_groups_page_adds_a_group_and_its_own_page_changes_it(desk):
 def test_the_models_page_is_for_those_who_may_manage_models(desk):
     browser, _, _ = desk
     assert "/models" not in menu(sign_in(browser, "pat") and browser)  # no link to a page that would refuse
-    refused = browser.get("/models?complete=1")
-    assert refused.status_code == 403 and "may not add, change and remove models" in refused.text
+    refused = browser.get("/api/v1/models")
+    assert refused.status_code == 403 and refused.json()["error"]["message"] == "Your account may not add, change and remove models."
     browser.post("/sign-out")
-    assert "/models" in menu(sign_in(browser, "jordan") and browser) and "No models yet." in browser.get("/models?complete=1").text
+    assert "/models" in menu(sign_in(browser, "jordan") and browser) and catalogue(browser) == {}
 
 
 @pytest.mark.parametrize("cards, expected", [(None, "any"), ("", "any"), ("   ", "any"), ("any", "any"), ("0", "any"), ("1", "any"), ("all", "any")])
@@ -592,13 +625,11 @@ def test_new_model_defaults_to_any_card(desk, tmp_path, cards, expected):
     sign_in(browser, "jordan")
     file = tmp_path / "default.gguf"
     file.touch()
-    for url in ("/models", f"/models?file={file}"):
-        assert 'name="cards"' not in browser.get(url).text and 'id="allow-split"' not in browser.get(url).text
     form = {"name": "default", "file": str(file), "ctx": "2048"}
     if cards is not None:
         form["cards"] = cards
-    added = browser.post("/models", data=form)
-    assert added.status_code == 200 and "Added default." in added.text
+    added = add_model(browser, **form)
+    assert added.status_code == 201 and added.json()["said"] == "Added default. It can be asked for from now on."
     assert Models(str(tmp_path / "loadcoach.db")).stored("default").get("gpus") == expected
     assert Models(str(tmp_path / "loadcoach.db")).stored("default")["allow_split"] is True
 
@@ -611,14 +642,16 @@ def test_a_model_is_added_edited_and_removed_from_its_one_page(desk, tmp_path):
     sign_in(browser, "jordan")
 
     # Added from the list page. A name may hold a slash and a colon.
-    assert "needs both" in browser.post("/models", data={"name": "half", "file": str(file), "ctx": ""}).text
-    added = browser.post("/models", data={"name": "org/small:v1", "file": str(file), "ctx": "4096", "cards": "1"})
-    assert str(added.url).endswith("/models/org/small:v1?said=Added%20org/small%3Av1.%20It%20can%20be%20asked%20for%20from%20now%20on.")
-    assert "Added org/small:v1." in added.text and "Last used</span> never" in added.text and "3 MB" in added.text
-    assert "could not be read as a model file" in added.text  # three megabytes of x is no model, and the page says so
+    half = add_model(browser, name="half", file=str(file), ctx="")
+    assert half.status_code == 422 and "needs both" in half.json()["error"]["message"]
+    added = add_model(browser, name="org/small:v1", file=str(file), ctx="4096", cards="1")
+    assert added.status_code == 201 and added.json() == {"said": "Added org/small:v1. It can be asked for from now on.", "href": "/models/org/small:v1"}
+    shown = browser.get("/models/org/small:v1").text
+    assert "Last used</span> never" in shown and "3 MB" in shown
+    assert "could not be read as a model file" in shown  # three megabytes of x is no model, and the page says so
     assert kept.stored("org/small:v1") == {"gpus": "any", "allow_split":True, "flags": {"model": str(file), "ctx-size": 4096}}
-    again = browser.post("/models", data={"name": "org/small:v1", "file": str(file), "ctx": "1", "cards": ""})
-    assert again.status_code == 400 and "already a model named org/small:v1" in again.text and re.search(rf'selected( disabled)? title="{re.escape(str(file))}"', again.text)
+    again = add_model(browser, name="org/small:v1", file=str(file), ctx="1", cards="")
+    assert again.status_code == 422 and "already a model named org/small:v1" in again.json()["error"]["message"]
     assert kept.stored("org/small:v1")["flags"]["ctx-size"] == 4096  # and the one that was there is untouched
 
     # Seed a legacy placement for the remaining editor coverage; creation uses automatic placement.
@@ -661,9 +694,9 @@ def test_a_model_is_added_edited_and_removed_from_its_one_page(desk, tmp_path):
 
     # The list, and the piece of it that the page asks for again by itself.
     kept.put("lost", {"gpus": 0, "flags": {"model": "/no/such/file.gguf", "ctx-size": 1}})
-    whole, part = browser.get("/models?complete=1").text, browser.get("/models?part=list").text
-    assert "<html" in whole and "<html" not in part and 'hx-get="/models?part=list"' in part
-    assert 'href="/models/org/small:v1"' in part and '<strong class="d-block" data-name>org/small:v1</strong>' in part and "8,192" in part and "its file is missing" in part
+    listed = catalogue(browser)
+    assert listed["org/small:v1"]["href"] == "/models/org/small:v1" and listed["org/small:v1"]["contexts"] == [8192]
+    assert listed["lost"]["placements"][0]["state"] == "missing" and listed["lost"]["placements"][0]["copy"]["size"] is None
     state = browser.get("/models/org/small:v1?part=state").text
     assert "<html" not in state and "Last used" in state and str(file) in state and "Fingerprint" not in state
 
@@ -676,7 +709,7 @@ def test_a_model_is_added_edited_and_removed_from_its_one_page(desk, tmp_path):
     assert kept.names() == ["lost", "small-v1"] and browser.get("/models/org/small:v1").status_code == 404
 
     removed = browser.post("/models/small-v1", data={"do": "remove"})
-    assert "Removed small-v1. Its file is left where it is." in removed.text and str(removed.url).split("?")[0].endswith("/models")
+    assert removed.url.params["said"] == "Removed small-v1. Its file is left where it is." and removed.url.path == "/models"
     assert kept.stored("org/small:v1") is None and file.exists()
 
 
@@ -720,7 +753,7 @@ def test_the_files_page_lists_every_file_and_a_model_page_shows_what_its_file_sa
     assert 'href="/files"' not in sign_in(browser, "pat").text and browser.get("/files").status_code == 403
     browser.post("/sign-out")
     sign_in(browser, "jordan")
-    assert 'href="/files"' in browser.get("/models?complete=1").text  # Files belongs to the Models category's rail.
+    assert "/files" in menu(browser, "/models")  # Files belongs to the Models category's rail.
 
     files = browser.get("/files?complete=1").text
     # One kind of model storage: no cache to clear or consolidate, and no tier to choose.
@@ -745,11 +778,10 @@ def test_the_files_page_lists_every_file_and_a_model_page_shows_what_its_file_sa
 
     # "Add" beside a file no model uses opens the Add form with the file in it and a name made from the file's own.
     link = re.search(r'href="(/models\?file=[^"]+)"', files).group(1).replace("&amp;", "&")
-    form = browser.get(link + '&complete=1').text
-    # The file is offered by where it is, then its name; its folders are left to the option's title.
-    assert 'name="artifact" class="form-select"' in form and f'title="{fresh}"' in form and 'compute · Fresh-Download.Q8.gguf' in form
-    assert 'value="fresh-download.q8"' in form and f'>{Path(fresh).parent}' not in form
-    assert "Trained context: 32,768 tokens." in form and re.search(r'<section[^>]*id="add-model"', form)
+    asked = dict(parse_qsl(urlsplit(link).query))
+    assert asked["file"] == fresh and browser.get(link).status_code == 200  # the React page picks the file once Add model lists it (web/src/pages/models.test.tsx)
+    offered = browser.get("/api/v1/models/editor").json()["files"]
+    assert any(file["path"] == fresh and file["machine"] == "compute" and file["facts"].get("trained_context", file["facts"].get("context")) == 32768 for file in offered)
 
     # A model's page shows what its file says, and leads to the file's own page, which shows the same.
     its = browser.get("/models/mine").text
@@ -1629,13 +1661,13 @@ def test_the_cards_show_their_room_and_a_model_page_what_the_model_measured(live
         return {card["card"]: card for card in node["cards"]}, {model["model"]: model for model in node["loaded"]}
 
     assert card()[0]["GPU0"]["free"] == 16000 - 1024 and card()[0]["GPU0"]["total"] == 16000  # an empty card of 16000 MiB: all of it but the margin of 1024
-    assert browser.get("/models?complete=1").text.count("Not measured") == 4 and browser.get("/models/small").text.count("not measured yet") == 2
+    assert unmeasured(browser) == 4 and browser.get("/models/small").text.count("not measured yet") == 2
 
     # A model that has loaded was measured. Status shows it on its card with that figure, and the room that is left.
     assert jordan.post("/v1/chat/completions", json={"model": "small"}).status_code == 200
     room, loaded = card()
     assert room[loaded["small"]["cards"][0]]["free"] == 16000 - 1024 - 3000 and loaded["small"]["href"] == "/models/small" and loaded["small"]["mib"] == [3000]
-    assert "2.9 GB" in browser.get("/models?complete=1").text and browser.get("/models?complete=1").text.count("Not measured") == 2
+    assert measured(browser)["small"] == [3000] and unmeasured(browser) == 2
     page = browser.get("/models/small").text
     # Its page says it at the top, among what is known of the model: at its minimum and its maximum context, which are one here.
     assert page.count('2.9 GB <small class="text-secondary">at 2,048 tokens</small>') == 2 and 'value="forget-measure"' in page
@@ -1649,7 +1681,7 @@ def test_the_cards_show_their_room_and_a_model_page_what_the_model_measured(live
     assert 'name="alone" value="yes" type="checkbox" class="form-check-input" checked' in browser.get("/models/tiny").text
     assert jordan.post("/v1/chat/completions", json={"model": "tiny"}).status_code == 200
     room, loaded = card()
-    assert not loaded["tiny"]["mib"] and room[loaded["tiny"]["cards"][0]]["free"] == 0 and "alone</small>" in browser.get("/models?complete=1").text  # the whole card
+    assert not loaded["tiny"]["mib"] and room[loaded["tiny"]["cards"][0]]["free"] == 0 and catalogue(browser)["tiny"]["alone"]  # the whole card
 
 
 def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read_back(live_desk, tmp_path):
@@ -1657,13 +1689,13 @@ def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read
     jordan = httpx.Client(base_url=compute, headers={"authorization": "Bearer " + users.new_key("jordan")}, timeout=30)
     sign_in(browser, "jordan")
     deadline = time.monotonic() + 5
-    while "file being read" in browser.get("/models?part=list").text and time.monotonic() < deadline:  # the files are read through apart from any request
+    while not catalogue(browser)["small"]["fingerprint"] and time.monotonic() < deadline:  # the files are read through apart from any request
         time.sleep(0.05)
     kept = Models(str(tmp_path / "loadcoach.db"))
     mark, nothing = kept.fingerprint(kept.get("small")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"  # the SHA-256 of an empty file, which small.gguf is
 
-    listed = browser.get("/models?complete=1").text
-    assert f'<a href="/fingerprints?start={mark}"><code>{mark[:12]}</code></a>' in listed and "llama-server on compute is 1 (fake)" in listed
+    listed = browser.get("/api/v1/models").json()
+    assert catalogue(browser)["small"]["fingerprint"] == mark and listed["build"] == "1 (fake)"
     page = browser.get("/models/small").text
     assert f"<code>{mark}</code>" in page and f"<code>{nothing}</code>" in page and "1 (fake)" in page
 
@@ -1687,7 +1719,7 @@ def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read
     browser.post("/models/small", data={"do": "remove"})
     (tmp_path / "small.gguf").unlink()
     (after,) = archived(mark)
-    assert after["files"]["model"]["path"].endswith("small.gguf") and "/models/small" not in browser.get("/models?part=list").text
+    assert after["files"]["model"]["path"].endswith("small.gguf") and "small" not in catalogue(browser)
     browser.post("/sign-out")
     sign_in(browser, "pat")
     assert browser.get("/api/v1/fingerprints").status_code == 403
@@ -1696,29 +1728,26 @@ def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read
 def test_a_button_measures_every_model_that_has_no_measure(live_desk):
     browser, _, _ = live_desk
     sign_in(browser, "jordan")
-    page = browser.get("/models?complete=1").text
-    header = page[page.index('class="page-actions'):]
-    header = header[:header.index('</header>')]
-    assert 'id="measure-models"' in header and ">Measure memory · 2</button>" in header and "disabled" not in header
+    measuring = browser.get("/api/v1/models").json()["measuring"]
+    assert sorted(measuring["models"]) == ["small", "tiny"] and not measuring["running"]  # Measure memory · 2
     assert 'value="measure"' in browser.get("/models/small").text  # File facts has its own button, for the one model
-    pressed = browser.post("/measure-models", data={"do": "start"})
-    assert "Measuring the models that have no measure." in pressed.text
+    pressed = browser.post("/api/v1/models/measure", json={"do": "start"})
+    assert pressed.json()["said"].startswith("Measuring the models that have no measure.")
     deadline = time.monotonic() + 8
-    while "The last measuring" not in browser.get("/models?part=list").text and time.monotonic() < deadline:
+    while not any(run.get("ended") for run in browser.get("/api/v1/models").json()["measuring"]["runs"]) and time.monotonic() < deadline:
         time.sleep(0.05)
-    after = browser.get("/models?part=list").text
-    assert "2 measured, 0 left. Every model was tried." in after and "not yet" not in after
-    button = after[after.index('id="measure-models"'):]
-    button = button[:button.index("</form>")]
-    assert 'hx-swap-oob="outerHTML"' in button and " disabled" in button and ">Measure memory</button>" in button  # nothing left to measure: greyed out
+    measuring = browser.get("/api/v1/models").json()["measuring"]
+    (run,) = measuring["runs"]
+    assert len(run["done"]) == 2 and not run["left"] and run["ended"] == "Every model was tried."
+    assert measuring["models"] == [] and not measuring["running"]  # nothing left to measure: greyed out
     small = browser.get("/models/small").text
     assert " disabled" in small[small.index('value="measure"'):small.index(">Measure memory</button>")]
     assert "already has its memory measured" in browser.post("/models/small", data={"do": "measure"}).text
-    assert "2.9 GB" in after and "1.0 GB" in after  # what small and tiny use, as the stand-in for nvidia-smi says
-    assert "Asked for the measuring to stop." in browser.post("/measure-models", data={"do": "stop"}).text  # nothing is under way, and saying so does no harm
+    assert measured(browser) == {"small": [3000], "tiny": [1000]}  # what small and tiny use, as the stand-in for nvidia-smi says
+    assert browser.post("/api/v1/models/measure", json={"do": "stop"}).json()["said"] == "Asked for the measuring to stop."  # nothing is under way, and saying so does no harm
     browser.post("/sign-out")
     sign_in(browser, "pat")
-    assert browser.post("/measure-models", data={"do": "start"}).status_code == 403
+    assert browser.post("/api/v1/models/measure", json={"do": "start"}).status_code == 403
 
 
 def test_chat_attachments_are_kept_as_sent_and_a_refusal_keeps_nothing(live_desk):
@@ -1794,7 +1823,7 @@ def test_adapters_and_projectors_are_listed_with_the_model_each_is_for_and_put_o
     # A copy of the model with the adapter attached. The model it was made from is as it was.
     assert kept.stored("base-terse") == {"flags": {"model": base, "ctx-size": 2048}, "gpus": 1, "adapters": {"terse": {"file": terse}}}
     assert kept.stored("base") == {"gpus": 1, "flags": {"model": base, "ctx-size": 2048}}
-    assert "with terse</small>" in browser.get("/models?complete=1").text
+    assert catalogue(browser)["base-terse"]["adapters"] == ["terse"]
     assert 'href="/models/base-terse"' in browser.get('/file', params={'path': terse}).text
 
     # On a model's page an adapter is chosen from the adapters there are, not typed. A row with its word emptied is an adapter taken away.
@@ -1813,7 +1842,7 @@ def test_adapters_and_projectors_are_listed_with_the_model_each_is_for_and_put_o
     seeing = browser.post("/file", data={"path": eyes, "do": "project", "model": "base", "name": "base-vision"})
     assert "Made base-vision: base with the projector eyes.gguf" in seeing.text and str(seeing.url).split("?")[0].endswith("/models/base-vision")
     assert kept.stored("base-vision") == {"flags": {"model": base, "ctx-size": 2048, "mmproj": eyes}, "gpus": 1} and "mmproj" not in kept.stored("base")["flags"]
-    assert "vision</small>" in browser.get("/models?complete=1").text
+    assert catalogue(browser)["base-vision"]["vision"]
     # On a model's page the projector is chosen from the projectors there are, or taken away. It is not a flag to type.
     assert f'<option value="{eyes}" selected>{eyes} · metadata names agree</option>' in seeing.text and 'name="flag" class="form-control" value="mmproj"' not in seeing.text
     browser.post("/models/base-vision", data={**form, "projector": ""})

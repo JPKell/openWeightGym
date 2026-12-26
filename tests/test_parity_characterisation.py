@@ -147,7 +147,6 @@ UNSIGNED = {
     ("weightroom", "POST", "/loadcoach/collections/{collection}/documents/{document}/index"): 401,
     ("weightroom", "POST", "/loadcoach/collections/{collection}/query"): 401,
     ("weightroom", "POST", "/loadcoach/tool-conversations/{ref}/actions"): 401,
-    ("weightroom", "POST", "/model-installations/{number}/retry"): 303,
     ("weightroom", "POST", "/oauth/consent"): 503,
     ("weightroom", "POST", "/oauth/end-session"): 503,
     ("weightroom", "POST", "/owg/account/{rest:path}"): 503,

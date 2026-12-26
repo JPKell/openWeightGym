@@ -3593,11 +3593,11 @@ not asked for again every five seconds, so a fingerprint still being worked out 
 the page is loaded again.
 
 In `app.py`: `settings_from` turns the form into settings, `read` turns one typed value into a
-number, a list or text, and `shown` does the reverse for display. `models_page`, `add_model`,
-`model_page` and `change_model` are the handlers. The pieces a page asks for again by itself
-are templates of their own, `models_list.html` and `model_state.html`, and so is the piece a
-pill asks for, `model_benchmark.html`. A request with `?part=list`, `?part=state` or
-`?part=benchmark` gets only that piece.
+number, a list or text, and `shown` does the reverse for display. The Models list is the React
+page `web/src/pages/Models.tsx`, over `models_api` and `add_model_api` (`/api/v1/models`);
+`model_page` and `change_model` are a model's own page. The pieces that page asks for again by
+itself are templates of their own, `model_state.html`, and so is the piece a pill asks for,
+`model_benchmark.html`. A request with `?part=state` or `?part=benchmark` gets only that piece.
 
 **What the file says about itself** is on a model's page above the settings, in no card and
 under no heading: its name, size label, how it is built, layers, trained context, licence, and whether its
@@ -5645,11 +5645,11 @@ not asked for again every five seconds, so a fingerprint still being worked out 
 the page is loaded again.
 
 In `app.py`: `settings_from` turns the form into settings, `read` turns one typed value into a
-number, a list or text, and `shown` does the reverse for display. `models_page`, `add_model`,
-`model_page` and `change_model` are the handlers. The pieces a page asks for again by itself
-are templates of their own, `models_list.html` and `model_state.html`, and so is the piece a
-pill asks for, `model_benchmark.html`. A request with `?part=list`, `?part=state` or
-`?part=benchmark` gets only that piece.
+number, a list or text, and `shown` does the reverse for display. The Models list is the React
+page `web/src/pages/Models.tsx`, over `models_api` and `add_model_api` (`/api/v1/models`);
+`model_page` and `change_model` are a model's own page. The pieces that page asks for again by
+itself are templates of their own, `model_state.html`, and so is the piece a pill asks for,
+`model_benchmark.html`. A request with `?part=state` or `?part=benchmark` gets only that piece.
 
 **What the file says about itself** is on a model's page above the settings, in no card and
 under no heading: its name, size label, how it is built, layers, trained context, licence, and whether its
@@ -11512,7 +11512,7 @@ another number, the list is by name.
 | `GET /loadcoach/models` | `loadcoach/app.py` | Each model has `order`, always a number. The list is in the order already |
 | `GET /v1/models` | `loadcoach/app.py` | In the order, through `offered()`, and each local entry carries its `order` so Turnstile can preserve it while merging nodes. Outside models follow the local ones, and roles follow those |
 | Sort order, a box on a model's page | `weightroom/pages/model.html` | Saved with the settings. Left empty, it puts the model back at 10 |
-| Order, a column of the Models list | `weightroom/pages/models_list.html` | What each model has |
+| Order, a column of the Models list | `web/src/pages/Models.tsx` | What each model has |
 
 `weightroom` does not re-rank model rows by result availability: models, Dry Fit and benchmark
 tables take the order that `GET /v1/models` gives them. Turnstile preserves that order when it

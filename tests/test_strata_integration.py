@@ -135,8 +135,8 @@ def test_engine_node_form_does_not_modify_llama_alias_and_model_controls_are_typ
     pending = changes.of("loadcoach")
     assert pending["engines"]["strata"]["host_ram_mib"] == 8192 and "llama_server" not in pending
     # Pending settings don't enable the engine until restart.
-    page = browser.get("/models?node=compute&engine=strata")
-    assert 'option value="strata"' not in page.text
+    offered = browser.get("/api/v1/models/editor", params={"add_to": "compute", "engine": "strata"}).json()
+    assert offered["engine"] != "strata" and not any(one["id"] == "strata" and one["enabled"] for one in offered["engines"])
     library = Models(str(tmp_path/"loadcoach.db"))
     library.put("strata-fixture", {"engine": "strata", "flags": {"model": "/fixture.gguf", "ctx-size": 512},
                                   "strata": {"tokenizer": "/fixture/tokenizer"}, "gpus": "any"})

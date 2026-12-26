@@ -166,11 +166,13 @@ def test_catalogue_pills_and_node_settings_render_for_every_model_type(desk, tmp
         library.put(name,settings)
     sign_in(browser,'jordan')
     for kind, included, excluded in [('llm','language','picture'),('image','picture','song'),('audio','song','language')]:
-        page = browser.get('/models?kind='+kind+'&complete=1')
-        assert page.status_code == 200
-        table = page.text.split('<table id="models-table"')[1].split('</table>', 1)[0]
-        assert included in table and excluded not in table
-        assert page.text.index('>Add model</a>') < page.text.index('<table id="models-table"')
+        listed = browser.get('/api/v1/models', params={'kind': kind})
+        assert listed.status_code == 200
+        names = [row['name'] for row in listed.json()['catalogue']['rows']]
+        assert included in names and excluded not in names
+        if kind == 'llm':  # an installation that is not there cannot be retried, and says why
+            missing = browser.post('/api/v1/model-installations/missing/retry')
+            assert missing.status_code >= 400 and missing.json()['error']['message']
         detail = browser.get('/models/'+included)
         assert detail.status_code == 200, detail.text
         assert ('id="copy-model"' if kind == 'llm' else 'Add model to node') in detail.text
@@ -179,7 +181,7 @@ def test_catalogue_pills_and_node_settings_render_for_every_model_type(desk, tmp
             # An image or audio model can be removed from its own page, keeping its files (QA-084).
             assert 'name="do" value="remove"' in detail.text.split('Danger zone', 1)[1]
             removed = browser.post('/models/'+included, data={'do':'remove'})
-            assert 'Removed '+included+'. Its file is left where it is.' in removed.text and library.get(included) is None
+            assert removed.url.params['said'] == 'Removed '+included+'. Its file is left where it is.' and library.get(included) is None
 
 
 @pytest.mark.parametrize('engine', ['sdcpp', 'audiocpp'])

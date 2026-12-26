@@ -1031,7 +1031,7 @@ def test_user_facing_product_name_does_not_rename_runtime_identity(desk):
 def test_status_and_empty_state_copy_is_plain(desk):
     server, _, _ = desk
     sign_in(server,'jordan')
-    assert 'Every fingerprint there has been' not in server.get('/models?complete=1').text
+    assert 'Every fingerprint there has been' not in (ROOT/'web/src/pages/Models.tsx').read_text()
     assert 'No conversations yet.' in (ROOT/'web/src/pages/chat/Rail.tsx').read_text()  # Text chat's empty rail
     status=(ROOT/'web/src/pages/Status.tsx').read_text()
     assert 'No GPUs are reserved exclusively' in status and 'Nobody holds' not in status
@@ -1112,7 +1112,8 @@ def test_models_list_leads_and_add_explains_disabled_state(ui_console):
     with playwright.sync_playwright() as engine:
         browser,page=browser_context(engine,server)
         page.goto('http://console.test/models')
-        assert page.locator('#add-model').evaluate('el => el.tagName') == 'SECTION'  # a card that cannot be collapsed
+        playwright.expect(page.locator('#models-table')).to_be_visible()
+        assert page.locator('#add-model details').count() == 0  # a card that cannot be collapsed
         assert page.locator('#models-table').bounding_box()['y'] < page.locator('#add-model').bounding_box()['y']
         assert not page.get_by_text('Storage originals are retained', exact=False).count()
         assert not page.get_by_role('link', name='View model fingerprints').count()

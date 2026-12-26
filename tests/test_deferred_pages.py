@@ -60,43 +60,36 @@ def deferred_console(tmp_path):
 
 def test_navigation_does_not_wait_for_reports_or_model_files(deferred_console):
     browser, calls, _, _, _ = deferred_console
-    for path, region in [('/models', 'models')]:
-        response = browser.get(path)
-        assert response.status_code == 200
-        assert f'id="{region}" data-deferred-loader' in response.text
-        assert 'aria-busy="true"' in response.text and 'Retry loading' in response.text
-        assert response.headers['cache-control'] == 'no-store'
+    response = browser.get('/models')  # the React console's page: its data comes after
+    assert response.status_code == 200 and '<div id="root"></div>' in response.text
     assert not calls
-    response = browser.get('/models?part=list')
-    assert response.status_code == 200 and 'id="models-table"' in response.text and '<html' not in response.text
-    assert '/turnstile/models/files' not in calls
-    response = browser.get('/models?part=editor')
-    assert response.status_code == 200 and 'id="model-editor"' in response.text and 'data-model-file' in response.text
+    response = browser.get('/api/v1/models')
+    assert response.status_code == 200 and response.json()['catalogue']['rows'] == []
+    assert '/turnstile/models/files' not in calls  # the list never waits for the files Add model offers
+    response = browser.get('/api/v1/models/editor')
+    assert response.status_code == 200 and response.json()['engine'] == 'llama_cpp' and response.json()['files'] == []
     assert calls.count('/turnstile/models/files') == 1
 
 
-def test_slow_report_does_not_block_navigation_and_expired_sessions_redirect(deferred_console):
+def test_slow_report_does_not_block_navigation_and_expired_sessions_are_refused(deferred_console):
     browser, _, state, entered, release = deferred_console
     state['delay'] = True
 
     async def during_report():
-        """Navigate on the same event loop while the report's upstream read is suspended."""
+        """Navigate on the same event loop while the catalogue's upstream read is suspended."""
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=browser.app), base_url='http://testserver',
                                      cookies={'weightroom': 'owner-key'}) as client:
-            pending = asyncio.create_task(client.get('/models?part=list'))
+            pending = asyncio.create_task(client.get('/api/v1/models'))
             await asyncio.wait_for(entered.wait(), 1)
-            for path in ('/models',):
-                response = await asyncio.wait_for(client.get(path), .5)
-                assert response.status_code == 200 and 'data-deferred-loader' in response.text
+            response = await asyncio.wait_for(client.get('/models'), .5)
+            assert response.status_code == 200 and '<div id="root"></div>' in response.text
             release.set()
             response = await pending
-            assert response.status_code == 200 and 'id="models-table"' in response.text
-            assert '<html' not in response.text
+            assert response.status_code == 200 and response.json()['catalogue']['rows'] == []
 
     browser.portal.call(during_report)
     state['authorized'] = False
-    response = browser.get('/models?part=list', headers={'HX-Request': 'true'}, follow_redirects=False)
-    assert response.status_code == 204 and response.headers['HX-Redirect'].startswith('/sign-in')
+    assert browser.get('/api/v1/models').status_code == 401
 
 
 def test_files_page_comes_first_and_its_files_after(deferred_console):

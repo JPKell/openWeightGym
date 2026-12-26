@@ -67,7 +67,7 @@ def test_a_stored_adapter_offers_the_compute_nodes_models_and_installs_onto_the_
     made = browser.post('/file', data={'path': ADAPTER, 'do': 'adapt', 'model': 'base', 'short': 'terse', 'name': 'base-terse'})
     assert sent == [('/turnstile/models/install', {}, {'name': 'base-terse', 'machine': 'gpu-1',
                      'settings': {**BASE, 'adapters': {'terse': {'file': ADAPTER}}}})]
-    assert '/models' in str(made.url) and 'Making base-terse on gpu-1' in made.text
+    assert made.url.path == '/models' and 'Making base-terse on gpu-1' in made.url.params['said']  # the React Models page says it
 
 
 def test_a_stored_projector_makes_a_seeing_copy_and_leaves_the_base_as_it_was(console):

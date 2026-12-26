@@ -1996,6 +1996,14 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     API_CODES = {400: "bad_request", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 409: "conflict",
                  410: "gone", 413: "payload_too_large", 422: "validation_failed", 429: "rate_limited"}
 
+    async def json_body(request: Request) -> dict[str, Any] | None:
+        """A React console request's JSON object, or None when it sent something else."""
+        try:
+            body = json.loads(await request.body() or b'{}')
+        except ValueError:
+            return None
+        return body if isinstance(body, dict) else None
+
     async def api_fetch(person: Person, path: str, **more: Any) -> dict[str, Any] | Response:
         """`fetch` for the React console's JSON: what LoadCoach answers, or its refusal in the suite's shape (API-003)."""
         answer = await ask("GET", path, person.key, **more)
@@ -2078,16 +2086,16 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return page(request, "refused.html", person, status=answer.status_code, why=answer.json()["error"]["message"])
         return enabled(answer.json())
 
-    async def retry_model_install(request: Request, person: Person) -> Response:
-        """Replay a saved installation through its normal authenticated preflight."""
+    async def retry_model_install_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/model-installations/{number}/retry`: replay a saved installation through its normal authenticated
+        preflight. Answers `{id}`, the new installation's; a refusal keeps its status. Needs `manage-models`."""
         if 'manage-models' not in person.can:
-            return page(request,'refused.html',person,status=403,why='Model management is required.')
-        answer=await ask('POST','/turnstile/models/install/'+quote(request.path_params['number'],safe='')+'/retry',person.key,json={})
+            return suite_errors.error_response(403, 'forbidden', 'Model management is required.')
+        answer = await ask('POST', '/turnstile/models/install/' + quote(request.path_params['number'], safe='') + '/retry', person.key or '', json={})
         if not answer.is_success:
-            return page(request,'refused.html',person,status=answer.status_code,why=answer.json()['error']['message'])
-        kind=request.query_params.get('kind','all')
-        if kind not in ('llm','rerank','image','audio','classifier','all'):kind='all'
-        return go('/models?'+urlencode({'kind':kind,'install':answer.json()['id']}))
+            return suite_errors.error_response(answer.status_code if answer.status_code in API_CODES else 422, API_CODES.get(answer.status_code, 'validation_failed'),
+                                               answer.json()['error']['message'])
+        return JSONResponse({'id': answer.json()['id']})
 
     def settings_from(form: dict[str, list[str]]) -> dict:
         """Read model settings from the selected compute node's catalogue."""
@@ -2424,106 +2432,124 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return run_back('Saved.')
         return go('/benchmarks/' + back + '?said=' + quote('Saved.') + ('&benchmark=' + quote(one('benchmark'), safe='') if section == 'manage' else ''))
 
-    async def models_page(request: Request, person: Person, said: str = "", failed: bool = False, form: dict | None = None) -> Response:
-        """Render the merged authorized model catalogue in configured order.
+    MODEL_KINDS = [('all', 'All models'), ('llm', 'LLM'), ('rerank', 'Reranker'), ('image', 'Image'), ('audio', 'Audio'), ('classifier', 'Classifier')]
 
-        `node` is the pill above the page: one compute node's own models, or all of them merged.
-        Add a model has its own choice of nodes (`add_to`), several at once; with none given it
-        starts from the pill's node, or the only node there is.
-        """
+    def asked_kind(request: Request) -> str:
+        """The `kind` a Models request names: one of MODEL_KINDS, LLM when it names none or another."""
+        kind = request.query_params.get('kind', 'llm')
+        return kind if kind in dict(MODEL_KINDS) else 'llm'
+
+    async def compute_node_choices(person: Person) -> list[dict]:
+        """The compute nodes models can be shown for and added to, each with its state."""
+        answer = await ask("GET", "/turnstile/machines", person.key or '')
+        return answer.json().get("machines", []) if answer.is_success else []
+
+    def catalogue_rows(known: dict, node: str, request: Request) -> dict[str, Any]:
+        """The catalogue as the React Models page shows it: `model_catalogue`'s rows, each with its kind and facts."""
+        found = model_catalogue(known, node)
+        rows = []
+        for row in found['rows']:
+            model = row['model']
+            kind = 'classifier' if model.get('capabilities', {}).get('classifier') else {'sdcpp': 'image', 'audiocpp': 'audio', 'whispercpp': 'audio'}.get(model.get('engine', ''), 'llm')
+            engine = model.get('engine') or 'llama_cpp'
+            rows.append({
+                'name': model['name'], 'engine': engine, 'vision': bool(model.get('flags', {}).get('mmproj')), 'alone': bool(model.get('alone')),
+                'adapters': list(model.get('adapters') or []), 'kind': kind, 'order': model.get('order'), 'fingerprint': model.get('fingerprint') or '',
+                'size': model.get('size'), 'href': row['href'] if kind != 'llm' else node_model_address(request, model['name']),
+                'family': ('whisper.cpp' if engine == 'whispercpp' else model.get(engine, {}).get('family', 'Unknown')) if kind in ('image', 'audio') else '',
+                'decision': model.get('capabilities', {}).get('classifier', ''),
+                'contexts': row['contexts'], 'sizes': row['sizes'], 'active': row['active'], 'in_use': row['in_use'], 'search': row['search'],
+                'placements': [{key: place[key] for key in ('node', 'state', 'label', 'href', 'disabled')} | {'copy': place['copy']} for place in row['placements']],
+            })
+        return {'rows': rows, **{key: found[key] for key in ('installations', 'nodes', 'active', 'in_use', 'offline')}}
+
+    async def models_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/models?kind=&node=&install=`: the Models catalogue for the React page. `kind` is one of `all`,
+        `llm` (the default), `rerank`, `image`, `audio` or `classifier`; `node` keeps one compute node's own models.
+        Each row has its copies (`placements`) on each node, with their state and settings link; `installations` are
+        the model installations under way, failed or named by `install`; `measuring` says what Measure memory would
+        measure and the runs under way or ended; `adaptor_models` are plugin models (LLM and all). Needs `manage-models`."""
         if 'manage-models' not in person.can:
-            return page(request, 'refused.html', person, status=403, why='Your account may not add, change and remove models.')
-        asked = request.query_params
-        kind = asked.get('kind', 'llm')
-        if kind not in ('all', 'llm', 'rerank', 'image', 'audio', 'classifier'):
-            kind = 'llm'
-        part = asked.get('part') if asked.get('complete') != '1' else None
-        shown_node = asked.get('node', '')
-        if form is None and any(key in asked for key in ('file', 'name', 'projector')):
-            # "Add" was pressed beside a file on the Files page, or the engine was changed. The file goes
-            # into the form, with a name made from the file's own, for the person to change or keep.
-            form = {"file": asked.get("file", ""), "trained": asked.get("trained", ""), "projector": asked.get("projector", ""),
-                    "name": asked.get("name") or (Path(asked["file"]).stem.lower() if asked.get("file") else "")}
-        node_choices = []
-        if part != 'list':
-            nodes_answer = await ask("GET", "/turnstile/machines", person.key)
-            node_choices = nodes_answer.json().get("machines", []) if nodes_answer.is_success else []
-            names = [node["name"] for node in node_choices]
-            if node_choices and not {shown_node, *asked.getlist('add_to')} - {''} <= set(names):
-                return page(request, "refused.html", person, status=404, why="That compute node is not configured.")
-        if initial_page(request) and not failed:
-            return page(request, 'models.html', person, deferred=True, known={}, kind=kind,
-                        list_url=fragment_url(request, 'list'), editor_url=fragment_url(request, 'editor'),
-                        node_choices=node_choices, shown_node=shown_node, form=form or {},
-                        said=said or asked.get('said', ''), failed=False)
+            return suite_errors.error_response(403, 'forbidden', 'Your account may not add, change and remove models.')
+        kind, node = asked_kind(request), request.query_params.get('node', '')
+        node_choices = await compute_node_choices(person)
+        if node and node_choices and node not in {one['name'] for one in node_choices}:
+            return suite_errors.error_response(404, 'not_found', 'That compute node is not configured.')
         try:
-            known = await all_models(request, person) if part != 'editor' else {'models': []}
+            known = await all_models(request, person)
         except ServiceUnavailable:
             known = {"models": [], "to_measure": [], "measuring": None}
         if isinstance(known, Response):
-            return fragment_error(request, person, 'models', 'list', known) if part == 'list' else known
-        kinds = {"sdcpp": "image", "audiocpp": "audio", "whispercpp": "audio"}
+            return suite_errors.error_response(known.status_code if known.status_code >= 400 else 502, 'dependency_unavailable', 'The models could not be read. Try again.')
         known['models'] = [one for one in known['models'] if kind == 'all' or benchmark_model_kind(one) == kind]
+        kinds = {"sdcpp": "image", "audiocpp": "audio", "whispercpp": "audio"}
         measuring = measure_button([one for one in known['models'] if kinds.get(one.get('engine'), 'llm') == 'llm' and benchmark_model_kind(one) != 'rerank'],
-                                   node_measuring(known, shown_node), shown_node)
-        wanted_jobs = asked.getlist("install")
+                                   node_measuring(known, node), node)
+        wanted_jobs = request.query_params.getlist("install")
         try:
-            progress = await ask("GET", "/turnstile/artifacts/distributions", person.key) if 'manage-models' in person.can else None
+            progress = await ask("GET", "/turnstile/artifacts/distributions", person.key or '')
         except ServiceUnavailable:
             progress = None
         installations = [job for job in progress.json().get("distributions", []) if job.get('kind') == 'model-install' and
                          (job["id"] in wanted_jobs or job.get('state') not in ('complete', 'failed', 'cancelled') or
-                          job.get('interrupted') and job.get('can_retry'))] if progress and progress.is_success else []
-        if part == "list":  # the list asking for itself again
-            return page(request, "models_list.html", person, known=known, address=lambda label: node_model_address(request, label),
-                        kind=kind, installations=installations, adaptor_models=plugins.models(person.me) if kind in ('all', 'llm') else [],
-                        measuring=measuring, measure_oob=True)
-        names = [node["name"] for node in node_choices]
-        add_nodes = ((form or {}).get("nodes") or asked.getlist("add_to") or ([shown_node] if shown_node else names if len(names) == 1 else []))
-        # Each node's engines; an engine can be chosen when it is enabled on every node it is added to.
+                          job.get('interrupted') and job.get('can_retry'))] if progress is not None and progress.is_success else []
+        catalogue = catalogue_rows(known, node, request)
+        for job in installations:  # a finished installation links to its model's settings
+            job['href'] = next((place['href'] for row in catalogue['rows'] for place in row['placements']
+                                if place['node'] == job.get('machine') and place['copy'].get('name') == job.get('name')),
+                               '/models/' + quote(str(job.get('name', '')), safe='') + '?node=' + quote(str(job.get('machine', '')), safe=''))
+        return JSONResponse({
+            'kind': kind, 'kinds': [{'value': value, 'label': label} for value, label in MODEL_KINDS if platform().kind_enabled(value)],
+            'node': node, 'nodes': [{key: one.get(key) for key in ('name', 'state', 'accepting_work', 'lifecycle')} for one in node_choices],
+            'catalogue': catalogue, 'installations': installations, 'measuring': measuring,
+            'adaptor_models': plugins.models(person.me) if kind in ('all', 'llm') else [],
+            'manage_plugins': 'front-manage-plugins' in person.can, 'build': known.get('build') or '',
+            'downloads': bool(platform().downloads),
+        }, headers={'cache-control': 'no-store'})
+
+    async def models_editor_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/models/editor?add_to=NODE&engine=ID&kind=`: what Add model offers for the chosen nodes: each engine
+        (enabled on which nodes), the chosen engine's id (`engine`, the first enabled one when the asked one is not), the
+        GPUs it may use (`cards`), the model and projector files on every node (the chosen nodes' own first) and each
+        node's model storage (`file_nodes`), so the page can say why Add cannot be used yet. Needs `manage-models`."""
+        if 'manage-models' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'Your account may not add, change and remove models.')
+        node_choices = await compute_node_choices(person)
+        names = [one['name'] for one in node_choices]
+        add_nodes = [one for one in request.query_params.getlist('add_to') if one]
+        if node_choices and not set(add_nodes) <= set(names):
+            return suite_errors.error_response(404, 'not_found', 'That compute node is not configured.')
         async def engines_of(name):
             """One node's engines; a node too old to list them has llama.cpp alone."""
-            answer = await ask("GET", "/turnstile/machines/" + quote(name, safe="") + "/engines", person.key)
+            answer = await ask("GET", "/turnstile/machines/" + quote(name, safe="") + "/engines", person.key or '')
             return answer.json().get("engines", []) if answer.is_success else [
                 {"id": "llama_cpp", "label": "llama.cpp", "enabled": True, "schema": engine_for().schema()}] if answer.status_code == 404 else []
         engine_nodes = names or [name for name in [first_node(person)] if name]
-        engine_choices = {}
+        engine_choices: dict[str, dict] = {}
         for name, rows in zip(engine_nodes, await asyncio.gather(*(engines_of(name) for name in engine_nodes))):
             for row in rows:
-                if not platform().model_enabled({'engine': row['id']}):
+                if not platform().model_enabled({'engine': row['id']}) or not row.get('schema', {}).get('selectable', True):
                     continue
-                if not row.get('schema', {}).get('selectable', True):
-                    continue
-                merged = engine_choices.setdefault(row["id"], {**row, "enabled": False, "nodes": [], "cards": []})
+                merged = engine_choices.setdefault(row["id"], {"id": row["id"], "label": row.get("label", row["id"]), "enabled": False, "nodes": [], "cards": []})
                 if row["enabled"]:
                     merged.update(enabled=True)
                     merged["nodes"].append(name)
                 if name in (add_nodes or engine_nodes):
                     merged["cards"] += [card for card in row.get("cards", []) if card not in merged["cards"]]
-        engine_choices = list(engine_choices.values())
-        chosen_engine = (form or {}).get("engine") or asked.get("engine", "llama_cpp")
-        enabled_engines = [row for row in engine_choices if row["enabled"]]
-        engine_schema = next((row["schema"] for row in enabled_engines if row["id"] == chosen_engine), None)
-        if engine_schema is None and enabled_engines:
-            said, failed = "Choose an engine available on the chosen nodes.", True
-            chosen_engine, engine_schema = enabled_engines[0]["id"], enabled_engines[0]["schema"]
-        chosen = next((row for row in engine_choices if row['id'] == chosen_engine), {})
-        known['cards'] = chosen.get('cards') or [card['card'] for node in node_choices if node['name'] in (add_nodes or names) for card in node.get('cards', [])]
-        available = await ask("GET", "/turnstile/models/files", person.key) if kind in ('all', 'llm', 'rerank', 'classifier') else None
-        file_nodes = available.json().get("nodes", []) if available and available.is_success else []
-        # The chosen nodes' own files come first; a file anywhere else is copied to them.
+        enabled = [row for row in engine_choices.values() if row['enabled']]
+        chosen = next((row for row in enabled if row['id'] == request.query_params.get('engine', 'llama_cpp')), enabled[0] if enabled else None)
+        cards = (chosen or {}).get('cards') or [card['card'] for node in node_choices if node['name'] in (add_nodes or names) for card in node.get('cards', [])]
+        available = await ask("GET", "/turnstile/models/files", person.key or '')
+        file_nodes = available.json().get("nodes", []) if available.is_success else []
         ordered = sorted(file_nodes, key=lambda row: row['name'] not in add_nodes)
-        def files_that_are(what):
+        def files_that_are(what: str) -> list[dict]:
             """The usable files of one kind ("model" or "projector"), each with the node it is on."""
             return [{**file, "machine": node["name"]} for node in ordered for file in node.get("files", [])
                     if (file.get("facts", {}).get("what") == what or what == "model" and file.get("facts", {}).get("what") == "classifier" and file["path"].lower().endswith(".gguf"))
                     and file.get('facts', {}).get('kind') != 'conversion source' and not file.get("moving")]
-        return page(request, 'models_editor.html' if part == 'editor' else "models.html", person, status=400 if failed else 200, known=known,
-                    kind=kind, installations=installations, file_choices=files_that_are("model"), projector_choices=files_that_are("projector"),
-                    file_nodes=file_nodes, node_choices=node_choices, shown_node=shown_node, add_nodes=add_nodes,
-                    engine_choices=engine_choices, selected_engine=chosen_engine, engine_schema=engine_schema,
-                    said=said or asked.get("said", ""), failed=failed, form=form or {}, address=lambda label: node_model_address(request, label),
-                    adaptor_models=plugins.models(person.me) if kind in ('all', 'llm') else [], measuring=measuring)  # fmt: skip
+        return JSONResponse({'engines': list(engine_choices.values()), 'engine': chosen['id'] if chosen else '', 'cards': cards,
+                             'files': files_that_are('model'), 'projectors': files_that_are('projector'), 'file_nodes': file_nodes},
+                            headers={'cache-control': 'no-store'})
 
     async def measure_on_nodes(person: Person, nodes: dict[str, dict], stop: bool, copies: set[tuple[str, str]] | None = None,
                                merged: bool = True) -> str | None:
@@ -2547,17 +2573,23 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                    for name, answer in zip(targets, answers) if not answer.is_success]
         return "; ".join(refused) or None
 
-    async def measure_models(request: Request, person: Person) -> Response:
-        """Start measuring every model with a copy that has no measure, on each node it is on, or stop the runs under way. Back to the list, which shows how far they have got."""
-        stop = (await typed(request)).get("do") == "stop"
+    async def measure_models_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/models/measure {"do": "start" | "stop", "node"}`: start measuring every model with a copy that has
+        no measure, on each node it is on (only `node`'s, when named), or stop the runs under way. Answers `{said}`; a
+        node's refusal is a 422 naming it. Needs `manage-models`."""
+        if 'manage-models' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'Your account may not add, change and remove models.')
+        body = await json_body(request)
+        if body is None or body.get('do') not in ('start', 'stop'):
+            return suite_errors.error_response(400, 'bad_request', 'Send {"do": "start" | "stop", "node"}.')
+        stop, node = body['do'] == 'stop', str(body.get('node') or '')
         known = await all_models(request, person)
         if isinstance(known, Response):
-            return known
-        node = request.query_params.get("node", "")
+            return suite_errors.error_response(502, 'dependency_unavailable', 'The models could not be read. Try again.')
         refused = await measure_on_nodes(person, node_measuring(known, node), stop, merged=bool(known.get("nodes") or node))
         if refused:
-            return await models_page(request, person, refused, failed=True)
-        return go("/models?" + ("node=" + quote(node, safe="") + "&" if node else "") + "said=" + quote("Asked for the measuring to stop." if stop else "Measuring the models that have no measure. The list shows how far it has got."))
+            return suite_errors.error_response(422, 'validation_failed', refused)
+        return JSONResponse({'said': "Asked for the measuring to stop." if stop else "Measuring the models that have no measure. The list shows how far it has got."})
 
     async def model_files_picker(request: Request, person: Person) -> Response:
         """Expose managed file choices through the signed-in session, without browser API keys."""
@@ -2656,45 +2688,49 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                    'release': 'Released this set hold.', 'delete': 'Deleted the saved selection.'}.get(action, 'Done.')
         return go('/dry-fit?' + urlencode({'machine': machine, 'said': message}))
 
-    async def add_model(request: Request, person: Person) -> Response:
-        """Parse the engine-specific form and add the model on each chosen node."""
-        form = await typed_lists(request)
-        if form.get("artifact"):
-            try:
-                artifact = json.loads(form["artifact"][-1])
-                form["file"], form["source_machine"] = [artifact["path"]], [artifact["machine"]]
-            except (ValueError, KeyError, TypeError):
-                return await models_page(request, person, "Choose a model file from model storage.", True)
+    async def add_model_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/models {"fields": {NAME: value | [values]}, "nodes": [NODE, …], "artifact": {"path", "machine"}}`:
+        add a model. `fields` are the engine's form fields (`engine`, `name`, `ctx`, `min_context`, `projector`, …, read
+        by the engine's own form parser). With `artifact` the model's files are prepared and verified on each of `nodes`
+        first (`202 {said, install: [job id, …]}`); without it the model is added at once on `?node=` (or the first node)
+        from `fields.file` (`201 {said, href}`). A refusal is a 422 with the reason. Needs `manage-models`."""
+        if 'manage-models' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'Your account may not add, change and remove models.')
+        body = await json_body(request)
+        if body is None or not isinstance(body.get('fields'), dict):
+            return suite_errors.error_response(400, 'bad_request', 'Send {"fields": {…}, "nodes": […], "artifact": {"path", "machine"}}.')
+        form: dict[str, list[str]] = {str(key): [str(one) for one in value] if isinstance(value, list) else [] if value is None or value is False
+                                      else ['yes' if value is True else str(value)] for key, value in body['fields'].items()}
+        artifact = body.get('artifact')
+        if artifact is not None:
+            if not isinstance(artifact, dict) or not isinstance(artifact.get('path'), str) or not isinstance(artifact.get('machine'), str):
+                return suite_errors.error_response(422, 'validation_failed', 'Choose a model file from model storage.')
+            form['file'] = [artifact['path']]
         name = form.get("name", [""])[-1].strip()
         try:
             made = settings_from(form)
         except ValueError as problem:
-            return await models_page(request, person, str(problem), failed=True, form={key: values[-1] for key, values in form.items()} | {"nodes": form.get("node", [])})
+            return suite_errors.error_response(422, 'validation_failed', str(problem))
         if made.get("engine", "llama_cpp") == "llama_cpp":
             made.update(gpus="any", allow_split=True)
-        # `new`: add only. Without it LoadCoach would replace a model that has this name already.
-        if name and form.get("prepare_files"):
-            # The nodes ticked on the form, each given the model. Turnstile checks them all before starting any.
-            nodes = list(dict.fromkeys(node for node in form.get("node", []) if node)) or (
-                [request.query_params["node"]] if request.query_params.get("node") else [])
-            kept = {key: values[-1] for key, values in form.items()} | {"nodes": nodes}
+        if not name:
+            return suite_errors.error_response(422, 'validation_failed', 'Give it a name.')
+        if artifact is not None:
+            nodes = list(dict.fromkeys(str(node) for node in body.get('nodes') or [] if node))
             if not nodes:
-                return await models_page(request, person, "Choose at least one compute node.", failed=True, form=kept)
-            answer = await ask("POST", "/turnstile/models/install", person.key, json={"name": name, "machines": nodes,
-                               "settings": made, "auto_hardware": True, "source_machine": form.get("source_machine", [""])[-1]}, timeout=None)
-            if answer.status_code == 202:
-                shown = form.get("shown_node", [""])[-1]
-                where = nodes[0] if len(nodes) == 1 else ", ".join(nodes[:-1]) + " and " + nodes[-1]
-                said = f"Preparing model files for {where}. The model is added to each only after its files are verified."
-                return go("/models?" + urlencode([("install", job["id"]) for job in answer.json()["jobs"]]
-                                                 + ([("node", shown)] if shown else []) + [("said", said)]))
-            return await models_page(request, person, answer.json()["error"]["message"], failed=True, form=kept)
-        else:
-            answer = await model_api(request, person, "POST", f"/loadcoach/models/{quote(name, safe='/:')}", json=made, params={"new": "1"}) if name else None
-        if answer is None or answer.status_code != 201:
-            why = "Give it a name." if answer is None else answer.json()["error"]["message"]
-            return await models_page(request, person, why, failed=True, form={key: values[-1] for key, values in form.items()})
-        return go(node_model_address(request, name) + ("&said=" if request.query_params.get("node") else "?said=") + quote(f"Added {name}. It can be asked for from now on."))
+                return suite_errors.error_response(422, 'validation_failed', 'Choose at least one compute node.')
+            answer = await ask("POST", "/turnstile/models/install", person.key or '', json={"name": name, "machines": nodes,
+                               "settings": made, "auto_hardware": True, "source_machine": artifact['machine']}, timeout=None)
+            if answer.status_code != 202:
+                return suite_errors.error_response(422, 'validation_failed', answer.json()["error"]["message"])
+            where = nodes[0] if len(nodes) == 1 else ", ".join(nodes[:-1]) + " and " + nodes[-1]
+            return JSONResponse({'said': f"Preparing model files for {where}. The model is added to each only after its files are verified.",
+                                 'install': [job["id"] for job in answer.json()["jobs"]]}, status_code=202)
+        # `new`: add only. Without it LoadCoach would replace a model that has this name already.
+        answer = await model_api(request, person, "POST", f"/loadcoach/models/{quote(name, safe='/:')}", json=made, params={"new": "1"})
+        if answer.status_code != 201:
+            return suite_errors.error_response(422, 'validation_failed', answer.json()["error"]["message"])
+        return JSONResponse({'said': f"Added {name}. It can be asked for from now on.", 'href': node_model_address(request, name)}, status_code=201)
 
     async def model_page(request: Request, person: Person, said: str = "", failed: bool = False, typed_in: dict | None = None,
                          typed_nodes: dict | None = None) -> Response:
@@ -7219,12 +7255,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/users/{name}", user_web_page),
             route("/groups", web_page),
             route("/groups/{name}", group_web_page),
-            route("/models", models_page),
+            route("/models", web_page),  # moved to the React console (phase 11)
             route("/model-files", model_files_picker),
-            route("/models", add_model, "POST"),
-            route('/model-installations/{number}/retry', retry_model_install, 'POST'),
-            route("/measure-models", measure_models, "POST"),  # not under /models/, where everything after is a model's name
-            route("/dry-fit", fit_page),  # nor is this
+            route("/dry-fit", fit_page),  # not under /models/, where everything after is a model's name
             route('/dry-fit', fit_do, 'POST'),
             route("/models/{name:path}", model_page),
             route("/models/{name:path}", change_model, "POST"),
@@ -7248,6 +7281,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/file", change_file, "POST"),
             route("/roles", web_page),
             Route("/api/v1/roles", for_api(roles_api), methods=["GET", "POST"]),
+            Route("/api/v1/models", for_api(models_api)),
+            Route("/api/v1/models", for_api(add_model_api), methods=["POST"]),
+            Route("/api/v1/models/editor", for_api(models_editor_api)),
+            Route("/api/v1/models/measure", for_api(measure_models_api), methods=["POST"]),
+            Route("/api/v1/model-installations/{number}/retry", for_api(retry_model_install_api), methods=["POST"]),
             route("/cloud-apis", web_page),
             Route("/api/v1/cloud-apis", for_api(cloud_apis_api), methods=["GET", "POST"]),
             Route("/api/v1/cloud-apis/{name}/models", for_api(cloud_offers_api)),

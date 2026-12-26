@@ -89,13 +89,14 @@ def test_models_page_shows_active_installations_without_a_bookmarked_job(desk):
          'progress_available':True}
     async def distributions(request):return JSONResponse({'distributions':[job]})
     wire.front.router.routes.insert(0,Route('/turnstile/artifacts/distributions',distributions))
-    response=server.get('/models?part=list&kind=image')
+    response=server.get('/api/v1/models',params={'kind':'image'})
     assert response.status_code==200
-    assert 'Flux2Dev' in response.text and 'Verifying SHA-256' in response.text and 'flux2-dev.gguf' in response.text
-    assert 'on the control node' in response.text
+    (shown,)=response.json()['installations']  # the React page words it: Verifying SHA-256 · flux2-dev.gguf · on the control node
+    assert shown['name']=='Flux2Dev' and shown['state']=='verifying' and shown['file']=='flux2-dev.gguf' and shown['working_machine']=='front'
     job['state']='complete'
-    assert 'Flux2Dev' not in server.get('/models?part=list&kind=image').text
-    assert 'Installed' in server.get('/models?part=list&kind=image&install=progress').text
+    assert server.get('/api/v1/models',params={'kind':'image'}).json()['installations']==[]
+    (done,)=server.get('/api/v1/models',params={'kind':'image','install':'progress'}).json()['installations']
+    assert done['state']=='complete' and done['href']=='/models/Flux2Dev?node=compute'
 
 
 def test_saved_request_survives_crash_without_retaining_credentials(tmp_path):

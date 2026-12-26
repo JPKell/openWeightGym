@@ -70,9 +70,9 @@ def test_general_switches_apply_immediately_to_links_fragments_and_api_requests(
                 '/models/audio', '/hub', '/civitai', '/voice', '/system/voice', '/account/audio'):
         assert f'"{url}"' not in navigation_of(server), url
         assert server.get(url).status_code == 403, url
-    models = server.get('/models?kind=all').text
-    assert '?kind=image' not in models and '?kind=audio' not in models
-    assert server.get('/models?kind=image&part=list').status_code == 403
+    kinds = [one['value'] for one in server.get('/api/v1/models', params={'kind': 'all'}).json()['kinds']]
+    assert 'image' not in kinds and 'audio' not in kinds
+    assert server.get('/api/v1/models', params={'kind': 'image'}).status_code == 403
     assert server.get('/benchmarks/node-measurements?kind=audio').status_code == 403
     assert server.get('/api/v1/benchmarks/node-measurements?kind=audio').status_code == 403
     assert server.get('/api/v1/benchmarks/results?kind=classifier').status_code == 403
