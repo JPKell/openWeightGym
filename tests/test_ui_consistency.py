@@ -25,7 +25,7 @@ HOST = '5855323a162516e680c785a3dd60f563bfc44129d809af71eb8674ff7316901d'
 # Explicit routes keep this check portable: it does not depend on ignored audit artifacts.
 PAGES = (
     '/chat/video','/models/video','/settings/video',
-    '/chat', '/chat/classifier', '/chat/images', '/chat/music',
+    '/chat', '/chat/images', '/chat/music',
     '/chat/sounds', '/chat/speech', '/chat/transcribe', '/voice', '/voice/desktop', '/models',
     '/models/images/workflows', '/models/audio', '/dry-fit', '/roles', '/files',
     '/hub', '/civitai', '/fingerprints', '/cloud-apis', '/benchmarks/runs',
@@ -635,12 +635,12 @@ def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch)
     original = Jinja2Templates.TemplateResponse
 
     def broken_page(self, request, name, *args, **kwargs):
-        if name == 'classifier.html':
+        if name == 'docs_page.html':
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
     monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_page)
-    failed = server.get('/chat/classifier')
+    failed = server.get('/docs')
     assert failed.status_code == 500 and 'Something went wrong' in failed.text
     assert failed.headers['x-request-id'] in failed.text
     assert 'private exception details' not in failed.text and 'jordan</summary>' in failed.text
@@ -683,7 +683,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
     original = Jinja2Templates.TemplateResponse
 
     def broken_status(self, request, name, *args, **kwargs):
-        if name == 'classifier.html' and 'simulate_error' in request.query_params:
+        if name == 'docs_page.html' and 'simulate_error' in request.query_params:
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
@@ -706,7 +706,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
             ('pat', '/models', 403, 'Access denied', None),
             ('pat', '/users', 403, 'Access denied', None),
             ('pat', '/deploy', 404, 'Page not found', None),
-            ('jordan', '/chat/classifier?simulate_error=1', 500, 'Something went wrong', 'Interact'),
+            ('jordan', '/docs?simulate_error=1', 500, 'Something went wrong', 'Docs'),
             ('', '/no-such-page', 404, 'Page not found', None),
         ]:
             server.cookies.clear()
@@ -959,15 +959,14 @@ def test_sign_in_keeps_safe_deep_links_and_rejects_external_destinations(desk):
 
 
 def test_mobile_menu_keyboard_return_and_desktop_rail(desk):
-    # The Jinja frame's menu, on a Jinja page. Tool chat's two-level menu is tested with Tool chat;
-    # Text chat and the other React pages have the suite's frame (web/src/shell).
+    # The Jinja frame's menu, on a Jinja page. Text chat, Tool chat and the other React pages have the suite's frame (web/src/shell).
     from test_console_browser import browser_context, playwright
     server, _, _ = desk
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.set_viewport_size({'width': 390, 'height': 844})
-        page.goto('http://console.test/chat/classifier')
+        page.goto('http://console.test/docs')
         menu = page.get_by_role('button', name='Menu', exact=True)
         playwright.expect(menu).to_be_visible()
         playwright.expect(page.locator('#sidebar-toggle')).not_to_be_visible()

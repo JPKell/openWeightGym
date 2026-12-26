@@ -20,7 +20,7 @@ Use a permitted classifier model. These probabilities are uncalibrated; check th
 
 ## Options
 
-**Developer drawer** shows request/response JSON and client examples using the configured model API scheme, independently of the console’s HTTPS scheme. Replace the base address when your client uses a different API proxy. **History in this tab** supports **Export JSON** and **Export CSV**; reloading loses that tab history.
+**Developer drawer** shows request/response JSON and client examples using the configured model API scheme, independently of the console’s HTTPS scheme. Replace the base address when your client uses a different API proxy. **History in this tab** supports **Export JSON** and **Export CSV**, and **Inspect** shows an earlier run again; reloading loses that tab history. Each model keeps its own state, questions and node while you choose another; a model you have not used yet starts from what is on the page.
 
 <!-- audience: admin -->
 ## Install classifiers
@@ -30,4 +30,4 @@ Open **Install classifiers**, choose a compute node, select **Download starter s
 
 ## Limits and troubleshooting
 
-**No permitted classifier is installed.** means this account has no usable classifier. Ask an administrator to install one or check model access. See [Tools](/docs/web-app/tools) for MCP access.
+**No permitted classifier is installed.** means this account has no usable classifier. A refusal from the model shows its reason; while compute is waking, the page asks again a few times before it says so. Ask an administrator to install one or check model access. See [Tools](/docs/web-app/tools) for MCP access.

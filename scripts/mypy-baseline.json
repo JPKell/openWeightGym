@@ -268,7 +268,7 @@
  "weightroom/bootstrap.py": 4,
  "weightroom/chat_migration.py": 5,
  "weightroom/chat_store.py": 30,
- "weightroom/classifier_views.py": 22,
+ "weightroom/classifier_views.py": 21,
  "weightroom/conversations.py": 58,
  "weightroom/database_console.py": 81,
  "weightroom/display.py": 11,

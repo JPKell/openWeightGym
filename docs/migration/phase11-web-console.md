@@ -91,6 +91,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Collections | `/collections` (`q`, `state`, `new`), `/collections/ID`, `/collections/ID/sources/CHUNK` | `web/src/pages/Collections.tsx` | `GET`/`POST /api/v1/collections`, `/api/v1/collections/{collection}`, `GET /api/v1/collections/{collection}/sources/{chunk}` in `weightroom/app.py` |
 | Workflows | `/workflows` (`q`, `state`, `new`, `collection`), `/workflows/ID` | `web/src/pages/Workflows.tsx` | `GET`/`POST /api/v1/workflows`, `/api/v1/workflows/{workflow}` in `weightroom/app.py` |
 | Tool chat | `/chat/tools`, `/chat/tools/NUMBER` | `web/src/pages/ToolChat.tsx` | `GET /api/v1/chat/tools`, `POST /api/v1/chat/tools`, `GET`/`POST /api/v1/chat/tools/{operation}` (`tools`, `NUMBER`, `NUMBER/actions`) in `weightroom/app.py` |
+| Classifier | `/chat/classifier` (`model`, `node`) | `web/src/pages/Classifier.tsx` | `GET /api/v1/chat/classifier/models`, `POST /api/v1/chat/classifier/run`, `…/starter`, `…/install-starters` in `weightroom/classifier_views.py` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

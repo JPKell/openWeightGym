@@ -89,7 +89,7 @@ class PlatformServices:
         query = query or {}
         if path.startswith(('/chat/video','/models/video','/settings/video','/video-api','/video-models','/v1/videos')):
             return self.images and self.videos
-        if path.startswith(('/chat/classifier', '/owg/classifier')) or path in ('/v1/systemone', '/v1/classifier'):
+        if path.startswith(('/chat/classifier', '/api/v1/chat/classifier', '/owg/classifier')) or path in ('/v1/systemone', '/v1/classifier'):
             return self.classifiers
         if path == '/api/v1/media-models':
             return self.images and (query.get('kind') != 'video' or self.videos)

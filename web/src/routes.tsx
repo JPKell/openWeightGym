@@ -25,6 +25,7 @@ import { BenchmarkManage } from './pages/BenchmarkManage';
 import { Collection, CollectionSource, Collections } from './pages/Collections';
 import { Workflows } from './pages/Workflows';
 import { ToolChat } from './pages/ToolChat';
+import { Classifier } from './pages/Classifier';
 import { BenchmarkRuns } from './pages/BenchmarkRuns';
 import { BenchmarkResults } from './pages/BenchmarkResults';
 import { NodeMeasurements } from './pages/NodeMeasurements';
@@ -119,6 +120,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/telemetry': Telemetry,
   '/tools': Tools,
   '/chat/tools': ToolChat,
+  '/chat/classifier': Classifier,
   '/usage': Usage,
   '/users': Users,
   '/voice/desktop': VoiceDesktop,

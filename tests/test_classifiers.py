@@ -148,7 +148,7 @@ def test_shim_preserves_bounds_distributions_zero_tokens_and_streaming():
 
 def test_classifier_service_policy_covers_native_page_files_and_shim_models():
     policy = PlatformServices(classifiers=False)
-    for path in ('/chat/classifier', '/chat/classifier/api/run', '/v1/systemone', '/v1/classifier', '/owg/classifier-tool'):
+    for path in ('/chat/classifier', '/api/v1/chat/classifier/run', '/v1/systemone', '/v1/classifier', '/owg/classifier-tool'):
         assert not policy.path_enabled(path, 'POST')
     assert not policy.kind_enabled('classifier')
     assert not policy.model_enabled({'capabilities': {'classifier': 'kev'}})

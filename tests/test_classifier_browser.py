@@ -18,11 +18,12 @@ def test_classifier_builder_comparison_drafts_exports_and_errors(desk, width):
         action = route.request.url.rsplit('/', 1)[-1]
         if action == 'models':
             return route.fulfill(json={'models': [{'id': name, 'capabilities': {'classifier': 'kev', 'limits': {'choices': 255}}} for name in ('first', 'second')],
-                                      'nodes': [{'name': 'compute', 'cards': [{'card': 'GPU0'}]}], 'manage': True, 'downloads': True})
+                                      'nodes': [{'name': 'compute', 'cards': [{'card': 'GPU0'}]}], 'manage': True, 'downloads': True,
+                                      'api_base': 'http://console.test:8442', 'uncalibrated': 'Probabilities are uncalibrated.'})
         body = json.loads(route.request.post_data)
         calls.append(body)
         if failures:
-            return route.fulfill(status=failures.pop(), json={'error': {'message': 'Classifier request was refused.'}})
+            return route.fulfill(status=failures.pop(), json={'error': {'code': 'bad_request', 'message': 'Classifier request was refused.'}})
         answers = {}
         for key, q in body['questions'].items():
             if q['type'] == 'noul':
@@ -37,7 +38,7 @@ def test_classifier_builder_comparison_drafts_exports_and_errors(desk, width):
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.set_viewport_size({'width': width, 'height': 1000})
-        page.route('**/chat/classifier/api/*', mock)
+        page.route('**/api/v1/chat/classifier/*', mock)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         assert page.goto('http://console.test/chat/classifier').status == 200
@@ -68,9 +69,9 @@ def test_classifier_builder_comparison_drafts_exports_and_errors(desk, width):
         with page.expect_download() as download:
             page.locator('[data-export=json]').click()
         assert download.value.suggested_filename.endswith('.json')
-        failures.append(501)
+        failures.append(400)
         page.locator('[data-run]').click()
-        playwright.expect(page.locator('[data-classifier-error]')).to_contain_text('501')
+        playwright.expect(page.locator('[data-classifier-error]')).to_contain_text('Classifier request was refused.')
         assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
         assert errors == []
         browser.close()
@@ -84,13 +85,15 @@ def test_classifier_empty_unavailable_and_disabled(desk):
         page.goto('http://console.test/chat/classifier')
         playwright.expect(page.locator('[data-classifier-empty]')).to_be_visible()
         playwright.expect(page.locator('[data-run]')).to_be_disabled()
-        page.route('**/chat/classifier/api/models', lambda route: route.fulfill(status=503, json={'error': {'message': 'Service unavailable'}}))
+        page.route('**/api/v1/chat/classifier/models', lambda route: route.fulfill(status=503, json={'error': {'code': 'dependency_unavailable', 'message': 'Service unavailable'}}))
         page.reload()
-        playwright.expect(page.locator('[data-classifier-error]')).to_contain_text('503')
+        # A dependency that is down is asked again three times (the console's waking-up retry) before it is reported.
+        playwright.expect(page.locator('[data-classifier-error]')).to_contain_text('Service unavailable', timeout=30000)
         browser.close()
     saved = server.post('/settings/weightroom', data={'value-allow_classifiers': 'false'})
     assert saved.status_code == 200
     assert server.get('/chat/classifier').status_code == 403
+    assert server.get('/api/v1/chat/classifier/models').status_code == 403
 
 
 def test_request_json_follows_question_edits_before_any_run(desk):
@@ -99,10 +102,11 @@ def test_request_json_follows_question_edits_before_any_run(desk):
     sign_in(server, 'jordan')
     def mock(route):
         route.fulfill(json={'models': [{'id': 'first', 'capabilities': {'classifier': 'kev', 'limits': {'choices': 255}}}],
-                            'nodes': [{'name': 'compute', 'cards': [{'card': 'GPU0'}]}], 'manage': True, 'downloads': True})
+                            'nodes': [{'name': 'compute', 'cards': [{'card': 'GPU0'}]}], 'manage': True, 'downloads': True,
+                                      'api_base': 'http://console.test:8442', 'uncalibrated': 'Probabilities are uncalibrated.'})
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        page.route('**/chat/classifier/api/*', mock)
+        page.route('**/api/v1/chat/classifier/*', mock)
         page.goto('http://console.test/chat/classifier')
         playwright.expect(page.locator('#classifier-model option')).to_have_count(1)
         page.locator('#classifier-starter').select_option('urgency')

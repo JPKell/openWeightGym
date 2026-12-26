@@ -14,7 +14,7 @@ from test_weightroom import desk, sign_in  # noqa: F401
 def test_proxy_origin_checks_accept_external_https_and_reject_foreign_mutations(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
-    for path, method in [('/chat/classifier/api/run', 'POST'),
+    for path, method in [('/api/v1/chat/classifier/run', 'POST'),
                          ('/chat/extraction/api/assets', 'POST'),
                          ('/chat/extraction/api/presets/exp_' + '0' * 32, 'DELETE')]:
         assert browser.request(method, path, headers={'origin': 'https://evil.test'}, json={}).status_code == 403

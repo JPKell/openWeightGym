@@ -1,11 +1,12 @@
-"""Session-authenticated Classifier workspace using normal control node inference and downloads."""
+"""The Classifier page's JSON (React console, phase 11: web/src/pages/Classifier.tsx), using normal control node inference and downloads."""
 
 import json
 from urllib.parse import quote
 
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from loadcoach import suite_errors
 from loadcoach.classifier import MAX_BODY, Invalid, validate, UNCALIBRATED
 
 STARTER_MODELS = (
@@ -36,28 +37,28 @@ async def bounded_json(request):
     return body
 
 
-def routes(for_people, page, ask, platform):
+def routes(for_api, ask, platform, api_base):
     """Expose only the model catalogue, classification and starter-set operations."""
-    async def workspace(request, person):
-        """Render the Classifier workspace in the shared console shell."""
-        return page(request, 'classifier.html', person, uncalibrated=UNCALIBRATED)
-
     async def api(request, person):
-        """Dispatch bounded session-authenticated Classifier operations."""
+        """`GET /api/v1/chat/classifier/models`: the caller's classifier models, the compute nodes, whether downloads and
+        installation are allowed, the model API's address and the uncalibrated-probability note. `POST
+        /api/v1/chat/classifier/run` classifies (the body as `/v1/systemone` takes it); `POST .../starter` queues the starter
+        set's downloads on a node and `POST .../install-starters` installs those downloaded, both with manage-models."""
         action = request.path_params['action']
         try:
             if action == 'models' and request.method == 'GET':
                 answer = await ask('GET', '/v1/models', person.key)
                 if not answer.is_success:
-                    return Response(answer.content, answer.status_code, media_type='application/json', headers=PRIVATE)
+                    return suite_errors.relayed(answer)
                 models = [m for m in answer.json()['data'] if m.get('capabilities', {}).get('classifier')]
                 nodes = await ask('GET', '/turnstile/machines', person.key)
                 return JSONResponse({'models': models, 'nodes': nodes.json().get('machines', []) if nodes.is_success else [],
-                                     'downloads': platform().downloads, 'manage': 'manage-models' in person.can}, headers=PRIVATE)
+                                     'downloads': platform().downloads, 'manage': 'manage-models' in person.can,
+                                     'api_base': api_base(request), 'uncalibrated': UNCALIBRATED}, headers=PRIVATE)
             if action == 'run' and request.method == 'POST':
                 body = validate(await bounded_json(request))
                 answer = await ask('POST', '/v1/systemone', person.key, json=body, timeout=None)
-                return Response(answer.content, answer.status_code, media_type='application/json', headers=PRIVATE)
+                return suite_errors.relayed(answer)
             if action == 'starter' and request.method == 'POST':
                 if 'manage-models' not in person.can:
                     raise Invalid('Model downloads require manage-models.', 403)
@@ -78,7 +79,9 @@ def routes(for_people, page, ask, platform):
                         queued.append({'repository': repository, 'file': file, **answer.json()})
                     else:
                         errors.append({'repository': repository, 'message': answer.json().get('error', {}).get('message', 'Download refused.')})
-                return JSONResponse({'queued': queued, 'errors': errors}, 202 if queued else 400, headers=PRIVATE)
+                if not queued:
+                    return suite_errors.refusal(400, '; '.join(f"{one['repository']}: {one['message']}" for one in errors) or 'Download refused.')
+                return JSONResponse({'queued': queued, 'errors': errors}, 202, headers=PRIVATE)
             if action == 'install-starters' and request.method == 'POST':
                 if 'manage-models' not in person.can:
                     raise Invalid('Model installation requires manage-models.', 403)
@@ -86,7 +89,7 @@ def routes(for_people, page, ask, platform):
                 node = body.get('node')
                 inventory = await ask('GET', '/turnstile/models/files', person.key)
                 if not inventory.is_success:
-                    return Response(inventory.content, inventory.status_code, media_type='application/json', headers=PRIVATE)
+                    return suite_errors.relayed(inventory)
                 files = [{**f, 'source_node': n['name']} for n in inventory.json().get('nodes', []) for f in n.get('files', [])]
                 existing = await ask('GET', f'/turnstile/machines/{quote(str(node), safe="")}/model-api/models', person.key)
                 if not existing.is_success:
@@ -110,8 +113,7 @@ def routes(for_people, page, ask, platform):
                     installed.append({'file': filename, 'status': answer.status_code, 'result': answer.json()})
                 return JSONResponse({'installations': installed, 'pending': pending}, headers=PRIVATE)
         except Invalid as problem:
-            return JSONResponse({'error': {'message': str(problem)}}, problem.status, headers=PRIVATE)
-        return JSONResponse({'error': {'message': 'Unknown Classifier operation.'}}, 404, headers=PRIVATE)
+            return suite_errors.refusal(problem.status, str(problem))
+        return suite_errors.refusal(404, 'Unknown Classifier operation.')
 
-    return [Route('/chat/classifier', for_people(workspace)),
-            Route('/chat/classifier/api/{action}', for_people(api), methods=['GET', 'POST'])]
+    return [Route('/api/v1/chat/classifier/{action}', for_api(api), methods=['GET', 'POST'])]

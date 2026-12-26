@@ -1094,6 +1094,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         request.state.person = person
         return person
 
+    def api_base(request: Request) -> str:
+        """The model API's address as this browser reaches the control node, for examples a page shows."""
+        api = urlsplit(settings.door + ':8442')
+        api_host = request.url.hostname if api.hostname in ('localhost', '127.0.0.1', '::1') else api.hostname
+        return f'{api.scheme}://{pairing.url_host(api_host or request.url.hostname)}:{api.port}'
+
     def page(request: Request, template: str, person: Person | None = None, status: int = 200, **more) -> Response:
         """One of the pages in pages/, filled in. Every page is told who is signed in and how compute is."""
         # The strip of meters is shown to someone signed in at compute, unless they chose not to see it.
@@ -1104,9 +1110,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if template == 'refused.html' and status >= 500:
             context = getattr(request.state, 'observation', None)
             error_request_id = context.root.request_id if context else uuid.uuid4().hex
-        api = urlsplit(settings.door + ':8442')
-        api_host = request.url.hostname if api.hostname in ('localhost', '127.0.0.1', '::1') else api.hostname
-        api_base_url = f'{api.scheme}://{pairing.url_host(api_host or request.url.hostname)}:{api.port}'
+        api_base_url = api_base(request)
         csrf_token = console_auth.csrf(request)
         response = pages.TemplateResponse(request, template, {"person": person, "csrf_token": csrf_token, "api_base_url": api_base_url, "front_state": front_state, "strip": strip, "spotter_available": bool(spotter), "wake_button": bool(settings.wake_mac), "nav": nav, "error_status": status, "error_request_id": error_request_id, "content_limits": content_limits.for_user(person), "settings_surface": bool(person and "manage-settings" in person.can and settings_views.surface(nav_path)), **more}, status_code=status)
         if csrf_token:
@@ -7299,7 +7303,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *extraction_routes(for_people, page, ask, content_limits),
             *download_routes(for_people, typed, go, ask),
             *response_routes(for_people, for_api, web_page, page, response_store),
-            *classifier_routes(for_people, page, ask, platform),
+            *classifier_routes(for_api, ask, platform, api_base),
             *account_routes(for_people, page, ask, typed, go, platform, conversations.state.workflows,
                             notifications=notifications, notification_note=notification_note, keys_page=account),
             *notification_routes('/settings/alerts',for_people,typed,go,notifications,notification_render,notification_note),
@@ -7309,6 +7313,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/plugins/{plugin}/instances/{instance}', web_page),
             *plugin_routes(plugins, plugin_controller, for_people, page, go, typed, for_api),
             *conversations.routes,
+            route('/chat/classifier', web_page),  # before Text chat's /chat/{ref}
             route('/chat/tools', tool_chat_web_page),
             route('/chat/tools/{ref}', tool_chat_web_page),
             *sso_views.routes(issuer, page, ours, typed, browser_address, console_cookie),
