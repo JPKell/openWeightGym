@@ -140,7 +140,6 @@ UNSIGNED = {
     ("weightroom", "GET", "/video-api"): 303,
     ("weightroom", "POST", "/account/phone-numbers/{action}"): 303,
     ("weightroom", "POST", "/account/sessions/{identifier}/remove"): 303,
-    ("weightroom", "POST", "/backups/retention"): 303,
     ("weightroom", "POST", "/chat/tools/api/{operation:path}"): 303,
     ("weightroom", "POST", "/loadcoach/collections/{collection}"): 401,
     ("weightroom", "POST", "/loadcoach/collections/{collection}/documents"): 401,

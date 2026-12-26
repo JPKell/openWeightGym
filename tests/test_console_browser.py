@@ -49,7 +49,7 @@ def test_backup_encryption_setup_and_docs_are_usable(desk, tmp_path, backup_keys
         page.goto('http://console.test/backups')
         playwright.expect(page.get_by_role('button', name='Back up selected nodes')).to_be_enabled()
         page.get_by_role('button', name='Back up selected nodes').click()
-        page.locator('a.btn[href$="?node=compute"]', has_text='Restore preview').click()
+        page.locator('[data-backup-node=front] a', has_text='Restore preview').click()
         playwright.expect(page.get_by_text('Encrypted with age.', exact=False).first).to_be_visible()
         assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
         assert not errors
@@ -121,7 +121,7 @@ def test_expired_telemetry_session_opens_one_login_and_keeps_password_focus(desk
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/backups')  # a page in the Jinja frame, whose strip htmx refreshes
+        page.goto('http://console.test/collections')  # a page in the Jinja frame, whose strip htmx refreshes
         playwright.expect(page.locator('#strip .strip')).to_be_visible()
         server.cookies.clear()
         # A background refresh must navigate to sign-in, rather than nest a

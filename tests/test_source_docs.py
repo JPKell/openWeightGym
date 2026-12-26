@@ -126,11 +126,12 @@ def test_identity_portability_reference_and_backup_guidance_are_admin_only(desk)
     response = browser.get('/docs/system/accounts?module=loadcoach/identity_bundle.py')
     assert response.status_code == 200
     assert 'restore' in response.text and 'AES-256-GCM' in response.text
-    response = browser.get('/backups')
-    assert response.status_code == 200
-    assert 'suite-identity' in response.text
+    assert browser.get('/backups').status_code == 200
+    # The Backups page's identity guidance (web/src/pages/Backups.tsx) names the offline tool.
+    assert 'suite-identity' in (Path(__file__).parents[1] / 'web/src/pages/Backups.tsx').read_text()
     sign_in(browser, 'pat')
     assert browser.get('/backups').status_code == 403
+    assert browser.get('/api/v1/backups').status_code == 403
     assert browser.get('/docs/system/accounts?module=loadcoach/identity_bundle.py').status_code == 403
 
 

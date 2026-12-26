@@ -329,7 +329,7 @@ def test_schedule_ui_authorization_pause_resume_csrf_and_backup(desk, tmp_path, 
     history = browser.get('/api/v1/schedules').json()['history'][0]
     assert history['message'] == 'compute: verified; front: verified' and history['href'] == '/backups'
     assert {node['node']: node['state'] for node in history['backup_nodes']} == {'compute': 'verified', 'front': 'verified'}
-    assert 'weightroom.schedules' in browser.get('/backups').text
+    assert 'weightroom.schedules' in browser.get('/api/v1/backups').text
 
 
 def test_schedule_ui_edit_delete_validation_and_history(desk, tmp_path):

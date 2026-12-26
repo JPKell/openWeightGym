@@ -260,8 +260,8 @@ def test_alert_store_is_backed_up_and_exported(desk, tmp_path, backup_keys):
     sign_in(browser, 'jordan')
     browser.app.state.alerts.observe('GPU temperature', [condition(key='gpu:0')])
     from test_weightroom import finished_backup
-    finished_backup(browser, browser.post('/backups/create', data={'node': 'front'}))
-    assert 'weightroom.alerts' in browser.get('/backups').text
+    finished_backup(browser, ['front'])
+    assert 'weightroom.alerts' in browser.get('/api/v1/backups').text
     exported = browser.get('/databases/front/alerts.db/dump?table=operational_alerts')
     assert exported.status_code == 200 and 'GPU hot' in exported.text
 

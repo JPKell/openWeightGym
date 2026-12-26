@@ -5,6 +5,8 @@ import { AudioSettings } from './pages/AudioSettings';
 import { VoiceSettings } from './pages/VoiceSettings';
 import { Telephone } from './pages/Telephone';
 import { Schedules } from './pages/Schedules';
+import { Backups } from './pages/Backups';
+import { BackupPreview } from './pages/BackupPreview';
 import { Apps } from './pages/Apps';
 import { Batches } from './pages/Batches';
 import { BenchmarkResults } from './pages/BenchmarkResults';
@@ -78,6 +80,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/system/voice': VoiceSettings,
   '/system/voice/telephone': Telephone,
   '/schedules': Schedules,
+  '/backups': Backups,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,
@@ -101,11 +104,13 @@ export const RESPONSE = /^\/responses\/[A-Za-z0-9_-]{1,128}$/;
 /** One account's and one group's page (weightroom/web_console.py `ACCOUNT`, `GROUP`). */
 export const ACCOUNT = /^\/users\/[a-z0-9][a-z0-9._-]{0,63}$/;
 export const GROUP = /^\/groups\/[a-z0-9][a-z0-9._-]{0,63}$/;
+/** One backup's restore preview (weightroom/web_console.py `BACKUP`). */
+export const BACKUP = /^\/backups\/[0-9]{8}T[0-9]{6}Z-(?:[a-f0-9]{6}|[a-f0-9]{24})$/;
 
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */
 export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
   return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry
     : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse
-      : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : PLUGIN.test(plain) ? Plugins : null);
+      : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : BACKUP.test(plain) ? BackupPreview : PLUGIN.test(plain) ? Plugins : null);
 }

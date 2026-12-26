@@ -634,12 +634,12 @@ def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch)
     original = Jinja2Templates.TemplateResponse
 
     def broken_page(self, request, name, *args, **kwargs):
-        if name == 'backups.html':
+        if name == 'collections.html':
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
     monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_page)
-    failed = server.get('/backups')
+    failed = server.get('/collections')
     assert failed.status_code == 500 and 'Something went wrong' in failed.text
     assert failed.headers['x-request-id'] in failed.text
     assert 'private exception details' not in failed.text and 'jordan</summary>' in failed.text
@@ -682,7 +682,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
     original = Jinja2Templates.TemplateResponse
 
     def broken_status(self, request, name, *args, **kwargs):
-        if name == 'backups.html' and 'simulate_error' in request.query_params:
+        if name == 'collections.html' and 'simulate_error' in request.query_params:
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
@@ -705,7 +705,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
             ('pat', '/models', 403, 'Access denied', None),
             ('pat', '/users', 403, 'Access denied', None),
             ('pat', '/deploy', 404, 'Page not found', None),
-            ('jordan', '/backups?simulate_error=1', 500, 'Something went wrong', 'System'),
+            ('jordan', '/collections?simulate_error=1', 500, 'Something went wrong', 'Benchmark'),
             ('', '/no-such-page', 404, 'Page not found', None),
         ]:
             server.cookies.clear()
@@ -1218,13 +1218,16 @@ def test_system_logs_refusal_is_permanent_and_unavailable_link_is_hidden(desk_wi
 
 def test_every_template_pattern_compiles_as_the_browser_reads_it():
     """Browsers compile `pattern` with the `v` flag, where an unescaped `-` in a class is an error that
-    silently switches validation off (QA-054). Each pattern written in a template must compile."""
+    silently switches validation off (QA-054). Each pattern written in a template or a React page must compile."""
     from test_console_browser import playwright
     found = set()
     for folder in ('weightroom/pages', 'mirrorwall/pages', 'soundroom/pages'):
         for path in Path(folder).rglob('*.html'):
             found.update(html.unescape(one) for one in re.findall(r'pattern="([^"]+)"', path.read_text()) if '{{' not in one)
             found.update(one.replace('\\\\', '\\') for one in re.findall(r"'pattern': ?'([^']+)'", path.read_text()))
+    # The React console's patterns too: a JSX string attribute, written as the browser reads it.
+    for path in Path('web/src').rglob('*.tsx'):
+        found.update(re.findall(r'pattern="([^"]+)"', path.read_text()))
     assert len(found) >= 8
     with playwright.sync_playwright() as engine:
         browser = engine.chromium.launch()

@@ -3338,64 +3338,58 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """Newest first: running jobs, then the last ten finished in this process."""
         return sorted(backup_jobs.values(), key=lambda job: job['started'], reverse=True)
 
-    def backup_jobs_fragment(request: Request, person: Person) -> Response:
-        """Poll running manual backups; once the watched jobs end, reload the page with their results."""
-        watched = [backup_jobs[one] for one in request.query_params.getlist('watch') if one in backup_jobs]
-        if watched and not any(job['finished'] is None for job in watched):
-            failed = any(job['failed'] for job in watched)
-            query = {'said': ' '.join(job['message'] for job in watched), **({'failed': '1'} if failed else {})}
-            if request.query_params.get('node'):
-                query['node'] = request.query_params['node']
-            return Response(status_code=204, headers={'HX-Redirect': '/backups?' + urlencode(query), 'Cache-Control': 'no-store'})
-        return page(request, 'backup_jobs.html', person, jobs=backup_job_list(),
-                    selected_node=request.query_params.get('node', ''))
+    async def backups_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/backups`: Backup and restore for the React page: each node's recovery inventory, archive folder,
+        encryption readiness and backups (read without waking it; an unreachable node carries `error`), every backup
+        newest first, the retention limit and the manual backup jobs since the console started. Needs `manage-settings`.
 
-    async def backups_page(request: Request, person: Person, said: str = "", failed: bool = False) -> Response:
-        """Show every node's independent recovery archive and verification status."""
+        `POST {"nodes": [...]}` starts a background backup of those configured nodes (`front` is the control node) and
+        answers its `id`; the jobs list reports each node's result (400 for no or unknown nodes, 409 while one runs)."""
         if 'manage-settings' not in person.can:
-            return page(request, 'refused.html', person, status=403, why='You may not manage backups.')
-        if request.query_params.get('part') == 'jobs':
-            return backup_jobs_fragment(request, person)
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage backups.')
+        if request.method == 'POST':
+            try:
+                body = json.loads(await request.body() or b'{}')
+            except ValueError:
+                body = None
+            asked = body.get('nodes') if isinstance(body, dict) else None
+            if not isinstance(asked, list) or not all(isinstance(name, str) for name in asked):
+                return suite_errors.error_response(400, 'bad_request', 'Send the nodes to back up as a list.')
+            configured = ['front', *person.me.get('machines', [])]
+            selected = list(dict.fromkeys(asked))
+            if not selected:
+                return suite_errors.error_response(400, 'bad_request', 'Choose at least one node to back up.')
+            if any(name not in configured for name in selected):
+                return suite_errors.error_response(400, 'bad_request', 'Choose configured nodes for backup.')
+            busy = sorted({node['name'] for job in backup_jobs.values() if job['finished'] is None
+                           for node in job['nodes']} & set(selected))
+            if busy:
+                return suite_errors.error_response(409, 'conflict', 'A backup is already running on ' + ', '.join(busy) + '.')
+            identifier = new_backup_id()
+            job = {'id': identifier, 'by': person.name, 'started': time.time(), 'finished': None, 'failed': False,
+                   'message': '', 'nodes': [{'name': name, 'state': 'running', 'why': ''} for name in selected]}
+            for old in [one for one in backup_job_list() if one['finished'] is not None][9:]:
+                backup_jobs.pop(old['id'], None)
+            backup_jobs[identifier] = job
+            task = asyncio.create_task(run_backup_job(job, person.key))
+            backup_tasks.add(task)
+            task.add_done_callback(backup_tasks.discard)
+            return JSONResponse({'id': identifier, 'said': 'Backup started. This page updates when it finishes, and you get a notice.'})
         nodes = await backup_nodes(person)
-        selected = request.query_params.get('node', '')
-        backups = [{**row, 'node': node['name'], 'node_label': node['label']}
-                   for node in nodes for row in node.get('backups', [])
-                   if not selected or selected == node['name']]
-        backups.sort(key=lambda row: (row.get('created_at', 0), row['id']), reverse=True)
-        return page(request, 'backups.html', person, status=400 if failed else 200,
-                    said=said or request.query_params.get('said', ''),
-                    failed=failed or (not said and request.query_params.get('failed') == '1'),
-                    retention=settings.backup_retention, backup_nodes=nodes, backups=backups, selected_node=selected,
-                    jobs=backup_job_list())
+        backups = [{key: row.get(key) for key in ('id', 'created_at', 'verification', 'archive_size', 'payload_size')} | {'node': node['name'], 'node_label': node['label']}
+                   for node in nodes for row in node.get('backups', [])]
+        backups.sort(key=lambda row: (row.get('created_at') or 0, row['id']), reverse=True)
 
-    async def backup_create(request: Request, person: Person) -> Response:
-        """Back up selected peers independently; a failed node never discards successes."""
-        if 'manage-settings' not in person.can:
-            return page(request, 'refused.html', person, status=403, why='You may not manage backups.')
-        form = await typed_lists(request)
-        configured = ['front', *person.me.get('machines', [])]
-        selected = list(dict.fromkeys(form.get('node') or []))
-        if not selected:
-            return await backups_page(request, person, 'Choose at least one node to back up.', failed=True)
-        if any(name not in configured for name in selected):
-            return await backups_page(request, person, 'Choose configured nodes for backup.', failed=True)
-        busy = sorted({node['name'] for job in backup_jobs.values() if job['finished'] is None
-                       for node in job['nodes']} & set(selected))
-        if busy:
-            return await backups_page(request, person, 'A backup is already running on ' + ', '.join(busy) + '.', failed=True)
-        identifier = new_backup_id()
-        job = {'id': identifier, 'by': person.name, 'started': time.time(), 'finished': None, 'failed': False,
-               'message': '', 'nodes': [{'name': name, 'state': 'running', 'why': ''} for name in selected]}
-        for old in [one for one in backup_job_list() if one['finished'] is not None][9:]:
-            backup_jobs.pop(old['id'], None)
-        backup_jobs[identifier] = job
-        task = asyncio.create_task(run_backup_job(job, person.key))
-        backup_tasks.add(task)
-        task.add_done_callback(backup_tasks.discard)
-        where = {'said': 'Backup started. This page updates when it finishes, and you get a notice.'}
-        if request.query_params.get('node'):
-            where['node'] = request.query_params['node']
-        return go('/backups?' + urlencode(where))
+        def last_verified(node: dict[str, Any]) -> dict[str, Any] | None:
+            """The node's newest verified backup."""
+            verified = [row for row in node.get('backups', []) if (row.get('verification') or {}).get('state') == 'verified']
+            newest = max(verified, key=lambda row: row.get('created_at') or 0, default=None)
+            return {'id': newest['id'], 'created_at': newest.get('created_at')} if newest else None
+        return JSONResponse({
+            'nodes': [{key: node.get(key) for key in ('name', 'label', 'inventory', 'archive_root', 'protection', 'error')} | {'last_verified': last_verified(node)}
+                      for node in nodes],
+            'backups': backups, 'retention': settings.backup_retention, 'jobs': backup_job_list(),
+        }, headers={'cache-control': 'no-store'})
 
     async def run_backup_job(job: dict, key: str) -> None:
         """Back up each selected node independently, then record the outcome for notices and the page."""
@@ -3429,23 +3423,25 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             from loadcoach.observability import diagnostic
             diagnostic('backup_notice_not_recorded', type(problem).__name__)
 
-    async def backup_retention(request: Request, person: Person) -> Response:
-        """Validate and save the configured recovery-set retention limit."""
+    async def backup_retention_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/backups/retention` `{"retention": 0…100}`: backups to keep per node (0 keeps every one),
+        applied after each successful backup. Needs `manage-settings`; a value out of range is 422."""
         nonlocal settings
-        if "manage-settings" not in person.can:
-            return page(request, "refused.html", person, status=403, why="You may not manage backups.")
-        raw = (await typed(request)).get("retention", "").strip()
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage backups.')
         try:
-            retention = int(raw)
+            body = json.loads(await request.body() or b'{}')
+            retention = int(str(body.get('retention', '')).strip())
             if not 0 <= retention <= 100:
                 raise ValueError
-        except ValueError:
-            return await backups_page(request, person, "Retention must be a whole number from 0 through 100.", failed=True)
-        answer = await ask("POST", "/loadcoach/settings/weightroom", person.key, json={"backup_retention": retention})
+        except (ValueError, AttributeError):
+            return suite_errors.error_response(422, 'validation_failed', 'Retention must be a whole number from 0 through 100.',
+                                               {'fields': {'retention': 'Retention must be a whole number from 0 through 100.'}})
+        answer = await ask('POST', '/loadcoach/settings/weightroom', person.key, json={'backup_retention': retention})
         if answer.status_code != 200:
-            return await backups_page(request, person, answer.json()["error"]["message"], failed=True)
+            return suite_errors.error_response(422, 'validation_failed', answer.json()['error']['message'])
         settings = replace(settings, backup_retention=retention)
-        return go("/backups?said=" + quote("Retention saved. It is applied after each successful backup."))
+        return JSONResponse({'said': 'Retention saved. It is applied after each successful backup.'})
 
     async def prune_event_log(request: Request, person: Person) -> Response:
         """Remove event-log entries older than the given number of days, once, through the control node's Turnstile."""
@@ -3463,25 +3459,31 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return go("/settings/retention?failed=1&said=" + quote("The event log was not pruned: " + answer.json().get("error", {}).get("message", "refused.")))
         return go("/settings/retention?said=" + quote(f"Pruned the event log to the last {days} days: {answer.json()['removed']} entries removed."))
 
-    async def backup_preview(request: Request, person: Person) -> Response:
-        """Preview the archive only on the explicitly selected owning node."""
+    async def backup_preview_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/backups/{backup_id}?node=` (`front` when omitted): the backup's manifest as its owning node
+        recorded it, for the restore preview: protection, verification and its counts, services to stop, files with
+        their SHA-256, verified stores and the model weights to recover separately. Needs `manage-settings`."""
         if 'manage-settings' not in person.can:
-            return page(request, 'refused.html', person, status=403, why='You may not manage backups.')
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage backups.')
         identifier = request.path_params['backup_id']
         target = request.query_params.get('node', 'front')
         if target not in ['front', *person.me.get('machines', [])]:
-            return page(request, 'refused.html', person, status=404, why='No such backup node.')
+            return suite_errors.error_response(404, 'not_found', 'No such backup node.')
         if target == 'front':
             part = backup_manifest(backup_root(settings.data), identifier)
         else:
-            answer = await ask('GET', '/turnstile/machines/' + quote(target, safe='') + '/databases/backups/' + quote(identifier, safe=''), person.key)
+            try:
+                answer = await ask('GET', '/turnstile/machines/' + quote(target, safe='') + '/databases/backups/' + quote(identifier, safe=''), person.key)
+            except (MachineOff, ServiceUnavailable):
+                return suite_errors.error_response(503, 'dependency_unavailable', 'Node ' + target + ' is not answering. Its backups remain on that node.')
             if answer.status_code != 200:
-                return page(request, 'refused.html', person, status=answer.status_code,
-                            why=answer.json().get('error', {}).get('message', 'The owning node cannot provide this backup.'))
+                status = answer.status_code if answer.status_code in API_CODES else 503
+                return suite_errors.error_response(status, API_CODES.get(status, 'dependency_unavailable'),
+                                                   answer.json().get('error', {}).get('message', 'The owning node cannot provide this backup.'))
             part = answer.json()
         if not part:
-            return page(request, 'refused.html', person, status=404, why='No such backup on node ' + target + '.')
-        return page(request, 'backup.html', person, backup_id=identifier, backup_node=target, backup_part=part)
+            return suite_errors.error_response(404, 'not_found', 'No such backup on node ' + target + '.')
+        return JSONResponse(part, headers={'cache-control': 'no-store'})
 
     # ---- database inventory and exports -----------------------------------------------------
 
@@ -7099,10 +7101,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/docs", docs_page),
             route("/docs/{section}", docs_page),
             route("/docs/{section}/{topic}", docs_page),
-            Route("/backups", for_people(backups_page)),
-            route("/backups/create", backup_create, "POST"),
-            route("/backups/retention", backup_retention, "POST"),
-            route("/backups/{backup_id}", backup_preview),
+            route("/backups", web_page),
+            route("/backups/{backup_id}", web_page),
+            Route("/api/v1/backups", for_api(backups_api), methods=["GET", "POST"]),
+            Route("/api/v1/backups/retention", for_api(backup_retention_api), methods=["POST"]),
+            Route("/api/v1/backups/{backup_id}", for_api(backup_preview_api)),
             route("/databases", web_page),
             Route("/api/v1/databases/{operation:path}", for_api(databases_api), methods=["GET", "POST"]),
             Route("/databases/{machine}/operation/{operation:path}", for_people(database_node_operation), methods=["GET", "POST"]),

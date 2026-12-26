@@ -66,6 +66,7 @@ MIGRATED: tuple[str, ...] = (
     "/system/voice",
     "/system/voice/telephone",
     "/schedules",
+    "/backups",
     "/system/components",
     "/system/voice/status",
     "/telemetry",
@@ -88,15 +89,18 @@ RESPONSE = re.compile(r"/responses/[A-Za-z0-9_-]{1,128}")
 # One account's and one group's page (web/src/routes.tsx `ACCOUNT`, `GROUP`): their names are LoadCoach's NAME.
 ACCOUNT = re.compile(r"/users/[a-z0-9][a-z0-9._-]{0,63}")
 GROUP = re.compile(r"/groups/[a-z0-9][a-z0-9._-]{0,63}")
+# One backup's restore preview (web/src/routes.tsx `BACKUP`): loadcoach/backups.py `BACKUP_ID`.
+BACKUP = re.compile(r"/backups/[0-9]{8}T[0-9]{6}Z-(?:[a-f0-9]{6}|[a-f0-9]{24})")
 # One plugin's page and one of its instances' pages (web/src/routes.tsx `PLUGIN`): slugs as plugins/_sdk.py `SLUG`.
 PLUGIN = re.compile(r"/plugins/[a-z][a-z0-9_-]{0,47}(?:/instances/[a-z][a-z0-9_-]{0,47})?")
 
 
 def moved(path: str) -> bool:
     """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations, a host's
-    Telemetry, a request, a log entry, a stored response, an account, a group, or a plugin or one of its instances."""
+    Telemetry, a request, a log entry, a stored response, an account, a group, a backup's restore preview, or a plugin or
+    one of its instances."""
     return path in MIGRATED or any(
-        pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE, ACCOUNT, GROUP, PLUGIN)
+        pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE, ACCOUNT, GROUP, BACKUP, PLUGIN)
     )
 
 
@@ -107,6 +111,8 @@ def requirement(path: str) -> tuple[str, str]:
         return REQUIRES[path]
     if PLUGIN.fullmatch(path):
         return REQUIRES["/plugins"]
+    if BACKUP.fullmatch(path):
+        return REQUIRES["/backups"]
     return ("", "")
 
 
@@ -131,6 +137,7 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/system/voice": ("manage-settings", "Your account may not manage voice."),
     "/system/voice/telephone": ("manage-settings", "Your account may not manage telephone."),
     "/schedules": ("manage-settings", "You may not manage schedules."),
+    "/backups": ("manage-settings", "You may not manage backups."),
     "/tools": ("manage-settings", "Your account may not manage tools."),
     **{
         path: ("manage-settings", "Your account may not manage settings.")

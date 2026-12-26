@@ -329,7 +329,7 @@ def test_front_owned_pages_remain_available_when_every_loadcoach_is_down(desk):
         "/benchmarks", "/benchmarks/runs", "/benchmarks/node-measurements?kind=embedding", "/api/v1/benchmarks/node-measurements?kind=embedding", "/benchmarks/results",
         "/benchmarks/compare", "/api/v1/benchmarks/compare", "/benchmarks/manage", f"/benchmarks/run/{number}", "/usage", "/requests?completed=1", "/batches", "/log", "/reliability",
         "/status", "/telemetry", "/models", "/compute-nodes", "/chat/images", "/chat/music", "/chat/sounds", "/chat/speech", "/alerts", "/schedules", "/api/v1/schedules", "/users", "/groups", "/tools",
-        "/plugins", "/plugins/activity", "/backups", "/databases", "/settings", "/docs",
+        "/plugins", "/plugins/activity", "/backups", "/api/v1/backups", "/databases", "/settings", "/docs",
     )
     unavailable = [(path, response.status_code) for path in paths if (response := browser.get(path)).status_code != 200]
     assert not unavailable, unavailable
@@ -1857,16 +1857,16 @@ def test_the_batches_page_shows_how_far_each_has_got_and_gives_its_answers(live_
     assert browser.get("/api/v1/batches").json()["batches"] == []
 
 
-def finished_backup(browser, started):
-    """Follow a manual backup from its start until its polling answer reloads the page with the result."""
-    import html, time
-    assert started.status_code == 200 and "Backup started." in started.text, started.text
-    identifier = re.search(r'<div id="backup-jobs".*?<code>([^<]+)</code>', started.text, re.S).group(1)
+def finished_backup(browser, nodes):
+    """Start a manual backup of these nodes through the API and follow its job until it finishes; returns the job."""
+    import time
+    started = browser.post("/api/v1/backups", json={"nodes": nodes})
+    assert started.status_code == 200 and "Backup started." in started.json()["said"], started.text
+    identifier = started.json()["id"]
     for _ in range(600):
-        polled = browser.get("/backups?part=jobs&watch=" + identifier, headers={"HX-Request": "true"})
-        if polled.status_code == 204:
-            return browser.get(polled.headers["HX-Redirect"])
-        assert polled.status_code == 200 and 'hx-trigger="every 3s"' in polled.text
+        job = next(one for one in browser.get("/api/v1/backups").json()["jobs"] if one["id"] == identifier)
+        if job["finished"] is not None:
+            return job
         time.sleep(0.05)
     raise AssertionError("the backup never finished")
 
@@ -1876,47 +1876,54 @@ def test_backup_page_creates_a_verified_backup_on_each_selected_node(desk, tmp_p
     backup_keys.configure(tmp_path / 'data/backups')
     browser, _, _ = desk
     sign_in(browser, "jordan")
-    page = browser.get("/backups")
-    assert page.status_code == 200
-    assert "Back up selected nodes" in page.text and "Recovery inventory" in page.text
-    assert "No backups on the selected nodes." in page.text and "No verified backup yet" in page.text
+    assert browser.get("/backups").status_code == 200
+    listed = browser.get("/api/v1/backups").json()
+    assert listed["backups"] == [] and all(node["last_verified"] is None for node in listed["nodes"])
+    assert [node["name"] for node in listed["nodes"]] == ["front", "compute"] and listed["nodes"][0]["inventory"]
 
     # Each node backs up its own data; the control node and compute each get a verified archive with the same identifier.
-    created = finished_backup(browser, browser.post("/backups/create", data={"node": ["front", "compute"]}))
-    assert created.status_code == 200 and "Verified backups: front, compute." in created.text
-    assert "alert-success" in created.text and 'hx-trigger="every 3s"' not in created.text  # nothing left to poll
+    job = finished_backup(browser, ["front", "compute"])
+    assert not job["failed"] and job["message"] == "Verified backups: front, compute. "
     # Whoever started it gets a Work notice, whatever their long-running-work preference says.
     notices = browser.get("/account/notices").json()["items"]
     assert any(item["title"] == "Backup completed" and item["href"] == "/backups" for item in notices), notices
-    assert created.text.count("verified") >= 2 and "before compression" in created.text
-    previews = list(dict.fromkeys(re.findall(r'href="(/backups/[^"]+)"[^>]*>Restore preview</a>', created.text)))
-    assert sorted(link.rsplit("=", 1)[1] for link in previews) == ["compute", "front"]
-    assert len({link.split("?")[0] for link in previews}) == 1
-    front, compute = (browser.get(next(link for link in previews if link.endswith("=" + name))).text for name in ("front", "compute"))
-    assert "Services that must be stopped" in front and "weightroom.service" in front and "accounts.db" in front
-    assert "Services that must be stopped" in compute and "loadcoach.service" in compute and "loadcoach.db" in compute
-    assert "Isolated restore checks" in compute
+    listed = browser.get("/api/v1/backups").json()
+    assert sorted(row["node"] for row in listed["backups"]) == ["compute", "front"]
+    assert {row["id"] for row in listed["backups"]} == {job["id"]} and all(row["verification"]["state"] == "verified" for row in listed["backups"])
+    assert all(node["last_verified"]["id"] == job["id"] for node in listed["nodes"])
+    assert browser.get(f"/backups/{job['id']}?node=compute").status_code == 200
+    front, compute = (browser.get(f"/api/v1/backups/{job['id']}?node={name}").json() for name in ("front", "compute"))
+    assert "weightroom.service" in front["services_to_stop"] and any("accounts.db" in file["source"] for file in front["files"])
+    assert "loadcoach.service" in compute["services_to_stop"] and any("loadcoach.db" in file["source"] for file in compute["files"])
+    assert compute["verification"]["counts"]
+    assert browser.get(f"/api/v1/backups/{job['id']}?node=elsewhere").status_code == 404
 
 
 def test_backup_post_cannot_bypass_permissions_or_encryption_setup(desk, tmp_path, backup_keys):
     browser, _, _ = desk
     sign_in(browser, 'pat')
-    assert browser.post('/backups/create', data={'node': 'front'}).status_code == 403
+    assert browser.post('/api/v1/backups', json={'nodes': ['front']}).status_code == 403
+    assert browser.get('/api/v1/backups').status_code == 403
     sign_in(browser, 'jordan')
-    assert 'Choose at least one node' in browser.post('/backups/create').text
-    assert browser.post('/backups/create', data={'node': 'elsewhere'}).status_code == 400
-    refused = finished_backup(browser, browser.post('/backups/create', data={'node': ['front', 'compute']}))
-    assert 'alert-danger' in refused.text and 'front: Backup encryption is not configured' in refused.text
-    assert 'compute: Compute backup failed: Backup encryption is not configured' in refused.text
+    assert 'Choose at least one node' in browser.post('/api/v1/backups', json={'nodes': []}).json()['error']['message']
+    assert browser.post('/api/v1/backups', json={'nodes': ['elsewhere']}).status_code == 400
+    assert browser.post('/api/v1/backups', json={'nodes': 'front'}).status_code == 400
+    refused = finished_backup(browser, ['front', 'compute'])
+    assert refused['failed'] and 'front: Backup encryption is not configured' in refused['message']
+    assert 'compute: Compute backup failed: Backup encryption is not configured' in refused['message']
     assert not list((tmp_path / 'backups').glob('*/archive*')) and not list((tmp_path / 'data/backups').glob('*/archive*'))
     # Nodes are independent: the control node's key lets its backup succeed while compute's is still refused.
     backup_keys.configure(tmp_path / 'data/backups')
-    partial = finished_backup(browser, browser.post('/backups/create', data={'node': ['front', 'compute']}))
-    assert 'alert-danger' in partial.text and 'Verified backups: front.' in partial.text and 'compute: Compute backup failed' in partial.text
+    partial = finished_backup(browser, ['front', 'compute'])
+    assert partial['failed'] and 'Verified backups: front.' in partial['message'] and 'compute: Compute backup failed' in partial['message']
     # One notice per job: a node's own backup failure event does not add another.
     failed = [item for item in browser.get("/account/notices").json()["items"] if item["title"] == "Backup failed"]
     assert len(failed) == 2, failed
     assert list((tmp_path / 'data/backups').glob('*/archive*')) and not list((tmp_path / 'backups').glob('*/archive*'))
+    # Retention is a whole number from 0 through 100.
+    assert browser.post('/api/v1/backups/retention', json={'retention': '101'}).status_code == 422
+    saved = browser.post('/api/v1/backups/retention', json={'retention': '4'})
+    assert saved.status_code == 200 and browser.get('/api/v1/backups').json()['retention'] == 4
 
 def test_database_page_lists_front_tables_and_exports_restorable_sql(desk, tmp_path):
     browser, _, _ = desk
@@ -1949,7 +1956,7 @@ def test_store_health_permissions_backup_age_and_compute_outage(desk, tmp_path, 
     stores = health()["store_health"]
     chat = next(store for store in stores if "default_weightroom_chat" in json.dumps(store))
     assert "weightroom.chat" in chat["bindings"] and chat["backup"]["state"] != "fresh" and chat["backup"]["age_seconds"] is None
-    finished_backup(browser, browser.post("/backups/create", data={"node": ["front", "compute"]}))
+    finished_backup(browser, ["front", "compute"])
     chat = next(store for store in health()["store_health"] if "default_weightroom_chat" in json.dumps(store))
     assert chat["backup"]["state"] == "fresh" and chat["backup"]["age_seconds"] is not None
     compute.off = True
