@@ -116,19 +116,29 @@ def test_api_soft_limit_never_blocks_native_requests(fake_llama_server):
         assert denied.status_code==401 and denied.headers['cache-control']=='no-store'
 
 
-def test_front_allowance_forms_offline_and_scope(desk,tmp_path):
+def test_front_allowance_saves_offline_and_scope(desk,tmp_path):
     browser,switch,users=desk;sign_in(browser,'jordan')
     identity=users.identity('pat')
-    page=browser.post('/allowances',data={'target':'user:'+identity,'amount':'4.50'})
-    assert page.headers['cache-control']=='no-store'
-    assert page.status_code==200 and '4.5000' in page.text and 'Spending allowances' in page.text
-    assert browser.post('/allowances',data={'target':'user:'+identity,'amount':'NaN'}).status_code==400
+    assert browser.get('/allowances').status_code==200  # the React page
+    saved=browser.post('/api/v1/allowances',json={'scope':'user','subject':identity,'amount':4.5})
+    assert saved.status_code==200 and saved.json()['said']=='Saved.'
+    report=browser.get('/api/v1/allowances')
+    assert report.headers['cache-control']=='no-store'
+    row=next(row for row in report.json()['rows'] if row['scope']=='user' and row['subject']==identity)
+    assert row['allowance']==4.5 and row['manage'] is True
+    refused=browser.post('/api/v1/allowances',json={'scope':'user','subject':identity,'amount':'NaN'})
+    assert refused.status_code==422 and refused.json()['error']['details']['fields']=={'amount':'Enter a number of USD.'}
+    too_much=browser.post('/api/v1/allowances',json={'scope':'user','subject':identity,'amount':2e9})
+    assert too_much.status_code==422 and '1,000,000,000' in too_much.json()['error']['message']
+    assert browser.post('/api/v1/allowances',json={'scope':'user'}).status_code==400
     switch.off=True
-    assert 'may be stale' in browser.get('/allowances').text
+    assert browser.get('/api/v1/allowances').json()['compute_synchronized'] is False
     sign_in(browser,'pat')
-    page=browser.get('/allowances')
-    assert page.status_code==200 and 'View only' in page.text and 'jordan /' not in page.text
-    assert browser.post('/allowances',data={'target':'user:'+identity,'amount':'100'}).status_code==403
+    found=browser.get('/api/v1/allowances').json()
+    assert found['sections']==[] and all(not row['manage'] for row in found['rows'])
+    assert not any(row['name'].startswith('jordan /') for row in found['rows'])
+    denied=browser.post('/api/v1/allowances',json={'scope':'user','subject':identity,'amount':100})
+    assert denied.status_code==403
     usage = browser.get('/usage').text  # the allowances are a Settings page, not part of the Usage report
     assert 'Spending allowances and remaining' not in usage and 'class="eyebrow' not in usage
 

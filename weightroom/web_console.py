@@ -32,6 +32,7 @@ NONCE_PLACEHOLDER = "__CSP_NONCE__"
 # Routes the React app answers; web/src/routes.tsx lists the same addresses. Each wave adds its pages here.
 MIGRATED: tuple[str, ...] = (
     "/alerts",
+    "/allowances",
     "/apps",
     "/batches",
     "/benchmarks/results",

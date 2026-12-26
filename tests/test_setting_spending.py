@@ -138,16 +138,22 @@ def test_personal_threshold_uses_current_policy_and_account_choices(rig):
     assert not [n for n in notices(rig.users,rig.app.state.log,user,policy)['items'] if n['category']=='Spending']
 
 
-def test_allowances_native_settings_save_refusal_and_reset(desk):
+def allowance_settings(browser):
+    found=browser.get('/api/v1/allowances').json()
+    return found, {row['name']:row for section in found['sections'] for program in section['programs'] for row in program['settings']}
+
+
+def test_allowances_settings_save_refusal_and_reset(desk):
     browser,switch,users=desk; reported(switch.front); sign_in(browser,'jordan')
-    page=browser.get('/allowances')
-    assert 'name="value-allowance_mode"' in page.text
-    saved=browser.post('/settings/turnstile',data={'return_to':'/allowances','value-allowance_mode':'"block"'})
-    assert saved.status_code==200 and 'Saved.' in saved.text and 'Block allowances' in saved.text
-    refused=browser.post('/settings/turnstile',data={'return_to':'/allowances','value-allowance_mode':'"invented"'})
-    assert refused.status_code==400 and 'Spending allowances' in refused.text
-    reset=browser.post('/settings/turnstile',data={'return_to':'/allowances','reset':'allowance_mode'})
-    assert reset.status_code==200 and 'Advisory allowances' in reset.text
+    found,rows=allowance_settings(browser)
+    assert found['mode']=='advisory' and rows['allowance_mode']['program']=='turnstile' and 'alert_allowance_percent' in rows
+    saved=browser.post('/api/v1/settings/turnstile',json={'values':{'allowance_mode':'"block"'}})
+    assert saved.status_code==200 and saved.json()['said']=='Saved.'
+    assert allowance_settings(browser)[0]['mode']=='block'
+    refused=browser.post('/api/v1/settings/turnstile',json={'values':{'allowance_mode':'"invented"'}})
+    assert refused.status_code==422 and refused.json()['error']['code']=='validation_failed'
+    reset=browser.post('/api/v1/settings/turnstile',json={'reset':'allowance_mode'})
+    assert reset.status_code==200 and allowance_settings(browser)[0]['mode']=='advisory'
 
 
 @pytest.mark.parametrize('width',[1440,390])
@@ -158,17 +164,22 @@ def test_allowance_policy_filters_and_error_states_in_browser(desk,width):
         try:
             page.set_viewport_size({'width':width,'height':1000})
             page.goto('http://console.test/allowances')
+            playwright.expect(page.get_by_role('heading',name='Spending allowances')).to_be_visible()
             mode=page.locator('#setting-turnstile-allowance_mode')
+            if not mode.is_visible():
+                page.locator('[data-settings-section]').filter(has=mode).locator('xpath=ancestor::details[1]/summary').click()
             playwright.expect(mode).to_have_value('"advisory"')
             mode.select_option('"warn"')
-            page.get_by_role('button',name='Save turnstile',exact=True).click()
-            playwright.expect(page.locator('.said-box')).to_contain_text('Saved.')
-            page.goto('http://console.test/allowances')
-            playwright.expect(mode).to_have_value('"warn"')
+            section=page.locator('[data-settings-section]').filter(has=mode)
+            section.get_by_role('button',name='Save',exact=False).click()
+            playwright.expect(section.get_by_role('status')).to_contain_text('Saved.')
+            playwright.expect(page.get_by_text('Warn allowances',exact=False)).to_be_visible()
             page.locator('#settings-search').fill('allowance period')
             playwright.expect(page.locator('#setting-turnstile-allowance_period')).to_be_visible()
+            assert 'q=allowance+period' in page.url or 'q=allowance%20period' in page.url
             page.locator('#settings-search').fill('no-such-setting')
             playwright.expect(page.locator('[data-settings-no-match]')).to_be_visible()
+            playwright.expect(page.locator('#allowances')).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         finally: chromium.close()
 

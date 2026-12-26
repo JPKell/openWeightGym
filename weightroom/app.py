@@ -4740,8 +4740,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             destination = settings_return
             if settings_return == '/tools':
                 render_settings = tools_page
-            elif settings_return == '/allowances':
-                render_settings = allowances_page
             elif settings_return.startswith('/settings/'):
                 async def render_settings(request, person, *args, **kwargs):
                     """Render operation feedback on the selected settings surface."""
@@ -5154,38 +5152,46 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         found = await api_fetch(person, '/loadcoach/usage', params=params)
         return found if isinstance(found, Response) else JSONResponse(found)
 
-    async def allowances_page(request: Request, person: Person, said="", failed=False, typed_in=None, opened="") -> Response:
-        """Recorded remaining USD and live policy, manually refreshed without replacing active selections."""
-        if request.method == 'POST' and request.url.path == '/allowances':
-            form = await typed(request)
+    async def allowances_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/allowances`: the spending allowances one may see, as LoadCoach's report gives them (`mode`,
+        `window_label`, `rows`, `compute_synchronized`, `legacy_records`, `unattributed_keys`), and, for one who may
+        manage settings, the allowance settings in purpose sections (`sections`, saved through `POST /api/v1/settings/{program}`).
+
+        `POST /api/v1/allowances` with `{"scope", "subject", "amount"}` replaces one target's allowance (0 disables
+        it); an amount that is not a finite number from 0 to 1,000,000,000 is 422, a target one may not manage 403."""
+        if request.method == 'POST':
             try:
-                scope, subject = str(form.get('target', '')).split(':', 1)
-                value = float(form.get('amount', ''))
-            except (ValueError, TypeError):
-                return page(request, 'refused.html', person, status=400, why='Choose a target and a numeric allowance.')
-            answer = await ask('POST', '/loadcoach/allowances', person.key,
-                               json={'scope':scope, 'subject':subject, 'amount':value} if math.isfinite(value) else {})
-            if answer.status_code >= 300:
-                return page(request, 'refused.html', person, status=answer.status_code, why=answer.json()['error']['message'])
-            return go('/allowances')
-        result = await fetch(request, person, '/loadcoach/allowances')
-        if isinstance(result, Response):
-            return result
-        programs = []
+                body = json.loads(await request.body() or b'{}')
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or not isinstance(body.get('scope'), str) or not isinstance(body.get('subject'), str):
+                return suite_errors.error_response(400, "bad_request", "Send the target's scope and subject, and an amount.")
+            amount = body.get('amount')
+            if isinstance(amount, bool) or not isinstance(amount, int | float) or not math.isfinite(amount):
+                return suite_errors.error_response(422, "validation_failed", "Allowance must be a number of USD; zero disables it.",
+                                                   {"fields": {"amount": "Enter a number of USD."}})
+            answer = await ask('POST', '/loadcoach/allowances', person.key or '',
+                               json={'scope': body['scope'], 'subject': body['subject'], 'amount': amount})
+            if not answer.is_success:
+                return service_refusal(answer, 'turnstile')
+            return JSONResponse({'said': 'Saved.' if amount else 'Allowance disabled.'}, headers={'Cache-Control': 'no-store'})
+        report = await api_fetch(person, '/loadcoach/allowances')
+        if isinstance(report, Response):
+            return report
+        sections: list[dict[str, Any]] = []
         if 'manage-settings' in person.can:
-            inventory = await fetch(request, person, '/loadcoach/settings')
+            inventory = await api_fetch(person, '/loadcoach/settings')
             if isinstance(inventory, Response):
                 return inventory
-            for program in inventory['programs']:
+            programs = []
+            for program in control_node_programs(inventory['programs']):
                 rows = [row for row in program['settings'] if (definition := catalog_entry(program['program'], row['name'])) and
                         (definition.page == 'allowances' or row['name'] == 'alert_allowance_percent')]
                 if rows:
                     programs.append({**program, 'settings': rows})
-        response = page(request, 'allowances.html', person, status=400 if failed else 200, report=result, programs=programs,
-                        settings_return_to='/allowances', said=said or request.query_params.get('said', ''),
-                        failed=failed, typed_in=typed_in or {}, opened=opened or request.query_params.get('open', ''))
-        response.headers['cache-control'] = 'no-store'
-        return response
+            sections = settings_views.sections_view(programs, THIRD_PARTY_SERVICES)
+        return JSONResponse({**report, 'sections': sections, 'may_restart': 'restart-services' in person.can},
+                            headers={'Cache-Control': 'no-store'})
 
     async def log_api(request: Request, person: Person) -> Response:
         """`GET /api/v1/log`: authorized events and the selected event's exact trace context, for the
@@ -6989,8 +6995,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/benchmarks/{section}", benchmark_do, "POST"),
             route('/reliability', reliability_do, 'POST'),
             route('/log/reliability', reliability_do, 'POST'),
-            route("/allowances", allowances_page),
-            route("/allowances", allowances_page, "POST"),
+            route("/allowances", web_page),
             route("/log/{number:int}", entry_web_page),
             route("/output", web_page),
             route("/users", web_page),  # moved to the React console (phase 11)
@@ -7073,6 +7078,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/chat/{ref}/messages", for_api(chat_conversation_api), methods=["POST"]),
             Route("/api/v1/chat/{ref}/stop", for_api(chat_conversation_api), methods=["POST"]),
             Route("/api/v1/chat/{ref}/stream", for_api(chat_stream_api)),
+            Route("/api/v1/allowances", for_api(allowances_api), methods=["GET", "POST"]),
             Route("/api/v1/settings", for_api(general_settings_api)),
             Route("/api/v1/settings/machine", for_api(machine_settings_api)),
             Route("/api/v1/settings/image", for_api(image_settings_api), methods=["GET", "POST"]),

@@ -1213,7 +1213,7 @@ def test_system_logs_refusal_is_permanent_and_unavailable_link_is_hidden(desk_wi
     sign_in(server, 'pat')
     response = server.get('/output')
     assert response.status_code == 403 and 'restart-services ability' in response.text
-    assert 'said-box' not in response.text and 'href="/output"' not in server.get('/allowances').text
+    assert 'said-box' not in response.text and 'href="/output"' not in server.get('/account').text
 
 
 def test_every_template_pattern_compiles_as_the_browser_reads_it():

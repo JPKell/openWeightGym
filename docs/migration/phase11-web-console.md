@@ -68,6 +68,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Downloads and credentials | `/settings/downloads` | `web/src/pages/Settings.tsx` with `Downloads` in `settings/Groups.tsx` | `GET /api/v1/settings?page=downloads&machine=` by `general_settings_api`; node saves through `POST /api/v1/settings/{program}` with `node`; credential forms post to `download_views.routes` |
 | Compute nodes | `/compute-nodes` | `web/src/pages/ComputeNodes.tsx` with `compute-nodes/Panels.tsx` | `GET /api/v1/compute-nodes` by `compute_nodes_api`; `POST /api/v1/compute-nodes/{gpus,engines,lifecycle,machine-key,pair}`; node settings through `POST /api/v1/settings/{program}` with `node` |
 | Users and Groups | `/users`, `/users/NAME`, `/groups`, `/groups/NAME` | `web/src/pages/Users.tsx`, `Groups.tsx` with `users/Account.tsx`, `users/Policy.tsx`, `users/Parts.tsx` | `GET /api/v1/users` (`users_api`), `/api/v1/groups` (`groups_api`); `POST /api/v1/users`, `/api/v1/users/NAME`, `/api/v1/groups`, `/api/v1/groups/NAME`; the `ACCOUNT` and `GROUP` address patterns |
+| Spending allowances | `/allowances` | `web/src/pages/Allowances.tsx`; the settings sections shared with Settings in `settings/Sections.tsx` | `GET /api/v1/allowances` and `POST /api/v1/allowances` (`allowances_api`); settings saves through `POST /api/v1/settings/{program}` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.
