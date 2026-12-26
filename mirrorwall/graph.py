@@ -343,7 +343,7 @@ def catalogue():
             'sampler_aliases': dict(_model.SAMPLER_ALIASES), 'limits': LIMITS, 'runnable_phase': RUNNABLE_PHASE}
 
 
-# ---- Validation: the server's copy of the editor's rules (weightroom/static/workflow-graph.js) ----
+# ---- Validation: the server's copy of the editor's rules (web/src/pages/image-workflows/graph.ts) ----
 
 LABEL = re.compile(r'[a-z][a-z0-9_]{0,39}')
 SLUG = re.compile(r'[a-z0-9][a-z0-9._-]{0,79}')

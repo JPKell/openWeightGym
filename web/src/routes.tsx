@@ -27,6 +27,7 @@ import { Collection, CollectionSource, Collections } from './pages/Collections';
 import { Workflows } from './pages/Workflows';
 import { ToolChat } from './pages/ToolChat';
 import { Classifier } from './pages/Classifier';
+import { ImageWorkflows } from './pages/ImageWorkflows';
 import { ImageStudio } from './pages/ImageStudio';
 import { Extraction } from './pages/Extraction';
 import { VideoStudio } from './pages/VideoStudio';
@@ -117,6 +118,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/models/images': MediaModels,
   '/models/images/workflows': MediaModels,
   '/models/images/samplers': SamplerComparison,
+  '/models/image-workflows': ImageWorkflows,
   '/models/video': MediaModels,
   '/files': Files,
   '/file': FilePage,

@@ -46,9 +46,8 @@ def test_desktop_and_mobile_render_the_same_menus(desk):
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        # Jinja pages only: the React console draws its own menu (tests/test_web_console.py). Every Logs and Settings page is React.
-        for path, section in [('/models/image-workflows','Models'),
-                              ('/docs','Docs'),
+        # Jinja pages only: the React console draws its own menu (tests/test_web_console.py). Every Logs, Settings and Models page is React.
+        for path, section in [('/docs','Docs'),
                               ('/account/appearance','My account')]:
             page.set_viewport_size({'width':1440, 'height':1000})
             page.goto('http://console.test' + path)
@@ -58,11 +57,6 @@ def test_desktop_and_mobile_render_the_same_menus(desk):
             assert headings, section
             assert 'Other' not in headings, section
             playwright.expect(sidebar.locator('a[aria-current="page"]')).to_have_count(1)
-            if section == 'Models':
-                # A superuser also manages workflows.
-                assert links == MODEL_LINKS[:6] + ['Image workflows'] + MODEL_LINKS[6:]
-                assert sidebar.locator('.section-label').all_text_contents() == list(MODEL_HEADINGS.values())
-                assert sidebar.locator('.section-label').last.evaluate('el=>el.nextElementSibling.getAttribute("href")') == '/hub'
             page.set_viewport_size({'width':390, 'height':844})
             page.locator('#mobile-menu-toggle').click()
             if path == '/chat':

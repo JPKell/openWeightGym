@@ -1214,7 +1214,7 @@ def test_every_template_pattern_compiles_as_the_browser_reads_it():
     silently switches validation off (QA-054). Each pattern written in a template or a React page must compile."""
     from test_console_browser import playwright
     found = set()
-    for folder in ('weightroom/pages', 'mirrorwall/pages', 'soundroom/pages'):
+    for folder in ('weightroom/pages', 'soundroom/pages'):
         for path in Path(folder).rglob('*.html'):
             found.update(html.unescape(one) for one in re.findall(r'pattern="([^"]+)"', path.read_text()) if '{{' not in one)
             found.update(one.replace('\\\\', '\\') for one in re.findall(r"'pattern': ?'([^']+)'", path.read_text()))

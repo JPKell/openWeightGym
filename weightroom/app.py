@@ -712,7 +712,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         moment = display.moment(at)
         return moment.strftime('%d %b %Y, %H:%M UTC') if moment else 'never'
 
-    pages = Jinja2Templates(directory=[HERE / "pages", HERE.parent / "mirrorwall" / "pages", HERE.parent / "soundroom" / "pages"],
+    pages = Jinja2Templates(directory=[HERE / "pages", HERE.parent / "soundroom" / "pages"],
                             context_processors=[lambda request: {
                                 'server_timezone': display.configured_timezone(settings.timezone),
                                 'log_timezone': settings.timezone or 'UTC',
@@ -7506,7 +7506,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/settings/{program}", for_api(settings_save_api), methods=["POST"]),
             *(Route(path, for_people(web_page)) for path in web_console.MIGRATED),
             Mount("/web/assets", StaticFiles(directory=web_console.assets_dir(), check_dir=False)),
-            Mount("/mirrorwall-static", StaticFiles(directory=HERE.parent / "mirrorwall" / "static")),
             Mount("/soundroom-static", StaticFiles(directory=HERE.parent / "soundroom" / "static")),
             Mount("/voice/static", StaticFiles(directory=HERE.parent / "voice" / "static")),
             Mount("/static", StaticFiles(directory=HERE / "static")),

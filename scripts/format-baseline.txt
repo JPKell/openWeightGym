@@ -187,7 +187,6 @@ scripts/install-sdcpp.py
 scripts/install-suite-support.py
 scripts/preview-account-designs.py
 scripts/preview-docs-designs.py
-scripts/preview-image-workflow-designs.py
 scripts/preview-voice-designs.py
 scripts/prune-frontdesk.py
 scripts/qualify-observability.py
@@ -350,7 +349,6 @@ tests/test_image_job_order.py
 tests/test_image_library_check.py
 tests/test_image_runtime_comparison.py
 tests/test_image_studio.py
-tests/test_image_workflow_designs.py
 tests/test_image_workflow_graphs.py
 tests/test_image_workflow_page.py
 tests/test_image_workflow_run.py

@@ -85,13 +85,6 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
                              "samplers": list(SAMPLERS), "schedulers": list(SCHEDULERS), "video_profiles": profiles,
                              "downloads": platform().downloads if platform else True}, headers={"cache-control": "no-store"})
 
-    async def graphs(request, person):
-        """Render the Stage lanes editor for advanced image workflows; data comes from /mirrorwall-api/graphs."""
-        if "manage-workflows" not in person.can:
-            return page(request, "refused.html", person, status=403, why="Your account may not manage image workflows.")
-        return page(request, "mirrorwall_graphs.html", person, open_graph=request.query_params.get("workflow", ""),
-                    from_preset=request.query_params.get("preset", ""))
-
     async def video_proxy(request,person):
         """Forward allowlisted private video operations with the current server-side session key."""
         action=request.path_params.get('action','state')
@@ -320,7 +313,7 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
         return relayed(answer)
 
     model_pages = ([Route('/chat/images', for_people(web_page)), Route('/models/video', for_people(web_page)), Route('/models/images', for_people(web_page)),
-                    Route('/models/images/workflows', for_people(web_page)), Route('/models/images/samplers', for_people(web_page)), Route('/api/v1/media-models', for_api(media_api)),
+                    Route('/models/images/workflows', for_people(web_page)), Route('/models/images/samplers', for_people(web_page)), Route('/models/image-workflows', for_people(web_page)), Route('/api/v1/media-models', for_api(media_api)),
                     Route('/civitai', for_people(web_page)), Route('/api/v1/civitai', for_api(civitai_api))]
                    if for_api is not None and web_page is not None else [])  # the React console serves Image generation and the model pages
     return [*model_pages, Route('/chat/video',for_people(web_page)),
@@ -329,7 +322,6 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
             Route('/video-models',for_people(inventory)),Route('/video-models',for_people(model_save),methods=['POST']),
             Route('/video-models/check',for_people(model_check),methods=['POST']),
             Route('/video-models/rename',for_people(model_rename),methods=['POST']),
-            Route("/models/image-workflows", for_people(graphs)),
             Route("/mirrorwall-models", for_people(inventory)),
             Route("/mirrorwall-models", for_people(model_save), methods=["POST"]),
             Route("/mirrorwall-models/check", for_people(model_check), methods=["POST"]),

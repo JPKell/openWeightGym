@@ -45,8 +45,7 @@ def test_route_navigation_and_ability(site):
     sign_in(site, 'pat')
     assert site.get('/models/image-workflows').status_code == 403
     sign_in(site, 'jordan')
-    page = site.get('/models/image-workflows')
-    assert page.status_code == 200 and 'data-wf-view="lanes"' in page.text and 'data-wf-run-button' in page.text and 'data-wf-run-unavailable' not in page.text
+    assert site.get('/models/image-workflows').status_code in (200, 503)  # the React console's (503 until built); its text is in ImageWorkflows.tsx
     found = navigation('/models/image-workflows', ['manage-workflows', 'manage-models'], False)
     assert found['section'] == 'Models' and found['active'] == '/models/image-workflows'
     models = next(group for group in found['groups'] if group['name'] == 'Models')
@@ -59,12 +58,14 @@ def test_route_navigation_and_ability(site):
     assert library['upscalers'] == UPSCALERS and library['catalogue']['sampler_aliases']['dpmpp2m'] == 'dpm++2m'
 
 
-def editor(site, width=1440, path='/models/image-workflows'):
+def editor(site, width=1440, path='/models/image-workflows', library=None):
     engine = playwright.sync_playwright().start()
     browser, page = browser_context(engine, site)
     page.set_viewport_size({'width': width, 'height': 1000})
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
+    if library is not None:  # the workflow library the page reads, in place of the server's
+        page.route('**/mirrorwall-api/graphs', lambda route: route.fulfill(json=library) if route.request.method == 'GET' else route.fallback())
     page.goto('http://console.test' + path)
     expect(page.locator('#graph-choice')).to_be_enabled()
     return engine, browser, page, errors
@@ -116,7 +117,7 @@ def test_save_publish_versions_and_delete_through_the_real_api(site):
         page.locator('#graph-unpublish').click()
         expect(page.locator('#graph-published')).to_be_hidden()
         page.locator('#graph-delete').click()
-        expect(page.locator('#graph-delete')).to_have_attribute('data-confirm-armed', 'true')
+        expect(page.locator('#graph-delete')).to_have_attribute('data-armed', 'true')
         assert site.get('/mirrorwall-api/graphs').json()['workflows']  # not yet
         page.locator('#graph-delete').click()
         expect(page.locator('#graph-status')).to_contain_text('Deleted “Upscaler shoot-out”')
@@ -256,26 +257,30 @@ def test_renaming_connected_steps_carries_their_links(site):
 def test_the_editor_refuses_to_run_what_the_server_would_refuse(site):
     """The editor's readiness agrees with the server's: field ranges, planned steps, family caches, shared models (QA-082/088/093/097)."""
     sign_in(site, 'jordan')
-    engine, browser, page, errors = editor(site)
-    try:
-        library = site.get('/mirrorwall-api/graphs').json()
-        models = [{**one, 'exclusive': one['id'] != 'sdxl-photo'} for one in library['models']]
-        base = next(one for one in library['templates'] if one['name'] == 'SDXL two-model refine')
+    library = site.get('/mirrorwall-api/graphs').json()
+    models = [{**one, 'exclusive': one['id'] != 'sdxl-photo'} for one in library['models']]
+    base = next(one for one in library['templates'] if one['name'] == 'SDXL two-model refine')
+    planned = copy.deepcopy(base)
+    mask = graph.COMPONENTS['mask']
+    planned['nodes'].append({'id': 'mask1', 'type': 'mask', 'title': 'Mask', 'at': [0, 0], 'exposed': [], 'overridable': {},
+                             'values': {field['name']: field['default'] for field in mask.get('fields', [])}})
 
-        def changed(node, **values):
-            document = copy.deepcopy(base)
-            next(one for one in document['nodes'] if one['id'] == node)['values'].update(values)
-            return document
-        planned = copy.deepcopy(base)
-        mask = graph.COMPONENTS['mask']
-        planned['nodes'].append({'id': 'mask1', 'type': 'mask', 'title': 'Mask', 'at': [0, 0], 'exposed': [], 'overridable': {},
-                                 'values': {field['name']: field['default'] for field in mask.get('fields', [])}})
-        cases = [changed('size', width=0), changed('size', width=8193), changed('base', cache_mode='easycache'),
-                 changed('base', cache_mode='ucache'), changed('refine', cache_mode='ucache'), changed('refine', vae_tiling=True),
-                 planned, changed('base', img_cfg=2), changed('refine', img_cfg=2)]
-        mine = page.evaluate('''([cases, catalogue, models]) => cases.map(graph =>
-            SuiteWorkflowGraph.validate(graph, catalogue, models).filter(one => one.level === 'error').map(one => one.text))''',
-            [cases, library['catalogue'], models])
+    def changed(node, **values):
+        document = copy.deepcopy(base)
+        next(one for one in document['nodes'] if one['id'] == node)['values'].update(values)
+        return document
+    cases = [changed('size', width=0), changed('size', width=8193), changed('base', cache_mode='easycache'),
+             changed('base', cache_mode='ucache'), changed('refine', cache_mode='ucache'), changed('refine', vae_tiling=True),
+             planned, changed('base', img_cfg=2), changed('refine', img_cfg=2)]
+    # Each case is a sample of the page's library; the page judges it as the editor shows it (without the upscaler inventory, as the server's check).
+    served = {**library, 'models': models, 'upscalers': None, 'templates': [{**case, 'name': f'Case {index}'} for index, case in enumerate(cases)]}
+    engine, browser, page, errors = editor(site, library=served)
+    try:
+        mine = []
+        for index in range(len(cases)):
+            choose(page, f'Case {index}')
+            expect(page.locator('#graph-name')).to_have_value(f'Case {index}')
+            mine.append(page.locator('[data-wf-problems] li[data-level=error] [data-problem-text]').all_text_contents())
         def refused(case):
             try:
                 return [one['text'] for one in graph.check(case, models)[1] if one['level'] == 'error']
