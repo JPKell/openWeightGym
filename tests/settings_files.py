@@ -29,4 +29,3 @@ def write_settings(path: Path | str, text: str) -> int:
     if taken:
         suite_settings.write_env(path, taken)
     return len(text)
-

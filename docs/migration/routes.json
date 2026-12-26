@@ -120,7 +120,7 @@
    "method": "DELETE",
    "path": "/loadcoach/hold/{name:path}",
    "handler": "unhold",
-   "source": "loadcoach/app.py:1408",
+   "source": "loadcoach/app.py:1409",
    "abilities": [],
    "returns": [
     "JSON"
@@ -131,7 +131,7 @@
    "method": "DELETE",
    "path": "/loadcoach/holds/{identifier}",
    "handler": "set_hold_one",
-   "source": "loadcoach/app.py:1376",
+   "source": "loadcoach/app.py:1377",
    "abilities": [
     "hold"
    ],
@@ -144,7 +144,7 @@
    "method": "DELETE",
    "path": "/loadcoach/models/{name:path}",
    "handler": "model_remove",
-   "source": "loadcoach/app.py:2717",
+   "source": "loadcoach/app.py:2718",
    "abilities": [
     "manage-models"
    ],
@@ -157,7 +157,7 @@
    "method": "GET",
    "path": "/loadcoach/alert-evidence",
    "handler": "alert_evidence",
-   "source": "loadcoach/app.py:1488",
+   "source": "loadcoach/app.py:1489",
    "abilities": [
     "manage-settings",
     "mirror-users"
@@ -197,7 +197,7 @@
    "method": "GET",
    "path": "/loadcoach/backups",
    "handler": "backups_list",
-   "source": "loadcoach/app.py:3191",
+   "source": "loadcoach/app.py:3192",
    "abilities": [
     "manage-settings"
    ],
@@ -210,7 +210,7 @@
    "method": "GET",
    "path": "/loadcoach/backups/{backup_id}",
    "handler": "backup_one",
-   "source": "loadcoach/app.py:3242",
+   "source": "loadcoach/app.py:3243",
    "abilities": [
     "manage-settings"
    ],
@@ -223,7 +223,7 @@
    "method": "GET",
    "path": "/loadcoach/backups/{backup_id}/archive",
    "handler": "backup_archive",
-   "source": "loadcoach/app.py:3250",
+   "source": "loadcoach/app.py:3251",
    "abilities": [
     "manage-settings"
    ],
@@ -236,7 +236,7 @@
    "method": "GET",
    "path": "/loadcoach/batches",
    "handler": "batch_list",
-   "source": "loadcoach/app.py:2848",
+   "source": "loadcoach/app.py:2849",
    "abilities": [
     "see-all"
    ],
@@ -249,7 +249,7 @@
    "method": "GET",
    "path": "/loadcoach/cards",
    "handler": "cards_list",
-   "source": "loadcoach/app.py:3003",
+   "source": "loadcoach/app.py:3004",
    "abilities": [
     "manage-settings"
    ],
@@ -262,7 +262,7 @@
    "method": "GET",
    "path": "/loadcoach/classifier-conversions",
    "handler": "classifier_operations",
-   "source": "loadcoach/app.py:2282",
+   "source": "loadcoach/app.py:2283",
    "abilities": [],
    "returns": [
     "JSON"
@@ -273,7 +273,7 @@
    "method": "GET",
    "path": "/loadcoach/classifier-tools",
    "handler": "classifier_operations",
-   "source": "loadcoach/app.py:2282",
+   "source": "loadcoach/app.py:2283",
    "abilities": [],
    "returns": [
     "JSON"
@@ -284,7 +284,7 @@
    "method": "GET",
    "path": "/loadcoach/components",
    "handler": "components_here",
-   "source": "loadcoach/app.py:2267",
+   "source": "loadcoach/app.py:2268",
    "abilities": [
     "manage-settings"
    ],
@@ -297,7 +297,7 @@
    "method": "GET",
    "path": "/loadcoach/database-operations/{operation:path}",
    "handler": "database_operation",
-   "source": "loadcoach/app.py:3431",
+   "source": "loadcoach/app.py:3432",
    "abilities": [
     "manage-settings"
    ],
@@ -310,7 +310,7 @@
    "method": "GET",
    "path": "/loadcoach/databases",
    "handler": "databases_list",
-   "source": "loadcoach/app.py:3389",
+   "source": "loadcoach/app.py:3390",
    "abilities": [
     "manage-settings"
    ],
@@ -323,7 +323,7 @@
    "method": "GET",
    "path": "/loadcoach/databases/health",
    "handler": "databases_health",
-   "source": "loadcoach/app.py:3416",
+   "source": "loadcoach/app.py:3417",
    "abilities": [
     "manage-settings"
    ],
@@ -336,7 +336,7 @@
    "method": "GET",
    "path": "/loadcoach/databases/{database}/dump",
    "handler": "database_dump",
-   "source": "loadcoach/app.py:3437",
+   "source": "loadcoach/app.py:3438",
    "abilities": [
     "manage-settings"
    ],
@@ -349,7 +349,7 @@
    "method": "GET",
    "path": "/loadcoach/diagnostics/{entry:int}",
    "handler": "request_diagnostics",
-   "source": "loadcoach/app.py:1601",
+   "source": "loadcoach/app.py:1602",
    "abilities": [],
    "returns": [
     "JSON"
@@ -360,7 +360,7 @@
    "method": "GET",
    "path": "/loadcoach/download-credentials",
    "handler": "download_credentials",
-   "source": "loadcoach/app.py:2054",
+   "source": "loadcoach/app.py:2055",
    "abilities": [
     "manage-settings"
    ],
@@ -373,7 +373,7 @@
    "method": "GET",
    "path": "/loadcoach/downloads",
    "handler": "download_list",
-   "source": "loadcoach/app.py:2127",
+   "source": "loadcoach/app.py:2128",
    "abilities": [
     "manage-models"
    ],
@@ -386,7 +386,7 @@
    "method": "GET",
    "path": "/loadcoach/engines",
    "handler": "engines_list",
-   "source": "loadcoach/app.py:2257",
+   "source": "loadcoach/app.py:2258",
    "abilities": [
     "manage-models",
     "manage-settings"
@@ -400,7 +400,7 @@
    "method": "GET",
    "path": "/loadcoach/facts",
    "handler": "model_facts",
-   "source": "loadcoach/app.py:498",
+   "source": "loadcoach/app.py:499",
    "abilities": [],
    "returns": [
     "JSON"
@@ -411,7 +411,7 @@
    "method": "GET",
    "path": "/loadcoach/file",
    "handler": "file_facts",
-   "source": "loadcoach/app.py:2007",
+   "source": "loadcoach/app.py:2008",
    "abilities": [
     "manage-models"
    ],
@@ -424,7 +424,7 @@
    "method": "GET",
    "path": "/loadcoach/files",
    "handler": "file_list",
-   "source": "loadcoach/app.py:1726",
+   "source": "loadcoach/app.py:1727",
    "abilities": [
     "manage-models"
    ],
@@ -437,7 +437,7 @@
    "method": "GET",
    "path": "/loadcoach/files/content",
    "handler": "file_content",
-   "source": "loadcoach/app.py:1950",
+   "source": "loadcoach/app.py:1951",
    "abilities": [
     "manage-models"
    ],
@@ -450,7 +450,7 @@
    "method": "GET",
    "path": "/loadcoach/files/hash",
    "handler": "file_digest",
-   "source": "loadcoach/app.py:1940",
+   "source": "loadcoach/app.py:1941",
    "abilities": [
     "manage-models"
    ],
@@ -463,7 +463,7 @@
    "method": "GET",
    "path": "/loadcoach/files/mounted",
    "handler": "file_mounted",
-   "source": "loadcoach/app.py:1931",
+   "source": "loadcoach/app.py:1932",
    "abilities": [
     "manage-models"
    ],
@@ -476,7 +476,7 @@
    "method": "GET",
    "path": "/loadcoach/fingerprints",
    "handler": "fingerprint_list",
-   "source": "loadcoach/app.py:2650",
+   "source": "loadcoach/app.py:2651",
    "abilities": [
     "manage-models"
    ],
@@ -489,7 +489,7 @@
    "method": "GET",
    "path": "/loadcoach/flags",
    "handler": "flags",
-   "source": "loadcoach/app.py:2315",
+   "source": "loadcoach/app.py:2316",
    "abilities": [
     "manage-models"
    ],
@@ -502,7 +502,7 @@
    "method": "GET",
    "path": "/loadcoach/holds",
    "handler": "set_hold_list",
-   "source": "loadcoach/app.py:1371",
+   "source": "loadcoach/app.py:1372",
    "abilities": [],
    "returns": [
     "JSON"
@@ -513,7 +513,7 @@
    "method": "GET",
    "path": "/loadcoach/holds/{identifier}",
    "handler": "set_hold_one",
-   "source": "loadcoach/app.py:1376",
+   "source": "loadcoach/app.py:1377",
    "abilities": [
     "hold"
    ],
@@ -526,7 +526,7 @@
    "method": "GET",
    "path": "/loadcoach/hub",
    "handler": "hub_look",
-   "source": "loadcoach/app.py:2077",
+   "source": "loadcoach/app.py:2078",
    "abilities": [
     "manage-models"
    ],
@@ -539,7 +539,7 @@
    "method": "GET",
    "path": "/loadcoach/loadouts",
    "handler": "loadout_control",
-   "source": "loadcoach/app.py:2457",
+   "source": "loadcoach/app.py:2458",
    "abilities": [
     "load",
     "manage-models"
@@ -553,7 +553,7 @@
    "method": "GET",
    "path": "/loadcoach/me",
    "handler": "me",
-   "source": "loadcoach/app.py:1187",
+   "source": "loadcoach/app.py:1188",
    "abilities": [],
    "returns": [
     "JSON"
@@ -564,7 +564,7 @@
    "method": "GET",
    "path": "/loadcoach/model-setup",
    "handler": "model_setup_page",
-   "source": "loadcoach/app.py:2360",
+   "source": "loadcoach/app.py:2361",
    "abilities": [
     "manage-models"
    ],
@@ -577,7 +577,7 @@
    "method": "GET",
    "path": "/loadcoach/models",
    "handler": "model_list",
-   "source": "loadcoach/app.py:1632",
+   "source": "loadcoach/app.py:1633",
    "abilities": [
     "manage-models"
    ],
@@ -590,7 +590,7 @@
    "method": "GET",
    "path": "/loadcoach/peek/{entry:int}",
    "handler": "peek",
-   "source": "loadcoach/app.py:1609",
+   "source": "loadcoach/app.py:1610",
    "abilities": [],
    "returns": [
     "JSON"
@@ -601,7 +601,7 @@
    "method": "GET",
    "path": "/loadcoach/plugins/mirror",
    "handler": "plugin_mirror",
-   "source": "loadcoach/app.py:2788",
+   "source": "loadcoach/app.py:2789",
    "abilities": [
     "mirror-users"
    ],
@@ -638,7 +638,7 @@
    "method": "GET",
    "path": "/loadcoach/retired-models",
    "handler": "retired_models",
-   "source": "loadcoach/app.py:2663",
+   "source": "loadcoach/app.py:2664",
    "abilities": [
     "manage-models"
    ],
@@ -651,7 +651,7 @@
    "method": "GET",
    "path": "/loadcoach/settings",
    "handler": "settings_all",
-   "source": "loadcoach/app.py:2987",
+   "source": "loadcoach/app.py:2988",
    "abilities": [
     "manage-settings"
    ],
@@ -664,7 +664,7 @@
    "method": "GET",
    "path": "/loadcoach/settings/{program}/changes",
    "handler": "settings_changes",
-   "source": "loadcoach/app.py:3089",
+   "source": "loadcoach/app.py:3090",
    "abilities": [
     "follow-settings",
     "manage-settings"
@@ -678,7 +678,7 @@
    "method": "GET",
    "path": "/loadcoach/status",
    "handler": "status",
-   "source": "loadcoach/app.py:1180",
+   "source": "loadcoach/app.py:1181",
    "abilities": [],
    "returns": [
     "JSON"
@@ -700,7 +700,7 @@
    "method": "GET",
    "path": "/loadcoach/tools",
    "handler": "tools_info",
-   "source": "loadcoach/app.py:2991",
+   "source": "loadcoach/app.py:2992",
    "abilities": [
     "manage-settings"
    ],
@@ -713,7 +713,7 @@
    "method": "GET",
    "path": "/loadcoach/video-conversions",
    "handler": "video_conversion",
-   "source": "loadcoach/app.py:2299",
+   "source": "loadcoach/app.py:2300",
    "abilities": [
     "manage-models"
    ],
@@ -726,7 +726,7 @@
    "method": "GET",
    "path": "/v1/batches",
    "handler": "batch_list",
-   "source": "loadcoach/app.py:2848",
+   "source": "loadcoach/app.py:2849",
    "abilities": [
     "see-all"
    ],
@@ -739,7 +739,7 @@
    "method": "GET",
    "path": "/v1/batches/{number}",
    "handler": "batch_one",
-   "source": "loadcoach/app.py:2854",
+   "source": "loadcoach/app.py:2855",
    "abilities": [
     "stop"
    ],
@@ -752,7 +752,7 @@
    "method": "GET",
    "path": "/v1/models",
    "handler": "models",
-   "source": "loadcoach/app.py:461",
+   "source": "loadcoach/app.py:462",
    "abilities": [],
    "returns": [
     "JSON"
@@ -763,7 +763,7 @@
    "method": "GET",
    "path": "/v1/models/{name:path}",
    "handler": "model",
-   "source": "loadcoach/app.py:602",
+   "source": "loadcoach/app.py:603",
    "abilities": [],
    "returns": [
     "JSON"
@@ -787,7 +787,7 @@
    "method": "POST",
    "path": "/loadcoach/backups",
    "handler": "backup_create",
-   "source": "loadcoach/app.py:3207",
+   "source": "loadcoach/app.py:3208",
    "abilities": [
     "manage-settings"
    ],
@@ -800,7 +800,7 @@
    "method": "POST",
    "path": "/loadcoach/cards",
    "handler": "settings_change",
-   "source": "loadcoach/app.py:3025",
+   "source": "loadcoach/app.py:3026",
    "abilities": [
     "manage-settings"
    ],
@@ -813,7 +813,7 @@
    "method": "POST",
    "path": "/loadcoach/classifier-conversions",
    "handler": "classifier_operations",
-   "source": "loadcoach/app.py:2282",
+   "source": "loadcoach/app.py:2283",
    "abilities": [],
    "returns": [
     "JSON"
@@ -824,7 +824,7 @@
    "method": "POST",
    "path": "/loadcoach/classifier-tools",
    "handler": "classifier_operations",
-   "source": "loadcoach/app.py:2282",
+   "source": "loadcoach/app.py:2283",
    "abilities": [],
    "returns": [
     "JSON"
@@ -835,7 +835,7 @@
    "method": "POST",
    "path": "/loadcoach/clear",
    "handler": "clear",
-   "source": "loadcoach/app.py:1553",
+   "source": "loadcoach/app.py:1554",
    "abilities": [
     "clear-line"
    ],
@@ -848,7 +848,7 @@
    "method": "POST",
    "path": "/loadcoach/database-operations/{operation:path}",
    "handler": "database_operation",
-   "source": "loadcoach/app.py:3431",
+   "source": "loadcoach/app.py:3432",
    "abilities": [
     "manage-settings"
    ],
@@ -861,7 +861,7 @@
    "method": "POST",
    "path": "/loadcoach/download-credentials",
    "handler": "download_credentials",
-   "source": "loadcoach/app.py:2054",
+   "source": "loadcoach/app.py:2055",
    "abilities": [
     "manage-settings"
    ],
@@ -874,7 +874,7 @@
    "method": "POST",
    "path": "/loadcoach/downloads",
    "handler": "download_start",
-   "source": "loadcoach/app.py:2150",
+   "source": "loadcoach/app.py:2151",
    "abilities": [
     "manage-models"
    ],
@@ -887,7 +887,7 @@
    "method": "POST",
    "path": "/loadcoach/downloads/discard",
    "handler": "download_discard",
-   "source": "loadcoach/app.py:2234",
+   "source": "loadcoach/app.py:2235",
    "abilities": [
     "manage-models"
    ],
@@ -900,7 +900,7 @@
    "method": "POST",
    "path": "/loadcoach/downloads/stop",
    "handler": "download_stop",
-   "source": "loadcoach/app.py:2220",
+   "source": "loadcoach/app.py:2221",
    "abilities": [
     "manage-models"
    ],
@@ -913,7 +913,7 @@
    "method": "POST",
    "path": "/loadcoach/drain",
    "handler": "drain",
-   "source": "loadcoach/app.py:1457",
+   "source": "loadcoach/app.py:1458",
    "abilities": [
     "drain"
    ],
@@ -926,7 +926,7 @@
    "method": "POST",
    "path": "/loadcoach/files/copy",
    "handler": "file_copy",
-   "source": "loadcoach/app.py:1810",
+   "source": "loadcoach/app.py:1811",
    "abilities": [
     "manage-models"
    ],
@@ -939,7 +939,7 @@
    "method": "POST",
    "path": "/loadcoach/files/copy-mounted",
    "handler": "file_copy_mounted",
-   "source": "loadcoach/app.py:1877",
+   "source": "loadcoach/app.py:1878",
    "abilities": [
     "manage-models"
    ],
@@ -952,7 +952,7 @@
    "method": "POST",
    "path": "/loadcoach/files/delete",
    "handler": "file_delete",
-   "source": "loadcoach/app.py:1984",
+   "source": "loadcoach/app.py:1985",
    "abilities": [
     "manage-models"
    ],
@@ -965,7 +965,7 @@
    "method": "POST",
    "path": "/loadcoach/files/move",
    "handler": "file_move",
-   "source": "loadcoach/app.py:1778",
+   "source": "loadcoach/app.py:1779",
    "abilities": [
     "manage-models"
    ],
@@ -1002,7 +1002,7 @@
    "method": "POST",
    "path": "/loadcoach/hold",
    "handler": "hold",
-   "source": "loadcoach/app.py:1233",
+   "source": "loadcoach/app.py:1234",
    "abilities": [
     "hold"
    ],
@@ -1015,7 +1015,7 @@
    "method": "POST",
    "path": "/loadcoach/holds",
    "handler": "set_hold",
-   "source": "loadcoach/app.py:1288",
+   "source": "loadcoach/app.py:1289",
    "abilities": [
     "hold"
    ],
@@ -1028,7 +1028,7 @@
    "method": "POST",
    "path": "/loadcoach/holds/{identifier}",
    "handler": "set_hold_one",
-   "source": "loadcoach/app.py:1376",
+   "source": "loadcoach/app.py:1377",
    "abilities": [
     "hold"
    ],
@@ -1041,7 +1041,7 @@
    "method": "POST",
    "path": "/loadcoach/images/check",
    "handler": "image_check",
-   "source": "loadcoach/app.py:2139",
+   "source": "loadcoach/app.py:2140",
    "abilities": [
     "manage-models"
    ],
@@ -1054,7 +1054,7 @@
    "method": "POST",
    "path": "/loadcoach/loadouts",
    "handler": "loadout_control",
-   "source": "loadcoach/app.py:2457",
+   "source": "loadcoach/app.py:2458",
    "abilities": [
     "load",
     "manage-models"
@@ -1068,7 +1068,7 @@
    "method": "POST",
    "path": "/loadcoach/lock",
    "handler": "lock",
-   "source": "loadcoach/app.py:1499",
+   "source": "loadcoach/app.py:1500",
    "abilities": [
     "lock"
    ],
@@ -1081,7 +1081,7 @@
    "method": "POST",
    "path": "/loadcoach/machine-key",
    "handler": "machine_key",
-   "source": "loadcoach/app.py:2766",
+   "source": "loadcoach/app.py:2767",
    "abilities": [
     "manage-settings"
    ],
@@ -1094,7 +1094,7 @@
    "method": "POST",
    "path": "/loadcoach/model-forget-measure",
    "handler": "model_forget_measure",
-   "source": "loadcoach/app.py:2674",
+   "source": "loadcoach/app.py:2675",
    "abilities": [
     "manage-models"
    ],
@@ -1107,7 +1107,7 @@
    "method": "POST",
    "path": "/loadcoach/model-lock",
    "handler": "model_lock",
-   "source": "loadcoach/app.py:1420",
+   "source": "loadcoach/app.py:1421",
    "abilities": [
     "unload"
    ],
@@ -1120,7 +1120,7 @@
    "method": "POST",
    "path": "/loadcoach/model-measure-all",
    "handler": "model_measure_all",
-   "source": "loadcoach/app.py:2611",
+   "source": "loadcoach/app.py:2612",
    "abilities": [
     "manage-models"
    ],
@@ -1133,7 +1133,7 @@
    "method": "POST",
    "path": "/loadcoach/model-rename",
    "handler": "model_rename",
-   "source": "loadcoach/app.py:2689",
+   "source": "loadcoach/app.py:2690",
    "abilities": [
     "manage-models"
    ],
@@ -1146,7 +1146,7 @@
    "method": "POST",
    "path": "/loadcoach/model-setup",
    "handler": "model_setup_page",
-   "source": "loadcoach/app.py:2360",
+   "source": "loadcoach/app.py:2361",
    "abilities": [
     "manage-models"
    ],
@@ -1159,7 +1159,7 @@
    "method": "POST",
    "path": "/loadcoach/models/{name:path}",
    "handler": "model_put",
-   "source": "loadcoach/app.py:2329",
+   "source": "loadcoach/app.py:2330",
    "abilities": [
     "manage-models"
    ],
@@ -1172,7 +1172,7 @@
    "method": "POST",
    "path": "/loadcoach/schedules",
    "handler": "schedule_register",
-   "source": "loadcoach/app.py:3282",
+   "source": "loadcoach/app.py:3283",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1183,7 +1183,7 @@
    "method": "POST",
    "path": "/loadcoach/schedules/{identifier}",
    "handler": "schedule_control",
-   "source": "loadcoach/app.py:3317",
+   "source": "loadcoach/app.py:3318",
    "abilities": [
     "manage-settings"
    ],
@@ -1196,7 +1196,7 @@
    "method": "POST",
    "path": "/loadcoach/schedules/{identifier}/dispatch",
    "handler": "schedule_dispatch",
-   "source": "loadcoach/app.py:3338",
+   "source": "loadcoach/app.py:3339",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1207,7 +1207,7 @@
    "method": "POST",
    "path": "/loadcoach/schedules/{identifier}/edit",
    "handler": "schedule_edit",
-   "source": "loadcoach/app.py:3299",
+   "source": "loadcoach/app.py:3300",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1218,7 +1218,7 @@
    "method": "POST",
    "path": "/loadcoach/send-log",
    "handler": "send_log",
-   "source": "loadcoach/app.py:1478",
+   "source": "loadcoach/app.py:1479",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1229,7 +1229,7 @@
    "method": "POST",
    "path": "/loadcoach/settings/{program}",
    "handler": "settings_change",
-   "source": "loadcoach/app.py:3025",
+   "source": "loadcoach/app.py:3026",
    "abilities": [
     "manage-settings"
    ],
@@ -1242,7 +1242,7 @@
    "method": "POST",
    "path": "/loadcoach/settings/{program}/seen",
    "handler": "settings_seen",
-   "source": "loadcoach/app.py:3097",
+   "source": "loadcoach/app.py:3098",
    "abilities": [
     "follow-settings"
    ],
@@ -1255,7 +1255,7 @@
    "method": "POST",
    "path": "/loadcoach/stop-unlogged",
    "handler": "stop_unlogged",
-   "source": "loadcoach/app.py:1586",
+   "source": "loadcoach/app.py:1587",
    "abilities": [
     "stop"
    ],
@@ -1268,7 +1268,7 @@
    "method": "POST",
    "path": "/loadcoach/stop/{entry:int}",
    "handler": "stop",
-   "source": "loadcoach/app.py:1568",
+   "source": "loadcoach/app.py:1569",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1325,7 +1325,7 @@
    "method": "POST",
    "path": "/loadcoach/unload",
    "handler": "unload",
-   "source": "loadcoach/app.py:1443",
+   "source": "loadcoach/app.py:1444",
    "abilities": [
     "unload"
    ],
@@ -1338,7 +1338,7 @@
    "method": "POST",
    "path": "/loadcoach/unlock",
    "handler": "unlock",
-   "source": "loadcoach/app.py:1540",
+   "source": "loadcoach/app.py:1541",
    "abilities": [
     "break-lock"
    ],
@@ -1351,7 +1351,7 @@
    "method": "POST",
    "path": "/loadcoach/users/{name}/rename",
    "handler": "user_rename",
-   "source": "loadcoach/app.py:2740",
+   "source": "loadcoach/app.py:2741",
    "abilities": [
     "manage-users"
    ],
@@ -1364,7 +1364,7 @@
    "method": "POST",
    "path": "/loadcoach/video-conversions",
    "handler": "video_conversion",
-   "source": "loadcoach/app.py:2299",
+   "source": "loadcoach/app.py:2300",
    "abilities": [
     "manage-models"
    ],
@@ -1377,7 +1377,7 @@
    "method": "POST",
    "path": "/v1/batches/{number}/cancel",
    "handler": "batch_one",
-   "source": "loadcoach/app.py:2854",
+   "source": "loadcoach/app.py:2855",
    "abilities": [
     "stop"
    ],

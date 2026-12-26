@@ -5,6 +5,7 @@ Everything else is handed a `Config` and never reads the file itself.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import sys
@@ -165,8 +166,8 @@ def load_config(path: Path) -> Config:
         if not changed:
             raise
         # Something changed on the site must never keep LoadCoach from starting. The file is what it falls back on.
-        print(f"loadcoach: a setting changed on the site cannot be used: {problem}. Starting with the file's own settings. "
-              f"See the changes with: loadcoach settings", file=sys.stderr, flush=True)  # fmt: skip
+        logging.getLogger("owg.config").warning("a setting changed on the site cannot be used: %s. Starting with the file's own "
+                                                "settings. See the changes with: loadcoach settings", problem)  # fmt: skip
         return config_from(path, told, told)
 
 
@@ -192,8 +193,8 @@ def config_from(path: Path, data: dict, file: dict) -> Config:
         raise SystemExit(f"{path}: machine_name must be a stable identifier, matching [machines.NAME] on the control node")
     for gone in ("hosted", "keys"):  # outside services are the control node's since milestone 114: their keys are files there, and compute makes no outside calls
         if data.pop(gone, None) is not None:
-            print(f"loadcoach: {path}: [{gone}] is ignored. Outside services and their keys are the control node's: set them up under System > Outside on the site, "
-                  f"and put each key in a file NAME.key in its keys folder.", file=sys.stderr, flush=True)
+            logging.getLogger("owg.config").warning("%s: [%s] is ignored. Outside services and their keys are the control node's: set them up "
+                                                    "under System > Outside on the site, and put each key in a file NAME.key in its keys folder.", path, gone)
     try:
         data["places"] = model_places(data.get("models_folder", ""), data.get("places", {}), data.get("models_storage_folder", ""))
         checked_installations(data.get("engines", {}), data.get("llama_server", "llama-server"))

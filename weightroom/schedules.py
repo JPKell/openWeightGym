@@ -5,6 +5,7 @@ Only one occurrence per schedule may be open; later overlapping occurrences are 
 """
 
 from loadcoach.log import LEGACY  # the old default node, which rows and catalogues without a node name mean
+import logging
 import asyncio
 import json
 import os
@@ -383,7 +384,7 @@ class ScheduleWorker:
                 await self.tick()
             except Exception:
                 # Monitoring/maintenance must keep functioning if this store fails.
-                print('weightroom: schedule processing failed; retrying.', flush=True)
+                logging.getLogger('owg.schedules').exception('schedule processing failed; retrying')
             try:
                 await asyncio.wait_for(self.policy_changed.wait(), timeout=15)
             except asyncio.TimeoutError:

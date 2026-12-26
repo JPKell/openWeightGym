@@ -5,6 +5,7 @@ is absent, so rollback and hand edits keep working; `owg update` also renames it
 (`rename_in_file`). A retired key is ignored. Each case is said once when the file is read.
 """
 
+import logging
 import os
 import re
 import sys
@@ -25,8 +26,8 @@ BACKUP_SUFFIX = ".before-peer-nodes"
 
 
 def _say(text: str) -> None:
-    """Print one settings compatibility message to standard error."""
-    print(text, file=sys.stderr, flush=True)
+    """Log one settings compatibility message (standard error when nothing has set up logging, as in a command)."""
+    logging.getLogger("owg.settings").warning("%s", text)
 
 
 def current_names(section: dict, where: str, say=_say) -> dict:

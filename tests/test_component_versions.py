@@ -249,7 +249,7 @@ def test_configured_interval_refreshes_both_suite_and_native_versions(tmp_path, 
     versions.db.close()
 
 
-def test_background_checker_reads_live_interval_and_recovers_after_a_failed_check(tmp_path, monkeypatch, capsys):
+def test_background_checker_reads_live_interval_and_recovers_after_a_failed_check(tmp_path, monkeypatch, caplog):
     versions = Versions(tmp_path / "versions.db")
     minutes, checks, waits, sleeps = [60], [], [], []
 
@@ -275,7 +275,7 @@ def test_background_checker_reads_live_interval_and_recovers_after_a_failed_chec
     assert [every for every, _ in checks] == [3600, 30]
     assert all(path == tmp_path / "loadcoach.toml" for _, path in checks)
     assert len(waits) == 2 and sleeps == [60, 30]
-    assert "store unavailable" in capsys.readouterr().err
+    assert "store unavailable" in caplog.text
     versions.db.close()
 
 

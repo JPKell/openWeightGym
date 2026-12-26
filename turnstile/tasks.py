@@ -4,6 +4,7 @@ The control node creates every new task and schedule, on whichever node it names
 IDs the control node does not know are older records still held by a node, and keep their route there.
 """
 
+import logging
 import asyncio
 import hashlib
 import json
@@ -439,7 +440,7 @@ class TaskRecords:
         try:
             await self.publish_pending()
         except Exception:
-            print('turnstile: task evidence publication failed; retained for retry.', flush=True)
+            logging.getLogger('owg.tasks').exception('task evidence publication failed; retained for retry')
 
     async def finish(self, request, task):
         """Persist an idempotent task outcome and queue validated role evidence."""

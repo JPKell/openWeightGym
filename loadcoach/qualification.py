@@ -11,6 +11,7 @@ A failed run marks the build unqualified, which raises an operational alert (`al
 not tried again by itself on that build. Run qualification clip, or an image at the largest
 configured size, still re-qualifies it.
 """
+import logging
 import asyncio
 import hashlib
 import json
@@ -149,4 +150,4 @@ class Qualifier:
             try:
                 await self.once()
             except Exception as problem:  # noqa: BLE001 - a background check must not end; the next idle pass tries again
-                print(json.dumps({"event": "loadcoach.auto_qualify_failed", "why": type(problem).__name__}), flush=True)
+                logging.getLogger("owg.qualification").warning("automatic qualification failed: %s", type(problem).__name__)

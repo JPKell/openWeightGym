@@ -19,6 +19,7 @@ from __future__ import annotations
 from loadcoach import observability as observation, suite_app
 from loadcoach import api, suite_health
 
+import logging
 import asyncio
 import anyio
 import hashlib
@@ -1768,7 +1769,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
         try:
             file_index.update(list(paths), places())
         except OSError as problem:  # the next look puts it right
-            print(f"loadcoach: the file index could not be updated: {problem}", file=sys.stderr, flush=True)
+            logging.getLogger("owg.files").warning("the file index could not be updated: %s", problem)
 
     def in_a_place(path: str) -> bool:
         """True for a .gguf file that is there, in one of the places. Only such a file may be moved or deleted."""

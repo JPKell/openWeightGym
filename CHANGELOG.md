@@ -4,6 +4,8 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+- Background failures in the running services (schedule processing, task evidence publication, automatic qualification, component version checks, the file index, kept request texts) and the settings warnings at start-up are logged as suite JSON lines instead of printed, so they carry the severity, process and trace fields. Commands still print their output.
+
 ## 1.0.2 (2026-12-26)
 
 - Settings files hold tables only (phase 6 step 6): a machine's plain values are read only from each file's `.env` (`OWG_<FILE>__<KEY>`), with the process environment over it. A TOML file that still sets a plain key stops the program with a message naming the keys and saying to run `owg settings export-env`; `owg update` runs it itself, backing the TOML up first. Saves from the app, setting renames, pairing and the installer write plain keys to the `.env` (a changed `.env` is backed up beside it, owner-only), and Turnstile's startup explanations include the `.env` comments.

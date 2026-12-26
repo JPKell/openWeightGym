@@ -1801,13 +1801,13 @@ def hosted_service():
     service.wait()
 
 
-def test_the_hosted_section_and_service_keys_are_ignored_with_a_note_in_compute_s_settings(tmp_path, capsys):
+def test_the_hosted_section_and_service_keys_are_ignored_with_a_note_in_compute_s_settings(tmp_path, caplog):
     (tmp_path / "m.gguf").write_text("")
     local = f'gpus = ["A"]\n[models.small.flags]\nmodel = "{tmp_path}/m.gguf"\nctx-size = 1\n'
     file = tmp_path / "loadcoach.toml"
     write_settings(file, 'keys = "../keys"\n' + local + '[hosted]\nurl = "https://example.test/api/v1"\nkey_env = "K"\n')
     config = load_config(file)
-    said = capsys.readouterr().err
+    said = caplog.text
     assert "[hosted] is ignored" in said and "[keys] is ignored" in said and "control node" in said
     assert not hasattr(config, "hosted_models") and "small" in config.models
 
@@ -2604,7 +2604,7 @@ def settled(caller, ref, who, within=10):
 
 
 
-def test_settings_are_changed_from_the_site_within_what_may_be_changed(fake_llama_server, tmp_path, capsys):
+def test_settings_are_changed_from_the_site_within_what_may_be_changed(fake_llama_server, tmp_path, capsys, caplog):
     from loadcoach.settings import Changes, said
 
     file = tmp_path / "loadcoach.toml"
@@ -2651,7 +2651,7 @@ def test_settings_are_changed_from_the_site_within_what_may_be_changed(fake_llam
     again = load_config(file)
     assert (again.keep_text, again.unlogged, again.gpus, again.file["keep_text"]) == (5, True, ("GPU0",), 5)
     Changes(again.database).put("loadcoach", "keep_text", "many", "someone")
-    assert load_config(file).keep_text == 5 and "cannot be used" in capsys.readouterr().err
+    assert load_config(file).keep_text == 5 and "cannot be used" in caplog.text
     # On the machine itself: what was changed is listed, and one change is taken away.
     from loadcoach.cli import settings_command
 

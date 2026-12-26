@@ -1,5 +1,6 @@
 """Node-local installed versions, shared by Components, Spotter and the installer."""
 
+import logging
 import asyncio
 import json
 import math
@@ -187,7 +188,7 @@ class Versions:
                 self.every = interval_seconds(minutes())
                 await self.refresh(settings=settings)
             except (OSError, ValueError) as problem:
-                print(f"Component versions could not be checked: {problem}", file=sys.stderr, flush=True)
+                logging.getLogger("owg.components").warning("component versions could not be checked: %s", problem)
             # Re-read settings within a minute, even when the configured interval is longer.
             await asyncio.sleep(min(self.every, 60))
 

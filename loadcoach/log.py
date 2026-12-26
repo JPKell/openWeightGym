@@ -21,6 +21,7 @@ its oldest row goes whenever a new one comes.
 
 from __future__ import annotations
 
+import logging
 import hashlib
 import json
 import os
@@ -527,7 +528,7 @@ class Log:
         except Exception as problem:
             if not self.db.database.is_error(problem):
                 raise
-            print(f"loadcoach: could not keep the text of request {entry}: {problem}", file=sys.stderr)
+            logging.getLogger("owg.log").warning("could not keep the text of request %s: %s", entry, problem)
 
     def keep_said(self, entry: int, said: dict) -> None:
         """Keep what a request was answered, beside what it sent. Nothing happens if that is no longer kept."""
@@ -536,7 +537,7 @@ class Log:
         except Exception as problem:
             if not self.db.database.is_error(problem):
                 raise
-            print(f"loadcoach: could not keep the answer of request {entry}: {problem}", file=sys.stderr)
+            logging.getLogger("owg.log").warning("could not keep the answer of request %s: %s", entry, problem)
 
     def text_of(self, entry: int) -> dict | None:
         """What a request sent and what it was answered, if it is among those still kept in full."""
