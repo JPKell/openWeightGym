@@ -83,15 +83,9 @@ def install_image(page, origin, name, nodes):
 def benchmark_nodes(page, origin, name, nodes, benchmark):
     page.goto(origin + '/benchmarks/runs?benchmark=' + benchmark)
     page.locator('#benchmark').select_option(benchmark)
-    expect(page.locator('input[name=run-target]').first).to_be_attached(timeout=60000)
-    selected = []
-    for choice in page.locator('input[name=run-target]').all():
-        target = json.loads(choice.input_value())
-        if target['model'] == name and target['machine'] in nodes:
-            if not choice.is_checked():
-                choice.locator('xpath=..').click()
-            selected.append(target['machine'])
-    assert sorted(selected) == sorted(nodes), selected
+    expect(page.locator('[data-target-choice] input').first).to_be_attached(timeout=60000)
+    for node in nodes:
+        page.get_by_role('checkbox', name=f'Select {name} at {node}', exact=True).check()
     page.get_by_role('button', name='Review & queue', exact=True).click()
     page.get_by_role('button', name='Queue reviewed runs', exact=True).click()
     expect(page.locator('main')).to_contain_text('Queued ' + str(len(nodes)) + ' runs', timeout=60000)

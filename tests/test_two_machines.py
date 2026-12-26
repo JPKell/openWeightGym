@@ -182,7 +182,7 @@ def test_offline_navigation_reuses_metadata_without_retrying_workers(metadata_fr
     browser = TestClient(build_weightroom(WeightRoomSettings(compute='http://compute', key=own,
         data=str(tmp_path / 'web')), door(front.app, 8442)))
     browser.cookies.set('weightroom', key)
-    for path in ('/docs/web-app', '/account/appearance', '/api/v1/models', '/api/v1/tools', '/api/v1/settings?page=requests', '/benchmarks/runs',
+    for path in ('/docs/web-app', '/account/appearance', '/api/v1/models', '/api/v1/tools', '/api/v1/settings?page=requests',
                  '/api/v1/usage', '/requests?part=page', '/log?part=page'):
         response = browser.get(path)
         assert response.status_code == 200
@@ -375,11 +375,12 @@ def test_weightroom_status_controls_target_the_selected_loadcoach(tmp_path):
             time.sleep(.05)
         assert {"compute", "rig"} <= set(nodes)
         for _ in range(100):
-            benchmarks = browser.get('/benchmarks?benchmark=context').text
-            if 'aria-label="Select small at rig"' in benchmarks:
+            workspace = browser.get('/api/v1/benchmarks/runs?benchmark=context').json()['workspace']
+            targets = {(target['target']['model'], target['node']) for model in workspace['models'] for target in model['targets']}
+            if ('small', 'rig') in targets:
                 break
             time.sleep(.05)
-        assert 'aria-label="Select small at compute"' in benchmarks and 'aria-label="Select small at rig"' in benchmarks
+        assert {('small', 'compute'), ('small', 'rig')} <= targets
         results = browser.get('/api/v1/benchmarks/node-measurements?benchmark=context').json()
         assert [node['id'] for node in results['matrix']['nodes']] == ['compute', 'rig']
         assert "LoadCoach: rig." in said_by(browser.post("/control", data={"machine": "rig", "do": "clear"}))

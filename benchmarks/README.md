@@ -33,6 +33,12 @@ stores those tokens, **not the user's general API/session key**. LoadCoach reche
 submitting account's permissions before probes. Paused jobs remain unfinished batches and
 currently keep compute awake through the existing batch accounting.
 
+On **Runs**, the benchmark, Run history's search, node, outcome, page size and page are kept in
+the address, so a view can be bookmarked; **Set up again** on a finished run opens Start a run
+with its benchmark, model and node already ticked. The page refreshes every two seconds, and
+holds while a batch is being reviewed. Each benchmark keeps the batch being built for it, and a
+reviewed batch lists its runs in the model list's order.
+
 ## What the benchmarks measure
 
 Resource suites measure context fit, speed, load time or embedding resources. Quality suites

@@ -54,7 +54,7 @@ def test_legacy_browser_preferences_and_icons(desk):
         context.add_init_script("""(() => {
           const identity = """ + json.dumps(identity) + """;
           localStorage.setItem('frontdesk-theme-v1:' + identity, JSON.stringify({palette:'ocean',mode:'dark'}));
-          localStorage.setItem('frontdesk-cards-v1:' + identity, JSON.stringify({'benchmark-start':false}));
+          localStorage.setItem('frontdesk-cards-v1:' + identity, JSON.stringify({'account:delivery-status':true}));
           localStorage.setItem('frontdesk-sidebar','closed');
         })()""")
         def serve(route):
@@ -66,11 +66,11 @@ def test_legacy_browser_preferences_and_icons(desk):
         context.route('http://branding.test/**', serve)
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto('http://branding.test/benchmarks/runs')
+        page.goto('http://branding.test/account/privacy')
         engine_api.expect(page.locator('html')).to_have_attribute('data-site-theme','galaxy')
         engine_api.expect(page.locator('html')).to_have_attribute('data-bs-theme','dark')
         engine_api.expect(page.locator('html')).to_have_attribute('data-sidebar','closed')
-        engine_api.expect(page.locator('[data-card-key="benchmark-start"]')).not_to_have_attribute('open','')
+        engine_api.expect(page.locator('[data-card-key="account:delivery-status"]')).to_have_attribute('open','')
         assert 'openWeightGym' in page.title()
         assert page.locator('.navbar-brand use').get_attribute('href') == '/static/icons.svg?v=3#barbell'
         assert page.locator('link[rel="icon"]').get_attribute('href') == '/static/favicon.svg'

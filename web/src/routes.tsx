@@ -20,6 +20,7 @@ import { ModelConfiguration } from './pages/ModelConfiguration';
 import { Roles } from './pages/Roles';
 import { Apps } from './pages/Apps';
 import { Batches } from './pages/Batches';
+import { BenchmarkRuns } from './pages/BenchmarkRuns';
 import { BenchmarkResults } from './pages/BenchmarkResults';
 import { NodeMeasurements } from './pages/NodeMeasurements';
 import { BenchmarkCompare } from './pages/BenchmarkCompare';
@@ -60,6 +61,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/allowances': Allowances,
   '/apps': Apps,
   '/batches': Batches,
+  '/benchmarks/runs': BenchmarkRuns,
   '/benchmarks/results': BenchmarkResults,
   '/benchmarks/node-measurements': NodeMeasurements,
   '/benchmarks/compare': BenchmarkCompare,

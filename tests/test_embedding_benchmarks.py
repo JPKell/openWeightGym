@@ -622,7 +622,7 @@ def test_embedder_page_cards_results_and_model_page_keep_families_separate(desk,
     assert page['kind'] == 'embedding' and page['measured']['id'] == 'embedding_context'
     targets = [model['id'] for model in page['workspace']['models']]
     assert targets == ['vector-only']
-    assert '<h1 class="page-title wrap">Runs</h1>' in browser.get('/benchmarks').text
+    assert browser.get('/benchmarks', follow_redirects=False).headers['location'] == '/benchmarks/runs'
     assert 'vector-only' not in browser.get('/api/v1/benchmarks/results').text
     for kind, unit in zip(KINDS, ('tokens', 'tokens/s', '1/s')):
         data = nodes(kind='embedding', benchmark=kind)

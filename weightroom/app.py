@@ -2264,15 +2264,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             live_runs.append({'run': active, 'detail': None if isinstance(data, Response) else data})
         live = next((item['detail'] for item in live_runs if item['detail']), None)
         pagination = history_page(runs, request.query_params)
-        history_query = urlencode({'benchmark': selected['id'], 'per_page': pagination['size'],
-                                  'history_node': pagination['node'], 'outcome': pagination['outcome'], 'q': pagination['search']})
-        live_query = history_query + '&page=' + str(pagination['page']) + '&part=live'
-        return dict(_template='benchmark_live.html' if section == 'runs' and request.query_params.get('part') == 'live' else 'benchmarks.html',
+        return dict(_template='benchmarks.html',
                     section=section, benchmarks=definitions, benchmark=selected, models=models, selected_models=chosen,
                     comparisons=comparisons, columns=columns, history=filtered_history, history_filter=history_filter,
                     selected_runs=selected_runs, detail=detail, queue=queue, pagination=pagination,
                     briefing=run_briefing(detail, next((bench for bench in definitions if bench['id'] == detail['benchmark']), {})) if detail else None,
-                    history_query=history_query, live_query=live_query,
                     lanes=lanes, run_models=run_model_rows(lanes), live_runs=live_runs, selected_target=(request.query_params.get('pick_model'), request.query_params.get('pick_node')),
                     regression=regression, regression_error=regression_error,
                     latest=latest, measurement_models=measurement_models,
@@ -2287,7 +2283,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     partial='partial' in request.query_params)
 
     async def benchmark_web_page(request: Request, person: Person) -> Response:
-        """`/benchmarks/results`, `/benchmarks/node-measurements` and `/benchmarks/compare`: the React pages (phase 11). An old Results `?run=` link goes to that run's page."""
+        """`/benchmarks/runs`, `/benchmarks/results`, `/benchmarks/node-measurements` and `/benchmarks/compare`: the React pages (phase 11). An old Results `?run=` link goes to that run's page."""
         if request.url.path == '/benchmarks/results' and request.query_params.get('run'):
             return go('/benchmarks/run/' + quote(request.query_params['run'], safe=''))
         return await web_page(request, person)
@@ -2299,11 +2295,14 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         `GET /api/v1/benchmarks/node-measurements`: one resource benchmark (`benchmark`) for one model type (`kind`) on every
         compute node, with the run workspace: its targets, running work and queue.
         `GET /api/v1/benchmarks/compare`: current models (`model`) and recorded results (`run`, listed by `history_filter`) side by
-        side over the chosen benchmarks (`bench`, all unless `selection` is given), with their ranks. Instants are UTC."""
+        side over the chosen benchmarks (`bench`, all unless `selection` is given), with their ranks.
+        `GET /api/v1/benchmarks/runs`: every node's running and queued work, the run workspace for `benchmark` (with `pick_model`
+        and `pick_node` chosen), the models whose outstanding benchmarks may be queued, and the page `page` of finished runs
+        found by `q`, `history_node` and `outcome`, `per_page` (10, 25, 50 or 100) at a time. Instants are UTC."""
         from weightroom import benchmark_views
 
         section = request.path_params['section']
-        if section not in ('results', 'node-measurements', 'compare'):
+        if section not in ('results', 'node-measurements', 'compare', 'runs'):
             return suite_errors.error_response(404, 'not_found', 'No such benchmark page.')
         scoped = Request({**request.scope, 'path_params': {'section': section}}, request.receive)
         context = await benchmark_context(scoped, person)
@@ -2312,6 +2311,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return suite_errors.error_response(status, API_CODES.get(status, 'unavailable'), 'The saved benchmark results are not available.')
         if section == 'compare':
             return JSONResponse(benchmark_views.compare_payload(context), headers={'cache-control': 'no-store'})
+        if section == 'runs':
+            return JSONResponse(benchmark_views.runs_payload(context, 'stop' in person.can), headers={'cache-control': 'no-store'})
         if section == 'node-measurements':
             kinds = [kind for kind in ('llm', 'rerank', 'embedding', 'image', 'audio', 'classifier') if platform().kind_enabled(kind)]
             return JSONResponse(benchmark_views.measurements_payload(context, kinds, 'stop' in person.can), headers={'cache-control': 'no-store'})
@@ -7318,6 +7319,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/benchmarks/results", benchmark_web_page),
             route("/benchmarks/node-measurements", benchmark_web_page),
             route("/benchmarks/compare", benchmark_web_page),
+            route("/benchmarks/runs", benchmark_web_page),
             route("/benchmarks/{section}", benchmark_page),
             route("/benchmarks/{section}", benchmark_do, "POST"),
             route('/reliability', reliability_do, 'POST'),

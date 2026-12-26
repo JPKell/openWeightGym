@@ -84,11 +84,9 @@ def test_scores_exclude_media_and_run_lanes_offer_only_compatible_models(desk, t
     scores = browser.get('/api/v1/benchmarks/results').json()['heatmap']['models']
     assert 'llm-model' in scores and 'image-model' not in scores and 'audio-model' not in scores
     for benchmark in ('load', 'context', 'extraction'):
-        page = browser.get('/benchmarks/runs', params={'benchmark': benchmark})
+        page = browser.get('/api/v1/benchmarks/runs', params={'benchmark': benchmark})
         assert page.status_code == 200
-        import re
-        from html import unescape
-        choices = [json.loads(unescape(value))['model'] for value in re.findall(r'name="run-target"[^>]*value="([^"]+)"', page.text)]
+        choices = [model['id'] for model in page.json()['workspace']['models']]
         assert 'llm-model' in choices
         assert ('image-model' in choices) == (benchmark == 'load')
         assert ('audio-model' in choices) == (benchmark == 'load')
@@ -124,7 +122,7 @@ def test_benchmark_page_fetches_the_authorized_catalogue_once(desk, monkeypatch)
         return await send(self, request, **more)
 
     monkeypatch.setattr(httpx.AsyncClient, 'send', counted)
-    assert browser.get('/benchmarks').status_code == 200
+    assert browser.get('/api/v1/benchmarks/runs').status_code == 200
     assert asked.count('/v1/models') == 1, asked
 
 
@@ -135,7 +133,7 @@ def test_benchmark_pages_filter_models_before_rendering_or_comparing(desk, tmp_p
     models.put("private-model", {"flags": {"model": str(tmp_path / "private.gguf")}})
     users.change("pat", own={"models": ["visible-model"]})
     sign_in(browser, "pat")
-    for address in ["/benchmarks", "/api/v1/benchmarks/results", "/api/v1/benchmarks/node-measurements", "/benchmarks/runs", "/api/v1/benchmarks/compare?selection=1&model=private-model&model=visible-model&bench=context&bench=load"]:
+    for address in ["/api/v1/benchmarks/runs", "/api/v1/benchmarks/results", "/api/v1/benchmarks/node-measurements", "/api/v1/benchmarks/compare?selection=1&model=private-model&model=visible-model&bench=context&bench=load"]:
         page = browser.get(address)
         assert page.status_code == 200
         assert "visible-model" in page.text and "private-model" not in page.text
@@ -148,19 +146,14 @@ def test_benchmark_pages_filter_models_before_rendering_or_comparing(desk, tmp_p
     assert nodes['measured']['id'] == 'speed' and [row['id'] for row in nodes['matrix']['rows']] == ['visible-model']
     old_link = browser.get("/benchmarks?benchmark=speed&model=visible-model", follow_redirects=False)
     assert old_link.headers['location'] == '/benchmarks/results?benchmark=speed&model=visible-model'
-    runs = browser.get("/benchmarks/runs").text
-    # Shared cards include their headers in polling; remembered state restores after OOB swaps.
-    for key in ('benchmark-running', 'benchmark-start', 'benchmark-queue', 'benchmark-history'):
-        assert f'data-card-key="{key}"' in runs
-    assert "Running now" in runs and "No benchmark is running." in runs
-    again = browser.get("/benchmarks/runs?part=live").text
-    assert "<html" not in again and again.count('hx-swap-oob="outerHTML"') == 4
-    assert all(f'id="{piece}"' in runs and f'id="{piece}"' in again for piece in ("benchmark-active", "benchmark-queue", "benchmark-history"))
-    assert 'aria-label="Select visible-model at compute" disabled' in runs
+    runs = browser.get("/api/v1/benchmarks/runs").json()
+    assert runs['workspace']['running'] == [] and runs['outstanding'] == ['visible-model']
+    target = runs['workspace']['models'][0]['targets'][0]
+    assert target['target'] == {'model': 'visible-model', 'machine': 'compute'} and target['reason'] == 'Benchmark ability required'
     assert browser.get("/benchmarks/manage").status_code == 403
     assert browser.get("/benchmarks/unknown").status_code == 404
     refused = browser.post("/benchmarks/runs", data={"run-model": "visible-model", "benchmark": "context"}, headers={"referer": "http://testserver/benchmarks"})
-    assert refused.status_code == 400 and '<h1 class="page-title wrap">Runs' in refused.text and 'role="alert"' in refused.text and "Not here" not in refused.text
+    assert refused.url.path == '/benchmarks/runs' and refused.url.params['failed'] == '1' and refused.url.params['said']
 
 
 def test_runs_is_the_landing_page_and_polling_preserves_the_start_form(desk, tmp_path):
@@ -170,27 +163,21 @@ def test_runs_is_the_landing_page_and_polling_preserves_the_start_form(desk, tmp
     landing = browser.get('/benchmarks', follow_redirects=False)
     assert landing.status_code == 303 and landing.headers['location'] == '/benchmarks/runs'
     assert browser.get('/benchmarks/home').status_code == 404
-    idle = browser.get('/benchmarks').text
-    assert '<h1 class="page-title wrap">Runs</h1>' in idle and '<div id="benchmark-choice">' in idle
-    assert 'data-benchmark-rows="10"' in idle and 'class="card-heading">Start a run</h2>' in idle
+    idle = browser.get('/api/v1/benchmarks/runs').json()
+    assert idle['workspace']['running'] == [] and idle['workspace']['benchmark']['id']
     store = browser.app.state.benchmarks.state.store
     number = store.create('jordan', 'active-model', 'load')
     store.activate(number, {'fingerprint': 'fp', 'subject': {'settings': {'flags': {'ctx-size': 2048}}}, 'environment': {}})
     store.state(number, 'running')
     store.keep(number, 'load-2048-0', {'context_tokens': 2048, 'success': True, 'load_seconds': 3}, '', '')
     store.message(number, 'Newest line <script>unsafe()</script>')
-    assert '<div id="benchmark-choice" hidden>' not in browser.get('/benchmarks').text
-    for address in ('/benchmarks', '/benchmarks/runs'):
-        text = browser.get(address).text
-        assert '1 / 3 samples' in text and 'Time elapsed' in text and 'Estimated time remaining' in text
-        assert 'Newest line &lt;script&gt;unsafe()&lt;/script&gt;' in text
-        assert 'tabindex="0" aria-label="Latest benchmark log"' in text
-    refresh = browser.get('/benchmarks?part=live').text
-    assert refresh.count('hx-swap-oob="outerHTML"') == 4 and 'Running now' in refresh and 'active-model' in refresh
-    assert 'start-benchmark' not in refresh
+    running = browser.get('/api/v1/benchmarks/runs').json()['workspace']['running']
+    assert [item['run']['id'] for item in running] == [number]
+    live = running[0]['live']
+    assert (live['progress']['completed'], live['progress']['total']) == (1, 3)
+    assert live['messages'][-1]['text'] == 'Newest line <script>unsafe()</script>'  # React escapes it when drawn
     store.finish(number, 'completed')
-    assert 'No benchmark is running.' in browser.get('/benchmarks?part=live').text
-    assert 'id="benchmark-queue-scroll"' in browser.get('/benchmarks/runs').text
+    assert browser.get('/api/v1/benchmarks/runs').json()['workspace']['running'] == []
 
 
 def test_admin_can_review_definitions_and_compare_several_benchmarks(desk, tmp_path):

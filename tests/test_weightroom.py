@@ -374,14 +374,14 @@ def test_front_owned_pages_remain_available_when_every_loadcoach_is_down(desk):
     switch.off = True
     paths = (
         "/", "/account", "/account/appearance", "/account/logs", "/chat", "/collections", "/workflows",
-        "/benchmarks", "/benchmarks/runs", "/benchmarks/node-measurements?kind=embedding", "/api/v1/benchmarks/node-measurements?kind=embedding", "/benchmarks/results",
+        "/benchmarks", "/benchmarks/runs", "/api/v1/benchmarks/runs", "/benchmarks/node-measurements?kind=embedding", "/api/v1/benchmarks/node-measurements?kind=embedding", "/benchmarks/results",
         "/benchmarks/compare", "/api/v1/benchmarks/compare", "/benchmarks/manage", f"/benchmarks/run/{number}", "/usage", "/requests?completed=1", "/batches", "/log", "/reliability",
         "/status", "/telemetry", "/models", "/compute-nodes", "/chat/images", "/chat/music", "/chat/sounds", "/chat/speech", "/alerts", "/schedules", "/api/v1/schedules", "/users", "/groups", "/tools",
         "/plugins", "/plugins/activity", "/backups", "/api/v1/backups", "/databases", "/settings", "/docs",
     )
     unavailable = [(path, response.status_code) for path in paths if (response := browser.get(path)).status_code != 200]
     assert not unavailable, unavailable
-    assert "Saved benchmark results remain available" in browser.get("/benchmarks").text
+    assert "Saved benchmark results remain available" in browser.get("/api/v1/benchmarks/runs").json()["catalogue_warning"]
     assert "saved-model" in browser.get(f"/benchmarks/run/{number}").text
     # The control node keeps its last fleet inventory, so saved evidence for a model it no longer lists is historical.
     reliability = browser.get("/api/v1/reliability?fingerprints=all").json()
@@ -1327,7 +1327,7 @@ def test_a_form_that_changes_a_piece_of_its_page_names_a_piece_that_is_there(des
     browser, _, _, users, _ = desk_with_machine
     sign_in(browser, "jordan")
     # htmx takes the piece a form names out of the page that comes back. A name that is on no page would leave nothing in its place.
-    pieces = {"/account/logs": "usage", "/benchmarks/runs": "benchmark-choice"}  # fmt: skip
+    pieces = {"/account/logs": "usage"}  # fmt: skip
     for address, piece in pieces.items():
         page = browser.get(address)
         named = set(re.findall(r'hx-select="#([^"]+)"', page.text))
@@ -1354,11 +1354,9 @@ def test_every_button_result_uses_the_shared_temporary_notice():
 def test_benchmark_runs_offers_one_model_outstanding_queue(desk):
     browser, _, _ = desk
     sign_in(browser, "jordan")
-    page = browser.get("/benchmarks/runs")
-    assert page.status_code == 200
-    assert 'id="outstanding-model"' in page.text
-    assert "Queue outstanding benchmarks" in page.text
-    assert "Queues missing or outdated enabled tests." in page.text and "Current and active evidence is excluded." in page.text
+    assert browser.get("/benchmarks/runs").status_code == 200
+    page = browser.get("/api/v1/benchmarks/runs").json()
+    assert isinstance(page["outstanding"], list) and page["workspace"]["may_run"]
 
 
 def test_outstanding_partial_result_shows_queued_and_each_unavailable_plan(desk):
@@ -1375,12 +1373,12 @@ def test_outstanding_partial_result_shows_queued_and_each_unavailable_plan(desk)
 
     route.app = partial_result
     page = browser.post('/benchmarks/runs', data={'action': 'outstanding', 'model': 'small'}, follow_redirects=True)
-    assert page.status_code == 200
-    assert 'Queued 1 outstanding benchmark.' in page.text
-    assert '1 already current.' in page.text and '1 already queued or running.' in page.text
-    assert 'Environment unavailable: context at rig.' in page.text
-    assert 'Could not queue: tool_use at compute (This location does not support tool calls.).' in page.text
-    assert 'class="alert alert-warning d-block said said-box" role="alert"' in page.text
+    said = page.url.params['said']
+    assert page.status_code == 200 and page.url.path == '/benchmarks/runs' and page.url.params['partial'] == '1'
+    assert 'Queued 1 outstanding benchmark.' in said
+    assert '1 already current.' in said and '1 already queued or running.' in said
+    assert 'Environment unavailable: context at rig.' in said
+    assert 'Could not queue: tool_use at compute (This location does not support tool calls.).' in said
 
 
 def test_compute_service_actions_and_system_logs(desk_with_machine):

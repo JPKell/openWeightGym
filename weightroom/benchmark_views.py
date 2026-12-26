@@ -574,3 +574,27 @@ def compare_payload(context: dict[str, Any]) -> dict[str, Any]:
                      'rank_count': column.get('rank_count', 0), 'rank_missing': bool(column.get('rank_missing')), 'ranks': column.get('ranks', {}),
                      'results': {bench: result_view(run) for bench, run in column['results'].items()}} for column in context['columns']],
     }
+
+
+def runs_payload(context: dict[str, Any], may_stop: bool) -> dict[str, Any]:
+    """`GET /api/v1/benchmarks/runs`: every node with its running and queued work, the run workspace, the models that may have
+    their outstanding benchmarks queued, and one page of the finished-run history with its filters. Instants are UTC."""
+    from weightroom.request_views import instant
+
+    pagination = context['pagination']
+    return {
+        'catalogue_warning': context['catalogue_warning'], 'inventory_warning': context['inventory_warning'],
+        'nodes': [{'name': node['name'], 'state': node['state'], 'hostname': node['hostname'], 'models': len(node['choices']),
+                   'running': node['running'], 'queued': node['queued']} for node in context['lanes']],
+        'outstanding': list(dict.fromkeys(model['id'] for model in context['models'] if 'native_probes' not in (caps := model.get('capabilities') or {})
+                                          or caps['native_probes'] or caps.get('load_probes'))),
+        'workspace': workspace_payload(context, may_stop),
+        'history': {
+            'runs': [{'id': run['id'], 'state': run['state'], 'model': run['model'], 'location': run.get('location') or '',
+                      'benchmark': run['benchmark'], 'version': run.get('version', 1), 'started': instant(run.get('started')),
+                      'reason': run.get('reason') or '', 'result': result_view(run)} for run in pagination['items']],
+            'page': pagination['page'], 'pages': pagination['pages'], 'per_page': pagination['size'],
+            'total': pagination['total'], 'all_total': pagination['all_total'],
+            'q': pagination['search'], 'node': pagination['node'], 'outcome': pagination['outcome'],
+        },
+    }

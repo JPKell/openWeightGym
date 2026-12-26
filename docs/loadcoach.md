@@ -4128,8 +4128,7 @@ HTTP 200; the active user-service process predates the deployment backup, confir
 restart during delivery. These live checks verify delivery, while
 the interaction checks used isolated apps in Chromium.
 
-One thing follows from pieces being put in after the page was loaded. `benchmarks.js` finds the tick
-boxes each time they are used, not once when the page opens. And htmx keeps no copy of a page
+One thing follows from pieces being put in after the page was loaded. htmx keeps no copy of a page
 for the Back button, which one line in `frame.html` tells it: going back loads the page again,
 so nothing that was on a page is left in the browser's store.
 
@@ -6181,8 +6180,7 @@ HTTP 200; the active user-service process predates the deployment backup, confir
 restart during delivery. These live checks verify delivery, while
 the interaction checks used isolated apps in Chromium.
 
-One thing follows from pieces being put in after the page was loaded. `benchmarks.js` finds the tick
-boxes each time they are used, not once when the page opens. And htmx keeps no copy of a page
+One thing follows from pieces being put in after the page was loaded. htmx keeps no copy of a page
 for the Back button, which one line in `frame.html` tells it: going back loads the page again,
 so nothing that was on a page is left in the browser's store.
 
@@ -9813,19 +9811,19 @@ it was.
 | `/benchmarks/compare` | Multiple current models or recorded fingerprint/engine/machine identities, with models in columns and selected benchmark KPIs in rows |
 | `/benchmarks/manage` | Saved enabled flags and score formulas, available operands, and installed IFEval details; requires `manage-settings` |
 
-`/benchmarks/runs` is four cards that open and close: **Running**, **Start a run** and
-**Benchmark queue**, open at first, and **Run history**, closed. Every two seconds the page
-asks `/benchmarks/runs?part=live` and is answered with `benchmark_live.html`: the insides of
-Running, the queue and the history, each marked `hx-swap-oob` so that htmx puts it in the place
-of the one with its id. The cards themselves are never put in again, so one that was closed
-stays closed and the ticks in Start a run are kept. The three insides are
-`benchmark_active.html`, `benchmark_queue.html` and `benchmark_history.html`, which the page
-and the answer both include. The Files page does the same.
+`/benchmarks/runs` is a React page (phase 11): every node's work, then **Start a run** beside
+**Running now** and the **Benchmark queue** (the run workspace it shares with Node measurements),
+**Queue every outstanding benchmark for a model**, and **Run history**. It reads
+`GET /api/v1/benchmarks/runs` every two seconds, holding while a batch is being reviewed; a
+refresh changes values in place, so the ticks in Start a run, an unsent history search and selected
+text are kept. Queueing and the run controls are still the `POST /benchmarks/runs` and
+`POST /benchmarks/control` forms, which answer with a redirect back to the page.
 
 A benchmark form that compute refuses, such as Start a run with no model ticked, does not give
 the "Not here" page. `benchmark_do` answers with a redirect to the page the form is on, read
 from the `Referer` header and used only when it is a `/benchmarks` address, with `failed=1` and
-compute's reason in `said`. The browser never follows it: see the next part.
+compute's reason in `said`. On the Jinja Manage page the browser never follows it: see the next
+part. The React pages follow it and show the reason.
 
 #### A refused form keeps what was typed
 

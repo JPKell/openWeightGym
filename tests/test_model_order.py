@@ -60,7 +60,7 @@ def test_the_sort_order_is_set_on_a_models_page_and_every_list_follows_it(desk, 
     run = store.create("jordan", "zebra", "extraction")
     store.activate(run, {"fingerprint": "saved", "subject": {}, "environment": {}})
     store.finish(run, "completed")
-    start = browser.get("/benchmarks/runs?benchmark=extraction").text.split('id="benchmark-models"', 1)[1]
+    start = [one["id"] for one in browser.get("/api/v1/benchmarks/runs?benchmark=extraction").json()["workspace"]["models"]]
     assert start.index("zebra") < start.index("apple") < start.index("mango")
 
     change_model(browser, "/models/zebra", form)  # the box left empty puts it back at 10, where every model starts

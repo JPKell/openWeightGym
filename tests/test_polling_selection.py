@@ -44,74 +44,33 @@ def test_status_refreshes_its_data_without_replacing_selected_text(desk_with_mac
         browser.close()
 
 
-@pytest.mark.parametrize('address,selected,refreshing', [
-    # Files is React (phase 11): its polling leaves the page's elements in place, so a selection there stays.
-    ('/benchmarks/runs', '#benchmark-active', '#benchmark-active'),
-    ('/benchmarks/runs', '#benchmark-queue td', '#benchmark-queue'),
-    ('/benchmarks/runs', '#benchmark-history td', '#benchmark-history'),
-])
-def test_other_tables_defer_polling_and_resume(desk_with_machine, tmp_path, address, selected, refreshing):
+@pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
+@pytest.mark.parametrize('selected', ['#benchmark-active a', '#benchmark-history td'])
+def test_runs_refreshes_its_tables_without_replacing_selected_text(desk_with_machine, tmp_path, selected):
+    """Runs is a React page (phase 11): its two-second refresh changes values in place, so a selection survives it."""
     server, _, _, _, _ = desk_with_machine
     folder = tmp_path / 'models'; folder.mkdir()
     model = gguf(folder / 'fixture.gguf', general__name='Selection fixture')
     Models(str(tmp_path/'loadcoach.db')).put('fixture', {'gpus': 0, 'flags': {'model': model, 'ctx-size': 2048}})
-    Log(str(tmp_path/'loadcoach.db')).add('request', 'asked', 'jordan', model='fixture')
-    partial = folder / 'acme--fixture'; partial.mkdir()
-    (partial / 'download.gguf.part').write_bytes(b'partial download')
-    # Seed a running record without submitting work or invoking an inference engine.
+    # Seed a running and a finished record without submitting work or invoking an inference engine.
     store = server.app.state.benchmarks.state.store
-    number = store.create('jordan', 'fixture', 'load')
-    store.activate(number, {'fingerprint': 'fp', 'subject': {'settings': {}}, 'environment': {}})
-    store.state(number, 'running')
+    for state in ('completed', 'running'):
+        number = store.create('jordan', 'fixture', 'load')
+        store.activate(number, {'fingerprint': 'fp', 'subject': {'settings': {}}, 'environment': {}})
+        store.state(number, state)
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test' + address)
-        playwright.expect(page.locator('#strip .strip')).to_be_visible()
+        page.goto('http://console.test/benchmarks/runs')
+        playwright.expect(page.locator(selected).first).to_be_visible()
         text = select_text(page, selected)
         assert text
-        page.evaluate('''selector => {
-            window.selectedSection=document.querySelector(selector);
-            window.priorStrip=document.querySelector('#strip .strip');
-        }''', refreshing)
-        page.wait_for_function("document.querySelector('#strip .strip') !== window.priorStrip", timeout=6000)
+        page.evaluate('selector => { window.selectedCell = document.querySelector(selector); }', selected)
+        for _ in range(2):
+            with page.expect_response(lambda answer: '/api/v1/benchmarks/runs' in answer.url):
+                pass
         assert page.evaluate('getSelection().toString()') == text
-        assert page.evaluate('selector => document.querySelector(selector) === window.selectedSection', refreshing)
-        page.evaluate('getSelection().removeAllRanges()')
-        page.wait_for_function('selector => document.querySelector(selector) !== window.selectedSection', arg=refreshing, timeout=7000)
+        assert page.evaluate('selector => document.querySelector(selector) === window.selectedCell', selected)
         assert not errors
-        browser.close()
-
-
-@pytest.mark.parametrize('oob', [None, 'innerHTML:#benchmark-history', 'data'])
-def test_undeclared_oob_response_preserves_inflight_selection(desk, oob):
-    server, _, _ = desk
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        page = None
-        intercepted = []
-        def capture(route, path):
-            if path.startswith('/benchmarks/runs?') and 'part=live' in path:
-                if not intercepted:
-                    intercepted.append(select_text(page, '#benchmark-history td'))
-                if oob:
-                    attribute = 'data-hx-swap-oob="true"' if oob == 'data' else f'hx-swap-oob="{oob}"'
-                    route.fulfill(content_type='text/html', body=f'<div id="benchmark-history" {attribute}><table><tr><td>Updated history</td></tr></table></div>')
-                    return True
-            return False
-        browser, page = browser_context(engine, server, capture=capture)
-        page.goto('http://console.test/benchmarks/runs')
-        page.evaluate('''() => {
-            document.querySelector('[data-benchmark-poller]').removeAttribute('data-refresh-companions');
-            window.priorCell=document.querySelector('#benchmark-history td');
-            document.addEventListener('htmx:afterRequest',event => {
-                if (event.detail.requestConfig?.path.includes('part=live')) window.pollCompleted=true;
-            });
-        }''')
-        page.wait_for_function('window.pollCompleted === true', timeout=5000)
-        assert intercepted and page.evaluate('getSelection().toString()') == intercepted[0]
-        assert page.evaluate("document.querySelector('#benchmark-history td') === window.priorCell")
-        page.evaluate('getSelection().removeAllRanges()')
-        page.wait_for_function("document.querySelector('#benchmark-history td') !== window.priorCell", timeout=5000)
         browser.close()

@@ -83,31 +83,30 @@ def test_cards_survive_navigation_oob_refresh_accounts_and_sample_anchors(desk, 
         page.goto('http://benchmark.test/benchmarks/runs')
         for section in ('benchmark-start', 'benchmark-active', 'benchmark-queue', 'benchmark-history'):
             playwright.expect(page.locator('#' + section)).to_be_visible()
-            assert page.locator('#' + section).evaluate('(el) => el.tagName') == 'SECTION'
         assert page.locator('#outstanding-model').count() == 1
         page.locator('summary').filter(has_text='Queue every outstanding benchmark').click()
         playwright.expect(page.get_by_role('button', name='Queue outstanding benchmarks')).to_be_enabled()
-        page.evaluate("window.priorHistory = document.querySelector('#benchmark-history')")
-        page.wait_for_function("document.querySelector('#benchmark-history') !== window.priorHistory", timeout=7000)
+        with page.expect_response(lambda response: '/api/v1/benchmarks/runs' in response.url, timeout=7000):
+            pass  # a refresh comes every two seconds and leaves the page's parts in place
         assert page.locator('#benchmark-active').count() == 1
         assert page.locator('#benchmark-queue').count() == 1
         playwright.expect(page.locator('#benchmark-history')).to_be_visible()
         page.reload()
         playwright.expect(page.locator('#benchmark-start')).to_be_visible()
         page.select_option('#benchmark', 'abstention')
-        playwright.expect(page.locator('#start-benchmark input')).to_have_value('abstention')
-        page.locator('#benchmark-models input[name="run-target"]:enabled').first.check()
+        playwright.expect(page.locator('#benchmark')).to_have_value('abstention')
+        page.locator('#benchmark-models [data-target-choice] input:enabled').first.check()
         playwright.expect(page.locator('[data-selected-count]')).to_have_text('1 run selected')
         page.select_option('#benchmark', 'abstention')
-        playwright.expect(page.locator('#start-benchmark input')).to_have_value('abstention')
+        playwright.expect(page.locator('#benchmark')).to_have_value('abstention')
         page.select_option('#benchmark', 'hierarchy')
-        playwright.expect(page.locator('#start-benchmark input')).to_have_value('hierarchy')
+        playwright.expect(page.locator('#benchmark')).to_have_value('hierarchy')
         page.select_option('#benchmark', 'reasoning')
-        playwright.expect(page.locator('#start-benchmark input')).to_have_value('reasoning')
+        playwright.expect(page.locator('#benchmark')).to_have_value('reasoning')
         page.select_option('#benchmark', 'turns')
-        playwright.expect(page.locator('#start-benchmark input')).to_have_value('turns')
+        playwright.expect(page.locator('#benchmark')).to_have_value('turns')
         page.select_option('#benchmark', 'load')
-        playwright.expect(page.locator('#start-benchmark input')).to_have_value('load')
+        playwright.expect(page.locator('#benchmark')).to_have_value('load')
         page.locator('#benchmark-history a[href="/benchmarks/run/' + run + '"]').click()
         playwright.expect(page).to_have_url('http://benchmark.test/benchmarks/run/' + run)
         page.locator('a[href="#sample-1"]').click()
@@ -171,7 +170,7 @@ def test_cards_survive_navigation_oob_refresh_accounts_and_sample_anchors(desk, 
         assert 'history_filter=quants' in page.url
         sign_in(server, 'pat')
         page.goto('http://benchmark.test/benchmarks/runs')
-        playwright.expect(page.locator('[data-card-key="benchmark-start"]')).to_be_visible()
+        playwright.expect(page.locator('#benchmark-start')).to_be_visible()
         page.set_viewport_size({'width': 390, 'height': 844})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.screenshot(path=str(images / 'mobile.png'))
@@ -264,13 +263,13 @@ def test_history_pages_survive_live_polling(desk, tmp_path):
         page = context.new_page()
         context.route('http://benchmark.test/**', lambda route: serve_browser_request(server, 'http://benchmark.test', route))
         page.goto('http://benchmark.test/benchmarks/runs?benchmark=extraction')
-        summary = page.locator('#benchmark-history p.small').first
+        summary = page.locator('[data-history-count]')
         for label, number in (('Next', 2), ('Next', 3), ('Previous', 2)):
             page.locator('#benchmark-history nav a', has_text=label).click()
             playwright.expect(summary).to_contain_text(f'Page {number} / 3')
-            with page.expect_response(lambda response: 'part=live' in response.url, timeout=15000) as poll:
+            with page.expect_response(lambda response: '/api/v1/benchmarks/runs' in response.url, timeout=15000) as poll:
                 pass
-            assert f'page={number}&' in poll.value.url
+            assert f'page={number}' in poll.value.url
             page.wait_for_timeout(100)
             playwright.expect(summary).to_contain_text(f'Page {number} / 3')
         browser.close()

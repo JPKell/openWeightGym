@@ -3,26 +3,12 @@
 import json
 
 import pytest
-from html.parser import HTMLParser
 from starlette.responses import JSONResponse
 from starlette.routing import request_response
 
 from loadcoach.models import Models
 from test_weightroom import desk, sign_in  # noqa: F401
 from weightroom.benchmark_views import run_lanes, history_page
-
-
-class Tags(HTMLParser):
-    def __init__(self, html):
-        super().__init__()
-        self.tags = []
-        self.feed(html)
-
-    def handle_starttag(self, tag, attrs):
-        self.tags.append((tag, dict(attrs)))
-
-    def with_attribute(self, name):
-        return [attrs for _, attrs in self.tags if name in attrs]
 
 
 @pytest.fixture
@@ -72,22 +58,29 @@ def fleet(desk, tmp_path, monkeypatch):
     return server, library, users, state
 
 
+def runs(server, **params):
+    """The Runs page's data, as the React page reads it."""
+    response = server.get('/api/v1/benchmarks/runs', params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 def test_inventory_keeps_empty_offline_disabled_and_front_nodes_without_leaking_models(fleet):
     server, _, users, state = fleet
     users.change('pat', own={'models': ['local-model']})
     sign_in(server, 'pat')
-    response = server.get('/benchmarks/runs?benchmark=extraction')
-    soup = Tags(response.text)
+    assert server.get('/benchmarks/runs?benchmark=extraction').status_code == 200
+    data = runs(server, benchmark='extraction')
     expected = {'front', 'compute', 'rig', 'empty', 'offline', 'disabled'}
-    assert {node['data-benchmark-node'] for node in soup.with_attribute('data-benchmark-node')} == expected
-    assert {node['data-machine-lane'] for node in soup.with_attribute('data-machine-lane')} == expected
-    assert 'private-model' not in response.text and 'monitor-only' not in response.text
-    assert {json.loads(box['value'])['machine'] for box in [attrs for tag, attrs in soup.tags if tag == 'input' and attrs.get('name') == 'run-target']} == {'compute', 'rig'}
-    assert all('disabled' in box for box in [attrs for tag, attrs in soup.tags if tag == 'input' and attrs.get('name') == 'run-target'])
+    assert {node['name'] for node in data['nodes']} == expected
+    assert {node['name'] for node in data['workspace']['nodes']} == expected
+    assert 'private-model' not in json.dumps(data) and 'monitor-only' not in json.dumps(data)
+    targets = [target for model in data['workspace']['models'] for target in model['targets']]
+    assert {target['target']['machine'] for target in targets} == {'compute', 'rig'}
+    assert all(target['reason'] for target in targets)  # pat may not run benchmarks
     state['empty'] = True
-    empty = server.get('/benchmarks/runs').text
-    assert 'No compatible models available here.' in empty
-    assert len(Tags(empty).with_attribute('data-machine-lane')) == 6
+    empty = runs(server)
+    assert empty['workspace']['models'] == [] and len(empty['workspace']['nodes']) == 6
 
 
 def test_malformed_targets_never_reach_submission_or_fall_back_to_models(fleet, monkeypatch):
@@ -102,7 +95,8 @@ def test_malformed_targets_never_reach_submission_or_fall_back_to_models(fleet, 
     monkeypatch.setattr(route, 'app', request_response(submit))
     for invalid in ('invalid JSON', '[]', 'null', '{"model":"local-model","machine":4}'):
         response = server.post('/benchmarks/runs', data={'benchmark': 'load', 'run-target': [json.dumps({'model': 'local-model', 'machine': 'compute'}), invalid], 'run-model': 'local-model'})
-        assert response.status_code == 400 and 'No runs were submitted.' in response.text
+        assert response.url.path == '/benchmarks/runs' and response.url.params['failed'] == '1'
+        assert 'No runs were submitted.' in response.url.params['said'] and response.url.params['benchmark'] == 'load'
     assert calls == []
 
 
@@ -117,10 +111,12 @@ def test_page_reports_partial_deduplicated_and_pending_batches(fleet, monkeypatc
     monkeypatch.setattr(route, 'app', request_response(submit))
     form = {'benchmark': 'load', 'run-target': json.dumps({'model': 'local-model', 'machine': 'compute'})}
     response = server.post('/benchmarks/runs', data=form)
-    assert response.status_code == 200 and 'Queued 1 run.' in response.text and 'local-model at rig: Node refused' in response.text
+    said = response.url.params['said']
+    assert response.status_code == 200 and response.url.params['partial'] == '1'
+    assert 'Queued 1 run.' in said and 'local-model at rig: Node refused' in said
     result.clear(); result.update({'runs': [], 'active': [{'run': 'accepted'}], 'pending': [{'run': 'pending'}]})
-    response = server.post('/benchmarks/runs', data=form)
-    assert 'Queued 0 runs.' in response.text and '1 already queued or running' in response.text and '1 task acknowledgements pending' in response.text
+    said = server.post('/benchmarks/runs', data=form).url.params['said']
+    assert 'Queued 0 runs.' in said and '1 already queued or running' in said and '1 task acknowledgements pending' in said
 
 
 def test_live_detail_outage_keeps_running_summary_queue_and_setup(fleet):
@@ -130,14 +126,9 @@ def test_live_detail_outage_keeps_running_summary_queue_and_setup(fleet):
     store.activate(number, {'fingerprint': 'recorded', 'subject': {}, 'environment': {}})
     store.state(number, 'running')
     state['detail_error'] = True
-    response = server.get('/benchmarks/runs')
-    assert response.status_code == 200
-    soup = Tags(response.text)
-    active = response.text.split('id="benchmark-active"', 1)[1].split('id="benchmark-queue"', 1)[0]
-    assert number in active and 'Live details could not be refreshed' in active
-    assert not soup.with_attribute('data-queued-run')
-    assert 'id="benchmark-choice"' in response.text and 'id="benchmark-history"' in response.text
-
+    work = runs(server)['workspace']
+    assert [(item['run']['id'], item['live']) for item in work['running']] == [(number, None)]
+    assert work['queue'] == [] and work['models']
 
 
 def test_history_filters_and_lane_evidence_are_node_specific():
@@ -169,44 +160,42 @@ def test_browser_lanes_review_polling_filters_and_narrow_layouts(fleet, monkeypa
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/benchmarks/runs?benchmark=load')
         for theme in ('light', 'dark'):
-            page.evaluate('(theme) => { document.documentElement.dataset.bsTheme = theme; }', theme)
+            page.emulate_media(color_scheme=theme)
             for width in (1440, 390, 320):
                 page.set_viewport_size({'width': width, 'height': 1000})
-                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, theme)
                 for node in ('front', 'compute', 'rig', 'empty', 'offline', 'disabled'):
                     playwright.expect(page.locator(f'[data-machine-lane="{node}"]')).to_be_visible()
-                assert page.evaluate('''() => {
-                    const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
-                    return ids.length === new Set(ids).size;
-                }''')
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, theme)
+                assert page.evaluate("() => { const ids = [...document.querySelectorAll('[id]')].map(el => el.id); return ids.length === new Set(ids).size; }")
         page.set_viewport_size({'width': 1440, 'height': 1000})
-        page.locator('[data-model-search]').fill('local')
-        page.locator('[data-select-node="compute"]').check()
-        playwright.expect(page.get_by_role('checkbox', name='Select local-model at compute', exact=True)).to_be_checked()
+        page.get_by_label('Find a model').fill('local')
+        page.get_by_role('checkbox', name='Select all models on compute', exact=True).check()
+        box = page.get_by_role('checkbox', name='Select local-model at compute', exact=True)
+        playwright.expect(box).to_be_checked()
         playwright.expect(page.locator('[data-selected-count]')).to_have_text('1 run selected')
+        # Each benchmark keeps the batch being built for it.
         page.select_option('#benchmark', 'extraction')
-        playwright.expect(page.locator('#start-benchmark [name=benchmark]')).to_have_value('extraction')
+        playwright.expect(page.locator('[data-selected-count]')).to_have_text('0 runs selected')
         page.select_option('#benchmark', 'load')
-        playwright.expect(page.locator('#start-benchmark [name=benchmark]')).to_have_value('load')
-        playwright.expect(page.get_by_role('checkbox', name='Select local-model at compute', exact=True)).to_be_checked()
+        playwright.expect(page.locator('#benchmark')).to_have_value('load')
+        playwright.expect(box).to_be_checked()
         page.locator('[data-queue-selected]').click()
-        playwright.expect(page.locator('#benchmark-review')).to_be_visible()
-        playwright.expect(page.locator('[data-review-rows] tr')).to_have_count(1)
+        playwright.expect(page.get_by_role('table', name='Exact run targets').locator('tbody tr')).to_have_count(1)
         assert submitted == []
         page.keyboard.press('Escape')
-        page.evaluate("window.priorHistory = document.querySelector('#benchmark-history')")
-        page.wait_for_function("document.querySelector('#benchmark-history') !== window.priorHistory", timeout=7000)
-        playwright.expect(page.get_by_role('checkbox', name='Select local-model at compute', exact=True)).to_be_checked()
+        # Refreshes (every two seconds) keep the batch and an unsent history search.
         page.locator('#history-search').fill('not yet submitted')
-        page.evaluate("window.priorHistory = document.querySelector('#benchmark-history')")
-        page.wait_for_timeout(2300)
-        assert page.evaluate("document.querySelector('#benchmark-history') === window.priorHistory")
+        page.wait_for_timeout(2500)
+        playwright.expect(box).to_be_checked()
         playwright.expect(page.locator('#history-search')).to_have_value('not yet submitted')
-        page.locator('#benchmark-history button[type=submit]').click()
+        page.get_by_role('button', name='Filter history', exact=True).click()
+        playwright.expect(page.locator('[data-history-count]')).to_contain_text('0 matching')
+        assert 'q=not+yet+submitted' in page.url
         playwright.expect(page.locator('#history-search')).to_have_value('not yet submitted')
+        playwright.expect(box).to_be_checked()
         page.locator('[data-queue-selected]').click()
         page.locator('[data-confirm-batch]').click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Queued 1 run.')
+        playwright.expect(page.locator('[data-said]')).to_contain_text('Queued 1 run.')
         assert submitted == [{'benchmark': 'load', 'targets': [{'model': 'local-model', 'machine': 'compute'}]}]
         page.screenshot(path=str(tmp_path / 'machine-lanes.png'), full_page=True)
         assert not errors
@@ -242,55 +231,52 @@ def test_run_studio_bounds_large_catalogues_and_reviews_hidden_targets(fleet, mo
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/benchmarks/runs?benchmark=load')
         playwright.expect(page.locator('[data-model-row]')).to_have_count(model_count)
-        playwright.expect(page.locator('input[name="run-target"]')).to_have_count(model_count * 2)
-        backgrounds = []
+        playwright.expect(page.locator('[data-target-choice] input')).to_have_count(model_count * 2)
+        queue = page.get_by_role('region', name='Benchmark queue')
         for theme in ('light', 'dark'):
             page.emulate_media(color_scheme=theme)
-            playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme', theme)
-            backgrounds.append(page.locator('html').evaluate('(el) => getComputedStyle(el).backgroundColor'))
             for width in (1440, 1024, 390, 320):
                 page.set_viewport_size({'width': width, 'height': 1000})
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (model_count, theme, width)
                 assert page.locator('#benchmark-models').evaluate('(el) => el.clientHeight <= 482 && el.scrollHeight > el.clientHeight')
-                assert page.locator('#benchmark-queue-scroll').evaluate('(el) => el.clientHeight <= 422 && el.scrollHeight > el.clientHeight')
-                assert page.locator('#benchmark-queue-scroll').evaluate('(el) => el.scrollWidth <= el.clientWidth')
+                assert queue.evaluate('(el) => el.clientHeight <= 422 && el.scrollHeight > el.clientHeight')
                 for node in ('front', 'compute', 'rig', 'empty', 'offline', 'disabled'):
                     playwright.expect(page.locator(f'[data-benchmark-node="{node}"]')).to_be_visible()
-                    playwright.expect(page.locator(f'[data-select-node="{node}"]')).to_be_visible()
+                    playwright.expect(page.locator(f'[data-machine-lane="{node}"]')).to_be_visible()
                 if width == 1440:
                     setup = page.locator('#benchmark-choice').bounding_box()
-                    monitor = page.locator('.benchmark-monitor').bounding_box()
+                    monitor = page.locator('aside[aria-label="Running benchmarks and queue"]').bounding_box()
                     assert setup['x'] + setup['width'] <= monitor['x'] + 1
                     assert abs(setup['y'] - monitor['y']) <= 1
                     assert page.locator('[data-model-row]').first.evaluate('(el) => el.getBoundingClientRect().height') <= 100
                 page.screenshot(path=str(tmp_path / f'studio-{model_count}-{theme}-{width}.png'), full_page=True)
-        assert backgrounds[0] != backgrounds[1]
         page.set_viewport_size({'width': 1440, 'height': 1000})
         page.locator('#benchmark-models').evaluate('(el) => { el.scrollTop = 200; }')
-        page.wait_for_function('''() => {
+        page.wait_for_function("""() => {
             const list = document.querySelector('#benchmark-models');
             return Math.abs(list.querySelector('thead').getBoundingClientRect().top - list.getBoundingClientRect().top) <= 1;
-        }''')
+        }""")
         page.get_by_role('checkbox', name=f'Select {names[0]} at rig', exact=True).check()
         first = page.get_by_role('checkbox', name=f'Select eligible nodes for {names[0]}', exact=True)
         assert first.evaluate('(el) => el.indeterminate')
         first.check()
         playwright.expect(page.locator('[data-selected-count]')).to_have_text('2 runs selected')
-        page.locator('[data-model-search]').fill('no matching model')
-        playwright.expect(page.locator('[data-model-empty]')).to_be_visible()
-        playwright.expect(page.locator('[data-select-models]')).to_be_disabled()
+        page.get_by_label('Find a model').fill('no matching model')
+        playwright.expect(page.get_by_text('No models match this search.')).to_be_visible()
+        visible = page.get_by_role('checkbox', name='Select all visible models', exact=True)
+        playwright.expect(visible).to_be_disabled()
         playwright.expect(page.locator('[data-selection-note]')).to_contain_text('2 selected outside this search')
-        page.locator('[data-model-search]').fill(names[-1])
+        page.get_by_label('Find a model').fill(names[-1])
         playwright.expect(page.locator('[data-model-count]')).to_have_text(f'1 of {model_count} models')
         playwright.expect(page.locator('[data-machine-lane="compute"] [data-node-count]')).to_have_text('1')
-        page.locator('[data-select-models]').check()
-        page.locator('[data-select-node="compute"]').uncheck()
+        visible.check()
+        page.get_by_role('checkbox', name='Select all models on compute', exact=True).uncheck()
         playwright.expect(page.locator('[data-selected-count]')).to_have_text('3 runs selected')
         page.locator('[data-queue-selected]').click()
-        playwright.expect(page.locator('[data-review-rows] tr')).to_have_count(3)
+        playwright.expect(page.get_by_role('table', name='Exact run targets').locator('tbody tr')).to_have_count(3)
         assert submitted == []
         page.locator('[data-confirm-batch]').click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Queued 1 run.')
+        playwright.expect(page.locator('[data-said]')).to_contain_text('Queued 1 run.')
         assert submitted == [{'benchmark': 'load', 'targets': [
             {'model': names[0], 'machine': 'compute'}, {'model': names[0], 'machine': 'rig'},
             {'model': names[-1], 'machine': 'rig'}]}]

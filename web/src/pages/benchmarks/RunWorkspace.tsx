@@ -80,9 +80,9 @@ function StartRun({ workspace, back, action, onBenchmark, onReview }: {
   const visible = models.filter((model) => model.id.toLocaleLowerCase().includes(query));
   const eligible = (targets: Target[]) => targets.filter((target) => !target.reason);
   const shownTargets = eligible(visible.flatMap((model) => model.targets));
-  // Only targets that still exist and may still be chosen count: polling can retire one that was picked.
-  const all = new Map(eligible(models.flatMap((model) => model.targets)).map((target) => [key(target), target]));
-  const selected = [...chosen].filter((name) => all.has(name)).map((name) => all.get(name)!);
+  // Only targets that still exist and may still be chosen count: polling can retire one that was picked. They are
+  // reviewed and sent in the list's order (model, then node), whatever order they were ticked in.
+  const selected = eligible(models.flatMap((model) => model.targets)).filter((target) => chosen.has(key(target)));
   const hidden = selected.filter((target) => !shownTargets.includes(target)).length;
   const mayQueue = workspace.may_run && benchmark.enabled;
 
@@ -144,7 +144,7 @@ function StartRun({ workspace, back, action, onBenchmark, onReview }: {
         <div ref={list} id="benchmark-models" className="max-h-[28rem] overflow-auto rounded-md border border-border" tabIndex={0} role="region"
           aria-label="Models and node targets" aria-describedby="benchmark-list-hint">
           <table className="w-full border-collapse text-sm">
-            <thead><tr className="sticky top-0 z-10 border-b border-border bg-surface text-left">
+            <thead className="sticky top-0 z-10 bg-surface"><tr className="border-b border-border text-left">
               <th scope="col" className="px-2 py-2"><label className="flex items-center gap-2">
                 <TriCheck {...state(shownTargets)} aria-label="Select all visible models" onChange={(on) => change(shownTargets, on)} />Model</label></th>
               <th scope="col" className="px-2 py-2">Run on / saved score</th>
