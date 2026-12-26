@@ -23,7 +23,8 @@ def test_cold_settings_and_files_are_accessible_without_compute(desk, front_sett
     compute.front.state.console_settings.enabled = front_settings
     sign_in(browser, 'jordan')
     for path in ('/files', '/settings', '/compute-nodes', '/users', '/groups', '/tools',
-                 '/plugins', '/system/voice', '/system/audio', '/settings/image', '/models'):
+                 '/plugins', '/system/voice', '/system/audio', '/settings/image', '/models',
+                 '/api/v1/plugins', '/api/v1/system/audio'):
         response = browser.get(path)
         assert response.status_code == 200, (path, response.status_code, response.text[:500])
         assert 'Something went wrong' not in response.text

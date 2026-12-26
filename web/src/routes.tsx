@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { Alerts } from './pages/Alerts';
 import { Allowances } from './pages/Allowances';
+import { AudioSettings } from './pages/AudioSettings';
 import { Apps } from './pages/Apps';
 import { Batches } from './pages/Batches';
 import { BenchmarkResults } from './pages/BenchmarkResults';
@@ -15,6 +16,7 @@ import { EventLog } from './pages/EventLog';
 import { Fingerprints } from './pages/Fingerprints';
 import { LogEntry } from './pages/LogEntry';
 import { PluginLogs } from './pages/PluginLogs';
+import { PLUGIN, Plugins } from './pages/Plugins';
 import { Reliability } from './pages/Reliability';
 import { Request } from './pages/Request';
 import { Requests } from './pages/Requests';
@@ -52,6 +54,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/fingerprints': Fingerprints,
   '/groups': Groups,
   '/log': EventLog,
+  '/plugins': Plugins,
   '/plugins/activity': PluginLogs,
   '/reliability': Reliability,
   '/requests': Requests,
@@ -68,6 +71,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/settings/security': Settings,
   '/settings/video': Settings,
   '/status': Status,
+  '/system/audio': AudioSettings,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,
@@ -97,5 +101,5 @@ export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
   return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry
     : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse
-      : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : null);
+      : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : PLUGIN.test(plain) ? Plugins : null);
 }

@@ -70,27 +70,29 @@ def test_plugin_management_pages_permissions_pending_settings_and_private_downlo
     shutil.copytree(SOURCE / 'hermes', registry.root / 'hermes', ignore=shutil.ignore_patterns('__pycache__', 'settings.json', '.settings.lock'))
     sign_in(browser, 'pat')
     assert browser.get('/plugins').status_code == 403
+    assert browser.get('/plugins/hermes').status_code == 403 and browser.get('/api/v1/plugins').status_code == 403
     sign_in(browser, 'jordan')
-    assert 'Hermes Agent' in browser.get('/plugins').text
-    assert 'Profiles' not in browser.get('/plugins/hermes/instances/new').text  # schema page renders before discovery
-    assert browser.post('/plugins/hermes', data={'enabled': 'on'}).status_code == 200
+    assert browser.get('/plugins').status_code == browser.get('/plugins/hermes/instances/new').status_code == 200  # the React pages
+    listed = browser.get('/api/v1/plugins').json()
+    assert [(one['id'], one['name'], one['valid']) for one in listed['plugins']] == [('hermes', 'Hermes Agent', True)]
+    new = browser.get('/api/v1/plugins/hermes/instances/new').json()  # the schema form is there before discovery
+    assert new['instance'] == '' and new['models'] == [] and 'cli' in {field['key'] for field in new['fields']}
+    assert browser.post('/api/v1/plugins/hermes', json={'enabled': True}).json() == {'said': 'Saved.'}
+    assert browser.get('/api/v1/plugins/hermes').json()['enabled'] is True
     registry.save_instance('hermes', 'offline', 'http://127.0.0.1:1', {'cli': 'hermes'}, enabled=True)
-    page = browser.get('/plugins/hermes/instances/offline')
-    assert page.status_code == 200 and 'desired 1' in page.text and 'Pending' in page.text
-    refused = browser.post('/plugins/hermes/instances/offline', data={'do': 'nothing-known'})  # a refused form stays on its page
-    assert refused.url.path == '/plugins/hermes/instances/offline' and 'alert-danger' in refused.text and 'Unknown plugin action.' in refused.text
-    # A save that is refused comes back as the same page with what was typed: text, the choice, and each box as it was left.
-    typed = {'do': 'save', 'url': 'http://typed.example:9', 'health_interval': 'abc', 'sensitivity': 'sensitive', 'setting-cli': 'typed-cli', 'health-allow_start': 'on'}
-    refused = browser.post('/plugins/hermes/instances/offline', data=typed)
-    assert refused.status_code == 400 and 'Health interval must be an integer.' in refused.text and refused.headers['cache-control'] == 'no-store'
-    assert all(kept in refused.text for kept in ('value="http://typed.example:9"', 'value="typed-cli"', 'value="abc"', '<option selected>sensitive', 'name="health-allow_start" checked'))
-    assert 'name="enabled">' in refused.text  # it was ticked when saved, and sent unticked
+    found = browser.get('/api/v1/plugins/hermes/instances/offline').json()
+    assert found['revision'] == 1 and found['applied_revision'] == 0 and found['url'] == 'http://127.0.0.1:1'
+    refused = browser.post('/api/v1/plugins/hermes/instances/offline', json={'do': 'nothing-known'})
+    assert refused.status_code == 400 and refused.json()['error']['message'] == 'Unknown plugin action.'
+    typed = {'do': 'save', 'url': 'http://typed.example:9', 'health': {'interval': 'abc', 'allow_start': True}, 'sensitivity': 'sensitive', 'settings': {'cli': 'typed-cli'}}
+    refused = browser.post('/api/v1/plugins/hermes/instances/offline', json=typed)
+    assert refused.status_code == 422 and refused.json()['error']['message'] == 'Health interval must be an integer.'
     assert registry.instance('hermes', 'offline')['url'] == 'http://127.0.0.1:1'  # nothing was saved
-    refused = browser.post('/plugins/hermes/instances/new', data={**typed, 'instance': 'typedname'})
-    assert refused.status_code == 400 and 'value="typedname"' in refused.text and 'value="http://typed.example:9"' in refused.text
+    assert browser.post('/api/v1/plugins/hermes/instances/new', json={**typed, 'instance': 'typedname'}).status_code == 422
+    assert browser.get('/api/v1/plugins/nothing-here').status_code == 404
     download = browser.get('/plugins/hermes/instances/offline/installer')
     assert download.status_code == 200 and download.headers['cache-control'] == 'no-store'
-    assert browser.post('/plugins/hermes', data={'enabled': 'on'}, headers={'origin': 'http://evil.example'}).status_code == 403
+    assert browser.post('/api/v1/plugins/hermes', json={'enabled': True}, headers={'origin': 'http://evil.example'}).status_code == 403
     sign_in(browser, 'pat')
     assert browser.get('/plugins/hermes/instances/offline/installer').status_code == 403
 

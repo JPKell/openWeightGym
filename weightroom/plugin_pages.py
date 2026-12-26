@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from urllib.parse import quote
 
 from starlette.responses import JSONResponse, Response, StreamingResponse
@@ -13,10 +14,10 @@ from plugins._registry import LEVELS
 from plugins._sdk import AdapterError
 
 
-def build_routes(registry, controller, for_people, page, go, typed, for_api=None):
+def build_routes(registry, controller, for_people, page, go, typed, for_api):
     """Bind plugin UI actions to WeightRoom authentication, CSRF checks and page rendering."""
 
-    def manager(person):
+    def manager(person: Any) -> None:
         """Require the effective permission; a superuser marker cannot override an explicit removal."""
         if "front-manage-plugins" not in person.can:
             raise AdapterError("You may not manage plugins.", 403, "permission_denied")
@@ -29,85 +30,132 @@ def build_routes(registry, controller, for_people, page, go, typed, for_api=None
         """Build only slug-based page URLs; public model names are data, never path components."""
         return "/plugins/" + plugin + ("/instances/" + instance if instance else "")
 
-    def fields(manifest, values):
+    def fields(manifest: Any, values: dict[str, Any]) -> list[dict[str, Any]]:
         """Describe all schema properties for a generic settings form."""
         return [{"key": key, "schema": prop, "value": values.get(key, prop.get("default", ""))}
                 for key, prop in manifest.schema.get("properties", {}).items()]
 
-    async def home(request, person):
-        """Show valid/invalid folders and enablement without executing plugin code."""
-        manager(person)
-        return page(request, "plugins.html", person, plugins=registry.scan(), auth_status=registry.auth.status())
+    def when(value: Any) -> str | None:
+        """A recorded time as UTC ISO 8601, or None."""
+        from weightroom.settings_views import instant
+        return instant(value) if value else None
 
-    async def plugin_page(request, person, said='', failed=False, status=200):
-        """Show instances and an explicit plugin enable/disable control."""
+    async def body_of(request: Any) -> dict[str, Any]:
+        """The JSON object a console form sent."""
+        try:
+            body = json.loads(await request.body() or b"{}")
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            raise AdapterError("Send a JSON object.", 400, "invalid_settings")
+        return body
+
+    async def plugins_api(request, person):
+        """`GET /api/v1/plugins`: the plugin folders, valid or not, with enablement, version, instance count and
+        capabilities (or why the folder is invalid), and when authorization was last synchronized. Runs no plugin code."""
+        manager(person)
+        status = registry.auth.status()
+        return JSONResponse({
+            "synchronized_at": when(status.get("synchronized_at")),
+            "plugins": [{"id": one["id"], "name": one["name"], "valid": one["valid"], "enabled": one["enabled"],
+                         "version": one.get("version", ""), "instances": len(one.get("instances", {})),
+                         "capabilities": one.get("capabilities", []), "error": one.get("error", "")} for one in registry.scan()],
+        }, headers={"cache-control": "no-store"})
+
+    async def plugin_api(request, person):
+        """`GET /api/v1/plugins/{plugin}`: one plugin, whether it is enabled and its instances, each with its address,
+        enablement, desired and applied settings revisions, a pending adapter restart and its last error.
+        `POST` with `{"enabled": true | false}` enables or disables it; turnstile reads it on the next request."""
         manager(person)
         plugin = request.path_params["plugin"]
         manifest = registry.manifest(plugin)
-        return page(request, "plugin.html", person, status=status, manifest=manifest, state=registry.state(plugin), said=said or request.query_params.get("said", ""), failed=failed or "failed" in request.query_params)
+        if request.method == "POST":
+            registry.enable(plugin, (await body_of(request)).get("enabled"))
+            return JSONResponse({"said": "Saved."})
+        state = registry.state(plugin)
+        return JSONResponse({
+            "id": manifest.id, "name": manifest.name, "enabled": state["enabled"],
+            "instances": [{"name": name, "url": config["url"], "enabled": config["enabled"], "revision": config["revision"],
+                           "applied_revision": config["applied_revision"], "restart_required": bool(config.get("restart_required")),
+                           "error": config.get("error", "")} for name, config in state["instances"].items()],
+        }, headers={"cache-control": "no-store"})
 
-    async def plugin_do(request, person):
-        """Change plugin enablement locally; turnstile reads it on the next request."""
-        manager(person)
-        form = await typed(request)
-        registry.enable(request.path_params["plugin"], form.get("enabled") == "on")
-        return go(base(request.path_params["plugin"]) + "?said=Saved.")
-
-    async def instance_page(request, person, said='', failed=False, status=200):
-        """Show plugin-specific settings, model aliases, sync revisions and health controls."""
-        manager(person)
-        plugin = request.path_params["plugin"]
-        instance = request.path_params.get("instance", "")
-        manifest = registry.manifest(plugin)
-        config = registry.instance(plugin, instance) if instance else {
+    def instance_view(manifest: Any, instance: str) -> dict[str, Any]:
+        """One instance (or a new one's defaults) as its page draws it."""
+        config: dict[str, Any] = registry.instance(manifest.id, instance) if instance else {
             "settings": {}, "enabled": False, "url": "http://127.0.0.1:8450", "models": {}, "health": {},
             "revision": 0, "applied_revision": 0, "max_sensitivity": "normal"}
-        return page(request, "plugin_instance.html", person, status=status, manifest=manifest, instance=instance,
-                    config=config, fields=fields(manifest, config["settings"]), levels=LEVELS,
-                    said=said or request.query_params.get("said", ""), failed=failed or "failed" in request.query_params)
+        health: dict[str, Any] = {"interval": 30, **{key: False for key in ("enabled", "allow_start", "allow_restart", "auto_start", "auto_restart")}, **config["health"]}
+        return {
+            "plugin": {"id": manifest.id, "name": manifest.name, "capabilities": sorted(manifest.capabilities)},
+            "instance": instance, "url": config["url"], "enabled": config["enabled"], "sensitivity": config.get("max_sensitivity", "normal"),
+            "revision": config["revision"], "applied_revision": config["applied_revision"],
+            "restart_required": bool(config.get("restart_required")), "error": config.get("error", ""), "health": health,
+            "health_result": config.get("health_result"), "health_checked_at": when(config.get("health_checked_at")),
+            "fields": fields(manifest, config["settings"]),
+            "models": [{"profile": profile, "label": model.get("label", profile), "alias": model["alias"], "enabled": model["enabled"],
+                        "available": model.get("available", True)} for profile, model in config["models"].items()],
+            "levels": list(LEVELS),
+        }
 
-    async def instance_do(request, person):
-        """Save pending settings or perform one explicitly selected capability operation."""
+    async def instance_api(request, person):
+        """`GET /api/v1/plugins/{plugin}/instances/{instance}`: one adapter instance (`new` for a new one's defaults):
+        its connection, its plugin-specific settings by the manifest's schema, health and recovery, and its public models.
+
+        `POST` with `{"do": …}`: `save` (`instance` for a new one, `url`, `enabled`, `sensitivity`, `settings` by key: true
+        or false for a boolean, text for a string, JSON text otherwise; `health`: the switches and `interval`) saves the
+        settings and asks the adapter to apply them; `model` (`profile`, `alias`, `enabled`), `add-model` (`profile`),
+        `discover`, `sync`, `health`, `start` and `restart` do that one thing. A refusal is the suite's error (422 for
+        settings the adapter or the schema refuses)."""
         manager(person)
         plugin = request.path_params["plugin"]
-        form = await typed(request)
-        instance = request.path_params.get("instance") or form.get("instance", "").strip()
-        action = form.get("do", "save")
+        named = request.path_params["instance"]
+        manifest = registry.manifest(plugin)
+        if request.method == "GET":
+            return JSONResponse(instance_view(manifest, "" if named == "new" else named), headers={"cache-control": "no-store"})
+        body = await body_of(request)
+        instance = str(body.get("instance", "")).strip() if named == "new" else named
+        action = body.get("do", "save")
         said = "Saved."
         if action == "save":
-            manifest = registry.manifest(plugin)
-            values = {}
+            typed_in = body.get("settings", {})
+            if not isinstance(typed_in, dict):
+                raise AdapterError("Send settings as an object.", 400, "invalid_settings")
+            values: dict[str, Any] = {}
             for key, prop in manifest.schema.get("properties", {}).items():
                 kind = prop.get("type")
-                raw = form.get("setting-" + key, "")
+                raw = typed_in.get(key, "")
                 try:
                     if kind == "boolean":
-                        values[key] = raw == "on"
+                        values[key] = raw is True
                     elif kind == "string":
-                        values[key] = raw
-                    elif raw.strip():
-                        values[key] = json.loads(raw)
+                        values[key] = str(raw)
+                    elif str(raw).strip():
+                        values[key] = json.loads(str(raw))
                     elif "default" in prop:
                         values[key] = prop["default"]
                 except ValueError:
                     raise AdapterError(key + ": expected JSON or a number.", 400, "invalid_settings") from None
+            health = body.get("health", {})
+            if not isinstance(health, dict):
+                raise AdapterError("Send health as an object.", 400, "invalid_settings")
             try:
-                interval = int(form.get("health_interval") or 30)
-            except ValueError:
+                interval = int(health.get("interval") or 30)
+            except (ValueError, TypeError):
                 raise AdapterError("Health interval must be an integer.", 400, "invalid_settings") from None
-            policy = {key: form.get("health-" + key) == "on" for key in ("enabled", "allow_start", "allow_restart", "auto_start", "auto_restart")}
+            policy: dict[str, Any] = {key: health.get(key) is True for key in ("enabled", "allow_start", "allow_restart", "auto_start", "auto_restart")}
             policy["interval"] = interval
-            registry.save_instance(plugin, instance, form.get("url", ""), values, enabled=form.get("enabled") == "on",
-                                   health=policy, sensitivity=form.get("sensitivity", "normal"))
+            registry.save_instance(plugin, instance, str(body.get("url", "")), values, enabled=body.get("enabled") is True,
+                                   health=policy, sensitivity=str(body.get("sensitivity", "normal")))
             try:
                 await controller.sync(plugin, instance)
                 said = "Saved locally and applied by the adapter."
             except AdapterError:
                 said = "Saved locally. Remote settings are pending; turnstile will synchronize on reconnection."
         elif action == "model":
-            registry.model(plugin, instance, form.get("profile", ""), form.get("alias", "").strip(), form.get("enabled") == "on")
+            registry.model(plugin, instance, str(body.get("profile", "")), str(body.get("alias", "")).strip(), body.get("enabled") is True)
         elif action == "add-model":
-            registry.add_model(plugin, instance, form.get("profile", "").strip())
+            registry.add_model(plugin, instance, str(body.get("profile", "")).strip())
         elif action == "discover":
             await controller.discover(plugin, instance)
             said = "Profiles/models refreshed. New entries start disabled."
@@ -122,7 +170,7 @@ def build_routes(registry, controller, for_people, page, go, typed, for_api=None
             said = "Requested Hermes/service " + action + "."
         else:
             raise AdapterError("Unknown plugin action.", 400, "invalid_action")
-        return go(base(plugin, instance) + "?said=" + quote(said))
+        return JSONResponse({"said": said, "instance": instance})
 
     async def installer(request, person):
         """Download a private, instance-paired Linux bundle; never place it in static assets."""
@@ -190,23 +238,29 @@ def build_routes(registry, controller, for_people, page, go, typed, for_api=None
         }, headers={'cache-control': 'no-store'})
 
     def route(path, handler, methods=None):
-        """Retain WeightRoom's cookie/CSRF checks and make authorized plugin management work offline."""
+        """Keep WeightRoom's cookie checks; a plugin refusal is the suite's error, its 400 a 422."""
+        from loadcoach import suite_errors
+
         async def checked(request, person):
-            """Translate plugin validation failures into the existing operator form response."""
+            """Translate plugin validation failures into the suite's error shape."""
             try:
                 return await handler(request, person)
             except AdapterError as problem:
-                if request.method == "POST" and problem.code != 'permission_denied':
-                    try:
-                        showing = instance_page if handler is instance_do else plugin_page
-                        return await showing(request, person, said=str(problem), failed=True, status=problem.status)
-                    except AdapterError:
-                        pass
-                return page(request, "refused.html", person, status=problem.status, why=str(problem))
-        return Route(path, for_people(checked), methods=methods or ["GET"])
+                # A plugin whose manifest cannot be read is not one to manage here: Not found, as its page was.
+                status = 404 if problem.code == "invalid_plugin" else 422 if problem.status == 400 and problem.code != "invalid_action" else problem.status
+                code = {403: "forbidden", 404: "not_found", 422: "validation_failed"}.get(status, "bad_request" if status < 500 else "dependency_unavailable")
+                return suite_errors.error_response(status, code, str(problem))
+        return Route(path, for_api(checked), methods=methods or ["GET"])
 
-    return [route("/plugins", home), *([Route("/api/v1/plugins/activity", for_api(activity_api))] if for_api else []),
-            route("/plugins/{plugin}", plugin_page), route("/plugins/{plugin}", plugin_do, ["POST"]),
-            route("/plugins/{plugin}/instances/new", instance_page), route("/plugins/{plugin}/instances/new", instance_do, ["POST"]),
-            route("/plugins/{plugin}/instances/{instance}", instance_page), route("/plugins/{plugin}/instances/{instance}", instance_do, ["POST"]),
-            route("/plugins/{plugin}/instances/{instance}/installer", installer)]
+    async def installer_checked(request, person):
+        """The installer download, refused with the shared page."""
+        try:
+            return await installer(request, person)
+        except AdapterError as problem:
+            return page(request, "refused.html", person, status=problem.status, why=str(problem))
+
+    return [Route("/api/v1/plugins/activity", for_api(activity_api)),
+            route("/api/v1/plugins", plugins_api),
+            route("/api/v1/plugins/{plugin}", plugin_api, ["GET", "POST"]),
+            route("/api/v1/plugins/{plugin}/instances/{instance}", instance_api, ["GET", "POST"]),
+            Route("/plugins/{plugin}/instances/{instance}/installer", for_people(installer_checked))]

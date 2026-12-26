@@ -1,8 +1,8 @@
 """SoundRoom browser pages and narrow authenticated proxies into openWeightGym's existing APIs."""
 from contextlib import suppress
-from urllib.parse import parse_qs, quote, urlsplit
+from urllib.parse import quote, urlsplit
 
-from starlette.responses import JSONResponse, RedirectResponse, Response
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from loadcoach import observability as observation
@@ -11,7 +11,7 @@ from loadcoach.platform_services import PlatformServices
 from loadcoach.setting_catalog import entries
 
 
-def routes(for_people, page, ask, model_api, settings=None, platform=None, refresh_settings=None, content_limits=None):
+def routes(for_people, page, ask, model_api, settings=None, platform=None, content_limits=None, *, for_api=None, web_page=None):
     """Keep browser credentials server-side and reuse the ordinary session authority."""
     from loadcoach.content_limits import ContentLimits
     content_limits = content_limits or ContentLimits()
@@ -43,11 +43,17 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, refre
 
     DEFAULTS = tuple((entry.name, entry.label, entry.help) for entry in entries('weightroom') if entry.page == 'audio')
 
-    async def system(request, person):
-        """Show and change the administrator's audio defaults, kept with weightroom's own settings."""
-        if "manage-settings" not in person.can:
-            return page(request, "refused.html", person, status=403, why="Your account may not change settings.")
+    async def system_api(request, person):
+        """`GET /api/v1/system/audio`: the default audio models for the React Audio settings page: one section of
+        weightroom's audio settings (each a choice of the installed models of its kind, or the first available), saved
+        through `POST /api/v1/settings/weightroom`, and each node's audio runtime: available, or why not."""
+        from loadcoach import suite_errors
         from weightroom.app import ServiceUnavailable
+        from weightroom.display import node_label
+        from loadcoach.settings import written
+        from weightroom.settings_views import instant, row_view
+        if "manage-settings" not in person.can:
+            return suite_errors.error_response(403, "forbidden", "Your account may not change settings.")
         found = None
         with suppress(ServiceUnavailable):
             found = await ask("GET", "/loadcoach/settings", person.key)
@@ -55,60 +61,39 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, refre
         current = {one["name"]: one for one in settings_now}
         available_defaults = [field for field in DEFAULTS if
                               (services().speech if field[0] in ('audio_speech_model', 'audio_transcription_model') else services().audio)]
-        said, failed = request.query_params.get("said", ""), False
-        if request.method == "POST":
-            body = await request.body()
-            if len(body) > 65536:
-                return page(request, "refused.html", person, status=413, why="The form is too large.")
-            form = {name: values[-1] for name, values in parse_qs(body.decode(errors="replace")).items()}
-            asked = {}
-            reset = form.get('reset', '')
-            if reset and reset not in {field[0] for field in available_defaults}:
-                return page(request, 'refused.html', person, status=400, why='Choose a reported audio setting to reset.')
-            for name, _, _ in available_defaults:
-                if reset:
-                    if name == reset: asked[name] = None
-                    continue
-                one = current.get(name)
-                holds = one["changed"]["value"] if one and one.get("changed") else one["value"] if one else ""
-                typed = str(form.get("value-" + name, holds)).strip()
-                if one and one.get("when") != "file" and typed != holds:
-                    asked[name] = typed
-            if not asked:
-                return RedirectResponse("/system/audio?said=Nothing+was+changed.", 303)
-            answer = await ask("POST", "/loadcoach/settings/weightroom", person.key, json=asked)
-            if answer.is_success:
-                if refresh_settings:
-                    await refresh_settings()
-                return RedirectResponse("/system/audio?said=Saved.+Applied+immediately.", 303)
-            said, failed = answer.json().get("error", {}).get("message", "Not saved."), True
-        listed = await ask("GET", "/turnstile/machines", person.key)
-        nodes = []
-        for name in [one["name"] for one in listed.json().get("machines", [])] if listed.is_success else []:
-            # Each node says whether its audio engine is there; one not answering says why not.
-            engines = await ask("GET", "/turnstile/machines/" + quote(name, safe="") + "/engines", person.key)
-            audio = [one for one in (engines.json().get("engines", []) if engines.is_success else []) if one.get("id") in ("audiocpp", "whispercpp")]
-            nodes.append({"name": name, "available": any(one.get("available") for one in audio),
-                          "why": '; '.join(one.get('why', '') for one in audio if one.get('why')) or 'not answering'})
-        fields = [{"name": name, "label": label, "help": help, "when": current.get(name, {}).get("when", ""),
-                   "id": "value-" + name, "editor": "text", "select": True,
-                   "changed": current.get(name, {}).get("changed"), "refused": current.get(name, {}).get("refused"),
-                   "value": (current[name]["changed"]["value"] if current.get(name, {}).get("changed") else current.get(name, {}).get("value", ""))}
-                  for name, label, help in available_defaults]
         catalogue = None
         with suppress(ServiceUnavailable):
             catalogue = await ask('GET', '/v1/models', person.key)
         available = catalogue.json().get('data', []) if catalogue is not None and catalogue.is_success else []
-        for field in fields:
-            kind = field['name'].removeprefix('audio_').removesuffix('_model')
+        rows = []
+        for name, _, _ in available_defaults:
+            kind = name.removeprefix('audio_').removesuffix('_model')
             kinds = {'speech': ('speech', 'clone', 'design')}.get(kind, (kind,))
-            field['choices'] = [row['id'] for row in available
-                                if (row.get('audio_profile', {}).get('kind') in kinds
-                                    if kind != 'lyrics' else not row.get('audio_profile') and not row.get('image_workflow')
-                                    and not row.get('capabilities', {}).get('embedding'))]
-        for field in fields:
-            field['choices'] = [('', 'First available model'), *((model, model) for model in field['choices'])]
-        return page(request, "soundroom_system.html", person, fields=fields, nodes=nodes, said=said, failed=failed)
+            offered = [row['id'] for row in available
+                       if (row.get('audio_profile', {}).get('kind') in kinds
+                           if kind != 'lyrics' else not row.get('audio_profile') and not row.get('image_workflow')
+                           and not row.get('capabilities', {}).get('embedding'))]
+            setting = {**current.get(name, {'name': name, 'value': '', 'when': 'now'}),
+                       'choices': [(written(''), 'First available model'), *((written(model), model) for model in offered)], 'select': True}
+            rows.append(row_view(setting, 'weightroom'))
+        listed = None
+        with suppress(ServiceUnavailable):
+            listed = await ask("GET", "/turnstile/machines", person.key)
+        nodes = []
+        for name in [one["name"] for one in listed.json().get("machines", [])] if listed is not None and listed.is_success else []:
+            # Each node says whether its audio engine is there; one not answering says why not.
+            engines = None
+            with suppress(ServiceUnavailable):
+                engines = await ask("GET", "/turnstile/machines/" + quote(name, safe="") + "/engines", person.key)
+            audio = [one for one in (engines.json().get("engines", []) if engines is not None and engines.is_success else []) if one.get("id") in ("audiocpp", "whispercpp")]
+            nodes.append({"name": name, "label": node_label(name), "available": any(one.get("available") for one in audio),
+                          "why": '; '.join(one.get('why', '') for one in audio if one.get('why')) or 'not answering'})
+        section = {'key': 'default-models', 'title': 'Default models', 'open': True, 'needs_restart': False,
+                   'programs': [{'program': 'weightroom', 'restart_control': True, 'settings': rows,
+                                 'pending_since': min((when for row in current.values() if row['name'] in {r['name'] for r in rows}
+                                                       and (when := instant(row.get('pending_since')))), default=None)}]} if rows else None
+        return JSONResponse({'section': section, 'nodes': nodes, 'may_restart': 'restart-services' in person.can},
+                            headers={'cache-control': 'no-store'})
 
     async def models(request, person):
         """Render audio-only model management for authorized administrators."""
@@ -229,7 +214,7 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, refre
             Route("/chat/speech", for_people(speech)),
             Route("/chat/transcribe", for_people(transcribe)),
             Route("/account/audio", for_people(preferences)),
-            Route("/system/audio", for_people(system), methods=["GET", "POST"]),
+            *([Route("/system/audio", for_people(web_page)), Route("/api/v1/system/audio", for_api(system_api))] if for_api and web_page else []),
             Route("/models/audio", for_people(models)),
             Route("/soundroom-models", for_people(inventory)),
             Route("/soundroom-models", for_people(model_save), methods=["POST"]),

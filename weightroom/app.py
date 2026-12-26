@@ -6371,7 +6371,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     async def web_page(request: Request, person: Person) -> Response:
         """A page that has moved to the React console: its app, which draws the shell and the page."""
         if not web_console.allowed(request.url.path, person.can):
-            return page(request, 'refused.html', person, status=403, why=web_console.REQUIRES[request.url.path][1])
+            return page(request, 'refused.html', person, status=403, why=web_console.requirement(request.url.path)[1])
         return web_console.index(request)
 
     async def wake_node(request: Request, person: Person) -> Response:
@@ -6960,7 +6960,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *docs_api.routes(),
             *docs_help_routes(for_people, page, ask, loadcoach, pages.env, ServiceUnavailable, typed),
             *image_routes(for_people, page, ask, model_api),
-            *audio_routes(for_people, page, ask, model_api, lambda: settings, platform, refresh_settings=in_step, content_limits=content_limits),
+            *audio_routes(for_people, page, ask, model_api, lambda: settings, platform, content_limits=content_limits,
+                          for_api=for_api, web_page=web_page),
             *extraction_routes(for_people, page, ask, content_limits),
             *download_routes(for_people, typed, go, ask),
             *response_routes(for_people, for_api, web_page, page, response_store),
@@ -6969,6 +6970,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                             notifications=notifications, notification_note=notification_note, keys_page=account),
             *notification_routes('/settings/alerts',for_people,typed,go,notifications,notification_render,notification_note),
             route('/plugins/activity', web_page),  # moved to the React console; before `/plugins/{plugin}`, which would take it
+            route('/plugins', web_page),
+            route('/plugins/{plugin}', web_page),
+            route('/plugins/{plugin}/instances/{instance}', web_page),
             *plugin_routes(plugins, plugin_controller, for_people, page, go, typed, for_api),
             *conversations.routes,
             route('/chat/tools', tool_chat_page),

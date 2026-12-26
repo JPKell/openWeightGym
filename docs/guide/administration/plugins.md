@@ -18,6 +18,10 @@ Use [plugin-management access](/docs/system/abilities#ability-front-manage-plugi
 2. Select **Edit** for a valid plugin and review its instances, profiles and offered model aliases.
 3. Save the selected instance settings and use its offered health controls. Follow **Adaptor activity** for retained outcomes.
 
+What is typed in an instance's settings stays on the page until it is saved; a refused save keeps it there and
+says why above the form. Adding an instance opens its own page once it is saved. **Restart service** asks to be
+clicked twice. A plugin whose folder or manifest cannot be read answers **Not found**.
+
 ## Limits and troubleshooting
 
 **Invalid** manifests cannot be edited as working adapters. Instance ownership, account model permission and current authorization still apply to requests. Plugin model aliases do not bypass normal tool, sensitivity or spending policies. A persistent agent session is separate from a text-chat conversation.

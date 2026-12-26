@@ -45,6 +45,7 @@ MIGRATED: tuple[str, ...] = (
     "/groups",
     "/log",
     "/output",
+    "/plugins",
     "/plugins/activity",
     "/reliability",
     "/requests",
@@ -61,6 +62,7 @@ MIGRATED: tuple[str, ...] = (
     "/settings/security",
     "/settings/video",
     "/status",
+    "/system/audio",
     "/system/components",
     "/system/voice/status",
     "/telemetry",
@@ -83,19 +85,31 @@ RESPONSE = re.compile(r"/responses/[A-Za-z0-9_-]{1,128}")
 # One account's and one group's page (web/src/routes.tsx `ACCOUNT`, `GROUP`): their names are LoadCoach's NAME.
 ACCOUNT = re.compile(r"/users/[a-z0-9][a-z0-9._-]{0,63}")
 GROUP = re.compile(r"/groups/[a-z0-9][a-z0-9._-]{0,63}")
+# One plugin's page and one of its instances' pages (web/src/routes.tsx `PLUGIN`): slugs as plugins/_sdk.py `SLUG`.
+PLUGIN = re.compile(r"/plugins/[a-z][a-z0-9_-]{0,47}(?:/instances/[a-z][a-z0-9_-]{0,47})?")
 
 
 def moved(path: str) -> bool:
     """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations, a host's
-    Telemetry, a request, a log entry, a stored response, an account or a group."""
+    Telemetry, a request, a log entry, a stored response, an account, a group, or a plugin or one of its instances."""
     return path in MIGRATED or any(
-        pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE, ACCOUNT, GROUP)
+        pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE, ACCOUNT, GROUP, PLUGIN)
     )
+
+
+def requirement(path: str) -> tuple[str, str]:
+    """The ability a moved page needs and the refusal without it: its own `REQUIRES` entry, or its section's for a
+    page reached by pattern (a plugin's pages need what Plugins needs)."""
+    if path in REQUIRES:
+        return REQUIRES[path]
+    if PLUGIN.fullmatch(path):
+        return REQUIRES["/plugins"]
+    return ("", "")
 
 
 def allowed(path: str, can: Iterable[str]) -> bool:
     """Whether someone with these abilities may open a moved page (`REQUIRES`; `a|b` is either)."""
-    ability = REQUIRES.get(path, ("", ""))[0]
+    ability = requirement(path)[0]
     return not ability or bool(set(ability.split("|")) & set(can))
 
 
@@ -108,7 +122,9 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/databases": ("manage-settings", "You may not inspect databases."),
     "/groups": ("manage-users|manage-groups", "Your group may not add, change and remove groups, within what one may do oneself."),
     "/output": ("restart-services", "Your account needs the restart-services ability to read system logs."),
+    "/plugins": ("front-manage-plugins", "You may not manage plugins."),
     "/plugins/activity": ("front-plugins|front-manage-plugins|see-log", "You may not read adaptor activity."),
+    "/system/audio": ("manage-settings", "Your account may not change settings."),
     "/tools": ("manage-settings", "Your account may not manage tools."),
     **{
         path: ("manage-settings", "Your account may not manage settings.")

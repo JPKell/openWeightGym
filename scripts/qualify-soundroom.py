@@ -500,7 +500,7 @@ def inside(args):
                     tab.on("pageerror", lambda problem: errors.append(str(problem)))
                     found = {}
                     for path, ready in (("/chat/music", "#sr-list .sr-item"), ("/chat/speech", "#sr-model option"), ("/models/audio", "#am-catalogue .card"),
-                                        ("/system/audio", "form"), ("/account/audio", "#ap-format")):
+                                        ("/system/audio", "#setting-weightroom-audio_music_model"), ("/account/audio", "#ap-format")):
                         await tab.goto(f"http://127.0.0.1:{PORT}{path}")
                         await tab.wait_for_selector(ready, timeout=20000, state="attached")
                         await tab.wait_for_timeout(1500)

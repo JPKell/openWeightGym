@@ -79,14 +79,17 @@ def test_a_value_out_of_bounds_is_pointed_out_before_anything_is_sent(desk):
         browser.close()
 
 
-def test_audio_defaults_reuse_rows_and_reset_through_the_original_form(desk):
+def test_audio_defaults_save_and_reset_through_the_settings_api(desk):
     server, _, _ = desk
     sign_in(server, 'jordan')
-    response = server.post('/system/audio', data={'value-audio_lyrics_model':'small'})
-    assert response.status_code == 200
-    assert 'id="value-audio_lyrics_model"' in response.text
-    assert 'name="value-audio_lyrics_model"' in response.text
-    assert 'data-setting-changed="true"' in response.text
-    reset = server.post('/system/audio', data={'reset':'audio_lyrics_model'})
-    assert reset.status_code == 200 and 'Applied immediately.' in reset.text
-    assert 'value="chat" selected' in reset.text
+    assert server.get('/system/audio').status_code == 200  # the React page
+    saved = server.post('/api/v1/settings/weightroom', json={'values': {'audio_lyrics_model': '"small"'}})
+    assert saved.status_code == 200, saved.text
+    row = next(row for row in server.get('/api/v1/system/audio').json()['section']['programs'][0]['settings']
+               if row['name'] == 'audio_lyrics_model')
+    assert row['id'] == 'setting-weightroom-audio_lyrics_model' and row['value'] == '"small"' and row['changed']
+    reset = server.post('/api/v1/settings/weightroom', json={'reset': 'audio_lyrics_model'})
+    assert reset.status_code == 200, reset.text
+    row = next(row for row in server.get('/api/v1/system/audio').json()['section']['programs'][0]['settings']
+               if row['name'] == 'audio_lyrics_model')
+    assert row['value'] == '"chat"'

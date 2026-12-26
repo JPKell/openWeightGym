@@ -380,13 +380,14 @@ def test_audio_pages_assets_sharing_and_voices_require_identity_origin_and_conse
     assert browser.get("/chat/music", follow_redirects=False).status_code == 303
     sign_in(browser, "jordan")
     for path, title in (("/chat/music", "Music"), ("/chat/sounds", "Sounds"), ("/chat/speech", "Voice generation"), ("/chat/transcribe", "Transcribe"), ("/models/audio", "Audio models"),
-                        ("/account/audio", "Download format"), ("/system/audio", "Audio settings")):
+                        ("/account/audio", "Download format")):
         answer = browser.get(path)
         assert answer.status_code == 200 and title in answer.text, path
     assert browser.get("/soundroom-static/music.js").status_code == 200
     # Reported defaults are editable and apply to the next page request in this app.
-    saved = browser.post("/system/audio", data={"value-audio_lyrics_model": "writer-model"})
-    assert saved.status_code == 200 and "Applied immediately." in saved.text and 'name="value-audio_lyrics_model"' in saved.text
+    assert browser.get("/system/audio").status_code == 200 and browser.get("/api/v1/system/audio").json()["section"]["key"] == "default-models"
+    saved = browser.post("/api/v1/settings/weightroom", json={"values": {"audio_lyrics_model": '"writer-model"'}})
+    assert saved.status_code == 200, saved.text
     assert browser.post("/soundroom-api/preferences", json={"format": "mp3"}).json()["format"] == "mp3"
     assert browser.post("/soundroom-api/preferences", json={"format": "exe"}).status_code == 400
     state = browser.get("/soundroom-api/state").json()

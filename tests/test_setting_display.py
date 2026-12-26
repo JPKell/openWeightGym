@@ -52,8 +52,8 @@ def test_all_audio_defaults_reach_new_page_requests_without_restart(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
     chosen = {kind: 'catalogue-' + kind for kind in ('lyrics', 'music', 'sound', 'speech', 'transcription')}
-    response = browser.post('/system/audio', data={'value-audio_' + kind + '_model': value for kind, value in chosen.items()})
-    assert response.status_code == 200 and 'Applied immediately.' in response.text
+    response = browser.post('/api/v1/settings/weightroom', json={'values': {'audio_' + kind + '_model': '"' + value + '"' for kind, value in chosen.items()}})
+    assert response.status_code == 200, response.text
     for path in ('/chat/music', '/chat/sounds', '/chat/speech', '/chat/transcribe'):
         assert audio_defaults(browser.get(path).text) == chosen
     for kind in chosen:

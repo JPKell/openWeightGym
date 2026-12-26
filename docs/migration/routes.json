@@ -5027,7 +5027,7 @@
    "method": "DELETE",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:123",
+   "source": "soundroom/ui.py:108",
    "abilities": [
     "unlogged"
    ],
@@ -5434,9 +5434,20 @@
   {
    "program": "weightroom",
    "method": "GET",
+   "path": "/api/v1/plugins",
+   "handler": "build_routes.<locals>.plugins_api",
+   "source": "weightroom/plugin_pages.py:53",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
    "path": "/api/v1/plugins/activity",
    "handler": "build_routes.<locals>.activity_api",
-   "source": "weightroom/plugin_pages.py:134",
+   "source": "weightroom/plugin_pages.py:182",
    "abilities": [
     "front-manage-plugins"
    ],
@@ -5444,6 +5455,28 @@
     "JSON",
     "stream",
     "file"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/plugins/{plugin}",
+   "handler": "build_routes.<locals>.plugin_api",
+   "source": "weightroom/plugin_pages.py:65",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/plugins/{plugin}/instances/{instance}",
+   "handler": "build_routes.<locals>.instance_api",
+   "source": "weightroom/plugin_pages.py:101",
+   "abilities": [],
+   "returns": [
+    "JSON"
    ]
   },
   {
@@ -5598,6 +5631,20 @@
    "returns": [
     "JSON",
     "stream"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/system/audio",
+   "handler": "routes.<locals>.system_api",
+   "source": "soundroom/ui.py:46",
+   "abilities": [
+    "manage-settings",
+    "restart-services"
+   ],
+   "returns": [
+    "JSON"
    ]
   },
   {
@@ -6550,7 +6597,7 @@
    "method": "GET",
    "path": "/models/audio",
    "handler": "routes.<locals>.models",
-   "source": "soundroom/ui.py:113",
+   "source": "soundroom/ui.py:98",
    "abilities": [
     "manage-models"
    ],
@@ -6853,8 +6900,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/plugins",
-   "handler": "build_routes.<locals>.home",
-   "source": "weightroom/plugin_pages.py:37",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6371",
    "abilities": [],
    "returns": [
     "page"
@@ -6875,19 +6922,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/plugins/{plugin}",
-   "handler": "build_routes.<locals>.plugin_page",
-   "source": "weightroom/plugin_pages.py:42",
-   "abilities": [],
-   "returns": [
-    "page"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "GET",
-   "path": "/plugins/{plugin}/instances/new",
-   "handler": "build_routes.<locals>.instance_page",
-   "source": "weightroom/plugin_pages.py:56",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6371",
    "abilities": [],
    "returns": [
     "page"
@@ -6897,8 +6933,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/plugins/{plugin}/instances/{instance}",
-   "handler": "build_routes.<locals>.instance_page",
-   "source": "weightroom/plugin_pages.py:56",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6371",
    "abilities": [],
    "returns": [
     "page"
@@ -6908,11 +6944,11 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/plugins/{plugin}/instances/{instance}/installer",
-   "handler": "build_routes.<locals>.installer",
-   "source": "weightroom/plugin_pages.py:127",
+   "handler": "build_routes.<locals>.installer_checked",
+   "source": "weightroom/plugin_pages.py:255",
    "abilities": [],
    "returns": [
-    "file"
+    "page"
    ]
   },
   {
@@ -7161,7 +7197,7 @@
    "method": "GET",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:123",
+   "source": "soundroom/ui.py:108",
    "abilities": [
     "unlogged"
    ],
@@ -7174,7 +7210,7 @@
    "method": "GET",
    "path": "/soundroom-installations",
    "handler": "routes.<locals>.installations",
-   "source": "soundroom/ui.py:185",
+   "source": "soundroom/ui.py:170",
    "abilities": [
     "manage-models"
    ],
@@ -7187,7 +7223,7 @@
    "method": "GET",
    "path": "/soundroom-models",
    "handler": "routes.<locals>.inventory",
-   "source": "soundroom/ui.py:163",
+   "source": "soundroom/ui.py:148",
    "abilities": [
     "manage-models"
    ],
@@ -7288,14 +7324,11 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/system/audio",
-   "handler": "routes.<locals>.system",
-   "source": "soundroom/ui.py:46",
-   "abilities": [
-    "manage-settings"
-   ],
+   "handler": "web_page",
+   "source": "weightroom/app.py:6371",
+   "abilities": [],
    "returns": [
-    "page",
-    "redirect"
+    "page"
    ]
   },
   {
@@ -7870,6 +7903,28 @@
    "path": "/api/v1/groups/{name}",
    "handler": "change_group_api",
    "source": "weightroom/app.py:5843",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/api/v1/plugins/{plugin}",
+   "handler": "build_routes.<locals>.plugin_api",
+   "source": "weightroom/plugin_pages.py:65",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/api/v1/plugins/{plugin}/instances/{instance}",
+   "handler": "build_routes.<locals>.instance_api",
+   "source": "weightroom/plugin_pages.py:101",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8736,39 +8791,6 @@
   {
    "program": "weightroom",
    "method": "POST",
-   "path": "/plugins/{plugin}",
-   "handler": "build_routes.<locals>.plugin_do",
-   "source": "weightroom/plugin_pages.py:49",
-   "abilities": [],
-   "returns": [
-    "redirect"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "POST",
-   "path": "/plugins/{plugin}/instances/new",
-   "handler": "build_routes.<locals>.instance_do",
-   "source": "weightroom/plugin_pages.py:69",
-   "abilities": [],
-   "returns": [
-    "redirect"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "POST",
-   "path": "/plugins/{plugin}/instances/{instance}",
-   "handler": "build_routes.<locals>.instance_do",
-   "source": "weightroom/plugin_pages.py:69",
-   "abilities": [],
-   "returns": [
-    "redirect"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "POST",
    "path": "/reliability",
    "handler": "reliability_do",
    "source": "weightroom/app.py:5384",
@@ -8981,7 +9003,7 @@
    "method": "POST",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:123",
+   "source": "soundroom/ui.py:108",
    "abilities": [
     "unlogged"
    ],
@@ -8994,26 +9016,12 @@
    "method": "POST",
    "path": "/soundroom-models",
    "handler": "routes.<locals>.model_save",
-   "source": "soundroom/ui.py:203",
+   "source": "soundroom/ui.py:188",
    "abilities": [
     "manage-models"
    ],
    "returns": [
     "JSON"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "POST",
-   "path": "/system/audio",
-   "handler": "routes.<locals>.system",
-   "source": "soundroom/ui.py:46",
-   "abilities": [
-    "manage-settings"
-   ],
-   "returns": [
-    "page",
-    "redirect"
    ]
   },
   {
