@@ -185,7 +185,7 @@
  "soundroom/runtime.py": 131,
  "soundroom/store.py": 49,
  "soundroom/stream.py": 14,
- "soundroom/ui.py": 24,
+ "soundroom/ui.py": 18,
  "soundroom/voice.py": 21,
  "spotter/app.py": 52,
  "spotter/screen.py": 3,

@@ -1,5 +1,5 @@
 /** The audio pages' shared calls into `/soundroom-api/…`: state, uploads, recordings and transcripts. */
-import { apiFetch } from '@jpkell/auth-client';
+import { ApiError, apiFetch } from '@jpkell/auth-client';
 import { useEffect, useRef, useState } from 'react';
 
 export const API = '/soundroom-api/';
@@ -21,13 +21,20 @@ export interface AudioState {
   preferences?: Record<string, string>; defaults?: Record<string, string>; upload_mib?: number;
 }
 
-/** A call to the audio proxy; a console page instead of JSON means the service in between gave up waiting. */
+/** What apiFetch says when an error answer carries no message of its own. */
+const UNEXPLAINED = 'Something went wrong.';
+
+/**
+ * A call to the audio proxy. A console page instead of JSON means the service in between gave up
+ * waiting (QA-020): that is said, with the HTTP status, rather than a parser error.
+ */
 export async function audio<T>(path: string, json?: unknown, method?: string): Promise<T> {
   try {
     return await apiFetch<T>(API + path, { method: method ?? (json === undefined ? 'GET' : 'POST'), cache: 'no-store', ...(json === undefined ? {} : { json }) });
   } catch (why) {
-    if (why instanceof SyntaxError) {
-      throw new Error('The audio service did not answer in time. A model request may still be waiting in line; check Requests before trying again.');
+    const status = why instanceof ApiError && why.message.startsWith(UNEXPLAINED) ? ` (HTTP ${why.status})` : '';
+    if (why instanceof SyntaxError || status) {
+      throw new Error(`The audio service did not answer in time${status}. A model request may still be waiting in line; check Requests before trying again.`);
     }
     throw why;
   }

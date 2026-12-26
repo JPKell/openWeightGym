@@ -30,6 +30,7 @@ import { ImageStudio } from './pages/ImageStudio';
 import { Extraction } from './pages/Extraction';
 import { VideoStudio } from './pages/VideoStudio';
 import { Transcribe } from './pages/Transcribe';
+import { Music, Sounds, Speech } from './pages/AudioStudio';
 import { BenchmarkRuns } from './pages/BenchmarkRuns';
 import { BenchmarkResults } from './pages/BenchmarkResults';
 import { NodeMeasurements } from './pages/NodeMeasurements';
@@ -129,6 +130,9 @@ export const ROUTES: Record<string, ComponentType> = {
   '/chat/extraction': Extraction,
   '/chat/video': VideoStudio,
   '/chat/transcribe': Transcribe,
+  '/chat/music': Music,
+  '/chat/sounds': Sounds,
+  '/chat/speech': Speech,
   '/usage': Usage,
   '/users': Users,
   '/voice/desktop': VoiceDesktop,

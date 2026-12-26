@@ -24,6 +24,8 @@ Create music or sound effects with a permitted audio model, then compare the res
 | **Repaint from (s)** / **to (s)** | Select the section to repaint when supported. |
 | **Seamless loop** | Crossfade the seam of a new sound so it repeats without a click. |
 | **Seed** | Reuse a seed for comparable variations. |
+| **Region start (s)** / **Region end (s)** / **Loop region** | Drag across the waveform or type the times; with no region, **Loop region** repeats the whole take. **Edit this range** repaints the region with a model that can. |
+| **Delete** | Asks for a second click (**Delete permanently**) before the take is removed. |
 
 ## Limits and troubleshooting
 

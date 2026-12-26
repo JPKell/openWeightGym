@@ -265,7 +265,7 @@ def test_paused_audio_waveform_repaints_when_the_palette_changes(desk):
         wave = page.locator('#sr-wave')
         change_theme(page, 'slate', 'dark')
         previous = wave.evaluate('canvas => canvas.toDataURL()')
-        for palette, mode in [('forest', 'dark'), ('clay', 'light')]:
+        for palette, mode in [('harbour', 'dark'), ('sandstone', 'light')]:  # suite themes, which the console draws with
             change_theme(page, palette, mode)
             current = wave.evaluate('canvas => canvas.toDataURL()')
             assert current != previous, (palette, mode)
@@ -531,11 +531,11 @@ def test_script_room_heading_layout_and_empty_states(desk, tmp_path, width, appe
         page.emulate_media(color_scheme=appearance)
         page.goto('http://console.test/chat/speech')
         playwright.expect(page.locator('#sr-voice')).to_have_value('one')
-        playwright.expect(page.locator('.sp-script > .card-footer #sr-generate')).to_be_visible()
-        playwright.expect(page.locator('.sp-script > .card-footer .sp-script-tip')).to_contain_text('before a line to give each speaker a voice.')
+        playwright.expect(page.locator('.sp-script #sr-generate')).to_be_visible()
+        playwright.expect(page.locator('.sp-script .sp-script-tip')).to_contain_text('before a line to give each speaker a voice.')
         assert page.locator('#sr-generate').count() == 1
         assert page.locator('#sr-generate').evaluate('button => button.form.id') == 'sr-form'
-        assert page.locator('#soundroom').evaluate("root => root.children[0].matches('.page-header') && root.children[1].getAttribute('aria-label') === 'Voice generation modes'")
+        assert page.locator('#soundroom').evaluate("root => Boolean(root.children[0].querySelector('h1')) && root.children[1].getAttribute('aria-label') === 'Voice generation modes'")
         playwright.expect(page.locator('h1')).to_have_text('Voice generation')
         assert not page.locator('.sp-review, .sp-intro, .eyebrow').count()
         for mode in ('studio', 'voices'):

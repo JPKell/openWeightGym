@@ -96,6 +96,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Image extraction | `/chat/extraction` | `web/src/pages/Extraction.tsx`, `web/src/pages/extraction/api.ts` | `/chat/extraction/api/{models,assets,jobs,presets}…` in `weightroom/extraction_views.py` (models also carry `max_mib`) |
 | Video generation | `/chat/video` | `web/src/pages/VideoStudio.tsx`, `web/src/pages/video/api.ts` | `/video-api/state` (also `samplers`, `schedulers`), `…/jobs…`, `…/assets…` in `mirrorwall/ui.py` |
 | Transcribe | `/chat/transcribe` | `web/src/pages/Transcribe.tsx`, `web/src/pages/audio/api.ts` | `/soundroom-api/state` (also `defaults`, `upload_mib`), `…/assets`, `…/transcribe` in `soundroom/ui.py` |
+| Music, Sounds and Voice generation | `/chat/music`, `/chat/sounds`, `/chat/speech` | `web/src/pages/AudioStudio.tsx`, `web/src/pages/audio/studio.ts`, `audio/Player.tsx`, `audio/Voices.tsx` | `/soundroom-api/state` (also `defaults`, `upload_mib`), `…/jobs`, `…/assets`, `…/voices`, `…/lyrics`, `…/transcribe` in `soundroom/ui.py` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

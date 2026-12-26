@@ -1,13 +1,12 @@
 """Display, pricing and audio defaults change within the same running app."""
-import html
 import json
-import re
 
 from test_weightroom import desk, sign_in
 
 
-def audio_defaults(text):
-    return json.loads(html.unescape(re.search(r'data-defaults="([^"]*)"', text)[1]))
+def audio_defaults(browser):
+    """The administrator's first audio choices, as the React audio pages read them from the audio state."""
+    return browser.get('/soundroom-api/state?kinds=take').json()['defaults']
 
 
 def rate(browser, name):
@@ -54,11 +53,9 @@ def test_all_audio_defaults_reach_new_page_requests_without_restart(desk):
     chosen = {kind: 'catalogue-' + kind for kind in ('lyrics', 'music', 'sound', 'speech', 'transcription')}
     response = browser.post('/api/v1/settings/weightroom', json={'values': {'audio_' + kind + '_model': '"' + value + '"' for kind, value in chosen.items()}})
     assert response.status_code == 200, response.text
-    for path in ('/chat/music', '/chat/sounds', '/chat/speech'):
-        assert audio_defaults(browser.get(path).text) == chosen
-    assert browser.get('/soundroom-api/state?kinds=recording').json()['defaults'] == chosen  # the React audio pages read them here
+    assert audio_defaults(browser) == chosen
     for kind in chosen:
         assert browser.post('/settings/weightroom', data={'reset': 'audio_' + kind + '_model'}).status_code == 200
-    assert audio_defaults(browser.get('/chat/music').text) == {
+    assert audio_defaults(browser) == {
         'lyrics': 'chat', 'music': '', 'sound': '', 'speech': '', 'transcription': '',
     }

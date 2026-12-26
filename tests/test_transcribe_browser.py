@@ -27,12 +27,8 @@ def test_transcribe_requires_identity_and_navigation_distinguishes_chat_modes(de
     assert {'Text chat': '/chat', 'Voice generation': '/chat/speech', 'Transcribe': '/chat/transcribe', 'Voice chat': '/voice'} == {
         label: path for label, path in nav['links'] if path in ('/chat', '/chat/speech', '/chat/transcribe', '/voice')}
     assert 'Voice chat' in server.get('/voice').text
-    speech = server.get('/chat/speech').text
-    assert 'Voice generation' in speech and 'Spoken chat' not in speech
-    assert 'sc-open' not in speech and 'tr-model' not in speech
-    transcript = server.get('/chat/transcribe')
-    assert transcript.status_code in (200, 503)  # the React console's page (503 without a build)
-    assert 'speech.js?' not in transcript.text and 'music.js?' not in transcript.text
+    for path in ('/chat/speech', '/chat/transcribe'):
+        assert server.get(path).status_code in (200, 503)  # the React console's pages (503 without a build)
 
 
 def test_transcription_upload_options_copy_and_all_exports(desk, tmp_path):

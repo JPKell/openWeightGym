@@ -22,18 +22,6 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
         """The administrator's first choices for the audio pages."""
         return {kind: getattr(current_settings(), "audio_" + kind + "_model", "") for kind in ("lyrics", "music", "sound", "speech", "transcription")}
 
-    async def music(request, person):
-        """Render the private music window."""
-        return page(request, "soundroom_music.html", person, mode="music", audio=defaults())
-
-    async def sounds(request, person):
-        """Render the private sound-effects window."""
-        return page(request, "soundroom_music.html", person, mode="sound", audio=defaults())
-
-    async def speech(request, person):
-        """Render private voice generation and the saved voice library."""
-        return page(request, "soundroom_speech.html", person, mode="speech", audio=defaults())
-
     async def preferences(request, person):
         """Render the person's own audio choices."""
         return page(request, "soundroom_preferences.html", person)
@@ -217,9 +205,9 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
                                  prepare_files=bool(body.get("new")), source_machine=body.get("source_machine", ""), machines=destinations)
         return suite_errors.relayed(answer)
 
-    return [Route("/chat/music", for_people(music)),
-            Route("/chat/sounds", for_people(sounds)),
-            Route("/chat/speech", for_people(speech)),
+    return [Route("/chat/music", for_people(web_page)),
+            Route("/chat/sounds", for_people(web_page)),
+            Route("/chat/speech", for_people(web_page)),
             Route("/chat/transcribe", for_people(web_page)),
             Route("/account/audio", for_people(preferences)),
             *([Route("/system/audio", for_people(web_page)), Route("/api/v1/system/audio", for_api(system_api))] if for_api and web_page else []),

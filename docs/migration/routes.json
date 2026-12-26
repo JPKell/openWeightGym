@@ -5027,7 +5027,7 @@
    "method": "DELETE",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:108",
+   "source": "soundroom/ui.py:96",
    "abilities": [
     "unlogged"
    ],
@@ -5099,7 +5099,7 @@
    "method": "GET",
    "path": "/account/audio",
    "handler": "routes.<locals>.preferences",
-   "source": "soundroom/ui.py:37",
+   "source": "soundroom/ui.py:25",
    "abilities": [],
    "returns": [
     "page"
@@ -5251,7 +5251,7 @@
    "method": "GET",
    "path": "/api/v1/audio-models",
    "handler": "routes.<locals>.models_api",
-   "source": "soundroom/ui.py:95",
+   "source": "soundroom/ui.py:83",
    "abilities": [
     "manage-models"
    ],
@@ -5955,7 +5955,7 @@
    "method": "GET",
    "path": "/api/v1/system/audio",
    "handler": "routes.<locals>.system_api",
-   "source": "soundroom/ui.py:43",
+   "source": "soundroom/ui.py:31",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -6307,8 +6307,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/chat/music",
-   "handler": "routes.<locals>.music",
-   "source": "soundroom/ui.py:25",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6714",
    "abilities": [],
    "returns": [
     "page"
@@ -6318,8 +6318,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/chat/sounds",
-   "handler": "routes.<locals>.sounds",
-   "source": "soundroom/ui.py:29",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6714",
    "abilities": [],
    "returns": [
     "page"
@@ -6329,8 +6329,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/chat/speech",
-   "handler": "routes.<locals>.speech",
-   "source": "soundroom/ui.py:33",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6714",
    "abilities": [],
    "returns": [
     "page"
@@ -7519,7 +7519,7 @@
    "method": "GET",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:108",
+   "source": "soundroom/ui.py:96",
    "abilities": [
     "unlogged"
    ],
@@ -7532,7 +7532,7 @@
    "method": "GET",
    "path": "/soundroom-installations",
    "handler": "routes.<locals>.installations",
-   "source": "soundroom/ui.py:178",
+   "source": "soundroom/ui.py:166",
    "abilities": [
     "manage-models"
    ],
@@ -7545,7 +7545,7 @@
    "method": "GET",
    "path": "/soundroom-models",
    "handler": "routes.<locals>.inventory",
-   "source": "soundroom/ui.py:156",
+   "source": "soundroom/ui.py:144",
    "abilities": [
     "manage-models"
    ],
@@ -9359,7 +9359,7 @@
    "method": "POST",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:108",
+   "source": "soundroom/ui.py:96",
    "abilities": [
     "unlogged"
    ],
@@ -9372,7 +9372,7 @@
    "method": "POST",
    "path": "/soundroom-models",
    "handler": "routes.<locals>.model_save",
-   "source": "soundroom/ui.py:196",
+   "source": "soundroom/ui.py:184",
    "abilities": [
     "manage-models"
    ],

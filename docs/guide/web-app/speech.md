@@ -23,6 +23,8 @@ Create spoken audio from a script using the voices supported by your selected mo
 | **Describe the voice** | Appears for models supporting voice design. |
 | **Generation settings** | Adjust line pauses, seed and the offered temporary mode. |
 | **Model settings** | Use the controls advertised by the selected model. |
+| **Ctrl+Enter** (⌘+Enter) | Generates from anywhere on the Generate tab. |
+| **Delete** | A take or a saved voice asks for a second click before it is removed. |
 
 ## Save a voice
 
