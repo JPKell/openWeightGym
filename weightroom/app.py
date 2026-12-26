@@ -3745,63 +3745,91 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return await voice_http.request(method, '/admin/' + action,
             headers={'authorization': 'Bearer ' + person.key}, **more)
 
-    async def voice_telephone_page(request: Request, person: Person, said='', failed=False, result=None, typed_in=None) -> Response:
-        """Write-only telephone setup, available without waking compute."""
+    TELEPHONE_ACTIONS = ('save_credentials', 'remove_credential', 'create_account', 'rotate_account', 'save_setup', 'add_number',
+                         'save_number', 'remove_number', 'check_credentials', 'find_numbers', 'connect_number', 'simulate', 'save_access',
+                         'add_caller', 'remove_caller', 'set_pin', 'remove_pin', 'revoke_user_number', 'check_route', 'import_legacy')
+    TELEPHONE_FIELDS = ('token', 'api_sid', 'api_secret', 'kind', 'label', 'account_sid', 'public_url', 'public_port', 'number',
+                        'account', 'mode', 'profile', 'voice', 'greeting', 'max_calls_per_hour', 'sid', 'caller', 'access_mode',
+                        'caller_number', 'caller_note', 'caller_account', 'pin', 'refusal_greeting', 'owner', 'id')
+
+    async def voice_telephone_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/system/voice/telephone`: Telephone setup for the React page, read from the voice gateway without
+        waking compute: whether calls can be received (`verdict`), the Voice URL and media URL Twilio uses (`urls`),
+        saved-credential state only (never a value), the site's telephone settings and numbers with their caller
+        access, the phone accounts, each account's voice choices, discovered Twilio numbers, route instructions,
+        recent activity and the registered user numbers (masked). `problem` says what did not answer.
+
+        `POST` with `{"action": …}` and that action's fields runs one setup operation (`save_setup`, `save_number`,
+        `save_access`, `set_pin`, `check_credentials`, `simulate` …; the booleans `enabled`, `accept_user_numbers` and
+        `require_attested_caller_id` as true or false). It answers `{"said", "result"}`: `result` is what a check found,
+        or `url`, the phone account's Users page, for `create_account` and `rotate_account`. A refusal is 422 with the
+        gateway's message. Needs `manage-settings`."""
+        from voice.telephone_admin import verdict
+        from voice.telephone_settings import urls
         if 'manage-settings' not in person.can:
-            return Response('Your account may not manage telephone.', status_code=403)
-        credentials, problem, telephone = {'token': {}, 'api': {}}, '', {}
-        data = {}
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage telephone.")
+        if request.method == 'POST':
+            try:
+                body = json.loads(await request.body() or b'{}')
+            except ValueError:
+                body = None
+            if not isinstance(body, dict) or body.get('action') not in TELEPHONE_ACTIONS:
+                return suite_errors.error_response(400, "bad_request", "Choose a telephone operation.")
+            action = body['action']
+            payload: dict[str, Any] = {name: str(body[name]) for name in TELEPHONE_FIELDS
+                                       if isinstance(body.get(name), str | int) and not isinstance(body.get(name), bool)}
+            if action in ('save_setup', 'save_number'):
+                payload['enabled'] = body.get('enabled') is True
+            if action == 'save_access':
+                payload.update({name: body.get(name) is True for name in ('accept_user_numbers', 'require_attested_caller_id')})
+            try:
+                reply = await voice_admin_request(person, 'telephone', 'POST', json={'action': action, **payload},
+                                                  timeout=60 if action == 'simulate' else 20)
+                answer = reply.json()
+            except (httpx.HTTPError, ValueError):
+                return suite_errors.error_response(503, "dependency_unavailable", 'Telephone settings could not be saved. Check the gateway.')
+            if not reply.is_success:
+                message = (answer.get('error') or {}).get('message') if isinstance(answer, dict) else None
+                status = reply.status_code if reply.status_code in (403, 409) else 422 if reply.status_code < 500 else 503
+                return suite_errors.error_response(status, API_CODES.get(status, 'dependency_unavailable'),
+                                                   message or 'Telephone settings could not be saved. Check the submitted fields and gateway.')
+            if action in ('create_account', 'rotate_account'):
+                return JSONResponse({'said': 'Saved.', 'url': answer.get('url', '')})
+            if action in ('check_credentials', 'find_numbers', 'connect_number', 'simulate', 'check_route'):
+                return JSONResponse({'said': 'Check completed.', 'result': answer}, headers={'cache-control': 'no-store'})
+            return JSONResponse({'said': 'Saved. Empty credential fields keep their saved values.'})
+        data: dict[str, Any] = {}
+        problem = ''
         try:
             reply = await voice_admin_request(person, 'telephone', timeout=20, params={'number': request.query_params.get('number', '')})
             if reply.is_success:
                 data = reply.json()
-                credentials, telephone = data['credentials'], data.get('telephone', {})
             else:
                 problem = 'Telephone administration is unavailable. Check the gateway and your permissions.'
-        except (httpx.HTTPError, ValueError, KeyError):
+        except (httpx.HTTPError, ValueError):
             problem = 'Voice gateway is not answering. Check voice-gateway.service on the control node.'
-        from voice.telephone_admin import verdict
-        from voice.telephone_settings import urls
-        return page(request, 'voice_telephone.html', person, status=400 if failed else 200,
-            credentials=credentials, telephone=telephone, telephone_data=data, telephone_verdict=verdict(telephone, credentials, data.get('active', 0), data.get('entry')),
-            telephone_urls=(data.get('webhook_url', ''), data.get('stream_url', '')) if data.get('legacy') else
-                (data.get('planned_urls') or urls(telephone.get('public_url', '')) if telephone.get('public_url') else ('', '')),
-            result=result or {}, typed_in=typed_in or {}, selected_number=request.query_params.get('number', ''),
-            voice_problem=problem, said=said or request.query_params.get('said', ''), failed=failed)
-
-    async def voice_telephone_do(request: Request, person: Person) -> Response:
-        """Validate the telephone action and require settings permission before dispatch."""
-        if 'manage-settings' not in person.can:
-            return Response('Your account may not manage telephone.', status_code=403)
-        action = request.path_params['action']
-        if action not in ('save_credentials', 'remove_credential', 'create_account', 'rotate_account',
-                           'save_setup', 'add_number', 'save_number', 'remove_number', 'check_credentials', 'find_numbers', 'connect_number', 'simulate',
-                           'save_access', 'add_caller', 'remove_caller', 'set_pin', 'remove_pin', 'revoke_user_number', 'check_route', 'import_legacy'):
-            return Response(status_code=404)
-        form = await typed(request)
-        payload = {name: form[name] for name in ('token', 'api_sid', 'api_secret', 'kind', 'label', 'account_sid', 'public_url',
-            'public_port', 'number', 'account', 'mode', 'profile', 'voice', 'greeting', 'max_calls_per_hour', 'sid', 'caller',
-            'access_mode', 'caller_number', 'caller_note', 'caller_account', 'pin', 'refusal_greeting', 'owner', 'id') if name in form}
-        if action in ('save_setup', 'save_number'):
-            payload['enabled'] = form.get('enabled') == 'yes'
-        if action == 'save_access':
-            payload.update({name: form.get(name) == 'yes' for name in ('accept_user_numbers', 'require_attested_caller_id')})
-        try:
-            reply = await voice_admin_request(person, 'telephone', 'POST', json={'action': action, **payload}, timeout=60 if action == 'simulate' else 20)
-            if not reply.is_success:
-                message = reply.json().get('error', {}).get('message', 'Telephone settings could not be saved. Check the submitted fields and gateway.')
-                return await voice_telephone_page(request, person, message, failed=True,
-                    typed_in={key: value for key, value in form.items() if key not in ('token', 'api_sid', 'api_secret', 'pin')})
-            if action in ('create_account', 'rotate_account'):
-                return go(reply.json()['url'])
-            if action in ('check_credentials', 'find_numbers', 'connect_number', 'simulate', 'check_route'):
-                return await voice_telephone_page(request, person, 'Check completed.', result=reply.json())
-        except (httpx.HTTPError, ValueError, KeyError):
-            return await voice_telephone_page(request, person, 'Telephone settings could not be saved. Check the gateway.', failed=True)
-        query = {'said': 'Saved. Empty credential fields keep their saved values.'}
-        if form.get('number') and action != 'remove_number':
-            query['number'] = form['number']
-        return go('/system/voice/telephone?' + urlencode(query))
+        credentials = data.get('credentials') or {'token': {}, 'api': {}}
+        telephone = data.get('telephone') or {}
+        legacy = bool(data.get('legacy'))
+        planned = (data.get('webhook_url', ''), data.get('stream_url', '')) if legacy else \
+            (tuple(data.get('planned_urls') or urls(telephone.get('public_url', ''))) if telephone.get('public_url') else ('', ''))
+        port = next((row for row in data.get('settings', []) if row.get('name') == 'public_port'), None)
+        return JSONResponse({
+            'problem': problem, 'legacy': legacy,
+            'verdict': {'state': 'Set in the machine file', 'reason': 'Import when ready to manage this number in the panel.'} if legacy
+                else verdict(telephone, credentials, data.get('active', 0), data.get('entry')),
+            'urls': list(planned)[:2],
+            'credentials': {kind: {'saved': bool((credentials.get(kind) or {}).get('saved')), 'changed': (credentials.get(kind) or {}).get('changed')}
+                            for kind in ('token', 'api')},
+            'telephone': {'enabled': bool(telephone.get('enabled')), 'account_sid': telephone.get('account_sid', ''),
+                          'public_url': telephone.get('public_url', ''), 'numbers': telephone.get('numbers', [])},
+            'public_port': data.get('public_port', 8081),
+            'port_pending': port['changed']['value'] if port and port.get('changed') and port['changed'].get('value') != port.get('value') else None,
+            'accounts': data.get('accounts', []), 'caller_accounts': data.get('caller_accounts', []),
+            'choices_by_account': data.get('choices_by_account', {}), 'discovered': data.get('discovered', []),
+            'routes': data.get('routes', {}), 'activity': data.get('activity', []),
+            'registered_numbers': data.get('registered_numbers', []),
+        }, headers={'cache-control': 'no-store'})
 
     async def voice_settings_api(request: Request, person: Person) -> Response:
         """`GET /api/v1/system/voice`: Voice settings for the React page: how many ways in are ready and the active
@@ -7062,8 +7090,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/voice/browser/sessions', voice_start, 'POST'),
             WebSocketRoute('/voice/browser/sessions/{sid}/stream', voice_stream),
             route('/system/voice', web_page),
-            route('/system/voice/telephone', voice_telephone_page),
-            route('/system/voice/telephone/{action}', voice_telephone_do, 'POST'),
+            route('/system/voice/telephone', web_page),
             route('/system/voice/status', web_page),  # moved to the React console; before `{action}`, which would take it
             route('/system/voice/recordings', voice_recordings),
             route("/compute-nodes", web_page),  # moved to the React console (phase 11)
@@ -7191,6 +7218,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/voice/status", for_api(voice_status_api)),
             Route("/api/v1/voice/calls/{call_id}/end", for_api(voice_end_call_api), methods=["POST"]),
             Route("/api/v1/system/voice", for_api(voice_settings_api)),
+            Route("/api/v1/system/voice/telephone", for_api(voice_telephone_api), methods=["GET", "POST"]),
             Route("/api/v1/system/voice/preview", for_api(voice_preview_api), methods=["POST"]),
             Route("/api/v1/system/voice/regenerate", for_api(voice_regenerate_api), methods=["POST"]),
             Route("/api/v1/log", for_api(log_api)),

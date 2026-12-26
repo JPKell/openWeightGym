@@ -4,9 +4,9 @@ import { formatInstant, type TimePreferences } from '../../time';
 import { current, dirty, draftKey, type Drafts, type SettingRow, type Value } from './api';
 
 /** A disclosure in the Jinja `more()` style: a quiet summary line that opens to its text. */
-export function More({ summary, children }: { summary: string; children: React.ReactNode }) {
+export function More({ summary, children, open }: { summary: string; children: React.ReactNode; open?: boolean }) {
   return (
-    <details className="mt-1 text-sm">
+    <details className="mt-1 text-sm" open={open}>
       <summary className="cursor-pointer text-text-muted hover:text-text">{summary}</summary>
       <div className="mt-2 text-text-muted">{children}</div>
     </details>

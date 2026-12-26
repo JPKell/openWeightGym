@@ -127,7 +127,7 @@ def test_route_instructions_and_legacy_import_browser(tmp_path):
     with TestClient(app) as server, playwright.sync_playwright() as engine:
         sign_in(server,'jordan'); browser,page=browser_context(engine,server)
         page.goto('http://console.test/system/voice/telephone')
-        assert page.get_by_role('heading',name='Set in the machine file').is_visible()
+        playwright.expect(page.get_by_role('heading',name='Set in the machine file')).to_be_visible()
         page.get_by_text('Tailscale Funnel',exact=True).click()
         assert page.get_by_text('tailscale funnel --bg http://127.0.0.1:8081',exact=True).is_visible()
         page.get_by_text('Cloudflare Tunnel',exact=True).click()

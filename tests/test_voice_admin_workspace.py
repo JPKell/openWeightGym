@@ -55,7 +55,7 @@ def test_telephone_save_keeps_other_number_draft_and_clears_secrets(tmp_path):
         page.get_by_role('link',name='Office',exact=True).click()
         playwright.expect(page.locator('#phone-1-greeting')).to_have_value('Unsent office draft')
         page.get_by_role('link',name='Setup',exact=True).click()
-        page.locator('[data-card-key="voice-phone-credentials"] > summary').click()
+        page.locator('#voice-phone-credentials > summary').click()
         page.locator('#telephone-token').fill('never-retain-this-secret')
         page.get_by_role('link',name='Office',exact=True).click()
         page.get_by_role('link',name='Support',exact=True).focus()
@@ -102,8 +102,6 @@ def test_all_voice_pages_palettes_widths_poll_replacements_and_screenshots(tmp_p
             assert page.get_by_role('navigation',name='Voice administration').is_visible()
             for theme in ('light','dark'):
                 page.emulate_media(color_scheme=theme)
-                if name=='telephone':  # a Jinja page; the React console follows the colour scheme in its tokens
-                    playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme',theme)
                 for width in (1440,390,320):
                     page.set_viewport_size({'width':width,'height':1000})
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(name,theme,width)

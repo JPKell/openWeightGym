@@ -95,23 +95,14 @@ def test_phone_permission_and_write_only_forms_in_browser(tmp_path):
     with TestClient(app) as server, sync_playwright() as engine:
         sign_in(server, 'pat')
         assert server.get('/system/voice/telephone').status_code == 403
-        assert server.post('/system/voice/telephone/save_credentials', data={'token': 'never-forwarded'}).status_code == 403
+        assert server.get('/api/v1/system/voice/telephone').status_code == 403
+        assert server.post('/api/v1/system/voice/telephone', json={'action': 'save_credentials', 'token': 'never-forwarded'}).status_code == 403
         sign_in(server, 'jordan')
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        context = browser.new_context(viewport={'width': 1440, 'height': 1000})
-        def serve(route):
-            if route.request.url.split('?', 1)[0] in ('http://voice.test/strip/stream', 'http://voice.test/api/v1/strip/stream'):  # endless streams
-                from front_helpers import serve_browser_request
-                return serve_browser_request(server, 'http://voice.test', route)
-            request = route.request
-            response = server.request(request.method, request.url.replace('http://voice.test', ''),
-                content=request.post_data_buffer, headers={'content-type': request.headers.get('content-type', ''),
-                    'HX-Request': request.headers.get('hx-request', 'false')})
-            route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content)
-        context.route('http://voice.test/**', serve)
-        page = context.new_page(); errors = []
+        from test_console_browser import browser_context
+        browser, page = browser_context(engine, server)
+        errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://voice.test/system/voice/telephone')
+        page.goto('http://console.test/system/voice/telephone')
         expect(page.get_by_role('heading', name='Telephone', exact=True)).to_be_visible()
         assert page.locator('#telephone-token').input_value() == ''
         assert page.locator('#telephone-token').get_attribute('type') == 'password'
@@ -126,9 +117,9 @@ def test_phone_permission_and_write_only_forms_in_browser(tmp_path):
             page.set_viewport_size({'width': width, 'height': 844})
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         # The Users and Groups pages are React: each ability's words come with its tick.
-        page.goto('http://voice.test/users/pat')
+        page.goto('http://console.test/users/pat')
         expect(page.get_by_text('call in by telephone as yourself').first).to_be_visible()
-        page.goto('http://voice.test/groups/plain')
+        page.goto('http://console.test/groups/plain')
         expect(page.get_by_text('call in by telephone as yourself').first).to_be_visible()
         assert not errors
         browser.close()

@@ -10,6 +10,7 @@ import { Table, Td, Th, Tr } from '../components/Table';
 import { keepInAddress, useAddressState } from '../hooks/address';
 import { dirty, type SettingsSection } from './settings/api';
 import { SectionCard, useSectionSaves } from './settings/Sections';
+import { VoiceChoice } from './voice/VoiceChoice';
 import { VoiceTabs } from './voice/VoiceTabs';
 
 /** `GET /api/v1/system/voice` (`voice_settings_api` in `weightroom/app.py`). */
@@ -79,14 +80,8 @@ export function VoiceSettings() {
           <nav aria-label="Voice profiles" className="flex flex-col gap-1">
             <p className="m-0 px-2 text-xs font-semibold uppercase text-text-muted">Profiles</p>
             {choices.map((one) => (
-              <a key={one.key} href={`?profile=${encodeURIComponent(one.key)}`} aria-label={one.title} data-voice-choice={one.key}
-                aria-current={one.key === current.key ? 'page' : undefined}
-                onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); setChosen(one.key); }}
-                className={`block rounded-md border px-3 py-2 text-text no-underline transition-ui hover:bg-surface-sunken ${one.key === current.key ? 'border-highlight bg-highlight-soft' : 'border-transparent'}`}>
-                <span className="flex items-center justify-between gap-2"><strong>{one.title}</strong>
-                  {unsent(one.sections) && <span className="size-2 rounded-full bg-warning" aria-label="Unsaved changes" role="img" />}</span>
-                <small className="block text-text-muted">{one.note}</small>
-              </a>
+              <VoiceChoice key={one.key} query="profile" value={one.key} title={one.title} note={one.note} current={one.key === current.key}
+                unsent={unsent(one.sections)} choose={() => setChosen(one.key)} />
             ))}
           </nav>
           <div className="flex min-w-0 flex-col gap-4">

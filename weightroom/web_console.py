@@ -64,6 +64,7 @@ MIGRATED: tuple[str, ...] = (
     "/status",
     "/system/audio",
     "/system/voice",
+    "/system/voice/telephone",
     "/system/components",
     "/system/voice/status",
     "/telemetry",
@@ -127,6 +128,7 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/plugins/activity": ("front-plugins|front-manage-plugins|see-log", "You may not read adaptor activity."),
     "/system/audio": ("manage-settings", "Your account may not change settings."),
     "/system/voice": ("manage-settings", "Your account may not manage voice."),
+    "/system/voice/telephone": ("manage-settings", "Your account may not manage telephone."),
     "/tools": ("manage-settings", "Your account may not manage tools."),
     **{
         path: ("manage-settings", "Your account may not manage settings.")
