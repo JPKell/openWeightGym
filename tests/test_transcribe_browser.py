@@ -26,8 +26,7 @@ def test_transcribe_requires_identity_and_navigation_distinguishes_chat_modes(de
     assert nav['active'] == '/chat/transcribe' and nav['section'] == 'Interact'
     assert {'Text chat': '/chat', 'Voice generation': '/chat/speech', 'Transcribe': '/chat/transcribe', 'Voice chat': '/voice'} == {
         label: path for label, path in nav['links'] if path in ('/chat', '/chat/speech', '/chat/transcribe', '/voice')}
-    assert 'Voice chat' in server.get('/voice').text
-    for path in ('/chat/speech', '/chat/transcribe'):
+    for path in ('/chat/speech', '/chat/transcribe', '/voice'):
         assert server.get(path).status_code in (200, 503)  # the React console's pages (503 without a build)
 
 

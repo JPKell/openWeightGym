@@ -1,14 +1,10 @@
-"""The live Transcript studio uses the real client script and deterministic audio/socket events."""
+"""The live Transcript studio (React console) with deterministic audio, peer and socket stand-ins."""
 import json
-from pathlib import Path
 
 import pytest
 
-from test_voice_browser import mock_audio
+from test_console_browser import browser_context, playwright
 from test_weightroom import desk, sign_in  # noqa: F401
-
-playwright = pytest.importorskip('playwright.sync_api')
-ROOT = Path(__file__).resolve().parents[1]
 
 CONFIG = {'modes': ['direct', 'hermes'], 'default_profile': 'default', 'cloned_profile': 'audio',
     'models': ['small', 'large'], 'voices': [{'id': 'voice_one', 'name': 'Narrator'}],
@@ -20,31 +16,64 @@ CONFIG = {'modes': ['direct', 'hermes'], 'default_profile': 'default', 'cloned_p
                      {'id': 'tts', 'name': 'Speech', 'kind': 'speech', 'languages': ['en', 'es'], 'voices': [{'id': 'Ryan', 'name': 'Ryan'}, {'id': 'Vivian', 'name': 'Vivian'}]},
                      {'id': 'clone', 'name': 'Saved-voice model', 'kind': 'clone', 'voices': [], 'languages': []}]}
 
+# Synthetic microphone, audio graph, local WebRTC loop and gateway socket: the page's own call code runs against them.
+DEVICES = """
+Object.defineProperty(window, 'isSecureContext', {value: true});
+Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {
+    getSupportedConstraints: () => ({echoCancellation: true}),
+    enumerateDevices: async () => [{kind: 'audioinput', deviceId: 'usb', label: 'USB microphone'}],
+    getUserMedia: async constraints => {window.testConstraints = constraints; return {
+        getTracks: () => [], getAudioTracks: () => [{getSettings: () => ({echoCancellation: true})}]};},
+    addEventListener() {}, removeEventListener() {},
+}});
+window.AudioContext = class {
+    audioWorklet = {addModule: async () => {}};
+    resume = async () => {}; close = async () => {};
+    createMediaStreamSource = () => ({connect() {}, disconnect() {}});
+    createMediaStreamDestination = () => ({stream: {getTracks: () => []}});
+};
+window.AudioWorkletNode = class {
+    constructor() {this.port = {postMessage: value => {window.testGain = value;}}; window.testNode = this;}
+    connect() {} disconnect() {}
+};
+window.RTCPeerConnection = class {
+    iceGatheringState = 'complete'; localDescription = {type: 'offer', sdp: ''};
+    async createOffer() {return {type: 'offer', sdp: ''};} async createAnswer() {return {type: 'answer', sdp: ''};}
+    async setLocalDescription() {} async setRemoteDescription() {}
+    addTrack() {} addEventListener() {} removeEventListener() {} close() {}
+};
+HTMLMediaElement.prototype.play = async function () {};
+window.WebSocket = class {
+    constructor() {this.readyState = 1; this.bufferedAmount = 0; window.testSocket = this;}
+    send() {} close() {this.readyState = 3;}
+};
+"""
+
 
 @pytest.fixture
 def studio(desk):
     server, _, users = desk
     users.change('jordan', own={'add': ['front-voice']})
     sign_in(server, 'jordan')
-    response = server.get('/voice')
-    assert response.status_code == 200
+    configuration, requests = json.loads(json.dumps(CONFIG)), []
+
+    def capture(route, path):
+        if path.startswith('/voice/browser/config'):
+            route.fulfill(content_type='application/json', body=json.dumps(configuration))
+            return True
+        if path == '/voice/browser/sessions':
+            requests.append(json.loads(route.request.post_data))
+            route.fulfill(content_type='application/json', body='{"session_id": "fixture"}')
+            return True
+        return False
     with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        page = browser.new_page(viewport={'width': 1440, 'height': 1000}, reduced_motion='reduce')
+        browser, page = browser_context(engine, server, capture=capture)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.route('http://console.test/**', lambda route: route.fulfill(
-            status=200, content_type='text/css', body=(ROOT / 'weightroom/static' / route.request.url.rsplit('/', 1)[-1].split('?')[0]).read_bytes())
-            if route.request.url.split('?')[0].endswith('.css') else route.fulfill(status=200, content_type='application/json', body='{}'))
-        # Render the real authenticated route, then inject hardware mocks before the production client.
-        import re
-        markup = re.sub(r'<script\b[^>]*>.*?</script>', '', response.text, flags=re.S)
-        page.goto('http://console.test/')
-        page.set_content(markup)
-        page.add_script_tag(content=(ROOT / 'weightroom/static/themes.js').read_text())
-        mock_audio(page, CONFIG)
-        page.add_script_tag(content=(ROOT / 'voice/static/voice.js').read_text())
-        page.wait_for_function('document.getElementById("status").textContent === "Ready"')
+        page.add_init_script(DEVICES)
+        page.goto('http://console.test/voice')
+        playwright.expect(page.locator('#status')).to_have_text('Ready')
+        page.configuration, page.requests = configuration, requests
         yield page
         assert not errors
         browser.close()
@@ -70,7 +99,7 @@ def test_live_model_voice_and_language_options_reach_session(studio):
     page.locator('#translate').check()
     page.locator('#response-language').select_option('en')
     start(page)
-    request = page.evaluate('testRequest')
+    request = page.requests[-1]
     assert request['profile'] == 'audio' and 'voice' not in request
     assert request['options'] == {'speed': 1, 'model': 'small', 'max_output_tokens': 128,
         'synthesis_model': 'tts', 'recognition_model': 'asr', 'trailing_silence_ms': 700,
@@ -152,14 +181,17 @@ def test_language_compatibility_hermes_and_live_mobile_layout(studio):
 
 def test_configuration_failure_retry_does_not_duplicate_controls(studio):
     page = studio
-    page.evaluate("testConfiguration.configuration_error='Service unavailable'; document.getElementById('retry-configuration').click()")
+    page.configuration['configuration_error'] = 'Service unavailable'
+    page.locator('#retry-configuration').dispatch_event('click')  # hidden while the settings load
     playwright.expect(page.locator('#configuration-notice')).to_be_visible()
     playwright.expect(page.locator('#connect')).to_be_disabled()
-    page.evaluate("testConfiguration.configuration_error=null; document.getElementById('retry-configuration').click()")
+    page.configuration['configuration_error'] = None
+    page.locator('#retry-configuration').click()
     playwright.expect(page.locator('#configuration-notice')).to_be_hidden()
     playwright.expect(page.locator('#connect')).to_be_enabled()
     playwright.expect(page.locator('#call-profile')).to_have_count(1)
-    page.evaluate("testConfiguration.models=[]; document.getElementById('retry-configuration').click()")
+    page.configuration['models'] = []
+    page.locator('#retry-configuration').dispatch_event('click')
     playwright.expect(page.locator('#connect')).to_be_disabled()
     playwright.expect(page.locator('#language-help')).to_contain_text('No permitted conversation model')
 
@@ -174,6 +206,6 @@ def test_canceled_microphone_permission_does_not_revive_call(studio):
     page.locator('#hangup').click()
     page.evaluate('''() => resolveCapture({getTracks:()=>[{stop(){window.captureStopped=true;}}]})''')
     page.wait_for_function('window.captureStopped')
-    assert page.evaluate('!window.testSocket')
+    assert page.evaluate('!window.testSocket') and not page.requests
     playwright.expect(page.locator('#status')).to_have_text('Disconnected')
     playwright.expect(page.locator('#connect')).to_be_enabled()

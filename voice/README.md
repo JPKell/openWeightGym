@@ -70,7 +70,8 @@ compute outages. Public Twilio and desktop ports cannot reach the private admin 
 
 ### Browser call settings
 
-The browser page uses **Transcript studio**: the live transcript beside a model setup rail,
+The browser page (`/voice`, a React console page in `web/src/pages/VoiceChat.tsx`; this
+standalone client keeps `voice/static/voice.js`) uses **Transcript studio**: the live transcript beside a model setup rail,
 with call controls and language choices below. Choose the **Conversation model (LLM)** and
 **Speech engine** before starting. **CPU voices** uses the installed recognition/synthesis
 bundle and its built-in voice list. **Audio models** enables independent **Recognition (STT)**

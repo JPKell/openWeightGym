@@ -3855,12 +3855,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         """True for someone who may hold voice calls."""
         return bool(set(person.can) & {'front-voice', 'superuser'})
 
-    async def voice_chat(request: Request, person: Person) -> Response:
-        """The browser voice chat."""
-        if not may_talk(person):
-            return Response('Your account may not use voice.', status_code=403)
-        return page(request, 'voice_chat.html', person)
-
     async def voice_config(request: Request, person: Person) -> Response:
         """The gateway's modes and voices, which name no credential."""
         if not may_talk(person):
@@ -7334,7 +7328,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/account/phone-numbers/{action}', account_phone_number, 'POST'),
             route("/account/appearance", account_appearance),
             route("/account/logs", account_logs),
-            route('/voice', voice_chat),
             route('/voice/browser/config', voice_config),
             route('/voice/browser/sessions', voice_start, 'POST'),
             WebSocketRoute('/voice/browser/sessions/{sid}/stream', voice_stream),

@@ -60,6 +60,7 @@ import { Tools } from './pages/Tools';
 import { Usage } from './pages/Usage';
 import { Users } from './pages/Users';
 import { Groups } from './pages/Groups';
+import { VoiceChat } from './pages/VoiceChat';
 import { VoiceDesktop } from './pages/VoiceDesktop';
 import { VoiceStatus } from './pages/VoiceStatus';
 
@@ -135,6 +136,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/chat/speech': Speech,
   '/usage': Usage,
   '/users': Users,
+  '/voice': VoiceChat,
   '/voice/desktop': VoiceDesktop,
 };
 
