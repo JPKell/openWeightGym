@@ -37,6 +37,7 @@ MIGRATED: tuple[str, ...] = (
     "/batches",
     "/benchmarks/runs",
     "/benchmarks/manage",
+    "/collections",
     "/benchmarks/results",
     "/benchmarks/node-measurements",
     "/benchmarks/compare",
@@ -102,6 +103,8 @@ LOG_ENTRY = re.compile(r"/log/[0-9]{1,18}")
 RESPONSE = re.compile(r"/responses/[A-Za-z0-9_-]{1,128}")
 # One benchmark run's page (web/src/routes.tsx `BENCHMARK_RUN`): benchmarks/store.py run ids, `batch_` and hex.
 BENCHMARK_RUN = re.compile(r"/benchmarks/run/[A-Za-z0-9_-]{1,128}")
+# One collection and one of its excerpts (web/src/routes.tsx `COLLECTION`): weightroom/knowledge_store.py identifiers.
+COLLECTION = re.compile(r"/collections/[A-Za-z0-9_-]{1,128}(?:/sources/[A-Za-z0-9_-]{1,128})?")
 # One account's and one group's page (web/src/routes.tsx `ACCOUNT`, `GROUP`): their names are LoadCoach's NAME.
 ACCOUNT = re.compile(r"/users/[a-z0-9][a-z0-9._-]{0,63}")
 GROUP = re.compile(r"/groups/[a-z0-9][a-z0-9._-]{0,63}")
@@ -115,11 +118,24 @@ MODEL = re.compile(r"/models/(?!(?:images|audio|video|image-workflows)(?:/|$)).+
 
 def moved(path: str) -> bool:
     """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations, a host's
-    Telemetry, a request, a log entry, a stored response, a benchmark run, an account, a group, a backup's restore preview, a plugin or
+    Telemetry, a request, a log entry, a stored response, a benchmark run, a collection or one of its excerpts, an account, a group, a backup's restore preview, a plugin or
     one of its instances, or a model."""
     return path in MIGRATED or any(
         pattern.fullmatch(path)
-        for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE, BENCHMARK_RUN, ACCOUNT, GROUP, BACKUP, PLUGIN, MODEL)
+        for pattern in (
+            CONVERSATION,
+            TELEMETRY_HOST,
+            REQUEST,
+            LOG_ENTRY,
+            RESPONSE,
+            BENCHMARK_RUN,
+            COLLECTION,
+            ACCOUNT,
+            GROUP,
+            BACKUP,
+            PLUGIN,
+            MODEL,
+        )
     )
 
 

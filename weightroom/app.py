@@ -5158,111 +5158,128 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         answer = await ask('POST', '/loadcoach/tool-conversations/'+quote(request.path_params['ref'],safe=''), person.key, json=body)
         return JSONResponse(answer.json(), answer.status_code,headers=PRIVATE)
 
-    async def collections_page(request: Request, person: Person, said='', result=None, form=None, failed=False, diagnostics=None) -> Response:
-        """Render owner-private collections and the selected source/index state."""
-        listing = await fetch(request,person,'/loadcoach/collections')
-        if isinstance(listing,Response):
-            return listing
-        number=request.path_params.get('collection')
-        selected=await fetch(request,person,'/loadcoach/collections/'+quote(number,safe='')) if number else None
-        if isinstance(selected,Response):
-            return selected
-        collection_rows = []
-        if not number:
-            for item in listing['collections']:
-                detail = await fetch(request, person, '/loadcoach/collections/' + quote(item['id'], safe=''))
-                if isinstance(detail, Response):
-                    return detail
-                collection_rows.append(detail)
-        query = request.query_params.get('q', '')
-        status_filter = request.query_params.get('state', '')
-        inventory = evaluation_views.collection_workspace(collection_rows, query, status_filter)
-        listed=await fetch(request,person,'/loadcoach/conversations')
-        models=[]
-        unavailable=''
+    async def collection_models(person: Person) -> tuple[list[str], list[str], str]:
+        """The caller's local embedders and answer models for Collections, and why there are none when compute is not answering."""
         try:
-            catalogue=await ask('GET','/v1/models',person.key)
-            if catalogue.is_success:
-                models=[m for m in catalogue.json()['data'] if m.get('owned_by')=='loadcoach']
-            else:
-                unavailable='The model catalogue is unavailable. Saved sources remain on the control node.'
+            catalogue = await ask('GET', '/v1/models', person.key or '')
         except ServiceUnavailable:
-            unavailable='Compute is unavailable. Saved sources remain on the control node; indexing and queries need compute.'
-        maximum=person.me.get('max_sensitivity','normal')
-        levels=['normal','sensitive','restricted']
-        levels=levels[:levels.index(maximum)+1] if maximum in levels else []
-        response=page(request,'collections.html',person,status=400 if failed else 200,collections=listing['collections'],
-            collection=selected,embedders=[m for m in models if m.get('embedding')],
-            answer_models=[m for m in models if not m.get('embedding') and not m.get('capabilities', {}).get('video_generation') and not m.get('capabilities', {}).get('image_generation') and not m.get('capabilities', {}).get('audio') and not m.get('capabilities', {}).get('classifier') and not m.get('rerank') and not m.get('capabilities', {}).get('rerank')],levels=levels,
-            said=said,failed=failed,unavailable=unavailable,result=result,form=form or {},diagnostics=diagnostics or {},
-            inventory=inventory,query=query,status_filter=status_filter,
-            new_open=bool(request.query_params.get('new') or (form or {}).get('do') == 'create' or not collection_rows),
-            conversations=listed.get('conversations',[]) if isinstance(listed,dict) else [])
-        response.headers['cache-control']='no-store'
-        return response
+            return [], [], 'Compute is unavailable. Saved sources remain on the control node; indexing and queries need compute.'
+        if not catalogue.is_success:
+            return [], [], 'The model catalogue is unavailable. Saved sources remain on the control node.'
+        models = [m for m in catalogue.json()['data'] if m.get('owned_by') == 'loadcoach']
+        answering = [m['id'] for m in models if not m.get('embedding') and not m.get('rerank') and not any(
+            m.get('capabilities', {}).get(skill) for skill in ('video_generation', 'image_generation', 'audio', 'classifier', 'rerank'))]
+        return [m['id'] for m in models if m.get('embedding')], answering, ''
 
-    async def collections_do(request: Request, person: Person) -> Response:
-        """Validate a collection form and dispatch its existing private API operation."""
-        form=await typed(request)
-        action=form.get('do')
-        number=request.path_params.get('collection')
-        root='/loadcoach/collections'+('/'+quote(number,safe='') if number else '')
-        destination='/collections'+('/'+quote(number,safe='') if number else '')
-        method='POST'
-        suffix=''
-        body={}
-        if action=='create' and not number:
-            body={key:form.get(key,'') for key in ('title','level','model')}
-        elif action=='upload' and number:
-            suffix='/documents'
-            body={key:form.get(key,'') for key in ('name','data')}
-        elif action in ('index','cancel','delete_document') and number:
-            suffix='/documents/'+quote(form.get('document',''),safe='')
-            if action=='delete_document':
-                method='DELETE'
+    async def collection_web_page(request: Request, person: Person) -> Response:
+        """`/collections/ID` and `/collections/ID/sources/CHUNK`: the React pages (phase 11), once the collection (and the excerpt)
+        is known to be the caller's; anyone else's keeps its 404 page."""
+        path = '/loadcoach/collections/' + quote(request.path_params['collection'], safe='')
+        if 'chunk' in request.path_params:
+            path += '/sources/' + quote(request.path_params['chunk'], safe='')
+        answer = await ask('GET', path, person.key or '')
+        if answer.status_code != 200:
+            return page(request, 'refused.html', person, status=answer.status_code, why=answer.json()['error']['message'])
+        return web_console.index(request)
+
+    async def collections_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/collections`: the caller's collections (at most `limit`, their content limit), each with its readiness, source and chunk counts,
+        the inventory totals, the local embedders and the sensitivity levels a new collection may take.
+        `GET /api/v1/collections/{collection}`: one collection with its sources and embedding space, the embedders and answer
+        models it can use and the caller's content limits. Collections are owner-private, even from administrators."""
+        number = request.path_params.get('collection')
+        embedders, answer_models, unavailable = await collection_models(person)
+        if number:
+            found = await api_fetch(person, '/loadcoach/collections/' + quote(number, safe=''))
+            if isinstance(found, Response):
+                return found
+            return JSONResponse({'collection': found, 'embedders': embedders, 'answer_models': answer_models, 'unavailable': unavailable,
+                                 'content_limits': content_limits.for_user(person)}, headers={'cache-control': 'no-store'})
+        listing = await api_fetch(person, '/loadcoach/collections')
+        if isinstance(listing, Response):
+            return listing
+        rows = []
+        for item in listing['collections']:
+            detail = await api_fetch(person, '/loadcoach/collections/' + quote(item['id'], safe=''))
+            if isinstance(detail, Response):
+                return detail
+            rows.append(detail)
+        inventory = evaluation_views.collection_workspace(rows)
+        maximum = person.me.get('max_sensitivity', 'normal')
+        levels = ['normal', 'sensitive', 'restricted']
+        keys = ('id', 'title', 'level', 'model_label', 'state', 'state_label', 'tone', 'document_count', 'ready_count', 'chunk_count')
+        limit = content_limits.for_user(person)['collections_per_account']
+        return JSONResponse({'collections': [{key: row.get(key) for key in keys} for row in inventory['rows']], 'limit': limit,
+                             'sources': inventory['sources'], 'ready': inventory['ready'], 'attention': inventory['attention'],
+                             'embedders': embedders, 'levels': levels[:levels.index(maximum) + 1] if maximum in levels else [],
+                             'unavailable': unavailable}, headers={'cache-control': 'no-store'})
+
+    async def collections_change_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/collections` `{"do": "create", "title", "level", "model"}` creates a collection (`id` in the answer).
+        `POST /api/v1/collections/{collection}` with `do` one of `upload` (`name`, base64 `data`), `index`, `cancel` or
+        `delete_document` (`document`), `rebuild` (`model`, `confirmed: "yes"`), `delete_collection` or `query` (`question`,
+        `minimum` 0 to 1, optional answer `model`; the answer's `result` holds the answer, excerpts and request numbers).
+        A refusal keeps LoadCoach's message, with its request `diagnostics` in `details`."""
+        try:
+            form = json.loads(await request.body() or b'{}')
+            action = str(form.get('do', ''))
+        except (ValueError, AttributeError):
+            return suite_errors.error_response(400, 'bad_request', 'Send a JSON object with "do".')
+        number = request.path_params.get('collection')
+        root = '/loadcoach/collections' + ('/' + quote(number, safe='') if number else '')
+        method, suffix = 'POST', ''
+        body: dict[str, Any] = {}
+        if action == 'create' and not number:
+            body = {key: str(form.get(key, '')) for key in ('title', 'level', 'model')}
+        elif action == 'upload' and number:
+            suffix, body = '/documents', {key: str(form.get(key, '')) for key in ('name', 'data')}
+        elif action in ('index', 'cancel', 'delete_document') and number:
+            suffix = '/documents/' + quote(str(form.get('document', '')), safe='')
+            if action == 'delete_document':
+                method = 'DELETE'
             else:
-                suffix+='/'+action
-        elif action=='delete_collection' and number:
-            method='DELETE'
-        elif action=='rebuild' and number:
-            if form.get('confirmed')!='yes':
-                return await collections_page(request,person,'Confirm clearing the vectors before rebuilding.',form=form,failed=True)
-            body={'model':form.get('model','')}
-        elif action=='query' and number:
-            suffix='/query'
+                suffix += '/' + action
+        elif action == 'delete_collection' and number:
+            method = 'DELETE'
+        elif action == 'rebuild' and number:
+            if form.get('confirmed') != 'yes':
+                return suite_errors.error_response(400, 'bad_request', 'Confirm clearing the vectors before rebuilding.')
+            body = {'model': str(form.get('model', ''))}
+        elif action == 'query' and number:
             try:
-                minimum=float(form.get('minimum','.65'))
+                minimum = float(form.get('minimum', .65))
                 if not 0 <= minimum <= 1:
                     raise ValueError()
-            except ValueError:
-                return await collections_page(request,person,'Enter a numeric minimum similarity.',form=form,failed=True)
-            body={'question':form.get('question',''),'minimum':minimum,'model':form.get('model','')}
+            except (ValueError, TypeError):
+                return suite_errors.error_response(400, 'bad_request', 'Enter a numeric minimum similarity.')
+            suffix, body = '/query', {'question': str(form.get('question', '')), 'minimum': minimum, 'model': str(form.get('model', ''))}
         else:
-            return Response('Unknown collection action.',status_code=400)
-        answer=await ask(method,root+suffix,person.key,json=body)
+            return suite_errors.error_response(400, 'bad_request', 'Unknown collection action.')
+        try:
+            answer = await ask(method, root + suffix, person.key or '', json=body)
+        except ServiceUnavailable:
+            return suite_errors.error_response(503, 'dependency_unavailable', 'The collection service is not answering; nothing was changed.')
         if not answer.is_success:
-            problem=answer.json()['error']
-            return await collections_page(request,person,problem['message'],form=form,failed=True,
-                                          diagnostics=problem.get('diagnostics'))
-        if action=='query':
-            return await collections_page(request,person,result=answer.json(),form=form)
-        if action=='create':
-            destination='/collections/'+answer.json()['id']
-        elif action=='delete_collection':
-            destination='/collections'
-        return go(destination)
+            try:
+                problem = answer.json()['error']
+            except (ValueError, KeyError, TypeError):
+                problem = {'message': 'The collection service did not answer as expected; try again.'}
+            status = answer.status_code if answer.status_code < 500 else 503
+            return suite_errors.error_response(status, API_CODES.get(status, 'bad_request'), problem['message'],
+                                               {'diagnostics': problem['diagnostics']} if problem.get('diagnostics') else None)
+        if action == 'query':
+            return JSONResponse({'result': answer.json()}, headers={'cache-control': 'no-store'})
+        said = {'create': 'Collection created.', 'upload': 'Source uploaded. Select Index / retry to index it.', 'index': 'Indexing started.',
+                'cancel': 'Indexing cancelled.', 'delete_document': 'Source deleted.', 'delete_collection': 'Collection deleted.',
+                'rebuild': 'Embedding space reset. Index each source again.'}[action]
+        return JSONResponse({'said': said, **({'id': answer.json()['id']} if action == 'create' else {})})
 
-    async def collection_source(request: Request, person: Person) -> Response:
-        """Display one cited collection excerpt only to its authorized owner."""
-        number,chunk=request.path_params['collection'],request.path_params['chunk']
-        result=await fetch(request,person,'/loadcoach/collections/'+quote(number,safe='')+'/sources/'+quote(chunk,safe=''))
-        if isinstance(result,Response):
-            return result
-        listed=await fetch(request,person,'/loadcoach/conversations')
-        response=page(request,'collection_source.html',person,**result,
-            conversations=listed.get('conversations',[]) if isinstance(listed,dict) else [])
-        response.headers['cache-control']='no-store'
-        return response
+    async def collection_source_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/collections/{collection}/sources/{chunk}`: one retained excerpt (`source`: its text, page or line, chunk,
+        digest and generation) with its collection, only to the collection's owner."""
+        found = await api_fetch(person, '/loadcoach/collections/' + quote(request.path_params['collection'], safe='') + '/sources/'
+                                + quote(request.path_params['chunk'], safe=''))
+        return found if isinstance(found, Response) else JSONResponse(found, headers={'cache-control': 'no-store'})
 
     async def collection_download(request: Request, person: Person) -> Response:
         """Download an original source only through its owner-scoped API."""
@@ -7345,11 +7362,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/workflows',workflows_do,'POST'),
             route('/workflows/{workflow}',workflows_page),
             route('/workflows/{workflow}',workflows_do,'POST'),
-            route('/collections',collections_page),
-            route('/collections',collections_do,'POST'),
-            route('/collections/{collection}',collections_page),
-            route('/collections/{collection}',collections_do,'POST'),
-            route('/collections/{collection}/sources/{chunk}',collection_source),
+            route('/collections',web_page),
+            route('/collections/{collection}',collection_web_page),
+            route('/collections/{collection}/sources/{chunk}',collection_web_page),
             route('/collections/{collection}/documents/{document}/download',collection_download),
             route("/chat/{ref}", chat_web_page),
             route("/benchmarks", benchmark_page),
@@ -7439,6 +7454,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/batches", for_api(batches_api)),
             Route("/api/v1/benchmarks/run/{number}", for_api(benchmark_run_api)),
             Route("/api/v1/benchmarks/manage", for_api(benchmark_manage_api), methods=["POST"]),
+            Route("/api/v1/collections", for_api(collections_api)),
+            Route("/api/v1/collections", for_api(collections_change_api), methods=["POST"]),
+            Route("/api/v1/collections/{collection}", for_api(collections_api)),
+            Route("/api/v1/collections/{collection}", for_api(collections_change_api), methods=["POST"]),
+            Route("/api/v1/collections/{collection}/sources/{chunk}", for_api(collection_source_api)),
             Route("/api/v1/benchmarks/{section}", for_api(benchmarks_api)),
             Route("/api/v1/requests/{number:int}", for_api(request_api)),
             Route("/api/v1/log/{number:int}", for_api(entry_api)),

@@ -32,8 +32,8 @@ empty and connection-error scenarios; the appearance control switches light/dark
 
 ### Live collections
 
-The live overview and collection page use **03 Guided workbench**. The overview shows real
-source counts and readiness, with searchable status filters and a short setup guide. A collection
+The live overview and collection page (React console, phase 11) use **03 Guided workbench**. The overview shows real
+source counts and readiness against the account's collections limit, with searchable status filters (kept in the address) and a short setup guide. A collection
 places source documents above the question/evidence pair, with Prepare sources → Retrieve evidence
 → Review answer progress. **Create workflow** opens a new plan with that collection selected.
 Reference sets, comparison and assessment history remain proposals in the offline preview.
@@ -45,7 +45,7 @@ compute. A selected collection omits the list-page introduction and return link;
 embedding-space metadata is at the bottom of the page. While indexing is active, the page refreshes document status, chunk counts and
 Index/Cancel controls automatically every two seconds, then stops at completion. Typed questions,
 answer/model choices, uploaded-file inputs and displayed answers stay in place; updates defer
-for a focused document control or selected document text. A live status line shows completion
+only where a value changed, so a focused control and selected document text stay. A live status line shows completion
 or temporary connection failure; background tabs pause polling and failed reads retry with
 bounded backoff. **Refresh status** remains a manual fallback. Cancel interrupts ingestion; a retry explicitly starts a fresh
 source generation. Restarts retain sources and completed chunks but never replay credentials

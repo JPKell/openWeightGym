@@ -1,5 +1,7 @@
 """Live global content limits and validated group overrides from the setting catalogue."""
 
+from typing import Any
+
 from loadcoach.setting_catalog import entries, default_for, validate
 
 
@@ -22,7 +24,7 @@ class ContentLimits:
         """Bind a live policy reader, falling back to shipped content limits."""
         self.read = read or (lambda name: default_for('weightroom', name))
 
-    def for_user(self, user=None):
+    def for_user(self, user: Any = None) -> dict[str, Any]:
         """Resolve group override or global value, clamping non-superuser ceilings."""
         info = user if isinstance(user, dict) else getattr(user, 'info', getattr(user, 'me', {}))
         group = getattr(user, 'group', None)

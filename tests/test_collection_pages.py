@@ -24,34 +24,47 @@ def seed(browser,users):
 
 def test_collection_forms_source_links_identity_and_offline_front_reads(desk):
     browser,switch,users=desk
-    number,doc,chunk=seed(browser,users);path='/collections/'+number
+    number,doc,chunk=seed(browser,users);path='/collections/'+number;api=f'/api/v1/collections/{number}'
     sign_in(browser,'jordan')
-    page=browser.get(path);assert page.status_code==200,page.text
-    for label in ('Cedar sources','Search and ask','Rebuild embedding space','notes.txt','Collections'):
-        assert label in page.text
-    helper='Collections make human evaluation across multiple models repeatable'
-    assert helper not in page.text and '>All collections</a>' not in page.text
-    assert page.text.index('Delete collection and sources') < page.text.index('>Embedding space</summary>')
-    assert helper in browser.get('/collections').text
-    source=browser.get(path+'/sources/'+chunk)
-    assert source.status_code==200 and '&lt;script&gt;untrusted source&lt;/script&gt;' in source.text
-    assert '<script>untrusted source</script>' not in source.text
+    assert browser.get(path).status_code==200 and browser.get(path+'/sources/'+chunk).status_code==200  # the React pages
+    shown=browser.get(api).json()
+    assert shown['collection']['title']=='Cedar sources' and [d['name'] for d in shown['collection']['documents']]==['notes.txt']
+    assert shown['content_limits']['documents_per_collection']>0
+    listing=browser.get('/api/v1/collections').json()
+    assert [c['title'] for c in listing['collections']]==['Cedar sources'] and listing['limit']==5 and listing['levels'][0]=='normal'
+    source=browser.get(f'/api/v1/collections/{number}/sources/{chunk}').json()
+    assert source['source']['text'].endswith('<script>untrusted source</script>') and 'vector' not in source['source']  # React writes it as text
     downloaded=browser.get(path+'/documents/'+doc+'/download')
     assert downloaded.status_code==200 and downloaded.headers['content-disposition']=='attachment'
-    bad=browser.post(path,data={'do':'query','question':'Cedar','minimum':'NaN'})
-    assert bad.status_code==400 and 'numeric minimum' in bad.text
-    upload=browser.post(path,data={'do':'upload','name':'extra.txt','data':base64.b64encode(b'extra source').decode()})
-    assert upload.status_code==200 and 'extra.txt' in upload.text
-    assert browser.post(path,data={'do':'rebuild','model':'embed'}).status_code==400
+    bad=browser.post(api,json={'do':'query','question':'Cedar','minimum':'NaN'})
+    assert bad.status_code==400 and bad.json()['error']['message']=='Enter a numeric minimum similarity.'
+    upload=browser.post(api,json={'do':'upload','name':'extra.txt','data':base64.b64encode(b'extra source').decode()})
+    assert upload.status_code==200 and 'extra.txt' in {d['name'] for d in browser.get(api).json()['collection']['documents']}
+    assert browser.post(api,json={'do':'rebuild','model':'embed'}).status_code==400
+    assert browser.post(api,json={'do':'unknown'}).status_code==400
+    assert browser.post('/api/v1/collections',json={'do':'upload'}).status_code==400  # only create has no collection
     switch.off=True
-    offline=browser.get(path)
-    assert offline.status_code==200 and 'notes.txt' in offline.text and 'compute is not answering' in offline.text
+    offline=browser.get(api)
+    assert offline.status_code==200 and offline.json()['collection']['documents']  # sources stay readable on the control node
     switch.off=False
     sign_in(browser,'pat')
     assert browser.get(path).status_code==404 and browser.get(path+'/sources/'+chunk).status_code==404
+    assert browser.get(api).status_code==404 and browser.get(api+'/sources/'+chunk).status_code==404
+    assert browser.post(api,json={'do':'delete_collection'}).status_code==404
     sign_in(browser,'jordan')
     assert browser.post('/api/v1/users/jordan',json={'do':'rename','name':'renamed-owner'}).status_code==200
-    assert browser.get(path).status_code==200
+    assert browser.get(api).status_code==200
+
+
+def test_a_collection_limit_override_is_the_one_shown(desk,monkeypatch):
+    """The inventory counts against the live collections limit, not a fixed five."""
+    from loadcoach.content_limits import ContentLimits
+    browser,_,users=desk
+    seed(browser,users)
+    sign_in(browser,'jordan')
+    resolve=ContentLimits.for_user
+    monkeypatch.setattr(ContentLimits,'for_user',lambda self,user=None:{**resolve(self,user),'collections_per_account':7})
+    assert browser.get('/api/v1/collections').json()['limit']==7
 
 
 def test_collection_failure_links_to_exact_request_and_scoped_events(desk):
@@ -70,10 +83,8 @@ def test_collection_failure_links_to_exact_request_and_scoped_events(desk):
     request=browser.portal.call(record)
     browser.portal.call(lambda:service.store.stop(owner,number,doc,message,diagnostics={'request':request}))
     sign_in(browser,'jordan')
-    page=browser.get('/collections/'+number)
-    assert page.status_code==200 and f'href="/requests/{request}"' in page.text
-    assert 'href="/log?trace=collection-'+number+'"' in page.text
-    assert '&lt;script&gt;bad&lt;/script&gt;' in page.text and '<script>bad</script>' not in page.text
+    shown=browser.get('/api/v1/collections/'+number).json()['collection']['documents'][0]
+    assert shown['diagnostics']=={'request':request} and shown['status']==message  # React links /requests/N and writes the text as text
     assert browser.get('/requests/'+request).status_code==200  # the React console's page
     request_page=browser.get('/api/v1/requests/'+request)
     assert request_page.status_code==200 and 'HTTP 409' in request_page.text, request_page.text
@@ -92,13 +103,11 @@ def test_a_stopped_source_is_shown_apart_from_a_failed_one(desk):
     browser.portal.call(lambda:service.store.stop(owner,number,doc,'Indexing cancelled at your request. Select Index / retry to index it.',state='stopped'))
     browser.portal.call(lambda:service.store.stop(owner,number,other,'Inference was refused (HTTP 409): model changed'))
     sign_in(browser,'jordan')
-    page=browser.get('/collections/'+number).text
-    row=lambda name:page.split(f'download="{name}"')[1].split('</tr>')[0]  # noqa: E731
-    assert '<span class="badge bg-secondary-lt">Stopped</span>' in row('notes.txt') and 'at your request' in row('notes.txt')
-    assert 'Index / retry' in row('notes.txt') and 'Failed' not in row('notes.txt')
-    assert '<span class="badge bg-orange-lt">Failed</span>' in row('other.txt')
-    listing=browser.get('/collections').text  # a stopped source needs indexing; only the failure needs attention
-    assert 'Needs attention' in listing
+    documents={d['name']:d for d in browser.get('/api/v1/collections/'+number).json()['collection']['documents']}
+    assert documents['notes.txt']['state']=='stopped' and 'at your request' in documents['notes.txt']['status']
+    assert documents['other.txt']['state']=='failed'  # the page badges Stopped neutral and Failed as a warning (web/src/pages/collections.test.tsx)
+    listing=browser.get('/api/v1/collections').json()  # a stopped source needs indexing; only the failure needs attention
+    assert listing['collections'][0]['state_label']=='Needs attention' and listing['attention']==1
 
 
 def test_collection_upload_and_source_pages_in_chromium(desk):
@@ -113,15 +122,8 @@ def test_collection_upload_and_source_pages_in_chromium(desk):
         context.add_init_script('window.EventSource = class { close() {} };')
         page=context.new_page();errors=[]
         page.on('pageerror',lambda error:errors.append(str(error)))
-        def serve(route):
-            if route.request.url.split('?', 1)[0] == 'http://knowledge.test/strip/stream':
-                from front_helpers import serve_browser_request
-                return serve_browser_request(server, 'http://knowledge.test', route)
-            request=route.request
-            response=server.request(request.method,request.url.replace('http://knowledge.test',''),
-                content=request.post_data_buffer,headers={'HX-Request':request.headers.get('hx-request','false')})
-            route.fulfill(status=response.status_code,headers={key:value for key,value in response.headers.items() if key in ('content-type','location')},body=response.content)
-        context.route('http://knowledge.test/**',serve)
+        from front_helpers import serve_browser_request
+        context.route('http://knowledge.test/**',lambda route:serve_browser_request(server,'http://knowledge.test',route))
         for width in (1440,390,320):
             page.set_viewport_size({'width':width,'height':1000})
             page.goto('http://knowledge.test/collections/'+number)

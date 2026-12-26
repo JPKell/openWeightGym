@@ -373,7 +373,7 @@ def test_front_owned_pages_remain_available_when_every_loadcoach_is_down(desk):
     store.synced(number)
     switch.off = True
     paths = (
-        "/", "/account", "/account/appearance", "/account/logs", "/chat", "/collections", "/workflows",
+        "/", "/account", "/account/appearance", "/account/logs", "/chat", "/collections", "/api/v1/collections", "/workflows",
         "/benchmarks", "/benchmarks/runs", "/api/v1/benchmarks/runs", "/benchmarks/node-measurements?kind=embedding", "/api/v1/benchmarks/node-measurements?kind=embedding", "/benchmarks/results",
         "/benchmarks/compare", "/api/v1/benchmarks/compare", "/benchmarks/manage", "/api/v1/benchmarks/manage", f"/benchmarks/run/{number}", f"/api/v1/benchmarks/run/{number}", "/usage", "/requests?completed=1", "/batches", "/log", "/reliability",
         "/status", "/telemetry", "/models", "/compute-nodes", "/chat/images", "/chat/music", "/chat/sounds", "/chat/speech", "/alerts", "/schedules", "/api/v1/schedules", "/users", "/groups", "/tools",

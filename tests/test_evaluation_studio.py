@@ -45,18 +45,13 @@ def test_collection_overview_counts_and_native_filters_are_owner_scoped(desk):
     server, _, users = desk
     collection, _, _ = source_seed(server, users)
     sign_in(server, 'jordan')
-    html = nodes(server.get('/collections').text)
-    assert matching(html, 'data-evaluation-row')[0]['attrs']['data-state'] == 'ready'
-    assert matching(html, 'data-evaluation-count')[0]['text'] == '1 of 1 collections'
-    assert '1 source' in matching(html, 'class', 'collection-catalogue')[0]['text']
-    filtered = nodes(server.get('/collections?q=missing&state=attention').text)
-    assert 'hidden' in matching(filtered, 'data-evaluation-row')[0]['attrs']
-    assert 'hidden' not in matching(filtered, 'data-evaluation-empty')[0]['attrs']
+    listing = server.get('/api/v1/collections').json()  # the React page filters it (web/src/pages/collections.test.tsx)
+    assert listing['collections'][0]['state'] == 'ready' and listing['collections'][0]['document_count'] == 1
     page = nodes(server.get('/workflows?new=1&collection=' + collection).text)
     assert any(option['attrs'].get('value') == collection
                for option in matching(page, 'selected'))
     sign_in(server, 'pat')
-    assert not matching(nodes(server.get('/collections').text), 'data-evaluation-row')
+    assert server.get('/api/v1/collections').json()['collections'] == []
     assert server.get('/collections/' + collection).status_code == 404
 
 
@@ -145,6 +140,6 @@ def test_selected_layouts_fit_both_themes_and_empty_states_with_native_fallback(
         context = browser.new_context(java_script_enabled=False)
         context.route('http://evaluation.test/**', lambda route: serve_browser_request(server, 'http://evaluation.test', route))
         page = context.new_page()
-        page.goto('http://evaluation.test/collections?new=1')
-        expect(page.locator('#collection-title')).to_be_visible()
+        page.goto('http://evaluation.test/workflows?new=1')  # Collections is a React page now; JavaScript is required (P2)
+        expect(page.locator('#workflow-title')).to_be_visible()
         browser.close()

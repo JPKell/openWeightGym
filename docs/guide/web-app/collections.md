@@ -19,6 +19,8 @@ Ask a question and choose an answer model, or retrieve excerpts only. Review the
 
 A length-limited or reasoning-only reply explains why no cited answer was accepted and links the recorded request when available. Try a non-reasoning answer model; citation checks still apply.
 
-The guided workspace places sources above the question and evidence. Prepare sources, retrieve evidence, then review the answer against known facts. Create workflow starts a new research-to-draft plan with this collection selected.
+The guided workspace places sources beside the question and evidence. Prepare sources, retrieve evidence, then review the answer against known facts. Create workflow starts a new research-to-draft plan with this collection selected.
+
+The overview counts your collections against your collections limit, and keeps its search and status filter in the address. While a source is indexing, its status, chunks and controls update every two seconds; your question, answer model and the answer shown stay as they are. A refused action says why and links its request when there is one.
 
 [Shared form controls and confirmations](/docs/getting-started/navigation#forms-and-confirmations)

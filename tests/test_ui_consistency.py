@@ -25,7 +25,7 @@ HOST = '5855323a162516e680c785a3dd60f563bfc44129d809af71eb8674ff7316901d'
 # Explicit routes keep this check portable: it does not depend on ignored audit artifacts.
 PAGES = (
     '/chat/video','/models/video','/settings/video',
-    '/chat', '/chat/classifier', '/collections', '/workflows', '/chat/images', '/chat/music',
+    '/chat', '/chat/classifier', '/workflows', '/chat/images', '/chat/music',
     '/chat/sounds', '/chat/speech', '/chat/transcribe', '/voice', '/voice/desktop', '/models',
     '/models/images/workflows', '/models/audio', '/dry-fit', '/roles', '/files',
     '/hub', '/civitai', '/fingerprints', '/cloud-apis', '/benchmarks/runs',
@@ -634,12 +634,12 @@ def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch)
     original = Jinja2Templates.TemplateResponse
 
     def broken_page(self, request, name, *args, **kwargs):
-        if name == 'collections.html':
+        if name == 'classifier.html':
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
     monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_page)
-    failed = server.get('/collections')
+    failed = server.get('/chat/classifier')
     assert failed.status_code == 500 and 'Something went wrong' in failed.text
     assert failed.headers['x-request-id'] in failed.text
     assert 'private exception details' not in failed.text and 'jordan</summary>' in failed.text
@@ -682,7 +682,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
     original = Jinja2Templates.TemplateResponse
 
     def broken_status(self, request, name, *args, **kwargs):
-        if name == 'collections.html' and 'simulate_error' in request.query_params:
+        if name == 'classifier.html' and 'simulate_error' in request.query_params:
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
@@ -705,7 +705,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
             ('pat', '/models', 403, 'Access denied', None),
             ('pat', '/users', 403, 'Access denied', None),
             ('pat', '/deploy', 404, 'Page not found', None),
-            ('jordan', '/collections?simulate_error=1', 500, 'Something went wrong', 'Benchmark'),
+            ('jordan', '/chat/classifier?simulate_error=1', 500, 'Something went wrong', 'Interact'),
             ('', '/no-such-page', 404, 'Page not found', None),
         ]:
             server.cookies.clear()
@@ -966,7 +966,7 @@ def test_mobile_menu_keyboard_return_and_desktop_rail(desk):
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.set_viewport_size({'width': 390, 'height': 844})
-        page.goto('http://console.test/collections')
+        page.goto('http://console.test/chat/classifier')
         menu = page.get_by_role('button', name='Menu', exact=True)
         playwright.expect(menu).to_be_visible()
         playwright.expect(page.locator('#sidebar-toggle')).not_to_be_visible()
@@ -1154,7 +1154,6 @@ def test_every_account_has_usage_help_but_source_reference_stays_private(desk):
     assert server.get('/docs/web-app').status_code == 200
     assert server.get('/docs/web-app/chat').status_code == 200
     assert 'href="/docs/web-app/chat"' not in server.get('/chat').text
-    assert 'href="/docs/web-app/collections"' in server.get('/collections').text
     assert 'href="/docs/web-app/workflows"' in server.get('/workflows').text
     assert 'href="/docs/web-app/api-keys"' in server.get('/account').text
     assert server.get('/docs').url.path == '/docs'
