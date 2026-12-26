@@ -76,6 +76,8 @@ def test_general_switches_apply_immediately_to_links_fragments_and_api_requests(
     assert server.get('/benchmarks/node-measurements?kind=audio').status_code == 403
     assert server.get('/api/v1/benchmarks/node-measurements?kind=audio').status_code == 403
     assert server.get('/api/v1/benchmarks/results?kind=classifier').status_code == 403
+    assert server.get('/api/v1/media-models?kind=image').status_code == 403
+    assert server.get('/api/v1/media-models?kind=video').status_code == 403
     api = TestClient(wire.front, base_url='http://front:8442')
     headers = {'authorization': 'Bearer ' + server.cookies['weightroom']}
     for path in ('/v1/images/generations', '/v1/audio/speech', '/v1/audio/transcriptions',

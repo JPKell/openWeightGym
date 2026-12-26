@@ -154,7 +154,8 @@ def test_browser_adds_image_models_and_copies_the_bundle(cluster, nodes, family,
         if family == 'qwen-image':
             page.locator('#mw-add-lora').click()
             page.get_by_label('LoRA Name', exact=True).fill('style')
-            page.get_by_label('LoRA File', exact=True).fill(SOURCE + 'adapters/style.safetensors')
+            lora = page.get_by_label('LoRA File', exact=True)
+            lora.select_option(lora.locator('option[title="' + SOURCE + 'adapters/style.safetensors"]').get_attribute('value'))
             page.get_by_label('LoRA Strength', exact=True).fill('.5')
             page.get_by_label('LoRA Strength', exact=True).blur()
             relative.append('adapters/style.safetensors')
@@ -165,7 +166,7 @@ def test_browser_adds_image_models_and_copies_the_bundle(cluster, nodes, family,
             'control node · ' + files['diffusion'].split('/')[-2] + ' · ' + files['diffusion'].split('/')[-1])
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         with page.expect_response(lambda r: '/mirrorwall-models?' in r.url and r.request.method == 'POST') as response:
-            page.get_by_role('button', name='Save model', exact=True).click()
+            page.get_by_role('button', name='Add model', exact=True).click()
         answer = response.value
         assert answer.status == 202, answer.text()
         page.wait_for_url('**/models?kind=image&install=*')

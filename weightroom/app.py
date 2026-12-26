@@ -7189,7 +7189,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         routes=suite_app.api_routes([
             *docs_api.routes(),
             *docs_help_routes(for_people, page, ask, loadcoach, pages.env, ServiceUnavailable, typed),
-            *image_routes(for_people, page, ask, model_api),
+            *image_routes(for_people, page, ask, model_api, platform, for_api=for_api, web_page=web_page),
             *audio_routes(for_people, page, ask, model_api, lambda: settings, platform, content_limits=content_limits,
                           for_api=for_api, web_page=web_page),
             *extraction_routes(for_people, page, ask, content_limits),

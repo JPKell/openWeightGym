@@ -296,7 +296,7 @@ function OperationalMetrics({ report, opened, preferences }: { report: Operation
       {report.local && <p className="mb-1 text-sm">Local active spans: {report.local.active} · queue: {report.local.pending} · dropped/sampled: {typeof report.local.dropped === 'object' ? JSON.stringify(report.local.dropped) : report.local.dropped}</p>}
       {(report.sources ?? []).map((source) => (
         <p key={source.machine} className="mb-1 text-sm" data-observation-source={source.machine}>
-          <strong>{source.machine}</strong>: {source.fresh ? 'Fresh' : 'Stale / unknown'} · last health received {formatInstant(source.received, preferences)}
+          <strong>{source.machine}</strong>: {source.fresh ? 'Fresh' : 'Stale / unknown'} · last health received {source.received ? <time dateTime={source.received}>{formatInstant(source.received, preferences)}</time> : formatInstant(source.received, preferences)}
           {' '}· recording {source.recording === true ? 'On' : source.recording === false ? 'Off' : 'Unavailable'}
           {' '}· forwarding backlog {source.backlog_count ?? 'Unavailable'} · oldest unforwarded age {source.backlog_age_seconds ?? 'Unavailable'} s
           {' '}· dropped/sampled {JSON.stringify(source.dropped ?? {})}

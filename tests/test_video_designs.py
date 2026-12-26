@@ -35,12 +35,10 @@ def test_six_layouts_and_themes_keep_controls_and_drafts(preview):
     expect(page.locator('#video-prompt')).to_have_value('My retained unsent clip')
     for width in (1600,390):
         page.set_viewport_size({'width':width,'height':1000})
-        for surface in ('generation','models'):
-            page.locator('[data-surface='+surface+']').click()
-            for layout in ('canvas','desk','review'):
-                page.locator('[data-video-design='+layout+']').click()
-                assert not page.evaluate('document.documentElement.scrollWidth>innerWidth')
-                page.locator('#video-theme').click()
+        for layout in ('canvas','desk','review'):
+            page.locator('[data-video-design='+layout+']').click()
+            assert not page.evaluate('document.documentElement.scrollWidth>innerWidth')
+            page.locator('#video-theme').click()
 
 
 def test_simulation_selection_reuse_stop_and_failure_states(preview):

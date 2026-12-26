@@ -2,12 +2,15 @@
 import asyncio
 import io
 import zipfile
+from typing import Any
 from urllib.parse import quote, urlsplit
 
+from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from loadcoach import observability as observation
+from loadcoach import suite_errors
 from mirrorwall.civitai import BASE_MODEL_GROUPS, MODEL_TYPE_CHOICES
 from mirrorwall.front import Front
 from mirrorwall.model import check_name, SAMPLERS, SCHEDULERS, SWEEP_FIELDS
@@ -48,16 +51,43 @@ async def image_archive(ask, person, asked):
         return Response(content.getvalue(), media_type='application/zip', headers=headers)
 
 
-def routes(for_people, page, ask, model_api):
+def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web_page=None):
     """Keep browser credentials server-side and reuse the ordinary session authority."""
+    def relayed(answer: suite_errors.Answer) -> Response:
+        """An upstream JSON answer, passed on; a refusal that names no `code` is given the suite's shape (its message kept)."""
+        if answer.is_success:
+            return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control": "no-store"})
+        try:
+            if answer.json()["error"]["code"]:
+                return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control": "no-store"})
+        except (ValueError, KeyError, TypeError):
+            pass
+        return suite_errors.relayed(answer, "The control node did not answer. Try again.")
+
+    async def media_api(request: Request, person: Any) -> Response:
+        """`GET /api/v1/media-models?kind=image|video`: what the React Images and Video model pages start from. `manage`
+        (the account may set up models, `manage-models`) and `graph_manage` (may open advanced workflows), the sampler and
+        scheduler names, `downloads` (Platform services offer Hugging Face and Civitai), and for video each family's
+        `label`, `defaults` and `limits` from the request contracts. Models come from `GET /mirrorwall-models` or
+        `/video-models`, files from `GET /model-files` and workflows from `GET /mirrorwall-api/workflows`. Any account
+        may open the image page's workflows (`/models/images/workflows`); video needs `manage-models`."""
+        kind = request.query_params.get("kind", "image")
+        if kind not in ("image", "video"):
+            return suite_errors.refusal(400, "Ask for kind image or video.")
+        manage = "manage-models" in person.can
+        if kind == "video" and not manage:
+            return suite_errors.refusal(403, "Your account may not manage video models.")
+        from loadcoach.platform_services import VIDEO_FAMILIES
+        from mirrorwall.video import defaults, limits
+        profiles = {family: {"label": family, "defaults": defaults({"sdcpp": {"family": family}}), "limits": limits({})}
+                    for family in VIDEO_FAMILIES} if kind == "video" else {}
+        return JSONResponse({"kind": kind, "manage": manage, "graph_manage": kind == "image" and "manage-workflows" in person.can,
+                             "samplers": list(SAMPLERS), "schedulers": list(SCHEDULERS), "video_profiles": profiles,
+                             "downloads": platform().downloads if platform else True}, headers={"cache-control": "no-store"})
+
     async def studio(request, person):
         """Render the private image-generation window."""
         return page(request, "mirrorwall_studio.html", person, image_samplers=SAMPLERS, image_schedulers=SCHEDULERS, sweep_fields=SWEEP_FIELDS)
-
-    async def workflows(request, person):
-        """Render versioned image workflow settings."""
-        return page(request, "mirrorwall_workflows.html", person, studio_manage="manage-models" in person.can,
-                    graph_manage="manage-workflows" in person.can)
 
     async def graphs(request, person):
         """Render the Stage lanes editor for advanced image workflows; data comes from /mirrorwall-api/graphs."""
@@ -73,17 +103,6 @@ def routes(for_people, page, ask, model_api):
         from mirrorwall.front import COMPARISON_IMAGES
         return page(request, "mirrorwall_samplers.html", person, samplers=SAMPLERS, schedulers=SCHEDULERS, limit=COMPARISON_IMAGES)
 
-    async def models(request, person):
-        """Render image-only model management for authorized administrators."""
-        if "manage-models" not in person.can:
-            return page(request, "refused.html", person, status=403, why="Your account may not manage image models.")
-        video=request.url.path.startswith('/models/video')
-        from mirrorwall.video import FAMILIES, defaults, limits
-        profiles={family:{'label':family,'defaults':defaults({'sdcpp':{'family':family}}),'limits':limits({})} for family in FAMILIES}
-        return page(request, "mirrorwall_models.html", person, studio_manage=True, graph_manage=not video and "manage-workflows" in person.can,
-                    media_kind='video' if video else 'image',video_profiles=profiles if video else {},
-                    samplers=SAMPLERS,schedulers=SCHEDULERS)
-
     async def videos(request,person):
         """Render the private video Canvas with capability-filtered model and input controls."""
         return page(request,'video_studio.html',person,video_samplers=SAMPLERS,video_schedulers=SCHEDULERS)
@@ -94,7 +113,7 @@ def routes(for_people, page, ask, model_api):
         if request.method!='GET':
             origin=request.headers.get('origin')
             if origin and urlsplit(origin).netloc!=request.headers.get('host'):
-                return JSONResponse({'error':{'message':"Use this site's own video page."}},403)
+                return suite_errors.refusal(403, "Use this site's own video page.")
         parts=action.split('/')
         if action=='state' and request.method=='GET':
             unlogged='unlogged' in person.can
@@ -121,22 +140,24 @@ def routes(for_people, page, ask, model_api):
         elif len(parts)==3 and parts[0]=='assets' and parts[2]=='content' and request.method=='GET':
             target='/mirrorwall/assets/'+quote(parts[1],safe='')+'/content'
         if not target:
-            return JSONResponse({'error':{'message':'Unknown video operation.'}},404)
+            return suite_errors.refusal(404, 'Unknown video operation.')
         more={}
         if request.method=='POST':
             try:
                 more['json']=await Front.read_json(request)
             except (ValueError,TypeError) as problem:
-                return JSONResponse({'error':{'message':str(problem)}},400)
+                return suite_errors.refusal(400, str(problem))
             if more['json'].get('temporary'):
                 if 'unlogged' not in person.can:
-                    return JSONResponse({'error':{'message':'Your account may not use no-log video.'}},403)
+                    return suite_errors.refusal(403, 'Your account may not use no-log video.')
                 observation.silence()
         if request.headers.get('range'):
             more['headers']={'range':request.headers['range']}
         answer=await ask(request.method,target,person.key,params=dict(request.query_params),**more)
         if answer.headers.get('x-suite-image-temporary')=='1':
             observation.silence()
+        if answer.is_error and answer.headers.get('content-type','').startswith('application/json'):
+            return relayed(answer)
         headers={key:value for key,value in answer.headers.items() if key.lower() in
                  ('content-type','content-disposition','accept-ranges','content-range','x-suite-image-temporary')}
         return Response(answer.content,answer.status_code,headers={**headers,'cache-control':'no-store','x-content-type-options':'nosniff'})
@@ -147,7 +168,7 @@ def routes(for_people, page, ask, model_api):
         if request.method not in ("GET", "HEAD"):
             origin = request.headers.get("origin")
             if origin and urlsplit(origin).netloc != request.headers.get("host"):
-                return JSONResponse({"error": {"message": "Use this site's own image page."}}, 403)
+                return suite_errors.refusal(403, "Use this site's own image page.")
         # Explicit shapes prevent this proxy from becoming a general management API.
         parts = action.split("/")
         permitted = ((action in ("state", "preferences", "assets", "workflows", "graphs") and request.method == "GET") or
@@ -164,16 +185,16 @@ def routes(for_people, page, ask, model_api):
                      (len(parts) == 2 and parts[0] == "assets" and request.method == "DELETE") or
                      (len(parts) == 3 and parts[0] == "assets" and parts[2] in ("content", "thumbnail") and request.method == "GET"))
         if not permitted:
-            return JSONResponse({"error": {"message": "Unknown image operation."}}, 404)
+            return suite_errors.refusal(404, "Unknown image operation.")
         more = {}
         if request.method == "POST":
             try:
                 more["json"] = await Front.read_json(request)
             except (ValueError, TypeError) as problem:
-                return JSONResponse({"error": {"message": str(problem)}}, 400)
+                return suite_errors.refusal(400, str(problem))
             if more["json"].get("temporary"):
                 if "unlogged" not in person.can:
-                    return JSONResponse({"error": {"message": "Your account may not use no-log images."}}, 403)
+                    return suite_errors.refusal(403, "Your account may not use no-log images.")
                 observation.silence()
             if action == 'assets/download':
                 return await image_archive(ask, person, more['json'])
@@ -181,6 +202,8 @@ def routes(for_people, page, ask, model_api):
                            params=dict(request.query_params), **more)
         if answer.headers.get("x-suite-image-temporary") == "1":
             observation.silence()
+        if answer.is_error and answer.headers.get("content-type", "").startswith("application/json"):
+            return relayed(answer)
         headers = {key: value for key, value in answer.headers.items()
                    if key.lower() in ("content-type", "content-disposition", "x-suite-image-temporary")}
         headers.update({"cache-control": "no-store", "x-content-type-options": "nosniff"})
@@ -189,10 +212,10 @@ def routes(for_people, page, ask, model_api):
     async def inventory(request, person):
         """List image setups across nodes while retaining each copy's settings and identity."""
         if "manage-models" not in person.can:
-            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+            return suite_errors.refusal(403, "Model management is required.")
         answer = await ask('GET', '/turnstile/models', person.key)
         if answer.is_error:
-            return Response(answer.content, answer.status_code, media_type="application/json")
+            return relayed(answer)
         value = answer.json()
         facts = value.get('nodes', {})
         value['node_cards'] = {name: (one.get('engine_cards') or {}).get('sdcpp', one.get('cards') or [])
@@ -219,7 +242,7 @@ def routes(for_people, page, ask, model_api):
     async def model_save(request, person):
         """Validate the image envelope before updating the selected compute node."""
         if "manage-models" not in person.can:
-            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+            return suite_errors.refusal(403, "Model management is required.")
         try:
             body = await Front.read_json(request)
             name, settings = body["name"], body["settings"]
@@ -236,16 +259,16 @@ def routes(for_people, page, ask, model_api):
             if destinations is not None:
                 destinations=list(dict.fromkeys(destinations))
         except (ValueError, KeyError, TypeError) as problem:
-            return JSONResponse({"error": {"message": str(problem)}}, 400)
+            return suite_errors.refusal(400, str(problem))
         answer = await model_api(request, person, "POST", "/loadcoach/models/" + quote(name, safe=""),
                                  json=settings, params={"new": "1"} if body.get("new") else {},
                                  prepare_files=bool(body.get("new")), source_machine=body.get("source_machine", ""), machines=destinations)
-        return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control": "no-store"})
+        return relayed(answer)
 
     async def model_rename(request, person):
         """Give an image or video model another name on every node that holds it."""
         if "manage-models" not in person.can:
-            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+            return suite_errors.refusal(403, "Model management is required.")
         try:
             body = await Front.read_json(request)
             name, new = body["name"], body["to"]
@@ -253,26 +276,26 @@ def routes(for_people, page, ask, model_api):
                 raise ValueError("Send the model's name and its new name.")
             check_name(new.strip())
         except (ValueError, KeyError, TypeError) as problem:
-            return JSONResponse({"error": {"message": str(problem)}}, 400)
+            return suite_errors.refusal(400, str(problem))
         answer = await ask("POST", "/turnstile/models/rename", person.key, json={"name": name, "to": new.strip()})
-        return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control": "no-store"})
+        return relayed(answer)
 
     async def model_check(request, person):
         """Check new bundles across the library, or existing profiles on their selected node."""
         if "manage-models" not in person.can:
-            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+            return suite_errors.refusal(403, "Model management is required.")
         try:
             body = await Front.read_json(request)
             if not isinstance(body.get("settings"), dict):
                 raise ValueError("Send the draft image settings.")
         except (ValueError, TypeError) as problem:
-            return JSONResponse({"error": {"message": str(problem)}}, 400)
+            return suite_errors.refusal(400, str(problem))
         if body.get('new'):
             answer = await ask('POST', '/turnstile/models/image-check', person.key,
                                json={'settings':body['settings'], 'source_machine':body.get('source_machine', '')})
         else:
             answer = await model_api(request, person, "POST", "/loadcoach/images/check", json={"settings": body["settings"]})
-        return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control": "no-store"})
+        return relayed(answer)
 
     async def discovery_page(request, person):
         """Render image and video source discovery for model administrators."""
@@ -305,15 +328,16 @@ def routes(for_people, page, ask, model_api):
                                      **{key:request.query_params[key] for key in ('paged','cursor','kind','base') if key in request.query_params}})
         return Response(answer.content,answer.status_code,media_type='application/json',headers={'cache-control':'no-store'})
 
-    return [Route('/chat/video',for_people(videos)),Route('/models/video',for_people(models)),
+    model_pages = ([Route('/models/video', for_people(web_page)), Route('/models/images', for_people(web_page)),
+                    Route('/models/images/workflows', for_people(web_page)), Route('/api/v1/media-models', for_api(media_api))]
+                   if for_api is not None and web_page is not None else [])  # the React console serves the model pages
+    return [*model_pages, Route('/chat/video',for_people(videos)),
             Route('/video-api',for_people(video_proxy)),
             Route('/video-api/{action:path}',for_people(video_proxy),methods=['GET','POST','DELETE']),
             Route('/video-models',for_people(inventory)),Route('/video-models',for_people(model_save),methods=['POST']),
             Route('/video-models/check',for_people(model_check),methods=['POST']),
             Route('/video-models/rename',for_people(model_rename),methods=['POST']),
             Route("/chat/images", for_people(studio)),
-            Route("/models/images", for_people(models)),
-            Route("/models/images/workflows", for_people(workflows)),
             Route("/models/images/samplers", for_people(samplers)),
             Route("/models/image-workflows", for_people(graphs)),
             Route("/mirrorwall-models", for_people(inventory)),

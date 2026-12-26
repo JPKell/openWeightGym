@@ -9,6 +9,7 @@ import { Backups } from './pages/Backups';
 import { BackupPreview } from './pages/BackupPreview';
 import { CloudApis } from './pages/CloudApis';
 import { AudioModels } from './pages/AudioModels';
+import { MediaModels } from './pages/MediaModels';
 import { Models } from './pages/Models';
 import { ModelConfiguration } from './pages/ModelConfiguration';
 import { Roles } from './pages/Roles';
@@ -90,6 +91,9 @@ export const ROUTES: Record<string, ComponentType> = {
   '/roles': Roles,
   '/models': Models,
   '/models/audio': AudioModels,
+  '/models/images': MediaModels,
+  '/models/images/workflows': MediaModels,
+  '/models/video': MediaModels,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,

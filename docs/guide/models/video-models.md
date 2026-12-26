@@ -101,6 +101,14 @@ re-qualifies the model.
 The optional runtime is rebuilt through `scripts/install-sdcpp.sh`; application deployment keeps
 the established `owg update; owg restart` route. See [Installation](/docs/operations/installation).
 
+## In the page
+
+The chosen model and node (`model`, `model_node`), the node filter (`node`), the open workflow
+(`workflow`) and **Add video model** (`new=1`, or `file=` to start from a Files entry) are kept in the
+address, so a view can be bookmarked. Workflow drafts and an unfinished model setup stay in page
+memory while you switch models; reloading loses them. A node that does not answer is retried a few
+times before the page reports it, and keeps its last known models meanwhile.
+
 ## Related
 
 [Video generation](/docs/web-app/video-generation) · [Files](/docs/model-guides/files) ·

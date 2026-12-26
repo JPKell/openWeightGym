@@ -72,7 +72,7 @@ def install_image(page, origin, name, nodes):
     expect(page.locator('#mw-check')).to_contain_text('Everything this model needs is here', timeout=60000)
     select_nodes(page.locator('#mw-install-targets input'), nodes)
     with page.expect_response(lambda r: '/mirrorwall-models' in r.url and r.request.method == 'POST', timeout=120000) as answer:
-        page.get_by_role('button', name='Save model', exact=True).click()
+        page.get_by_role('button', name='Add model', exact=True).click()
     assert answer.value.status == 202, answer.value.text()
     page.wait_for_url('**/models?kind=image&install=*')
     expect(page.locator('[role=status]').filter(has_text='Installed').first).to_be_visible(timeout=600000)

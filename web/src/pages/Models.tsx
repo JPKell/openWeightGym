@@ -4,15 +4,16 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { shellQuery } from '../api';
 import { Labelled } from '../components/Labelled';
+import { NodeTargets } from '../components/ModelFields';
 import { ButtonLink, Pills } from '../components/links';
 import { NativeSelect } from '../components/NativeSelect';
-import { stateWords } from './compute-nodes/api';
 import { Table, Td, Tr } from '../components/Table';
 import { TwoClickButton } from '../components/TwoClickButton';
 import { isoOf, size } from '../format';
 import { keepInAddress, setAddressParams, useAddress, useAddressState } from '../hooks/address';
 import { usePolling } from '../hooks/polling';
 import { formatInstant, type TimePreferences } from '../time';
+import { stateWords } from './compute-nodes/api';
 
 interface Measurement { context: number; mib?: number[]; error?: string }
 /** One copy of a model on one node, as the node's catalogue keeps it. */
@@ -537,19 +538,8 @@ function AddModel({ nodes, shownNode, kind, downloads, added }: {
   };
 
   const targetBoxes = (
-    <fieldset id="model-nodes" aria-label="Compute nodes" className="m-0 flex flex-wrap justify-end gap-2 border-0 p-0">
-      {nodes.map((one) => {
-        const accepting = one.accepting_work !== false;
-        return (
-          <label key={one.name} className={cn('inline-flex items-center gap-2 rounded-md border border-border px-2 py-1 text-sm', !accepting && 'opacity-60')}>
-            <input type="checkbox" name="node" value={one.name} data-model-node disabled={!accepting} checked={accepting && targets.includes(one.name)}
-              onChange={(event) => { setRefused(''); setTargets((now) => (event.target.checked ? [...now, one.name] : now.filter((each) => each !== one.name))); }} />
-            <span>{nodeLabel(one.name)}{!accepting ? <small className="text-text-muted"> {one.lifecycle ?? 'disabled'}</small>
-              : one.state && one.state !== 'ready' ? <small className="text-text-muted"> {stateWords(one.state)}</small> : null}</span>
-          </label>
-        );
-      })}
-    </fieldset>
+    <NodeTargets id="model-nodes" nodes={nodes} chosen={targets} label={nodeLabel} words={stateWords}
+      onChange={(chosen) => { setRefused(''); setTargets(chosen); }} />
   );
   return (
     <form onSubmit={(event) => void submit(event)} data-create-model className="m-0" aria-label="Add model">

@@ -169,7 +169,7 @@ export function nodeSetup(node: NodeDraft, column: Column, engine: string) {
   };
 }
 
-/** "What this gives you" under a node's parallel settings (model-settings.js `updateParallel`). */
+/** "What this gives you" under a node's parallel settings. */
 export function gives(node: NodeDraft): string {
   const count = node.parallel_enabled ? Number(node.parallel_count) : 1;
   const total = Math.max(1, Number(node.ctx));

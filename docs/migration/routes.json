@@ -5014,12 +5014,12 @@
    "method": "DELETE",
    "path": "/mirrorwall-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "mirrorwall/ui.py:144",
+   "source": "mirrorwall/ui.py:162",
    "abilities": [
     "unlogged"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {
@@ -5027,7 +5027,7 @@
    "method": "DELETE",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:128",
+   "source": "soundroom/ui.py:112",
    "abilities": [
     "unlogged"
    ],
@@ -5040,7 +5040,7 @@
    "method": "DELETE",
    "path": "/video-api/{action:path}",
    "handler": "routes.<locals>.video_proxy",
-   "source": "mirrorwall/ui.py:91",
+   "source": "mirrorwall/ui.py:107",
    "abilities": [
     "unlogged"
    ],
@@ -5251,7 +5251,7 @@
    "method": "GET",
    "path": "/api/v1/audio-models",
    "handler": "routes.<locals>.models_api",
-   "source": "soundroom/ui.py:115",
+   "source": "soundroom/ui.py:99",
    "abilities": [
     "manage-models"
    ],
@@ -5478,6 +5478,20 @@
    "abilities": [
     "manage-models",
     "restart-services"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/media-models",
+   "handler": "routes.<locals>.media_api",
+   "source": "mirrorwall/ui.py:65",
+   "abilities": [
+    "manage-models",
+    "manage-workflows"
    ],
    "returns": [
     "JSON"
@@ -6090,7 +6104,7 @@
    "method": "GET",
    "path": "/chat/images",
    "handler": "routes.<locals>.studio",
-   "source": "mirrorwall/ui.py:53",
+   "source": "mirrorwall/ui.py:85",
    "abilities": [],
    "returns": [
     "page"
@@ -6178,7 +6192,7 @@
    "method": "GET",
    "path": "/chat/video",
    "handler": "routes.<locals>.videos",
-   "source": "mirrorwall/ui.py:87",
+   "source": "mirrorwall/ui.py:103",
    "abilities": [],
    "returns": [
     "page"
@@ -6200,7 +6214,7 @@
    "method": "GET",
    "path": "/civitai",
    "handler": "routes.<locals>.discovery_page",
-   "source": "mirrorwall/ui.py:277",
+   "source": "mirrorwall/ui.py:297",
    "abilities": [
     "manage-models"
    ],
@@ -6684,12 +6698,12 @@
    "method": "GET",
    "path": "/mirrorwall-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "mirrorwall/ui.py:144",
+   "source": "mirrorwall/ui.py:162",
    "abilities": [
     "unlogged"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {
@@ -6697,7 +6711,7 @@
    "method": "GET",
    "path": "/mirrorwall-discovery",
    "handler": "routes.<locals>.discovery",
-   "source": "mirrorwall/ui.py:284",
+   "source": "mirrorwall/ui.py:304",
    "abilities": [
     "manage-models"
    ],
@@ -6710,7 +6724,7 @@
    "method": "GET",
    "path": "/mirrorwall-models",
    "handler": "routes.<locals>.inventory",
-   "source": "mirrorwall/ui.py:189",
+   "source": "mirrorwall/ui.py:209",
    "abilities": [
     "manage-models"
    ],
@@ -6769,7 +6783,7 @@
    "method": "GET",
    "path": "/models/image-workflows",
    "handler": "routes.<locals>.graphs",
-   "source": "mirrorwall/ui.py:62",
+   "source": "mirrorwall/ui.py:89",
    "abilities": [
     "manage-workflows"
    ],
@@ -6781,12 +6795,9 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/models/images",
-   "handler": "routes.<locals>.models",
-   "source": "mirrorwall/ui.py:76",
-   "abilities": [
-    "manage-models",
-    "manage-workflows"
-   ],
+   "handler": "web_page",
+   "source": "weightroom/app.py:6606",
+   "abilities": [],
    "returns": [
     "page"
    ]
@@ -6796,7 +6807,7 @@
    "method": "GET",
    "path": "/models/images/samplers",
    "handler": "routes.<locals>.samplers",
-   "source": "mirrorwall/ui.py:69",
+   "source": "mirrorwall/ui.py:96",
    "abilities": [
     "manage-models"
    ],
@@ -6808,12 +6819,9 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/models/images/workflows",
-   "handler": "routes.<locals>.workflows",
-   "source": "mirrorwall/ui.py:57",
-   "abilities": [
-    "manage-models",
-    "manage-workflows"
-   ],
+   "handler": "web_page",
+   "source": "weightroom/app.py:6606",
+   "abilities": [],
    "returns": [
     "page"
    ]
@@ -6822,12 +6830,9 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/models/video",
-   "handler": "routes.<locals>.models",
-   "source": "mirrorwall/ui.py:76",
-   "abilities": [
-    "manage-models",
-    "manage-workflows"
-   ],
+   "handler": "web_page",
+   "source": "weightroom/app.py:6606",
+   "abilities": [],
    "returns": [
     "page"
    ]
@@ -7351,7 +7356,7 @@
    "method": "GET",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:128",
+   "source": "soundroom/ui.py:112",
    "abilities": [
     "unlogged"
    ],
@@ -7364,7 +7369,7 @@
    "method": "GET",
    "path": "/soundroom-installations",
    "handler": "routes.<locals>.installations",
-   "source": "soundroom/ui.py:190",
+   "source": "soundroom/ui.py:174",
    "abilities": [
     "manage-models"
    ],
@@ -7377,7 +7382,7 @@
    "method": "GET",
    "path": "/soundroom-models",
    "handler": "routes.<locals>.inventory",
-   "source": "soundroom/ui.py:168",
+   "source": "soundroom/ui.py:152",
    "abilities": [
     "manage-models"
    ],
@@ -7613,7 +7618,7 @@
    "method": "GET",
    "path": "/video-api",
    "handler": "routes.<locals>.video_proxy",
-   "source": "mirrorwall/ui.py:91",
+   "source": "mirrorwall/ui.py:107",
    "abilities": [
     "unlogged"
    ],
@@ -7626,7 +7631,7 @@
    "method": "GET",
    "path": "/video-api/{action:path}",
    "handler": "routes.<locals>.video_proxy",
-   "source": "mirrorwall/ui.py:91",
+   "source": "mirrorwall/ui.py:107",
    "abilities": [
     "unlogged"
    ],
@@ -7639,7 +7644,7 @@
    "method": "GET",
    "path": "/video-models",
    "handler": "routes.<locals>.inventory",
-   "source": "mirrorwall/ui.py:189",
+   "source": "mirrorwall/ui.py:209",
    "abilities": [
     "manage-models"
    ],
@@ -8841,12 +8846,12 @@
    "method": "POST",
    "path": "/mirrorwall-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "mirrorwall/ui.py:144",
+   "source": "mirrorwall/ui.py:162",
    "abilities": [
     "unlogged"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {
@@ -8854,7 +8859,7 @@
    "method": "POST",
    "path": "/mirrorwall-discovery",
    "handler": "routes.<locals>.discovery",
-   "source": "mirrorwall/ui.py:284",
+   "source": "mirrorwall/ui.py:304",
    "abilities": [
     "manage-models"
    ],
@@ -8867,12 +8872,12 @@
    "method": "POST",
    "path": "/mirrorwall-models",
    "handler": "routes.<locals>.model_save",
-   "source": "mirrorwall/ui.py:219",
+   "source": "mirrorwall/ui.py:239",
    "abilities": [
     "manage-models"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {
@@ -8880,12 +8885,12 @@
    "method": "POST",
    "path": "/mirrorwall-models/check",
    "handler": "routes.<locals>.model_check",
-   "source": "mirrorwall/ui.py:260",
+   "source": "mirrorwall/ui.py:280",
    "abilities": [
     "manage-models"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {
@@ -8893,12 +8898,12 @@
    "method": "POST",
    "path": "/mirrorwall-models/rename",
    "handler": "routes.<locals>.model_rename",
-   "source": "mirrorwall/ui.py:245",
+   "source": "mirrorwall/ui.py:265",
    "abilities": [
     "manage-models"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {
@@ -9162,7 +9167,7 @@
    "method": "POST",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:128",
+   "source": "soundroom/ui.py:112",
    "abilities": [
     "unlogged"
    ],
@@ -9175,7 +9180,7 @@
    "method": "POST",
    "path": "/soundroom-models",
    "handler": "routes.<locals>.model_save",
-   "source": "soundroom/ui.py:208",
+   "source": "soundroom/ui.py:192",
    "abilities": [
     "manage-models"
    ],
@@ -9212,7 +9217,7 @@
    "method": "POST",
    "path": "/video-api/{action:path}",
    "handler": "routes.<locals>.video_proxy",
-   "source": "mirrorwall/ui.py:91",
+   "source": "mirrorwall/ui.py:107",
    "abilities": [
     "unlogged"
    ],
@@ -9225,12 +9230,12 @@
    "method": "POST",
    "path": "/video-models",
    "handler": "routes.<locals>.model_save",
-   "source": "mirrorwall/ui.py:219",
+   "source": "mirrorwall/ui.py:239",
    "abilities": [
     "manage-models"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {
@@ -9238,12 +9243,12 @@
    "method": "POST",
    "path": "/video-models/check",
    "handler": "routes.<locals>.model_check",
-   "source": "mirrorwall/ui.py:260",
+   "source": "mirrorwall/ui.py:280",
    "abilities": [
     "manage-models"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {
@@ -9251,12 +9256,12 @@
    "method": "POST",
    "path": "/video-models/rename",
    "handler": "routes.<locals>.model_rename",
-   "source": "mirrorwall/ui.py:245",
+   "source": "mirrorwall/ui.py:265",
    "abilities": [
     "manage-models"
    ],
    "returns": [
-    "JSON"
+    "other"
    ]
   },
   {

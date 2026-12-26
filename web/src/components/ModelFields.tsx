@@ -44,7 +44,7 @@ export function Placement({ prefix, mode, cards, pins, single = false, alone, al
       </div>
       <fieldset id={`${prefix}-placement`} data-hardware-pins hidden={mode !== 'pin'} disabled={mode !== 'pin'} className="m-0 border-0 p-0">
         <legend className="mb-1 text-sm font-semibold">GPUs</legend>
-        <div className="flex flex-wrap gap-3">
+        <div data-hardware-cards className="flex flex-wrap gap-3">
           {shown.map((card) => (
             <label key={card} className="inline-flex items-center gap-2 text-sm">
               <input type={single ? 'radio' : 'checkbox'} name={`${prefix}-gpu`} value={card} data-gpu-card checked={pins.includes(card)}
@@ -63,5 +63,29 @@ export function Placement({ prefix, mode, cards, pins, single = false, alone, al
       {aloneWhy && <p id={`${prefix}-alone-why`} className="m-0 text-sm text-text-muted">{aloneWhy}</p>}
       {children}
     </div>
+  );
+}
+
+export interface TargetNode { name: string; state?: string; accepting_work?: boolean; lifecycle?: string }
+
+/** The compute nodes a new model is installed on. */
+export function NodeTargets({ id, nodes, chosen, label = (name) => name, words = (state) => state, disabled = false, onChange }: {
+  id: string; nodes: TargetNode[]; chosen: string[]; label?: (name: string) => string; words?: (state: string) => string;
+  disabled?: boolean; onChange: (chosen: string[]) => void;
+}) {
+  return (
+    <fieldset id={id} aria-label="Compute nodes" className="m-0 flex flex-wrap justify-end gap-2 border-0 p-0" data-target-choices>
+      {nodes.map((one) => {
+        const accepting = one.accepting_work !== false;
+        return (
+          <label key={one.name} className={cn('inline-flex items-center gap-2 rounded-md border border-border px-2 py-1 text-sm', !accepting && 'opacity-60')}>
+            <input type="checkbox" name="node" value={one.name} data-model-node disabled={disabled || !accepting} checked={accepting && chosen.includes(one.name)}
+              onChange={(event) => onChange(event.target.checked ? [...chosen, one.name] : chosen.filter((each) => each !== one.name))} />
+            <span><span data-node-name>{label(one.name)}</span>{!accepting ? <small className="text-text-muted" data-node-state> {one.lifecycle ?? 'disabled'}</small>
+              : one.state && one.state !== 'ready' ? <small className="text-text-muted" data-node-state> {words(one.state)}</small> : null}</span>
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }

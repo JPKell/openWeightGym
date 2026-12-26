@@ -1,4 +1,4 @@
-"""Render six offline video proposals using the shared studio and model setup controls."""
+"""Render the offline Video generation proposals using the shared studio controls."""
 import argparse
 import base64
 import json
@@ -25,7 +25,7 @@ def render():
         {'id':'minimax','family':'minimax-h3','label':'MiniMax-H3','features':['init_image','end_image','ref_images','soundtrack'],'ready':False},
     ]
     return pages.get_template('video_designs.html').render(
-        css='\n'.join((static/name).read_text() for name in ('tabler.min.css','style.css','themes.css','generation.css','image-studio.css'))+'\n'+(ROOT/'mirrorwall/static/video.css').read_text(),
+        css='\n'.join((static/name).read_text() for name in ('tabler.min.css','style.css','themes.css','generation.css'))+'\n'+(ROOT/'mirrorwall/static/video.css').read_text(),
         javascript=(ROOT/'mirrorwall/static/video-designs.js').read_text(), samplers=SAMPLERS,
         schedulers=SCHEDULERS, samples={'poster':poster}, sample_data={'models':samples,'poster':poster})
 

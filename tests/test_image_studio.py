@@ -48,9 +48,8 @@ def test_node_dropdown_filters_all_copies_and_edits_the_correct_node(studio,widt
     def capture(route,path):
         base=path.partition('?')[0]
         if base=='/mirrorwall-models' and route.request.method=='GET':
-            if fail_next:
-                fail_next.pop()
-                route.fulfill(status=503,content_type='application/json',body=json.dumps({'error':{'message':'Inventory temporarily unavailable.'}}));return True
+            if fail_next:  # stays down until cleared: the page retries a dependency that is unavailable
+                route.fulfill(status=503,content_type='application/json',body=json.dumps({'error':{'code':'dependency_unavailable','message':'Inventory temporarily unavailable.'}}));return True
             route.fulfill(content_type='application/json',body=json.dumps({'models':copies,'cards':['C0'],
                 'node_cards':{'compute':['C0'],'rig':['R1'],'empty':[]},'default_node':'compute',
                 'nodes':[{'name':n,'state':'ready'} for n in ('compute','rig','empty')],
@@ -105,7 +104,8 @@ def test_node_dropdown_filters_all_copies_and_edits_the_correct_node(studio,widt
         playwright.expect(page.locator('#studio-model-list [data-model]')).to_have_count(0)
         playwright.expect(page.locator('#studio-model-name')).to_have_text('Choose an image model')
         playwright.expect(page.locator('#studio-edit-model')).to_be_disabled()
-        playwright.expect(page.locator('#studio-error')).to_contain_text('Inventory temporarily unavailable.')
+        playwright.expect(page.locator('#studio-error')).to_contain_text('Inventory temporarily unavailable.', timeout=20000)
+        fail_next.clear()
         dropdown.select_option('')
         playwright.expect(page.locator('#studio-error')).not_to_be_visible()
         playwright.expect(page.locator('#mw-new')).to_be_enabled()
@@ -135,7 +135,7 @@ def test_a_model_is_renamed_from_its_edit_dialog_and_then_saved_under_the_new_na
         if base=='/mirrorwall-models/rename':
             body=route.request.post_data_json; sent.append(('rename',body))
             if refuse:
-                route.fulfill(status=409,content_type='application/json',body=json.dumps({'error':{'message':'There is already a model named \'taken\' on rig.'}}));return True
+                route.fulfill(status=409,content_type='application/json',body=json.dumps({'error':{'code':'conflict','message':'There is already a model named \'taken\' on rig.'}}));return True
             copies[0]['name']=copies[0]['workflow_model']=body['to']
             route.fulfill(content_type='application/json',body=json.dumps({'name':body['to'],'was':body['name'],'nodes':['compute'],'followed':[],'workflows':[]}));return True
         if base=='/mirrorwall-models' and route.request.method=='POST':
@@ -325,7 +325,7 @@ def test_rejected_workflow_save_keeps_draft_and_is_retryable(studio):
     server,_,_,_=studio
     def capture(route,path):
         if path=='/mirrorwall-api/presets' and route.request.post_data_json['settings']['steps']==101:
-            route.fulfill(status=400,content_type='application/json',body=json.dumps({'error':{'message':'Steps exceed model limit.'}}));return True
+            route.fulfill(status=400,content_type='application/json',body=json.dumps({'error':{'code':'bad_request','message':'Steps exceed model limit.'}}));return True
     with playwright.sync_playwright() as driver:
         browser,page=browser_context(driver,server,capture=capture)
         page.goto('http://console.test/models/images?model=sketch')

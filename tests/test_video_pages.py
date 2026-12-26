@@ -17,7 +17,7 @@ def test_video_pages_and_model_permissions(desk):
         response=browser.get(path)
         assert response.status_code==200,(path,response.text[:500])
     assert 'id="video-player"' in browser.get('/chat/video').text
-    assert 'data-media-kind="video"' in browser.get('/models/video').text
+    assert browser.get('/api/v1/media-models?kind=video').json()['kind'] == 'video'
     sign_in(browser,'pat')
     assert browser.get('/models/video').status_code==403
     assert browser.get('/video-models').status_code==403
@@ -105,6 +105,9 @@ def test_video_model_editor_uses_shared_setup_and_workflow_controls(desk):
         if base=='/video-models' and route.request.method=='GET':
             route.fulfill(content_type='application/json',body=json.dumps({'models':[{'name':'wan','model_id':'video-id','node':'compute',**settings}],
                 'cards':['C0'],'nodes':[{'name':'compute','state':'ready'}],'engines':{'engines':[{'id':'sdcpp','available':True}]}}));return True
+        if base=='/model-files':
+            route.fulfill(content_type='application/json',body=json.dumps({'nodes':[{'name':'compute','files':[
+                {'path':'/compute/sd_xl_base_1.0.safetensors','facts':{'what':'image'}}]}]}));return True
         if base=='/video-models/check':
             found={'ready':True,'slots':[{'slot':'diffusion','need':'required','status':'ok','message':'Fixture'}],'loras':[],'get_diffusion':[]}
             if image_weights: found.update(ready=False,detected_family='sdxl',family_matches=False,variant_label='SDXL')
@@ -134,7 +137,7 @@ def test_video_model_editor_uses_shared_setup_and_workflow_controls(desk):
         image_weights=True
         page.locator('#mw-new').click()
         playwright.expect(page.locator('#mw-family')).to_have_value('wan2.1')
-        page.locator('#mw-diffusion').evaluate("(input) => { input.value = '/compute/sd_xl_base_1.0.safetensors'; input.dispatchEvent(new Event('change', {bubbles: true})); }")
+        page.locator('#mw-diffusion').select_option('/compute/sd_xl_base_1.0.safetensors')
         playwright.expect(page.locator('#mw-check')).to_contain_text('These weights are SDXL, which is not a video model')
         playwright.expect(page.locator('#mw-family')).to_have_value('wan2.1')
         playwright.expect(page.locator('#mw-alone')).to_be_disabled()

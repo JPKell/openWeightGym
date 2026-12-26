@@ -98,6 +98,12 @@ depth one for depth maps.
 
 Parts from different model families are not interchangeable. Read the checklist's reason when a component is missing or incompatible. An upscaler is needed when a workflow must enlarge a reference. The editor's drafts remain in page memory across switches; reloading loses unsaved edits. Saving configuration does not establish image quality or memory fit on a node.
 
+The chosen model and node (`model`, `model_node`), the node filter (`node`), the open workflow
+(`workflow`) and **Add image model** (`new=1`, or `file=` to start from a Files entry) are kept in the
+address, so a view can be bookmarked. Workflow drafts and an unfinished model setup stay in page
+memory while you switch models; reloading loses them. A node that does not answer is retried a few
+times before the page reports it, and keeps its last known models meanwhile.
+
 ## After a runtime change {#runtime-change}
 
 Shared placement needs memory evidence from one run at the model's largest configured size,

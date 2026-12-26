@@ -196,7 +196,6 @@ scripts/preview-file-designs.py
 scripts/preview-files-designs.py
 scripts/preview-fit-designs.py
 scripts/preview-generation-designs.py
-scripts/preview-image-designs.py
 scripts/preview-image-workflow-designs.py
 scripts/preview-music-designs.py
 scripts/preview-speech-designs.py
@@ -368,7 +367,6 @@ tests/test_hosted_front.py
 tests/test_host_settings.py
 tests/test_identity_bundle.py
 tests/test_image_compare.py
-tests/test_image_designs.py
 tests/test_image_install_docker.py
 tests/test_image_install_targets.py
 tests/test_image_inventory.py
@@ -448,7 +446,6 @@ tests/test_quick_run.py
 tests/test_realtime.py
 tests/test_reasoning_benchmark.py
 tests/test_rebrand.py
-tests/test_refused_form_pairs.py
 tests/test_reliability_pages.py
 tests/test_reliability.py
 tests/test_reliability_views.py

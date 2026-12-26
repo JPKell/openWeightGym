@@ -334,7 +334,7 @@ def audit_sizes(server, paths, tmp_path, width, theme, palette, part=''):
 def test_video_surfaces_share_console_controls_and_fit(ui_console,tmp_path,width,theme):
     """Run the canonical layout audit on the new video surfaces in both sizes and themes."""
     server,_=ui_console
-    audit_sizes(server,('/chat/video','/models/video'),tmp_path,width,theme,'slate','-video')  # Video settings is React (tests/test_video_pages.py)
+    audit_sizes(server,('/chat/video',),tmp_path,width,theme,'slate','-video')  # Video settings and Video models are React (tests/test_video_pages.py)
 
 
 @pytest.mark.parametrize('shard', range(SHARDS))
@@ -550,8 +550,9 @@ def test_dynamic_image_cards_use_shared_templates(ui_console):
             assert not page.evaluate('document.documentElement.scrollWidth > innerWidth')
             page.goto('http://console.test/models/images/workflows')
             playwright.expect(page.locator('#workflow-name')).to_be_visible()
-            assert page.locator('#editor-panel > section > .card-header').count() == 1
-            assert page.locator('#editor-panel > section > .card-body').count() == 1
+            # One shared Card holds the editor: its title, then the form.
+            playwright.expect(page.locator('#editor-panel #studio-editor-title')).to_have_count(1)
+            playwright.expect(page.locator('#editor-panel #studio-workflow-form')).to_have_count(1)
             page.locator('#workflow-name').fill('Shared component workflow')
             page.get_by_role('button', name='Save workflow', exact=True).click()
             playwright.expect(page.get_by_role('status').filter(has_text='Workflow saved.')).to_be_visible()
@@ -584,8 +585,8 @@ def test_dynamic_warning_and_empty_rows_keep_their_actions(ui_console):
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('http://console.test/models/images?model=picture')
-        playwright.expect(page.locator('#mw-name')).to_have_value('picture')
         page.locator('#studio-edit-model').click()
+        playwright.expect(page.locator('#mw-name')).to_have_value('picture')
         page.locator('#mw-family').select_option('flux2-klein')
         playwright.expect(page.locator('#mw-check').get_by_role('alert')).to_contain_text('These weights are SDXL')
         page.get_by_role('button', name='Use SDXL', exact=True).click()
@@ -1096,13 +1097,15 @@ def test_empty_editor_tables_have_next_steps_and_clear_placeholder_on_add(ui_con
     sign_in(server,'jordan')
     with playwright.sync_playwright() as engine:
         browser,page=browser_context(engine,server)
-        for path,selector,text in [('/models/images','#mw-lora-rows','No adapters'),('/models/sample','[data-adapter-rows]','No adapters')]:
+        # Both pages are React: the table's own Add button adds the row, and the placeholder goes with it.
+        for path,selector,add,text in [('/models/images','#mw-lora-rows','#mw-add-lora','No adapters'),
+                                       ('/models/sample','[data-adapter-rows]','[data-add-row="adapter"]','No adapters')]:
             page.goto('http://console.test'+path)
             body=page.locator(selector)
             # Adapter sections are allowed to remain inside their native disclosure.
-            assert text in body.text_content()
-            page.evaluate("selector => {const body=document.querySelector(selector);const row=body.insertRow();row.insertCell().textContent='New item';}",selector)
-            playwright.expect(body.locator('[data-empty-row]')).to_have_count(0)
+            playwright.expect(body).to_contain_text(text)
+            page.evaluate("selector => document.querySelector(selector).click()",add)
+            playwright.expect(body).not_to_contain_text(text)
         browser.close()
 
 

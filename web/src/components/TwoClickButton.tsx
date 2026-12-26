@@ -5,7 +5,8 @@ import { useEffect, useState, type ReactNode } from 'react';
  * The Jinja `confirm_two` action for a page that sends JSON: the first click arms the button and
  * shows `confirm`; the second calls `onConfirm`. Leaving the button, or Escape, disarms it.
  */
-export function TwoClickButton({ label, confirm, onConfirm, ariaLabel, title, variant = 'secondary', disabled, className, icon }: {
+export function TwoClickButton({ id, label, confirm, onConfirm, ariaLabel, title, variant = 'secondary', disabled, className, icon }: {
+  id?: string;
   label: ReactNode;
   confirm: string;
   onConfirm: () => void;
@@ -25,6 +26,7 @@ export function TwoClickButton({ label, confirm, onConfirm, ariaLabel, title, va
   return (
     <Button
       type="button"
+      id={id}
       variant={armed ? 'danger' : variant}
       icon={armed ? undefined : icon}
       aria-label={armed ? (ariaLabel ? `${confirm} ${ariaLabel}` : undefined) : ariaLabel}

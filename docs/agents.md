@@ -96,8 +96,7 @@ Owner decisions D1–D7, recorded 2026-10-15/16, apply to the approved disposabl
   User-facing text uses plain words: say what the person can do, give a next step in empty states,
   and avoid metaphors or service names outside administrator diagnostics and source Docs.
   Use `form_actions` for Add/Create and editor footers; put the primary submitter first,
-  then secondary actions and status. Model names reuse `models_parts.model_name`; keep runtime
-  constraints in its attributes. Use `confirm_two` for confirmed form and JavaScript buttons
+  then secondary actions and status. Use `confirm_two` for confirmed form and JavaScript buttons
   (`confirm_loss` is an alias). JavaScript handlers that own confirmation call
   `window.suiteConfirmAction(button, prompt)` instead of also adding `data-confirm-two`.
   For server acknowledgement fields, pass `fields` to `confirm_two`; those fields are sent only

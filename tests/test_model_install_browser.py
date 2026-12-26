@@ -85,7 +85,7 @@ def test_image_and_audio_add_use_remote_storage_choices(desk,width):
                     'files':{'ace.gguf':'/cache/audio/ace/ace.gguf'},'installed':None}]}]}}
         if base in ('/mirrorwall-models','/soundroom-models') and route.request.method == 'POST':
             if base == '/mirrorwall-models' and json.loads(route.request.post_data)['name'] == 'bad name':
-                route.fulfill(status=409,content_type='application/json',body=json.dumps({'error':{
+                route.fulfill(status=409,content_type='application/json',body=json.dumps({'error':{'code':'conflict',
                     'message':'Use 1–128 letters, numbers, dots, underscores or hyphens for the model name.'}}))
                 return True
             sent.append(json.loads(route.request.post_data))
@@ -110,12 +110,12 @@ def test_image_and_audio_add_use_remote_storage_choices(desk,width):
         page.locator('#mw-name').fill('picture')
         targets=page.locator('#mw-install-targets')
         playwright.expect(targets.locator('input[value=retired]')).to_be_disabled()
-        targets.locator('.form-selectgroup-item').filter(has_text='compute').click()
+        targets.locator('label').filter(has_text='compute').click()
         page.get_by_role('button',name='Add model',exact=True).click()
         playwright.expect(page.locator('#mw-message')).to_contain_text('Choose at least one destination node')
         assert not sent
-        targets.locator('.form-selectgroup-item').filter(has_text='compute').click()
-        targets.locator('.form-selectgroup-item').filter(has_text='rig').click()
+        targets.locator('label').filter(has_text='compute').click()
+        targets.locator('label').filter(has_text='rig').click()
         page.locator('#mw-name').fill('bad name')
         dialog=page.locator('#model-dialog')
         dialog.evaluate('el => {el.scrollTop=el.scrollHeight;}')

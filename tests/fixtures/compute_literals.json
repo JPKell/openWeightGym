@@ -9,8 +9,6 @@
  "loadcoach/observability.py": 1,
  "loadcoach/setting_catalog.py": 4,
  "loadcoach/setting_names.py": 11,
- "mirrorwall/static/models.js": 2,
- "mirrorwall/static/video-designs.js": 1,
  "spotter/app.py": 1,
  "turnstile/accounts.py": 1,
  "turnstile/app.py": 7,

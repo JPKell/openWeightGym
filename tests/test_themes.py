@@ -83,7 +83,7 @@ def test_chat_code_and_thinking_retheme_with_readable_text_in_every_palette(desk
 
 
 @pytest.mark.parametrize('width', [1440, 390])
-def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
+def test_table_headers_follow_the_saved_theme(desk, width):
     from test_console_browser import browser_context
     server, _, users = desk
     sign_in(server, 'jordan')
@@ -97,7 +97,8 @@ def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
                 page.locator(f'[name=palette][value="{palette}"]').check()
                 page.select_option('#theme-mode', mode)
                 page.get_by_role('button', name='Save theme', exact=True).click()
-                # Usage and Model requests moved to the React console; My account's logs keep a Jinja table and the Limits settings a field group.
+                # Usage and Model requests moved to the React console; My account's logs keep a Jinja table. No live Jinja page has a unit
+                # field group since Images moved (the React fields draw the unit as muted text), so only the table and the menu are read.
                 read = '''selector => {
                     const style = getComputedStyle(document.querySelector(selector));
                     const root = getComputedStyle(document.documentElement);
@@ -112,17 +113,13 @@ def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
                 page.goto('http://console.test/account/logs')
                 page.locator('main .table thead th').first.wait_for()  # the list arrives after the page
                 header, nav, subtle = page.evaluate(read, 'main .table thead th')
-                page.goto('http://console.test/models/images')  # a Jinja page with unit fields (model_form.html in the setup dialog; move again when Images moves)
-                page.locator('.input-group-text').first.wait_for(state='attached')
-                field, _, _ = page.evaluate(read, '.input-group-text')
-                colors = {'nav': nav, 'header': header, 'field': field, 'subtle': subtle}
-                for component in ('nav', 'header', 'field'):
+                colors = {'nav': nav, 'header': header, 'subtle': subtle}
+                for component in ('nav', 'header'):
                     assert colors[component][1] == colors['subtle'], (mode, palette, component, colors)
-                for component in ('header', 'field'):
-                    assert contrast(*colors[component]) >= 4.5, (mode, palette, component, colors)
+                assert contrast(*colors['header']) >= 4.5, (mode, palette, colors)
                 if previous:
                     assert colors['nav'][1] != previous['nav'][1]
-                    assert colors['header'] != previous['header'] and colors['field'] != previous['field']
+                    assert colors['header'] != previous['header']
                 previous = colors
                 if width == 390:
                     page.get_by_role('button', name='Menu', exact=True).click()

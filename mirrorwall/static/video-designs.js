@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const sample = JSON.parse($('video-samples').textContent);
   const form = $('video-form'), drafts = new Map(), clips = [], selected = {id: null};
-  let model = sample.models[0], active = false, timer, counter = 0, surface = 'generation';
+  let model = sample.models[0], active = false, timer, counter = 0;
   const modes = [['text','Text'],['start','Start image'],['ends','Start and end images'],['references','Reference images'],['control','Control video']];
   const message = text => { $('video-message').textContent=text; $('video-message').hidden=!text; };
   const values = () => Object.fromEntries([...form.elements].filter(e => e.name).map(e => [e.name,e.type==='checkbox'?e.checked:e.value]).concat([['prompt',$('video-prompt').value],['negative_prompt',$('video-negative').value]]));
@@ -38,15 +38,7 @@
     for (const [id_,feature] of [['soundtrack','soundtrack'],['hires','hires'],['high-noise','high_noise']]) $(id_==='high-noise'?'video-high-noise':`video-${id_}-row`).hidden=!model.features.includes(feature);
     restore(drafts.get(id) || {model:id,seconds:5,fps:model.family==='minimax-h3'?24:16,steps:20,guidance:6,seed:-1,size:'832x480',sampler:'euler',scheduler:'discrete',prompt:'A tiger cub shelters beneath a banana leaf. Rain falls softly; the camera moves slowly closer.'});
     $('video-generate').disabled=!model.ready || active;
-    $('video-profile-name').textContent=model.label;
-    $('video-profile-status').textContent=model.ready?'Sample ready: complete components, WebM enabled, measured envelope':'Not runnable in this sample: component conversion or host RAM qualification required';
-    $('video-profile-evidence').replaceChildren();
-    for (const [key,value] of [['Node','compute'],['Placement','Exclusive · one GPU'],['Load peak','Illustrative: 9.2 GiB'],['Sampling peak','Illustrative: 12.8 GiB'],['VAE decode peak','Illustrative: 11.6 GiB'],['Host RAM','Illustrative: 18.4 GiB'],['Time per output second','Illustrative: 28 seconds']]) {
-      const dt=document.createElement('dt'),dd=document.createElement('dd'); dt.textContent=key;dd.textContent=value;$('video-profile-evidence').append(dt,dd);
-    }
-    $('mw-name').value=model.id; $('mw-family').value=model.family;
     inputs(); length();
-    for (const e of $('video-model-list').children) e.setAttribute('aria-pressed',String(e.dataset.model===id));
   }
   function gallery() {
     const visible=clips.filter(c=>(!$('video-filter-model').value || c.model===$('video-filter-model').value) && (!$('video-filter-mode').value || c.mode===$('video-filter-mode').value) && (!$('video-filter-date').value || c.created>=Date.parse($('video-filter-date').value)));
@@ -72,17 +64,7 @@
   }
   for (const m of sample.models) {
     $('video-model').add(new Option(m.label,m.id));$('video-filter-model').add(new Option(m.label,m.id));
-    const button=$('model-option').content.firstElementChild.cloneNode(true);
-    button.dataset.model=m.id;button.querySelector('[data-name]').textContent=m.label;
-    button.querySelector('[data-detail]').textContent=m.ready?'compute · sample ready':'studio · not runnable';
-    button.querySelector('[data-count]').textContent=m.ready?'Ready':'Needs review';
-    button.addEventListener('click',()=>choose(m.id));$('video-model-list').append(button);
   }
-  for (const select_ of $('mw-model-form').querySelectorAll('select[id^="mw-"]')) {
-    if (['mw-family','mw-split'].includes(select_.id) || select_.id.includes('default-')) continue;
-    select_.add(new Option('Sample component · header identified','sample.gguf'));
-  }
-  $('mw-model-form').addEventListener('submit',e=>{e.preventDefault();$('mw-saved').textContent='Sample setup saved in this tab.';});
   $('video-model').addEventListener('change',()=>choose($('video-model').value));
   $('video-mode').addEventListener('change',inputs);
   form.addEventListener('input',length);
@@ -118,15 +100,13 @@
   $('video-theme').addEventListener('click',()=>{const dark=document.documentElement.dataset.bsTheme!=='dark';document.documentElement.dataset.bsTheme=dark?'dark':'light';$('video-theme').textContent=dark?'Light mode':'Dark mode';});
   function layout() {
     const id=$('video-workspace').dataset.layout;
-    const descriptions={canvas:'Model and controls beside the clip. Recommended: the same arrangement as Images.',desk:'Clip and prompt on the left; settings on the right.',review:'Clip first, prompt below. Models use a full-width readiness and setup sequence.'};
+    const descriptions={canvas:'Model and controls beside the clip. Recommended: the same arrangement as Images.',desk:'Clip and prompt on the left; settings on the right.',review:'Clip first, prompt below.'};
     $('video-design-note').textContent=descriptions[id];
-    $('video-generation-proposal').hidden=surface!=='generation';$('video-model-proposal').hidden=surface!=='models';
   }
   document.querySelectorAll('[data-video-design]').forEach(button=>button.addEventListener('click',()=>{
-    $('video-workspace').dataset.layout=button.dataset.videoDesign;$('video-model-proposal').dataset.layout=button.dataset.videoDesign;
+    $('video-workspace').dataset.layout=button.dataset.videoDesign;
     document.querySelectorAll('[data-video-design]').forEach(e=>{e.classList.toggle('active',e===button);e.setAttribute('aria-pressed',String(e===button));});layout();
   }));
-  document.querySelectorAll('[data-surface]').forEach(button=>button.addEventListener('click',()=>{surface=button.dataset.surface;document.querySelectorAll('[data-surface]').forEach(e=>{e.classList.toggle('active',e===button);e.setAttribute('aria-pressed',String(e===button));});layout();}));
   $('video-demo-state').addEventListener('change',()=>{
     const state=$('video-demo-state').value;
     const messages={ready:'',empty:'No video models. Add a model under Models → Video.',forbidden:'No permitted video models. Ask an administrator for model access.',runtime:'Video runtime is missing WebM support. Rebuild through scripts/install-sdcpp.sh.',quota:'Your video quota is full. Delete clips or ask an administrator to raise your quota.',error:'The sample model failed. Your prompt and earlier clips are retained.',timeout:'The sample run timed out. Reduce its length or resolution.',cancelled:'The sample run was cancelled. Your prompt and earlier clips are retained.'};

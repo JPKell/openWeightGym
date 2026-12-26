@@ -189,9 +189,12 @@ def test_browser_pages_assets_and_mutations_require_current_identity_and_origin(
     browser, switch, users = desk
     assert browser.get('/chat/images', follow_redirects=False).status_code == 303
     sign_in(browser, 'jordan')
-    for path, title in [('/chat/images','Image generation'), ('/models/images','Image models'), ('/models/images/workflows','Image workflows')]:
-        answer = browser.get(path)
-        assert answer.status_code == 200 and title in answer.text
+    answer = browser.get('/chat/images')
+    assert answer.status_code == 200 and 'Image generation' in answer.text
+    # The model pages are React console pages, started from the console API.
+    for path in ('/models/images', '/models/images/workflows'):
+        assert browser.get(path).status_code == 200, path
+    assert browser.get('/api/v1/media-models?kind=image').json()['manage'] is True
     assert browser.get('/mirrorwall-static/images.js').status_code == 200
     created = browser.post('/mirrorwall-api/assets', json={'b64_json':base64.b64encode(image_bytes()).decode(),'filename':'ref.png'})
     assert created.status_code == 201, created.text
@@ -201,6 +204,9 @@ def test_browser_pages_assets_and_mutations_require_current_identity_and_origin(
     sign_in(browser, 'pat')
     assert browser.get('/mirrorwall-api/assets/'+identifier+'/content').status_code == 404
     assert browser.get('/models/images').status_code == 403
+    assert browser.get('/models/images/workflows').status_code == 200  # anyone keeps their own workflows
+    assert browser.get('/api/v1/media-models?kind=image').json()['manage'] is False
+    assert browser.get('/api/v1/media-models?kind=video').status_code == 403
     assert browser.delete('/mirrorwall-api/assets/'+identifier).status_code == 404
     sign_in(browser, 'jordan')
     assert browser.delete('/mirrorwall-api/assets/'+identifier).json()['deleted']

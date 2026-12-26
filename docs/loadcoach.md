@@ -11467,7 +11467,7 @@ context cap; disabling the section omits the parallel flags from model-server co
 requests and a shared pool. The request cap starts at the GGUF trained context if known,
 otherwise the configured total divided by the proposed count. Saved explicit slot counts
 without a unified-pool flag retain their fixed-slot behavior. The fields are disabled until
-the section is checked; `static/model-settings.js` updates them on change and page swaps.
+the section is checked; the model's Configuration page (React) enables them as it changes.
 
 Turning off an inherited parallel setting writes null overrides for those default flags.
 `Models.get()` leaves null flags out of effective settings, so the runtime command really has
