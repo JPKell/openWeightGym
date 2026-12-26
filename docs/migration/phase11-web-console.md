@@ -94,6 +94,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Classifier | `/chat/classifier` (`model`, `node`) | `web/src/pages/Classifier.tsx` | `GET /api/v1/chat/classifier/models`, `POST /api/v1/chat/classifier/run`, `…/starter`, `…/install-starters` in `weightroom/classifier_views.py` |
 | Image generation | `/chat/images` (`view`) | `web/src/pages/ImageStudio.tsx`, `web/src/pages/images/`, `web/src/components/ComparisonGrid.tsx` | `/mirrorwall-api/state`, `…/assets…`, `…/jobs…`, `…/presets` in `mirrorwall/ui.py` and `mirrorwall/front.py` |
 | Image extraction | `/chat/extraction` | `web/src/pages/Extraction.tsx`, `web/src/pages/extraction/api.ts` | `/chat/extraction/api/{models,assets,jobs,presets}…` in `weightroom/extraction_views.py` (models also carry `max_mib`) |
+| Video generation | `/chat/video` | `web/src/pages/VideoStudio.tsx`, `web/src/pages/video/api.ts` | `/video-api/state` (also `samplers`, `schedulers`), `…/jobs…`, `…/assets…` in `mirrorwall/ui.py` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

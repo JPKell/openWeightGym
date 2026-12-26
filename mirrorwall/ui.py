@@ -99,10 +99,6 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
         from mirrorwall.front import COMPARISON_IMAGES
         return page(request, "mirrorwall_samplers.html", person, samplers=SAMPLERS, schedulers=SCHEDULERS, limit=COMPARISON_IMAGES)
 
-    async def videos(request,person):
-        """Render the private video Canvas with capability-filtered model and input controls."""
-        return page(request,'video_studio.html',person,video_samplers=SAMPLERS,video_schedulers=SCHEDULERS)
-
     async def video_proxy(request,person):
         """Forward allowlisted private video operations with the current server-side session key."""
         action=request.path_params.get('action','state')
@@ -116,13 +112,14 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
             models,jobs,me=await asyncio.gather(ask('GET','/v1/models',person.key),ask('GET','/v1/videos',person.key,params={'limit':100}),
                                                 ask('GET','/loadcoach/me',person.key) if unlogged else asyncio.sleep(0))
             if not models.is_success or not jobs.is_success:
-                return JSONResponse({'error':{'message':'Video inventory or history is unavailable.'}},503)
+                return suite_errors.refusal(503, 'Video inventory or history is unavailable.')
             if jobs.headers.get('x-suite-image-temporary')=='1':
                 observation.silence()
             return JSONResponse({'models':[one for one in models.json().get('data',[]) if one.get('capabilities',{}).get('video_generation')],
                                  'jobs':jobs.json().get('data',[]),'history_has_more':jobs.json().get('has_more',False),
                                  # As Images and Audio offer it: the account may, and the live compute policy allows no-log work.
-                                 'can_unlogged':bool(unlogged and me is not None and me.is_success and me.json().get('chat',{}).get('unlogged',False))},
+                                 'can_unlogged':bool(unlogged and me is not None and me.is_success and me.json().get('chat',{}).get('unlogged',False)),
+                                 'samplers':list(SAMPLERS),'schedulers':list(SCHEDULERS)},
                                 headers={'cache-control':'no-store'})
         target=None
         if action=='jobs' and request.method in ('GET','POST'):
@@ -333,7 +330,7 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
                     Route('/models/images/workflows', for_people(web_page)), Route('/api/v1/media-models', for_api(media_api)),
                     Route('/civitai', for_people(web_page)), Route('/api/v1/civitai', for_api(civitai_api))]
                    if for_api is not None and web_page is not None else [])  # the React console serves Image generation and the model pages
-    return [*model_pages, Route('/chat/video',for_people(videos)),
+    return [*model_pages, Route('/chat/video',for_people(web_page)),
             Route('/video-api',for_people(video_proxy)),
             Route('/video-api/{action:path}',for_people(video_proxy),methods=['GET','POST','DELETE']),
             Route('/video-models',for_people(inventory)),Route('/video-models',for_people(model_save),methods=['POST']),

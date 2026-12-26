@@ -190,7 +190,6 @@ scripts/preview-docs-designs.py
 scripts/preview-image-workflow-designs.py
 scripts/preview-music-designs.py
 scripts/preview-speech-designs.py
-scripts/preview-video-designs.py
 scripts/preview-voice-chat-designs.py
 scripts/preview-voice-designs.py
 scripts/prune-frontdesk.py
@@ -522,7 +521,6 @@ tests/test_ui_consistency.py
 tests/test_usage.py
 tests/test_users_browser.py
 tests/test_video_api.py
-tests/test_video_designs.py
 tests/test_video_pages.py
 tests/test_video_requests.py
 tests/test_video_store.py

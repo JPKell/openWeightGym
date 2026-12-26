@@ -163,7 +163,7 @@
  "mirrorwall/store.py": 70,
  "mirrorwall/stream.py": 17,
  "mirrorwall/telemetry.py": 15,
- "mirrorwall/ui.py": 24,
+ "mirrorwall/ui.py": 23,
  "mirrorwall/video.py": 43,
  "mirrorwall/video_api.py": 43,
  "mirrorwall/video_media.py": 1,

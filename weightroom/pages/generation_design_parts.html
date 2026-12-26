@@ -1,24 +1,7 @@
-{# Parts the Video Canvas and Sampler comparison still share with the Jinja studios: the video viewer, a chosen
-   reference image and the two-click delete form. Image generation moved to the React console (web/src/pages/ImageStudio.tsx). #}
-{% from 'parts.html' import confirm_two %}
+{# Parts Sampler comparison still shares: a chosen reference image. Image and Video
+   generation moved to the React console (web/src/pages/ImageStudio.tsx, web/src/pages/VideoStudio.tsx). #}
 
 {# One chosen reference image: thumbnail, name, size, optional state badge, reorder and remove. Also used by Sampler comparison. #}
 {% macro reference_row(live=false) -%}
 <div class="ig-reference{{ ' mw-reference' if live }}"><img alt=""><span class="min-w-0"><strong class="small d-block text-truncate" data-name></strong><small class="text-secondary" data-detail></small>{% if live %}<span class="badge d-block mt-1" data-reference-state></span>{% endif %}</span><div class="d-flex ms-auto"><button type="button" class="btn btn-sm btn-outline-secondary" data-up aria-label="Move reference earlier">↑</button><button type="button" class="btn btn-sm btn-outline-secondary" data-remove aria-label="Remove reference">×</button></div></div>
 {%- endmacro %}
-
-{% macro image_delete_form(id='', label='Delete image', button_id='', class_='btn btn-sm btn-outline-danger', confirmation='Delete this image?') %}
-<form{% if id %} id="{{ id }}"{% endif %} class="d-inline" method="post"><button type="submit"{% if button_id %} id="{{ button_id }}"{% endif %} class="{{ class_ }}" {{ confirm_two(confirmation) }}>{{ label }}</button></form>
-{% endmacro %}
-
-{# The Video Canvas viewer: player, frame stepping, reuse, last frame, download and two-click deletion. #}
-{% macro viewer(samples={}, media_kind='video') %}
-<section class="ig-viewer" aria-label="Video viewer">
-<div class="ig-viewer-bar"><strong id="video-result-title">Choose a clip</strong><button id="video-zoom" type="button" class="btn btn-sm btn-outline-secondary" aria-pressed="false">Actual size</button></div>
-<div class="ig-artboard"><video id="video-player" controls playsinline muted loop preload="metadata"{% if samples.poster %} poster="{{ samples.poster }}"{% endif %} aria-label="Selected generated video"></video></div>
-<p id="video-viewer-note" class="small text-secondary px-3 pt-3" role="status">Your generated clip will appear here.</p>
-<div class="ig-result-bar"><div class="d-flex flex-wrap gap-2"><button id="video-previous-frame" type="button" class="btn btn-sm btn-outline-secondary" aria-label="Previous frame">← Frame</button><button id="video-next-frame" type="button" class="btn btn-sm btn-outline-secondary" aria-label="Next frame">Frame →</button><label class="form-check mb-0"><input id="video-loop" type="checkbox" class="form-check-input" checked><span class="form-check-label">Loop</span></label><label class="form-check mb-0"><input id="video-muted" type="checkbox" class="form-check-input" checked><span class="form-check-label">Muted</span></label></div></div>
-<div class="d-flex flex-wrap gap-2 p-3"><button id="video-reuse" type="button" class="btn btn-sm btn-outline-secondary">Reuse settings</button><button id="video-last-frame" type="button" class="btn btn-sm btn-outline-secondary">Use last frame as start image</button><a id="video-download" class="btn btn-sm btn-outline-secondary" hidden download>Download</a>{{ image_delete_form('video-delete-form',label='Delete clip',button_id='video-delete',confirmation='Delete this clip?') }}</div>
-<details class="ig-result-details"><summary>Resolved settings</summary><pre id="video-result-settings" class="mt-3 mb-0"></pre></details>
-</section>
-{% endmacro %}

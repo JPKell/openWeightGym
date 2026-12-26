@@ -28,6 +28,7 @@ import { ToolChat } from './pages/ToolChat';
 import { Classifier } from './pages/Classifier';
 import { ImageStudio } from './pages/ImageStudio';
 import { Extraction } from './pages/Extraction';
+import { VideoStudio } from './pages/VideoStudio';
 import { BenchmarkRuns } from './pages/BenchmarkRuns';
 import { BenchmarkResults } from './pages/BenchmarkResults';
 import { NodeMeasurements } from './pages/NodeMeasurements';
@@ -125,6 +126,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/chat/classifier': Classifier,
   '/chat/images': ImageStudio,
   '/chat/extraction': Extraction,
+  '/chat/video': VideoStudio,
   '/usage': Usage,
   '/users': Users,
   '/voice/desktop': VoiceDesktop,

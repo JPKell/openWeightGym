@@ -16,7 +16,7 @@ def test_video_pages_and_model_permissions(desk):
     for path in ('/chat/video','/models/video','/settings/video'):
         response=browser.get(path)
         assert response.status_code==200,(path,response.text[:500])
-    assert 'id="video-player"' in browser.get('/chat/video').text
+    assert 'video_studio' not in browser.get('/chat/video').text  # the React console's page
     assert browser.get('/api/v1/media-models?kind=video').json()['kind'] == 'video'
     sign_in(browser,'pat')
     assert browser.get('/models/video').status_code==403
@@ -81,12 +81,15 @@ def test_live_canvas_keeps_model_drafts_and_selection_during_polling(desk,clip,w
         playwright.expect(page.locator('#video-size')).to_have_value('480x832')
         playwright.expect(page.locator('#video-gallery > button')).to_have_attribute('aria-selected','true')
         playwright.expect(page.locator('#video-prompt')).to_have_value('Keep the unsent draft')
-        page.locator('#video-generate').click()
+        # The console fetches its CSRF token before the first POST, so the request follows the click.
+        with page.expect_response(lambda response: response.url.endswith('/video-api/jobs') and response.request.method == 'POST'):
+            page.locator('#video-generate').click()
         assert submitted[-1]['prompt']=='Keep the unsent draft'
         assert submitted[-1]['model']=='wan-a' and submitted[-1]['size']=='480x832'
         assert submitted[-1]['loras']=={'motion':.3}
         page.locator('#video-delete').click();assert not deleted
-        page.locator('#video-delete').click()
+        with page.expect_response(lambda response: response.url.endswith('/video-api/jobs/clip-1')):
+            page.locator('#video-delete').click()
         playwright.expect(page.locator('#video-gallery > button')).to_have_count(0)
         assert deleted==['/video-api/jobs/clip-1']
         assert not page.evaluate('document.documentElement.scrollWidth>innerWidth')

@@ -330,14 +330,6 @@ def audit_sizes(server, paths, tmp_path, width, theme, palette, part=''):
     assert not failures, '\n'.join(failures)
 
 
-@pytest.mark.parametrize('width', [1440, 390])
-@pytest.mark.parametrize('theme', ['light','dark'])
-def test_video_surfaces_share_console_controls_and_fit(ui_console,tmp_path,width,theme):
-    """Run the canonical layout audit on the new video surfaces in both sizes and themes."""
-    server,_=ui_console
-    audit_sizes(server,('/chat/video',),tmp_path,width,theme,'slate','-video')  # Video settings and Video models are React (tests/test_video_pages.py)
-
-
 @pytest.mark.parametrize('shard', range(SHARDS))
 @pytest.mark.parametrize('width', [1440, 390])
 def test_all_console_neutral_surfaces_retheme_without_reloading(ui_console, width, shard):
