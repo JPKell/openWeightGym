@@ -11,6 +11,8 @@ import pytest
 
 from engines.strata import install as strata
 from test_setup_recovery import ROOT, one_function, script_functions, shell
+from settings_files import write_settings
+from loadcoach.suite_settings import read_file
 
 
 def component_plan(tmp_path, args="", *, selection="", confirmations="", legacy=False):
@@ -24,7 +26,7 @@ def component_plan(tmp_path, args="", *, selection="", confirmations="", legacy=
         (install / ".venv/bin").mkdir(parents=True)
         (install / ".venv/bin/python").symlink_to(sys.executable)
         (install / "settings").mkdir()
-        (install / "settings/loadcoach.toml").write_text('front = "http://console:8442"\nmachine_name = "gpu-two"\n')
+        write_settings(install / "settings/loadcoach.toml", 'front = "http://console:8442"\nmachine_name = "gpu-two"\n')
     answer = shell(tmp_path, script_functions("install.sh") + '''
 source "$TEST_REPO/scripts/lib/ui.sh"
 source "$TEST_REPO/scripts/lib/receipt.sh"
@@ -260,7 +262,7 @@ def strata_install(tmp_path, monkeypatch):
     (root / "services").mkdir()
     shutil.copy2(ROOT / "services/loadcoach-strata.conf", root / "services")
     config = root / "settings/loadcoach.toml"
-    config.write_text('host = "127.0.0.1"\n# keep this\n[engines.sdcpp]\nenabled = false\n')
+    write_settings(config, 'host = "127.0.0.1"\n# keep this\n[engines.sdcpp]\nenabled = false\n')
     args = Namespace(root=root, prefix=None, unit_dir=tmp_path / "units", host_ram_mib=8192, jobs=2, check=False, dry_run=False)
     commands = []
     fail = []
@@ -296,7 +298,7 @@ def test_strata_build_is_pinned_private_and_does_not_fetch_models(strata_install
     args, config, commands, _ = strata_install
     original = config.read_text()
     strata.install(args)
-    parsed = tomllib.loads(config.read_text())
+    parsed = read_file(config)
     assert parsed["engines"]["sdcpp"] == {"enabled": False}
     assert "# keep this" in config.read_text()
     node = parsed["engines"]["strata"]
@@ -383,12 +385,13 @@ def test_strata_dry_run_makes_no_build_or_config_changes(strata_install):
 def test_later_llama_install_updates_only_its_setting_and_backs_up(tmp_path):
     (tmp_path / "settings").mkdir()
     config = tmp_path / "settings/loadcoach.toml"
-    original = 'llama_server = "/old/server"\n# keep\nport = 1234\n'
-    config.write_text(original)
+    write_settings(config, 'llama_server = "/old/server"\n# keep\nport = 1234\n')
+    env = config.with_suffix(".env")
+    original = env.read_text()  # the plain keys live in the .env
     executable = tmp_path / "new server"
     executable.touch(); executable.chmod(0o755)
     answer = subprocess.run([sys.executable, str(ROOT / "scripts/install-suite-support.py"), "llama-server", "--root", str(tmp_path), "--executable", str(executable)], capture_output=True, text=True)
     assert answer.returncode == 0, answer.stderr
-    assert tomllib.loads(config.read_text()) == {"llama_server": str(executable), "port": 1234}
-    assert "# keep" in config.read_text()
-    assert next(config.parent.glob("*.before-llama-install-*")).read_text() == original
+    assert read_file(config) == {"llama_server": str(executable), "port": 1234}
+    assert "# keep" in env.read_text()  # its comment went with it
+    assert next(config.parent.glob("loadcoach.env.before-llama-install-*")).read_text() == original

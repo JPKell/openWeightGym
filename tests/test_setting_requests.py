@@ -13,6 +13,7 @@ from loadcoach.users import Users
 from turnstile.app import Settings, build_app, load_settings
 from turnstile.machines import Machines
 from front_helpers import machine_key
+from settings_files import write_settings
 
 
 @pytest.fixture
@@ -66,7 +67,7 @@ def test_pool_capacity_waits_for_startup_while_pending_override_is_retained(cont
     row = next(s for s in program['settings'] if s['name'] == 'max_in_flight')
     assert row['when'] == 'restart' and row['value'] == settings.max_in_flight and row['changed']['value'] == 37
     path = tmp_path / 'weightroom.toml'
-    path.write_text('[turnstile]\nmax_in_flight = 200\n')
+    write_settings(path, '[turnstile]\nmax_in_flight = 200\n')
     (tmp_path / 'settings.json').write_text(json.dumps({'turnstile': app.state.console_settings.changes.of('turnstile')}))
     assert load_settings(path).max_in_flight == 37
     assert settings.max_in_flight == 200
@@ -113,4 +114,6 @@ def test_weightroom_example_does_not_enable_the_commented_wake_sample(tmp_path):
     example = Path(__file__).resolve().parents[1] / 'settings/examples/weightroom.toml'
     values = tomllib.loads(example.read_text())
     assert 'wake_mac' not in values.get('turnstile', {})
-    assert load_settings(example).max_in_flight > 0
+    machine = tmp_path / 'weightroom.toml'  # the example as the installer writes it for a machine
+    write_settings(machine, example.read_text())
+    assert load_settings(machine).max_in_flight > 0

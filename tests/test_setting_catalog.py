@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from loadcoach.setting_catalog import CATALOG, Setting, changeable, get, validate, validate_values
+from settings_files import write_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = sorted((ROOT / 'settings/defaults').glob('*.toml')) + sorted((ROOT / 'settings/examples').glob('*.toml'))
@@ -232,12 +233,12 @@ def test_every_live_setting_changes_through_its_service_getter_without_restart(e
     validate(entry.program, entry.name, base)
     validate(entry.program, entry.name, changed)
     assert base != changed
-    (tmp_path / 'loadcoach.toml').write_text('')
+    write_settings(tmp_path / 'loadcoach.toml', '')
     path = tmp_path / (entry.program + '.toml')
     from loadcoach.settings import set_nested, nested_value
     original = {}
     set_nested(original, entry.name, base)
-    path.write_text(written(original))
+    write_settings(path, written(original))
     if entry.kind == 'secret':
         if entry.program == 'loadcoach':
             from loadcoach.download_keys import DownloadKeys

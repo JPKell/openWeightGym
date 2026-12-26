@@ -123,5 +123,5 @@ nas_storage_mount() {
   [[ -x $python ]] || python=python3
   as_owner "$python" "$scripts/install-suite-support.py" set-setting --config "$file" --key storage_mount --value "$folder" ||
     { ui_warn "storage_mount was not set in $file"; return 0; }
-  ui_ok "This node reads Storage copies from $folder" 'storage_mount, in settings/loadcoach.toml; takes effect after owg restart'
+  ui_ok "This node reads Storage copies from $folder" 'storage_mount, in settings/loadcoach.env; takes effect after owg restart'
 }

@@ -12,6 +12,7 @@ from voice.telephone_settings import validate
 from voice.telephone_check import main as simulate
 from voice.gateway import build_app
 from test_voice_telephone import phone
+from settings_files import write_settings
 
 
 def test_section_merges_and_safe_new_number_defaults():
@@ -139,7 +140,7 @@ def test_pending_listener_setting_keeps_public_route_isolation_until_restart(tmp
     from loadcoach.settings import with_changes
     key = tmp_path / 'gateway.key'; key.write_text('app-key')
     config = tmp_path / 'voice-gateway.toml'
-    config.write_text('key_file = ' + json.dumps(str(key)) + '\npublic_port = 8081\nturnstile = "http://turnstile:8442"\nvoice = "http://compute:8445"\n')
+    write_settings(config, 'key_file = ' + json.dumps(str(key)) + '\npublic_port = 8081\nturnstile = "http://turnstile:8442"\nvoice = "http://compute:8445"\n')
     settings, following = with_changes('voice-gateway', config)
     reported = threading.Event()
     def upstream(request):

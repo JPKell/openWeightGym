@@ -12,6 +12,7 @@ from turnstile.allowances import Allowances
 from test_app import add_user,fake_llama_server,gateway,in_an_empty_folder
 from test_weightroom import GROUPS,desk,sign_in
 from test_postgresql import postgres
+from settings_files import write_settings
 
 
 def store(path):
@@ -211,7 +212,7 @@ def test_legacy_accounts_copy_refuses_populated_new_policies(tmp_path):
     source=str(tmp_path/'old.db');users,log,key=store(source)
     Allowances(users,log).save(users.by_name('jordan'),'group','plain',20)
     users.db.close();log.db.close()
-    config=tmp_path/'front.toml';config.write_text('compute="http://c:8442"\ndata="new"\n')
+    config=tmp_path/'front.toml';write_settings(config, 'compute="http://c:8442"\ndata="new"\n')
     result=CliRunner().invoke(cli,['--config',str(config),'accounts-from',source])
     assert result.exit_code and 'cannot copy spending policies' in str(result.exception)
 

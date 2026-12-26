@@ -12,6 +12,7 @@ import pytest
 from test_setup_recovery import ROOT, one_function, script_functions, shell
 from test_postgresql import postgres  # noqa: F401
 from db.migrations import apply_frozen
+from settings_files import write_settings
 
 
 def git(*args):
@@ -98,7 +99,7 @@ def test_update_in_docker_builds_the_image_for_the_new_commit_and_keeps_the_defa
     suite = tmp_path / "suite"
     (suite / "settings/defaults").mkdir(parents=True)
     (suite / "settings/defaults/old.toml").write_text("gone\n")
-    (suite / "settings/weightroom.toml").write_text("kept\n")
+    write_settings(suite / "settings/weightroom.toml", "kept\n")
     origin = tmp_path / "origin"
     (origin / "settings/defaults").mkdir(parents=True)
     (origin / "settings/defaults/weightroom.toml").write_text("shipped\n")
@@ -188,6 +189,21 @@ def test_update_removes_the_retired_voice_desktop_download(tmp_path, checkout):
     answer = run_update(tmp_path, checkout)
     assert answer.returncode == 0, answer.stdout + answer.stderr
     assert not destination.exists()
+
+
+def test_update_moves_plain_settings_into_their_env(tmp_path, checkout):
+    """Since 1.0.2 the programs read plain keys only from each file's .env: owg update moves any left in a TOML."""
+    python = checkout / ".venv/bin/python"
+    python.parent.mkdir(parents=True)
+    # The installed checkout's packages, as its editable install gives them.
+    python.write_text(f'#!/bin/sh\nPYTHONPATH="{ROOT}" exec "{sys.executable}" "$@"\n')
+    python.chmod(0o755)
+    (checkout / "settings").mkdir()
+    (checkout / "settings/weightroom.toml").write_text('port = 9440\n[machines.gpu]\ncompute = "http://10.0.0.2:8442"\n')
+    answer = run_update(tmp_path, checkout)
+    assert answer.returncode == 0, answer.stdout + answer.stderr
+    assert (checkout / "settings/weightroom.toml").read_text() == '[machines.gpu]\ncompute = "http://10.0.0.2:8442"\n'
+    assert "OWG_WEIGHTROOM__PORT=9440" in (checkout / "settings/weightroom.env").read_text()
 
 
 @pytest.mark.parametrize("failure", ["local-edits", "unreachable-origin", "not-a-checkout"])
@@ -460,7 +476,7 @@ def test_code_update_records_current_versions_in_the_node_store(tmp_path, checko
     (checkout / "settings").mkdir()
     executable = program(tmp_path, "llama-server", "version: b2026")
     store = checkout / "data/core.db"
-    (checkout / "settings/loadcoach.toml").write_text(f'llama_server = "{executable}"\ndatabase = "{store}"\n')
+    write_settings(checkout / "settings/loadcoach.toml", f'llama_server = "{executable}"\ndatabase = "{store}"\n')
     for _ in range(2):  # even an already-current checkout must refresh its recorded identities
         answer = run_update(tmp_path, checkout)
         assert answer.returncode == 0, answer.stdout + answer.stderr

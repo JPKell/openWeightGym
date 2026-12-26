@@ -14,6 +14,7 @@ from loadcoach.users import SignInRefused, Users, hash_key
 from test_postgresql import postgres  # noqa: F401
 from test_setting_requests import control  # noqa: F401
 from test_weightroom import desk, sign_in  # noqa: F401
+from settings_files import write_settings
 
 
 @pytest.fixture
@@ -289,9 +290,9 @@ def test_trusted_proxies_are_top_level_file_only_and_validated_by_loaders(tmp_pa
         assert tomllib.loads((root/file).read_text())['trusted_proxies'] == []
     (tmp_path/'key').write_text('local test')
     path = tmp_path/'weightroom.toml'
-    path.write_text('key_file="key"\ntrusted_proxies=["127.0.0.1","10.0.0.0/8"]\n')
+    write_settings(path, 'key_file="key"\ntrusted_proxies=["127.0.0.1","10.0.0.0/8"]\n')
     assert load_settings(path).trusted_proxies == ['127.0.0.1','10.0.0.0/8']
-    path.write_text('key_file="key"\ntrusted_proxies=["a hostname"]\n')
+    write_settings(path, 'key_file="key"\ntrusted_proxies=["a hostname"]\n')
     with pytest.raises(SystemExit,match='IP addresses'):
         load_settings(path)
     assert get('weightroom','trusted_proxies').tier == 'file'

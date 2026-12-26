@@ -43,6 +43,7 @@ from front_helpers import KEY, OnCompute, front_of
 from loadcoach import statement
 from typer.testing import CliRunner
 from weightroom.app import cli as weightroom_cli
+from settings_files import write_settings
 
 FAKE = Path(__file__).with_name("fake_llama_server.py")
 
@@ -914,14 +915,14 @@ def test_users_are_kept_on_front_and_the_first_is_made_from_the_command_line(tmp
     gguf = tmp_path / "m.gguf"
     gguf.touch()
     config = tmp_path / "loadcoach.toml"
-    config.write_text(f'host = "0.0.0.0"\n[models.m]\ngpus = 0\n[models.m.flags]\nmodel = "{gguf}"\nctx-size = 1\n')
+    write_settings(config, f'host = "0.0.0.0"\n[models.m]\ngpus = 0\n[models.m.flags]\nmodel = "{gguf}"\nctx-size = 1\n')
     monkeypatch.setattr(sys, "argv", ["loadcoach", "--config", str(config)])
     with pytest.raises(SystemExit, match="set machine_key_file"):  # open to the network, and nothing to say who is asking
         main()
 
     # The accounts are the control node's, and so are the commands that look after them.
     front = tmp_path / "weightroom.toml"
-    front.write_text('compute = "http://c:1"\ndata = "front"\n[groups.admin]\ncan = ["manage-users"]\n')
+    write_settings(front, 'compute = "http://c:1"\ndata = "front"\n[groups.admin]\ncan = ["manage-users"]\n')
     (tmp_path / "front").mkdir()
     run = lambda *command: CliRunner().invoke(weightroom_cli, ["--config", str(front), *command])  # noqa: E731
     assert "No group named" in str(run("user", "add", "jordan", "wheel").exception)
@@ -937,7 +938,7 @@ def test_users_are_kept_on_front_and_the_first_is_made_from_the_command_line(tmp
     pats = old.new_key("pat")
     (tmp_path / "fresh").mkdir()
     fresh = tmp_path / "fresh.toml"
-    fresh.write_text('compute = "http://c:1"\ndata = "fresh"\n')
+    write_settings(fresh, 'compute = "http://c:1"\ndata = "fresh"\n')
     moved = CliRunner().invoke(weightroom_cli, ["--config", str(fresh), "accounts-from", str(tmp_path / "compute.db")])
     assert moved.exit_code == 0 and "Took 1 users and 1 groups" in moved.output
     assert Users(str(tmp_path / "fresh" / "accounts.db"), {}).by_key(pats).name == "pat"
@@ -1686,12 +1687,12 @@ def test_model_defaults_reach_every_model_unless_it_sets_its_own(tmp_path):
     one = f'[models.plain]\ngpus = 0\n[models.plain.flags]\nmodel = "{gguf}"\nctx-size = 4096\n'
     two = f'[models.own]\ngpus = 0\n[models.own.flags]\nmodel = "{gguf}"\nctx-size = 8192\ncache-type-k = "f16"\n'
 
-    path.write_text(defaults + one + two)
+    write_settings(path, defaults + one + two)
     config = load_config(path)
     kept = Models(":memory:", config.model_defaults, config.models)
     models = {name: kept.get(name) for name in kept.names()}
     assert kept.stored("plain")["flags"] == {"model": str(gguf), "ctx-size": 4096}  # kept as given; defaults join on reading
-    path.write_text('[model_defaults]\nport = 1\n' + one)
+    write_settings(path, '[model_defaults]\nport = 1\n' + one)
     with pytest.raises(SystemExit, match="LoadCoach sets those"):  # a default is checked like any other flag
         load_config(path)
 
@@ -1736,7 +1737,7 @@ def test_config_refuses_what_would_fail_later(tmp_path, monkeypatch):
     flags = f'[models.m.flags]\nmodel = "{gguf}"\nctx-size = 4096\n'
 
     def refused(text, because):
-        path.write_text(text)
+        write_settings(path, text)
         with pytest.raises(SystemExit, match=because):
             load_config(path)
 
@@ -1752,28 +1753,28 @@ def test_config_refuses_what_would_fail_later(tmp_path, monkeypatch):
     refused(cards + "[models.m]\ngpus = 3\n" + flags, "gpus must be")
     refused(cards + '[models.m]\ngpus = ["A", "C"]\n' + flags, "gpus must be")
     monkeypatch.setattr("loadcoach.config.discover", lambda _server, **kwargs: [{"id": "A"}, {"id": "B"}])
-    path.write_text(flags)
+    write_settings(path, flags)
     assert load_config(path).gpus == ("A", "B")  # omitted cards are discovered at startup
-    path.write_text("[models.m]\ngpus = 0\n" + flags)
+    write_settings(path, "[models.m]\ngpus = 0\n" + flags)
     cpu_model = load_config(path)
     assert cpu_model.gpus == ("A", "B")  # a CPU model does not hide the node's GPU inventory
     assert cpu_model.models["m"]["gpus"] == 0
 
-    path.write_text('host = "0.0.0.0"\nmachine_key_file = "keys/machine.key"\nfront = "http://10.0.0.2:8442"\n' + cards + "[models.m]\ngpus = 1\n" + flags)
+    write_settings(path, 'host = "0.0.0.0"\nmachine_key_file = "keys/machine.key"\nfront = "http://10.0.0.2:8442"\n' + cards + "[models.m]\ngpus = 1\n" + flags)
     loaded = load_config(path)
     assert loaded.gpus == ("A", "B")
     assert loaded.models == {"m": {"gpus": 1, "flags": {"model": str(gguf), "ctx-size": 4096}}}
     assert (loaded.machine_key_file, loaded.front) == (str(tmp_path / "keys/machine.key"), "http://10.0.0.2:8442")  # counted from the settings file
     assert loaded.database == str(tmp_path / "loadcoach.db")  # beside the configuration
 
-    path.write_text("gpus = []\n[models.m]\ngpus = 0\n" + flags)  # a CPU-only setup explicitly lists no cards
+    write_settings(path, "gpus = []\n[models.m]\ngpus = 0\n" + flags)  # a CPU-only setup explicitly lists no cards
     assert load_config(path).gpus == ()
 
     # None of these stops LoadCoach any more: models are kept in the database and may come later,
     # and a file that has gone missing is that one model's problem.
-    path.write_text(cards + '[models.m.flags]\nmodel = "/no/such.gguf"\nctx-size = 1\n')
+    write_settings(path, cards + '[models.m.flags]\nmodel = "/no/such.gguf"\nctx-size = 1\n')
     assert "m" in load_config(path).models
-    path.write_text(cards)
+    write_settings(path, cards)
     assert load_config(path).models == {}
 
 
@@ -1804,7 +1805,7 @@ def test_the_hosted_section_and_service_keys_are_ignored_with_a_note_in_compute_
     (tmp_path / "m.gguf").write_text("")
     local = f'gpus = ["A"]\n[models.small.flags]\nmodel = "{tmp_path}/m.gguf"\nctx-size = 1\n'
     file = tmp_path / "loadcoach.toml"
-    file.write_text('keys = "../keys"\n' + local + '[hosted]\nurl = "https://example.test/api/v1"\nkey_env = "K"\n')
+    write_settings(file, 'keys = "../keys"\n' + local + '[hosted]\nurl = "https://example.test/api/v1"\nkey_env = "K"\n')
     config = load_config(file)
     said = capsys.readouterr().err
     assert "[hosted] is ignored" in said and "[keys] is ignored" in said and "control node" in said
@@ -2025,7 +2026,7 @@ def test_models_are_looked_after_from_the_command_line_and_taken_over_from_the_f
     (tmp_path / "new.gguf").touch()
     file = tmp_path / "loadcoach.toml"
     in_file = f'gpus = ["A", "B"]\n[model_defaults]\nflash-attn = "on"\n[models.old]\ngpus = 1\n[models.old.flags]\nmodel = "{tmp_path}/old.gguf"\nctx-size = 4096\n'
-    file.write_text(in_file)
+    write_settings(file, in_file)
     config = load_config(file)
     models = Models(config.database, config.model_defaults, config.models)
     log = Log(config.database)
@@ -2087,7 +2088,7 @@ def test_models_are_looked_after_from_the_command_line_and_taken_over_from_the_f
     assert models.measure("new") is None  # a measure is of the file it was taken with
 
     # A second start reads nothing more from the file: the database is where models are kept now.
-    file.write_text(in_file.replace("models.old", "models.other"))
+    write_settings(file, in_file.replace("models.old", "models.other"))
     again = load_config(file)
     later = Models(again.database, again.model_defaults, again.models)
     assert later.taken_over == 0 and later.names() == ["new"]
@@ -2607,7 +2608,7 @@ def test_settings_are_changed_from_the_site_within_what_may_be_changed(fake_llam
     from loadcoach.settings import Changes, said
 
     file = tmp_path / "loadcoach.toml"
-    file.write_text(f'# How many of the latest requests are kept in full.\nkeep_text = 5\n\n# Where llama-server is.\nllama_server = "{fake_llama_server}"\n\ngpus = ["GPU0"]\n')
+    write_settings(file, f'# How many of the latest requests are kept in full.\nkeep_text = 5\n\n# Where llama-server is.\nllama_server = "{fake_llama_server}"\n\ngpus = ["GPU0"]\n')
     config = load_config(file)
     setting = lambda listed, program, name: next(one for one in next(p for p in listed["programs"] if p["program"] == program)["settings"] if one["name"] == name)  # noqa: E731
     with TestClient(build_app(config)) as caller:
@@ -3404,7 +3405,7 @@ def test_loadcoach_routes_are_fastapi_routes_that_read_their_own_requests(fake_l
     from loadcoach.suite_app import inferred_inputs
 
     file = tmp_path / "loadcoach.toml"
-    file.write_text(f'llama_server = "{fake_llama_server}"\ngpus = ["GPU0"]\n')
+    write_settings(file, f'llama_server = "{fake_llama_server}"\ngpus = ["GPU0"]\n')
     app = build_app(load_config(file))
     assert inferred_inputs(app) == []  # an unannotated `request` would refuse every call with 422
     routes = [route for route in app.router.routes if isinstance(route, APIRoute)]

@@ -31,6 +31,7 @@ from test_app import add_user, fake_llama_server, gateway, in_an_empty_folder, m
 from test_two_machines import Two
 from model_form import Form
 from test_weightroom import desk, model_view, sign_in  # noqa: F401
+from settings_files import write_settings
 
 
 def test_implicit_llama_selection_preserves_fingerprints_measurements_and_file_revision(tmp_path):
@@ -142,7 +143,7 @@ def test_engine_node_settings_validate_without_executing_programs(tmp_path, monk
         raise AssertionError("Node settings inspection must not execute a program")
     monkeypatch.setattr("asyncio.create_subprocess_exec", forbidden)
     config_file = tmp_path / "loadcoach.toml"
-    config_file.write_text('gpus = []\n[engines.llama_cpp]\nenabled = true\nexecutable = "/missing/llama-server"\n')
+    write_settings(config_file, 'gpus = []\n[engines.llama_cpp]\nenabled = true\nexecutable = "/missing/llama-server"\n')
     configured = load_config(config_file)
     assert configured.llama_server == "/missing/llama-server"
     entry, strata, image, audio, whisper = catalogue(configured)
@@ -155,7 +156,7 @@ def test_engine_node_settings_validate_without_executing_programs(tmp_path, monk
     for invalid in ({"llama_cpp": {"enabled": "yes"}}, {"llama_cpp": {"shell": "true"}}, {"strata": {"hooks": "unsafe"}}):
         with pytest.raises(ValueError):
             checked_installations(invalid, "llama-server")
-    config_file.write_text('gpus = []\nllama_server = "/old/server"\n[engines.llama_cpp]\nexecutable = "/new/server"\n')
+    write_settings(config_file, 'gpus = []\nllama_server = "/old/server"\n[engines.llama_cpp]\nexecutable = "/new/server"\n')
     with pytest.raises(SystemExit, match="conflicts"):
         load_config(config_file)
 
@@ -270,7 +271,7 @@ def test_engine_changes_wait_for_restart_and_file_reset_keeps_namespace_path(fak
         second = caller.post("/v1/chat/completions", headers=owner, json={"model": "example"})
         assert second.status_code == 200 and second.json()["pid"] == first.json()["pid"]
         config_file = tmp_path / "loadcoach.toml"
-        config_file.write_text(f'gpus = []\ndatabase = {json.dumps(database)}\n[engines.llama_cpp]\nenabled = true\nexecutable = {json.dumps(fake_llama_server)}\n')
+        write_settings(config_file, f'gpus = []\ndatabase = {json.dumps(database)}\n[engines.llama_cpp]\nenabled = true\nexecutable = {json.dumps(fake_llama_server)}\n')
         restarted = load_config(config_file)
         assert restarted.engines["llama_cpp"]["enabled"] is False
         reset = caller.post("/loadcoach/settings/loadcoach", headers=owner,

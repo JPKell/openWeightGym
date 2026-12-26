@@ -13,6 +13,7 @@ from loadcoach.runner import Refusal, Runner, Server
 from engines import engine_for
 from test_app import fake_llama_server, gateway, in_an_empty_folder, model  # noqa: F401
 from test_weightroom import desk, sign_in  # noqa: F401
+from settings_files import write_settings
 
 
 def pci(root, address, vendor, *, driver='', device_class='0x030000'):
@@ -40,7 +41,7 @@ def test_hardware_detects_all_vendors_without_any_engine(tmp_path, monkeypatch):
     assert all(one['pci'] for one in found)
     monkeypatch.setattr(devices, 'hardware', lambda **kwargs: found)
     path = tmp_path / 'loadcoach.toml'
-    path.write_text('[engines.llama_cpp]\nenabled = false\n')
+    write_settings(path, '[engines.llama_cpp]\nenabled = false\n')
     config = load_config(path)
     assert list(config.gpus) == [one['id'] for one in found]
     assert config.gpu_details == found
@@ -164,7 +165,7 @@ def test_reservations_unload_idle_models_reject_held_models_and_survive_restart(
         assert client.post('/v1/chat/completions', json={'model': 'one', 'messages': []}, headers=headers).status_code == 503
         assert client.get('/loadcoach/cards', headers=headers).json()['engine_gpus'] == policy
     path = tmp_path / 'restart.toml'
-    path.write_text('gpus = ["GPU0", "GPU1"]\n')
+    write_settings(path, 'gpus = ["GPU0", "GPU1"]\n')
     cfg = load_config(path)
     Changes(cfg.database).put('loadcoach', 'engine_gpus', policy, 'admin')
     assert load_config(path).engine_gpus == policy

@@ -9,6 +9,7 @@ import pytest
 from db import Database, DatabaseConfigurationError, DatabaseRegistry, DriverUnavailable, Migration, migrate, schema_version
 from loadcoach.config import kept_by_loadcoach
 from db.migrations import apply_frozen
+from settings_files import write_settings
 
 
 def test_sqlite_facade_owns_connections_transactions_and_schema(tmp_path):
@@ -140,8 +141,7 @@ def test_postgresql_driver_is_lazy_and_never_exposes_the_dsn(tmp_path, monkeypat
 
 def test_loadcoach_resolves_a_named_core_store_from_machine_configuration(tmp_path):
     settings = tmp_path / "loadcoach.toml"
-    settings.write_text(
-        """
+    write_settings(settings, """
 data = "runtime"
 
 [databases.stores.primary]
@@ -150,8 +150,7 @@ path = "stores/core.db"
 
 [databases.bindings]
 "loadcoach.core" = "primary"
-"""
-    )
+""")
 
     _, source, token = kept_by_loadcoach(settings)
     assert isinstance(source, Database)

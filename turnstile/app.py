@@ -296,7 +296,9 @@ def say_what_runs(path: Path, settings: Settings) -> None:
                            for entry in catalog_entries('turnstile') if hasattr(settings, entry.name)},
                'ports': list(settings.ports), 'artifact_machine': artifact_machine}
     from loadcoach.settings import dataclass_defaults
-    report = said(running, file, comments(text.partition("[turnstile]")[2]) | comments(text.rpartition("[turnstile]")[2]), 'turnstile', path=path, defaults=dataclass_defaults(settings))
+    from loadcoach.suite_settings import env_comments  # a plain key's comment went to the .env with it
+    explained = comments(text.partition("[turnstile]")[2]) | comments(text.rpartition("[turnstile]")[2]) | env_comments(path, "turnstile")
+    report = said(running, file, explained, 'turnstile', path=path, defaults=dataclass_defaults(settings))
     report['_started_at'] = time.time()
     (Path(settings.data) / "settings-seen-turnstile.json").write_text(json.dumps(report))
 

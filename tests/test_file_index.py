@@ -10,6 +10,7 @@ from loadcoach.file_index import FileIndex
 from test_app import add_user, fake_llama_server, gateway, gguf, model  # noqa: F401
 from test_spotter import made_up, wait_until
 from test_weightroom import desk, sign_in  # noqa: F401
+from settings_files import write_settings
 
 
 def counting():
@@ -153,9 +154,9 @@ def test_the_check_interval_is_a_node_setting(tmp_path, minutes, ok):
     from spotter.app import load_settings
     from loadcoach.settings import CHANGEABLE
     assert "files_every" in CHANGEABLE["spotter"] and "files_every" in CHANGEABLE["turnstile"]
-    (tmp_path / "loadcoach.toml").write_text('data = "data"\n')
+    write_settings(tmp_path / "loadcoach.toml", 'data = "data"\n')
     file = tmp_path / "spotter.toml"
-    file.write_text(f'files_every = {minutes}\n[services]\nloadcoach = "loadcoach.service"\n')
+    write_settings(file, f'files_every = {minutes}\n[services]\nloadcoach = "loadcoach.service"\n')
     if not ok:
         with pytest.raises(SystemExit):
             load_settings(file)

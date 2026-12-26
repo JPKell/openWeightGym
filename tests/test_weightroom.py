@@ -34,6 +34,7 @@ from loadcoach.groups import ABILITIES, OWN_KEY, Group, read_group
 from loadcoach.users import Users, code_at
 from front_helpers import Later, account, issuer_state, change_account, change_group, door, group_view, compute_node, ticks, general_settings, machine_key, node_rows, own_copy, said, setting_rows, turnstile_to
 from turnstile.app import Settings as TurnstileSettings, build_app as build_turnstile
+from settings_files import write_settings
 
 GROUPS = {
     # Each ability by name, as a file would list them, and the most sensitive work: nobody hands out what they may not do themselves.
@@ -316,7 +317,7 @@ def test_my_account_shows_and_changes_what_is_ones_own(desk):
 def test_every_way_to_compute_goes_through_turnstile_on_this_machine(tmp_path):
     """Compute believes only what turnstile signs, so nothing on the page side may ask compute straight, benchmarks included."""
     (tmp_path / "weightroom.key").write_text("k")
-    (tmp_path / "weightroom.toml").write_text('compute = "http://10.0.0.4:8442"\nkey_file = "weightroom.key"\nspotter = "http://10.0.0.4:8444"\n[turnstile]\nhost = "0.0.0.0"\n')
+    write_settings(tmp_path / "weightroom.toml", 'compute = "http://10.0.0.4:8442"\nkey_file = "weightroom.key"\nspotter = "http://10.0.0.4:8444"\n[turnstile]\nhost = "0.0.0.0"\n')
     app = build_app(load_settings(tmp_path / "weightroom.toml"))
     worker = app.state.benchmarks.state.worker.client
     assert str(worker.base_url).startswith("http://127.0.0.1:8442") and worker.headers["x-turnstile-no-wake"] == "1"
@@ -398,17 +399,17 @@ def test_a_form_sent_from_another_site_is_refused(desk):
 def test_the_settings_file_names_where_the_key_is(tmp_path):
     (tmp_path / "weightroom.key").write_text("lc_the_key\n")
     file = tmp_path / "weightroom.toml"
-    file.write_text('compute = "http://192.168.1.20:8442"\nkey_file = "weightroom.key"\nhost = "0.0.0.0"\ndata = "kept"\n')
+    write_settings(file, 'compute = "http://192.168.1.20:8442"\nkey_file = "weightroom.key"\nhost = "0.0.0.0"\ndata = "kept"\n')
     settings = load_settings(file)
     assert (settings.compute, settings.key, settings.host, settings.port) == ("http://192.168.1.20:8442", "lc_the_key", "0.0.0.0", 8440)
     assert (settings.mock_input_rate, settings.mock_output_rate) == (2.0, 10.0)
     assert settings.third_party_services == ("ollama", "docker")
     assert settings.data == str(tmp_path / "kept") and not settings.secure
     # turnstile reads the same file. Its own part is not weightroom's, and what wakes compute is shared.
-    file.write_text('compute = "http://c:1"\nkey_file = "weightroom.key"\nwake_mac = "bc:fc:e7:3d:90:6c"\n[turnstile]\nports = [8442]\n')
+    write_settings(file, 'compute = "http://c:1"\nkey_file = "weightroom.key"\nwake_mac = "bc:fc:e7:3d:90:6c"\n[turnstile]\nports = [8442]\n')
     assert (load_settings(file).wake_mac, load_settings(file).wake_address) == ("bc:fc:e7:3d:90:6c", "255.255.255.255")
     # So is turnstile's inventory of further compute machines: a control node that lists them must still start.
-    file.write_text('compute = "http://c:1"\nkey_file = "weightroom.key"\nmachines_poll_seconds = 5\n[machines.cpu]\ncompute = "http://127.0.0.1:9442"\nmachine_key_file = "cpu.key"\n')
+    write_settings(file, 'compute = "http://c:1"\nkey_file = "weightroom.key"\nmachines_poll_seconds = 5\n[machines.cpu]\ncompute = "http://127.0.0.1:9442"\nmachine_key_file = "cpu.key"\n')
     assert load_settings(file).compute == "http://c:1"
     # Removed deployment-page settings must not prevent an existing installation from starting.
     with file.open('a') as legacy:
@@ -416,10 +417,10 @@ def test_the_settings_file_names_where_the_key_is(tmp_path):
     assert 'deploy' not in load_settings(file).file
 
     # `compute` is retired (the nodes are turnstile's [machines.NAME]), so a file without it still starts.
-    file.write_text('key_file = "weightroom.key"\n')
+    write_settings(file, 'key_file = "weightroom.key"\n')
     assert load_settings(file).compute == ""
     for wrong in ('compute = "http://x"\n', 'compute = "http://x"\nkey_file = "nowhere"\n', 'compute = "x"\nkey_file = "weightroom.key"\ncolour = 1\n', 'compute = "http://x"\nkey_file = "weightroom.key"\nmock_input_rate = -1\n', 'compute = "http://x"\nkey_file = "weightroom.key"\nthird_party_services = ["docker", "other"]\n'):
-        file.write_text(wrong)
+        write_settings(file, wrong)
         with pytest.raises(SystemExit):
             load_settings(file)
 

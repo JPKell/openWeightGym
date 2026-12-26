@@ -2,6 +2,8 @@
 import tomllib
 
 from test_setup_recovery import ROOT, shell
+from settings_files import write_settings
+from loadcoach.suite_settings import read_file
 
 
 # sudo stand-in: logs each command line, keeps what would be written as root under $CAPTURE, and
@@ -101,20 +103,20 @@ for account in '' owg 'WORK\\owg' 'a b' ; do nas_valid_account "$account" >/dev/
         assert line in out, (line, out)
 
 
-def test_a_node_setting_is_written_where_its_other_top_level_settings_are(tmp_path):
+def test_a_node_setting_is_written_to_the_settings_files_env(tmp_path):
     settings = tmp_path / "loadcoach.toml"
-    settings.write_text('host = "0.0.0.0"\n# storage_mount = ""\nport = 8442\n\n[engines]\nstorage_mount = "x"\n')
+    write_settings(settings, 'host = "0.0.0.0"\n# storage_mount = ""\nport = 8442\n\n[engines]\nstorage_mount = "x"\n')
     bare = tmp_path / "bare.toml"
-    bare.write_text('host = "0.0.0.0"\n\n[engines]\nllama = "auto"\n')
+    write_settings(bare, 'host = "0.0.0.0"\n\n[engines]\nllama = "auto"\n')
     done, _ = run(tmp_path, f'''
 nas_storage_mount "{settings}" /mnt/owg-nas/models
 nas_storage_mount "{bare}" /mnt/owg-nas/models
 ''')
     assert done.returncode == 0, done.stderr
-    first = tomllib.loads(settings.read_text())
+    first = read_file(settings)  # the TOML with its .env, where storage_mount now lives
     assert first["storage_mount"] == "/mnt/owg-nas/models" and first["engines"]["storage_mount"] == "x"
     assert first["port"] == 8442
-    second = tomllib.loads(bare.read_text())
+    second = read_file(bare)
     assert second["storage_mount"] == "/mnt/owg-nas/models" and second["engines"] == {"llama": "auto"}
 
 

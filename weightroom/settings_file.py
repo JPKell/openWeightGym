@@ -21,8 +21,8 @@ from pathlib import Path
 def save_settings(path: Path, text: str, reason: str) -> bool:
     """Validate and atomically replace changed settings, retaining their mode and a private backup.
 
-    Once the file's `.env` exists (`owg settings export-env`), its plain keys are written there instead,
-    so a value set here is the one the programs read (loadcoach/suite_settings.py)."""
+    Its plain keys are written to the file's `.env` instead, the only place the programs read them
+    (loadcoach/suite_settings.py); a changed `.env` keeps its own private backup."""
     from loadcoach import suite_settings
 
     original = path.read_text()
@@ -32,8 +32,13 @@ def save_settings(path: Path, text: str, reason: str) -> bool:
     env = suite_settings.env_path(path)
     before = env.read_bytes() if env.is_file() else None
     text = suite_settings.moved_out(path, text)
+    after = env.read_bytes() if env.is_file() else None
+    if before is not None and after != before:  # the plain keys' previous values, kept privately as the TOML's are
+        kept = env.with_name(env.name + f".before-{reason}-{time.time_ns()}")
+        with os.fdopen(os.open(kept, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as output:
+            output.write(before)
     if text == original:
-        return before != (env.read_bytes() if env.is_file() else None)
+        return before != after
     backup = path.with_name(path.name + f".before-{reason}-{time.time_ns()}")
     with os.fdopen(os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as output:
         output.write(path.read_bytes())

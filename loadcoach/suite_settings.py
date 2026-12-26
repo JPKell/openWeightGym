@@ -17,10 +17,9 @@ several programs they would not say whose it is. `LOG_LEVEL` and `ENV` stay proc
 `suite_log`.
 
 The variables come from the settings file's `.env` beside it (`settings/weightroom.env`, owner-only),
-and from the process environment, which wins. `owg settings export-env` moves a machine's plain keys
-out of each TOML file into its `.env`; from then on every write of such a key goes to the `.env`
-(`moved_out`, called by `weightroom.settings_file.save_settings`), so nothing writes a value that the
-environment would hide.
+and from the process environment, which wins. Every write of a plain key goes to the `.env` (`moved_out`,
+called by `weightroom.settings_file.save_settings`, and the installer's first settings), and
+`owg settings export-env` moves any a TOML file still holds.
 
 A value is read as the key's current one is typed: a key the file or its defaults hold as text takes the
 variable as it is, or as a quoted TOML string; a number, true/false or list is read as a TOML value
@@ -29,8 +28,8 @@ Tables (the machines, groups, databases, engines, apps and servers) stay in the 
 decision, 2026-12-21); a variable that would replace a table stops the program, as does a variable for a
 secret that is not a `*_FILE` path (CFG-003).
 
-Each process says once per file, as a warning, which keys it still reads from the TOML file. Once that
-list is empty on every machine, the fallback is removed (plan step 6).
+Plain keys are read from the `.env` and the environment only (plan step 6, 1.0.2): a program whose TOML
+file still sets one stops and says to run `owg settings export-env`, which `owg update` runs itself.
 
 Standard library only: the installer uses this before openWeightGym's own environment exists.
 """
@@ -38,7 +37,6 @@ Standard library only: the installer uses this before openWeightGym's own enviro
 from __future__ import annotations
 
 import json
-import logging
 import os
 import re
 import tempfile
@@ -63,8 +61,6 @@ HEADER = (
 # (owner root, group: the service's, 0440). App-managed credentials stay in OWG_KEYS_DIR.
 SECRETS_DIR = Path(os.environ.get("SUITE_SECRETS_DIR", "/srv/suite/secrets")) / "openweightgym"
 
-_told: set[str] = set()
-_log = logging.getLogger("owg.settings")
 _VARIABLE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$")
 _KEY = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=")
 _TABLE = re.compile(r"^\s*\[([^\[\]]+)\]\s*(?:#.*)?$")
@@ -179,12 +175,15 @@ def written(value: Any) -> str:
 def overlay(
     path: Path, told: dict[str, Any], environ: Mapping[str, str] | None = None, env_file: Mapping[str, str] | None = None
 ) -> dict[str, Any]:
-    """The settings `told` (defaults with the file laid over them) with this file's variables laid over that."""
-    found = variables(path, environ, env_file)
-    if not found:
+    """The settings `told` (defaults with the file laid over them) with this file's `.env` laid over that, then
+    the process environment over both: each variable is typed as the value it replaces, so an `.env` value
+    gives a process variable its type (the TOML holds no plain keys since step 6)."""
+    from_file = variables(path, {}, env_file)
+    from_process = variables(path, environ, {})
+    if not from_file and not from_process:
         return told
     result = _copy(told)
-    for place, text in sorted(found.items()):
+    for place, text in [*sorted(from_file.items()), *sorted(from_process.items())]:
         name = variable_name(path, place)
         if SECRET.search(place[-1]):
             raise SystemExit(f"{name}: a secret comes from a file; set {name}_FILE to its path instead (CFG-003)")
@@ -204,46 +203,42 @@ def overlay(
 
 
 def read_file(path: Path, environ: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """A settings file as `tomllib` reads it, with its `.env` and the environment laid over it (no defaults)."""
-    return overlay(path, tomllib.loads(path.read_text()), environ)
+    """A settings file's tables as `tomllib` reads them, with its `.env` and the environment laid over them
+    (no defaults). A file that still sets plain keys is refused (`refuse_plain`)."""
+    file = tomllib.loads(path.read_text())
+    refuse_plain(path)
+    return overlay(path, file, environ)
 
 
-def still_in_file(path: Path, file: dict[str, Any], environ: Mapping[str, str] | None = None) -> list[str]:
-    """The keys this machine's settings file sets that no variable does yet, tables left out ([turnstile] looked into)."""
-    found = set(variables(path, environ))
-    left = []
-
-    def walk(table: dict[str, Any], place: tuple[str, ...]) -> None:
-        """Add each key of this table (and of Turnstile's section) that no variable sets."""
-        for key, value in table.items():
-            here = (*place, key.lower())
-            if isinstance(value, dict):
-                if not place and key in SECTIONS:  # Turnstile's own section, not a structured setting
-                    walk(value, here)
-            elif here not in found:
-                left.append(".".join(here))
-
-    walk(file, ())
-    return sorted(left)
+_plain_seen: dict[str, tuple[int, int, tuple[str, ...]]] = {}
 
 
-def say_still_in_file(path: Path, file: dict[str, Any], environ: Mapping[str, str] | None = None) -> None:
-    """Warn once per process and file which keys are still read from the TOML file."""
-    where = str(path.resolve())
-    if where in _told:
-        return
-    _told.add(where)
-    if left := still_in_file(path, file, environ):
-        _log.warning(
-            "settings still read from %s, not the environment: %s",
-            path.name,
-            ", ".join(left),
-            extra={"data": {"file": path.name, "keys": left}},
+def plain_in_file(path: Path) -> list[str]:
+    """The plain keys a settings file still sets: exactly what `owg settings export-env` would move (tables,
+    secrets, multi-line values and the legacy names a migration still renames stay). Cached by the file's
+    size and modification time, since programs read their settings again while they run."""
+    info = path.stat()
+    where = str(path)
+    if (seen := _plain_seen.get(where)) and seen[:2] == (info.st_mtime_ns, info.st_size):
+        return list(seen[2])
+    left = tuple(".".join(place) for place, _, _ in split_plain(path.read_text(encoding="utf-8"), legacy_keys(path))[1])
+    _plain_seen[where] = (info.st_mtime_ns, info.st_size, left)
+    return list(left)
+
+
+def refuse_plain(path: Path) -> None:
+    """Stop a program whose settings file still sets plain keys: they are read from its `.env` and the
+    environment only (plan step 6), so a value left in the TOML would be silently unused."""
+    if left := plain_in_file(path):
+        raise SystemExit(
+            f"{path}: {', '.join(left)} must be set in {env_path(path).name} beside it, not in the TOML file. "
+            "Run `owg settings export-env` to move them (the TOML is backed up first)."
         )
 
 
-def env_comments(path: Path) -> dict[str, str]:
-    """The comment above each variable of a settings file's `.env`, by its top-level key."""
+def env_comments(path: Path, table: str | None = None) -> dict[str, str]:
+    """The comment above each variable of a settings file's `.env`, by its top-level key, or by its key in
+    `table` (Turnstile's own section of weightroom.toml) when one is named."""
     try:
         text = env_path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -255,7 +250,11 @@ def env_comments(path: Path) -> dict[str, str]:
         if line.startswith("#"):
             above.append(line.lstrip("# ").rstrip())
         elif (match := _VARIABLE.match(line)) and match.group(1).startswith(prefix):
-            key = match.group(1)[len(prefix) :].split(LEVEL)[0].lower()
+            parts = match.group(1)[len(prefix) :].lower().split(LEVEL)
+            if table is not None and not (len(parts) == 2 and parts[0] == table):
+                above = []
+                continue
+            key = parts[-1] if table is not None else parts[0]
             if above:
                 found.setdefault(key, " ".join(part for part in above if part))
             above = []
@@ -264,12 +263,15 @@ def env_comments(path: Path) -> dict[str, str]:
     return found
 
 
-def split_plain(text: str, keep: frozenset[str] = frozenset()) -> tuple[str, list[tuple[tuple[str, ...], Any, list[str]]]]:
+def split_plain(
+    text: str, keep: frozenset[str] = frozenset(), with_comments: bool = True
+) -> tuple[str, list[tuple[tuple[str, ...], Any, list[str]]]]:
     """Take the plain keys out of TOML text: the text without them, and [(place, value, comment lines)].
 
     Plain keys are those before the first table and in Turnstile's section, whose value is not a table and
     not a multi-line string. A secret's key stays (the backups flag it there), and so does a key named in `keep` (a legacy name a migration still looks for). The
-    comment lines right above a key go with it. The result reads back as the same settings.
+    comment lines right above a key go with it, unless `with_comments` is false (an ordinary save, whose new key
+    may sit below comments about something else). The result reads back as the same settings.
     """
     lines = text.splitlines(keepends=True)
     taken: list[tuple[tuple[str, ...], Any, list[str]]] = []
@@ -306,7 +308,7 @@ def split_plain(text: str, keep: frozenset[str] = frozenset()) -> tuple[str, lis
             number += 1
             continue
         above = number
-        while above > 0 and lines[above - 1].lstrip().startswith("#") and above - 1 not in removed:
+        while with_comments and above > 0 and lines[above - 1].lstrip().startswith("#") and above - 1 not in removed:
             above -= 1
         comments = [one.rstrip("\n") for one in lines[above:number]]
         place: tuple[str, ...] = (key.group(1),) if table is None else (table, key.group(1))
@@ -318,7 +320,8 @@ def split_plain(text: str, keep: frozenset[str] = frozenset()) -> tuple[str, lis
     before, after = tomllib.loads(text), tomllib.loads(kept)
     for place, value, _ in taken:
         holder = after.get(place[0], {}) if len(place) == 2 else after
-        if place[-1] in holder or _dig(before, place) != value:
+        was = _dig(before, place)
+        if place[-1] in holder or (was != value and not (was != was and value != value)):  # nan is itself
             raise ValueError(f"moving {'.'.join(place)} out of the file would change it")
     return kept, taken
 
@@ -343,11 +346,24 @@ def write_env(path: Path, taken: list[tuple[tuple[str, ...], Any, list[str]]]) -
     return env
 
 
+def forget(path: Path, places: list[tuple[str, ...]]) -> bool:
+    """Take these keys out of a settings file's `.env`, as commenting them out of the TOML once did.
+    True when the `.env` changed."""
+    env = env_path(path)
+    if not env.is_file():
+        return False
+    names = {variable_name(path, place) for place in places}
+    lines = env.read_text(encoding="utf-8").splitlines()
+    kept = [line for line in lines if not ((match := _VARIABLE.match(line)) and match.group(1) in names)]
+    if kept == lines:
+        return False
+    _replace(env, "\n".join(kept) + "\n")
+    return True
+
+
 def moved_out(path: Path, text: str) -> str:
-    """The TOML text to save once a file's `.env` exists: its plain keys go to the `.env` instead."""
-    if not env_path(path).is_file():
-        return text
-    kept, taken = split_plain(text, legacy_keys(path))
+    """The TOML text to save: its plain keys go to the file's `.env` instead, made when first needed."""
+    kept, taken = split_plain(text, legacy_keys(path), with_comments=False)
     if taken:
         write_env(path, taken)
     return kept

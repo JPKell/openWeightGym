@@ -28,6 +28,7 @@ from turnstile import health, listeners
 from turnstile.app import load_settings
 
 from test_turnstile import front  # noqa: F401 - the shared fixture
+from settings_files import write_settings
 
 NOW = datetime.datetime.now(datetime.timezone.utc)
 
@@ -226,31 +227,31 @@ def test_tls_on_its_own_port_is_told_the_service_port_and_keeps_its_client_names
 
 def test_tls_ports_are_read_and_checked(tmp_path):
     file = tmp_path / "weightroom.toml"
-    file.write_text('compute = "http://c:1"\n[turnstile]\nhost = "0.0.0.0"\ntls_host = "0.0.0.0"\ntls_cert_dir = "certs"\n'
+    write_settings(file, 'compute = "http://c:1"\n[turnstile]\nhost = "0.0.0.0"\ntls_host = "0.0.0.0"\ntls_cert_dir = "certs"\n'
                     'tls_ports = [18442, 18443, 18444]\n')
     assert load_settings(file).tls_ports == (18442, 18443, 18444)  # the same address for both, on different ports
     for wrong in ('tls_ports = [18442]', 'tls_ports = [8442, 18443, 18444]', 'tls_ports = [18442, 18442, 18444]',
                   'tls_ports = ["18442", 18443, 18444]', 'tls_ports = 18442'):
-        file.write_text(f'compute = "http://c:1"\n[turnstile]\n{wrong}\n')
+        write_settings(file, f'compute = "http://c:1"\n[turnstile]\n{wrong}\n')
         with pytest.raises(SystemExit):
             load_settings(file)
 
 
 def test_listener_settings_are_read_and_checked(tmp_path):
     file = tmp_path / "weightroom.toml"
-    file.write_text('compute = "http://c:1"\n[turnstile]\nhost = "0.0.0.0"\nplain_hosts = ["127.0.0.1", "10.77.10.42"]\n'
+    write_settings(file, 'compute = "http://c:1"\n[turnstile]\nhost = "0.0.0.0"\nplain_hosts = ["127.0.0.1", "10.77.10.42"]\n'
                     'tls_host = "10.88.0.1"\ntls_cert_dir = "certs"\ntls_client_names = ["jot.suite.internal"]\n')
     settings = load_settings(file)
     assert settings.plain_hosts == ("127.0.0.1", "10.77.10.42") and settings.tls_host == "10.88.0.1"
     assert settings.tls_cert_dir == str((tmp_path / "certs").resolve()) and settings.tls_client_names == ("jot.suite.internal",)
     assert settings.tls_require_client_certificate is False
-    file.write_text('compute = "http://c:1"\n')
+    write_settings(file, 'compute = "http://c:1"\n')
     assert (load_settings(file).plain_hosts, load_settings(file).tls_host) == ((), "")
     for wrong in ('tls_host = "10.88.0.1"',  # no certificate folder
                   'host = "0.0.0.0"\ntls_host = "10.88.0.1"\ntls_cert_dir = "certs"',  # plain HTTP would take every address
                   'plain_hosts = ["10.88.0.1"]\ntls_host = "10.88.0.1"\ntls_cert_dir = "certs"',
                   'plain_hosts = "127.0.0.1"', 'tls_require_client_certificate = "yes"'):
-        file.write_text(f'compute = "http://c:1"\n[turnstile]\n{wrong}\n')
+        write_settings(file, f'compute = "http://c:1"\n[turnstile]\n{wrong}\n')
         with pytest.raises(SystemExit):
             load_settings(file)
 

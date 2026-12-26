@@ -19,6 +19,7 @@ from loadcoach.groups import Group
 from loadcoach.users import Users
 from turnstile.app import Settings, build_app, compute_client, listening, load_settings, wake
 from turnstile import nodes
+from settings_files import write_settings
 
 MAC = "bc:fc:e7:3d:90:6c"
 
@@ -197,25 +198,25 @@ def test_the_waking_packet_and_the_settings(tmp_path):
         assert made.proto == socket.IPPROTO_TCP and made.getsockname()[1] > 0
 
     file = tmp_path / "weightroom.toml"
-    file.write_text(f'compute = "http://192.168.1.20:8442"\nkey_file = "weightroom.key"\ndata = "data"\nwake_mac = "{MAC}"\n[turnstile]\nhost = "0.0.0.0"\nports = [8442]\n')
+    write_settings(file, f'compute = "http://192.168.1.20:8442"\nkey_file = "weightroom.key"\ndata = "data"\nwake_mac = "{MAC}"\n[turnstile]\nhost = "0.0.0.0"\nports = [8442]\n')
     assert load_settings(file) == Settings(compute="192.168.1.20", data=str(tmp_path / "data"), host="0.0.0.0", ports=(8442,), wake_mac=MAC,
                                           plugins_dir=str((tmp_path / '../plugins').resolve()), auth_key_file=str(tmp_path / 'weightroom.key'), path=str(file),
                                           machine_key_file=str((tmp_path / "../keys/machine.key").resolve()))
-    file.write_text('compute = "http://192.168.1.20:8442"\n[groups.reader]\ncan = ["load"]\n')  # the first groups are read here too
+    write_settings(file, 'compute = "http://192.168.1.20:8442"\n[groups.reader]\ncan = ["load"]\n')  # the first groups are read here too
     assert load_settings(file).ports == (8442, 8443, 8444) and load_settings(file).wake_mac == "" and list(load_settings(file).groups) == ["reader"]
     assert nodes.base(load_settings(file).machines[nodes.LEGACY], 8443, (8442, 8443, 8444)) == "http://192.168.1.20:8443"  # compute on its own machine: the same ports
     # One machine for both: compute's URL names LoadCoach's own port, and every port moves with it.
-    file.write_text('compute = "http://127.0.0.1:9442"\n')
+    write_settings(file, 'compute = "http://127.0.0.1:9442"\n')
     assert load_settings(file).compute_offset == 1000 and load_settings(file).machines[nodes.LEGACY]["spotter"] == "http://127.0.0.1:9444"
-    file.write_text('compute = "http://compute.lan"\n')  # no port: as it always was
+    write_settings(file, 'compute = "http://compute.lan"\n')  # no port: as it always was
     assert load_settings(file).machines[nodes.LEGACY]["compute"] == "http://compute.lan:8442"
-    file.write_text('key_file = "x"')  # no node at all: a control node that serves only its own pages and hosted models
+    write_settings(file, 'key_file = "x"')  # no node at all: a control node that serves only its own pages and hosted models
     assert load_settings(file).machines == {}
-    file.write_text('compute = "http://c:1"\n[machines.compute]\ncompute = "http://c:1"\n')  # the same node twice
+    write_settings(file, 'compute = "http://c:1"\n[machines.compute]\ncompute = "http://c:1"\n')  # the same node twice
     with pytest.raises(SystemExit, match="name the same node"):
         load_settings(file)
     for wrong in ('[machines.rig]\ncompute = "c:1"', 'compute = "http://c:1"\n[turnstile]\ncolour = 1', 'compute = "http://c:1"\n[groups.g]\ncan = ["fly"]'):
-        file.write_text(wrong)
+        write_settings(file, wrong)
         with pytest.raises(SystemExit):
             load_settings(file)
     assert Path(__file__).parent.parent.joinpath("services/turnstile.service").exists()
@@ -315,12 +316,12 @@ def test_the_pool_of_the_real_client_holds_max_in_flight_and_refuses_the_next_wi
 
 def test_the_in_flight_settings_are_read_and_checked(tmp_path):
     file = tmp_path / "weightroom.toml"
-    file.write_text('compute = "http://c:1"\n[turnstile]\nmax_in_flight = 40\nbusy_retry_seconds = 2.5\n')
+    write_settings(file, 'compute = "http://c:1"\n[turnstile]\nmax_in_flight = 40\nbusy_retry_seconds = 2.5\n')
     assert (load_settings(file).max_in_flight, load_settings(file).busy_retry_seconds) == (40, 2.5)
-    file.write_text('compute = "http://c:1"\n')
+    write_settings(file, 'compute = "http://c:1"\n')
     assert (load_settings(file).max_in_flight, load_settings(file).busy_retry_seconds) == (200, 5)
     for wrong in ("max_in_flight = 0", "max_in_flight = 1.5", 'max_in_flight = "many"', "busy_retry_seconds = 0", "busy_retry_seconds = -1"):
-        file.write_text(f'compute = "http://c:1"\n[turnstile]\n{wrong}\n')
+        write_settings(file, f'compute = "http://c:1"\n[turnstile]\n{wrong}\n')
         with pytest.raises(SystemExit):
             load_settings(file)
 

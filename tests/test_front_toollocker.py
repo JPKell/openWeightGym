@@ -19,6 +19,7 @@ from loadcoach.settings import Changes
 from loadcoach.users import Users
 from toollocker.door import Config, build_app, load_config
 from turnstile.app import Settings, build_app as build_front, load_settings
+from settings_files import write_settings
 
 
 @pytest.mark.parametrize('topology', ['front', 'all', 'keep'])
@@ -62,7 +63,7 @@ def test_installer_generated_gateway_lists_and_calls_tools_without_compute(tmp_p
 
 
 def test_front_config_inherits_named_accounts_and_key_without_loadcoach(tmp_path):
-    (tmp_path / 'weightroom.toml').write_text('''data = "."
+    write_settings(tmp_path / 'weightroom.toml', '''data = "."
 [turnstile]
 machine_key_file = "front.key"
 [databases.stores.accounts]
@@ -72,12 +73,12 @@ path = "authority.db"
 "weightroom.accounts" = "accounts"
 ''')
     config = tmp_path / 'toollocker.toml'
-    config.write_text('front = "weightroom.toml"\nport = 9443\n')
+    write_settings(config, 'front = "weightroom.toml"\nport = 9443\n')
     result = load_config(config)
     assert result.database.path == tmp_path / 'authority.db'
     assert result.machine_key_file == str(tmp_path / 'front.key')
     assert not (tmp_path / 'loadcoach.db').exists()
-    config.write_text('front = "weightroom.toml"\nloadcoach = "other.toml"\n')
+    write_settings(config, 'front = "weightroom.toml"\nloadcoach = "other.toml"\n')
     with pytest.raises(SystemExit, match='choose front or loadcoach'):
         load_config(config)
 
@@ -174,9 +175,9 @@ def test_toollocker_import_is_exact_idempotent_and_conflicts_are_atomic(tmp_path
 
 
 def test_stale_compute_gateway_cannot_restart_after_relocation(tmp_path):
-    (tmp_path / 'loadcoach.toml').write_text('toollocker_runs_on_front = true\ndata = "."\n')
+    write_settings(tmp_path / 'loadcoach.toml', 'toollocker_runs_on_front = true\ndata = "."\n')
     config = tmp_path / 'toollocker.toml'
-    config.write_text('port = 8443\n')
+    write_settings(config, 'port = 8443\n')
     with pytest.raises(SystemExit, match='ToolLocker moved to the control node'):
         load_config(config)
 
@@ -185,9 +186,9 @@ def test_weightroom_keeps_gateway_recovery_ownership_after_splitting_shared_sett
     from weightroom.app import load_settings as load_front
     (tmp_path / 'front.key').write_text('private test key')
     path = tmp_path / 'weightroom.toml'
-    path.write_text('compute = "http://compute:8442"\nkey_file = "front.key"\n[turnstile]\ntoollocker_url = "http://127.0.0.1:9443"\n')
+    write_settings(path, 'compute = "http://compute:8442"\nkey_file = "front.key"\n[turnstile]\ntoollocker_url = "http://127.0.0.1:9443"\n')
     config = load_front(path)
     assert config.toollocker_runs_on_front
     assert 'turnstile' not in config.file
-    path.write_text('compute = "http://compute:8442"\nkey_file = "front.key"\n')
+    write_settings(path, 'compute = "http://compute:8442"\nkey_file = "front.key"\n')
     assert not load_front(path).toollocker_runs_on_front

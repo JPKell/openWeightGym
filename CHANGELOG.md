@@ -4,6 +4,8 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+- Settings files hold tables only (phase 6 step 6): a machine's plain values are read only from each file's `.env` (`OWG_<FILE>__<KEY>`), with the process environment over it. A TOML file that still sets a plain key stops the program with a message naming the keys and saying to run `owg settings export-env`; `owg update` runs it itself, backing the TOML up first. Saves from the app, setting renames, pairing and the installer write plain keys to the `.env` (a changed `.env` is backed up beside it, owner-only), and Turnstile's startup explanations include the `.env` comments.
+- Fixed: the console's layout sizes in 1.0.0 and 1.0.1 dropped the spaces in their `calc()` values, which browsers reject, so the chat rail lost its height limit and dialogs their widths. The sizes are valid again.
 - Phase 9 closes: the control node's systemd user units (`weightroom`, `turnstile`, `toollocker`), kept disabled for one release after the move to Docker, are removed from k-srv. Going back is `owg rollback`, one image.
 ## 1.0.1 (2026-12-26)
 

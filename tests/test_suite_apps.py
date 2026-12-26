@@ -8,6 +8,7 @@ import pytest
 from weightroom import suite_apps
 from weightroom.suite_apps import Entry, Watch, catalogue, entry, present, reading, span
 from test_weightroom import desk, sign_in  # noqa: F401
+from settings_files import write_settings
 
 
 def test_the_catalogue_reads_each_table_and_reports_the_ones_it_cannot_use():
@@ -184,8 +185,8 @@ def test_the_settings_file_keeps_apps_out_of_weightroom_s_own_settings(tmp_path)
     from weightroom.app import load_settings
 
     (tmp_path / "weightroom.key").write_text("k")
-    (tmp_path / "weightroom.toml").write_text(
-        'compute = "http://c:1"\nkey_file = "weightroom.key"\n[apps.jot]\nport = 42019\ntitle = "Jot"\n'
+    write_settings(
+        tmp_path / "weightroom.toml", 'compute = "http://c:1"\nkey_file = "weightroom.key"\n[apps.jot]\nport = 42019\ntitle = "Jot"\n'
     )
     settings = load_settings(tmp_path / "weightroom.toml")
     assert settings.apps == {"jot": {"port": 42019, "title": "Jot"}}

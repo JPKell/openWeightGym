@@ -29,6 +29,7 @@ if str(REPOSITORY) not in sys.path:
     sys.path.insert(0, str(REPOSITORY))
 
 from weightroom.settings_file import save_settings, set_toml_value, toml_value  # noqa: E402  (re-exported for the installer's tests)
+from loadcoach import suite_settings  # noqa: E402
 from loadcoach.suite_settings import read_file  # noqa: E402  (a settings file with its .env and the environment laid over it)
 
 
@@ -664,7 +665,11 @@ def render(example: Path, target: Path, root: Path, home: Path, values: dict[str
         if here != value:
             raise ValueError(f"{target.name}: {dotted} came out as {here!r}, not {value!r}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text)
+    # Tables stay in the TOML file; the plain keys go to its `.env`, the only place they are read (phase 6).
+    kept, taken = suite_settings.split_plain(text, suite_settings.legacy_keys(target))
+    target.write_text(kept)
+    if taken:
+        suite_settings.write_env(target, taken)
     return 0
 
 

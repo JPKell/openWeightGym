@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 
 from loadcoach.log import Log, public_number
 from test_app import add_user, fake_llama_server, gateway, in_an_empty_folder  # noqa: F401  (two of them set a check up)
+from settings_files import write_settings
 
 
 def test_compute_sends_its_entries_front_chains_them_and_a_request_keeps_compute_s_number(fake_llama_server):
@@ -71,7 +72,7 @@ def test_the_log_moves_to_front_once_and_compute_s_copy_stays(tmp_path):
     compute.keep_asked(first, json.dumps({"model": "small"}))
     (tmp_path / "front").mkdir()
     settings = tmp_path / "front.toml"
-    settings.write_text('compute = "http://c:1"\ndata = "front"\n')
+    write_settings(settings, 'compute = "http://c:1"\ndata = "front"\n')
     front = Log(str(tmp_path / "front" / "accounts.db"), keep_days=0)
     front.take("compute", compute.unsent()[0][:2], [], 0)  # a move cut short after two entries
     move = lambda: CliRunner().invoke(weightroom_cli, ["--config", str(settings), "log-from", str(tmp_path / "compute.db")])  # noqa: E731

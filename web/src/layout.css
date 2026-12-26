@@ -132,9 +132,9 @@
   /* width */
   --width-90px: 90px;
   --width-280px: 280px;
-  --width-dialog-lg: min(900px,calc(100vw-2rem));
-  --width-dialog-md: min(780px,calc(100vw-2rem));
-  --width-dialog-sm: min(28rem,calc(100vw-2rem));
+  --width-dialog-lg: min(900px,calc(100vw - 2rem));
+  --width-dialog-md: min(780px,calc(100vw - 2rem));
+  --width-dialog-sm: min(28rem,calc(100vw - 2rem));
   --width-dialog-xl: min(64rem,96vw);
   /* min-width */
   --min-width-3-2em: 3.2em;
@@ -175,7 +175,7 @@
   --height-310px: 310px;
   --height-420px: 420px;
   --height-preview: clamp(300px,35vw,510px);
-  --height-workspace: calc(100dvh-8rem);
+  --height-workspace: calc(100dvh - 8rem);
   /* min-height */
   --min-height-1-4em: 1.4em;
   --min-height-116px: 116px;
@@ -185,7 +185,7 @@
   --min-height-330px: 330px;
   --min-height-360px: 360px;
   --min-height-460px: 460px;
-  --min-height-workspace: calc(100dvh-10rem);
+  --min-height-workspace: calc(100dvh - 10rem);
   /* max-height */
   --max-height-22rem: 22rem;
   --max-height-26rem: 26rem;
@@ -211,10 +211,10 @@
   --max-height-540px: 540px;
   --max-height-600px: 600px;
   --max-height-920px: 920px;
-  --max-height-below-header: calc(100vh-10rem);
-  --max-height-below-toolbar: calc(100vh-170px);
+  --max-height-below-header: calc(100vh - 10rem);
+  --max-height-below-toolbar: calc(100vh - 170px);
   --max-height-half-screen: min(50vh,640px);
-  --max-height-screen-less-2rem: calc(100vh-2rem);
+  --max-height-screen-less-2rem: calc(100vh - 2rem);
   /* size */
   --size-0-55rem: 0.55rem;
   /* flex-basis */

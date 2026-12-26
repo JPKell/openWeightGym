@@ -21,6 +21,7 @@ from toollocker import door as door_module
 from toollocker.door import Config, build_app, load_config
 from toollocker.servers import Remote, ToolProblem
 from toollocker.tools import describe, files, load
+from settings_files import write_settings
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_tool_server.py"))]
 
@@ -248,11 +249,9 @@ def test_sensitive_work_that_cannot_be_recorded_is_not_done(tmp_path, monkeypatc
 def test_the_configuration_file_is_checked(tmp_path):
     # LoadCoach's own file, with a model whose file is not there. That is LoadCoach's to mind:
     # the ToolLocker takes the machine key and the place of the log, and starts regardless.
-    (tmp_path / "loadcoach.toml").write_text(
-        'machine_key_file = "keys/machine.key"\n[models.m.flags]\nmodel = "/no/such/file.gguf"\nctx-size = 1\n'
-    )
+    write_settings(tmp_path / "loadcoach.toml", 'machine_key_file = "keys/machine.key"\n[models.m.flags]\nmodel = "/no/such/file.gguf"\nctx-size = 1\n')
     file = tmp_path / "toollocker.toml"
-    file.write_text('port = 9000\n[servers.code]\ncommand = ["x"]\nlevel = "sensitive"\n[toolsets.search]\ntools = ["code__*"]\n')
+    write_settings(file, 'port = 9000\n[servers.code]\ncommand = ["x"]\nlevel = "sensitive"\n[toolsets.search]\ntools = ["code__*"]\n')
     config = load_config(file)
     assert (config.port, config.database, config.machine_key_file) == (9000, str(tmp_path / "loadcoach.db"), str(tmp_path / "keys/machine.key"))
 
@@ -261,20 +260,20 @@ def test_the_configuration_file_is_checked(tmp_path):
                   '[servers.far]\nurl = "http://x"', '[servers.far]\nurl = "ftp://x"\nkey_file = "k"',
                   '[servers.far]\nurl = "http://x"\ncommand = ["x"]\nkey_file = "k"', '[servers.code]\ncommand = ["x"]\nkey_file = "k"',
                   '[servers.code]\ncommand = ["x"]\ndescription = 1', 'tool_levels = { code__search = "secret" }'):  # fmt: skip
-        file.write_text(wrong)
+        write_settings(file, wrong)
         with pytest.raises(SystemExit):
             load_config(file)
 
-    file.write_text('[servers.far]\nurl = "https://files.example:9100/mcp"\nkey_file = "../keys/far.key"\nlevel = "sensitive"\n')
+    write_settings(file, '[servers.far]\nurl = "https://files.example:9100/mcp"\nkey_file = "../keys/far.key"\nlevel = "sensitive"\n')
     assert load_config(file).servers["far"]["url"] == "https://files.example:9100/mcp"
 
-    file.write_text('[servers.learn]\nurl = "https://learn.microsoft.com/api/mcp"\npublic = true\nlevel = "normal"\n')
+    write_settings(file, '[servers.learn]\nurl = "https://learn.microsoft.com/api/mcp"\npublic = true\nlevel = "normal"\n')
     assert load_config(file).servers["learn"]["public"] is True
     for wrong in ('[servers.far]\nurl = "https://x/mcp"\nkey_file = "k"\nlevel = "secret"',
                   '[servers.far]\nurl = "http://x/mcp"\npublic = true',
                   '[servers.far]\nurl = "https://x/mcp"\npublic = true\nkey_file = "k"',
                   '[servers.far]\nurl = "https://x/mcp"\npublic = false'):
-        file.write_text(wrong)
+        write_settings(file, wrong)
         with pytest.raises(SystemExit):
             load_config(file)
 

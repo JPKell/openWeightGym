@@ -29,7 +29,7 @@ INTRODUCTION = """\
 # There is no single .env. Programs share settings files (Spotter reads loadcoach.toml, Turnstile and
 # ToolLocker read weightroom.toml), so each variable names its file: OWG_<FILE>__<KEY>, `__` between
 # levels. Put a file's variables in settings/<FILE>.env beside settings/<FILE>.toml (owner-only), or in
-# the program's environment, which wins. `owg settings export-env` moves a machine's own values there.
+# the program's environment, which wins. A machine's own plain values live only there (1.0.2).
 # Values are written as in TOML; text may stand unquoted. Tables ([machines], [groups], [databases],
 # [engines], [apps], servers) stay in the TOML files.
 #

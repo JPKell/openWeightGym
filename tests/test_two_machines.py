@@ -24,11 +24,12 @@ from loadcoach.log import Log, public_number
 from loadcoach.users import Users
 from turnstile.app import Settings, build_app
 from weightroom.app import Settings as WeightRoomSettings, build_app as build_weightroom
+from settings_files import write_settings
 
 
 def test_second_instance_settings_keep_its_identity_port_card_and_store(tmp_path):
     file = tmp_path / "loadcoach-rig.toml"
-    file.write_text('host = "127.0.0.1"\nport = 9442\ndata = "rig"\nmachine_name = "rig"\ngpus = ["CUDA1"]\n')
+    write_settings(file, 'host = "127.0.0.1"\nport = 9442\ndata = "rig"\nmachine_name = "rig"\ngpus = ["CUDA1"]\n')
     config = load_config(file)
     assert (config.machine_name, config.port, config.gpus) == ("rig", 9442, ("CUDA1",))
     assert str(tmp_path / "rig") in config.token_file

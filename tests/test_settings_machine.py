@@ -6,6 +6,7 @@ from front_helpers import general_settings, setting_rows
 
 from loadcoach.settings import Changes, said
 from test_weightroom import desk, sign_in
+from settings_files import write_settings
 
 
 def test_source_and_default_metadata_distinguish_machine_defaults_and_builtins(tmp_path):
@@ -13,7 +14,7 @@ def test_source_and_default_metadata_distinguish_machine_defaults_and_builtins(t
     defaults.mkdir()
     (defaults/'spotter.toml').write_text('sample_every = 30\nkeep_days = 28\n')
     machine = tmp_path/'spotter.toml'
-    machine.write_text('sample_every = 45\nkey = "never-show-this"\n')
+    write_settings(machine, 'sample_every = 45\nkey = "never-show-this"\n')
     report = said({'sample_every':45, 'keep_days':28, 'host':'127.0.0.1', 'key':'never-show-this'},
                   {'sample_every':45, 'keep_days':28}, {}, 'spotter', path=machine,
                   defaults={'host':'127.0.0.1'})
@@ -33,12 +34,12 @@ def test_turnstile_source_metadata_reads_its_section_and_nested_voice_defaults(t
     (tmp_path/'defaults').mkdir()
     (tmp_path/'defaults/weightroom.toml').write_text('timezone = "UTC"\n[turnstile]\nwait = 180\n')
     path = tmp_path/'weightroom.toml'
-    path.write_text('[turnstile]\nwait = 190\n')
+    write_settings(path, '[turnstile]\nwait = 190\n')
     report = said({'wait':190}, {'wait':190}, {}, 'turnstile', path=path)
     assert report['wait']['default'] == 180 and report['wait']['differs']
     assert report['wait']['source'] == str(path)
     voice = tmp_path/'voice.toml'
-    voice.write_text('[recognition]\nthreads = 6\n')
+    write_settings(voice, '[recognition]\nthreads = 6\n')
     (tmp_path/'defaults/voice.toml').write_text('[recognition]\nthreads = 4\n')
     report = said({'recognition':{'threads':6}}, {'recognition':{'threads':6}}, {}, 'voice', path=voice)
     assert report['recognition.threads']['default'] == 4
@@ -47,7 +48,7 @@ def test_turnstile_source_metadata_reads_its_section_and_nested_voice_defaults(t
 
 def test_wake_file_source_and_defaults_belong_to_the_control_node(tmp_path):
     path = tmp_path/'weightroom.toml'
-    path.write_text('[machines.rig]\nwake_mac="00:11:22:33:44:55"\n')
+    write_settings(path, '[machines.rig]\nwake_mac="00:11:22:33:44:55"\n')
     report = said({'wake_mac':'00:11:22:33:44:55', 'wake_address':'255.255.255.255'},
                   {'wake_mac':'00:11:22:33:44:55', 'wake_address':'255.255.255.255'},
                   {}, 'machines:rig', path=path)

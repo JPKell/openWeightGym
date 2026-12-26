@@ -121,7 +121,7 @@ def read_settings(path: Path) -> dict:
     defaults, told = path.parent / "defaults" / (program_name(path.stem) + path.suffix), read_toml(path)
     first = read_toml(defaults) if defaults.is_file() else {}
     both = {name: {**first[name], **told[name]} for name in first.keys() & told.keys() if isinstance(first[name], dict) and isinstance(told[name], dict)}
-    suite_settings.say_still_in_file(path, told)
+    suite_settings.refuse_plain(path)
     return suite_settings.overlay(path, {**first, **told, **both})
 
 

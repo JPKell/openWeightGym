@@ -16,6 +16,7 @@ from loadcoach.log import Log
 from loadcoach.users import Users
 from test_app import GROUPS, add_user, fake_llama_server  # noqa: F401  (the last sets a check up)
 from test_weightroom import desk, sign_in  # noqa: F401  (the first sets a check up)
+from settings_files import write_settings
 
 
 def test_the_key_before_counts_for_a_while_and_a_sealed_key_opens_only_with_the_old_one(tmp_path, monkeypatch):
@@ -88,7 +89,7 @@ def test_the_settings_page_makes_a_new_key_for_someone_who_may(desk):
 
 def test_the_key_is_set_by_hand_and_an_emergency_answers_anyone_here_and_keeps_no_log(fake_llama_server, tmp_path, monkeypatch):
     file = tmp_path / "loadcoach.toml"
-    file.write_text('host = "10.0.0.9"\nmachine_key_file = "machine.key"\n')
+    write_settings(file, 'host = "10.0.0.9"\nmachine_key_file = "machine.key"\n')
     (tmp_path / "machine.key").write_text(KEY)
     typed = CliRunner().invoke(loadcoach_cli, ["--config", str(file), "--replace-key"], input="c" * 43 + "\n")
     assert typed.exit_code == 0 and "Replaced" in typed.output

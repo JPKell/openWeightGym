@@ -16,6 +16,7 @@ from loadcoach import statement
 from loadcoach.groups import Group
 from loadcoach.users import Users
 from turnstile.app import Settings, build_app
+from settings_files import write_settings
 
 FACTS = {"models": {"small": {"hosted": False, "why_not": None, "sees": False, "tools": True, "room": 4096, "warm": False, "resident": False, "speed": None,
                               "load": None, "placed": True, "context": 4096, "fit": "wait for GPU admission", "cards": [], "evictions": [],
@@ -165,7 +166,7 @@ def test_the_outside_services_move_to_front_once_with_the_database_of_compute_le
     compute.put("rented", {"url": "https://outside.example/v1", "ceiling": 2, "models": {"gpt": {"theirs": "vendor-gpt", "in": 1}}})
     (tmp_path / "front").mkdir()
     settings = tmp_path / "front.toml"
-    settings.write_text('compute = "http://c:1"\ndata = "front"\n')
+    write_settings(settings, 'compute = "http://c:1"\ndata = "front"\n')
     move = lambda: CliRunner().invoke(weightroom_cli, ["--config", str(settings), "outside-from", str(tmp_path / "compute.db")])  # noqa: E731
     moved, again = move(), move()
     assert moved.exit_code == 0 and "Took 1 outside services" in moved.output and "rented.key" in moved.output, moved.output
@@ -226,7 +227,7 @@ def test_batches_move_to_front_once_with_compute_s_copy_left_as_it_was(tmp_path)
     task = compute.start("pat", "/loadcoach/tasks", "", [{"custom_id": "t", "body": {"model": "m"}}], {"benchmark": "x"})  # an external task stays where it is
     (tmp_path / "front").mkdir()
     settings = tmp_path / "front.toml"
-    settings.write_text('compute = "http://c:1"\ndata = "front"\n')
+    write_settings(settings, 'compute = "http://c:1"\ndata = "front"\n')
     move = lambda: CliRunner().invoke(weightroom_cli, ["--config", str(settings), "batches-from", str(tmp_path / "compute.db")])  # noqa: E731
     moved, again = move(), move()
     assert moved.exit_code == 0 and "Took 1 batches, 1 requests and 1 files" in moved.output, moved.output

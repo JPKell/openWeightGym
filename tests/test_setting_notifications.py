@@ -25,6 +25,7 @@ from weightroom.notify import NotificationKeys,Sender,DeliveryError,Notification
 from test_weightroom import desk,sign_in  # noqa: F401
 from test_account_settings import api as account_api
 from test_postgresql import postgres  # noqa: F401
+from settings_files import write_settings
 
 
 @pytest.fixture
@@ -625,7 +626,7 @@ def test_monitor_policy_uses_machine_file_fallback_after_a_live_reset(tmp_path):
     from loadcoach.users import Users
     from turnstile.app import Settings as ControlSettings,build_app
     file = tmp_path/'weightroom.toml'
-    file.write_text('alert_allowance_percent = 40\n')
+    write_settings(file, 'alert_allowance_percent = 40\n')
     users = Users(':memory:',{'mirror':Group(can=frozenset({'mirror-users'}))})
     users.add('panel','mirror')
     app = build_app(ControlSettings(path=str(file),data=str(tmp_path)),users=users)

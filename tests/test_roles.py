@@ -7,6 +7,7 @@ import pytest
 from loadcoach.groups import Group
 from loadcoach.roles import check_role, ordered, pick
 from test_app import GROUPS, add_user, events, fake_llama_server, gateway, in_an_empty_folder, model, settled  # noqa: F401  (two of them set a check up)
+from settings_files import write_settings
 
 
 def one(name, warm=False, load=None, speed=None, score=1):
@@ -154,7 +155,7 @@ def test_roles_and_recent_reliability_move_to_front_once_and_evidence_is_publish
     kept.record(2, "pat", "small", ("id", "fp", "chat"), 0, "empty")
     (tmp_path / "front").mkdir()
     settings = tmp_path / "front.toml"
-    settings.write_text('compute = "http://c:1"\ndata = "front"\n')
+    write_settings(settings, 'compute = "http://c:1"\ndata = "front"\n')
     move = lambda: CliRunner().invoke(weightroom_cli, ["--config", str(settings), "roles-from", str(tmp_path / "compute.db")])  # noqa: E731
     moved, again = move(), move()
     front = sqlite3.connect(tmp_path / "front" / "roles.db")

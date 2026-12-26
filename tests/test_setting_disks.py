@@ -4,13 +4,14 @@ from loadcoach.setting_catalog import validate
 from loadcoach.settings import Changes
 from spotter.app import settings_from
 from test_spotter import made_up
+from settings_files import write_settings
 
 
 def test_disk_selection_changes_real_readings_and_resets(tmp_path, monkeypatch):
     first, second = tmp_path / 'one', tmp_path / 'two'
     first.mkdir(); second.mkdir()
-    (tmp_path / 'loadcoach.toml').write_text('machine_key_file = "machine.key"\n')
-    (tmp_path / 'spotter.toml').write_text('')
+    write_settings(tmp_path / 'loadcoach.toml', 'machine_key_file = "machine.key"\n')
+    write_settings(tmp_path / 'spotter.toml', '')
     with made_up(tmp_path, monkeypatch, disks=(str(first),), path=str(tmp_path / 'spotter.toml'),
                  file={'disks': [str(first)]}) as (api, keys, _, _, _):
         changes = Changes(tmp_path / 'loadcoach.db')
@@ -32,8 +33,8 @@ def test_disk_selection_changes_real_readings_and_resets(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize('value', [['relative'], [''], ['/bad\x00path'], ['/'] * 33, '/', [1]])
 def test_bad_disk_paths_are_rejected_by_loader_and_catalogue(tmp_path, value):
-    (tmp_path / 'loadcoach.toml').write_text('machine_key_file = "machine.key"\n')
-    (tmp_path / 'spotter.toml').write_text('')
+    write_settings(tmp_path / 'loadcoach.toml', 'machine_key_file = "machine.key"\n')
+    write_settings(tmp_path / 'spotter.toml', '')
     with pytest.raises(ValueError):
         validate('spotter', 'disks', value)
     with pytest.raises(SystemExit):

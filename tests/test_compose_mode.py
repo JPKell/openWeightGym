@@ -9,6 +9,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from settings_files import write_settings
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -25,19 +26,21 @@ def compose_settings():
 def copied(tmp_path):
     folder = tmp_path / "settings"
     folder.mkdir()
-    (folder / "weightroom.toml").write_text(
+    write_settings(
+        folder / "weightroom.toml",
         '[turnstile]\nports = [8442, 8443, 8444]\n\n[apps.jot]\ntitle = "Jot"\nurl = "https://jot.example"\nport = 42019\n\n'
-        '[apps.own]\nurl = "https://own.example"\nhealth_url = "https://own.example/up"\n'
+        '[apps.own]\nurl = "https://own.example"\nhealth_url = "https://own.example/up"\n',
     )
     (folder / "weightroom.env").write_text(
         '# comment\nOWG_WEIGHTROOM__HOST=127.0.0.1\nOWG_WEIGHTROOM__TRUSTED_PROXIES=["127.0.0.1"]\n'
         'OWG_WEIGHTROOM__TURNSTILE__HOST=0.0.0.0\nOWG_WEIGHTROOM__TURNSTILE__PLAIN_HOSTS=["127.0.0.1"]\n'
         'OWG_WEIGHTROOM__TURNSTILE__TLS_HOSTS=["10.88.0.1", "10.77.10.42"]\nOWG_WEIGHTROOM__NOTIFY_SMTP_USER=kept\n'
     )
-    (folder / "toollocker.toml").write_text(
+    write_settings(
+        folder / "toollocker.toml",
         '[servers.files]\ncommand = [\n  "/home/me/openWeightGym/.venv/bin/python", "-m", "toollocker.tools.files",\n'
         '  "/home/me/openWeightGym/data/shared",\n]\n[servers.mine]\ncommand = ["/home/me/openWeightGym/.venv/bin/python", '
-        '"-m", "toollocker.tools", "/home/me/openWeightGym"]\n'
+        '"-m", "toollocker.tools", "/home/me/openWeightGym"]\n',
     )
     return folder
 
@@ -216,8 +219,8 @@ def test_postgresql_stores_are_upgraded_by_their_owner_before_the_programs_start
         receipt.write(f"suite_dir={suite}\n")
     _, calls = owg(installation, "restart")
     assert not any("db.upgrade" in call for call in calls)  # SQLite stores: nothing to run
-    (suite / "settings/weightroom.toml").write_text(
-        '[databases.stores.accounts]\nengine = "postgresql"\ndsn_file = "a"\nmigrate_dsn_file = "m"\n'
+    write_settings(
+        suite / "settings/weightroom.toml", '[databases.stores.accounts]\nengine = "postgresql"\ndsn_file = "a"\nmigrate_dsn_file = "m"\n'
     )
     _, calls = owg(installation, "restart")
     upgrade = next(i for i, call in enumerate(calls) if "python -m db.upgrade --config settings/weightroom.toml" in call)

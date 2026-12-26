@@ -18,6 +18,8 @@ from test_weightroom import desk, sign_in
 from test_setup_recovery import ROOT, one_function, script_functions, shell
 from test_audio_models_browser import studio
 from test_console_browser import playwright
+from settings_files import write_settings
+from loadcoach.suite_settings import read_file
 
 
 @pytest.mark.parametrize('images,speech,audio,downloads', list(itertools.product((False, True), repeat=4)))
@@ -106,7 +108,7 @@ def test_general_switches_apply_immediately_to_links_fragments_and_api_requests(
 
 def test_file_defaults_and_saved_service_overrides_survive_restart(tmp_path):
     (tmp_path / 'front.key').write_text('fixture-service-key')
-    (tmp_path / 'front.toml').write_text('compute = "http://compute:8442"\nkey_file = "front.key"\ndata = "data"\n'
+    write_settings(tmp_path / 'front.toml', 'compute = "http://compute:8442"\nkey_file = "front.key"\ndata = "data"\n'
                                        'allow_image_generation = false\nallow_speech = false\n')
     data = tmp_path / 'data'
     data.mkdir()
@@ -176,7 +178,7 @@ def test_service_prompt_preserves_existing_unattended_and_explicit_choices(tmp_p
     install = tmp_path / 'install'
     if reason == 'existing':
         (install / 'settings').mkdir(parents=True)
-        (install / 'settings/weightroom.toml').write_text('allow_image_generation = false\n')
+        write_settings(install / 'settings/weightroom.toml', 'allow_image_generation = false\n')
     arguments = '--topology compute' if reason == 'compute' else '--topology front'
     arguments += ' --yes' if reason == 'unattended' else ' --platform-services none' if reason == 'explicit' else ''
     answer = shell(tmp_path, script_functions('install.sh') + '''
@@ -211,7 +213,7 @@ install_example_config weightroom
 '''
     answer = shell(tmp_path, source, env={'INSTALL': str(root), 'TEST_PYTHON': sys.executable, 'PLATFORM_SERVICES': selected})
     assert answer.returncode == 0, answer.stdout + answer.stderr
-    settings = tomllib.loads((root / 'settings/weightroom.toml').read_text())
+    settings = read_file(root / 'settings/weightroom.toml')
     assert {key: settings[key] for key in SERVICE_SETTINGS} == {key: value in selected.split(',') for key, value in SERVICE_SETTINGS.items()}
 
 

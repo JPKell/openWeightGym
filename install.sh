@@ -652,6 +652,16 @@ update() {
     'The running services are unchanged: do not restart them yet (owg restart retries this first, and stops if it fails again)' \
     'Resolve the error above, then run owg update again' \
     "To go back instead: git -C $(shell_path "$DIR") checkout ${before:-PREVIOUS}, then owg repair"
+  # Plain settings are read from each file's .env only (1.0.2): move any a TOML file still holds. The
+  # running programs already read the .env, so this changes nothing for them.
+  local settings_root=$DIR
+  if declare -F compose_mode >/dev/null && compose_mode; then settings_root=${RECEIPT[suite_dir]:-/srv/suite/openweightgym}; fi
+  if compgen -G "$settings_root/settings/*.toml" >/dev/null && [[ -x $DIR/.venv/bin/python ]]; then
+    ui_step 'Moving plain settings into their .env files' -- as_owner "$DIR/.venv/bin/python" \
+      -m loadcoach.suite_settings --root "$settings_root" export-env ||
+      ui_die 'Code was fetched, but plain settings could not be moved into their .env files.' \
+        'The TOML files are unchanged or backed up beside them. Check the update log, then run owg update again'
+  fi
   # The Voice desktop app is gone (1.0.0): an earlier build's download is not served any more, natively or from an image built here.
   rm -f "$DIR/weightroom/static/LoadCoach-Voice.zip"
   if declare -F compose_mode >/dev/null && compose_mode; then

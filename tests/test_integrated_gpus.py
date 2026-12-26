@@ -15,6 +15,7 @@ from loadcoach.models import Models
 from loadcoach.runner import Runner
 from test_gpu_inventory import pci
 from test_app import fake_llama_server  # noqa: F401
+from settings_files import write_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 IGPU = 'AMD@0000:0e:00.0'
@@ -105,12 +106,13 @@ def test_saved_inventory_and_policies_cannot_reenable_integrated_gpus(tmp_path, 
     monkeypatch.setattr('loadcoach.config.discover', lambda *args, **kwargs: found)
     path = tmp_path / 'loadcoach.toml'
     text = ('' if automatic else f'gpus = ["CUDA0", "{IGPU}", "Vulkan0"]\n') + f'disabled_gpus = ["{IGPU}"]\n[engine_gpus]\nllama_cpp = ["{IGPU}"]\n'
-    path.write_text(text)
+    write_settings(path, text)
+    stored = path.read_text(), path.with_suffix('.env').read_text()
     config = load_config(path)
     assert config.gpus == ('CUDA0',)
     assert config.gpu_details == found[:1]
     assert config.disabled_gpus == [] and config.engine_gpus == {'llama_cpp': []}
-    assert path.read_text() == text
+    assert (path.read_text(), path.with_suffix('.env').read_text()) == stored  # reading changes neither file
 
 
 def test_runtime_inventory_and_launches_exclude_integrated_devices():

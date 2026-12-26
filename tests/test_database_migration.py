@@ -28,6 +28,7 @@ from weightroom.chat_store import Conversations
 from benchmarks.store import Benchmarks
 from test_weightroom import desk, sign_in  # noqa: F401
 from db.migrations import apply_frozen
+from settings_files import write_settings
 
 
 def test_host_inventory_includes_front_identity_stores_with_partial_bindings(tmp_path, monkeypatch):
@@ -35,14 +36,14 @@ def test_host_inventory_includes_front_identity_stores_with_partial_bindings(tmp
     settings = tmp_path / "settings"
     settings.mkdir()
     config = settings / "weightroom.toml"
-    config.write_text('data = "../data"\n')
+    write_settings(config, 'data = "../data"\n')
 
     for contents in (
         'data = "../data"\n',
         'data = "../data"\n[databases.stores.chat]\nengine = "sqlite"\n'
         'path = "../data/chat.db"\n[databases.bindings]\n"weightroom.chat" = "chat"\n',
     ):
-        config.write_text(contents)
+        write_settings(config, contents)
         references = {row["binding"]: row for row in migration.host_inventory(tmp_path)["references"]}
         for name in ("accounts", "roles"):
             assert references[f"weightroom.{name}"]["database"]["path"] == str((tmp_path / "data" / f"{name}.db").resolve())
@@ -69,9 +70,9 @@ def test_host_inventory_ignores_retired_mirror_but_requires_current_key(tmp_path
     monkeypatch.setattr(migration, "systemctl", lambda *args, **kwargs: SimpleNamespace(returncode=1))
     (tmp_path / "settings").mkdir()
     config = tmp_path / "settings/voice-gateway.toml"
-    config.write_text('mirror_file="../data/users.json"\n')
+    write_settings(config, 'mirror_file="../data/users.json"\n')
     assert migration.host_inventory(tmp_path)["artifacts"] == []
-    config.write_text('mirror_file="../data/users.json"\nkey_file="../keys/current.key"\n')
+    write_settings(config, 'mirror_file="../data/users.json"\nkey_file="../keys/current.key"\n')
     with pytest.raises(MigrationError, match="artifact is missing"):
         migration.host_inventory(tmp_path)
 
@@ -370,9 +371,9 @@ def test_host_inventory_finds_all_shared_identity_bindings(tmp_path, monkeypatch
     from db.schemas import SPOTTER
     with history.connection() as connection:
         migrate(history, connection, "spotter.history", SPOTTER)
-    (tmp_path / "settings/loadcoach.toml").write_text('data="../data"\n')
-    (tmp_path / "settings/toollocker.toml").write_text('loadcoach="loadcoach.toml"\n')
-    (tmp_path / "settings/spotter.toml").write_text('loadcoach="loadcoach.toml"\ndata="../data"\n')
+    write_settings(tmp_path / "settings/loadcoach.toml", 'data="../data"\n')
+    write_settings(tmp_path / "settings/toollocker.toml", 'loadcoach="loadcoach.toml"\n')
+    write_settings(tmp_path / "settings/spotter.toml", 'loadcoach="loadcoach.toml"\ndata="../data"\n')
     monkeypatch.setattr(migration, "systemctl", lambda *args, **kw: SimpleNamespace(returncode=1))
     inventory = migration.host_inventory(tmp_path)
     refs = {ref["binding"]: ref["endpoint"] for ref in inventory["references"]}
@@ -464,7 +465,7 @@ def test_coordinator_with_real_stores_backups_configs_and_validation(tmp_path, m
     with history.connection() as connection:
         migrate(history, connection, "spotter.history", SPOTTER)
     for name in ("loadcoach", "spotter", "toollocker"):
-        (tmp_path / "settings" / (name + ".toml")).write_text('data="../data"\n')
+        write_settings(tmp_path / "settings" / (name + ".toml"), 'data="../data"\n')
     monkeypatch.setattr(migration, "systemctl", lambda *a, **kw: SimpleNamespace(returncode=1))
     acceptance = tmp_path / "keys/acceptance.json"
     migration.write_json(acceptance, {name: [{"url": "http://fixture", "assert": {"ok": True}}] for name in migration.SMOKES})

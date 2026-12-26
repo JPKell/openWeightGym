@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import pytest
+from settings_files import write_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -272,7 +273,7 @@ def firewall_installation(tmp_path):
     (root / 'scripts/owg').chmod(0o755)
     (root / '.venv/bin/python').symlink_to(sys.executable)
     for name, port in [('loadcoach', 18442), ('spotter', 18444)]:
-        (root / f'settings/{name}.toml').write_text(f'host = "192.0.2.84"\nport = {port}\n')
+        write_settings(root / f'settings/{name}.toml', f'host = "192.0.2.84"\nport = {port}\n')
     (root / '.install-receipt').write_text('mode=user\nservices=loadcoach,spotter\n')
     return root
 

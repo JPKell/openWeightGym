@@ -17,6 +17,7 @@ from loadcoach.reliability import Reliability
 from loadcoach.users import Users
 from test_weightroom import GROUPS, desk, desk_with_machine, sign_in  # noqa: F401
 from front_helpers import loadcoach_through
+from settings_files import write_settings
 
 
 def condition(active=True, key='hot', **more):
@@ -244,12 +245,12 @@ def test_installer_and_migration_know_alert_store(tmp_path, monkeypatch):
     monkeypatch.setattr('db.migration.systemctl', lambda *args, **kwargs: SimpleNamespace(returncode=1, stdout=''))
     folder = tmp_path / 'settings'
     folder.mkdir()
-    (folder / 'weightroom.toml').write_text('data="../data"\n')
+    write_settings(folder / 'weightroom.toml', 'data="../data"\n')
     assert '"weightroom.alerts" = "alerts"' in support.database_block('weightroom', 'sqlite', folder/'weightroom.toml', {})
     assert any(row[0] == 'alerts' for row in support.configured_targets(folder/'weightroom.toml', 'weightroom'))
     assert any(row['binding'] == 'weightroom.alerts' for row in host_inventory(tmp_path)['references'])
     config = folder/'weightroom.toml'
-    config.write_text('data="../data"\n[databases.stores.chat]\nengine="sqlite"\npath="../data/chat.db"\n[databases.bindings]\n"weightroom.chat"="chat"\n')
+    write_settings(config, 'data="../data"\n[databases.stores.chat]\nengine="sqlite"\npath="../data/chat.db"\n[databases.bindings]\n"weightroom.chat"="chat"\n')
     assert any(row[0] == 'default_weightroom_alerts' and row[2] == tmp_path/'data'/'alerts.db'
                for row in support.configured_targets(config, 'weightroom'))
 

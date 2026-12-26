@@ -23,6 +23,7 @@ from loadcoach.users import Users
 from front_helpers import OnCompute, front_of
 from spotter.app import Settings, build_app, gathered, load_settings, number, series
 from spotter import screen
+from settings_files import write_settings
 
 GROUPS = {
     "admin": Group(can=frozenset({"restart-services", "power", "load", "manage-models"})),
@@ -321,9 +322,9 @@ def test_spotter_believes_only_what_turnstile_signed(machine):
 
 
 def test_the_settings_name_services_by_their_unit_and_nothing_else(tmp_path):
-    (tmp_path / "loadcoach.toml").write_text('machine_key_file = "keys/machine.key"\n')
+    write_settings(tmp_path / "loadcoach.toml", 'machine_key_file = "keys/machine.key"\n')
     file = tmp_path / "spotter.toml"
-    file.write_text('port = 9000\ndisks = ["/", "/mnt/ssd"]\n[services]\nloadcoach = "loadcoach.service"\n')
+    write_settings(file, 'port = 9000\ndisks = ["/", "/mnt/ssd"]\n[services]\nloadcoach = "loadcoach.service"\n')
     settings = load_settings(file)
     assert (settings.port, settings.services, settings.disks) == (9000, {"loadcoach": "loadcoach.service"}, ("/", "/mnt/ssd"))
     assert settings.database == str(tmp_path / "loadcoach.db") and settings.history == str(tmp_path / "spotter.db")
@@ -338,13 +339,13 @@ def test_the_settings_name_services_by_their_unit_and_nothing_else(tmp_path):
     Changes(settings.database).put("loadcoach", "models_storage_folder", "/mnt/library", "owner")
     assert load_settings(file).places["storage_llm"] == "/mnt/library/llm"
     assert load_settings(file).places["storage_image"] == "/mnt/library/image"
-    (tmp_path / "loadcoach.toml").write_text('host = "10.0.0.5"\nport = 9442\n')
-    file.write_text('sleep_after = 60\n[services]\nloadcoach = "loadcoach.service"\n[system_services]\nollama = "ollama.service"\n')
+    write_settings(tmp_path / "loadcoach.toml", 'host = "10.0.0.5"\nport = 9442\n')
+    write_settings(file, 'sleep_after = 60\n[services]\nloadcoach = "loadcoach.service"\n[system_services]\nollama = "ollama.service"\n')
     settings = load_settings(file)
     assert (settings.compute, settings.sleep_after, settings.system_services) == ("http://10.0.0.5:9442", 60, {"ollama": "ollama.service"})
     for wrong in ('[services]\nx = "../../bin/sh"', '[services]\nx = "a b.service"', '[services]\nx = "loadcoach"', "colour = 1",
                   '[system_services]\nx = "/etc/passwd"', '[services]\nx = "a.service"\n[system_services]\nx = "b.service"'):  # fmt: skip
-        file.write_text(wrong)
+        write_settings(file, wrong)
         with pytest.raises(SystemExit):
             load_settings(file)
     assert Path(__file__).parent.parent.joinpath("settings/examples/spotter.toml").exists()

@@ -21,6 +21,7 @@ from test_weightroom import GROUPS, sign_in
 from turnstile.app import Settings as TurnstileSettings, build_app as build_turnstile
 from weightroom.app import Settings, build_app
 from test_postgresql import postgres  # noqa: F401
+from settings_files import write_settings
 
 
 @pytest.fixture
@@ -41,12 +42,12 @@ def fleet(tmp_path, request, backup_keys):
         backup_keys.configure(kept / 'backups')
         key = folder / 'machine.key'; key.write_text('fixture-' + name + '-unique-key-value-' + name)
         keys[name] = str(key)
-        (settings / 'loadcoach.toml').write_text('data="../data"\n')
-        (settings / 'spotter.toml').write_text('data="../data"\n')
+        write_settings(settings / 'loadcoach.toml', 'data="../data"\n')
+        write_settings(settings / 'spotter.toml', 'data="../data"\n')
         mixed = getattr(request, 'param', None) == 'mixed' and name == 'gpu2'
         target = request.getfixturevalue('postgres') if mixed else Database.sqlite(kept / 'spotter.db')
         if mixed:
-            (settings / 'spotter.toml').write_text('data="../data"\n[databases.stores.history]\nengine="postgresql"\ndsn_file=' + json.dumps(target.store.dsn_file) + '\n[databases.bindings]\n"spotter.history"="history"\n')
+            write_settings(settings / 'spotter.toml', 'data="../data"\n[databases.stores.history]\nengine="postgresql"\ndsn_file=' + json.dumps(target.store.dsn_file) + '\n[databases.bindings]\n"spotter.history"="history"\n')
         with target.connection() as connection:
             migrate(target, connection, 'spotter.history', SPOTTER)
             with connection:

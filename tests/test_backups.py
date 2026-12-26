@@ -26,6 +26,7 @@ from loadcoach.backup_crypto import ARCHIVE
 from loadcoach.backup_restore import verify
 from db import Database
 from db.recovery import RecoveryStore, inspect_store
+from settings_files import write_settings
 
 
 def database(path: Path, tables: dict[str, int]) -> None:
@@ -50,7 +51,7 @@ def test_backup_is_manifested_owner_only_and_restored_in_isolation(tmp_path, bac
     database(data / "plugins.db", {"uses": 1})
     (data / "users.json").write_text("[]")
     (data / "secret.json").write_text('"never archive me"')
-    (settings / "weightroom.toml").write_text('data = "../data"\nkey_file = "../keys/weightroom.key"\n')
+    write_settings(settings / "weightroom.toml", 'data = "../data"\nkey_file = "../keys/weightroom.key"\n')
     (settings / ".env").write_text("SECRET=never")
     (plugins / "hermes" / "settings.json").write_text('{"profile":"gandalf"}')
     # The credentials the app keeps go in (ADR 0003); node TLS and links do not.
@@ -97,7 +98,8 @@ def test_backup_is_manifested_owner_only_and_restored_in_isolation(tmp_path, bac
     assert checked['authenticated'] and checked['recovery_key_tested'] and not checked['live_data_changed']
     assert not embedded['protection']['recovery_key_tested']
     assert "payload/data/chat.db" in names and "payload/data/plugins.db" in names and "payload/plugins/hermes/settings.json" in names
-    assert not any("secret.json" in name or ".env" in name for name in names)
+    assert not any("secret.json" in name or name.endswith("/.env") for name in names)
+    assert "payload/settings/weightroom.env" in names  # a settings file's own plain keys go with it
     assert {name for name in names if name.startswith("payload/keys/")} == {"payload/keys/machine.key", "payload/keys/sso-signing.pem"}
     assert (staged / "payload/keys/machine.key").read_text() == "machine"
     assert {row["kind"] for row in excluded if "keys" in row["source"]} == {"node TLS certificate and key", "linked or deployed key"}
@@ -119,7 +121,7 @@ def test_retention_runs_only_after_a_verified_backup(tmp_path, backup_keys):
 def test_inline_secrets_and_symlinked_inputs_are_refused(tmp_path, backup_keys):
     backup_keys.configure(tmp_path / 'backups')
     secret_settings = tmp_path / "unsafe.toml"
-    secret_settings.write_text('api_token = "not-for-an-archive"\n')
+    write_settings(secret_settings, 'api_token = "not-for-an-archive"\n')
     with pytest.raises(ValueError, match="inline secret field api_token"):
         create_backup(
             tmp_path / "backups",
@@ -187,7 +189,7 @@ def test_settings_compatibility_alias_is_recorded_and_canonical_file_is_archived
     settings.mkdir()
     database(data / "loadcoach.db", {"users": 1, "models": 2, "events": 3})
     canonical = settings / "toollocker.toml"
-    canonical.write_text('data = "../data"\n')
+    write_settings(canonical, 'data = "../data"\n')
     alias = settings / "tooldoor.toml"
     alias.symlink_to(canonical.name)
 
@@ -251,10 +253,9 @@ def test_compute_inventory_includes_unreachable_companion_service_stores(tmp_pat
     settings.mkdir()
     data.mkdir()
     loadcoach_path = settings / "loadcoach.toml"
-    loadcoach_path.write_text('data = "../data"\n')
+    write_settings(loadcoach_path, 'data = "../data"\n')
     spotter_path = settings / "spotter.toml"
-    spotter_path.write_text(
-        '''
+    write_settings(spotter_path, '''
 data = "../data"
 [databases.stores.telemetry]
 engine = "postgresql"
@@ -262,8 +263,7 @@ dsn_file = "../keys/missing.dsn"
 display_name = "Telemetry PostgreSQL"
 [databases.bindings]
 "spotter.history" = "telemetry"
-'''
-    )
+''')
     config = Config(database=str(data / "loadcoach.db"), data="../data", path=str(loadcoach_path))
     with TestClient(build_app(config)) as client:
         rows = client.get("/loadcoach/backups").json()["inventory"]

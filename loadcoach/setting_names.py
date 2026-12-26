@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from loadcoach.suite_settings import moved_out, overlay, read_file
+from loadcoach.suite_settings import moved_out, overlay, read_file, variables
 
 RENAMED = {
     "front_settings": "keep_console_settings_on_front",
@@ -58,7 +58,8 @@ def rename_in_file(path: Path, table: str | None, keys=RENAMED) -> list[str]:
 
     `table` is the table's name, or None for the keys before the first table. Only `key = …`
     lines are changed; comments, order and every other line are kept. A key whose new name is
-    already set in the same table is left alone. Before the first change the file is copied to
+    already set in the same table is left alone; a renamed plain key goes to the file's `.env`, where it
+    is read. Before the first change the file is copied to
     `<name>.before-peer-nodes` (an existing copy is never replaced). Returns the renamed keys.
     """
     text = path.read_text(encoding="utf-8")
@@ -70,7 +71,8 @@ def rename_in_file(path: Path, table: str | None, keys=RENAMED) -> list[str]:
             current = found.group(1).strip()
         elif key := re.match(r"^\s*([A-Za-z0-9_]+)\s*=", line):
             present.setdefault(current, set()).add(key.group(1))
-    already = present.get(table, set())
+    # A new name already set in the file's .env (or the environment) counts as set too.
+    already = present.get(table, set()) | {place[-1] for place in variables(path) if place[:-1] == ((table,) if table else ())}
     renamed, current = [], None
     for number, line in enumerate(lines):
         if found := _TABLE.match(line):
@@ -91,7 +93,7 @@ def rename_in_file(path: Path, table: str | None, keys=RENAMED) -> list[str]:
     handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as written:
-            written.write("".join(lines))
+            written.write(moved_out(path, "".join(lines)))  # a renamed plain key goes to the .env
         os.chmod(temporary, path.stat().st_mode & 0o777)
         os.replace(temporary, path)
     except BaseException:
@@ -124,7 +126,7 @@ def node_name_for(hostname: str) -> str:
 def _write(path: Path, text: str, original: str) -> None:
     """Replace `path` with `text`, keeping its mode, after copying `original` beside it once.
 
-    Once the file has its `.env`, plain keys in `text` go there instead (loadcoach/suite_settings.py)."""
+    Plain keys in `text` go to the file's `.env` instead (loadcoach/suite_settings.py)."""
     text = moved_out(path, text)
     backup = path.with_name(path.name + NODE_BACKUP_SUFFIX)
     if not backup.exists():

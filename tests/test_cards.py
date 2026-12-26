@@ -9,12 +9,13 @@ from loadcoach.settings import Changes
 from test_app import fake_cards, fake_llama_server, gateway, in_an_empty_folder, model  # noqa: F401
 from model_form import Form
 from test_weightroom import add_model, change_model, desk, model_view, sign_in  # noqa: F401
+from settings_files import write_settings
 
 
 def test_detection_has_no_fixed_card_count_and_exclusions_survive_restart(tmp_path, monkeypatch, fake_llama_server):
     monkeypatch.setenv("FAKE_DEVICE_COUNT", "4")
     path = tmp_path / "loadcoach.toml"
-    path.write_text(f'llama_server = "{fake_llama_server}"\n')
+    write_settings(path, f'llama_server = "{fake_llama_server}"\n')
     config = load_config(path)
     assert config.gpus == ("GPU0", "GPU1", "GPU2", "GPU3")
     assert len(config.gpu_details) == 4

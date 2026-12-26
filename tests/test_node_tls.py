@@ -31,6 +31,7 @@ from test_turnstile import Compute
 from test_turnstile_tls import authority, issued, write
 from turnstile import node_certificates
 from turnstile.app import Settings, build_app
+from settings_files import write_settings
 
 FAKE_STEP = '''#!{python}
 import sys, datetime, os
@@ -219,10 +220,10 @@ def test_https_nodes_need_turnstile_s_own_certificate(tmp_path):
     from turnstile.app import load_settings
 
     file = tmp_path / "weightroom.toml"
-    file.write_text('[machines.jpk-main]\ncompute = "https://10.77.10.84:8442"\n')
+    write_settings(file, '[machines.jpk-main]\ncompute = "https://10.77.10.84:8442"\n')
     with pytest.raises(SystemExit, match="tls_cert_dir"):
         load_settings(file)
-    file.write_text('[turnstile]\nplain_hosts = ["127.0.0.1"]\ntls_hosts = ["10.88.0.1", "10.77.10.42"]\ntls_cert_dir = "certs"\n'
+    write_settings(file, '[turnstile]\nplain_hosts = ["127.0.0.1"]\ntls_hosts = ["10.88.0.1", "10.77.10.42"]\ntls_cert_dir = "certs"\n'
                     'node_ca_password_file = "pw"\n[machines.jpk-main]\ncompute = "https://10.77.10.84:8442"\n')
     settings = load_settings(file)
     assert settings.tls_hosts == ("10.88.0.1", "10.77.10.42") and settings.node_ca_password_file == str((tmp_path / "pw").resolve())
@@ -231,13 +232,13 @@ def test_https_nodes_need_turnstile_s_own_certificate(tmp_path):
 def test_spotter_reaches_loadcoach_on_loopback_when_its_lan_address_serves_tls(tmp_path):
     from spotter.app import load_settings as spotter_settings
 
-    (tmp_path / "loadcoach.toml").write_text('host = "10.77.10.84"\nplain_hosts = ["127.0.0.1"]\ntls_host = "10.77.10.84"\n'
+    write_settings(tmp_path / "loadcoach.toml", 'host = "10.77.10.84"\nplain_hosts = ["127.0.0.1"]\ntls_host = "10.77.10.84"\n'
                                              'tls_cert_dir = "../keys/tls"\nmachine_key_file = "machine.key"\n')
-    (tmp_path / "spotter.toml").write_text('host = "10.77.10.84"\nplain_hosts = ["127.0.0.1"]\ntls_host = "10.77.10.84"\n')
+    write_settings(tmp_path / "spotter.toml", 'host = "10.77.10.84"\nplain_hosts = ["127.0.0.1"]\ntls_host = "10.77.10.84"\n')
     settings = spotter_settings(tmp_path / "spotter.toml")
     assert settings.compute == "http://127.0.0.1:8442"
     assert settings.tls_cert_dir == str((tmp_path / "../keys/tls").resolve()) and settings.tls_client_names == ("turnstile.suite.internal",)
-    (tmp_path / "spotter.toml").write_text('host = "10.77.10.84"\ntls_host = "10.77.10.84"\n')  # plain would take the TLS address
+    write_settings(tmp_path / "spotter.toml", 'host = "10.77.10.84"\ntls_host = "10.77.10.84"\n')  # plain would take the TLS address
     with pytest.raises(SystemExit, match="tls_host"):
         spotter_settings(tmp_path / "spotter.toml")
 
@@ -247,12 +248,12 @@ def test_loadcoach_listener_settings_are_checked(tmp_path):
 
     (tmp_path / "machine.key").write_text("k" * 64)
     base = 'machine_key_file = "machine.key"\ngpus = []\n'
-    (tmp_path / "loadcoach.toml").write_text(base + 'host = "10.77.10.84"\nplain_hosts = ["127.0.0.1"]\ntls_host = "10.77.10.84"\n'
+    write_settings(tmp_path / "loadcoach.toml", base + 'host = "10.77.10.84"\nplain_hosts = ["127.0.0.1"]\ntls_host = "10.77.10.84"\n'
                                              'tls_cert_dir = "tls"\nfront = "https://10.77.10.42:8442"\n')
     config = load_config(tmp_path / "loadcoach.toml")
     assert config.plain_hosts == ("127.0.0.1",) and config.tls_cert_dir == str((tmp_path / "tls").resolve())
     for wrong in ('tls_host = "10.77.10.84"\n', 'host = "0.0.0.0"\ntls_host = "10.77.10.84"\ntls_cert_dir = "tls"\n',
                   'front = "https://10.77.10.42:8442"\n'):
-        (tmp_path / "loadcoach.toml").write_text(('gpus = []\n' if 'front' in wrong else base) + wrong)
+        write_settings(tmp_path / "loadcoach.toml", ('gpus = []\n' if 'front' in wrong else base) + wrong)
         with pytest.raises(SystemExit):
             load_config(tmp_path / "loadcoach.toml")

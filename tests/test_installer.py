@@ -17,6 +17,8 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from settings_files import write_settings
+from loadcoach.suite_settings import read_file
 
 
 ROOT = Path(__file__).parents[1]
@@ -261,7 +263,7 @@ def test_real_postgres_retained_connections_are_repaired_before_the_initial_audi
     (root / "pyproject.toml").write_text('[project]\nname = "fixture"\nversion = "0.1.0"\n')
     (root / "settings").mkdir()
     config = root / "settings/weightroom.toml"
-    config.write_text('data = "../data"\n')
+    write_settings(config, 'data = "../data"\n')
     files = sorted((root / "keys/postgresql").glob("*.dsn"))
     support.configure(config, "weightroom", "postgresql", [f"{path.stem}={path}" for path in files])
     role = urlsplit(files[0].read_text().strip()).username
@@ -370,8 +372,8 @@ exec {real_uv} "$@"
         assert (home / '.config/systemd/user/toollocker.service').exists()
         assert not (install / 'settings/loadcoach.toml').exists()
         assert not (install / 'data/loadcoach.db').exists()
-        gateway = tomllib.loads((install / 'settings/toollocker.toml').read_text())
-        front = tomllib.loads((install / 'settings/weightroom.toml').read_text())
+        gateway = read_file(install / 'settings/toollocker.toml')
+        front = read_file(install / 'settings/weightroom.toml')
         assert (gateway['front'], gateway['host'], gateway['port']) == ('weightroom.toml', '127.0.0.1', 9443)
         assert front['turnstile']['keep_console_settings_on_front'] is True
         assert front['turnstile']['toollocker_url'] == 'http://127.0.0.1:9443'
@@ -426,8 +428,8 @@ exec {real_uv} "$@"
 ])
 def test_front_toollocker_audit_inherits_owner_store_without_creating_another(tmp_path, owner, target):
     config = tmp_path / 'toollocker.toml'
-    config.write_text('front = "weightroom.toml"\nport = 9443\n')
-    (tmp_path / 'weightroom.toml').write_text(owner)
+    write_settings(config, 'front = "weightroom.toml"\nport = 9443\n')
+    write_settings(tmp_path / 'weightroom.toml', owner)
     assert support.configured_targets(config, 'toollocker') == [('identity', 'sqlite', tmp_path / target)]
     original = config.read_text()
     assert support.configure(config, 'toollocker', 'sqlite', []) == 0
@@ -441,8 +443,8 @@ def test_front_toollocker_audit_resolves_the_owners_defaults(tmp_path):
     """Audit and gateway startup must agree when the owner inherits its accounts binding."""
     from toollocker.door import shared_store
     config = tmp_path / 'toollocker.toml'
-    config.write_text('front = "weightroom.toml"\n')
-    (tmp_path / 'weightroom.toml').write_text('')
+    write_settings(config, 'front = "weightroom.toml"\n')
+    write_settings(tmp_path / 'weightroom.toml', '')
     (tmp_path / 'defaults').mkdir()
     (tmp_path / 'defaults/weightroom.toml').write_text('data = "retained-front"\n')
     assert support.configured_targets(config, 'toollocker')[0][2] == shared_store(config, {'front': 'weightroom.toml'})[1].path
@@ -452,8 +454,8 @@ def test_front_toollocker_preflight_runs_without_installed_runtime_packages(tmp_
     """A retained control node gateway must not import Typer or ASGI dependencies before reinstalling Python packages."""
     settings = tmp_path / 'settings'
     settings.mkdir()
-    (settings / 'weightroom.toml').write_text('data = "../data"\n')
-    (settings / 'toollocker.toml').write_text('front = "weightroom.toml"\nport = 9443\n')
+    write_settings(settings / 'weightroom.toml', 'data = "../data"\n')
+    write_settings(settings / 'toollocker.toml', 'front = "weightroom.toml"\nport = 9443\n')
     answer = subprocess.run([sys._base_executable, str(SUPPORT_PATH), 'audit', '--root', str(tmp_path),
                              '--services', 'toollocker'], capture_output=True, text=True, timeout=10)
     assert answer.returncode == 0, answer.stdout + answer.stderr
@@ -501,19 +503,17 @@ printf '%s\\n' "${REQUIRED_DSNS[@]}" >"$ROOT/stores"
 
 def test_database_configuration_replaces_managed_tables_and_keeps_other_settings(tmp_path):
     config = tmp_path / "weightroom.toml"
-    config.write_text(
-        'host = "127.0.0.1"\n\n'
+    write_settings(config, 'host = "127.0.0.1"\n\n'
         '[databases.stores.old]\nengine = "sqlite"\npath = "old.db"\n\n'
         '[databases.bindings]\n"weightroom.chat" = "old"\n\n'
-        '[turnstile]\nhost = "0.0.0.0"\nports = [8442]\n'
-    )
+        '[turnstile]\nhost = "0.0.0.0"\nports = [8442]\n')
 
     support.configure(config, "weightroom", "sqlite", [])
     first = config.read_text()
     support.configure(config, "weightroom", "sqlite", [])
 
     assert config.read_text() == first
-    assert 'host = "127.0.0.1"' in first
+    assert read_file(config)['host'] == "127.0.0.1"  # the other settings stay, the plain ones in the .env
     assert '[turnstile]' in first
     assert '[databases.stores.old]' not in first
     assert '[databases.stores.chat]' in first
@@ -536,7 +536,7 @@ def test_front_postgresql_plan_supplies_every_configured_store(tmp_path, service
     runner.write_text(plan + '''
 collect_dsns
 mkdir -p "$ROOT/settings"
-printf 'host = "127.0.0.1"\\n' > "$ROOT/settings/weightroom.toml"
+printf '[turnstile]\\n' > "$ROOT/settings/weightroom.toml"
 arguments=(configure --config "$ROOT/settings/weightroom.toml" --service weightroom --engine postgresql)
 for key in "${!DSNS[@]}"; do arguments+=(--dsn "$key=${DSNS[$key]}"); done
 "$PY" "$ROOT/scripts/install-suite-support.py" "${arguments[@]}"
@@ -558,7 +558,7 @@ for key in "${!DSNS[@]}"; do arguments+=(--dsn "$key=${DSNS[$key]}"); done
 
     assert answer.returncode == 0, answer.stdout + answer.stderr
     config = install / "settings/weightroom.toml"
-    databases = tomllib.loads(config.read_text())["databases"]
+    databases = read_file(config)["databases"]
     assert set(databases["stores"]) == names
     for name, store in databases["stores"].items():
         assert store["engine"] == "postgresql"
@@ -570,12 +570,12 @@ def test_installer_audit_includes_front_roles_store_with_default_and_partial_bin
     settings = tmp_path / "settings"
     settings.mkdir()
     config = settings / "weightroom.toml"
-    config.write_text('data = "../data"\n')
+    write_settings(config, 'data = "../data"\n')
     expected = tmp_path / "data" / "roles.db"
 
     assert ("roles", "sqlite", expected) in support.configured_targets(config, "weightroom")
 
-    config.write_text('data = "../data"\n[databases.stores.chat]\nengine = "sqlite"\npath = "../data/chat.db"\n[databases.bindings]\n"weightroom.chat" = "chat"\n')
+    write_settings(config, 'data = "../data"\n[databases.stores.chat]\nengine = "sqlite"\npath = "../data/chat.db"\n[databases.bindings]\n"weightroom.chat" = "chat"\n')
     assert any(name == "default_weightroom_roles" and engine == "sqlite" and path == expected
                for name, engine, path in support.configured_targets(config, "weightroom"))
 
@@ -606,7 +606,7 @@ def test_sqlite_compatibility_rejects_a_newer_schema(tmp_path):
 def test_database_state_distinguishes_fresh_and_populated_sqlite(tmp_path):
     settings = tmp_path / "settings"
     settings.mkdir()
-    (settings / "loadcoach.toml").write_text('data = "../data"\n')
+    write_settings(settings / "loadcoach.toml", 'data = "../data"\n')
 
     assert support.database_state(tmp_path, ["loadcoach"]) == ("sqlite", False)
 
@@ -681,9 +681,7 @@ def test_check_mode_preselects_an_installed_service(tmp_path):
     (install / "loadcoach").mkdir(exist_ok=True)
     for filename in ("__init__.py", "suite_settings.py", "setting_names.py"):  # settings with their .env laid over
         (install / "loadcoach" / filename).write_text((ROOT / "loadcoach" / filename).read_text())
-    (install / "settings" / "loadcoach.toml").write_text(
-        'host = "127.0.0.1"\nport = 8442\ndata = "../data"\ngpus = 0\n'
-    )
+    write_settings(install / "settings" / "loadcoach.toml", 'host = "127.0.0.1"\nport = 8442\ndata = "../data"\ngpus = 0\n')
     home = tmp_path / "home"
     units = home / ".config" / "systemd" / "user"
     units.mkdir(parents=True)
@@ -722,9 +720,7 @@ def test_installer_refuses_to_switch_a_populated_store(tmp_path):
     (install / "loadcoach").mkdir(exist_ok=True)
     for filename in ("__init__.py", "suite_settings.py", "setting_names.py"):  # settings with their .env laid over
         (install / "loadcoach" / filename).write_text((ROOT / "loadcoach" / filename).read_text())
-    (install / "settings" / "loadcoach.toml").write_text(
-        'host = "127.0.0.1"\nport = 8442\ndata = "../data"\ngpus = 0\n'
-    )
+    write_settings(install / "settings" / "loadcoach.toml", 'host = "127.0.0.1"\nport = 8442\ndata = "../data"\ngpus = 0\n')
     connection = sqlite3.connect(install / "data" / "loadcoach.db")
     connection.execute("CREATE TABLE users(name TEXT PRIMARY KEY)")
     connection.commit()
@@ -766,9 +762,10 @@ def test_one_machine_settings_move_compute_ports_and_fill_in_folders(tmp_path, m
         example = ROOT / "settings" / "examples" / f"{name}.toml"
         values = support.topology_values(name, "all", root, "192.168.1.50", "", "", "/opt/llama/llama-server")
         support.render(example, tmp_path / f"{name}.toml", root, home, values)
-        text = (tmp_path / f"{name}.toml").read_text()
+        env = tmp_path / f"{name}.env"
+        text = (tmp_path / f"{name}.toml").read_text() + (env.read_text() if env.exists() else "")
         assert "/home/you" not in text and "/home/owgadmin" not in text
-        made[name] = tomllib.loads(text)
+        made[name] = read_file(tmp_path / f"{name}.toml")  # the tables, with the plain keys from the .env
     # turnstile keeps 8442-8444 on this machine; compute's programs sit 1000 above, which weightroom's URL says.
     assert (made["loadcoach"]["host"], made["loadcoach"]["port"], made["loadcoach"]["front"]) == ("127.0.0.1", 9442, "http://127.0.0.1:8442")
     assert made["loadcoach"]["llama_server"] == "/opt/llama/llama-server" and made["loadcoach"]["models_folder"] == str(root / "models")
@@ -785,7 +782,7 @@ def test_a_compute_node_listens_on_its_address_and_asks_front(tmp_path):
     import tomllib
     values = support.topology_values("loadcoach", "compute", tmp_path, "192.168.1.50", "http://192.168.1.10:8442/", "", "")
     support.render(ROOT / "settings/examples/loadcoach.toml", tmp_path / "loadcoach.toml", tmp_path, tmp_path, values)
-    made = tomllib.loads((tmp_path / "loadcoach.toml").read_text())
+    made = read_file(tmp_path / "loadcoach.toml")
     assert (made["host"], made["port"], made["front"]) == ("192.168.1.50", 8442, "http://192.168.1.10:8442")
     # A console with no compute node yet has none until one pairs.
     assert support.topology_values("weightroom", "front", tmp_path, "192.168.1.10", "", "", "") == {}

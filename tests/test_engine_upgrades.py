@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 import pytest
+from settings_files import write_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("engine_upgrades", ROOT / "scripts/engine-upgrades.py")
@@ -36,8 +37,7 @@ def installed(tmp_path):
     llama = release(root / "runtimes/llamacpp", "b12008-cuda-13.4")
     (llama / "llama-server").write_text("")
     (root / "runtimes/llamacpp/current").symlink_to("releases/b12008-cuda-13.4")
-    (root / "settings/loadcoach.toml").write_text(
-        f'llama_server = "{root}/runtimes/llamacpp/current/llama-server"\n\n'
+    write_settings(root / "settings/loadcoach.toml", f'llama_server = "{root}/runtimes/llamacpp/current/llama-server"\n\n'
         f'[engines.sdcpp]\nenabled = true\nmanifest = "{sd}/installation.json"\n\n'
         f'[engines.audiocpp]\nenabled = true\nmanifest = "{audio}/installation.json"\n\n'
         '[engines.whispercpp]\nenabled = false\n')
@@ -85,7 +85,7 @@ def test_plan_leaves_llama_alone_when_current_unchecked_or_your_own(installed, m
     own.parent.mkdir(parents=True)
     own.write_text("")
     settings = installed / "settings/loadcoach.toml"
-    settings.write_text(f'llama_server = "{own}"\n')
+    write_settings(settings, f'llama_server = "{own}"\n')
     assert by_engine(upgrades.plan(installed))["llamacpp"]["action"] == "unmanaged"
 
 

@@ -18,6 +18,8 @@ from test_front_tasks import legacy_task, task_gateway
 from test_tasks import create
 from test_weightroom import desk, sign_in  # noqa: F401  (desk is a fixture)
 from db.migrations import apply_frozen
+from settings_files import write_settings
+from loadcoach.suite_settings import read_file
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -162,11 +164,12 @@ def test_old_keys_in_a_settings_file_are_renamed_once_with_a_backup(tmp_path):
     path = tmp_path / 'weightroom.toml'
     original = ('# front_settings = false is how it used to be\nfront_settings = true\n\n[turnstile]\n'
                 'front_settings = true   # keep it\nfront_tasks = true\n[voice]\nfront_settings = "unrelated"\n')
-    path.write_text(original)
+    write_settings(path, original)
     path.chmod(0o640)
     assert rename_in_file(path, 'turnstile') == ['front_settings']
     text = path.read_text()
-    assert 'keep_console_settings_on_front = true   # keep it\nfront_tasks = true\n' in text
+    assert '[turnstile]\nfront_tasks = true\n' in text  # the renamed plain key went to the .env, where it is read
+    assert read_file(path)['turnstile']['keep_console_settings_on_front'] is True
     assert text.startswith('# front_settings = false is how it used to be\nfront_settings = true\n')  # other tables untouched
     assert '[voice]\nfront_settings = "unrelated"\n' in text
     backup = path.with_name(path.name + BACKUP_SUFFIX)
@@ -174,22 +177,23 @@ def test_old_keys_in_a_settings_file_are_renamed_once_with_a_backup(tmp_path):
     assert (path.stat().st_mode & 0o777) == 0o640
     assert rename_in_file(path, 'turnstile') == []  # a second run changes nothing
     both = tmp_path / 'both.toml'
-    both.write_text('[turnstile]\nfront_settings = true\nkeep_console_settings_on_front = true\n')
+    write_settings(both, '[turnstile]\nfront_settings = true\nkeep_console_settings_on_front = true\n')
     assert rename_in_file(both, 'turnstile') == [] and not both.with_name('both.toml' + BACKUP_SUFFIX).exists()
 
 
 def test_an_installation_is_renamed_in_both_settings_files(tmp_path, monkeypatch):
     monkeypatch.setattr('socket.gethostname', lambda: 'gpu-one')
-    (tmp_path / 'weightroom.toml').write_text('[turnstile]\nfront_settings = true\n')
-    (tmp_path / 'loadcoach.toml').write_text('front_toollocker = true\ndata = "."\n[machines.rig]\nfront_toollocker = 1\n')
+    write_settings(tmp_path / 'weightroom.toml', '[turnstile]\nfront_settings = true\n')
+    write_settings(tmp_path / 'loadcoach.toml', 'front_toollocker = true\ndata = "."\n[machines.rig]\nfront_toollocker = 1\n')
     said = []
     rename_installation(tmp_path, said.append)
-    assert (tmp_path / 'weightroom.toml').read_text() == '[turnstile]\nkeep_console_settings_on_front = true\n'
+    # The renamed plain keys go to each file's .env; the tables stay in the TOML.
+    assert (tmp_path / 'weightroom.toml').read_text() == '[turnstile]\n'
+    assert read_file(tmp_path / 'weightroom.toml')['turnstile'] == {'keep_console_settings_on_front': True}
     # The keys are renamed, and the node, a peer now, takes its host's name in place of the old default.
-    assert (tmp_path / 'loadcoach.toml').read_text() == (
-        'former_machine_name = "compute"\ntoollocker_runs_on_front = true\ndata = "."\n'
-        'machine_name = "gpu-one"  # formerly compute; matches [machines.gpu-one] on the control node\n'
-        '[machines.rig]\nfront_toollocker = 1\n')
+    assert (tmp_path / 'loadcoach.toml').read_text() == '[machines.rig]\nfront_toollocker = 1\n'
+    node = read_file(tmp_path / 'loadcoach.toml')
+    assert (node['former_machine_name'], node['toollocker_runs_on_front'], node['data'], node['machine_name']) == ('compute', True, '.', 'gpu-one')
     assert len(said) == 3 and all(BACKUP_SUFFIX in line for line in said)
 
 
@@ -204,9 +208,9 @@ def test_owg_update_renames_keys_with_only_the_checkout_files(tmp_path, capsys):
     (tmp_path / 'loadcoach').mkdir()
     shutil.copy(ROOT / 'loadcoach/setting_names.py', tmp_path / 'loadcoach/setting_names.py')
     (tmp_path / 'settings').mkdir()
-    (tmp_path / 'settings/weightroom.toml').write_text('[turnstile]\nfront_settings = true\n')
+    write_settings(tmp_path / 'settings/weightroom.toml', '[turnstile]\nfront_settings = true\n')
     script.renamed_settings(tmp_path)
-    assert (tmp_path / 'settings/weightroom.toml').read_text() == '[turnstile]\nkeep_console_settings_on_front = true\n'
+    assert read_file(tmp_path / 'settings/weightroom.toml')['turnstile'] == {'keep_console_settings_on_front': True}
     assert 'renamed front_settings to keep_console_settings_on_front' in capsys.readouterr().out
     (tmp_path / 'settings/loadcoach.toml').write_bytes(b'front_toollocker = \xff\n')  # unreadable: reported, the update goes on
     script.renamed_settings(tmp_path)
@@ -217,14 +221,14 @@ def test_turnstile_and_loadcoach_start_with_the_old_names(tmp_path):
     from loadcoach.config import load_config
     from turnstile.app import load_settings
     front = tmp_path / 'weightroom.toml'
-    front.write_text('compute = "http://compute:8442"\n[turnstile]\nfront_settings = true\nfront_tasks = false\n')
+    write_settings(front, 'compute = "http://compute:8442"\n[turnstile]\nfront_settings = true\nfront_tasks = false\n')
     settings = load_settings(front)
     assert settings.keep_console_settings_on_front is True and settings.allow_caller_to_specify_destination is True
-    front.write_text('compute = "http://compute:8442"\n[turnstile]\nfront_settings = true\nkeep_console_settings_on_front = false\n')
+    write_settings(front, 'compute = "http://compute:8442"\n[turnstile]\nfront_settings = true\nkeep_console_settings_on_front = false\n')
     with pytest.raises(SystemExit, match='both set'):
         load_settings(front)
     node = tmp_path / 'loadcoach.toml'
-    node.write_text('front = "http://front:8442"\nfront_toollocker = true\nfront_tasks = true\n')
+    write_settings(node, 'front = "http://front:8442"\nfront_toollocker = true\nfront_tasks = true\n')
     assert load_config(node).toollocker_runs_on_front is True
 
 

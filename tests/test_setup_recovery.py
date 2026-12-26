@@ -21,6 +21,8 @@ import pytest
 
 from loadcoach.config import load_config
 from weightroom import pairing
+from settings_files import write_settings
+from loadcoach.suite_settings import read_file
 
 ROOT = Path(__file__).parents[1]
 
@@ -146,7 +148,7 @@ def test_wake_cli_renders_console_settings_for_the_correct_node(tmp_path):
                              '--machine-name', 'gpu-box', '--wake-mac', '00:11:22:33:44:55',
                              '--wake-address', '192.0.2.255'], text=True, capture_output=True)
     assert answer.returncode == 0, answer.stderr
-    machine = tomllib.loads(target.read_text())['machines']['gpu-box']
+    machine = read_file(target)['machines']['gpu-box']
     assert machine['compute'] == 'http://127.0.0.1:9442'
     assert machine['wake_mac'] == '00:11:22:33:44:55' and machine['wake_address'] == '192.0.2.255'
 
@@ -154,11 +156,11 @@ def test_wake_cli_renders_console_settings_for_the_correct_node(tmp_path):
 def test_firewall_ports_follow_custom_ports_and_all_gateway_listeners(tmp_path):
     settings = tmp_path / 'settings'
     settings.mkdir()
-    (settings / 'weightroom.toml').write_text('host = "0.0.0.0"\nport = 18440\n[turnstile]\nhost = "::"\nports = [18442,18443,18444,18445]\n')
-    (settings / 'toollocker.toml').write_text('host = "127.0.0.1"\nport = 19443\n')
+    write_settings(settings / 'weightroom.toml', 'host = "0.0.0.0"\nport = 18440\n[turnstile]\nhost = "::"\nports = [18442,18443,18444,18445]\n')
+    write_settings(settings / 'toollocker.toml', 'host = "127.0.0.1"\nport = 19443\n')
     for name, port in [('loadcoach', 18442), ('spotter', 18444), ('voice', 18445)]:
-        (settings / f'{name}.toml').write_text(f'host = "192.0.2.84"\nport = {port}\n')
-    (settings / 'voice-gateway.toml').write_text('host = "::1"\nport = 8446\ndesktop_host = "192.0.2.42"\ndesktop_port = 18447\npublic_port = 8081\n')
+        write_settings(settings / f'{name}.toml', f'host = "192.0.2.84"\nport = {port}\n')
+    write_settings(settings / 'voice-gateway.toml', 'host = "::1"\nport = 8446\ndesktop_host = "192.0.2.42"\ndesktop_port = 18447\npublic_port = 8081\n')
     support = support_module()
     assert support.firewall_ports(tmp_path, list(support.SERVICE_CONFIG)) == [8081, 18440, 18442, 18443, 18444, 18445, 18447]
 
@@ -169,14 +171,14 @@ def test_firewall_ports_merge_defaults_and_skip_loopback_listeners(tmp_path, hos
     settings = tmp_path / 'settings'
     (settings / 'defaults').mkdir(parents=True)
     (settings / 'defaults/spotter.toml').write_text('host = "0.0.0.0"\nport = 18444\n')
-    (settings / 'spotter.toml').write_text(f'host = "{host}"\n')
+    write_settings(settings / 'spotter.toml', f'host = "{host}"\n')
     assert support_module().firewall_ports(tmp_path, ['spotter']) == expected
 
 
 @pytest.mark.parametrize('port', ['true', '0', '65536', '"8444"'])
 def test_firewall_ports_refuse_invalid_ports_without_suggesting_rules(tmp_path, port):
     (tmp_path / 'settings').mkdir()
-    (tmp_path / 'settings/spotter.toml').write_text(f'host = "0.0.0.0"\nport = {port}\n')
+    write_settings(tmp_path / 'settings/spotter.toml', f'host = "0.0.0.0"\nport = {port}\n')
     with pytest.raises(ValueError, match='TCP port'):
         support_module().firewall_ports(tmp_path, ['spotter'])
 
@@ -325,8 +327,8 @@ def test_database_configuration_traceback_is_saved_in_the_installer_log(tmp_path
     (install / "settings").mkdir()
     shutil.copy2(ROOT / "scripts/install-suite-support.py", install / "scripts/install-suite-support.py")
     config = install / "settings/weightroom.toml"
-    original = 'host = "127.0.0.1"\n'
-    config.write_text(original)
+    write_settings(config, 'host = "127.0.0.1"\n')
+    original = config.read_text()
     suite = (ROOT / "scripts/install-suite.sh").read_text()
     start = suite.index('\nif [[ $DATABASE != keep ]]; then\n')
     end = suite.index('\nif ((!DRY_RUN)); then\n', start)
@@ -381,7 +383,7 @@ def test_paired_names_are_accepted_by_the_worker(tmp_path, wanted, taken):
     name = pairing.node_name(wanted, taken)
     (tmp_path / "data").mkdir()
     config = tmp_path / "loadcoach.toml"
-    config.write_text(f'host = "127.0.0.1"\nport = 8442\ngpus = []\ndata = "data"\nmachine_name = "{name}"\n')
+    write_settings(config, f'host = "127.0.0.1"\nport = 8442\ngpus = []\ndata = "data"\nmachine_name = "{name}"\n')
     assert load_config(config).machine_name == name
 
 
@@ -390,8 +392,8 @@ def test_paired_keys_never_reuse_front_credentials(tmp_path, name):
     (tmp_path / "settings").mkdir()
     (tmp_path / "keys").mkdir()
     config = tmp_path / "settings/weightroom.toml"
-    config.write_text('compute = "http://127.0.0.1:9442"\n[turnstile]\nports = [8442,8443,8444]\n')
-    (tmp_path / "settings/loadcoach.toml").write_text('port = 9442\n')
+    write_settings(config, 'compute = "http://127.0.0.1:9442"\n[turnstile]\nports = [8442,8443,8444]\n')
+    write_settings(tmp_path / "settings/loadcoach.toml", 'port = 9442\n')
     original = tmp_path / "keys" / (name + ".key")
     original.write_text("lc_existing_front_credential\n")
     joined = pairing.join(config, "10.0.0.5", name)
@@ -444,7 +446,7 @@ def test_uninstall_keeps_recovery_metadata_with_data_then_purges_only_that_insta
     install = tmp_path / "install"
     for name in ("settings", "keys", "data", "models", "runtimes", "code", ".venv"):
         (install / name).mkdir(parents=True)
-    (install / "settings/loadcoach.toml").write_text("port = 8442\n")
+    write_settings(install / "settings/loadcoach.toml", "port = 8442\n")
     (install / "data/keep-me").write_text("retained state")
     (install / "keys/machine.key").write_text("retained secret")
     units = tmp_path / "units"
@@ -589,7 +591,7 @@ def test_virtualenv_and_settings_do_not_complete_an_install(tmp_path):
     (install / ".venv/bin").mkdir(parents=True)
     (install / ".venv/bin/python").touch(mode=0o755)
     (install / "settings").mkdir()
-    (install / "settings/loadcoach.toml").write_text("port = 9442\n")
+    write_settings(install / "settings/loadcoach.toml", "port = 9442\n")
     answer = shell(tmp_path, script_functions("install.sh") + '''
 source "$TEST_REPO/scripts/lib/detect.sh"
 source "$TEST_REPO/scripts/lib/receipt.sh"
@@ -627,7 +629,7 @@ printf '%s %s %s' "$DIR" "$SYSTEM" "$OWG_OWNER"
 def test_interrupted_install_choices_control_whether_setup_runs(tmp_path, action, choice, child_status, arguments):
     install = tmp_path / "install"
     (install / "settings").mkdir(parents=True)
-    (install / "settings/weightroom.toml").write_text('data = "../data"\n')
+    write_settings(install / "settings/weightroom.toml", 'data = "../data"\n')
     (install / "pyproject.toml").touch()
     receipt = install / ".install-receipt"
     original = "state=pending\nmode=user\ncreated_dir=1\ntopology=front\nadmin=sam\ndatabase=postgresql\nvoice=1\n"
@@ -888,7 +890,7 @@ def test_repair_recreates_services_listed_in_receipt_when_units_are_missing(tmp_
     install = tmp_path / "install"
     (install / "scripts").mkdir(parents=True)
     (install / "settings").mkdir()
-    (install / "settings/weightroom.toml").write_text('data = "../data"\n')
+    write_settings(install / "settings/weightroom.toml", 'data = "../data"\n')
     (install / ".venv/bin").mkdir(parents=True)
     (install / ".venv/bin/python").symlink_to(sys.executable)
     (install / ".install-receipt").write_text("state=complete\nmode=user\nservices=weightroom,turnstile,voice-gateway\n")
@@ -1115,7 +1117,7 @@ def test_voice_setup_provisions_credentials_routes_profiles_and_only_required_bu
 def test_voice_compute_requires_a_front_key_before_downloading_weights(tmp_path):
     support = support_module()
     (tmp_path / "settings").mkdir()
-    (tmp_path / "settings/voice.toml").write_text('key_file = "../keys/voice-service.key"\n')
+    write_settings(tmp_path / "settings/voice.toml", 'key_file = "../keys/voice-service.key"\n')
     with pytest.raises(ValueError, match="service key the control node issues"):
         support.prepare_voice(tmp_path, ["voice"], install_models=lambda *args, **kwargs: pytest.fail("unexpected download"))
 
@@ -1239,7 +1241,7 @@ def test_voice_identity_preserves_existing_policy_keys_and_disabled_accounts(tmp
     shutil.copytree(ROOT / "settings/defaults", tmp_path / "settings/defaults")
     (tmp_path / "data").mkdir()
     config = tmp_path / "settings/weightroom.toml"
-    config.write_text('data = "../data"\n')
+    write_settings(config, 'data = "../data"\n')
     key_file = tmp_path / "custom/service.key"
     first = service_identity(config, "voice-service", "system", key_file, ("hold", "load"))
     users = Users(str(tmp_path / "data/accounts.db"), {})
@@ -1352,16 +1354,19 @@ def test_a_console_behind_its_proxy_listens_on_loopback_new_or_existing(tmp_path
                            '--target', str(tmp_path / 'new.toml'), '--root', str(tmp_path), '--home', str(tmp_path),
                            '--topology', 'front', '--address', '192.0.2.10', '--behind-proxy'], capture_output=True, text=True)
     assert made.returncode == 0, made.stderr
-    told = tomllib.loads((tmp_path / 'new.toml').read_text())
+    told = read_file(tmp_path / 'new.toml')
     assert (told['host'], told['secure'], told['trusted_proxies']) == ('127.0.0.1', True, ['127.0.0.1'])
     assert told['turnstile']['host'] == '0.0.0.0' and 'secure' not in told['turnstile']  # the API stays on the network
     # An existing console is changed in place, with its old settings kept privately beside it, once.
     existing = tmp_path / 'weightroom.toml'
-    existing.write_text(example.read_text())
+    write_settings(existing, example.read_text())
+    before = existing.read_text(), existing.with_suffix('.env').read_text()
     assert support.behind_proxy(existing) is True and support.behind_proxy(existing) is False
     copies = list(tmp_path.glob('weightroom.toml.before-behind-proxy-*'))
-    assert len(copies) == 1 and copies[0].read_text() == example.read_text()
-    told = tomllib.loads(existing.read_text())
+    assert len(copies) == 1 and copies[0].read_text() == before[0]
+    copies = list(tmp_path.glob('weightroom.env.before-behind-proxy-*'))  # the plain keys' old values too
+    assert len(copies) == 1 and copies[0].read_text() == before[1]
+    told = read_file(existing)
     assert (told['host'], told['secure'], told['trusted_proxies']) == ('127.0.0.1', True, ['127.0.0.1'])
     assert told['port'] == 8440 and told['turnstile']['host'] == '0.0.0.0'
 

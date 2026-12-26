@@ -10,11 +10,12 @@ from loadcoach.setting_catalog import validate_values, validate
 from loadcoach.settings import nested_value, with_changes, written
 from voice.speech import Speech
 from test_app import fake_llama_server
+from settings_files import write_settings
 
 
 def test_followed_nested_tuning_freezes_restart_fields_and_keeps_paths(tmp_path):
     path = tmp_path / 'voice.toml'
-    path.write_text(written({'recognition': {'encoder': '/owner/model', 'threads': 2, 'trailing_silence_ms': 800},
+    write_settings(path, written({'recognition': {'encoder': '/owner/model', 'threads': 2, 'trailing_silence_ms': 800},
                              'synthesis': {'model': '/owner/tts', 'workers': 2}}))
     settings, following = with_changes('voice', path)
     changed = {'recognition.threads': 4, 'recognition.trailing_silence_ms': 1500, 'synthesis.workers': 3}
@@ -92,9 +93,9 @@ def test_real_example_and_default_files_validate_together(tmp_path, program):
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / 'settings'
     (tmp_path / 'defaults').mkdir()
-    for destination, source in ((tmp_path / (program + '.toml'), root / 'examples' / (program + '.toml')),
-                                (tmp_path / 'defaults' / (program + '.toml'), root / 'defaults' / (program + '.toml'))):
-        destination.write_text(source.read_text())
+    # The example as the installer writes it for a machine: its plain keys in the .env beside it.
+    write_settings(tmp_path / (program + '.toml'), (root / 'examples' / (program + '.toml')).read_text())
+    (tmp_path / 'defaults' / (program + '.toml')).write_text((root / 'defaults' / (program + '.toml')).read_text())
     values, _ = with_changes(program, tmp_path / (program + '.toml'))
     validate_values(program, values)
 
@@ -104,8 +105,8 @@ def test_voice_follower_reaches_its_named_node_through_the_real_control_node(fak
     from test_app import GROUPS, gateway, add_user
     groups = {**GROUPS, 'follower': Group(can=frozenset({'follow-settings'}))}
     path = tmp_path / 'voice.toml'
-    path.write_text('[recognition]\nthreads = 2\ntrailing_silence_ms = 800\n')
-    (tmp_path / 'loadcoach.toml').write_text('machine_name = "compute"\n')
+    write_settings(path, '[recognition]\nthreads = 2\ntrailing_silence_ms = 800\n')
+    write_settings(tmp_path / 'loadcoach.toml', 'machine_name = "compute"\n')
     settings, following = with_changes('voice', path)
     with gateway(fake_llama_server, groups=groups, database=str(tmp_path / 'core.db')) as api:
         admin = add_user(api, 'owner', 'admin')

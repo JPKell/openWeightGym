@@ -6,6 +6,7 @@ from loadcoach.log import Log, SENT_KEPT
 from loadcoach.setting_catalog import changeable_for, validate
 from loadcoach.settings import Changes, laid_over, live
 from test_app import add_user, fake_llama_server, gateway
+from settings_files import write_settings
 
 
 def test_control_node_event_retention_is_read_again_at_each_prune(tmp_path, monkeypatch):
@@ -31,7 +32,7 @@ def test_control_node_event_retention_is_read_again_at_each_prune(tmp_path, monk
 
 def test_forwarding_nodes_ignore_retired_overrides_without_deleting_them(tmp_path):
     path = tmp_path / 'loadcoach.toml'
-    path.write_text('front = "http://control:8442"\nkeep_days = 3\n')
+    write_settings(path, 'front = "http://control:8442"\nkeep_days = 3\n')
     changes = Changes(tmp_path / 'loadcoach.db')
     try:
         changes.put('loadcoach', 'keep_days', 999, 'owner')
@@ -40,7 +41,7 @@ def test_forwarding_nodes_ignore_retired_overrides_without_deleting_them(tmp_pat
         assert changes.of('loadcoach')['keep_days'] == 999
         assert 'keep_days' not in changeable_for('loadcoach', vars(config))
         assert laid_over({'front': 'http://control', 'keep_days': 3}, {'keep_days': 999}, 'loadcoach')['keep_days'] == 3
-        path.write_text('keep_days = 3\n')
+        write_settings(path, 'keep_days = 3\n')
         standalone = load_config(path)
         assert standalone.keep_days == 999
         assert changeable_for('loadcoach', vars(standalone))['keep_days'] == 'now'

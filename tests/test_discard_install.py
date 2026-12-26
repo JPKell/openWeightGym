@@ -10,6 +10,7 @@ import sys
 import pytest
 
 from test_setup_recovery import ROOT, one_function, script_functions, shell
+from settings_files import write_settings
 
 
 spec = importlib.util.spec_from_file_location("discard_install", ROOT / "scripts/discard-install.py")
@@ -38,7 +39,7 @@ def pending(tmp_path):
         "services=loadcoach,spotter,voice\ntopology=compute\nstrata=install\nsdcpp=install\n"
         "audiocpp=install\nllama=source\nvoice=1\ncreated_dir=1\n")
     (root / "settings").mkdir()
-    (root / "settings/loadcoach.toml").write_text('host="127.0.0.1"\n')
+    write_settings(root / "settings/loadcoach.toml", 'host="127.0.0.1"\n')
     for name in ("models", "keys", "data", ".venv", ".python", ".tools"):
         folder(root, name, "keep shared files")
     return root
@@ -98,8 +99,7 @@ def test_active_release_without_manifest_is_kept(pending, reference):
     if reference == "current":
         (pending / "runtimes/strata/current").symlink_to(active)
     else:
-        (pending / "settings/loadcoach.toml").write_text(
-            '[engines.strata]\nenabled=true\nexecutable="runtimes/strata/releases/active-cuda/build/strata"\n')
+        write_settings(pending / "settings/loadcoach.toml", '[engines.strata]\nenabled=true\nexecutable="runtimes/strata/releases/active-cuda/build/strata"\n')
     cleanup.discard(pending, apply=True)
     assert active.is_dir()
 
@@ -130,7 +130,7 @@ def test_unselected_engine_and_malformed_settings_are_not_removed(pending):
     checkpoint = pending / ".install-receipt"
     checkpoint.write_text(checkpoint.read_text().replace("strata=install", "strata=keep"))
     assert partial not in cleanup.partial_builds(pending, receipt(pending))
-    (pending / "settings/loadcoach.toml").write_text("not valid toml")
+    write_settings(pending / "settings/loadcoach.toml", "not valid toml")
     original = checkpoint.read_bytes()
     with pytest.raises(ValueError):
         cleanup.discard(pending, apply=True)

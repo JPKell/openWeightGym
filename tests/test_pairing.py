@@ -18,6 +18,8 @@ from turnstile.app import load_settings as turnstile_settings
 from weightroom import pairing
 from weightroom.app import Settings, build_app
 from test_weightroom import desk, sign_in  # noqa: F401
+from settings_files import write_settings
+from loadcoach.suite_settings import read_file
 
 FRONT_ONLY = '''compute = "http://127.0.0.1:9442"
 spotter = ""
@@ -38,7 +40,7 @@ def console(tmp_path):
     (tmp_path / "keys" / "machine.key").write_text("the-machine-key\n")
     (tmp_path / "keys" / "weightroom.key").write_text("lc_front\n")
     config = tmp_path / "settings" / "weightroom.toml"
-    config.write_text(FRONT_ONLY)
+    write_settings(config, FRONT_ONLY)
     return config
 
 
@@ -59,7 +61,7 @@ def test_a_code_works_once_however_it_is_typed_and_only_while_in_date(tmp_path):
 def test_the_first_node_is_a_peer_named_for_itself_with_the_existing_key(console):
     joined = pairing.join(console, "10.0.0.5", "gpu-box")
     assert joined == {"name": "gpu-box", "machine_key": "the-machine-key", "changed": True}
-    told = tomllib.loads(console.read_text())
+    told = read_file(console)
     assert "compute" not in told and "spotter" not in told  # the loopback placeholder is commented out
     assert "replaced by [machines.gpu-box]" in console.read_text()
     assert told["machines"]["gpu-box"] == {"compute": "http://10.0.0.5:8442", "spotter": "http://10.0.0.5:8444",
@@ -74,15 +76,15 @@ def test_the_first_node_is_a_peer_named_for_itself_with_the_existing_key(console
 
 
 def test_further_nodes_get_a_name_and_a_key_of_their_own(console):
-    (console.parent / "loadcoach.toml").write_text('port = 9442\n')  # this console runs a GPU node of its own
-    console.write_text(FRONT_ONLY.replace('spotter = ""', 'spotter = "http://127.0.0.1:9444"'))
+    write_settings(console.parent / "loadcoach.toml", 'port = 9442\n')  # this console runs a GPU node of its own
+    write_settings(console, FRONT_ONLY.replace('spotter = ""', 'spotter = "http://127.0.0.1:9444"'))
     first = pairing.join(console, "10.0.0.6", "GPU Box!")
     second = pairing.join(console, "10.0.0.7", "gpu-box")
     assert (first["name"], second["name"]) == ("gpu-box", "gpu-box-2")
     assert first["machine_key"] != second["machine_key"] != "the-machine-key"
     key = console.parent.parent / "keys" / "machines" / "gpu-box.key"
     assert key.read_text().strip() == first["machine_key"] and stat.S_IMODE(key.stat().st_mode) == 0o600
-    told = tomllib.loads(console.read_text())
+    told = read_file(console)
     assert told["compute"] == "http://127.0.0.1:9442"  # the console's own node is left alone
     assert told["machines"]["gpu-box"] == {"compute": "http://10.0.0.6:8442", "spotter": "http://10.0.0.6:8444",
                                            "machine_key_file": "../keys/machines/gpu-box.key"}
@@ -91,16 +93,16 @@ def test_further_nodes_get_a_name_and_a_key_of_their_own(console):
 
 
 def test_repair_moves_a_colliding_legacy_key_without_replacing_front_auth(console):
-    console.write_text(FRONT_ONLY + '''
+    write_settings(console, FRONT_ONLY + '''
 [machines.weightroom]
 compute = "http://10.0.0.6:8442"
 machine_key_file = "../keys/weightroom.key"
 ''')
-    (console.parent / "loadcoach.toml").write_text("port = 9442\n")
+    write_settings(console.parent / "loadcoach.toml", "port = 9442\n")
     joined = pairing.join(console, "10.0.0.6")
     assert joined["name"] == "weightroom" and joined["machine_key"] != "lc_front" and joined["changed"]
     assert (console.parent.parent / "keys/weightroom.key").read_text() == "lc_front\n"
-    assert tomllib.loads(console.read_text())["machines"]["weightroom"]["machine_key_file"] == "../keys/machines/weightroom.key"
+    assert read_file(console)["machines"]["weightroom"]["machine_key_file"] == "../keys/machines/weightroom.key"
     backup = next(console.parent.glob("weightroom.toml.before-pairing-*"))
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
 
@@ -150,7 +152,7 @@ def test_pairing_over_http_gives_the_key_once_and_turns_away_guessing(console, m
             node.post("/pair", json={"code": "WXYZ-WXYZ"})
         assert node.post("/pair", json={"code": "WXYZ-WXYZ"}).status_code == 429
         assert node.post("/pair", content=b"not json").status_code in (400, 429)
-    assert tomllib.loads(console.read_text())["machines"]["gpu-box"]["compute"] == "http://10.0.0.5:8442"
+    assert read_file(console)["machines"]["gpu-box"]["compute"] == "http://10.0.0.5:8442"
     machine = turnstile_settings(console).machines['gpu-box']
     assert (machine['wake_mac'], machine['wake_address']) == ('00:11:22:33:44:55', '10.0.0.255')
     assert not pairing.join(console, '10.0.0.5')['changed']  # older installers preserve Wake
@@ -169,7 +171,7 @@ def test_invalid_wake_details_do_not_change_settings_or_keys(console, values):
 
 
 def test_legacy_pairing_saves_wake_for_the_legacy_node(console):
-    console.write_text(FRONT_ONLY.replace('127.0.0.1:9442', '10.0.0.5:8442'))
+    write_settings(console, FRONT_ONLY.replace('127.0.0.1:9442', '10.0.0.5:8442'))
     pairing.join(console, '10.0.0.5', wake_mac='00:11:22:33:44:55', wake_address='10.0.0.255')
     machine = turnstile_settings(console).machines[LEGACY]
     assert (machine['wake_mac'], machine['wake_address']) == ('00:11:22:33:44:55', '10.0.0.255')
@@ -179,7 +181,7 @@ def test_voice_pairing_supplies_a_scoped_front_key_and_updates_gateway_routing(c
     from loadcoach.users import Users
     shutil.copytree(Path(__file__).parents[1] / "settings/defaults", console.parent / "defaults")
     gateway = console.parent / "voice-gateway.toml"
-    gateway.write_text('voice = "http://127.0.0.1:9445"\n')
+    write_settings(gateway, 'voice = "http://127.0.0.1:9445"\n')
     restarts = []
     monkeypatch.setattr(pairing, "restart_later", lambda *units, **kwargs: restarts.append(units) or True)
     unavailable = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(503)), base_url="http://front")
@@ -197,7 +199,7 @@ def test_voice_pairing_supplies_a_scoped_front_key_and_updates_gateway_routing(c
     finally:
         users.db.close()
     assert key != "the-machine-key" and 8445 in turnstile_settings(console).ports
-    assert tomllib.loads(gateway.read_text())["voice"] == "http://10.0.0.5:8445"
+    assert read_file(gateway)["voice"] == "http://10.0.0.5:8445"
     assert restarts == [(("turnstile.service", "voice-gateway.service", "weightroom.service"),)]
 
 
@@ -219,13 +221,13 @@ def test_a_console_behind_its_proxy_pairs_through_https_and_hands_out_its_networ
                     client=("127.0.0.1", 50000), base_url="https://console.example") as node:
         answer = node.post("/pair", json={"code": code, "name": "gpu-box", "address": "10.0.0.5"})
     assert answer.status_code == 200 and answer.json()["front"] == "http://10.0.0.2:8442"
-    assert tomllib.loads(console.read_text())["machines"]["gpu-box"]["compute"] == "http://10.0.0.5:8442"
+    assert read_file(console)["machines"]["gpu-box"]["compute"] == "http://10.0.0.5:8442"
 
 
 def test_pair_command_needs_the_proxy_address_for_a_loopback_console(console):
     from typer.testing import CliRunner
     from weightroom.app import cli
-    console.write_text('host = "127.0.0.1"\n' + FRONT_ONLY)
+    write_settings(console, 'host = "127.0.0.1"\n' + FRONT_ONLY)
     refused = CliRunner().invoke(cli, ["--config", str(console), "pair"])
     assert refused.exit_code != 0 and "--url" in refused.output
     made = CliRunner().invoke(cli, ["--config", str(console), "pair", "--url", "https://console.example/"])

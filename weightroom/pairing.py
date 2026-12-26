@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 from loadcoach.log import LEGACY
 from loadcoach.setting_names import comment_out
 from loadcoach.suite_settings import read_file
+from loadcoach import suite_settings
 from weightroom.settings_file import save_settings, set_toml_value
 
 ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"  # no 0 and O, no 1, I and L
@@ -194,6 +195,8 @@ def join(settings_path: Path, address: str, wanted: str = "", voice: bool = Fals
         key_file.touch(mode=0o600)
         key_file.write_text(secrets.token_urlsafe(32) + "\n")
     changed = save_settings(settings_path, text, "pairing")
+    if none_yet and not legacy:  # the loopback spotter placeholder was replaced by the node's own table
+        changed = suite_settings.forget(settings_path, [("spotter",)]) or changed
     gateway = folder / "voice-gateway.toml"
     if primary and gateway.is_file():
         voice_text = set_toml_value(gateway.read_text(), "voice", f"http://{host}:8445")

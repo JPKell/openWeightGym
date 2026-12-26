@@ -23,6 +23,7 @@ from test_two_machines import Two
 from test_weightroom import desk, sign_in  # noqa: F401
 from turnstile.app import Settings as FrontConfig, build_app as build_front
 from weightroom import web_console
+from settings_files import write_settings
 
 
 def told(**units) -> dict:
@@ -119,9 +120,9 @@ def test_front_reads_loadcoachs_settings_file_or_lists_every_engine_as_missing(t
     program = tmp_path / "llama-server"
     program.write_text("#!/bin/sh\n")
     program.chmod(0o755)
-    (tmp_path / "loadcoach.toml").write_text(f'llama_server = "{program}"\n')
+    write_settings(tmp_path / "loadcoach.toml", f'llama_server = "{program}"\n')
     assert by_id(components.engines_from_settings(tmp_path / "loadcoach.toml"))["llama_cpp"]["installed"] is True
-    (tmp_path / "loadcoach.toml").write_text('[engines.strata]\nenabled = "yes"\n')
+    write_settings(tmp_path / "loadcoach.toml", '[engines.strata]\nenabled = "yes"\n')
     unreadable = components.engines_from_settings(tmp_path / "loadcoach.toml")
     assert all(row["installed"] is None and "could not be read" in row["why"] for row in unreadable)
 
