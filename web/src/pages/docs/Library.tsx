@@ -105,7 +105,7 @@ export function Category({ section, number }: { section: DocSection; number: str
 
 /** A small capitalised label above a rail list. */
 export function RailLabel({ children }: { children: ReactNode }) {
-  return <div className="mb-3 text-[.65rem] font-semibold tracking-widest text-text-muted">{children}</div>;
+  return <div className="mb-3 text-0-65rem font-semibold tracking-widest text-text-muted">{children}</div>;
 }
 
 /** A link in the article's side rail; the current page is marked. */

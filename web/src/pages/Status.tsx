@@ -64,7 +64,7 @@ function Lane({ label, id, rows, live, query }: { label: string; id: string; row
   const shown = rows.filter((row) => searchOf(row.id, row.model, row.user, row.machine).includes(query));
   return (
     <Card title={label} className="min-w-0">
-      <div id={`current-requests-${id}`} className="max-h-[22rem] overflow-auto">
+      <div id={`current-requests-${id}`} className="max-h-22rem overflow-auto">
         <table id={id === 'processing' ? 'requests' : undefined} aria-label={label} className="w-full border-collapse text-sm">
           <thead className="sticky top-0 bg-surface-raised">
             <tr className="border-b border-border text-left">
@@ -309,7 +309,7 @@ export function Status() {
             <h2 className="text-lg font-semibold">Capacity &amp; loaded models</h2>
             {data.nodes.length > 0 && (data.may.drain || data.may.clear || data.may.unload) && <Controls data={data} onTyping={setTyping} />}
           </div>
-          <div id="status-capacity" className="mb-4 grid items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div id="status-capacity" className="mb-4 grid items-start gap-3 xl:grid-cols-status-1">
             <Card title="Node capacity" className="min-w-0">
               {data.nodes.map((node) => <Capacity key={node.name} node={node} query={needle} />)}
               {!data.nodes.length && <p className="text-text-muted">No compute nodes have reported to the control node yet.</p>}

@@ -281,7 +281,7 @@ function LlmModel({ view, model, build, fileHref, notice, setNotice, act, prefer
             title={view.measure.busy ? 'Measuring is under way; see the Models list.' : !view.measure.nodes.length ? 'Every copy has its memory measured at its minimum and maximum context.'
               : `Loads it in turn at its minimum and maximum context on ${view.measure.nodes.join(', ')}, unloading idle models as needed. A live request pauses measuring.`}>Measure memory</Button>}>
           <FileFacts view={view} model={model} />
-          <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-[12rem_1fr]">
+          <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-label-12rem-fr">
             <dt className="text-text-muted">Fingerprint</dt>
             <dd className="m-0 break-all">{view.model.fingerprint ? <a href={`/fingerprints?start=${view.model.fingerprint}`}><code>{view.model.fingerprint}</code></a> : 'Not available'}</dd>
             {view.model.sha256 && <><dt className="text-text-muted">File SHA-256</dt><dd className="m-0 break-all"><code>{view.model.sha256}</code></dd></>}
@@ -361,7 +361,7 @@ function FileFacts({ view, model }: { view: LlmView; model: ModelEntry }) {
   return (
     <div className="mb-3">
       {!told && <p className="text-danger">{view.unread || 'The file could not be read.'}</p>}
-      <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-[10rem_1fr_10rem_1fr]">
+      <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-model-configuration-1">
         {rows.map(([term, value]) => <div key={term} className="contents"><dt className="text-text-muted">{term}</dt><dd className="m-0">{value}</dd></div>)}
       </dl>
       {told && (

@@ -4,7 +4,8 @@
 @import "@jpkell/tokens/tailwind.css";
 @import "@jpkell/tokens/apps/weight-room.css";
 @import "@jpkell/ui/ui.css";
-/* No colours, sizes or fonts here: tokens only (UI-001). */
+@import "./layout.css";
+/* No colours, sizes or fonts here: tokens only (UI-001); the console's layout sizes are named in layout.css. */
 
 /* Account-wide accessibility choices (My account → Appearance), set on <html> by the console's frame. */
 :root[data-text-size='large'] { font-size: 18px; }

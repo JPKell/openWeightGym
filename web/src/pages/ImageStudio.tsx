@@ -516,7 +516,7 @@ export function ImageStudio() {
 
   const tools = (
     <aside className="ig-tools min-w-0" aria-label="Model and creative tools" {...region('tools')}>
-      <div className={cn(band === 'medium' && 'grid grid-cols-[1fr_2fr] items-center gap-x-3.5 gap-y-1.5')}>
+      <div className={cn(band === 'medium' && 'grid grid-cols-fr-1-2 items-center gap-x-3.5 gap-y-1.5')}>
         <span className={cn(overline, 'col-span-full')}>01 / Your model</span>
         <label htmlFor="mw-model" className="mt-2 block text-sm font-semibold">Image model</label>
         <NativeSelect id="mw-model" name="model" form="mw-form" required value={modelName} onChange={(event) => chooseModel(event.target.value)}
@@ -572,7 +572,7 @@ export function ImageStudio() {
       </div>
       <div id="mw-canvas" hidden={!(one || showing)} tabIndex={-1} data-preview={String(Boolean(showing))}
         style={gallery ? { height: galleryHeight } : undefined}
-        className={cn('relative flex items-center justify-center overflow-hidden bg-surface-sunken', gallery ? 'order-0 shrink-0 rounded-lg' : band === 'narrow' ? 'h-[310px] min-h-60' : 'h-[clamp(300px,35vw,510px)] min-h-80',
+        className={cn('relative flex items-center justify-center overflow-hidden bg-surface-sunken', gallery ? 'order-0 shrink-0 rounded-lg' : band === 'narrow' ? 'h-310px min-h-60' : 'h-preview min-h-80',
           original && !showing && 'items-start justify-start overflow-auto')}>
         <img id="mw-large" hidden={!(one || showing)} src={largeSrc} alt={showing ? 'Current generation preview' : 'Selected generated image'}
           className={cn(original && !showing ? 'max-w-none' : 'size-full object-contain', sideBySide && 'w-1/2')} />
@@ -622,7 +622,7 @@ export function ImageStudio() {
       </div>
       <details className={cn('ig-result-details px-3 pb-3', gallery && 'order-4 px-0')} hidden={Boolean(showing)}>
         <summary className="cursor-pointer text-sm">Image details & reproducibility</summary>
-        <dl id="mw-result-settings" className="mb-2 mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm [overflow-wrap:anywhere] min-[751px]:grid-cols-3">
+        <dl id="mw-result-settings" className="mb-2 mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm [overflow-wrap:anywhere] bp751:grid-cols-3">
           {facts.map(([key, value]) => (
             <div key={key} className={cn('min-w-0', /prompt/i.test(key) && 'ig-fact-wide col-span-full')}>
               <dt className="text-xs font-medium text-text-muted">{key}</dt><dd className="m-0">{value}</dd>
@@ -635,7 +635,7 @@ export function ImageStudio() {
   );
 
   const compose = (
-    <section className="ig-compose min-w-0 rounded-lg border border-border bg-surface p-4 min-[751px]:p-5" aria-label="Prompt editor" {...region('compose')}>
+    <section className="ig-compose min-w-0 rounded-lg border border-border bg-surface p-4 bp751:p-5" aria-label="Prompt editor" {...region('compose')}>
       <div id="mw-prompt-editor" hidden={resizing}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className={overline}>02 / Describe your image</span>
@@ -684,12 +684,12 @@ export function ImageStudio() {
         </div>
         {resizeSource && (
           <div id="mw-resize-source" className="mt-3 flex items-center gap-4">
-            <img id="mw-resize-image" src={imageURL(resizeSource.id)} alt="Source for AI detail resizing" className="h-[75px] w-[90px] rounded-md bg-surface-sunken object-contain" />
+            <img id="mw-resize-image" src={imageURL(resizeSource.id)} alt="Source for AI detail resizing" className="h-75px w-90px rounded-md bg-surface-sunken object-contain" />
             <div><strong id="mw-resize-name" className="text-sm">{resizeSource.filename || 'Selected image'}</strong>
               <p id="mw-resize-source-size" className="m-0 text-sm text-text-muted">{resizeSource.width} × {resizeSource.height}</p></div>
           </div>
         )}
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2 min-[576px]:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-2 bp576:grid-cols-3">
           <div>
             <label htmlFor="mw-resize-scale" className="mb-1 block text-sm font-semibold">Resize</label>
             <select id="mw-resize-scale" className={cn(field, 'w-full')} value={resize.scale} onChange={(event) => {
@@ -902,7 +902,7 @@ export function ImageStudio() {
           <input id="mw-sweep-enabled" type="checkbox" className="size-4 accent-highlight" checked={sweep.enabled} onChange={(event) => setSweep((now) => ({ ...now, enabled: event.target.checked }))} />
           Enable parameter sweep
         </label>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 min-[576px]:grid-cols-[5fr_7fr]">
+        <div className="grid grid-cols-1 gap-2 bp576:grid-cols-fr-5-7">
           <div>
             <label htmlFor="mw-sweep-axis" className="mb-1 block text-sm font-semibold">Vary</label>
             <select id="mw-sweep-axis" className={cn(field, 'w-full')} value={sweep.axis} onChange={(event) => setSweep((now) => ({ ...now, axis: event.target.value }))}>
@@ -951,7 +951,7 @@ export function ImageStudio() {
           reset={`${chosen.join()}:${escapes}`} onConfirm={() => void safe(() => deleteImages(chosen))()} />
       </form>
       <div id="mw-thumbnails" ref={rail} role="list" aria-label="Generated images" style={gallery ? { maxHeight: galleryHeight } : undefined}
-        className={cn('grid gap-3', gallery ? 'grid-cols-[minmax(0,1fr)] gap-2 overflow-y-auto p-0.5' : band === 'narrow' ? 'grid-cols-2' : 'grid-cols-4')}>
+        className={cn('grid gap-3', gallery ? 'grid-cols-1 gap-2 overflow-y-auto p-0.5' : band === 'narrow' ? 'grid-cols-2' : 'grid-cols-4')}>
         {images.map((row) => {
           const title = `${row.filename || 'Generated image'} · ${row.width} × ${row.height} · seed ${row.metadata?.seed ?? 'unknown'}`;
           const pressed = !showing && row.id === current;
@@ -960,7 +960,7 @@ export function ImageStudio() {
               <button type="button" className={cn('mw-thumb flex w-full flex-col gap-1 rounded-md border border-border bg-surface p-1 text-left', pressed && 'outline outline-2 outline-offset-2 outline-highlight')}
                 data-id={row.id} title={title} aria-label={title} aria-pressed={pressed} onClick={() => choose(row.id)}>
                 <img src={imageURL(row.id)} alt={`Image, seed ${row.metadata?.seed ?? 'unknown'}`} loading="lazy"
-                  className={cn('w-full rounded object-cover', gallery ? 'aspect-square' : 'aspect-[4/3]')} />
+                  className={cn('w-full rounded object-cover', gallery ? 'aspect-square' : 'aspect-4/3')} />
                 <span data-title className={cn('truncate text-xs font-semibold', gallery && 'hidden')}>
                   {(favorites.includes(row.id) ? '★ ' : '') + (row.metadata?.settings?.detail_resize ? 'AI detail resize' : 'Generated image')}
                 </span>
@@ -992,7 +992,7 @@ export function ImageStudio() {
   );
 
   const libraryDialog = (resizeChoice: boolean) => (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3.5">
+    <div className="grid grid-cols-tiles-130px gap-3.5">
       {(data?.references ?? []).map((row) => (
         <div key={row.id} className="flex flex-col gap-1">
           <button type="button" className="rounded-md border border-border p-1 text-left hover:bg-surface-sunken" onClick={() => {
@@ -1003,7 +1003,7 @@ export function ImageStudio() {
             }
             setDialog(null);
           }}>
-            <img src={imageURL(row.id)} alt={row.filename} className="h-[90px] w-full object-contain" />
+            <img src={imageURL(row.id)} alt={row.filename} className="h-90px w-full object-contain" />
             <span className="block truncate text-sm">{row.filename}</span>
           </button>
           <a href={`${imageURL(row.id, 'content')}?download=1`} className="text-sm">Download</a>
@@ -1018,7 +1018,7 @@ export function ImageStudio() {
     toolkit: ['Creative toolkit', (
       <>
         <p className="text-sm text-text-muted">Additional tools planned for this workspace. They will appear when their model and runtime support is available.</p>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 min-[751px]:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 bp751:grid-cols-2">
           {PROPOSED.map(([name, description]) => (
             <div key={name} className="rounded-md border border-border p-3">
               <div className="flex justify-between gap-2"><strong>{name}</strong><Badge>Proposed</Badge></div>
@@ -1064,7 +1064,7 @@ export function ImageStudio() {
       </div>
       {gallery && header}
       <dialog id="mw-dialog" ref={dialogRef} aria-labelledby="mw-dialog-title" onClose={() => setDialog(null)}
-        className="m-auto max-h-[90dvh] w-[min(780px,calc(100vw-2rem))] rounded-lg border border-border bg-surface p-4 text-text backdrop:bg-black/50">
+        className="m-auto max-h-90dvh w-dialog-md rounded-lg border border-border bg-surface p-4 text-text backdrop:bg-black/50">
         <div className="flex items-start justify-between gap-2">
           <h3 id="mw-dialog-title" className="m-0 text-base font-semibold">{dialog ? dialogs[dialog][0] : ''}</h3>
           <Button variant="ghost" aria-label="Close" onClick={() => setDialog(null)}>×</Button>

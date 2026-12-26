@@ -105,7 +105,7 @@ function Fleet({ data, scores, controls }: { data: MeasurementsPayload; scores: 
       </section>
       {controls}
       <Card title="Recorded measurements" actions={<span className="text-sm text-text-muted" data-matrix-count>{matrix.rows.length} models</span>}>
-        <div ref={viewport} id="benchmark-resource-table" className="max-h-[40rem] overflow-auto" role="region" aria-label="Scrollable fleet measurements" tabIndex={0}>
+        <div ref={viewport} id="benchmark-resource-table" className="max-h-40rem overflow-auto" role="region" aria-label="Scrollable fleet measurements" tabIndex={0}>
           <table className="w-max min-w-full border-collapse text-sm">
             <caption className="sr-only">{measured.name} by model and compute node</caption>
             <thead><tr className="text-left">
@@ -121,7 +121,7 @@ function Fleet({ data, scores, controls }: { data: MeasurementsPayload; scores: 
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} data-measurement-row data-model={row.id} className="border-t border-border">
-                  <th scope="row" className="sticky left-0 z-10 max-w-[16rem] bg-surface px-2 py-2 text-left font-semibold break-words">
+                  <th scope="row" className="sticky left-0 z-10 max-w-16rem bg-surface px-2 py-2 text-left font-semibold break-words">
                     <a href={`/models/${encodeURIComponent(row.id)}`}>{row.id}</a>
                     <Sub>{row.engine && `${row.engine} · `}{row.quant && `${row.quant} · `}{row.placements} node{row.placements === 1 ? '' : 's'}</Sub>
                   </th>
@@ -197,7 +197,7 @@ export function NodeMeasurements() {
         <>
           {data.catalogue_warning && <Alert tone="warning" title={data.catalogue_warning} />}
           {data.inventory_warning && <Alert tone="warning" title={data.inventory_warning} />}
-          <section aria-label="Node measurement summary" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+          <section aria-label="Node measurement summary" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div id="node-total"><StatTile label="Compute nodes" value={data.matrix.nodes.length} /></div>
             <div id="model-total"><StatTile label="Unique models" value={data.matrix.rows.length} /><Sub>This model type</Sub></div>
             <div id="coverage-total" title={`${data.matrix.current} of ${data.matrix.total} model + node + test combinations have current evidence`}>

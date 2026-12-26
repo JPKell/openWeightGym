@@ -73,7 +73,7 @@ export function FilePage() {
         <StatTile label="Trained context" value={facts.trained_context ? facts.trained_context.toLocaleString('en-US') : 'Not stated'} unit={facts.trained_context ? 'tokens' : 'Not available in metadata'} />
         <StatTile label="Used by" value={using.length} unit={direct.length ? 'Configured models · protected' : through.length ? 'Through node copies' : 'No configured models'} />
       </div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)]">
+      <div className="grid gap-4 xl:grid-cols-file-page-1">
         <div className="flex flex-col gap-4">
           <Card title="File record">
             <dl className="m-0 grid gap-2 text-sm">
@@ -139,7 +139,7 @@ function Inside({ data }: { data: FileAnswer }) {
   const parity = facts.parity as { reason?: string } | undefined;
   return (
     <>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm" data-file-facts="">
+      <dl className="grid grid-cols-label-auto gap-x-4 gap-y-1 text-sm" data-file-facts="">
         {facts.conversion && fact('Conversion', `${facts.conversion}${parity?.reason ? ` · ${parity.reason}` : ''}`)}
         {fact('Name', facts.name || 'not said')}
         {fact('Size', facts.size_label || 'not said')}
@@ -161,7 +161,7 @@ function Inside({ data }: { data: FileAnswer }) {
             choices={[{ value: 'all', label: 'All groups' }, ...metadataGroups(told.metadata).map((one) => ({ value: one, label: one }))]} />
         </div>
         <p id="metadata-count" className="mb-2 text-sm text-text-muted" role="status" aria-live="polite">{search || group !== 'all' ? `${shown.length} / ${told.metadata.length} entries` : `${told.metadata.length} entries`}</p>
-        <div className="max-h-[32rem] overflow-auto">
+        <div className="max-h-32rem overflow-auto">
           <table id="metadata" aria-label="Metadata" className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border text-left">

@@ -35,7 +35,7 @@ export function VoiceDesktop() {
       <p className="mb-5 text-text-muted">
         A short setup guide for your desktop. Prefer to get straight to it? <a href="/voice">Open Voice in your browser.</a>
       </p>
-      <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 lg:grid-cols-rail-15rem">
         <nav aria-label="Setup steps" className="flex flex-col gap-2 lg:sticky lg:top-4">
           <span className="text-xs font-semibold tracking-wide text-text-muted">GETTING STARTED</span>
           {STEPS.map(([number, title, note, target]) => (

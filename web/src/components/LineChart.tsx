@@ -127,7 +127,7 @@ export function LineChart({ lines, begin, end, step, unit, zoom, onZoom, label, 
           ))}
         </ul>
       )}
-      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} className="block touch-none select-none overflow-visible text-[10px]"
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} className="block touch-none select-none overflow-visible text-10px"
         data-zoom={`${zoom[0]},${zoom[1]}`} aria-hidden="true"
         onPointerDown={(event) => {
           if (event.button !== 0) return;

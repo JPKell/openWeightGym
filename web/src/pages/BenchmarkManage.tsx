@@ -97,7 +97,7 @@ export function BenchmarkManage() {
             <StatTile label="IFEval" value="Installed" />
           </div>
           {bench ? (
-            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-rail-18rem">
               <Catalogue benchmarks={benchmarks} selected={bench.id} drafts={drafts} search={search} setSearch={setSearch}
                 choose={(id) => { setSaid(null); keepInAddress({ benchmark: id }); }} />
               <Editor key={bench.id} bench={bench} now={drafts[bench.id] ?? savedSettings(bench)} changed={bench.id in drafts} saving={saving}
@@ -125,7 +125,7 @@ function Catalogue({ benchmarks, selected, drafts, search, setSearch, choose }: 
       <Card title="Benchmarks">
         <div className="flex flex-col gap-3">
           <Input id="benchmark-search" type="search" aria-label="Find a benchmark" placeholder="Find a benchmark…" value={search} onChange={(event) => setSearch(event.target.value)} />
-          <nav aria-label="Choose a benchmark" className="flex max-h-[32rem] flex-col gap-3 overflow-y-auto">
+          <nav aria-label="Choose a benchmark" className="flex max-h-32rem flex-col gap-3 overflow-y-auto">
             {groups.filter(([, , visible]) => visible.length).map(([name, items, visible]) => (
               <section key={name} data-benchmark-group className="flex flex-col gap-1">
                 <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-text-muted">{name} <span className="font-normal">{items.length}</span></h3>
@@ -185,7 +185,7 @@ function Editor({ bench, now, changed, saving, change, discard, save, valueSearc
         </div>
         <Badge tone="info">Version {bench.version}</Badge>
       </header>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <div id="scoring-panel"><Card title="Score calculation">
           <div className="flex flex-col gap-2">
             <p className={`m-0 ${hint}`}>Define what a strong result means.</p>
@@ -226,7 +226,7 @@ function Editor({ bench, now, changed, saving, change, discard, save, valueSearc
           <div className="flex flex-col gap-2">
             <p className={`m-0 ${hint}`}>Click a value to insert it at the formula cursor.</p>
             <Input id="value-search" type="search" aria-label="Find a recorded value" placeholder="Find a value or unit…" value={valueSearch} onChange={(event) => setValueSearch(event.target.value)} />
-            <div className="flex max-h-[28rem] flex-col gap-3 overflow-y-auto">
+            <div className="flex max-h-28rem flex-col gap-3 overflow-y-auto">
               <Table id="benchmark-recorded-values" label="Recorded values" head={['Recorded value', 'Unit', 'Description']} empty="No matching recorded values.">
                 {recorded.map((value) => <Tr key={value.key}><Th className="whitespace-nowrap"><Insert name={value.key} insert={insert} /></Th><Td className="whitespace-nowrap">{value.unit}</Td><Td>{value.description}</Td></Tr>)}
               </Table>
@@ -257,7 +257,7 @@ const external = (href: string, children: ReactNode) => <a href={href} target="_
 function References() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <DisclosureCard id="benchmark-external" title="Third-party benchmarks" badge={<Badge tone="success">IFEval installed</Badge>} open={open} onToggle={setOpen}>
         <div className="flex flex-col gap-2">
           <p className={`m-0 ${hint}`}>The pinned IFEval dataset and official strict/loose checkers are included. Run it from Runs; no model judge or runtime download is needed. {external('https://github.com/google-research/google-research/tree/master/instruction_following_eval', 'Upstream source and dataset ↗')}</p>

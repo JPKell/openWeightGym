@@ -112,10 +112,10 @@ export function EventLog() {
             ]} />
           </div>
           {view === 'table' ? <EventTable page={data} open={open} preferences={preferences} hold={hold} /> : (
-            <div className="grid items-start gap-5 md:grid-cols-[minmax(14rem,.8fr)_minmax(0,1.4fr)] xl:grid-cols-[minmax(15rem,.8fr)_minmax(20rem,1.5fr)_minmax(20rem,1fr)]">
+            <div className="grid items-start gap-5 md:grid-cols-event-log-1 xl:grid-cols-event-log-2">
               <TraceList page={data} open={open} filtered={filtered} />
               <Timeline page={data} open={open} preferences={preferences} />
-              <aside aria-label="Selected event" className="min-w-0 md:col-span-2 xl:sticky xl:top-4 xl:col-span-1 xl:max-h-[calc(100vh-2rem)] xl:overflow-auto">
+              <aside aria-label="Selected event" className="min-w-0 md:col-span-2 xl:sticky xl:top-4 xl:col-span-1 xl:max-h-screen-less-2rem xl:overflow-auto">
                 <Inspector page={data} preferences={preferences} tell={setFeedback} />
               </aside>
             </div>
@@ -124,7 +124,7 @@ export function EventLog() {
       )}
       <div className="mt-6 flex flex-wrap items-start justify-between gap-6">
         <p id="log-feedback" role="status" aria-live="polite" className="mb-0 text-sm text-text-muted">{feedback}</p>
-        <details className="max-w-[32rem] text-sm">
+        <details className="max-w-32rem text-sm">
           <summary className="cursor-pointer font-semibold">About this evidence</summary>
           <p className="mt-2 text-text-muted">
             Counts and exports cover the latest matching events loaded here, up to the selected limit. Search covers retained event

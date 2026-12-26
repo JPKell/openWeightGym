@@ -24,7 +24,9 @@ update all matching uses.
 Preserve form names, IDs, data attributes, escaping and accessibility behavior.
 Use the suite's tokens and `@jpkell/ui` components for ordinary elements; do not introduce
 one-off styles or wrappers around every HTML tag. Keep unique diagrams and standalone clients
-within their own layouts.
+within their own layouts. No Tailwind arbitrary values (`w-[…]`, `min-[…]:`, UI-001): a layout size,
+grid template or breakpoint is named in [layout.css](web/src/layout.css) and used by its name
+(`max-h-28rem`, `grid-cols-rail-18rem`, `bp761:`); reuse a name that is there before adding one.
 
 ### Documentation maintenance
 

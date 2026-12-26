@@ -9,7 +9,7 @@ This file is how the app is built, served and extended.
 
 | Part | Where |
 |---|---|
-| The app | `web/`: Vite, React 19, TypeScript strict, Tailwind 4 with the suite tokens, `@jpkell/ui`, `@jpkell/icons`, `@jpkell/auth-client`, TanStack Query |
+| The app | `web/`: Vite, React 19, TypeScript strict, Tailwind 4 with the suite tokens (layout sizes named in `web/src/layout.css`, no arbitrary values), `@jpkell/ui`, `@jpkell/icons`, `@jpkell/auth-client`, TanStack Query |
 | Its pages | `web/src/pages/`, listed by address in `web/src/routes.tsx` |
 | The frame | `web/src/shell/`: categories, section rail, account menu, banner, node notices, connection notice, telemetry strip, mobile menu |
 | Hooks | `web/src/hooks/address.ts` (state kept in the address) and `polling.ts` (polling that pauses while hidden or while a draft is held) |

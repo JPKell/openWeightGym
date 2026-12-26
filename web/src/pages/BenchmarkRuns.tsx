@@ -63,7 +63,7 @@ function Nodes({ nodes, running }: { nodes: RunNode[]; running: number }) {
         <strong>{nodes.length} nodes visible · {running} running</strong>
         <ButtonLink primary href="#benchmark-choice">Set up a run</ButtonLink>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
+      <div className="grid grid-cols-tiles-14rem gap-3">
         {nodes.map((node) => {
           const [label, tone] = STATES[node.state] ?? [node.state, 'neutral'];
           return (
@@ -115,7 +115,7 @@ function History({ data, zone }: { data: RunsPayload; zone: (at: string | null) 
   return (
     <Card title="Run history">
       <div id="benchmark-history" className="flex flex-col gap-3">
-        <form className="grid grid-cols-[minmax(0,1fr)] items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_auto]"
+        <form className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-benchmark-runs-1"
           onSubmit={(event) => { event.preventDefault(); filter({ q: words.trim() }); }}>
           <Labelled id="history-search" label="Find a run">
             <Input id="history-search" type="search" placeholder="Model, test or reason…" value={words} onChange={(event) => setWords(event.target.value)} />

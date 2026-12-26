@@ -26,13 +26,13 @@ export function TraceList({ page, open, filtered }: { page: LogPage; open: Opene
       <p id="trace-count" className="border-b border-border px-card py-2 text-sm text-text-muted">
         {page.counts.traces} trace{page.counts.traces === 1 ? '' : 's'} · {page.counts.untraced} untraced event{page.counts.untraced === 1 ? '' : 's'}
       </p>
-      <div id="trace-choices" className="max-h-[49rem] overflow-auto">
+      <div id="trace-choices" className="max-h-49rem overflow-auto">
         {page.traces.map((choice: TraceChoice) => {
           const target = open(choice.event, 'timeline-title');
           return (
             <ViewLink key={`${choice.label}`} href={target.href} go={target.go} data-log-select aria-current={choice.active || undefined}
               className={cn('block border-b border-border p-4 text-text no-underline hover:bg-surface-sunken [overflow-wrap:anywhere]',
-                choice.active && 'bg-highlight-soft shadow-[inset_3px_0_var(--color-highlight)]')}>
+                choice.active && 'bg-highlight-soft shadow-edge')}>
               <span className="flex justify-between gap-2"><strong className="font-mono text-sm">{choice.label}</strong><Outcome event={choice.event} /></span>
               <span className="mt-2 block">{choice.event.model || `${choice.event.kind} activity`}</span>
               <span className="mt-1 block text-sm text-text-muted">{choice.count} matching event{choice.count === 1 ? '' : 's'} · {choice.event.user}</span>
@@ -78,7 +78,7 @@ export function Timeline({ page, open, preferences }: { page: LogPage; open: Ope
           const current = event.id === selected?.id;
           return (
             <li key={event.id} data-event-id={event.id} className="relative border-l border-border pb-6 pl-4 last:border-l-transparent last:pb-0">
-              <span aria-hidden className="absolute -left-[0.3rem] top-[0.9rem] size-[0.55rem] rounded-full bg-highlight" />
+              <span aria-hidden className="absolute -left-0-3rem top-0-9rem size-0-55rem rounded-full bg-highlight" />
               <ViewLink href={target.href} go={target.go} data-log-select aria-current={current || undefined}
                 className={cn('block rounded-md border p-3 text-text no-underline hover:bg-surface-sunken [overflow-wrap:anywhere]',
                   current ? 'border-highlight bg-highlight-soft' : 'border-border')}>
@@ -133,7 +133,7 @@ export function Inspector({ page, preferences, tell }: { page: LogPage; preferen
               <h4 className="mb-2 font-semibold text-text">Recorded details</h4>
               <dl id="detail-payload" className="m-0 grid gap-3">
                 {Object.entries(record.details).map(([key, value]) => (
-                  <div key={key} className="grid grid-cols-[minmax(6rem,.8fr)_minmax(0,1.2fr)] gap-2">
+                  <div key={key} className="grid grid-cols-evidence-1 gap-2">
                     <dt className="text-xs text-text-muted">{key}</dt><dd className="m-0 font-mono text-xs [overflow-wrap:anywhere]">{value}</dd>
                   </div>
                 ))}
@@ -142,7 +142,7 @@ export function Inspector({ page, preferences, tell }: { page: LogPage; preferen
             </div>
             <details id="log-raw" className="p-3">
               <summary className="cursor-pointer font-semibold">Raw event JSON</summary>
-              <pre id="detail-json" tabIndex={0} className="mt-3 mb-0 max-h-[22rem] overflow-auto whitespace-pre-wrap rounded-sm bg-surface-sunken p-3 text-xs [overflow-wrap:anywhere]">{json}</pre>
+              <pre id="detail-json" tabIndex={0} className="mt-3 mb-0 max-h-22rem overflow-auto whitespace-pre-wrap rounded-sm bg-surface-sunken p-3 text-xs [overflow-wrap:anywhere]">{json}</pre>
             </details>
             <div className="flex flex-wrap gap-2 border-t border-border p-3">
               <Button onClick={copy}>Copy JSON</Button>
@@ -172,10 +172,10 @@ export function EventTable({ page, open, preferences, hold }: { page: LogPage; o
     <Card title="All matching events" className="p-0 [&>header]:px-card [&>header]:pt-card">
       <p className="-mt-2 mb-2 px-card text-sm text-text-muted">Newest first. Double-click a row or follow its event link to open it in the Trace workspace.</p>
       <div id="event-list">
-        <div id="log-table-scroll" tabIndex={0} role="region" aria-label="AI event table" className="max-h-[calc(100vh-10rem)] overflow-auto">
-          <table id="log-table" className="w-full border-collapse text-[0.8125rem]">
+        <div id="log-table-scroll" tabIndex={0} role="region" aria-label="AI event table" className="max-h-below-header overflow-auto">
+          <table id="log-table" className="w-full border-collapse text-0-8125rem">
             <caption className="sr-only">All events in the current result window, newest first. Double-click a row, press Enter on a focused row, or follow its event link to open the Trace workspace.</caption>
-            <thead className="sticky top-0 z-[1] bg-surface">
+            <thead className="sticky top-0 z-1 bg-surface">
               <tr>{COLUMNS.map((label, index) => <th key={label} scope="col" aria-sort={index === 0 ? 'descending' : undefined}
                 className="whitespace-nowrap border-b border-border px-2 py-1 text-left text-xs font-semibold text-text-muted">{label}</th>)}</tr>
             </thead>
@@ -194,11 +194,11 @@ export function EventTable({ page, open, preferences, hold }: { page: LogPage; o
                       <span className="ml-2"><RecordLink event={event} /></span>
                     </td>
                     <td><Outcome event={event} /></td>
-                    <td><span className="block max-w-[12rem] truncate" title={event.model || 'No model'}>{event.model || 'No model'}</span></td>
+                    <td><span className="block max-w-12rem truncate" title={event.model || 'No model'}>{event.model || 'No model'}</span></td>
                     <td>{event.node}</td>
                     <td>{event.user}</td>
-                    <td><span className="block max-w-[22rem] truncate" title={event.summary}>{event.summary}</span></td>
-                    <td><span className="block max-w-[12rem] truncate font-mono text-xs" title={event.trace || '—'}>{event.trace || '—'}</span></td>
+                    <td><span className="block max-w-22rem truncate" title={event.summary}>{event.summary}</span></td>
+                    <td><span className="block max-w-12rem truncate font-mono text-xs" title={event.trace || '—'}>{event.trace || '—'}</span></td>
                   </tr>
                 );
               })}

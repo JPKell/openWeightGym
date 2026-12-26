@@ -29,7 +29,7 @@ export function ModelPicker({ models, value, onChange, id }: { models: ModelChoi
   const own = useId();
   const pickerId = id ?? own;
   return (
-    <div className="min-w-0 flex-[1_1_12rem]" data-chat-model>
+    <div className="min-w-0 grow shrink basis-12rem" data-chat-model>
       <label htmlFor={pickerId} className="sr-only">Model</label>
       <Combobox id={pickerId} value={value} onValueChange={onChange} placeholder="Choose a model" searchPlaceholder="Find a model" empty="No model matches."
         options={models.map((model) => ({ value: model.id, label: model.plugin ? `${model.id} · Plugin` : model.id }))} />
@@ -77,7 +77,7 @@ export function OptionsPanel({ prefix, options, change, status, plugin, open, se
           </div>
         ) : null}
         <div className="flex flex-wrap items-start gap-4">
-          {attachments ? <div className="min-w-0 flex-[2_1_16rem]">{attachments}</div> : null}
+          {attachments ? <div className="min-w-0 grow-2 shrink basis-16rem">{attachments}</div> : null}
           <div className="flex flex-wrap gap-4">
             <Checkbox id={`${prefix}-thinking`} label="Reasoning" checked={options.thinking} onCheckedChange={(thinking) => set({ thinking })} />
             {temporary?.shown ? <Checkbox id={`${prefix}-temporary`} label="Temporary" checked={temporary.checked} disabled={!temporary.change}

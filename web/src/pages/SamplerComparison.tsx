@@ -231,10 +231,10 @@ export function SamplerComparison() {
       </div>
     )}>
       <p className="mb-2 mt-0 text-sm text-text-muted">{hint}</p>
-      <fieldset id={`sc-${kind}s`} className="m-0 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3 gap-y-1 border-0 p-0">
+      <fieldset id={`sc-${kind}s`} className="m-0 grid grid-cols-tiles-140px gap-x-3 gap-y-1 border-0 p-0">
         <legend className="sr-only">{title} to try</legend>
         {all.map((value) => (
-          <label key={value} className="flex items-center gap-1.5 font-mono text-[13px] [overflow-wrap:anywhere]">
+          <label key={value} className="flex items-center gap-1.5 font-mono text-13px [overflow-wrap:anywhere]">
             <input type="checkbox" className="size-4 accent-highlight" name={kind} value={value} checked={chosen[kind].includes(value)}
               onChange={(event) => setChosen((now) => ({ ...now, [kind]: event.target.checked ? all.filter((one) => now[kind].includes(one) || one === value) : now[kind].filter((one) => one !== value) }))} />
             <span>{value}</span>
@@ -272,7 +272,7 @@ export function SamplerComparison() {
       {message.problem && <div id="sc-error" role="alert"><Alert tone="danger" title="Sampler comparison">{message.text}</Alert></div>}
       <p id="sc-status" role="status" aria-live="polite" className="m-0 text-sm text-text-muted">{message.problem ? '' : message.text}</p>
       <div id="sc-layout" data-wide={wide ? '' : undefined}
-        className={cn('grid items-start gap-4', wide ? 'grid-cols-1' : 'grid-cols-1 min-[1001px]:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]')}>
+        className={cn('grid items-start gap-4', wide ? 'grid-cols-1' : 'grid-cols-1 bp1001:grid-cols-rail-300px-380px')}>
         <form id="sc-form" ref={form} hidden={wide} noValidate className="flex min-w-0 flex-col gap-4" onSubmit={(event) => void run(event)}>
           <Card title="Prompt and settings">
             <p className="mb-3 mt-0 text-sm text-text-muted">Every combination uses these settings and the same seed, so only the sampler and scheduler differ.</p>
@@ -357,7 +357,7 @@ export function SamplerComparison() {
             </div>
           </Card>
         </form>
-        <div className={cn('min-w-0', !wide && 'min-[1001px]:sticky min-[1001px]:top-3')}>
+        <div className={cn('min-w-0', !wide && 'bp1001:sticky bp1001:top-3')}>
           <ComparisonGrid prefix="sc" store={STORE} run={job?.id ?? ''} varied={['scheduler', 'sampler']} captions={['sampler', 'scheduler']}
             lines={lines} active={next} progress={found?.progress} title="Results" help="Run a comparison or open an earlier one."
             tools={(

@@ -54,13 +54,13 @@ function Heatmap({ data, focus, onFocus }: { data: ResultsPayload; focus: string
       <div id="heatmap-panel" className="flex flex-col gap-2">
         <p className="m-0 flex flex-wrap justify-between gap-2 text-sm text-text-muted"><span>{models.length} models · {benchmarks.length} benchmarks</span>
           <span>Select a column to focus it; select a score to inspect its saved run.</span></p>
-        <div className="max-h-[36rem] overflow-auto" role="region" aria-label="Score table" tabIndex={0}>
+        <div className="max-h-36rem overflow-auto" role="region" aria-label="Score table" tabIndex={0}>
           <table id="benchmark-score-table" className="w-max min-w-full border-collapse text-sm" aria-label="Saved scores by model and benchmark">
             <thead>
               <tr>
                 <th scope="col" className="sticky top-0 left-0 z-20 bg-surface px-2 py-2 text-left">Model</th>
                 {benchmarks.map((bench) => (
-                  <th key={bench.id} scope="col" data-bench={bench.id} className={`sticky top-0 z-10 min-w-[75px] bg-surface px-2 py-2 text-left align-bottom ${bench.id === focus ? 'text-highlight' : ''}`}>
+                  <th key={bench.id} scope="col" data-bench={bench.id} className={`sticky top-0 z-10 min-w-75px bg-surface px-2 py-2 text-left align-bottom ${bench.id === focus ? 'text-highlight' : ''}`}>
                     <button type="button" className="text-left font-semibold" aria-pressed={bench.id === focus} onClick={() => onFocus(bench.id)}>{bench.name}</button>
                     <small className="block font-normal text-text-muted">{bench.score_unit}</small>
                   </th>
@@ -70,7 +70,7 @@ function Heatmap({ data, focus, onFocus }: { data: ResultsPayload; focus: string
             <tbody>
               {models.map((model) => (
                 <tr key={model} className="border-t border-border">
-                  <th scope="row" className="sticky left-0 z-10 max-w-[14rem] bg-surface px-2 py-1 text-left font-semibold break-words">{model}</th>
+                  <th scope="row" className="sticky left-0 z-10 max-w-14rem bg-surface px-2 py-1 text-left font-semibold break-words">{model}</th>
                   {benchmarks.map((bench) => {
                     const run = cells[model]?.[bench.id];
                     const scored = run && typeof run.score === 'number';
@@ -108,7 +108,7 @@ function Filters({ data, asked }: { data: ResultsPayload; asked: URLSearchParams
   const keep = (values: Record<string, string | null>) => { window.clearTimeout(typing.current); keepInAddress(values); };
   return (
     <form id="results-filters" aria-label="Filter measurements" onSubmit={(event) => { event.preventDefault(); keep({ q: search.trim() || null }); }}
-      className="grid grid-cols-[minmax(0,1fr)] items-end gap-3 rounded-md border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-[1.1fr_1.3fr_1.1fr_1fr_auto]">
+      className="grid grid-cols-1 items-end gap-3 rounded-md border border-border bg-surface p-3 sm:grid-cols-2 lg:grid-cols-benchmark-results-1">
       <Labelled id="search-models" label="Find a model">
         <Input id="search-models" name="q" type="search" value={search} placeholder="Search model or family…" onChange={(event) => {
           const value = event.target.value;
@@ -150,7 +150,7 @@ function Insights({ data }: { data: ResultsPayload }) {
   const { results, benchmark } = data;
   const ece = results.leader?.run.metrics.ece;
   return (
-    <section aria-label="Benchmark findings" className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
+    <section aria-label="Benchmark findings" className="grid grid-cols-1 gap-4 md:grid-cols-3">
       <Insight first id="focus" label="LEADING THIS BENCHMARK" ordinal="01" value={results.leader ? `${number(results.leader.run.score)} ${benchmark.score_unit}` : 'No final scores'}
         note={results.leader ? `${results.leader.model} · ${benchmark.name}` : 'No completed current-protocol scores match this view.'} />
       {benchmark.classifier
@@ -187,7 +187,7 @@ function Measurements({ data }: { data: ResultsPayload }) {
     const current = sort?.column === column;
     return (
       <th key={column} scope="col" data-metric={['model', 'score', 'ended'].includes(column) ? undefined : column} data-column={column} aria-sort={current ? (sort.down ? 'descending' : 'ascending') : 'none'}
-        className={`sticky top-[30px] z-10 min-w-[110px] max-w-[155px] bg-surface px-2 py-2 text-left align-bottom text-xs ${column === 'model' ? 'left-0 z-30 min-w-[200px]' : ''}`}>
+        className={`sticky top-30px z-10 min-w-110px max-w-155px bg-surface px-2 py-2 text-left align-bottom text-xs ${column === 'model' ? 'left-0 z-30 min-w-200px' : ''}`}>
         <button type="button" className="text-left font-semibold" aria-label={`Sort by ${label}`} onClick={() => setSort({ column, down: current ? !sort.down : column !== 'model' })}>
           {label}{current ? (sort.down ? ' ↓' : ' ↑') : ''}
         </button>
@@ -215,13 +215,13 @@ function Measurements({ data }: { data: ResultsPayload }) {
             </button>
           ))}
         </nav>
-        <div ref={scroller} className="max-h-[45rem] overflow-auto" role="region" aria-label={`${benchmark.name} measurements, scrollable`} tabIndex={0}>
+        <div ref={scroller} className="max-h-45rem overflow-auto" role="region" aria-label={`${benchmark.name} measurements, scrollable`} tabIndex={0}>
           <table id="benchmark-results" data-benchmark={benchmark.id} aria-label={`${benchmark.name} measurements`} className="w-max min-w-full border-collapse text-xs tabular-nums">
             <thead>
               <tr>
-                <th scope="colgroup" colSpan={2} className="sticky top-0 left-0 z-30 h-[30px] bg-surface-sunken px-2 text-left text-highlight">Model result</th>
-                {benchmark.metric_sections.map((section) => <th key={section.name} scope="colgroup" colSpan={section.metrics.length} className="sticky top-0 z-20 h-[30px] border-r border-border bg-surface-sunken px-2 text-left text-highlight">{section.name}</th>)}
-                <th scope="col" className="sticky top-0 z-20 h-[30px] bg-surface-sunken px-2 text-left text-highlight">Evidence</th>
+                <th scope="colgroup" colSpan={2} className="sticky top-0 left-0 z-30 h-30px bg-surface-sunken px-2 text-left text-highlight">Model result</th>
+                {benchmark.metric_sections.map((section) => <th key={section.name} scope="colgroup" colSpan={section.metrics.length} className="sticky top-0 z-20 h-30px border-r border-border bg-surface-sunken px-2 text-left text-highlight">{section.name}</th>)}
+                <th scope="col" className="sticky top-0 z-20 h-30px bg-surface-sunken px-2 text-left text-highlight">Evidence</th>
               </tr>
               <tr>
                 {header('model', 'Model')}
@@ -233,7 +233,7 @@ function Measurements({ data }: { data: ResultsPayload }) {
             <tbody>
               {rows.map(({ model, run }) => (
                 <tr key={model} data-model={model} className={`border-t border-border ${model === results.baseline ? 'bg-surface-sunken' : ''}`}>
-                  <th scope="row" className={`sticky left-0 z-10 max-w-[200px] min-w-[200px] border-r border-border bg-surface px-2 py-2 text-left break-words ${model === results.baseline ? 'shadow-[inset_3px_0_0_var(--color-highlight)]' : ''}`}>
+                  <th scope="row" className={`sticky left-0 z-10 max-w-200px min-w-200px border-r border-border bg-surface px-2 py-2 text-left break-words ${model === results.baseline ? 'shadow-edge' : ''}`}>
                     {run ? <a href={`/benchmarks/run/${encodeURIComponent(run.id)}`}>{model}</a> : model}
                   </th>
                   <td className="px-2 py-2 text-right whitespace-nowrap">{number(run?.score)}<Flags run={run} /></td>
@@ -263,14 +263,14 @@ function Leaders({ data }: { data: ResultsPayload }) {
       <p className="mt-0 text-sm text-text-muted">Ranked on the focused task, with full precision.</p>
       <h3 className="m-0 text-base font-semibold">{benchmark.name}</h3>
       <p className="mt-0 mb-3 text-sm text-text-muted">{benchmark.score_unit} · {benchmark.green === 'low' ? 'Lower' : 'Higher'} is better · protocol v{benchmark.version}</p>
-      <ol id="results-leaderboard" className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-1 p-0 sm:grid-cols-2 lg:grid-cols-3">
+      <ol id="results-leaderboard" className="m-0 grid list-none grid-cols-1 gap-x-10 gap-y-1 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {results.leaders.map((row) => (
           <li key={row.model}>
             <a href={`/benchmarks/run/${encodeURIComponent(row.run.id)}`} data-baseline={row.model === results.baseline ? '' : undefined}
-              className={`grid grid-cols-[1.25rem_minmax(0,1fr)_3rem_3.5rem] items-center gap-2 rounded py-2 no-underline ${row.model === results.baseline ? 'bg-surface-sunken' : ''}`}>
+              className={`grid grid-cols-benchmark-results-2 items-center gap-2 rounded py-2 no-underline ${row.model === results.baseline ? 'bg-surface-sunken' : ''}`}>
               <span className="text-xs text-text-muted tabular-nums">{String(row.rank ?? '').padStart(2, '0')}</span>
               <span className="min-w-0"><strong className="block text-xs font-medium break-words">{row.model}<Flags run={row.run} /></strong>
-                {row.bar != null && <span aria-hidden="true" className="mt-2 block h-[3px] rounded bg-surface-sunken"><span className="block h-full rounded bg-highlight opacity-70" style={{ width: `${row.bar}%` }} /></span>}</span>
+                {row.bar != null && <span aria-hidden="true" className="mt-2 block h-3px rounded bg-surface-sunken"><span className="block h-full rounded bg-highlight opacity-70" style={{ width: `${row.bar}%` }} /></span>}</span>
               <span className="text-right text-sm font-semibold tabular-nums">{number(row.run.score)}</span>
               <span className="text-right text-xs text-text-muted tabular-nums">{row.delta != null ? `${row.delta > 0 ? '+' : ''}${number(row.delta)} ${unit}` : '—'}</span>
             </a>
@@ -309,7 +309,7 @@ export function BenchmarkResults() {
       {!data && !result.isError && <Skeleton className="h-64" />}
       {data && (
         <>
-          <div aria-label="Quality result coverage" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div aria-label="Quality result coverage" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div id="kpi-models"><StatTile label={data.benchmark.classifier ? 'Classifier models' : 'LLM models'} value={data.results.model_count} /><Sub>One result per model across nodes</Sub></div>
             <div id="kpi-benchmarks"><StatTile label="Quality benchmarks" value={data.results.benchmark_count} /><Sub>{data.benchmark.classifier ? 'Typed decisions and probability calibration' : 'Structured data, reasoning, context & tools'}</Sub></div>
             <div id="kpi-coverage"><StatTile label="Scored coverage" value={data.results.coverage != null ? `${data.results.coverage}%` : '—'} /><Sub>{data.results.scored} of {data.results.total} model / benchmark pairs</Sub></div>

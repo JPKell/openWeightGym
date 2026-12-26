@@ -341,13 +341,13 @@ export function Extraction() {
       </div>
       <div id="action-status" role="status" aria-live="polite" className={cn('text-sm', status && 'border-l-4 border-highlight bg-surface px-3 py-2')}>{status}</div>
 
-      <div className={cn('grid items-start gap-4 min-[761px]:grid-cols-2 min-[1251px]:grid-cols-[minmax(220px,.85fr)_minmax(240px,1fr)_minmax(300px,1.3fr)]',
-        batch && 'min-[1701px]:grid-cols-[minmax(210px,.7fr)_minmax(220px,.8fr)_minmax(240px,1fr)_minmax(300px,1.25fr)]')}>
-        <section id="inbox-panel" hidden={!batch} className="-order-2 min-w-0 min-[761px]:order-none min-[761px]:col-span-2 min-[1251px]:col-span-3 min-[1701px]:col-span-1">
+      <div className={cn('grid items-start gap-4 bp761:grid-cols-2 bp1251:grid-cols-extraction-1',
+        batch && 'bp1701:grid-cols-extraction-2')}>
+        <section id="inbox-panel" hidden={!batch} className="-order-2 min-w-0 bp761:order-none bp761:col-span-2 bp1251:col-span-3 bp1701:col-span-1">
           <Card title="Image inbox" actions={<Badge tone="info"><span id="batch-count">{shownRecords.filter((item) => item.selected).length} selected</span></Badge>}>
             <label className="sr-only" htmlFor="inbox-search">Search images</label>
             <Input id="inbox-search" type="search" placeholder="Find an image…" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <div id="inbox-list" role="group" aria-label="Images" className={cn('mt-3 grid max-h-[600px] gap-1 overflow-auto min-[761px]:grid-cols-2 min-[1251px]:grid-cols-3', batch && 'min-[1701px]:grid-cols-1')}>
+            <div id="inbox-list" role="group" aria-label="Images" className={cn('mt-3 grid max-h-600px gap-1 overflow-auto bp761:grid-cols-2 bp1251:grid-cols-3', batch && 'bp1701:grid-cols-1')}>
               {matching.map((item) => (
                 <div key={item.asset.id} className="ex-inbox-item flex items-center gap-2">
                   <input type="checkbox" data-inbox-select className="size-4 accent-highlight" aria-label={`Select ${item.asset.name}`} checked={item.selected}
@@ -372,10 +372,10 @@ export function Extraction() {
           </Card>
         </section>
 
-        <section id="settings-panel" className="min-w-0 min-[761px]:col-span-2 min-[1251px]:col-span-1">
+        <section id="settings-panel" className="min-w-0 bp761:col-span-2 bp1251:col-span-1">
           <Card title="What do you need?">
             <form id="extraction-form" onSubmit={(event) => { event.preventDefault(); if (current && chosen && !working && !uploading) void run([current]); }}>
-              <div className="grid gap-4 min-[761px]:max-[1250px]:grid-cols-2">
+              <div className="grid gap-4 bp761:max-bp1250:grid-cols-2">
                 <Labelled id="task" label="Task">
                   <NativeSelect id="task" name="task" value={draft.task} choices={TASKS} onChange={(event) => change({ task: event.target.value as Draft['task'] })} />
                 </Labelled>
@@ -398,7 +398,7 @@ export function Extraction() {
                     choices={[{ value: 'concise', label: 'Concise' }, { value: 'detailed', label: 'Detailed' }]} />
                   <p className="text-sm text-text-muted">Text extraction keeps the original language.</p>
                 </Labelled>
-                <Labelled id="instructions" className="min-[761px]:max-[1250px]:col-span-2" label={<>Instructions <span className="font-normal text-text-muted">optional</span></>}>
+                <Labelled id="instructions" className="bp761:max-bp1250:col-span-2" label={<>Instructions <span className="font-normal text-text-muted">optional</span></>}>
                   <TextArea id="instructions" name="instructions" rows={2} placeholder="For example: keep line breaks; omit background text." value={draft.instructions}
                     onChange={(event) => change({ instructions: event.target.value })} />
                 </Labelled>
@@ -428,7 +428,7 @@ export function Extraction() {
           </Card>
         </section>
 
-        <section id="source-panel" className="-order-1 min-w-0 min-[761px]:order-none">
+        <section id="source-panel" className="-order-1 min-w-0 bp761:order-none">
           <Card title="Source image" actions={<Button id="choose-image" variant="secondary" onClick={() => file.current?.click()}>Choose image</Button>}>
             <input ref={file} type="file" id="image-file" accept={TYPES.join(',')} multiple className="sr-only" aria-label="Upload image"
               onChange={(event) => { void upload([...(event.target.files ?? [])]); }} />
@@ -437,7 +437,7 @@ export function Extraction() {
               onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); file.current?.click(); } }}
               onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
               onDrop={(event) => { event.preventDefault(); setDragging(false); void upload([...event.dataTransfer.files]); }}>
-              <div id="image-stage" hidden={!current} className="mx-auto w-full max-w-[355px]">
+              <div id="image-stage" hidden={!current} className="mx-auto w-full max-w-355px">
                 {current && <img id="source-image" alt={current.asset.name} src={source(current.asset.id)} className="block h-auto w-full rounded-xs shadow-md" />}
               </div>
               <div id="source-empty" hidden={Boolean(current)} className="flex min-h-60 flex-col items-center justify-center p-4 text-center">
@@ -481,7 +481,7 @@ export function Extraction() {
                     </div>
                     {reviewButton('review-toggle')}
                   </div>
-                  <div id="receipt-fields" className="grid gap-3 min-[761px]:grid-cols-2">
+                  <div id="receipt-fields" className="grid gap-3 bp761:grid-cols-2">
                     {Object.keys(data).filter((key) => key !== 'items').map((key) => (
                       <div key={key} className="min-w-0" data-unclear={data[key] == null ? '' : undefined}>
                         <label htmlFor={`field-${key}`} className="mb-1 block text-sm font-semibold">{key.replaceAll('_', ' ')}</label>
@@ -517,7 +517,7 @@ export function Extraction() {
             <div id="correction-editor" className="mt-3" hidden={!ready || view !== 'raw'}>
               <Labelled id="raw-editor" label="Correct extracted data · JSON">
                 <textarea ref={editor} id="raw-editor" rows={10} spellCheck={false}
-                  className="min-h-[230px] w-full rounded-sm border border-border-strong bg-surface-raised p-2 font-mono text-sm text-text"
+                  className="min-h-230px w-full rounded-sm border border-border-strong bg-surface-raised p-2 font-mono text-sm text-text"
                   value={current?.rawDraft ?? JSON.stringify(data, null, 2)} onChange={(event) => correctRaw(event.target.value)} />
                 <p className="text-sm text-text-muted">Corrections save as a new revision. Original model output stays available.</p>
               </Labelled>
@@ -544,7 +544,7 @@ export function Extraction() {
       </div>
 
       <DisclosureCard title="Extraction presets" open={open.presets} onToggle={(on) => setOpen({ ...open, presets: on })}>
-        <div className="grid gap-3 min-[761px]:grid-cols-3">
+        <div className="grid gap-3 bp761:grid-cols-3">
           <Labelled id="preset" label="Saved settings">
             <NativeSelect id="preset" value={preset} onChange={(event) => applyPreset(event.target.value)}
               choices={[{ value: '', label: 'Choose a preset…' }, ...presets.map((one) => ({ value: one.id, label: one.name }))]} />
@@ -560,7 +560,7 @@ export function Extraction() {
       </DisclosureCard>
 
       <DisclosureCard title="Result history" open={open.history} onToggle={(on) => setOpen({ ...open, history: on })}>
-        <div id="history" className="grid max-h-[350px] gap-2 overflow-auto">
+        <div id="history" className="grid max-h-350px gap-2 overflow-auto">
           {jobs.size ? [...jobs.values()].sort((a, b) => b.created - a.created).map((one) => (
             <Button key={one.id} variant="secondary" className="justify-start text-left" onClick={() => openJob(one)}>
               {`${one.asset?.name ?? one.asset_id} · ${one.task} · ${one.status.replaceAll('_', ' ')} · ${formatInstant(new Date(one.created * 1000).toISOString(), preferences)}`}
@@ -597,7 +597,7 @@ function Check({ id, checked, onChange, children }: { id: string; checked: boole
 function Output({ id, label, format, hidden, children }: { id: string; label: string; format?: string; hidden?: boolean; children: ReactNode }) {
   return (
     <pre id={id} tabIndex={0} aria-label={label} data-format={format} hidden={hidden}
-      className={cn('mt-3 max-h-[540px] min-h-[220px] max-w-full overflow-auto rounded-md border border-border bg-surface-sunken p-4 font-mono text-[0.82rem] leading-relaxed text-text',
+      className={cn('mt-3 max-h-540px min-h-220px max-w-full overflow-auto rounded-md border border-border bg-surface-sunken p-4 font-mono text-0-82rem leading-relaxed text-text',
         format === 'plain' || format === 'markdown' ? 'whitespace-pre-wrap break-words' : 'whitespace-pre')}>{children}</pre>
   );
 }

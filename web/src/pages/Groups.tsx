@@ -155,7 +155,7 @@ export function Groups() {
       {found.isPending && <Skeleton lines={8} />}
       {data && !group && <Card title="No groups yet"><p className="m-0 text-text-muted">Add group to give accounts permissions and limits together.</p></Card>}
       {data && group && typed && (
-        <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-rail-18rem">
           <aside aria-label="Groups" className="flex min-w-0 flex-col gap-2">
             <label htmlFor="group-search" className="sr-only">Find a group</label>
             <Input id="group-search" type="search" placeholder="Find a group or member…" autoComplete="off" autoCapitalize="none" spellCheck={false}

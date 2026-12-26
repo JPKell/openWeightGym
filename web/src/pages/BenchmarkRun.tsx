@@ -371,7 +371,7 @@ function Run({ data, asked, zone, identity }: { data: RunPayload; asked: URLSear
       {detail.version !== detail.latest_version && <Alert tone="warning" title={`Made under version ${detail.version} of this benchmark, which is now at version ${detail.latest_version}. Rerun it to compare with newer results.`} />}
       {detail.rerun.length > 0 && <Alert tone="info" title={`Rerun recommended: ${detail.rerun.join(', ')}. This record retains its original configuration and environment.`} />}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-benchmark-run-1">
         <div className="flex min-w-0 flex-col gap-4">
           <section id="summary" aria-label="Run overview" className="flex flex-col gap-3">
             <div className="rounded-md border border-border bg-surface p-4">
@@ -450,7 +450,7 @@ function Run({ data, asked, zone, identity }: { data: RunPayload; asked: URLSear
       <Card title="Sample measurements" actions={<span className="text-sm text-text-muted" id="visible-count" role="status" aria-live="polite">{filtered.length} of {records.length} samples</span>}>
         <div ref={samplesPanel} id="samples-panel" className="flex scroll-mt-4 flex-col gap-3">
           <p className="m-0 text-sm text-text-muted">Select a sample to read its exact input, answer and checks.</p>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-2 sm:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]">
+          <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-benchmark-run-2">
             <Labelled id="sample-search" label="Search samples">
               <Input id="sample-search" type="search" placeholder="Find a sample, case or category…" value={find} onChange={(event) => filter({ find: event.target.value })} />
             </Labelled>
@@ -471,7 +471,7 @@ function Run({ data, asked, zone, identity }: { data: RunPayload; asked: URLSear
               items={([['Results', 'results'], ['Timing & speed', 'timing'], ['Memory', 'memory'], ['All measurements', 'all']] as const).map(([label, value]) => ({ label, value, data: { columns: value } }))} />
             <Button variant="ghost" className="ml-auto" id="export-samples" disabled={!filtered.length} onClick={exportCsv}>Export filtered CSV ↓</Button>
           </div>
-          <div className="max-h-[32rem] overflow-auto rounded-md border border-border" tabIndex={0} role="region" aria-label="Sample measurements">
+          <div className="max-h-32rem overflow-auto rounded-md border border-border" tabIndex={0} role="region" aria-label="Sample measurements">
             <table id="sample-table" className="w-full border-collapse text-sm">
               <caption className="sr-only">Saved sample measurements. Select a sample to inspect its evidence.</caption>
               <thead className="sticky top-0 z-10 bg-surface"><tr className="border-b border-border text-left">

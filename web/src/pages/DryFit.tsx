@@ -97,7 +97,7 @@ export function DryFit() {
           {!workspace.available && <Alert tone="warning" title={`Node ${data.machine} is unavailable. Capacity is unknown; reconnect before saving or loading a set.`} />}
           <p id="fit-message" className="text-sm" role="status" aria-live="polite">{message}</p>
           <Capacity models={models} workspace={workspace} invalid={invalid} />
-          <div className="grid items-start gap-4 lg:grid-cols-[330px_minmax(0,1fr)]">
+          <div className="grid items-start gap-4 lg:grid-cols-rail-330px">
             <Catalogue machine={data.machine} models={models} resources={workspace.resources} onTick={(id, on) => on
               ? update(id, { selected: true }) : deselect(id)} />
             <Tuning models={models} workspace={workspace} invalid={invalid} change={change} update={update} deselect={deselect}
@@ -124,7 +124,7 @@ function Capacity({ models, workspace, invalid }: { models: FitModel[]; workspac
   return (
     <section id="capacity" aria-label="Combined memory preview" className="lg:sticky lg:top-2 lg:z-10">
       <Card>
-        <div className="grid gap-4 lg:grid-cols-[minmax(200px,.6fr)_minmax(0,1.4fr)]">
+        <div className="grid gap-4 lg:grid-cols-dry-fit-1">
           <div id="verdict" data-state={verdict.state} role="status" aria-live="polite" className={`rounded border p-2 ${tone}`}>
             <strong id="verdict-title">{verdict.title}</strong>
             {verdict.state !== 'fits' && <p id="verdict-detail" className="mt-1 text-sm">{verdict.detail}</p>}
@@ -164,7 +164,7 @@ function Pool({ resource, resources, models, verdict }: { resource: Resource; re
   if (resource.total) {
     segments.push({ amount: Math.max(0, resource.total - other - kept - policy - used), label: 'Unallocated model budget', colour: 'transparent' });
     segments.push({ amount: policy, label: 'Outside current model budget', className: 'bg-text-muted' });
-    segments.push({ amount: kept, label: 'Kept free', className: 'bg-[repeating-linear-gradient(135deg,var(--color-text-muted)_0,var(--color-text-muted)_2px,transparent_2px,transparent_5px)]' });
+    segments.push({ amount: kept, label: 'Kept free', className: 'bg-hatched' });
   }
   const left = free === null ? 'budget unknown' : `${gib(Math.abs(free))} ${free < 0 ? 'over budget' : 'left'}`;
   return (
@@ -216,10 +216,10 @@ function Catalogue({ machine, models, resources, onTick }: {
                 onChange={(event) => { setOrder(event.target.value); reset(); }} />
             </div>
           </div>
-          <div id="catalogue-list" ref={list} tabIndex={0} aria-label="Available model choices" className="max-h-[430px] overflow-auto lg:max-h-[430px] max-lg:max-h-[260px]">
+          <div id="catalogue-list" ref={list} tabIndex={0} aria-label="Available model choices" className="max-h-430px overflow-auto lg:max-h-430px max-lg:max-h-260px">
             {shown.map((model) => (
               <label key={model.id} title={model.enabled ? `${model.engine} · ${memoryText(model, resources)}` : 'This model location is disabled.'}
-                className={`fit-catalogue-item grid min-h-10 cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-4 py-2 hover:bg-surface-sunken ${model.selected ? 'bg-highlight-soft' : ''}`}>
+                className={`fit-catalogue-item grid min-h-10 cursor-pointer grid-cols-dry-fit-2 items-center gap-2 border-b border-border px-4 py-2 hover:bg-surface-sunken ${model.selected ? 'bg-highlight-soft' : ''}`}>
                 <input type="checkbox" data-catalogue-select data-model-id={model.id} aria-label={`Select ${model.name}`} checked={model.selected}
                   disabled={!model.enabled || !model.placements.length} onChange={(event) => onTick(model.id, event.target.checked)} />
                 <span className="min-w-0"><strong className="block font-medium [overflow-wrap:anywhere]">{model.name}</strong></span>
@@ -264,12 +264,12 @@ function Tuning({ models, workspace, invalid, change, update, deselect, onAuto, 
             </div>
           </div>
           <form id="fit-editor" aria-label="Dry fit selection" noValidate onSubmit={(event) => event.preventDefault()}>
-            <div className="fit-row-scroll max-h-[430px] overflow-auto max-md:max-h-[55dvh]" tabIndex={0} aria-label="Model tuning rows">
+            <div className="fit-row-scroll max-h-430px overflow-auto max-md:max-h-55dvh" tabIndex={0} aria-label="Model tuning rows">
               <table id="fit-table" aria-label="Selected model settings" className="w-full table-fixed border-collapse text-sm max-md:block">
-                <thead className="sticky top-0 z-[2] bg-surface max-md:hidden">
+                <thead className="sticky top-0 z-2 bg-surface max-md:hidden">
                   <tr className="border-b border-border text-left">
-                    <th scope="col" className="w-[29%] px-3 py-2">Model</th><th scope="col" className="w-[21%] px-3 py-2">Placement</th>
-                    <th scope="col" className="w-[33%] px-3 py-2">Context · tokens / fixed profile</th><th scope="col" className="w-[17%] px-3 py-2">Memory</th>
+                    <th scope="col" className="w-29/100 px-3 py-2">Model</th><th scope="col" className="w-21/100 px-3 py-2">Placement</th>
+                    <th scope="col" className="w-33/100 px-3 py-2">Context · tokens / fixed profile</th><th scope="col" className="w-17/100 px-3 py-2">Memory</th>
                   </tr>
                 </thead>
                 <tbody id="fit-picks" className="max-md:block">
@@ -309,7 +309,7 @@ function Row({ model, models, resources, typed, hidden, onDeselect, onChange, on
   const detail = `${model.engine}${model.fixed ? '' : ` · ${model.shared_context ? 'shared' : 'fixed'} slots × ${Number.isInteger(model.parallel) && (model.parallel as number) > 0 ? model.parallel : 'auto'}`}`;
   const guessed = place?.guessed ?? model.guessed;
   return (
-    <tr className="fit-model is-selected border-b border-border max-md:grid max-md:grid-cols-[minmax(0,1fr)_minmax(100px,.6fr)] max-md:gap-2 max-md:p-3"
+    <tr className="fit-model is-selected border-b border-border max-md:grid max-md:grid-cols-dry-fit-3 max-md:gap-2 max-md:p-3"
       data-model={model.name} data-model-id={model.id} hidden={hidden}
       style={{ boxShadow: `inset 3px 0 ${colourOf(models, model)}` }}>
       <td className="px-3 py-2 max-md:col-span-2 max-md:block max-md:p-0">

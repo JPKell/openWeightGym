@@ -178,8 +178,8 @@ function Ledger({ ledger, asked, preferences }: { ledger: Ledger; asked: URLSear
       </div>
     }>
       <p className="mt-0 mb-3 text-sm text-text-muted">Compare recorded status, security and timing before opening the evidence.</p>
-      <div role="region" aria-label="Request activity table" tabIndex={0} className="max-h-[44rem] overflow-y-auto">
-        <Table id="request-ledger-table" className="min-w-[1110px]" label="Retained request metadata. Compute measurements exclude control node authentication and delivery."
+      <div role="region" aria-label="Request activity table" tabIndex={0} className="max-h-44rem overflow-y-auto">
+        <Table id="request-ledger-table" className="min-w-1110px" label="Retained request metadata. Compute measurements exclude control node authentication and delivery."
           head={COLUMNS.map(([key, label]) => header(key, label))} end={[5, 6, 7, 8, 9]}
           empty="No requests on record. Clear filters or widen the ranges.">
           {rows.map((row) => (
@@ -253,7 +253,7 @@ function TraceSearch({ ledger, asked }: { ledger: Ledger; asked: URLSearchParams
   const exported = new URLSearchParams([...new URLSearchParams(ledgerQuery(location.search))].concat([['export', 'jsonl']]));
   return (
     <DisclosureCard title="Trace search" open={open} onToggle={setOpen} id="trace-search">
-      <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Trace search">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Trace search">
         {TRACE.map((key) => (
           <Labelled key={key} id={`trace-${key}`} label={TRACE_LABELS[key]}>
             <Input id={`trace-${key}`} name={key} maxLength={128} value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
@@ -351,7 +351,7 @@ export function Requests() {
         <>
           {ledger.filter_error && <div role="alert"><Alert tone="danger" title={ledger.filter_error} /></div>}
           <section aria-label="Request overview" className="flex flex-col gap-2">
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div id="kpi-matching"><StatTile label="Matching requests" value={ledger.total} /><Sub>all filtered retained requests</Sub></div>
               <div id="kpi-unfinished"><StatTile label="No ending recorded" value={ledger.stats.unfinished} /><Sub>on this page · live state unverified</Sub></div>
               <div id="kpi-errors"><StatTile label="Server errors" value={ledger.stats.error_percent === null ? '—' : `${ledger.stats.error_percent}%`} />
@@ -360,7 +360,7 @@ export function Requests() {
             </div>
             <p className="m-0 text-sm text-text-muted">Page measurements cover {ledger.stats.sample} retained requests; benchmarks excluded. Missing timings remain unavailable.</p>
           </section>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-rail-14rem">
             <aside aria-label="Request filters" className="min-w-0">
               <Filters ledger={ledger} asked={asked} preferences={preferences} onDirty={setHeld} />
             </aside>

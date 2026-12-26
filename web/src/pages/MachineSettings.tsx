@@ -49,7 +49,7 @@ export function MachineSettings() {
         <p className="mb-0 text-sm text-text-muted">File values are read-only. Site overrides appear beside their file values. After editing a machine file, use the service’s restart command on that machine.</p>
       </Card>
       <div className="flex flex-wrap items-end gap-4 rounded-md border border-border bg-surface p-3" aria-label="Filter settings" role="search">
-        <Labelled id="settings-search" label="Find a setting" className="min-w-0 flex-[1_1_18rem]">
+        <Labelled id="settings-search" label="Find a setting" className="min-w-0 grow shrink basis-18rem">
           <Input id="settings-search" type="search" placeholder="Search names, keys and sources…" maxLength={256} autoComplete="off"
             value={query} onChange={(event) => setQuery(event.target.value.slice(0, 256))} />
         </Labelled>

@@ -265,7 +265,7 @@ function Studio({ start }: { start: Start }) {
       <div role="alert" id="studio-error" hidden={!error} className="rounded-md border border-danger px-3 py-2 text-sm text-danger">{error}</div>
       <p id="studio-status" role="status" aria-live="polite" className="m-0 text-sm">{status}</p>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-rail-17rem">
         <aside id="models-panel" aria-label={`${video ? 'Video' : 'Image'} model library`} className="min-w-0">
           <Card title="Models">
             <div className="flex flex-col gap-3">
@@ -324,7 +324,7 @@ function Studio({ start }: { start: Start }) {
             </p>
           </div>
 
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-rail-18rem">
             <section id="workflows-panel" aria-label="Workflows for selected model" hidden={!selected} className="min-w-0">
               <Card title="Workflows">
                 <div className="flex flex-col gap-2">

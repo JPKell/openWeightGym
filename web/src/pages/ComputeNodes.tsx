@@ -85,7 +85,7 @@ export function ComputeNodes() {
       {data?.may_pair && pairingOpen && (
         <section id="add-node" aria-label="Add a compute node">
           <Card title="Add a compute node" actions={<Button variant="ghost" onClick={closePairing}>Close</Button>}>
-          <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
+          <div className="grid gap-4 md:grid-cols-fr-1-2">
             <div><strong>Connect a new machine</strong><p className="mb-0 text-sm text-text-muted">Install openWeightGym with a one-time pairing code. The installer registers this node and restarts the gateway to use it.</p></div>
             <div className="min-w-0">
               {pairing && (
@@ -108,7 +108,7 @@ export function ComputeNodes() {
         <Card title="No compute nodes yet"><p className="m-0 text-text-muted">{data.may_pair ? 'Use Add compute node to connect your first machine.' : 'Ask a superuser to pair or configure a compute node.'}</p></Card>
       )}
       {data && chosen && (
-        <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-rail-18rem">
           <aside aria-label="Compute node directory" className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-col gap-2">
               <label htmlFor="node-search" className="sr-only">Find a node</label>

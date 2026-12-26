@@ -101,7 +101,7 @@ function Diagnostics({ record }: { record: RequestRecord }) {
             {' '}{estimate.basis}. This is a prediction, separate from the measured stages below.
             {estimate.unknown?.length ? <span className="text-text-muted"> {estimate.unknown.join(' ')}</span> : null}</p>
         )}
-        <Table id="request-timeline" className="min-w-[490px]" label="Measured stages" head={['Stage', 'Duration', 'Evidence']} empty="Stage durations unavailable.">
+        <Table id="request-timeline" className="min-w-490px" label="Measured stages" head={['Stage', 'Duration', 'Evidence']} empty="Stage durations unavailable.">
           {(diagnostic.phases ?? []).map((phase, index) => (
             <Tr key={index}>
               <Td>{phase.label}</Td>
@@ -116,7 +116,7 @@ function Diagnostics({ record }: { record: RequestRecord }) {
             </Tr>
           ))}
         </Table>
-        <Table id="request-measurements" className="min-w-[550px]" label="Measurements" head={['Measurement', 'Duration', 'Evidence']} empty="No measurements recorded.">
+        <Table id="request-measurements" className="min-w-550px" label="Measurements" head={['Measurement', 'Duration', 'Evidence']} empty="No measurements recorded.">
           {(diagnostic.metrics ?? []).map((metric) => (
             <Tr key={metric.label}>
               <Td>{metric.label}</Td>
@@ -161,7 +161,7 @@ function Kept({ title, length, text, live }: { title: string; length?: number; t
   return (
     <div className="flex flex-col gap-1">
       <h4 className="m-0 text-sm font-semibold text-text-muted">{title}{length !== undefined && <small className="ml-2 font-normal">{length.toLocaleString('en-US')} characters{live ? ' so far' : ''}</small>}</h4>
-      <pre data-kept className="m-0 max-h-[28rem] overflow-auto rounded-md border border-border bg-surface-sunken p-3 text-sm whitespace-pre-wrap break-words">{text}</pre>
+      <pre data-kept className="m-0 max-h-28rem overflow-auto rounded-md border border-border bg-surface-sunken p-3 text-sm whitespace-pre-wrap break-words">{text}</pre>
     </div>
   );
 }
@@ -363,7 +363,7 @@ export function Request() {
             <span className="text-text-muted">{nodeName(record.asked.machine)}</span>
             {Boolean(record.asked.path) && <code className="break-all sm:ml-auto">{fact(record.asked.path)}</code>}
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-rail-16rem">
             <aside className="order-3 min-w-0 lg:order-none lg:row-span-4"><Passport record={record} preferences={preferences} onView={choose} /></aside>
             <section aria-label="Request outcome" data-error={String(record.view.error)}
               className={`rounded-md border border-l-4 border-border bg-surface p-4 break-words ${record.view.error ? 'border-l-danger' : 'border-l-highlight'}`}>
@@ -371,7 +371,7 @@ export function Request() {
               <h3 className="mt-2 mb-1 text-lg font-semibold">{record.view.title}</h3>
               <p className="m-0 text-text-muted">{record.view.note}</p>
             </section>
-            <section aria-label="Request measurements" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <section aria-label="Request measurements" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div><StatTile label={record.view.active ? 'Elapsed on compute' : 'Request total'} value={seconds(record.view.total)} /><Sub>{record.view.total_basis}</Sub></div>
               <div><StatTile label="Queue wait" value={seconds(record.view.queue)} /><Sub>measured separately from loading</Sub></div>
               <div><StatTile label="First output" value={seconds(record.view.first_output)} /><Sub>from compute admission</Sub></div>
@@ -387,7 +387,7 @@ export function Request() {
                 <Card title="Raw metadata" className="min-w-0">
                   <p className="mt-0 text-sm text-text-muted">Authorized metadata only; retained prompts, replies and tool arguments are excluded.</p>
                   <Button onClick={() => void copy('metadata')}>Copy JSON</Button>
-                  <pre id="request-raw-metadata" className="mt-3 mb-0 max-h-[28rem] overflow-auto rounded-md border border-border bg-surface-sunken p-3 text-sm whitespace-pre-wrap break-words">{JSON.stringify(record.view.metadata, null, 2)}</pre>
+                  <pre id="request-raw-metadata" className="mt-3 mb-0 max-h-28rem overflow-auto rounded-md border border-border bg-surface-sunken p-3 text-sm whitespace-pre-wrap break-words">{JSON.stringify(record.view.metadata, null, 2)}</pre>
                 </Card>
               </div>
               {record.state && record.may_stop && record.view.active && (

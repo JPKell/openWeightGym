@@ -59,7 +59,7 @@ function Listing({ title, kind, rows, answering, listed = [], node, page }: {
   const restartable = (row: ComponentRow) => kind === 'services' && row.installed && page.may_restart
     && (node !== 'front' || page.control_restarts.includes(row.id));
   return (
-    <table className="mb-3 w-full text-[0.8125rem] last:mb-0" aria-label={`${title} ${kind}`}>
+    <table className="mb-3 w-full text-0-8125rem last:mb-0" aria-label={`${title} ${kind}`}>
       <caption className="pb-1 text-left font-semibold">
         {kind[0].toUpperCase() + kind.slice(1)}{answering && <span className="font-normal text-text-muted"> · {count} of {rows.length} installed</span>}
       </caption>
@@ -77,7 +77,7 @@ function Listing({ title, kind, rows, answering, listed = [], node, page }: {
                 )}
               </th>
               <td className="w-px whitespace-nowrap px-1 py-1 text-right"><Have installed={installed} /></td>
-              <td className="w-px min-w-[4.5rem] whitespace-nowrap py-1 pl-1 text-right">
+              <td className="w-px min-w-4-5rem whitespace-nowrap py-1 pl-1 text-right">
                 {answering && <How row={row} kind={kind} />}
                 {restartable(row) && (
                   <div className="mt-2">

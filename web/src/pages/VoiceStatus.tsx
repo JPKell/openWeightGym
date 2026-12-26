@@ -147,7 +147,7 @@ export function VoiceStatus() {
               </div>
             ))}
           </section>
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
+          <div className="grid items-start gap-5 lg:grid-cols-rail-12rem-16rem">
             <nav aria-label="Voice ways in" className="flex flex-col gap-2">
               {data.entries.map((entry) => (
                 <a key={entry.key} href={`?way=${entry.key}`} data-voice-choice={entry.key} aria-label={entry.name}
@@ -167,7 +167,7 @@ export function VoiceStatus() {
                 <section data-voice-panel={chosen.key} aria-label={`${chosen.name} details`}>
                   <Card title={chosen.name}>
                     <div className="mb-2 flex items-center gap-2"><Ready ready={chosen.can_start} /><span>{chosen.reason}</span></div>
-                    <dl className="mb-3 grid grid-cols-[minmax(10rem,auto)_1fr] gap-x-4 gap-y-1 text-sm">
+                    <dl className="mb-3 grid grid-cols-label-10rem gap-x-4 gap-y-1 text-sm">
                       <dt className="font-semibold">Configured / listening</dt><dd>{yesNo(chosen.configured)} / {yesNo(chosen.listening)}</dd>
                       <dt className="font-semibold">Last successful call</dt><dd>{when(chosen.last_success_at, preferences, 'No successful call reported')}</dd>
                     </dl>
@@ -295,7 +295,7 @@ export function VoiceStatus() {
                 </Table>
               </Card>
               <Card title="Facts">
-                <dl className="grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-4 gap-y-1 text-sm">
+                <dl className="grid grid-cols-label-8rem gap-x-4 gap-y-1 text-sm">
                   <dt className="font-semibold">Gateway version</dt><dd className="break-all">{data.version.commit || 'Not reported'}</dd>
                   <dt className="font-semibold">Uptime</dt><dd>{data.version.uptime_seconds !== undefined ? `${data.version.uptime_seconds} s` : 'Not reported'}</dd>
                   <dt className="font-semibold">Greetings</dt><dd>{data.recordings.source || 'Not reported'} · {data.recordings.revision || 'revision not reported'}</dd>

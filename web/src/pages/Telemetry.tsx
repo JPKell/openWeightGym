@@ -143,7 +143,7 @@ function GpuTable({ host, inspect, selected }: { host: Host; inspect?: (card: nu
         <tbody>
           {host.gpus.map((gpu) => (
             <tr key={gpu.card} data-device={`${host.identity}:${gpu.card}`} data-selected={selected === `gpu-${gpu.card}` ? 'true' : undefined}
-              className="border-b border-border last:border-0 data-[selected=true]:bg-highlight-soft">
+              className="border-b border-border last:border-0 data-selected-true:bg-highlight-soft">
               <th scope="row" className="px-2 py-1 text-left font-normal">
                 {inspect
                   ? <button type="button" className="font-semibold text-highlight underline-offset-2 hover:underline" aria-pressed={selected === `gpu-${gpu.card}`}
@@ -374,7 +374,7 @@ function HostView({ data, host, preferences, onHold }: { data: TelemetryPage; ho
           <Meter label="Memory used" value={host.ram} maximum={host.ram_total} unit="memory" note={`of ${amount(host.ram_total, 'memory')}`} />
           <Meter label="Disk used" value={host.disk_percent} />
         </div>
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid gap-6 xl:grid-cols-aside-20rem">
           {data.history && <History data={data} host={host} group={group} setGroup={setGroup} preferences={preferences} onHold={onHold} />}
           <Inventory host={host} mayWake={data.may_wake} selected={group} inspect={inspect} />
         </div>
@@ -394,7 +394,7 @@ function Fleet({ hosts }: { hosts: Host[] }) {
 }
 
 function Sidebar({ hosts, chosen }: { hosts: Host[]; chosen: string }) {
-  const link = 'flex items-center justify-between gap-2 rounded-md px-3 py-2 no-underline hover:bg-surface-sunken aria-[current=page]:bg-highlight-soft';
+  const link = 'flex items-center justify-between gap-2 rounded-md px-3 py-2 no-underline hover:bg-surface-sunken aria-current-page:bg-highlight-soft';
   return (
     <aside aria-label="Host navigation" className="min-w-0">
       <Card title="Physical hosts">
@@ -463,7 +463,7 @@ export function Telemetry() {
             <StatTile label="Known VRAM installed" value={amount(data.summary.vram, 'memory')} />
             <StatTile label="Needs attention" value={data.summary.attention} />
           </div>
-          <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+          <div className="grid gap-4 lg:grid-cols-rail-16rem">
             <Sidebar hosts={data.hosts} chosen={identity} />
             <section id="main-view" aria-label="Telemetry workspace" className="min-w-0">
               {!identity ? <Fleet hosts={data.hosts} />

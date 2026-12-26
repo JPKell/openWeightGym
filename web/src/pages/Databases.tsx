@@ -190,7 +190,7 @@ function CleanupDialog({ keys, snapshot, onClose, onStarted }: { keys: string[] 
     <Modal open={keys !== null} onOpenChange={(open) => { if (!open) onClose(); }} title="Purge records & reclaim disk" wide>
       <div id="cleanup-dialog" className="flex flex-col gap-3">
         <p className="m-0 text-sm" id="cleanup-scope">{scope}</p>
-        <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-aside-auto">
           <Labelled id="cutoff" label="Delete records before (UTC)">
             <Input id="cutoff" type="date" max={today} value={cutoff} onChange={(event) => { setCutoff(event.target.value); setReview(null); }} />
           </Labelled>
@@ -458,7 +458,7 @@ export function Databases() {
     <div id="database-console" className="flex flex-col gap-4">
       <PageHeader title="Databases" description="SQL exports, maintenance, store health and migration across the fleet." actions={headerActions} />
       {said && <div data-said><Alert tone={asked.get('failed') ? 'danger' : 'success'} title={said} action={<Button variant="ghost" onClick={() => keepInAddress({ said: null, failed: null })}>Dismiss</Button>} /></div>}
-      <div aria-label="Snapshot summary" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+      <div aria-label="Snapshot summary" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div id="coverage"><StatTile label="Compute nodes reporting" value={`${active.filter((item) => item.answering).length} / ${active.length}`} /><Sub>Control node reachable</Sub></div>
         <div id="totals"><StatTile label="Databases" value={snapshot.databases.length} /></div>
         <div id="disk-total"><StatTile label="Known on disk" value={size(total)} />{!snapshot.complete && <Sub>Incomplete inventory</Sub>}</div>
@@ -477,7 +477,7 @@ export function Databases() {
         })}
       </div>
       <div id="status" role="status" aria-live="polite" className="text-sm">{status}</div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-aside-20rem">
         <Card className="min-w-0">
           <div id="inventory" aria-label="Database inventory" className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-2">
@@ -492,7 +492,7 @@ export function Databases() {
                 setExpanded((current) => { const next = new Set(current); for (const db of shown) { if (collapse) next.delete(db.key); else next.add(db.key); } return next; });
               }}>Expand visible</Button>
             </div>
-            <Table id="databases" className="min-w-[900px]" label="Databases" end={[4, 5, 6, 8]}
+            <Table id="databases" className="min-w-900px" label="Databases" end={[4, 5, 6, 8]}
               head={[<input key="all" type="checkbox" id="select-all" aria-label="Select visible databases" checked={allChosen} disabled={!selectable.length}
                 ref={(box) => { if (box) box.indeterminate = someChosen; }}
                 onChange={(event) => setSelected((current) => { const next = new Set(current); for (const db of selectable) { if (event.target.checked) next.add(db.key); else next.delete(db.key); } return next; })} />,

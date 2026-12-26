@@ -126,7 +126,7 @@ function Filters({ report }: { report: Report }) {
   const models = [...report.models, ...(filters.model && !report.models.includes(filters.model) ? [filters.model] : [])];
   return (
     <form id="reliability-filters" onSubmit={apply} aria-label="Report filters"
-      className="grid grid-cols-[minmax(0,1fr)] items-end gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,2fr)_repeat(3,minmax(9rem,1fr))_auto_auto]">
+      className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-2 xl:grid-cols-reliability-1">
       <Labelled id="reliability-search" label="Find a candidate">
         <Input id="reliability-search" type="search" value={draft.q} placeholder="Model, role or fingerprint…" onChange={(event) => setDraft({ ...draft, q: event.target.value })} />
       </Labelled>
@@ -176,7 +176,7 @@ function IssueRequests({ report, preferences }: { report: Report; preferences: T
     <section id="reliability-issues" className="scroll-mt-24 lg:col-span-2" aria-labelledby="reliability-issues-heading">
       <Card title={`Issue requests · ${report.filters.model}`} className="min-w-0">
         <p id="reliability-issues-heading" className="mt-0 mb-3 text-sm text-text-muted">Requests counted in this report · last {report.window_days} days · latest {report.sample_limit} scored outcomes per fingerprint and role</p>
-        <div className="mb-3 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
+        <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-aside-14rem">
           <Labelled id="reliability-issue-candidate" label="Candidate">
             <NativeSelect id="reliability-issue-candidate" value={found.selected} onChange={(event) => choose({ issue_candidate: event.target.value })}
               choices={[{ value: '', label: 'All shown candidates' },
@@ -246,7 +246,7 @@ function Inspector({ row, report, preferences }: { row: Candidate; report: Repor
         <StatTile label="Success rate" value={percent(row.success_rate)} />
         <StatTile label="Preference" value={offline ? 'Unavailable' : `×${row.factor.toFixed(3)}`} />
       </div>
-      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+      <dl className="m-0 grid grid-cols-label-auto-min0 gap-x-4 gap-y-1 text-sm">
         <dt className="text-text-muted">Successful</dt><dd className="m-0">{row.counts.success}</dd>
         {FAULTS.map((fault) => (
           <Fact key={fault} label={fault === 'empty' ? 'Empty answers' : PLURAL[fault]}><FaultCount row={row} fault={fault} offline={offline} /></Fact>
@@ -321,7 +321,7 @@ export function Reliability() {
         <>
           {offline && <Alert tone="warning" title="Compute is not answering. Showing saved evidence; fingerprint identity, live state and recovery controls are unavailable." />}
           <p className="m-0 text-sm text-text-muted" data-scope>Last {report.window_days} days · {report.scope} · up to {report.sample_limit} scored outcomes per fingerprint and role</p>
-          <div aria-label="Filtered seven-day reliability" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div aria-label="Filtered seven-day reliability" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div id="kpi-success"><StatTile label="Successful answers" value={percent(report.summary.success_rate)} />
               <Sub>{report.summary.counts.success} of {report.summary.scored} scored outcomes</Sub></div>
             <div id="kpi-faults"><StatTile label="Model faults" value={report.summary.faults} />
@@ -330,9 +330,9 @@ export function Reliability() {
             <div id="kpi-regressions"><StatTile label="Regression warnings" value={report.summary.regressions ?? '—'} /><Sub>Current fingerprints in this view</Sub></div>
           </div>
           <Filters report={report} />
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]" aria-label="Reliability report">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-rail-16rem-22rem" aria-label="Reliability report">
             <Card title="Needs attention" actions={<Badge tone="neutral">{attention.length} {attention.length === 1 ? 'candidate' : 'candidates'}</Badge>} className="min-w-0">
-              <div id="attention" className="-mx-card max-h-[28rem] overflow-y-auto border-y border-border">
+              <div id="attention" className="-mx-card max-h-28rem overflow-y-auto border-y border-border">
                 {attention.length ? attention.map((row) => <AttentionChoice key={row.candidate} row={row} offline={offline} onOpen={() => open(row)} />)
                   : <p className="m-0 px-card py-3 text-sm text-text-muted">{report.rows.length ? 'No exclusions or regression warnings in this view.' : 'No reliability outcomes in this view.'}</p>}
               </div>
@@ -344,9 +344,9 @@ export function Reliability() {
                 ))}
                 <span>Share of scored outcomes</span>
               </div>
-              <div id="reliability-chart" role="region" aria-label="Recent successful answers and model faults; exact values in Candidate evidence" tabIndex={0} className="flex max-h-[28rem] flex-col gap-2 overflow-y-auto">
+              <div id="reliability-chart" role="region" aria-label="Recent successful answers and model faults; exact values in Candidate evidence" tabIndex={0} className="flex max-h-28rem flex-col gap-2 overflow-y-auto">
                 {report.rows.length ? report.rows.map((row) => (
-                  <div key={row.candidate} data-outcome-row className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_3.5rem] items-center gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_4rem]">
+                  <div key={row.candidate} data-outcome-row className="grid grid-cols-reliability-2 items-center gap-3 sm:grid-cols-reliability-3">
                     <button type="button" onClick={() => open(row)} className="min-w-0 text-left">
                       <span className="block truncate font-semibold" data-model>{row.model}</span>
                       <Sub>{row.role || 'Direct'} · {offline ? 'saved' : row.current ? 'current' : 'historical'} · n={row.scored}</Sub>

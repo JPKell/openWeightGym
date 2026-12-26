@@ -96,7 +96,7 @@ export function StoredResponse() {
       {record && (
         <>
           <Card>
-            <dl id="response-facts" className="m-0 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <dl id="response-facts" className="m-0 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Fact label="ID"><code className="break-all">{record.id}</code></Fact>
               <Fact label="User">{record.owner_name}</Fact>
               <Fact label="Application"><Application name={record.application} declared={record.application_declared} /></Fact>
@@ -113,7 +113,7 @@ export function StoredResponse() {
               {record.trace && <Fact label="Trace"><a href={`/log?trace=${encodeURIComponent(record.trace)}`}>{record.trace}</a></Fact>}
             </dl>
           </Card>
-          <div aria-label="Usage" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+          <div aria-label="Usage" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <StatTile label="Input tokens" value={count(usage.input_tokens)} />
             <StatTile label="Output tokens" value={count(usage.output_tokens)} />
             <StatTile label="Reasoning tokens" value={count(usage.output_tokens_details?.reasoning_tokens)} />

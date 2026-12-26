@@ -69,11 +69,11 @@ export function Filters({ params, page, choices, preferences, apply, link }: {
 
   return (
     <form role="search" aria-label="Event log filters" onSubmit={submit}
-      className="grid grid-cols-2 gap-3 rounded-md border border-border bg-surface p-card md:grid-cols-3 xl:grid-cols-[minmax(15rem,2.5fr)_minmax(10rem,1fr)_minmax(8rem,.9fr)_minmax(10rem,1fr)_auto]">
+      className="grid grid-cols-2 gap-3 rounded-md border border-border bg-surface p-card md:grid-cols-3 xl:grid-cols-filters-1">
       <div className="col-span-2 md:col-span-3 xl:col-span-1">
         <label htmlFor="log-q" className="mb-1 block text-sm font-semibold text-text">Search activity</label>
         <div className="flex gap-1">
-          <NativeSelect id="log-q-field" name="q_field" aria-label="Search field" className="w-auto max-w-[45%] shrink-0"
+          <NativeSelect id="log-q-field" name="q_field" aria-label="Search field" className="w-auto max-w-9/20 shrink-0"
             value={draft.q_field} onChange={(event) => set('q_field', event.target.value)}
             choices={[{ value: '', label: 'All fields' }, ...(choices?.search_fields ?? []).map(([group, fields]) => ({
               group, choices: fields.map(([value, label]) => ({ value, label })),

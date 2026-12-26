@@ -111,10 +111,10 @@ export function Docs() {
   const failed = searching && results.isError;
   const count = found?.results.length ?? 0;
   return (
-    <div id="docs-workspace" className="max-w-[1440px]" data-docs-home={home} data-docs-searching={searching}>
+    <div id="docs-workspace" className="max-w-1440px" data-docs-home={home} data-docs-searching={searching}>
       {home && !searching && (
         <div className="docs-hero pb-1 pt-2 md:pt-6">
-          <div className="mb-5 flex items-center gap-2.5 text-[.65rem] font-semibold tracking-[.14em] text-text-muted"><span aria-hidden="true" className="h-0.5 w-7 bg-highlight" />THE OPENWEIGHTGYM HANDBOOK</div>
+          <div className="mb-5 flex items-center gap-2.5 text-0-65rem font-semibold tracking-0-14em text-text-muted"><span aria-hidden="true" className="h-0.5 w-7 bg-highlight" />THE OPENWEIGHTGYM HANDBOOK</div>
           <PageHeader title="A clear path to what you need." />
           <p className="mb-6 leading-relaxed text-text-muted">Use the console, connect an application, or run your installation.<br className="hidden md:block" /> Find the guide, then get back to your work.</p>
         </div>
@@ -155,7 +155,7 @@ export function Docs() {
             </div>
           </>
         ) : data.section && (
-          <div className="gap-8 xl:grid xl:grid-cols-[minmax(0,1fr)_190px]">
+          <div className="gap-8 xl:grid xl:grid-cols-aside-190px">
             <div className="min-w-0">
               <nav aria-label="Documentation location" className="mb-5 flex flex-wrap gap-2.5 text-xs text-text-muted">
                 <a href="/docs" className="no-underline">Documentation</a><span aria-hidden="true">/</span>
@@ -163,11 +163,11 @@ export function Docs() {
               </nav>
               <article id="docs-article" ref={article} className="docs-article" onClick={copy} dangerouslySetInnerHTML={{ __html: data.article_html }} />
               <nav aria-label="Adjacent documentation" className="flex justify-between gap-6 pt-4 text-sm">
-                {data.previous && <a href={data.previous.url} className="max-w-[48%] no-underline">← {data.previous.title}</a>}
-                {data.following && <a href={data.following.url} className="ml-auto max-w-[48%] text-right no-underline">Next: {data.following.title} →</a>}
+                {data.previous && <a href={data.previous.url} className="max-w-12/25 no-underline">← {data.previous.title}</a>}
+                {data.following && <a href={data.following.url} className="ml-auto max-w-12/25 text-right no-underline">Next: {data.following.title} →</a>}
               </nav>
             </div>
-            <aside aria-label="Article navigation" className="mt-8 self-start xl:sticky xl:top-36 xl:mt-0 xl:max-h-[calc(100vh-10rem)] xl:overflow-y-auto xl:border-l xl:border-border xl:pl-4">
+            <aside aria-label="Article navigation" className="mt-8 self-start xl:sticky xl:top-36 xl:mt-0 xl:max-h-below-header xl:overflow-y-auto xl:border-l xl:border-border xl:pl-4">
               <div className="hidden xl:block">
                 <RailLabel>ON THIS PAGE</RailLabel>
                 <nav aria-label="Article contents" className="grid gap-1">{data.contents.map((one) => <RailLink key={one.id} href={'#' + one.id}>{one.label}</RailLink>)}</nav>

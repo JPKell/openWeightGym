@@ -121,7 +121,7 @@ export function ComparisonGrid({ prefix, store, run, varied, captions, lines, ac
                   <button type="button" className="text-highlight" data-cg-filter-all={key} onClick={() => setHidden((now) => ({ ...now, [key]: [] }))}>All</button>
                   <button type="button" className="text-highlight" data-cg-filter-none={key} onClick={() => setHidden((now) => ({ ...now, [key]: offered[key] }))}>None</button>
                 </legend>
-                <div id={`${prefix}-filter-${key}s`} className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3 gap-y-1">
+                <div id={`${prefix}-filter-${key}s`} className="grid grid-cols-tiles-140px gap-x-3 gap-y-1">
                   {offered[key].map((value) => (
                     <label key={value} className="flex items-center gap-1.5 font-mono text-sm [overflow-wrap:anywhere]">
                       <input type="checkbox" className="size-4 accent-highlight" name={`${prefix}-filter-${key}`} value={value}
@@ -135,7 +135,7 @@ export function ComparisonGrid({ prefix, store, run, varied, captions, lines, ac
           </div>
         </div>
         <div id={`${prefix}-grid`} ref={grid} aria-live="off" data-locked={String(lock)} style={style}
-          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,var(--cg-tile,180px)),1fr))] content-start gap-2.5 overflow-auto min-[1000px]:max-h-[calc(100vh-170px)]"
+          className="grid grid-cols-comparison-grid-1 content-start gap-2.5 overflow-auto bp1000:max-h-below-toolbar"
           onPointerMove={(event) => { if (!lock) point(event); }} onClick={(event) => { if (lock) point(event as unknown as PointerEvent<HTMLDivElement>); }}>
           {lines.map((row) => {
             const label = named.map((key) => part(key, row[key] ?? '—')).join(' · ') || `image ${row.line + 1}`;
@@ -152,7 +152,7 @@ export function ComparisonGrid({ prefix, store, run, varied, captions, lines, ac
               <figure key={row.line} className="cg-tile m-0 min-w-0" data-state={state} data-line={row.line} data-picked={isPicked ? '' : undefined} hidden={!shownLine(row)}>
                 <div tabIndex={0} role="img" onKeyDown={(event) => keys(event, row.line)}
                   aria-label={label + (state === 'failed' ? ', failed' : state === 'deleted' ? ', image deleted' : state === 'done' ? '' : ', not finished')}
-                  className={cn('cg-frame relative aspect-[var(--cg-aspect,1)] overflow-hidden rounded-md border bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                  className={cn('cg-frame relative aspect-tile overflow-hidden rounded-md border bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
                     lock ? 'cursor-pointer' : 'cursor-crosshair', state === 'running' ? 'border-highlight' : state === 'failed' ? 'border-danger' : 'border-border',
                     isPicked && 'ring-2 ring-highlight')}>
                   {done ? (

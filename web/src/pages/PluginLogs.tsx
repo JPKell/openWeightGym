@@ -69,7 +69,7 @@ function Inspector({ record, preferences, sessionLink, jsonHref }: {
         <Outcome value={record.outcome} />
         <span className="text-sm text-text-muted" data-record-number>#{record.id}</span>
       </div>
-      <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-label-7rem gap-x-3 gap-y-1 text-sm">
         {FACTS.map(([field, label]) => (
           <div key={field} data-fact-row={field} className="contents">
             <dt className="text-text-muted">{label}</dt>
@@ -180,7 +180,7 @@ export function PluginLogs() {
             <div id="failed-count"><StatTile label="Failed" value={data.summary.failed} /></div>
             <div id="interrupted-count"><StatTile label="Interrupted" value={data.summary.interrupted} /></div>
           </section>
-          <form id="plugin-filters" role="search" className="mb-3 flex flex-wrap items-end gap-3 [&>*]:min-w-[9rem] [&>*]:flex-1 [&>:first-child]:min-w-[14rem] [&>:first-child]:flex-[2] [&>:last-child]:flex-none"
+          <form id="plugin-filters" role="search" className="mb-3 flex flex-wrap items-end gap-3 *:min-w-9rem *:flex-1 *:first:min-w-14rem *:first:flex-2 [&>:last-child]:flex-none"
             onSubmit={(event) => { event.preventDefault(); window.clearTimeout(typing.current); filter({ q: query.trim() }); }}>
             <Labelled id="plugin-search" label="Search">
               <Input id="plugin-search" type="search" value={query} maxLength={500} placeholder="User, model, request or session…"
@@ -202,9 +202,9 @@ export function PluginLogs() {
               <ViewLink {...link({ session: null, page: null, record: null })}>Remove filter</ViewLink>
             </div>
           )}
-          <div className={`grid items-start gap-4 ${selected && wide ? 'grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]' : ''}`} data-has-detail={selected ? 'true' : 'false'}>
+          <div className={`grid items-start gap-4 ${selected && wide ? 'grid-cols-aside-18rem-24rem' : ''}`} data-has-detail={selected ? 'true' : 'false'}>
             <Card title="Plugin requests" className="min-w-0">
-              <div className="max-h-[70vh] overflow-auto" tabIndex={0} role="region" aria-label="Plugin requests">
+              <div className="max-h-70vh overflow-auto" tabIndex={0} role="region" aria-label="Plugin requests">
                 <table className="w-full border-collapse text-sm">
                   <caption className="sr-only">Plugin requests. Select a time to inspect the retained record.</caption>
                   <thead className="sticky top-0 bg-surface">

@@ -6,5 +6,8 @@ checked = "2026-12-23"
 # Departures that stay after phase 14 are recorded here with the ADR that explains them.
 [exceptions]
 "DOCKER-001" = "compute nodes run as systemd services next to the GPUs (ADR 0002); the front moves into Docker in phase 9"
+"AI-001" = "openWeightGym provides Turnstile: its Cloud APIs accounts (openrouter.ai and others) are the gateway's own upstreams, reached only by Turnstile; apps still reach them through Turnstile (owner, 2026-12-26)"
+"DOCKER-004" = "Turnstile publishes 8442-8444 on the LAN and the container bridge: compute nodes call the control node there over mutual TLS (phase 2); other computers use the public proxy, https://api.jpk.sh/v1 (owner, 2026-12-26)"
+"STACK-PY" = "suite-auth is in the console extra: only the control node's console signs people in; compute nodes trust it through node certificates and signed requests and do not install it (owner, 2026-12-26)"
 "DATA-001" = "compute nodes keep node-local SQLite (ADR 0002), migrated by Alembic as the front is (ADR 0004); the front is on suite PostgreSQL since phase 8"
 # Not a conformance check: app-managed credentials stay in keys/ (OWG_KEYS_DIR), not sops (ADR 0003).

@@ -217,7 +217,7 @@ function Studio({ data, role, draft, drafts, draftCount, mode, setMode, change, 
   const listed = form.models.map((model) => model.name);
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-[14rem_minmax(0,1fr)_20rem]">
+      <div className="grid gap-4 xl:grid-cols-roles-1">
         <aside aria-label="Your roles" className="flex flex-col gap-2">
           <div className="text-xs font-semibold uppercase text-text-muted">Your roles <span className="ml-1">{data.roles.length}</span></div>
           <nav aria-label="Roles" className="flex flex-col gap-1">
@@ -415,7 +415,7 @@ function Tuning({ role, form, edit, definitions, presets, shares: weighted, chan
 function EvidenceCard({ model, role }: { model: Candidate; role: string }) {
   return (
     <Card title={model.name}>
-      <div className="grid gap-3 text-sm lg:grid-cols-[7fr_5fr]">
+      <div className="grid gap-3 text-sm lg:grid-cols-fr-7-5">
         <div className="flex flex-col gap-1">
           <span>{round(model.score)}{model.quality !== null && <small className="block">Quality {round(model.quality * 100, 1)}%</small>}</span>
           <small>Reliability ×{round(model.reliability.factor)} · {model.reliability.state} · <a href={`/reliability?model=${encodeURIComponent(model.name)}&role=${encodeURIComponent(role)}`}>report</a></small>
@@ -455,7 +455,7 @@ function HowModesWork() {
     <More summary="How request modes work">
       <p className="mt-2">A role is a kind of work, such as <code>chat</code> or <code>code</code>. People and programs name the role where a model's name would go, and compute picks the model. Naming a model itself always works too.
         A role's models are ranked by your weights and any selected benchmarks. Equal scores keep the order in which the models were listed; 0 leaves a model out. These are preference weights, rather than percentages of requests. The name can say how much the pick matters:</p>
-      <dl className="grid gap-2 md:grid-cols-[10rem_1fr]">
+      <dl className="grid gap-2 md:grid-cols-label-10rem-fr">
         <dt><code>ROLE</code></dt><dd className="m-0">The highest preference after adding the role's loaded-model bonus to eligible loaded local models. The default 25% bonus lets a loaded candidate with at least 80% of the strongest eligible score win.</dd>
         <dt><code>ROLE:best</code></dt><dd className="m-0">The top of the list. It is waited for, and idle models are pushed off the cards to load it. For work that matters.</dd>
         <dt><code>ROLE:available</code></dt><dd className="m-0">The highest in the list that is warm: loaded and ready. Nothing is loaded or pushed off unless nothing is warm.</dd>

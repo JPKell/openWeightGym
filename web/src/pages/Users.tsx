@@ -147,7 +147,7 @@ export function Users() {
       {found.isError && <Alert tone="danger" title={failure(found.error)} />}
       {found.isPending && <Skeleton lines={8} />}
       {data && user && typed && cards && (
-        <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-rail-18rem">
           <aside aria-label="Accounts" className="flex min-w-0 flex-col gap-2">
             <label htmlFor="user-search" className="sr-only">Find an account</label>
             <Input id="user-search" type="search" placeholder="Find an account, group or key…" autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -233,7 +233,7 @@ function AddAccount({ groups, close, added }: { groups: string[]; close: () => v
     <section id="add-account" aria-label="Add account">
       <Card title="Add account" actions={<Button variant="ghost" onClick={close}>Close</Button>}>
         <p className="mt-0 text-sm text-text-muted">For a person, or for a program that is to have a key of its own. What it may do comes from its group, and can be changed on its page afterwards.</p>
-        <form onSubmit={(event) => void submit(event)} className="grid gap-4 md:grid-cols-[16rem_1fr]">
+        <form onSubmit={(event) => void submit(event)} className="grid gap-4 md:grid-cols-label-16rem-fr">
           <RadioGroup label="Kind of account" value={kind} onValueChange={(next) => { setKind(next); setKey(next === 'program'); setPassword(next === 'person'); }}
             options={[{ value: 'person', label: 'A person · signs in with a temporary password, then chooses their own' }, { value: 'program', label: 'A program · calls the API with a key of its own' }]} />
           <div className="grid gap-3 sm:grid-cols-2">

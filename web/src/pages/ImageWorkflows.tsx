@@ -308,7 +308,7 @@ export function ImageWorkflows() {
       <PageHeader title="Image workflows" actions={(
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="graph-choice">Workflow</label>
-          <NativeSelect id="graph-choice" className="w-auto max-w-80 max-[800px]:w-full max-[800px]:max-w-full" disabled={disabled} value={String(current.current)}
+          <NativeSelect id="graph-choice" className="w-auto max-w-80 max-bp800:w-full max-bp800:max-w-full" disabled={disabled} value={String(current.current)}
             onChange={(event) => open(Number(event.target.value))}
             choices={groups.map(([kind, label]) => ({ group: label, choices: entries.current.map((row, index) => ({ row, index })).filter(({ row }) => row.kind === kind)
               .map(({ row, index }) => ({ value: String(index), label: row.graph.name + (row.dirty ? ' (unsaved)' : '') + (row.kind === 'saved' && row.published ? ` · published v${row.published}` : '') })) }))
@@ -322,7 +322,7 @@ export function ImageWorkflows() {
       )} />
       {message.problem && <div id="graph-error" role="alert"><Alert tone="danger" title="Image workflows">{message.text}</Alert></div>}
       <p id="graph-status" role="status" aria-live="polite" className="m-0 text-sm text-text-muted">{message.problem ? '' : message.text}</p>
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-end gap-x-4 gap-y-3 max-[800px]:grid-cols-1">
+      <div className="grid grid-cols-image-workflows-1 items-end gap-x-4 gap-y-3 max-bp800:grid-cols-1">
         <div>
           <label className="mb-1 block text-sm font-semibold" htmlFor="graph-name">Workflow name <small className="font-normal text-text-muted">API model name: <code id="graph-api-name">{one ? `workflow:${apiName(one)}` : ''}</code></small></label>
           <Input key={`name:${loaded}`} id="graph-name" maxLength={100} disabled={disabled} defaultValue={one?.graph.name ?? ''}
@@ -357,14 +357,14 @@ export function ImageWorkflows() {
       </div>
       {one && catalogue && (
         <div id="graph-editor" data-wf-layout="lanes"
-          className="grid grid-cols-[minmax(0,1fr)_380px] gap-4 [grid-template-areas:'toolbar_toolbar'_'palette_palette'_'surface_inspector'_'problems_inspector'_'run_run'] max-[1200px]:grid-cols-[minmax(0,1fr)_340px] max-[800px]:grid-cols-1 max-[800px]:[grid-template-areas:'toolbar'_'problems'_'surface'_'inspector'_'palette'_'run']">
+          className="grid grid-cols-aside-380px gap-4 [grid-template-areas:'toolbar_toolbar'_'palette_palette'_'surface_inspector'_'problems_inspector'_'run_run'] max-bp1200:grid-cols-aside-340px max-bp800:grid-cols-1 max-bp800:[grid-template-areas:'toolbar'_'problems'_'surface'_'inspector'_'palette'_'run']">
           <Editor graph={one.graph} loaded={loaded} catalogue={catalogue} models={models.current} assets={assets} upscalers={library.current?.upscalers ?? null}
             onChange={change} initialView={(narrow() ? 'outline' : 'lanes') as View} />
           <section className="wf-area-run rounded-lg border border-border bg-surface p-3.5 [grid-area:run]" aria-labelledby="wf-run-title" data-wf-run>
             <h3 id="wf-run-title" className="m-0 mb-2 text-base font-semibold">Test run</h3>
             <p className="mt-0 text-sm text-text-muted">Callers set only the fields marked “Callers set this” or “Callers may override”.</p>
             <form data-wf-run-form noValidate onSubmit={(event) => void startRun(event)}>
-              <div data-wf-run-inputs className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-3 gap-y-2.5">
+              <div data-wf-run-inputs className="grid grid-cols-tiles-200px gap-x-3 gap-y-2.5">
                 {!inputs.length && <p className="m-0 text-sm text-text-muted">This workflow exposes nothing; it always runs with its saved values.</p>}
                 {inputs.map((row) => {
                   const id = 'run-' + row.key.replace(/\W/g, '-'), value = typed[row.key] ?? String(row.value ?? '');
@@ -401,7 +401,7 @@ export function ImageWorkflows() {
               {run?.order.map((id) => {
                 const row = run.steps[id];
                 return (
-                  <li key={id} className={cn('wf-stage grid grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 gap-y-0.5 rounded-md border px-2.5 py-1.5 text-[13px]',
+                  <li key={id} className={cn('wf-stage grid grid-cols-aside-auto gap-x-2.5 gap-y-0.5 rounded-md border px-2.5 py-1.5 text-13px',
                     row.state === 'done' ? 'border-success' : row.state === 'failed' ? 'border-danger' : 'border-border')} data-state={row.state} data-step={id}>
                     <span>{run.titles[id]}</span>
                     <span className="text-sm text-text-muted">{row.status}</span>
@@ -410,7 +410,7 @@ export function ImageWorkflows() {
                 );
               })}
             </ol>
-            <div data-wf-results aria-label="Run outputs" className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
+            <div data-wf-results aria-label="Run outputs" className="mt-3 grid grid-cols-tiles-150px gap-2.5">
               {run?.outputs.map((output) => (
                 <figure key={output.asset_id} className="m-0 text-xs">
                   <a href={`/mirrorwall-api/assets/${encodeURIComponent(output.asset_id)}/content`} target="_blank" rel="noopener noreferrer">
@@ -431,7 +431,7 @@ export function ImageWorkflows() {
                   </button>
                 ))}
               </div>
-              <pre className="max-h-[300px] overflow-auto whitespace-pre rounded-md border border-border bg-surface-sunken p-2.5 text-xs"><code data-wf-api-code>{example}</code></pre>
+              <pre className="max-h-300px overflow-auto whitespace-pre rounded-md border border-border bg-surface-sunken p-2.5 text-xs"><code data-wf-api-code>{example}</code></pre>
               <Button variant="secondary" data-wf-api-copy onClick={() => void navigator.clipboard.writeText(example).then(() => say('Copied the API example.'), () => say('Copy is unavailable here; select the example text instead.'))}>Copy</Button>
               <p className="mb-0 mt-2 text-sm text-text-muted">The response’s <code>data</code> lists every Output, labelled. Add <code>@version</code> to the model name to pin this version.</p>
             </details>

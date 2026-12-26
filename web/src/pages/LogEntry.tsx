@@ -43,7 +43,7 @@ export function LogEntry() {
       {found && entry && (
         <>
           <PageHeader title={`${entry.kind} ${entry.what}`} description="Inspect the recorded event and its diagnostic details." />
-          <dl className="m-0 grid grid-cols-[minmax(6rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-2 md:grid-cols-[minmax(6rem,auto)_minmax(0,1fr)_minmax(6rem,auto)_minmax(0,1fr)]" data-entry-facts>
+          <dl className="m-0 grid grid-cols-label-6rem-min0 gap-x-4 gap-y-2 md:grid-cols-log-entry-1" data-entry-facts>
             <dt className="font-semibold">When</dt><dd className="m-0">{formatInstant(entry.at, preferences)}</dd>
             <dt className="font-semibold">Entry</dt><dd className="m-0">{entry.id}</dd>
             {entry.user && <><dt className="font-semibold">User</dt><dd className="m-0">{entry.user}</dd></>}
@@ -52,7 +52,7 @@ export function LogEntry() {
               {found.links.model ? <a href={`/models/${encodeURIComponent(entry.model)}`}>{entry.model}</a> : entry.model}</dd></>}
           </dl>
           {found.rest.length > 0 && (
-            <dl className="m-0 grid grid-cols-[minmax(6rem,auto)_minmax(0,1fr)] gap-x-4 gap-y-2" data-entry-rest>
+            <dl className="m-0 grid grid-cols-label-6rem-min0 gap-x-4 gap-y-2" data-entry-rest>
               {found.rest.map(([name, value]) => (
                 <div key={name} className="contents"><dt className="font-semibold break-words">{name}</dt><dd className="m-0 whitespace-pre-wrap break-words">{value}</dd></div>
               ))}
@@ -71,7 +71,7 @@ export function LogEntry() {
             <section aria-labelledby="printed-heading" className="flex flex-col gap-3">
               <h3 id="printed-heading" className="m-0 text-lg font-semibold">What llama-server printed last</h3>
               <p className="m-0 text-text-muted">The last of its output before it stopped, kept with this entry. The cause is usually the first line marked <code> E </code>.</p>
-              <div className="max-h-[28rem] overflow-auto rounded-md border border-border bg-surface-sunken p-3">
+              <div className="max-h-28rem overflow-auto rounded-md border border-border bg-surface-sunken p-3">
                 <table id="printed" ref={printed} className="w-full border-collapse font-mono text-sm">
                   <tbody>{found.output.map((line, index) => <tr key={index}><td className="whitespace-pre-wrap break-words">{line}</td></tr>)}</tbody>
                 </table>

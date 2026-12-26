@@ -389,10 +389,10 @@ function Studio({ start }: { start?: StudioStart }) {
       </div>
       <p className="m-0 text-sm text-text-muted" id="am-runtime" role="status" hidden={!runtimeNote}>{runtimeNote}</p>
 
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-rail-15rem-20rem">
         <aside aria-label="Installed audio models" className="flex min-w-0 flex-col gap-2">
           <Card title="Your models" className="min-w-0">
-            <div id="am-profiles" className="flex max-h-[32rem] flex-col gap-2 overflow-y-auto">
+            <div id="am-profiles" className="flex max-h-32rem flex-col gap-2 overflow-y-auto">
               {!loaded ? <p className="m-0 p-3 text-sm text-text-muted">Loading installed audio models…</p>
                 : !shown.length ? <p className="m-0 p-3 text-sm text-text-muted">{all.length ? 'No models for this task. Choose All tasks or add a model.'
                   : failed ? 'Inventory is unavailable. Retry to reconnect to your compute nodes.' : 'No audio models yet. Choose a file to add your first model.'}</p>

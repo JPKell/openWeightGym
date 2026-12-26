@@ -108,7 +108,7 @@ function StartRun({ workspace, back, action, onBenchmark, onReview }: {
     <Card title="Start a run">
       <div id="benchmark-start" className="flex flex-col gap-3">
         <p className="m-0 text-sm text-text-muted">Build a batch while following live work alongside it.</p>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Labelled id="benchmark" label="What to measure">
             <NativeSelect id="benchmark" value={benchmark.id} onChange={(event) => onBenchmark(event.target.value)}
               choices={workspace.benchmarks.map((item) => ({ value: item.id, label: item.name + (item.enabled ? '' : ' (disabled)') }))} />
@@ -141,7 +141,7 @@ function StartRun({ workspace, back, action, onBenchmark, onReview }: {
           </div>
         </fieldset>
         {!workspace.may_run && <p className="m-0 text-sm text-warning">The benchmark ability and a reachable compute service are required to start runs.</p>}
-        <div ref={list} id="benchmark-models" className="max-h-[28rem] overflow-auto rounded-md border border-border" tabIndex={0} role="region"
+        <div ref={list} id="benchmark-models" className="max-h-28rem overflow-auto rounded-md border border-border" tabIndex={0} role="region"
           aria-label="Models and node targets" aria-describedby="benchmark-list-hint">
           <table className="w-full border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-surface"><tr className="border-b border-border text-left">
@@ -237,7 +237,7 @@ function Progress({ live, zone }: { live: Live; zone: (at: string | null) => str
   const percent = typeof progress.percent === 'number' ? progress.percent : null;
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_1fr_1fr]">
+      <div className="grid gap-2 sm:grid-cols-run-workspace-1">
         <div className="relative overflow-hidden rounded-md border border-border bg-surface-sunken p-2" role="progressbar" aria-label="Benchmark progress"
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}>
           <span className="absolute inset-y-0 left-0 bg-highlight-soft" style={{ width: `${percent ?? 0}%` }} aria-hidden="true" />
@@ -295,7 +295,7 @@ function Queue({ workspace, back }: { workspace: Workspace; back: Return }) {
   return (
     <Card title={`Benchmark queue${workspace.paused ? ' · Paused' : ''}`} actions={actions || undefined}>
       <div id="benchmark-queue" className="flex flex-col gap-2">
-        <div className="max-h-[26rem] overflow-auto" tabIndex={0} role="region" aria-label="Benchmark queue">
+        <div className="max-h-26rem overflow-auto" tabIndex={0} role="region" aria-label="Benchmark queue">
           <table className="w-full border-collapse text-sm">
             <thead><tr className="border-b border-border text-left">{['Model', 'Node', 'Benchmark', 'Progress', 'State', 'Controls'].map((name) =>
               <th key={name} scope="col" className="px-2 py-2 font-semibold">{name}</th>)}</tr></thead>
@@ -330,7 +330,7 @@ export function RunWorkspace({ workspace, back, action, onBenchmark, onHold, zon
   zone: (at: string | null) => string;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-run-workspace-2">
       <div id="benchmark-choice" className="min-w-0"><StartRun workspace={workspace} back={back} action={action} onBenchmark={onBenchmark} onReview={onHold} /></div>
       <aside className="flex min-w-0 flex-col gap-4" aria-label="Running benchmarks and queue">
         <Running workspace={workspace} back={back} zone={zone} />

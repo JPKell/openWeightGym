@@ -76,7 +76,7 @@ export function VoiceSettings() {
       {found.isError && <Alert tone="danger" title={failure(found.error, 'Voice settings could not be loaded. Try again.')} />}
       {found.isPending && <Skeleton lines={8} />}
       {data && (
-        <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-rail-16rem">
           <nav aria-label="Voice profiles" className="flex flex-col gap-1">
             <p className="m-0 px-2 text-xs font-semibold uppercase text-text-muted">Profiles</p>
             {choices.map((one) => (
@@ -135,7 +135,7 @@ function Preview({ speakers }: { speakers: VoiceSettingsFound['speakers'] }) {
   return (
     <Card title="Preview a voice">
       <form className="flex flex-col gap-3" data-voice-preview onSubmit={(event) => { event.preventDefault(); if (event.currentTarget.reportValidity()) void generate(); }}>
-        <div className="grid gap-3 md:grid-cols-[1fr_2fr]">
+        <div className="grid gap-3 md:grid-cols-fr-1-2">
           <Labelled id="preview-speaker" label="Voice">
             <NativeSelect id="preview-speaker" value={speaker} onChange={(event) => setSpeaker(event.target.value)} required choices={speakers} />
           </Labelled>

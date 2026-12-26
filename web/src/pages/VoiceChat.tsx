@@ -187,8 +187,8 @@ export function VoiceChat() {
           <Button id="retry-configuration" variant="secondary" onClick={() => { void load(); }}>Retry settings</Button>
         </div>}><span id="configuration-error">{configurationError}</span></Alert>
       </div>
-      <div className="grid items-stretch gap-4 [grid-template-areas:'languages'_'call'_'transcript'_'models'] max-[820px]:data-[active]:[grid-template-areas:'call'_'transcript'_'languages'_'models']
-        min-[821px]:grid-cols-[minmax(0,1fr)_300px] min-[821px]:[grid-template-areas:'transcript_models'_'call_models'_'languages_models']" data-active={locked ? '' : undefined}>
+      <div className="grid items-stretch gap-4 [grid-template-areas:'languages'_'call'_'transcript'_'models'] max-bp820:data-active:[grid-template-areas:'call'_'transcript'_'languages'_'models']
+        bp821:grid-cols-aside-300px bp821:[grid-template-areas:'transcript_models'_'call_models'_'languages_models']" data-active={locked ? '' : undefined}>
         <section id="language-panel" aria-label="Conversation languages" className="min-w-0 rounded-md border border-border bg-surface p-card [grid-area:languages]">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">Across languages</span>
@@ -198,7 +198,7 @@ export function VoiceChat() {
               <span>Translate replies</span>
             </label>
           </div>
-          <div className="grid items-end gap-3 min-[521px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div className="grid items-end gap-3 bp521:grid-cols-voice-chat-1">
             {select('listen-language', 'I speak / listen in', view?.listen ?? '', view?.listenChoices ?? [], (value) => setSettings({ listen: value, ...(settingsRef.current.translate ? {} : { response: value }) }), { disabled: locked })}
             <Button id="swap-languages" variant="secondary" aria-label="Swap listening and response languages" disabled={locked || !direct || !settings.translate}
               onClick={() => setSettings({ listen: response, response: view?.listen ?? '' })}>⇄</Button>
@@ -246,11 +246,11 @@ export function VoiceChat() {
             setActionStatus('New conversation ready. Model and language choices are kept.');
           }}>New conversation</Button>}>
             <div className="relative">
-              <div id="transcript-scroll" ref={scroller} tabIndex={0} aria-label="Scrollable conversation transcript" className="h-[420px] overflow-auto"
+              <div id="transcript-scroll" ref={scroller} tabIndex={0} aria-label="Scrollable conversation transcript" className="h-420px overflow-auto"
                 onScroll={(event) => { const el = event.currentTarget; setFollowing(el.scrollHeight - el.scrollTop - el.clientHeight < 50); }}>
                 <div id="transcript" role="log" aria-label="Conversation transcript" aria-live="polite" aria-relevant="additions" className="flex flex-col gap-4">
                   {rows.map((row) => (
-                    <article key={row.id} className="vc-message grid gap-3 border-b border-border pb-4 last:border-b-0 min-[521px]:grid-cols-[125px_1fr]"
+                    <article key={row.id} className="vc-message grid gap-3 border-b border-border pb-4 last:border-b-0 bp521:grid-cols-label-125px-fr"
                       data-role={row.who === 'You' ? 'user' : 'assistant'} data-pending={row.status === 'Recognising' ? '' : undefined}>
                       <div className="flex flex-wrap items-center gap-2 text-sm">
                         <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-highlight-soft text-xs font-semibold text-highlight">{row.who === 'You' ? 'YOU' : 'AI'}</span>

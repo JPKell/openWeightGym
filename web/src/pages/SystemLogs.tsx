@@ -86,7 +86,7 @@ function Filters({ data, preferences }: { data: Journal; preferences: TimePrefer
   const apply = (values: Record<string, string | null>) => keepInAddress(values, { lines: '200', before: '60', after: '15' });
   const lines = LINES.includes(data.lines) ? LINES : [...LINES, data.lines];
   return (
-    <form id="journal-filters" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_8rem_minmax(14rem,1.3fr)_1fr]"
+    <form id="journal-filters" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-system-logs-1"
       onSubmit={(event) => { event.preventDefault(); apply({ before, after }); }}>
       <Labelled id="node" label="Node">
         <NativeSelect id="node" value={data.node} onChange={(event) => apply({ node: event.target.value })}
@@ -246,12 +246,12 @@ export function SystemLogs() {
           {data.offline && <div id="journal-offline"><Alert tone="warning" title={`Node ${nodeName(data.node)} is unavailable.${data.fetched
             ? ` Showing logs last fetched ${formatInstant(data.fetched, preferences)}. These lines may be out of date.` : ' No logs have been fetched for these filters yet.'}`} /></div>}
           <Filters data={data} preferences={preferences} />
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-aside-24rem">
             <div className="flex min-w-0 flex-col gap-4">
               <Summary data={data} preferences={preferences} />
               <Card>
                 <div id="journal-panel" className="flex flex-col gap-2">
-                  <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-aside-12rem">
                     <Labelled id="search" label={<span className="sr-only">Find a line</span>}>
                       <Input id="search" type="search" placeholder="Find a message, request ID or exact phrase…" value={find} spellCheck={false} autoCapitalize="none"
                         onChange={(event) => { view({ find: event.target.value || null, page: null }); setSelected(null); }} />
@@ -271,7 +271,7 @@ export function SystemLogs() {
                         choices={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }]} />
                     </div>
                   </div>
-                  <div ref={journalArea} id="journal-scroll" className="max-h-[36rem] overflow-auto rounded-md border border-border">
+                  <div ref={journalArea} id="journal-scroll" className="max-h-36rem overflow-auto rounded-md border border-border">
                     <table id="printed" className="w-full border-collapse text-sm" aria-label="Log entries">
                       <thead className="sr-only"><tr><th scope="col">Entry</th></tr></thead>
                       <tbody>
@@ -280,7 +280,7 @@ export function SystemLogs() {
                             <button type="button" data-entry={row.id} aria-pressed={row.id === entry?.id} onClick={() => { if (!getSelection()?.toString()) choose(row); }}
                               onKeyDown={(event) => step(event, row)}
                               aria-label={`${clock(row)}, ${levelText(row.level)}, ${row.source} on ${nodeName(row.node)}: ${row.message}`}
-                              className="grid w-full grid-cols-[3rem_5.5rem_6.5rem_minmax(0,1fr)] items-baseline gap-2 px-2 py-1.5 text-left aria-pressed:bg-highlight-soft hover:bg-surface-sunken">
+                              className="grid w-full grid-cols-system-logs-2 items-baseline gap-2 px-2 py-1.5 text-left aria-pressed:bg-highlight-soft hover:bg-surface-sunken">
                               <span className="text-xs text-text-muted">{row.index + 1}</span>
                               <time className="font-mono text-xs" dateTime={row.at ?? undefined}>{clock(row)}</time>
                               <Level level={row.level} />
@@ -313,7 +313,7 @@ export function SystemLogs() {
                     <div className="flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-2"><Level level={entry.level} /><span className="text-sm text-text-muted" id="detail-id">Line {entry.index + 1}</span></div>
                       <h3 className="m-0 text-base font-semibold break-words" id="detail-message">{entry.message}</h3>
-                      <dl className="m-0 grid grid-cols-[6rem_minmax(0,1fr)] gap-1 text-sm">
+                      <dl className="m-0 grid grid-cols-rail-6rem gap-1 text-sm">
                         <dt className="text-text-muted">Timestamp</dt><dd className="m-0" id="detail-at">{entry.at ? formatInstant(entry.at, preferences, true, true) : 'Not recorded'}</dd>
                         <dt className="text-text-muted">Node</dt><dd className="m-0">{nodeName(entry.node)}</dd>
                         <dt className="text-text-muted">Source</dt><dd className="m-0">{entry.source}</dd>
@@ -332,7 +332,7 @@ export function SystemLogs() {
                         <div id="entry-context" className="mt-1 flex flex-col">
                           {context.map((row) => (
                             <button key={row.id} type="button" aria-current={row.id === entry.id} data-context
-                              className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 rounded-sm px-1 py-0.5 text-left text-xs aria-[current=true]:bg-highlight-soft hover:bg-surface-sunken"
+                              className="grid grid-cols-rail-5-5rem gap-2 rounded-sm px-1 py-0.5 text-left text-xs aria-current-true:bg-highlight-soft hover:bg-surface-sunken"
                               onClick={() => { view({ find: null, level: null }); setSelected(row.id); }}>
                               <time className="font-mono">{clock(row)}</time><span className="truncate">{row.message}</span>
                             </button>

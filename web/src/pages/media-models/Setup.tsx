@@ -95,7 +95,7 @@ export function Setup({ open, video, profiles, model, node, inventory, files, fo
 
   return (
     <dialog id="model-dialog" ref={dialog} aria-labelledby="mw-heading" onClose={onClose}
-      className="m-auto max-h-[92vh] w-[min(64rem,96vw)] overflow-y-auto rounded-lg border border-border bg-surface p-0 text-text backdrop:bg-black/50">
+      className="m-auto max-h-92vh w-dialog-xl overflow-y-auto rounded-lg border border-border bg-surface p-0 text-text backdrop:bg-black/50">
       <div role="alert" id="mw-message" hidden={!message} className="sticky top-0 z-10 border-b border-danger bg-surface px-4 py-3 text-sm text-danger shadow">{message}</div>
       <div className="flex justify-end p-3">
         <Button type="button" variant="secondary" id="studio-close-model" onClick={() => dialog.current?.close()}>Close model setup</Button>

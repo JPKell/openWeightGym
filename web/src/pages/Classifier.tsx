@@ -263,7 +263,7 @@ export function Classifier() {
         <a href="/files?type=classifier" className="mt-2 inline-block">Classifier files and conversion jobs</a>
       </details>
       <p role="status" aria-live="polite" className="m-0 text-sm" data-classifier-status>{status || catalogueStatus}</p>
-      <form className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]" onSubmit={(event) => { event.preventDefault(); void run(); }}>
+      <form className="grid grid-cols-1 items-start gap-4 lg:grid-cols-rail-18rem" onSubmit={(event) => { event.preventDefault(); void run(); }}>
         <aside className="flex min-w-0 flex-col gap-4">
           <Card title="Settings">
             <div className="flex flex-col gap-3">
@@ -335,7 +335,7 @@ export function Classifier() {
           <div><Button type="submit" variant="primary" disabled={!selected || busy} data-run>Classify</Button></div>
         </section>
       </form>
-      <div role="group" aria-label="Classifier run" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+      <div role="group" aria-label="Classifier run" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile label="Latency" value={<span data-latency>{first ? `${first.latency.toFixed(3)} s` : '—'}</span>} />
         <StatTile label="Input tokens" value={<span data-input-tokens>{first?.response.usage?.input_tokens ?? '—'}</span>} />
         <StatTile label="Model" value={<span data-run-model className="break-all">{shown.length ? shown.map((one) => one.request.model).join(', ') : '—'}</span>} />
@@ -411,7 +411,7 @@ function QuestionEditor({ question: one, change, up, down, remove }: {
               <Input aria-label="Option label" placeholder="Label" required readOnly={one.type === 'noul'} value={option.label} className="min-w-0 flex-1"
                 onChange={(event) => setOption(index, { label: event.target.value })} />
             )}
-            <Input aria-label={one.type === 'score' ? 'Level description' : 'Option description'} required={one.type === 'score'} className="min-w-0 flex-[2]"
+            <Input aria-label={one.type === 'score' ? 'Level description' : 'Option description'} required={one.type === 'score'} className="min-w-0 flex-2"
               placeholder={one.type === 'score' ? 'Level description (lowest first)' : 'Description (optional)'} value={option.description}
               onChange={(event) => setOption(index, { description: event.target.value })} />
             {one.type !== 'noul' && <Button variant="secondary" aria-label="Remove option" onClick={() => change({ options: one.options.filter((_, at) => at !== index) })}>×</Button>}
@@ -432,7 +432,7 @@ function RunResults({ run, differ }: { run: Run; differ: Set<string> }) {
     <section aria-label={run.request.model} className="flex flex-col gap-3">
       <h2 className="m-0 break-all text-lg font-semibold">{run.request.model}</h2>
       {run.error ? <Alert tone="danger" title={run.error} /> : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {Object.entries(run.response.answers ?? {}).map(([id, answer]) => <AnswerCard key={id} id={id} answer={answer} differ={differ.has(id)} />)}
         </div>
       )}

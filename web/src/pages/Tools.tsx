@@ -428,7 +428,7 @@ function TryTool({ data }: { data: ToolsFound }) {
   return (
     <Card title="Try a tool">
       <div id="tools-console" className="flex flex-col gap-3">
-        <div className="grid items-end gap-3 md:grid-cols-[2fr_1.5fr_1.5fr_auto]">
+        <div className="grid items-end gap-3 md:grid-cols-tools-1">
           <Labelled id="tools-set" label="Tool set">
             <NativeSelect id="tools-set" value={toolset} disabled={busy}
               onChange={(event) => { setToolset(event.target.value); void connect(event.target.value); }}

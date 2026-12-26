@@ -460,8 +460,8 @@ function AudioStudio({ page }: { page: StudioPage }) {
     </div>
   );
   const list = (
-    <div id="sr-list" aria-label="Audio list" className={cn(speech ? 'flex max-h-[min(50vh,640px)] flex-col overflow-auto rounded-md border border-border'
-      : 'grid max-h-[920px] gap-2 overflow-auto p-0.5 min-[761px]:grid-cols-2 min-[1251px]:grid-cols-3')}>
+    <div id="sr-list" aria-label="Audio list" className={cn(speech ? 'flex max-h-half-screen flex-col overflow-auto rounded-md border border-border'
+      : 'grid max-h-920px gap-2 overflow-auto p-0.5 bp761:grid-cols-2 bp1251:grid-cols-3')}>
       {takes.map((row) => {
         const chosen = row.id === selectedId;
         return speech ? (
@@ -472,7 +472,7 @@ function AudioStudio({ page }: { page: StudioPage }) {
           </button>
         ) : (
           <button key={row.id} type="button" aria-pressed={chosen} onClick={() => setSelectedId(row.id)}
-            className={cn('grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border bg-surface p-3 text-left text-text hover:bg-surface-sunken',
+            className={cn('grid w-full grid-cols-aside-auto items-center gap-2 rounded-md border bg-surface p-3 text-left text-text hover:bg-surface-sunken',
               chosen ? 'border-highlight bg-highlight-soft' : 'border-border')}>
             <span className="flex flex-col gap-1 [overflow-wrap:anywhere]">
               <strong data-take-title>{takeWords(row)}</strong>
@@ -523,7 +523,7 @@ function AudioStudio({ page }: { page: StudioPage }) {
   const messageBox = <div id="sr-message" role="alert" hidden={!error}><Alert tone="danger" title={names.title}>{error}</Alert></div>;
   const dialogBox = (
     <dialog id="sr-dialog" ref={dialogElement} onClose={() => setDialog(null)}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-md border border-border bg-surface p-card text-text shadow-lg backdrop:bg-text/40">
+      className="m-auto w-dialog-sm rounded-md border border-border bg-surface p-card text-text shadow-lg backdrop:bg-text/40">
       <form method="dialog" className="float-right"><Button type="submit" variant="ghost" aria-label="Close">×</Button></form>
       <h2 id="sr-dialog-title" className="text-lg font-semibold">{dialog?.kind === 'licence' ? 'Non-commercial licence' : dialog?.title ?? ''}</h2>
       <div id="sr-dialog-content" className="mt-3 flex flex-col gap-2">
@@ -589,13 +589,13 @@ function AudioStudio({ page }: { page: StudioPage }) {
         {messageBox}
         <section id="speech-studio" data-panel="studio" hidden={tab !== 'studio'} aria-label="Voice generation" className="@container">
           <div className="grid items-start gap-4 [grid-template-areas:'controls'_'cast'_'editor'_'output']
-            @min-[650px]:grid-cols-[minmax(0,1fr)_280px] @min-[650px]:[grid-template-areas:'cast_controls'_'editor_controls'_'output_output']
-            @min-[1000px]:grid-cols-[300px_minmax(0,1fr)_300px] @min-[1000px]:[grid-template-areas:'cast_editor_controls'_'output_output_controls']">
+            @cq650:grid-cols-aside-280px @cq650:[grid-template-areas:'cast_controls'_'editor_controls'_'output_output']
+            @cq1000:grid-cols-audio-studio-1 @cq1000:[grid-template-areas:'cast_editor_controls'_'output_output_controls']">
             <form id="sr-form" ref={formElement} className="contents" onSubmit={submit}>
               <aside className="sp-cast-area min-w-0 [grid-area:cast]">
                 <Card title="Cast">
                   <p className="mb-3 text-sm text-text-muted">One voice, or a whole conversation.</p>
-                  <div id="sr-speakers" className="grid gap-3 @min-[650px]:@max-[999px]:grid-cols-2">
+                  <div id="sr-speakers" className="grid gap-3 @cq650:@max-cq999:grid-cols-2">
                     {spoken.length ? spoken.map((name) => speaker(name, false)) : speaker('Narrator', true)}
                   </div>
                   <Button id="add-speaker" variant="secondary" className="mt-3 w-full" onClick={() => {
@@ -628,13 +628,13 @@ function AudioStudio({ page }: { page: StudioPage }) {
                   </label>
                   <label htmlFor="sr-prompt" className="sr-only">Text or script</label>
                   <textarea ref={promptField} id="sr-prompt" name="prompt" rows={10} maxLength={20000} required placeholder="Every great recording starts with a few words…"
-                    className={cn(TEXT, 'min-h-[330px] font-mono leading-loose')} value={form.prompt} onChange={(event) => change({ prompt: event.target.value })} />
+                    className={cn(TEXT, 'min-h-330px font-mono leading-loose')} value={form.prompt} onChange={(event) => change({ prompt: event.target.value })} />
                   <div className="mt-2 flex flex-wrap gap-3 text-xs text-text-muted">
                     <span id="script-count">{counted.count}</span><span id="script-estimate">{counted.estimate}</span><span className="ml-auto">Draft kept until you leave this page</span>
                   </div>
-                  <div className="mt-3 flex items-center gap-3 border-t border-border pt-3 max-[650px]:flex-col max-[650px]:items-stretch">
+                  <div className="mt-3 flex items-center gap-3 border-t border-border pt-3 max-bp650:flex-col max-bp650:items-stretch">
                     <p className="sp-script-tip min-w-0 flex-1 text-sm text-text-muted">Add <code>Name:</code> before a line to give each speaker a voice.</p>
-                    <Button id="sr-generate" type="submit" className="shrink-0" disabled={generateDisabled}>Generate speech <span className="hidden text-xs opacity-75 min-[1450px]:inline">⌘ / Ctrl ↵</span></Button>
+                    <Button id="sr-generate" type="submit" className="shrink-0" disabled={generateDisabled}>Generate speech <span className="hidden text-xs opacity-75 bp1450:inline">⌘ / Ctrl ↵</span></Button>
                   </div>
                   <p id="sr-availability" hidden={!availability} className="mt-2 text-xs text-text-muted">{availability}</p>
                 </Card>
@@ -647,7 +647,7 @@ function AudioStudio({ page }: { page: StudioPage }) {
                     <div id="sr-voice-wrap" hidden={kind !== 'clone'} className="flex flex-col gap-2">
                       <div className="flex items-center justify-between"><label htmlFor="voice-search" className="text-sm font-semibold">Saved voices</label><span id="voice-count" className="text-sm text-text-muted">{voices.length} voices</span></div>
                       <Input id="voice-search" type="search" aria-label="Find a saved voice" placeholder="Find a voice…" value={voiceSearch} onChange={(event) => setVoiceSearch(event.target.value)} />
-                      <div id="voice-choices" className="flex max-h-[300px] flex-col gap-1 overflow-auto p-0.5">
+                      <div id="voice-choices" className="flex max-h-300px flex-col gap-1 overflow-auto p-0.5">
                         {found.map((voice) => (
                           <button key={voice.id} type="button" data-voice={voice.id} aria-pressed={voice.id === studio.voice} onClick={() => setVoices({ voice: voice.id })}
                             className={cn('flex items-center gap-2 rounded-md border p-2 text-left', voice.id === studio.voice ? 'border-highlight bg-highlight-soft' : 'border-border hover:bg-surface-sunken')}>
@@ -711,7 +711,7 @@ function AudioStudio({ page }: { page: StudioPage }) {
     <div id="soundroom" data-mode={page} className="flex flex-col gap-4">
       <PageHeader title={names.title} />
       {messageBox}
-      <div className="grid items-start gap-5 min-[761px]:grid-cols-[minmax(260px,.8fr)_minmax(0,1.2fr)] min-[1251px]:grid-cols-[minmax(250px,.72fr)_minmax(330px,1.1fr)_minmax(380px,1.22fr)]">
+      <div className="grid items-start gap-5 bp761:grid-cols-audio-studio-2 bp1251:grid-cols-audio-studio-3">
         <form id="sr-form" ref={formElement} className="contents" onSubmit={submit}>
           <div className="music-settings-column flex min-w-0 flex-col gap-5">
             <div data-music-section="model" className={SECTION}>
@@ -785,7 +785,7 @@ function AudioStudio({ page }: { page: StudioPage }) {
             <div data-music-section="direction" className={SECTION}>
               <div className="flex flex-col gap-3">
                 <Labelled id="sr-prompt" label={one ? 'Style' : 'Sound'}>
-                  <textarea ref={promptField} id="sr-prompt" name="prompt" rows={3} required maxLength={4000} className={cn(TEXT, 'min-h-[116px] leading-relaxed')}
+                  <textarea ref={promptField} id="sr-prompt" name="prompt" rows={3} required maxLength={4000} className={cn(TEXT, 'min-h-116px leading-relaxed')}
                     placeholder={one ? 'upbeat synth pop, female vocal, bright drums, 120 bpm' : 'rain on a tin roof, distant thunder, close perspective'}
                     value={form.prompt} onChange={(event) => change({ prompt: event.target.value })} />
                 </Labelled>
@@ -826,7 +826,7 @@ function AudioStudio({ page }: { page: StudioPage }) {
                       {['verse', 'chorus', 'bridge', 'outro'].map((name) => <Button key={name} variant="secondary" data-tag={`[${name}]`} onClick={() => tag(`[${name}]`)}>{name}</Button>)}
                     </div>
                   </div>
-                  <textarea ref={lyricsField} id="sr-lyrics" name="lyrics" rows={8} maxLength={20000} className={cn(TEXT, 'min-h-[210px] font-mono leading-loose')}
+                  <textarea ref={lyricsField} id="sr-lyrics" name="lyrics" rows={8} maxLength={20000} className={cn(TEXT, 'min-h-210px font-mono leading-loose')}
                     placeholder={'[verse]\n…\n[chorus]\n…'} required={Boolean(profile.lyrics_required)} disabled={!profile.lyrics || form.instrumental}
                     value={form.lyrics} onChange={(event) => change({ lyrics: event.target.value })} />
                   <label className="flex items-center gap-2 text-sm">
@@ -849,11 +849,11 @@ function AudioStudio({ page }: { page: StudioPage }) {
             )}
           </div>
         </form>
-        <div className="music-playback-column flex min-w-0 flex-col gap-5 min-[761px]:max-[1250px]:col-span-2">
+        <div className="music-playback-column flex min-w-0 flex-col gap-5 bp761:max-bp1250:col-span-2">
           <div className={SECTION}>{player}</div>
           <div className={cn(SECTION, 'music-queue')}>{jobList}</div>
         </div>
-        <div className={cn(SECTION, 'music-library min-w-0 min-[761px]:col-span-2 min-[1251px]:col-span-3')}>
+        <div className={cn(SECTION, 'music-library min-w-0 bp761:col-span-2 bp1251:col-span-3')}>
           {filters}
           <div className="my-3 flex flex-wrap items-end justify-between gap-2 border-y border-border py-3">
             <span id="take-count" role="status" aria-live="polite" className="text-sm text-text-muted">

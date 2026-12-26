@@ -35,7 +35,7 @@ export function BarChart({ rows, series, label, format, limit = 15 }: {
       {rows.length ? (
         <ol className="m-0 list-none space-y-1 p-0">
           {shown.map((row, index) => (
-            <li key={row.name} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] items-center gap-2 text-sm" data-bar={row.name}
+            <li key={row.name} className="grid grid-cols-bar-chart-1 items-center gap-2 text-sm" data-bar={row.name}
               aria-label={`${row.name}: ${format(totals[index])}`}>
               <span className="truncate" title={row.name}>{row.name}</span>
               <span className="flex h-3 overflow-hidden rounded-xs bg-surface-sunken" aria-hidden="true">

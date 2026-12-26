@@ -78,10 +78,10 @@ export function AskModel({ log, models, lines, picked }: {
         <div className="mt-3 flex flex-col gap-2" data-answer>
           <h4 className="m-0 text-sm font-semibold text-text-muted">{answer.model} answered
             {answer.number && <small className="ml-1 font-normal">as <a href={`/requests/${answer.number}`}>request {answer.number}</a></small>}</h4>
-          <pre className="m-0 max-h-[28rem] overflow-auto rounded-md border border-border bg-surface-sunken p-3 text-sm whitespace-pre-wrap break-words">{answer.content || 'It gave no answer.'}</pre>
+          <pre className="m-0 max-h-28rem overflow-auto rounded-md border border-border bg-surface-sunken p-3 text-sm whitespace-pre-wrap break-words">{answer.content || 'It gave no answer.'}</pre>
           {answer.reasoning && (
             <details><summary className="cursor-pointer text-text-muted">Its thinking</summary>
-              <pre className="mt-2 mb-0 max-h-[28rem] overflow-auto rounded-md border border-border bg-surface-sunken p-3 text-sm whitespace-pre-wrap break-words">{answer.reasoning}</pre>
+              <pre className="mt-2 mb-0 max-h-28rem overflow-auto rounded-md border border-border bg-surface-sunken p-3 text-sm whitespace-pre-wrap break-words">{answer.reasoning}</pre>
             </details>
           )}
         </div>

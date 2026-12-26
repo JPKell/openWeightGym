@@ -97,7 +97,7 @@ export function Voices({ shown, uploadMib, fail, done, changed, share }: {
   }
 
   return (
-    <section id="speech-voices" data-panel="voices" hidden={!shown} className="grid items-start gap-4 lg:grid-cols-[5fr_7fr]">
+    <section id="speech-voices" data-panel="voices" hidden={!shown} className="grid items-start gap-4 lg:grid-cols-fr-5-7">
       <Card>
         <div className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">New voice from a recording</h2>

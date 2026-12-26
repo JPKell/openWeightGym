@@ -63,7 +63,7 @@ export function choose(now: Picked, change: { model?: [string, boolean]; run?: [
 
 function Choice({ checked, onChange, title, note }: { checked: boolean; onChange: (on: boolean) => void; title: string; note: ReactNode }) {
   return (
-    <label className="flex min-w-0 items-start gap-2 rounded-md border border-border bg-surface p-2 has-[:checked]:border-highlight has-[:checked]:bg-highlight-soft">
+    <label className="flex min-w-0 items-start gap-2 rounded-md border border-border bg-surface p-2 has-checked:border-highlight has-checked:bg-highlight-soft">
       <input type="checkbox" className="mt-1 size-4 accent-highlight" checked={checked} onChange={(event) => onChange(event.target.checked)} aria-label={title} />
       <span className="min-w-0"><strong className="block break-words">{title}</strong><Sub>{note}</Sub></span>
     </label>
@@ -74,7 +74,7 @@ function Chooser({ data, now, zone }: { data: ComparePayload; now: Picked; zone:
   return (
     <Card title="Choose models">
       <div id="compare-choose" className="flex flex-col gap-3">
-        <div className="grid max-h-88 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2 overflow-y-auto" role="group" aria-label="Current models">
+        <div className="grid max-h-88 grid-cols-tiles-14rem gap-2 overflow-y-auto" role="group" aria-label="Current models">
           {data.models.map((model) => <Choice key={model.id} title={model.id} checked={now.models.includes(model.id)} onChange={(on) => choose(now, { model: [model.id, on] })}
             note={<code>{model.fingerprint ? model.fingerprint.slice(0, 12) : 'pending'}</code>} />)}
           {!data.models.length && <p className="m-0 text-text-muted">No local models are available to your account.</p>}
@@ -84,7 +84,7 @@ function Chooser({ data, now, zone }: { data: ComparePayload; now: Picked; zone:
           <div className="mt-2 flex flex-col gap-2">
             <ChoicePills<Filter> label="Recorded results filter" items={FILTERS.map((item) => ({ ...item }))} value={now.filter as Filter}
               onChange={(filter) => choose(now, { filter })} />
-            <div className="grid max-h-88 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2 overflow-y-auto" role="group" aria-label="Recorded results">
+            <div className="grid max-h-88 grid-cols-tiles-14rem gap-2 overflow-y-auto" role="group" aria-label="Recorded results">
               {data.history.map((run) => <Choice key={run.id} title={run.model} checked={now.runs.includes(run.id)} onChange={(on) => choose(now, { run: [run.id, on] })}
                 note={<><code>{run.fingerprint.slice(0, 12)}</code> · {zone(run.ended)}</>} />)}
               {!data.history.length && <p className="m-0 text-sm text-text-muted">No matching recorded results{['fingerprints', 'quants'].includes(data.history_filter) ? '; select a current model first' : ''}.</p>}

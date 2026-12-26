@@ -126,7 +126,7 @@ function Inspector({ batch, preferences }: { batch: Batch; preferences: TimePref
       <Progress batch={batch} />
       <p className="m-0 text-sm text-text-muted" id="detail-outcome">{batch.status === 'cancelled'
         ? 'Cancelled. Completed answers are kept; unprocessed requests will not run.' : 'Live requests take priority. Progress survives restarts.'}</p>
-      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+      <dl className="m-0 grid grid-cols-label-auto-min0 gap-x-4 gap-y-2 text-sm">
         <dt className="font-semibold">Submitted</dt><dd className="m-0" data-created>{formatInstant(batch.created_at, preferences)}</dd>
         <dt className="font-semibold">Endpoint</dt><dd className="m-0"><code data-endpoint>{batch.endpoint}</code></dd>
         <dt className="font-semibold">Input file</dt><dd className="m-0"><code className="break-all" data-input-file>{batch.input_file_id ?? '—'}</code></dd>
@@ -207,7 +207,7 @@ function Filters({ ledger, asked, onDirty }: { ledger: Ledger; asked: URLSearchP
   const owners: Choice[] = [{ value: '', label: 'Everyone' }, ...ledger.owners.map((owner) => ({ value: owner, label: owner === ledger.person ? 'My batches' : owner })),
     ...(draft.owner && !ledger.owners.includes(draft.owner) ? [{ value: draft.owner, label: `${draft.owner} (unavailable)` }] : [])];
   return (
-    <form id="batch-filters" role="search" onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
+    <form id="batch-filters" role="search" onSubmit={submit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-batches-1">
       <Labelled id="batch-search" label="Find a batch">
         <Input id="batch-search" name="q" type="search" value={draft.q} placeholder="Name, batch ID or endpoint…" onChange={(event) => search(event.target.value)} />
       </Labelled>
@@ -258,7 +258,7 @@ export function Batches() {
       {!ledger && !result.isError && <Skeleton className="h-64" />}
       {ledger && (
         <div id="batches" className="flex flex-col gap-4">
-          <div aria-label="Batch overview" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div aria-label="Batch overview" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div id="active-count"><StatTile label="Active batches" value={ledger.overview.active} /><Sub>Running, paused or cancelling</Sub></div>
             <div id="processed-count"><StatTile label="Requests processed" value={count(ledger.overview.processed)} /><Sub>of {count(ledger.overview.total)} submitted requests</Sub></div>
             <div id="error-count"><StatTile label="Batches with errors" value={ledger.overview.errors} /><Sub>Review the error count below</Sub></div>
@@ -277,7 +277,7 @@ export function Batches() {
           </div>
           <Card className="min-w-0">
             <div role="region" aria-label="Batch ledger" tabIndex={0}>
-              <Table id="batches-table" className="min-w-[980px]" label="Batches with status, processed requests, ownership, submission time, endpoint and results"
+              <Table id="batches-table" className="min-w-980px" label="Batches with status, processed requests, ownership, submission time, endpoint and results"
                 head={['Batch', 'Status', 'Request progress', 'Owner / submitted', 'Endpoint', 'Results & actions']}
                 empty={ledger.count
                   ? <>No matching batches. <a href="/batches" onClick={(event) => { event.preventDefault(); setAddress({}); }}>Clear filters</a>.</>

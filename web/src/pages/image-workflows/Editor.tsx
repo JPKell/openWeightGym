@@ -16,7 +16,7 @@ const TYPE_DOT: Record<string, string> = { text: 'bg-info', model: 'bg-highlight
 const STAGE_TOP: Record<string, string> = { sampler: 'border-t-success', upscale: 'border-t-success', tiled_detail: 'border-t-success', detail: 'border-t-success',
   output: 'border-t-highlight', compare: 'border-t-highlight' };
 const LANE = { pad: 16, width: 280, gap: 70, space: 16 };
-const overline = 'block text-[10px] font-semibold uppercase tracking-[.12em] text-text-muted';
+const overline = 'block text-10px font-semibold uppercase tracking-0-12em text-text-muted';
 const fieldBox = 'w-full rounded-md border border-border bg-surface px-2.5 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-focus';
 const escape = (id: string) => CSS.escape(id);
 
@@ -147,7 +147,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
       path.setAttribute('d', `M${a[0]},${a[1]} C${a[0] + bend},${a[1]} ${b[0] - bend},${b[1]} ${b[0]},${b[1]}`);
       const port = G.inputs(catalogue, G.find(current, link.to[0])).find((one) => one.name === link.to[1]);
       const active = selected && (link.from[0] === selected || link.to[0] === selected);
-      path.setAttribute('class', cn('wf-link fill-none', TYPE_STROKE[port?.type ?? 'text'] ?? 'stroke-text-muted', active ? 'stroke-[3] opacity-100' : 'stroke-2 opacity-75'));
+      path.setAttribute('class', cn('wf-link fill-none', TYPE_STROKE[port?.type ?? 'text'] ?? 'stroke-text-muted', active ? 'stroke-3 opacity-100' : 'stroke-2 opacity-75'));
       if (link.auto) path.setAttribute('stroke-dasharray', '6 4');
       svg.append(path);
     }
@@ -338,7 +338,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
           {view === 'canvas' && (
             <div className="flex items-center gap-1" data-wf-zoom-controls>
               <Button variant="secondary" aria-label="Zoom out" onClick={() => setZoom(zoom - 0.1)}>−</Button>
-              <span className="min-w-[3.2em] text-center text-sm text-text-muted" data-wf-zoom-level aria-live="polite">{Math.round(zoom * 100)}%</span>
+              <span className="min-w-3-2em text-center text-sm text-text-muted" data-wf-zoom-level aria-live="polite">{Math.round(zoom * 100)}%</span>
               <Button variant="secondary" aria-label="Zoom in" onClick={() => setZoom(zoom + 0.1)}>+</Button>
               <Button variant="secondary" onClick={fit}>Fit</Button>
             </div>
@@ -348,7 +348,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
             <Button variant="secondary" data-wf-undo disabled={!undo.current.length} aria-keyshortcuts="Control+Z" onClick={() => step(true)}>Undo</Button>
             <Button variant="secondary" data-wf-redo disabled={!redo.current.length} aria-keyshortcuts="Control+Shift+Z" onClick={() => step(false)}>Redo</Button>
           </div>
-          <span data-wf-status data-level={status.level} role="status" aria-live="polite" className={cn('min-h-[1.4em] text-sm', status.level === 'danger' ? 'text-danger' : 'text-text-muted')}>{status.text}</span>
+          <span data-wf-status data-level={status.level} role="status" aria-live="polite" className={cn('min-h-1-4em text-sm', status.level === 'danger' ? 'text-danger' : 'text-text-muted')}>{status.text}</span>
         </div>
       </div>
 
@@ -363,7 +363,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
                 const one = catalogue.components[type];
                 return (
                   <button key={type} type="button" data-add={type} title={one.help}
-                    className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-left text-[13px] hover:border-highlight focus-visible:border-highlight"
+                    className="rounded-md border border-border bg-surface px-2.5 py-1.5 text-left text-13px hover:border-highlight focus-visible:border-highlight"
                     onClick={() => commit((draft) => { const added = G.add(draft, catalogue, type, { near: selected, models }); setSelected(added.id); })}>
                     {one.label}
                   </button>
@@ -376,7 +376,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
 
       <div className="wf-area-surface min-w-0 [grid-area:surface]">
         <div ref={surface} data-wf-surface tabIndex={-1} hidden={view === 'outline'}
-          className="relative max-h-[76vh] min-h-[460px] overflow-auto rounded-lg border border-border bg-surface-sunken bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] bg-[length:20px_20px] max-[700px]:max-h-[60vh] max-[700px]:min-h-[360px]">
+          className="relative max-h-76vh min-h-460px overflow-auto rounded-lg border border-border bg-surface-sunken bg-dot-grid bg-size-dot-grid max-bp700:max-h-60vh max-bp700:min-h-360px">
           <div ref={sizer} data-wf-sizer className="relative min-w-full">
             <div ref={nodesBox} data-wf-nodes className="wf-nodes relative origin-top-left" role="group"
               aria-label="Workflow components. Select one to edit; drag its title, or press Alt and an arrow key, to move it."
@@ -390,18 +390,18 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
                   <article key={one.id} data-node={one.id} data-type={one.type} data-lane={placed[one.id]?.[0]} data-row={placed[one.id]?.[1]} tabIndex={0}
                     role="group" aria-label={`${one.title}, ${definition.label}`} onClick={() => select(one.id)} onKeyDown={(event) => cardKeys(event, one.id)}
                     style={isLanes ? undefined : { left: one.at[0], top: one.at[1] }}
-                    className={cn('wf-node absolute w-[280px] rounded-lg border bg-surface text-xs shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                      'data-[dragging]:z-[5] data-[dragging]:opacity-90 data-[dragging]:shadow-lg', STAGE_TOP[one.type] && cn('border-t-[3px]', STAGE_TOP[one.type]),
+                    className={cn('wf-node absolute w-280px rounded-lg border bg-surface text-xs shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                      'data-dragging:z-5 data-dragging:opacity-90 data-dragging:shadow-lg', STAGE_TOP[one.type] && cn('border-t-3', STAGE_TOP[one.type]),
                       one.id === selected ? 'border-highlight ring-2 ring-highlight-soft' : 'border-border')}>
                     <div data-drag className="flex cursor-grab touch-none justify-between gap-2 px-2.5 pb-0.5 pt-2 active:cursor-grabbing">
-                      <span className="wf-node-title truncate text-[13px] font-semibold" data-title>{one.title}</span>
+                      <span className="wf-node-title truncate text-13px font-semibold" data-title>{one.title}</span>
                       <span className="whitespace-nowrap text-text-muted" data-kind>{one.title === definition.label ? '' : definition.label}</span>
                     </div>
                     <div className="flex items-center gap-1.5 px-2.5">
-                      <code className="text-[11px] text-text-muted" data-label>{one.id}</code>
-                      {(definition.phase ?? 0) > 4 && <span data-phase className="rounded bg-warning-soft px-1.5 text-[11px] text-warning">Phase {definition.phase}</span>}
+                      <code className="text-11px text-text-muted" data-label>{one.id}</code>
+                      {(definition.phase ?? 0) > 4 && <span data-phase className="rounded bg-warning-soft px-1.5 text-11px text-warning">Phase {definition.phase}</span>}
                       {mine.length > 0 && (
-                        <span data-issues data-level={failing ? 'error' : 'warning'} className={cn('text-[11px] font-semibold', failing ? 'text-danger' : 'text-warning')}>
+                        <span data-issues data-level={failing ? 'error' : 'warning'} className={cn('text-11px font-semibold', failing ? 'text-danger' : 'text-warning')}>
                           {mine.length + (failing ? ' to fix' : ' note' + (mine.length > 1 ? 's' : ''))}
                         </span>
                       )}
@@ -412,18 +412,18 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
                         const from = G.linksInto(graph, one.id, input.name).map((link) => title(link.from[0]));
                         if (!input.required && !from.length) return null;
                         return (
-                          <div key={input.name} data-port={`in:${input.name}`} data-type={input.type} className="-ml-[5px] grid min-h-5 grid-cols-[10px_auto_minmax(0,1fr)] items-center gap-1.5 py-0.5 pr-2.5">
+                          <div key={input.name} data-port={`in:${input.name}`} data-type={input.type} className="-ml-5px grid min-h-5 grid-cols-editor-1 items-center gap-1.5 py-0.5 pr-2.5">
                             <span data-dot className={cn('size-2.5 rounded-full border-2 border-surface', TYPE_DOT[input.type] ?? 'bg-text-muted')} />
                             <span>{input.label}</span>
                             <span className={cn('truncate', !from.length && input.required ? 'text-danger' : 'text-text-muted')}>{from.length ? '← ' + from.join(', ') : 'needs a source'}</span>
                           </div>
                         );
                       })}
-                      {spare > 0 && <div className="px-2.5 py-0.5 text-[11px] text-text-muted">{spare} optional input{spare === 1 ? '' : 's'} · Use from in settings</div>}
+                      {spare > 0 && <div className="px-2.5 py-0.5 text-11px text-text-muted">{spare} optional input{spare === 1 ? '' : 's'} · Use from in settings</div>}
                       {G.outputs(catalogue, one).map((output) => {
                         const count = G.linksFrom(graph, one.id, output.name).length;
                         return (
-                          <div key={output.name} data-port={`out:${output.name}`} data-type={output.type} className="-mr-[5px] grid min-h-5 grid-cols-[minmax(0,1fr)_auto_10px] items-center gap-1.5 py-0.5 pl-2.5 text-right">
+                          <div key={output.name} data-port={`out:${output.name}`} data-type={output.type} className="-mr-5px grid min-h-5 grid-cols-editor-2 items-center gap-1.5 py-0.5 pl-2.5 text-right">
                             <span className="truncate text-text-muted">{count ? `→ ${count} destination${count === 1 ? '' : 's'}` : 'not used yet'}</span>
                             <span>{output.label}</span>
                             <span data-dot className={cn('size-2.5 rounded-full border-2 border-surface', TYPE_DOT[output.type] ?? 'bg-text-muted')} />
@@ -434,7 +434,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
                   </article>
                 );
               })}
-              <div ref={marker} hidden aria-hidden="true" className="pointer-events-none absolute z-[4] w-[280px] rounded-sm border-t-4 border-highlight pt-1 text-[11px] font-semibold text-highlight" />
+              <div ref={marker} hidden aria-hidden="true" className="pointer-events-none absolute z-4 w-280px rounded-sm border-t-4 border-highlight pt-1 text-11px font-semibold text-highlight" />
             </div>
           </div>
         </div>
@@ -448,7 +448,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
               <li key={id}>
                 <button type="button" data-node={id} aria-current={id === selected ? 'true' : 'false'} onClick={() => select(id)}
                   className={cn('block w-full rounded-lg border bg-surface px-3 py-2 text-left', id === selected ? 'border-highlight ring-2 ring-highlight-soft' : 'border-border')}>
-                  <span><strong>{one.title}</strong> <span className="text-sm text-text-muted">{G.spec(catalogue, one.type).label}</span> {count > 0 && <span className="text-[11px] font-semibold text-warning">{count} to review</span>}</span>
+                  <span><strong>{one.title}</strong> <span className="text-sm text-text-muted">{G.spec(catalogue, one.type).label}</span> {count > 0 && <span className="text-11px font-semibold text-warning">{count} to review</span>}</span>
                   <span className="block text-sm">{summary(one)}</span>
                   {into.length > 0 && <span className="block text-sm text-text-muted">From: {into.join('; ')}</span>}
                   {out.length > 0 && <span className="block text-sm text-text-muted">To: {out.join('; ')}</span>}
@@ -459,7 +459,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
         </ol>
       </div>
 
-      <aside ref={inspector} className="wf-inspector wf-area-inspector min-w-0 overflow-auto [grid-area:inspector] min-[801px]:max-h-[86vh]" aria-label="Component settings">
+      <aside ref={inspector} className="wf-inspector wf-area-inspector min-w-0 overflow-auto [grid-area:inspector] bp801:max-h-86vh" aria-label="Component settings">
         {node ? (
           <Inspector key={`${node.id}:${revision}`} node={node} graph={graph} catalogue={catalogue} models={models} assets={assets} upscalers={upscalers}
             commit={commit} typed={typed} onType={(next) => { graphRef.current = next; onChange(next); }} announce={announce}
@@ -474,7 +474,7 @@ export function Editor({ graph, loaded, catalogue, models, assets, upscalers, on
       </aside>
 
       <div data-wf-problems aria-live="polite" data-state={errors.length ? 'error' : issues.length ? 'warning' : 'ready'}
-        className={cn('wf-area-problems rounded-lg border border-l-4 border-border bg-surface px-3 py-2.5 text-[13px] [grid-area:problems]',
+        className={cn('wf-area-problems rounded-lg border border-l-4 border-border bg-surface px-3 py-2.5 text-13px [grid-area:problems]',
           errors.length ? 'border-l-danger' : issues.length ? 'border-l-warning' : 'border-l-success')}>
         <strong>{errors.length ? `${errors.length} to fix before running` : issues.length ? 'Ready, with notes' : 'Ready to run'}</strong>
         {issues.length > 0 && (
@@ -602,7 +602,7 @@ function Inspector({ node, graph, catalogue, models, assets, upscalers, commit, 
     <div className="rounded-lg border border-border bg-surface p-3.5">
       <span className={overline}>{definition.label + ((definition.phase ?? 0) > 4 ? ` · Phase ${definition.phase}` : '')}</span>
       <p className="mt-1 text-sm text-text-muted">{definition.help ?? ''}</p>
-      <div className="mb-2.5 grid grid-cols-2 gap-x-3 gap-y-2.5 max-[700px]:grid-cols-1">
+      <div className="mb-2.5 grid grid-cols-2 gap-x-3 gap-y-2.5 max-bp700:grid-cols-1">
         <div>
           <label className="mb-1 block text-sm font-semibold" htmlFor="wf-node-title">Name</label>
           <input id="wf-node-title" data-node-title maxLength={60} className={fieldBox} defaultValue={node.title}
@@ -619,11 +619,11 @@ function Inspector({ node, graph, catalogue, models, assets, upscalers, commit, 
             }} />
         </div>
       </div>
-      <div className="mb-2.5 grid grid-cols-2 gap-x-3 gap-y-2.5 max-[700px]:grid-cols-1" data-fields>{plain.map(control)}</div>
+      <div className="mb-2.5 grid grid-cols-2 gap-x-3 gap-y-2.5 max-bp700:grid-cols-1" data-fields>{plain.map(control)}</div>
       {extra.length > 0 && (
         <details data-advanced className="mb-3" open={advanced} onToggle={(event) => onAdvanced((event.target as HTMLDetailsElement).open)}>
           <summary className="mb-2 cursor-pointer font-semibold">Advanced settings</summary>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 max-[700px]:grid-cols-1" data-advanced-fields>{extra.map(control)}</div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 max-bp700:grid-cols-1" data-advanced-fields>{extra.map(control)}</div>
         </details>
       )}
       {ins.length > 0 && (

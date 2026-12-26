@@ -39,7 +39,7 @@ export function BackupPreview() {
           {!part.protection?.encrypted ? (
             <Alert tone="warning" title="This is a legacy unencrypted archive.">It is not counted as a protected recovery point. Protect or retire the plaintext copy after testing an encrypted replacement.</Alert>
           ) : <p className="mt-0 text-sm text-text-muted">Encrypted with age. The recorded check used a temporary key; test your offline recovery key before relying on this set.</p>}
-          <div className="my-3 grid grid-cols-1 gap-3 md:grid-cols-[1fr_2fr]">
+          <div className="my-3 grid grid-cols-1 gap-3 md:grid-cols-fr-1-2">
             <div><span className="text-sm text-text-muted">Verification</span><br />
               {typeof verified === 'number' ? formatInstant(isoOf(verified), preferences) : verified ?? part.verification?.state ?? 'unknown'}</div>
             <div className="min-w-0"><span className="text-sm text-text-muted">Services that must be stopped</span>

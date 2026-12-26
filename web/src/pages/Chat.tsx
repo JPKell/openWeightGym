@@ -293,7 +293,7 @@ export function Chat() {
     <ComposerBox label={ref ? 'Say more' : 'New conversation'} onSubmit={() => void send()}>
       <PromptInput value={draft.prompt} onChange={(prompt) => update({ prompt })} rows={rows} placeholder={placeholder} />
       <div className="mt-2 flex flex-wrap items-center gap-2" data-composer-actions>
-        {comparison ? <span className="min-w-0 flex-[1_1_12rem] text-sm text-text-muted">Models: {comparison.join(' · ')}</span> : picker(`${prefix}-model`)}
+        {comparison ? <span className="min-w-0 grow shrink basis-12rem text-sm text-text-muted">Models: {comparison.join(' · ')}</span> : picker(`${prefix}-model`)}
         <Button type="submit" variant="primary" loading={busy} disabled={noModels} aria-describedby={noModels ? 'chat-no-models' : undefined}>Send</Button>
         {panel(prefix, false)}
       </div>
@@ -303,9 +303,9 @@ export function Chat() {
   const missing = ref && found.error instanceof ApiError && found.error.status === 404;
   const wide = Boolean(comparison);
   return (
-    <div className={cn('grid gap-4', wide ? 'xl:grid-cols-[minmax(12rem,1fr)_minmax(0,95rem)_minmax(0,1fr)]' : 'xl:grid-cols-[minmax(12rem,1fr)_minmax(0,50rem)_minmax(0,1fr)]')}>
-      <aside className="sticky top-4 hidden h-[calc(100dvh-8rem)] min-w-0 flex-col xl:flex" aria-label="Conversation controls">{rail}</aside>
-      <section id="chat-main" tabIndex={-1} className="flex min-h-[calc(100dvh-10rem)] min-w-0 scroll-mt-4 flex-col gap-4" data-chat-ref={ref}>
+    <div className={cn('grid gap-4', wide ? 'xl:grid-cols-chat-1' : 'xl:grid-cols-chat-2')}>
+      <aside className="sticky top-4 hidden h-workspace min-w-0 flex-col xl:flex" aria-label="Conversation controls">{rail}</aside>
+      <section id="chat-main" tabIndex={-1} className="flex min-h-workspace min-w-0 scroll-mt-4 flex-col gap-4" data-chat-ref={ref}>
         <div className="xl:hidden">
           <Button type="button" onClick={() => setDrawer(true)} aria-haspopup="dialog">Conversations</Button>
           <Drawer open={drawer} onOpenChange={setDrawer} title="Conversations">{rail}</Drawer>

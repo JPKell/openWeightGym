@@ -104,7 +104,7 @@ export function Transcribe() {
     <div id="soundroom-transcribe" className="flex flex-col gap-4">
       <PageHeader title="Transcribe" />
       <div id="sr-message" role="alert" hidden={!error}><Alert tone="danger" title="Transcription">{error}</Alert></div>
-      <section aria-label="Audio transcription" className="grid items-start gap-4 lg:grid-cols-[5fr_7fr]">
+      <section aria-label="Audio transcription" className="grid items-start gap-4 lg:grid-cols-fr-5-7">
         <Card>
           <div className="flex flex-col gap-3">
             <Labelled id="tr-model" label="Transcription model">

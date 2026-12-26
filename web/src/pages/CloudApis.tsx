@@ -130,7 +130,7 @@ export function CloudApis() {
               choices={[{ value: 'all', label: 'All accounts' }, { value: 'ready', label: 'Key installed · within limit' }, { value: 'key', label: 'Needs API key' }, { value: 'limit', label: 'Limit reached' }]} />
             <span className="ml-auto text-sm text-text-muted" id="result-count" role="status" aria-live="polite">{shown.length} of {accounts.length} accounts</span>
           </div>
-          <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="grid gap-4 lg:grid-cols-rail-18rem">
             <aside aria-label="Cloud accounts" className="flex flex-col gap-3">
               <div className="flex items-center justify-between text-xs font-semibold uppercase text-text-muted"><span>Your accounts</span><Badge>{accounts.length}</Badge></div>
               <div id="account-choices" className="flex flex-col gap-3">

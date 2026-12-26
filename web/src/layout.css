@@ -1,0 +1,257 @@
+/* Layout sizes: the console's named widths, heights, grid tracks and breakpoints (UI-001).
+ * They keep each page's layout exactly as it was drawn; a name says its size, or its role where the
+ * size is a formula. `@theme inline` writes the value into the class, so a value that reads a page
+ * variable (--cg-tile, --cg-aspect) still resolves on the element. Add a size here before using it. */
+
+@theme inline {
+  /* breakpoint */
+  --breakpoint-bp521: 521px;
+  --breakpoint-bp576: 576px;
+  --breakpoint-bp600: 600px;
+  --breakpoint-bp650: 650px;
+  --breakpoint-bp700: 700px;
+  --breakpoint-bp751: 751px;
+  --breakpoint-bp761: 761px;
+  --breakpoint-bp800: 800px;
+  --breakpoint-bp801: 801px;
+  --breakpoint-bp820: 820px;
+  --breakpoint-bp821: 821px;
+  --breakpoint-bp901: 901px;
+  --breakpoint-bp999: 999px;
+  --breakpoint-bp1000: 1000px;
+  --breakpoint-bp1001: 1001px;
+  --breakpoint-bp1200: 1200px;
+  --breakpoint-bp1250: 1250px;
+  --breakpoint-bp1251: 1251px;
+  --breakpoint-bp1450: 1450px;
+  --breakpoint-bp1701: 1701px;
+  /* container (for @-container queries) */
+  --container-cq650: 650px;
+  --container-cq999: 999px;
+  --container-cq1000: 1000px;
+  /* grid-template-columns */
+  --grid-template-columns-account-1: minmax(0,5fr) minmax(0,4fr) auto;
+  --grid-template-columns-alerts-1: minmax(0,1fr) 14rem 14rem auto;
+  --grid-template-columns-alerts-2: minmax(16rem,22rem) minmax(0,1fr) 18rem;
+  --grid-template-columns-aside-12rem: minmax(0,1fr) 12rem;
+  --grid-template-columns-aside-14rem: minmax(0,1fr) 14rem;
+  --grid-template-columns-aside-18rem: minmax(0,1fr) 18rem;
+  --grid-template-columns-aside-18rem-24rem: minmax(0,1fr) minmax(18rem,24rem);
+  --grid-template-columns-aside-20rem: minmax(0,1fr) 20rem;
+  --grid-template-columns-aside-24rem: minmax(0,1fr) 24rem;
+  --grid-template-columns-aside-190px: minmax(0,1fr) 190px;
+  --grid-template-columns-aside-280px: minmax(0,1fr) 280px;
+  --grid-template-columns-aside-300px: minmax(0,1fr) 300px;
+  --grid-template-columns-aside-340px: minmax(0,1fr) 340px;
+  --grid-template-columns-aside-380px: minmax(0,1fr) 380px;
+  --grid-template-columns-aside-auto: minmax(0,1fr) auto;
+  --grid-template-columns-audio-studio-1: 300px minmax(0,1fr) 300px;
+  --grid-template-columns-audio-studio-2: minmax(260px,.8fr) minmax(0,1.2fr);
+  --grid-template-columns-audio-studio-3: minmax(250px,.72fr) minmax(330px,1.1fr) minmax(380px,1.22fr);
+  --grid-template-columns-bar-chart-1: minmax(0,11rem) minmax(0,1fr) auto;
+  --grid-template-columns-batches-1: minmax(0,2fr) repeat(3,minmax(0,1fr)) auto;
+  --grid-template-columns-benchmark-results-1: 1.1fr 1.3fr 1.1fr 1fr auto;
+  --grid-template-columns-benchmark-results-2: 1.25rem minmax(0,1fr) 3rem 3.5rem;
+  --grid-template-columns-benchmark-run-1: minmax(0,2fr) minmax(18rem,1fr);
+  --grid-template-columns-benchmark-run-2: minmax(0,2fr) 1fr 1fr auto;
+  --grid-template-columns-benchmark-runs-1: minmax(0,2fr) 1fr 1fr 1fr auto;
+  --grid-template-columns-chat-1: minmax(12rem,1fr) minmax(0,95rem) minmax(0,1fr);
+  --grid-template-columns-chat-2: minmax(12rem,1fr) minmax(0,50rem) minmax(0,1fr);
+  --grid-template-columns-collections-1: minmax(0,2fr) minmax(0,1fr);
+  --grid-template-columns-collections-2: minmax(0,3fr) minmax(0,2fr);
+  --grid-template-columns-comparison-grid-1: repeat(auto-fill,minmax(min(100%,var(--cg-tile,180px)),1fr));
+  --grid-template-columns-dry-fit-1: minmax(200px,.6fr) minmax(0,1.4fr);
+  --grid-template-columns-dry-fit-2: 1rem minmax(0,1fr) auto;
+  --grid-template-columns-dry-fit-3: minmax(0,1fr) minmax(100px,.6fr);
+  --grid-template-columns-editor-1: 10px auto minmax(0,1fr);
+  --grid-template-columns-editor-2: minmax(0,1fr) auto 10px;
+  --grid-template-columns-event-log-1: minmax(14rem,.8fr) minmax(0,1.4fr);
+  --grid-template-columns-event-log-2: minmax(15rem,.8fr) minmax(20rem,1.5fr) minmax(20rem,1fr);
+  --grid-template-columns-evidence-1: minmax(6rem,.8fr) minmax(0,1.2fr);
+  --grid-template-columns-extraction-1: minmax(220px,.85fr) minmax(240px,1fr) minmax(300px,1.3fr);
+  --grid-template-columns-extraction-2: minmax(210px,.7fr) minmax(220px,.8fr) minmax(240px,1fr) minmax(300px,1.25fr);
+  --grid-template-columns-file-page-1: minmax(0,1fr) minmax(0,2fr) minmax(0,1.2fr);
+  --grid-template-columns-filters-1: minmax(15rem,2.5fr) minmax(10rem,1fr) minmax(8rem,.9fr) minmax(10rem,1fr) auto;
+  --grid-template-columns-fr-1-2: 1fr 2fr;
+  --grid-template-columns-fr-2-1: 2fr 1fr;
+  --grid-template-columns-fr-2-3: 2fr 3fr;
+  --grid-template-columns-fr-5-4-3: 5fr 4fr 3fr;
+  --grid-template-columns-fr-5-7: 5fr 7fr;
+  --grid-template-columns-fr-7-5: 7fr 5fr;
+  --grid-template-columns-image-workflows-1: minmax(0,1fr) minmax(0,1.4fr) auto;
+  --grid-template-columns-label-6rem-min0: minmax(6rem,auto) minmax(0,1fr);
+  --grid-template-columns-label-7rem: minmax(7rem,auto) 1fr;
+  --grid-template-columns-label-8rem: minmax(8rem,auto) 1fr;
+  --grid-template-columns-label-8rem-fr: 8rem 1fr;
+  --grid-template-columns-label-10rem: minmax(10rem,auto) 1fr;
+  --grid-template-columns-label-10rem-fr: 10rem 1fr;
+  --grid-template-columns-label-12rem-fr: 12rem 1fr;
+  --grid-template-columns-label-16rem-fr: 16rem 1fr;
+  --grid-template-columns-label-125px-fr: 125px 1fr;
+  --grid-template-columns-label-auto: auto 1fr;
+  --grid-template-columns-label-auto-min0: auto minmax(0,1fr);
+  --grid-template-columns-log-entry-1: minmax(6rem,auto) minmax(0,1fr) minmax(6rem,auto) minmax(0,1fr);
+  --grid-template-columns-model-configuration-1: 10rem 1fr 10rem 1fr;
+  --grid-template-columns-parts-1: minmax(0,8rem) 1fr auto;
+  --grid-template-columns-queue-1: minmax(80px,1fr) 80px minmax(100px,2fr) 60px 210px;
+  --grid-template-columns-rail-5-5rem: 5.5rem minmax(0,1fr);
+  --grid-template-columns-rail-6rem: 6rem minmax(0,1fr);
+  --grid-template-columns-rail-10rem: 10rem minmax(0,1fr);
+  --grid-template-columns-rail-12rem: 12rem minmax(0,1fr);
+  --grid-template-columns-rail-12rem-16rem: minmax(12rem,16rem) minmax(0,1fr);
+  --grid-template-columns-rail-14rem: 14rem minmax(0,1fr);
+  --grid-template-columns-rail-15rem: 15rem minmax(0,1fr);
+  --grid-template-columns-rail-15rem-20rem: minmax(15rem,20rem) minmax(0,1fr);
+  --grid-template-columns-rail-16rem: 16rem minmax(0,1fr);
+  --grid-template-columns-rail-16rem-22rem: minmax(16rem,22rem) minmax(0,1fr);
+  --grid-template-columns-rail-17rem: 17rem minmax(0,1fr);
+  --grid-template-columns-rail-18-5rem: 18.5rem minmax(0,1fr);
+  --grid-template-columns-rail-18rem: 18rem minmax(0,1fr);
+  --grid-template-columns-rail-260px-320px: minmax(260px,320px) minmax(0,1fr);
+  --grid-template-columns-rail-280px: 280px minmax(0,1fr);
+  --grid-template-columns-rail-300px-380px: minmax(300px,380px) minmax(0,1fr);
+  --grid-template-columns-rail-330px: 330px minmax(0,1fr);
+  --grid-template-columns-reliability-1: minmax(12rem,2fr) repeat(3,minmax(9rem,1fr)) auto auto;
+  --grid-template-columns-reliability-2: minmax(0,10rem) minmax(0,1fr) 3.5rem;
+  --grid-template-columns-reliability-3: minmax(0,14rem) minmax(0,1fr) 4rem;
+  --grid-template-columns-roles-1: 14rem minmax(0,1fr) 20rem;
+  --grid-template-columns-run-workspace-1: minmax(0,2fr) 1fr 1fr;
+  --grid-template-columns-run-workspace-2: minmax(0,1.4fr) minmax(0,1fr);
+  --grid-template-columns-status-1: minmax(0,2fr) minmax(0,3fr);
+  --grid-template-columns-system-logs-1: 1fr 1fr 8rem minmax(14rem,1.3fr) 1fr;
+  --grid-template-columns-system-logs-2: 3rem 5.5rem 6.5rem minmax(0,1fr);
+  --grid-template-columns-telephone-1: 1fr 1fr auto;
+  --grid-template-columns-tiles-14rem: repeat(auto-fill,minmax(14rem,1fr));
+  --grid-template-columns-tiles-130px: repeat(auto-fill,minmax(130px,1fr));
+  --grid-template-columns-tiles-140px: repeat(auto-fill,minmax(140px,1fr));
+  --grid-template-columns-tiles-150px: repeat(auto-fill,minmax(150px,1fr));
+  --grid-template-columns-tiles-200px: repeat(auto-fill,minmax(200px,1fr));
+  --grid-template-columns-tool-chat-1: minmax(0,1fr) minmax(0,2fr);
+  --grid-template-columns-tools-1: 2fr 1.5fr 1.5fr auto;
+  --grid-template-columns-voice-chat-1: minmax(0,1fr) auto minmax(0,1fr);
+  /* width */
+  --width-90px: 90px;
+  --width-280px: 280px;
+  --width-dialog-lg: min(900px,calc(100vw-2rem));
+  --width-dialog-md: min(780px,calc(100vw-2rem));
+  --width-dialog-sm: min(28rem,calc(100vw-2rem));
+  --width-dialog-xl: min(64rem,96vw);
+  /* min-width */
+  --min-width-3-2em: 3.2em;
+  --min-width-3px: 3px;
+  --min-width-4-5rem: 4.5rem;
+  --min-width-9rem: 9rem;
+  --min-width-10rem: 10rem;
+  --min-width-14rem: 14rem;
+  --min-width-16rem: 16rem;
+  --min-width-26rem: 26rem;
+  --min-width-44rem: 44rem;
+  --min-width-75px: 75px;
+  --min-width-110px: 110px;
+  --min-width-200px: 200px;
+  --min-width-490px: 490px;
+  --min-width-550px: 550px;
+  --min-width-670px: 670px;
+  --min-width-900px: 900px;
+  --min-width-980px: 980px;
+  --min-width-1110px: 1110px;
+  /* max-width */
+  --max-width-12rem: 12rem;
+  --max-width-14rem: 14rem;
+  --max-width-16rem: 16rem;
+  --max-width-22rem: 22rem;
+  --max-width-32rem: 32rem;
+  --max-width-155px: 155px;
+  --max-width-200px: 200px;
+  --max-width-355px: 355px;
+  --max-width-420px: 420px;
+  --max-width-1440px: 1440px;
+  /* height */
+  --height-3px: 3px;
+  --height-30px: 30px;
+  --height-75px: 75px;
+  --height-90px: 90px;
+  --height-150px: 150px;
+  --height-310px: 310px;
+  --height-420px: 420px;
+  --height-preview: clamp(300px,35vw,510px);
+  --height-workspace: calc(100dvh-8rem);
+  /* min-height */
+  --min-height-1-4em: 1.4em;
+  --min-height-116px: 116px;
+  --min-height-210px: 210px;
+  --min-height-220px: 220px;
+  --min-height-230px: 230px;
+  --min-height-330px: 330px;
+  --min-height-360px: 360px;
+  --min-height-460px: 460px;
+  --min-height-workspace: calc(100dvh-10rem);
+  /* max-height */
+  --max-height-22rem: 22rem;
+  --max-height-26rem: 26rem;
+  --max-height-28rem: 28rem;
+  --max-height-32rem: 32rem;
+  --max-height-36rem: 36rem;
+  --max-height-40rem: 40rem;
+  --max-height-44rem: 44rem;
+  --max-height-45rem: 45rem;
+  --max-height-49rem: 49rem;
+  --max-height-55dvh: 55dvh;
+  --max-height-60vh: 60vh;
+  --max-height-65vh: 65vh;
+  --max-height-70vh: 70vh;
+  --max-height-76vh: 76vh;
+  --max-height-86vh: 86vh;
+  --max-height-90dvh: 90dvh;
+  --max-height-92vh: 92vh;
+  --max-height-260px: 260px;
+  --max-height-300px: 300px;
+  --max-height-350px: 350px;
+  --max-height-430px: 430px;
+  --max-height-540px: 540px;
+  --max-height-600px: 600px;
+  --max-height-920px: 920px;
+  --max-height-below-header: calc(100vh-10rem);
+  --max-height-below-toolbar: calc(100vh-170px);
+  --max-height-half-screen: min(50vh,640px);
+  --max-height-screen-less-2rem: calc(100vh-2rem);
+  /* size */
+  --size-0-55rem: 0.55rem;
+  /* flex-basis */
+  --flex-basis-12rem: 12rem;
+  --flex-basis-16rem: 16rem;
+  --flex-basis-18rem: 18rem;
+  /* inset */
+  --inset-0-3rem: 0.3rem;
+  --inset-0-9rem: 0.9rem;
+  --inset-30px: 30px;
+  /* spacing */
+  --spacing-5px: 5px;
+  /* text */
+  --text-0-65rem: .65rem;
+  --text-0-8125rem: 0.8125rem;
+  --text-0-82rem: 0.82rem;
+  --text-10px: 10px;
+  --text-11px: 11px;
+  --text-13px: 13px;
+  /* tracking */
+  --tracking-0-12em: .12em;
+  --tracking-0-14em: .14em;
+  /* radius */
+  --radius-2px: 2px;
+  /* aspect */
+  --aspect-tile: var(--cg-aspect,1);
+  /* shadow */
+  --shadow-edge: inset 3px 0 var(--color-highlight);
+}
+
+/* Selector variants with names: the matching attribute or state, as the bracket form wrote it. */
+@custom-variant aria-current-page (&[aria-current="page"]);
+@custom-variant aria-current-true (&[aria-current="true"]);
+@custom-variant data-selected-true (&[data-selected="true"]);
+@custom-variant editor-differs (&:is(:where(.group\/editor):has(tr[data-differs=true]) *));
+
+/* Backgrounds that are drawings, not colours. */
+@utility bg-dot-grid { background-image: radial-gradient(var(--color-border) 1px, transparent 1px); }
+@utility bg-hatched { background-image: repeating-linear-gradient(135deg, var(--color-text-muted) 0, var(--color-text-muted) 2px, transparent 2px, transparent 5px); }
+@utility bg-size-dot-grid { background-size: 20px 20px; }

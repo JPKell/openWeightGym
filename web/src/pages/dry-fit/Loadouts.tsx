@@ -121,7 +121,7 @@ export function Loadouts({ machine, workspace, loadouts, models, invalid, review
       </section>
       {review && <ReviewCard review={review} machine={machine} send={send} />}
       <p className="text-sm text-text-muted">Named sets belong to {machine} and may combine LLM, audio and image models. Saving never starts inference.</p>
-      <dialog id="fit-api" ref={dialog} aria-labelledby="fit-api-title" className="m-auto w-[min(900px,calc(100vw-2rem))] max-h-[90dvh] rounded border border-border bg-surface p-4 text-text backdrop:bg-black/50">
+      <dialog id="fit-api" ref={dialog} aria-labelledby="fit-api-title" className="m-auto w-dialog-lg max-h-90dvh rounded border border-border bg-surface p-4 text-text backdrop:bg-black/50">
         <h2 id="fit-api-title" className="mb-2 font-semibold">Load this named set through the API</h2>
         <p className="text-sm">Review the saved set first, inspect its changes and warnings, then use the returned token to request all members. Successful requests return a ready lease for 600 seconds.</p>
         <pre className="my-3 whitespace-pre-wrap rounded border border-border bg-surface-sunken p-3 text-sm [overflow-wrap:anywhere]"><code id="fit-api-code">{example}</code></pre>
@@ -149,7 +149,7 @@ function ReviewCard({ review, machine, send }: { review: Review; machine: string
             <div key={member.name} className="flex flex-col gap-2">
               <h4 className="font-semibold"><a href={modelHref(member.name, machine)}>{member.name}</a></h4>
               {member.warnings?.map((warning) => <p key={warning} className="text-sm text-warning">{warning}</p>)}
-              <Table label={`${member.name} load-out changes`} head={['Setting', 'Before', 'After']} empty="Configuration already matches." className="table-fixed min-w-[26rem]">
+              <Table label={`${member.name} load-out changes`} head={['Setting', 'Before', 'After']} empty="Configuration already matches." className="table-fixed min-w-26rem">
                 {(member.changes ?? []).map((change) => (
                   <Tr key={change.field}>
                     <Td className="[overflow-wrap:anywhere]"><strong>{change.field}</strong></Td>

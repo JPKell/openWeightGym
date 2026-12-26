@@ -278,7 +278,7 @@ export function AccountKeys() {
               </Tr>
             ))}
           </Table>
-          <form id="account-key-form" className="mt-3 grid items-end gap-3 sm:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_auto]"
+          <form id="account-key-form" className="mt-3 grid items-end gap-3 sm:grid-cols-account-1"
             onSubmit={(event) => {
               event.preventDefault();
               void run({ do: 'key-add', label, days: Number(days ?? offered.chosen) }).then((answer) => { if (answer?.key) { setMade(answer.key); setLabel(''); } });

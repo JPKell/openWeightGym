@@ -48,5 +48,5 @@ function Bar({ label, host, value }: { label: string; host: string; value: numbe
 }
 
 // Widths as classes, never inline styles (the strict policy allows no style attributes): 0–100 % in steps of 5.
-const WIDTHS = ['w-0', 'w-[5%]', 'w-[10%]', 'w-[15%]', 'w-[20%]', 'w-[25%]', 'w-[30%]', 'w-[35%]', 'w-[40%]', 'w-[45%]', 'w-[50%]',
-  'w-[55%]', 'w-[60%]', 'w-[65%]', 'w-[70%]', 'w-[75%]', 'w-[80%]', 'w-[85%]', 'w-[90%]', 'w-[95%]', 'w-full'];
+const WIDTHS = ['w-0', 'w-1/20', 'w-1/10', 'w-3/20', 'w-1/5', 'w-1/4', 'w-3/10', 'w-7/20', 'w-2/5', 'w-9/20', 'w-1/2',
+  'w-11/20', 'w-3/5', 'w-13/20', 'w-7/10', 'w-3/4', 'w-4/5', 'w-17/20', 'w-9/10', 'w-19/20', 'w-full'];

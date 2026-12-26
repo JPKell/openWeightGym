@@ -243,8 +243,8 @@ export function VideoStudio() {
     <div id="video-studio" className="flex flex-col gap-4">
       <PageHeader title="Video generation" actions={<><ButtonLink href="/models/video">Video models</ButtonLink><ButtonLink href="/docs/web-app/video-generation">Guide</ButtonLink></>} />
       <div id="video-message" role="status" hidden={!message}><Alert tone="danger" title="Video generation">{message}</Alert></div>
-      <div id="video-workspace" className="grid items-start gap-4 min-[901px]:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
-        <aside className="min-w-0 min-[901px]:row-span-4">
+      <div id="video-workspace" className="grid items-start gap-4 bp901:grid-cols-rail-260px-320px">
+        <aside className="min-w-0 bp901:row-span-4">
           <Card title="Generation settings">
             <form id="video-form" className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void generate(); }}>
               <Labelled id="video-model" label="Video model">
@@ -255,7 +255,7 @@ export function VideoStudio() {
               <Labelled id="video-mode" label="Mode">
                 <NativeSelect id="video-mode" value={mode} onChange={(event) => setMode(event.target.value)} choices={modes.map(([key, label]) => ({ value: key, label }))} />
               </Labelled>
-              <div className="grid gap-3 min-[600px]:grid-cols-2">
+              <div className="grid gap-3 bp600:grid-cols-2">
                 {number('video-seconds', 'seconds', 'Length · seconds', 0.1, profile.limits?.max_seconds ?? 5, 'any')}
                 {number('video-fps', 'fps', 'Frames per second', 1, 60, 1, profile.family === 'minimax-h3')}
                 <Labelled id="video-size" label="Resolution">
@@ -268,7 +268,7 @@ export function VideoStudio() {
               {check('video-soundtrack', 'soundtrack', 'Soundtrack · describe the sound in your prompt', !profile.components?.audio_vae, !profile.components?.audio_vae)}
               <details className="rounded-sm border border-border p-3">
                 <summary className="cursor-pointer font-semibold">Advanced</summary>
-                <div className="mt-3 grid gap-3 min-[600px]:grid-cols-2">
+                <div className="mt-3 grid gap-3 bp600:grid-cols-2">
                   {number('video-steps', 'steps', 'Steps', 1, profile.limits?.max_steps ?? 100, 1)}
                   {number('video-guidance', 'guidance', 'Guidance', 0, 30, 0.1)}
                   <Labelled id="video-sampler" label="Sampler">
@@ -280,15 +280,15 @@ export function VideoStudio() {
                       choices={listed(state?.schedulers, value('scheduler')).map((one) => ({ value: one, label: one }))} />
                   </Labelled>
                   {number('video-flow-shift', 'flow_shift', 'Flow shift', 0, 100, 0.1, !f.flow_shift)}
-                  <div id="video-high-noise" hidden={!high} className="grid gap-3 min-[600px]:col-span-2 min-[600px]:grid-cols-2">
+                  <div id="video-high-noise" hidden={!high} className="grid gap-3 bp600:col-span-2 bp600:grid-cols-2">
                     {number('video-high-steps', 'high_noise_steps', 'High-noise steps', 1, 200, 1, !high)}
                     {number('video-high-guidance', 'high_noise_guidance', 'High-noise guidance', 0, 30, 0.1, !high)}
                     {number('video-moe', 'moe_boundary', 'MoE boundary', 0, 1, 0.001, !high)}
                   </div>
-                  <div id="video-vace-row" hidden={mode !== 'control'} className="min-[600px]:col-span-2">
+                  <div id="video-vace-row" hidden={mode !== 'control'} className="bp600:col-span-2">
                     {number('video-vace', 'vace_strength', 'VACE strength', 0, 2, 0.05, mode !== 'control')}
                   </div>
-                  <div id="video-loras" className="grid gap-3 min-[600px]:col-span-2 min-[600px]:grid-cols-2">
+                  <div id="video-loras" className="grid gap-3 bp600:col-span-2 bp600:grid-cols-2">
                     {Object.keys(profile.loras ?? {}).map((name) => (
                       <label key={name} className="flex flex-col gap-1.5 text-sm font-semibold"><span data-label>{name}</span>
                         <input type="number" data-lora={name} min={-4} max={4} step={0.05} disabled={!f.lora} className={FIELD}
@@ -296,7 +296,7 @@ export function VideoStudio() {
                       </label>
                     ))}
                   </div>
-                  <div className="flex flex-col gap-2 min-[600px]:col-span-2">
+                  <div className="flex flex-col gap-2 bp600:col-span-2">
                     {check('video-vae-tiling', 'vae_tiling', 'VAE tiling', !f.vae_tiling, undefined, Boolean(profile.vae_tiling))}
                     {check('video-temporal-tiling', 'temporal_tiling', 'Temporal tiling', !f.vae_tiling, undefined, Boolean(profile.temporal_tiling))}
                     {check('video-hires', 'hires', '2× latent upscale', !f.hires, !f.hires || !profile.components?.latent_upscaler)}
@@ -357,7 +357,7 @@ export function VideoStudio() {
             <video ref={player} id="video-player" controls playsInline muted={muted} loop={loop} preload="metadata" aria-label="Selected generated video" data-actual={String(actual)}
               src={selected?.asset_id ? content(selected.id) : undefined}
               poster={selected?.asset_id ? `${content(selected.id, true)}${posters[selected.id] ? `&at=${posters[selected.id]}` : ''}` : undefined}
-              className={cn('mx-auto block max-h-[65vh] max-w-full', actual ? 'w-auto' : 'w-full')}
+              className={cn('mx-auto block max-h-65vh max-w-full', actual ? 'w-auto' : 'w-full')}
               onLoadedData={() => { void savePoster(); }}
               onKeyDown={(event) => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); step(event.key === 'ArrowLeft' ? -1 : 1); } }} />
           </div>
@@ -390,9 +390,9 @@ export function VideoStudio() {
           </Card>
         </section>
 
-        <section className="min-w-0 min-[901px]:col-start-2">
+        <section className="min-w-0 bp901:col-start-2">
           <Card title="Your clips">
-            <div className="mb-3 grid gap-2 min-[600px]:grid-cols-3">
+            <div className="mb-3 grid gap-2 bp600:grid-cols-3">
               <Labelled id="video-filter-model" label="Model">
                 <NativeSelect id="video-filter-model" value={filter.model} onChange={(event) => setFilter({ ...filter, model: event.target.value })}
                   choices={[{ value: '', label: 'All models' }, ...models.map((one) => ({ value: one.id, label: one.id }))]} />
@@ -408,7 +408,7 @@ export function VideoStudio() {
             <label htmlFor="video-sort" className="sr-only">Sort clips</label>
             <NativeSelect id="video-sort" className="mb-3" value={filter.sort} onChange={(event) => setFilter({ ...filter, sort: event.target.value })}
               choices={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }]} />
-            <div id="video-gallery" role="listbox" aria-label="Private video library" className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2">
+            <div id="video-gallery" role="listbox" aria-label="Private video library" className="grid grid-cols-tiles-140px gap-2">
               {visible.map((job) => (
                 <button key={job.id} type="button" role="option" aria-selected={job.id === selection} onClick={() => setSelection(job.id)}
                   className={cn('flex min-w-0 flex-col gap-1 rounded-sm border p-2 text-left', job.id === selection ? 'border-highlight bg-highlight-soft' : 'border-border hover:bg-surface-sunken')}>

@@ -58,7 +58,7 @@ function Mosaic({ mark }: { mark: string }) {
     <div aria-hidden="true" data-mosaic className="grid w-24 shrink-0 grid-cols-8 gap-0.5">
       {[...mark].map((digit, index) => (
         <span key={index} data-lit={'89abcdef'.includes(digit) ? 'true' : 'false'}
-          className={`aspect-square rounded-[2px] ${'89abcdef'.includes(digit) ? 'bg-highlight' : 'bg-surface-sunken'}`} />
+          className={`aspect-square rounded-2px ${'89abcdef'.includes(digit) ? 'bg-highlight' : 'bg-surface-sunken'}`} />
       ))}
     </div>
   );
@@ -66,7 +66,7 @@ function Mosaic({ mark }: { mark: string }) {
 
 function Facts({ rows, className = '' }: { rows: [string, ReactNode][]; className?: string }) {
   return (
-    <dl className={`grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-3 gap-y-1 text-sm ${className}`}>
+    <dl className={`grid grid-cols-label-7rem gap-x-3 gap-y-1 text-sm ${className}`}>
       {rows.map(([name, value]) => (
         <div key={name} className="contents"><dt className="text-text-muted">{name}</dt><dd className="min-w-0 break-words">{value}</dd></div>
       ))}
@@ -158,7 +158,7 @@ function Record({ record, back, mayLog, preferences }: { record: Fingerprint; ba
         </>
       } />
       <span id="record-link" hidden data-record-link={link}>{link}</span>
-      <div className="grid items-start gap-4 @container lg:grid-cols-[12rem_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 @container lg:grid-cols-rail-12rem">
         <nav aria-label="Record sections" className="hidden flex-col gap-2 text-sm lg:sticky lg:top-4 lg:flex">
           <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">On this record</span>
           {sections.map(([id, label], index) => <a key={id} href={`#${id}`}>{String(index + 1).padStart(2, '0')} {label}</a>)}
@@ -322,7 +322,7 @@ export function Fingerprints() {
       <PageHeader title="Fingerprints" actions={
         <Button id="export-directory" disabled={!found.length} onClick={() => download('fingerprints.json', ordered)}>Export results ↓</Button>
       } />
-      <form id="lookup-form" role="search" className="mb-2 flex flex-wrap items-end gap-3 [&>*]:min-w-[10rem] [&>*]:flex-1 [&>:first-child]:min-w-[16rem] [&>:first-child]:flex-[2] [&>:last-child]:flex-none"
+      <form id="lookup-form" role="search" className="mb-2 flex flex-wrap items-end gap-3 *:min-w-10rem *:flex-1 *:first:min-w-16rem *:first:flex-2 [&>:last-child]:flex-none"
         onSubmit={(event) => { event.preventDefault(); window.clearTimeout(typing.current); filter({ start: query.trim() }); }}>
         <Labelled id="start" label="Fingerprint or model">
           <Input id="start" type="search" value={query} placeholder="Paste a fingerprint or search…" autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -351,13 +351,13 @@ export function Fingerprints() {
         <StatTile label="Distinct files" value={count(files.size)} />
         <StatTile label="Latest first seen" value={latest ? formatInstant(latest, preferences) : '—'} />
       </section>
-      <div className={`grid items-start gap-4 ${wide ? 'grid-cols-[minmax(0,1fr)_minmax(18rem,24rem)]' : ''}`}>
+      <div className={`grid items-start gap-4 ${wide ? 'grid-cols-aside-18rem-24rem' : ''}`}>
         <section id="archive" aria-labelledby="archive-title" className="min-w-0 rounded-lg border border-border bg-surface-raised">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <h2 id="archive-title" className="text-base font-semibold">Fingerprint archive</h2>
             <span id="match-count" role="status" aria-live="polite" className="text-sm text-text-muted">{count(found.length)} of {count(records.length)} records</span>
           </div>
-          <div className="max-h-[70vh] overflow-auto" tabIndex={0} role="region" aria-label="Fingerprint results">
+          <div className="max-h-70vh overflow-auto" tabIndex={0} role="region" aria-label="Fingerprint results">
             <table id="fingerprints-table" className="w-full border-collapse text-sm">
               <caption className="sr-only">Recorded fingerprints, model names, first seen dates, files and context sizes. Select a fingerprint to preview its recorded model weights.</caption>
               <thead className="sticky top-0 bg-surface-raised">

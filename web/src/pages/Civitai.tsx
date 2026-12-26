@@ -120,7 +120,7 @@ export function Civitai() {
           <Button type="submit" variant="primary" disabled={busy}>Search</Button>
         </form>
       </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-rail-280px">
         <aside className="flex flex-col gap-3">
           <Card title="Refine discovery">
             <div className="flex flex-col gap-3">
@@ -215,8 +215,8 @@ function ModelCard({ model, format, onStarted, onFailed }: { model: Version; for
   return (
     <article className="discovery-model flex flex-col overflow-hidden rounded border border-border bg-surface" aria-label={model.name || 'Unnamed model version'}>
       {picture && model.preview
-        ? <img className="aspect-[4/3] w-full object-cover" src={model.preview} alt={model.name} referrerPolicy="no-referrer" loading="lazy" onError={() => setPicture(false)} />
-        : <div className="aspect-[4/3] w-full bg-surface-sunken" aria-hidden="true" data-model-placeholder="" />}
+        ? <img className="aspect-4/3 w-full object-cover" src={model.preview} alt={model.name} referrerPolicy="no-referrer" loading="lazy" onError={() => setPicture(false)} />
+        : <div className="aspect-4/3 w-full bg-surface-sunken" aria-hidden="true" data-model-placeholder="" />}
       <div className="flex flex-1 flex-col gap-2 p-3">
         <h3 className="font-semibold [overflow-wrap:anywhere]">{model.name || 'Unnamed model version'}</h3>
         <p className="text-sm text-text-muted" data-model-meta="">{`${model.kind || 'Type unavailable'} · ${model.base_model || 'Base model unavailable'}`}</p>

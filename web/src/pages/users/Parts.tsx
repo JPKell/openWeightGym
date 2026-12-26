@@ -159,7 +159,7 @@ export function ActivityTrend({ activity }: { activity: Activity }) {
         <div>
           <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">Busiest members · 30 days</span>
           {busiest.map((row) => (
-            <div key={row.name} className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-2 text-sm">
+            <div key={row.name} className="grid grid-cols-parts-1 items-center gap-2 text-sm">
               <a href={`/users/${encodeURIComponent(row.name)}`} className="truncate">{row.name}</a>
               <svg className="h-1.5 w-full" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><rect width={(100 * row.requests) / top} height="2" className="fill-highlight" /></svg>
               <span className="text-text-muted">{row.requests.toLocaleString()}</span>

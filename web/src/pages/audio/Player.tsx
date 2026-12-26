@@ -23,9 +23,9 @@ const title = (take: Take) => take.metadata?.settings?.prompt
   || take.metadata?.settings?.lines?.map((line) => line.text).join(' ').slice(0, 120) || take.filename;
 
 /** A theme token's colour as the canvas can use it. */
-function token(near: HTMLElement, name: string, fallback: string): string {
+function token(near: HTMLElement, name: string): string {
   const probe = document.createElement('span');
-  probe.style.color = `var(${name}, ${fallback})`;
+  probe.style.color = `var(${name})`;
   near.append(probe);
   const color = getComputedStyle(probe).color;
   probe.remove();
@@ -84,7 +84,7 @@ export function Player({ take, audioRef, canRepaint, showEditRange, emptyTitle, 
     context.fillRect(0, 0, wave.width, wave.height);
     const chosen = regionRef.current;
     if (chosen) {
-      context.fillStyle = token(wave.parentElement!, '--highlight-soft', 'rgba(13,110,253,.18)');
+      context.fillStyle = token(wave.parentElement!, '--highlight-soft');
       context.fillRect((chosen[0] / length) * wave.width, 0, ((chosen[1] - chosen[0]) / length) * wave.width, wave.height);
     }
     if (peaks.current) {
@@ -96,7 +96,7 @@ export function Player({ take, audioRef, canRepaint, showEditRange, emptyTitle, 
         context.fillRect(index * step, middle - height, Math.max(1, step - 0.5), height * 2);
       });
     }
-    context.fillStyle = token(wave.parentElement!, '--danger', '#dc3545');
+    context.fillStyle = token(wave.parentElement!, '--danger');
     context.fillRect(((audioRef.current?.currentTime ?? 0) / length) * wave.width, 0, Math.max(1, devicePixelRatio), wave.height);
   }
 
@@ -193,7 +193,7 @@ export function Player({ take, audioRef, canRepaint, showEditRange, emptyTitle, 
           <span id="sr-nc" hidden={take?.metadata?.commercial !== 'no'}><Badge tone="warning">Non-commercial licence</Badge></span>
         </div>
         <canvas ref={canvas} id="sr-wave" height={150} aria-label="Waveform; drag to select a region"
-          className="block h-[150px] w-full cursor-crosshair touch-none rounded-sm bg-surface-sunken text-highlight"
+          className="block h-150px w-full cursor-crosshair touch-none rounded-sm bg-surface-sunken text-highlight"
           onPointerDown={(event) => {
             if (!take || event.button !== 0 || !duration()) return;
             drag.current = { from: position(event.clientX), x: event.clientX };

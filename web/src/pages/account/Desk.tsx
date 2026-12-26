@@ -32,11 +32,11 @@ export function AccountDesk({ title, hint, said, children }: { title: string; hi
     <div className="flex flex-col gap-4" id="account-desk">
       <PageHeader title={title} actions={help ? <ButtonLink href="/docs/web-app/api-keys">Help</ButtonLink> : undefined} />
       <SaidBox said={said} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid gap-4 lg:grid-cols-aside-18rem">
         <div className="flex min-w-0 flex-col gap-4">{children}</div>
         <aside className="flex flex-col gap-3" aria-label="Account context">
           <Card title="At a glance">
-            <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm" id="account-glance">
+            <dl className="m-0 grid grid-cols-label-auto gap-x-3 gap-y-1 text-sm" id="account-glance">
               <dt className="text-text-muted">Account</dt><dd className="m-0">{me?.name ?? '…'}</dd>
               <dt className="text-text-muted">Group</dt><dd className="m-0">{me?.group ?? '…'}</dd>
               <dt className="text-text-muted">Authenticator</dt><dd className="m-0">{me ? (me.second_step ? 'Enabled' : 'Not set up') : '…'}</dd>

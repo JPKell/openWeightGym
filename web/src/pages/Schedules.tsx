@@ -174,7 +174,7 @@ export function Schedules() {
             <StatTile label="Next run" value={<span id="overview-next-time" title={data.upcoming ? `${data.upcoming.name} · ${data.upcoming.next_day} · ${data.upcoming.timezone}` : 'Nothing scheduled'}>
               {data.upcoming?.next_time ?? '—'}</span>} />
           </div>
-          <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_1fr_1fr_auto] md:items-center">
+          <div className="grid gap-3 md:grid-cols-benchmark-run-2 md:items-center">
             <Input type="search" id="schedule-search" aria-label="Search schedules" placeholder="Find a schedule, function or node…" value={find} onChange={(event) => setFind(event.target.value)} />
             <NativeSelect id="schedule-status-filter" aria-label="Schedule status" value={status} onChange={(event) => setStatus(event.target.value)}
               choices={[{ value: 'all', label: 'All statuses' }, { value: 'active', label: 'Active' }, { value: 'paused', label: 'Paused' }, { value: 'attention', label: 'Needs attention' }]} />
@@ -182,7 +182,7 @@ export function Schedules() {
               choices={[{ value: 'all', label: 'All functions' }, { value: 'backup', label: 'Node backups' }, { value: 'benchmark', label: 'Benchmark rerun' }, { value: 'outstanding', label: 'Missing / outdated benchmark' }]} />
             <span className="text-sm text-text-muted" id="schedule-count" aria-live="polite">{shown.length} of {rows.length} schedules</span>
           </div>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="grid gap-4 lg:grid-cols-aside-24rem">
             <div className="flex min-w-0 flex-col gap-4">
               <Card title="Your schedules">
                 <div id="schedule-list" role="region" aria-label="Schedules" className="flex flex-col divide-y divide-border">
@@ -253,7 +253,7 @@ function ScheduleChoice({ row, current, unsent, choose, act }: {
   return (
     <article data-schedule-row={row.id} data-kind={row.spec.kind} className={`flex flex-wrap items-center gap-3 px-2 py-3 ${current ? 'bg-highlight-soft' : ''}`}>
       <ViewLink href={`/schedules?view=${row.id}`} go={choose} aria-label={`${row.can_edit ? 'Edit' : 'View'} ${row.name}`} aria-current={current ? 'true' : undefined}
-        className="flex min-w-0 flex-[1_1_16rem] items-center gap-3 text-text no-underline">
+        className="flex min-w-0 grow shrink basis-16rem items-center gap-3 text-text no-underline">
         <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-sunken">{MARKS[row.spec.kind]}</span>
         <span className="flex min-w-0 flex-1 flex-col">
           <strong className="break-words">{row.name}</strong>
@@ -366,7 +366,7 @@ function ScheduleForm({ draft, change, data, enabled, editable, busy, isNew, dir
         )}
         <div className="mt-2 border-t border-border pt-3">
           <h3 className="m-0 mb-3 text-base font-semibold">When to run</h3>
-          <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
+          <div className="grid gap-3 sm:grid-cols-fr-2-3">
             <Labelled id="schedule-time" label="Local time">
               <Input id="schedule-time" name="time" type="time" required value={draft.time} onChange={(event) => change({ time: event.target.value })} />
             </Labelled>
@@ -389,7 +389,7 @@ function ScheduleForm({ draft, change, data, enabled, editable, busy, isNew, dir
             <legend className="text-sm font-semibold">Run on</legend>
             <div className="flex flex-wrap gap-1">
               {DAYS.map((day, index) => (
-                <label key={day} className="flex size-9 cursor-pointer items-center justify-center rounded-md border border-border has-[:checked]:border-highlight has-[:checked]:bg-highlight-soft">
+                <label key={day} className="flex size-9 cursor-pointer items-center justify-center rounded-md border border-border has-checked:border-highlight has-checked:bg-highlight-soft">
                   <input type="checkbox" className="sr-only" name="weekdays" value={index} aria-label={day} checked={draft.weekdays.includes(index)}
                     onChange={(event) => { setCustom(true); change({ weekdays: (event.target.checked ? [...draft.weekdays, index] : draft.weekdays.filter((one) => one !== index)).sort() }); }} />
                   <span aria-hidden="true">{day[0]}</span>

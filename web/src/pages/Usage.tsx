@@ -119,7 +119,7 @@ function Composition({ parts, label }: { parts: { label: string; value: number; 
     <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-surface-sunken" role="img" data-composition
       aria-label={whole ? `${label}: ${parts.map((part) => `${part.label} ${percent(part.value, whole)}`).join(', ')}` : 'Nothing to divide in this range'}>
       {parts.map((part, index) => part.value > 0 && (
-        <span key={part.label} className={cn('min-w-[3px]', fillOf(index))} style={{ width: `${(100 * part.value) / whole}%` }}
+        <span key={part.label} className={cn('min-w-3px', fillOf(index))} style={{ width: `${(100 * part.value) / whole}%` }}
           title={`${part.label}: ${part.text} · ${percent(part.value, whole)}`} />
       ))}
     </div>
@@ -320,7 +320,7 @@ function Breakdown({ report, groupBy }: { report: Report; groupBy: string }) {
               <tr key={row.name} className="border-b border-border last:border-0">
                 <th scope="row" className="px-2 py-2 text-left font-semibold">
                   {row.name}
-                  <span className="mt-1 block h-[3px] max-w-40 overflow-hidden rounded-xs bg-surface-sunken" aria-hidden="true" data-share>
+                  <span className="mt-1 block h-3px max-w-40 overflow-hidden rounded-xs bg-surface-sunken" aria-hidden="true" data-share>
                     <span className="block h-full bg-highlight" style={{ width: whole ? `${(100 * row.total_tokens) / whole}%` : '0' }} />
                   </span>
                 </th>
@@ -366,7 +366,7 @@ function Dashboard({ report, asked }: { report: Report; asked: URLSearchParams }
     ['requests', 'Requests', `${compact(totals.requests / days)} a day · ${percent(totals.missing_usage, totals.requests)} missing counts`],
   ];
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-4">
       {!totals.requests && <p className="m-0 rounded-md border border-dashed border-border bg-surface px-4 py-3" data-empty>No recorded requests match these filters.</p>}
       <section aria-label="Token totals" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tokens.map(([key, label, said]) => (
@@ -399,7 +399,7 @@ function Dashboard({ report, asked }: { report: Report; asked: URLSearchParams }
       <Chart report={report} asked={asked} />
       <Breakdown report={report} groupBy={groupBy} />
       <DisclosureCard title="Daily totals · counts and costs" open={daily} onToggle={setDaily}>
-        <div className="max-h-[28rem] overflow-auto">
+        <div className="max-h-28rem overflow-auto">
           <table id="usage-daily" className="w-full border-collapse text-sm tabular-nums">
             <thead><tr className="border-b border-border text-left"><th scope="col" className="px-2 py-2">Date</th>{COLUMNS.map(([key, label]) => <th key={key} scope="col" className="px-2 py-2 text-right">{label}</th>)}</tr></thead>
             <tbody>{report.daily.map((row) => (
@@ -433,7 +433,7 @@ export function Usage() {
     setAddress({ ...kept, ...Object.fromEntries(FILTERS.map((key) => [key, draft[key] ?? ''])) });
   };
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <PageHeader title="Usage" />
       {answer.isError && (
         <Alert tone="danger" title="The report could not be loaded.">
@@ -442,7 +442,7 @@ export function Usage() {
         </Alert>
       )}
       {report ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[18.5rem_minmax(0,1fr)]" id="usage-report">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-rail-18-5rem" id="usage-report">
           <Filters report={report} onApply={apply} />
           <Dashboard report={report} asked={asked} />
         </div>

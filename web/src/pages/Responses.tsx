@@ -80,7 +80,7 @@ function Filters({ ledger, asked, preferences }: { ledger: ResponseLedger; asked
   return (
     <Card>
       <form id="responses-filters" aria-label="Filter stored Responses" onSubmit={submit}
-        className="grid grid-cols-[minmax(0,1fr)] items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {ledger.see_all && (
           <>
             <Labelled id="responses-scope" label="Scope">
@@ -148,13 +148,13 @@ export function Responses() {
       {ledger && (
         <>
           <Filters ledger={ledger} asked={asked} preferences={preferences} />
-          <div aria-label="Stored responses" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
+          <div aria-label="Stored responses" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div id="kpi-responses"><StatTile label="Responses" value={count(ledger.total)} /></div>
             <div id="kpi-input"><StatTile label="Input tokens · page" value={count(ledger.input_tokens)} /></div>
             <div id="kpi-output"><StatTile label="Output tokens · page" value={count(ledger.output_tokens)} /></div>
           </div>
           <Card className="min-w-0">
-            <Table id="responses-table" className="min-w-[900px]" label="Stored responses matching the current filters"
+            <Table id="responses-table" className="min-w-900px" label="Stored responses matching the current filters"
               head={['Created', 'User', 'Application', 'Model', 'Status', 'Sensitivity', 'Input / output tokens', 'Input preview', 'Chained']}
               empty="No stored responses match these filters. Responses sent with store:false are not saved.">
               {ledger.rows.map((row) => (

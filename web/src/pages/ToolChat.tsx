@@ -155,8 +155,8 @@ export function ToolChat() {
   );
   const shown = tools.filter((one) => matchesTool(one, search));
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(12rem,1fr)_minmax(0,50rem)_minmax(0,1fr)]">
-      <aside className="sticky top-4 hidden h-[calc(100dvh-8rem)] min-w-0 flex-col xl:flex" aria-label="Conversation controls">{rail}</aside>
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-chat-2">
+      <aside className="sticky top-4 hidden h-workspace min-w-0 flex-col xl:flex" aria-label="Conversation controls">{rail}</aside>
       <section id="chat-main" className="flex min-w-0 flex-col gap-4" data-chat-ref={ref}>
         <div className="xl:hidden">
           <Button type="button" onClick={() => setDrawer(true)} aria-haspopup="dialog">Conversations</Button>
@@ -178,7 +178,7 @@ export function ToolChat() {
         <p id="tool-chat-status" role="status" aria-live="polite" className="m-0 text-sm text-text-muted">{said}</p>
         <Card title="Tools">
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Labelled id="tool-chat-set" label="Tool set">
                 <NativeSelect id="tool-chat-set" value={toolset} onChange={(event) => setToolset(event.target.value)}
                   choices={[{ value: '', label: 'All allowed tools' }, ...sets.map((name) => ({ value: name, label: name }))]} />
@@ -195,7 +195,7 @@ export function ToolChat() {
                     <details key={one.name}>
                       <summary className="cursor-pointer break-all">{one.name}</summary>
                       <p className="m-0 text-sm text-text-muted" data-description>{one.description ?? ''}</p>
-                      <dl className="m-0 grid grid-cols-[minmax(0,1fr)] gap-x-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                      <dl className="m-0 grid grid-cols-1 gap-x-3 text-sm sm:grid-cols-tool-chat-1">
                         {Object.entries(one.inputSchema?.properties ?? {}).map(([name, property]) => (
                           <div key={name} className="contents">
                             <dt className="break-all">{name} · {property.type || 'JSON'}{one.inputSchema?.required?.includes(name) ? ' · required' : ''}</dt>
@@ -237,7 +237,7 @@ export function ToolChat() {
           onSubmit={(event) => { event.preventDefault(); void act({ do: 'say', content: prompt, model: picked }, () => setPrompt('')); }}>
           <PromptInput value={prompt} onChange={setPrompt} rows={3} placeholder="Ask with tools" autoFocus={false} />
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-[1_1_12rem]">
+            <div className="min-w-0 grow shrink basis-12rem">
               <label htmlFor="tool-chat-model" className="sr-only">Model</label>
               <NativeSelect id="tool-chat-model" value={picked} disabled={!models.length} onChange={(event) => setModel(event.target.value)} choices={models.map((one) => ({ value: one, label: one }))} />
             </div>

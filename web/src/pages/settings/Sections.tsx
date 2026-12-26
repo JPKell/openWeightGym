@@ -183,7 +183,7 @@ export function SettingsFilter({ query, setQuery, changedOnly, setChangedOnly, s
 }) {
   return (
     <div className="flex flex-wrap items-end gap-4 rounded-md border border-border bg-surface p-3" aria-label="Filter settings" role="search">
-      <Labelled id="settings-search" label="Find a setting" className="min-w-0 flex-[1_1_18rem]">
+      <Labelled id="settings-search" label="Find a setting" className="min-w-0 grow shrink basis-18rem">
         <Input id="settings-search" type="search" placeholder="Search names, keys and help…" maxLength={256} autoComplete="off"
           value={query} onChange={(event) => setQuery(event.target.value.slice(0, 256))} />
       </Labelled>

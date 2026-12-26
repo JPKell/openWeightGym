@@ -66,7 +66,7 @@ export function Compare({ jobs, shown, asked, preferences }: { jobs: Job[]; show
       before={(
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <label htmlFor="mw-cmp-run" className="text-sm font-semibold">Run</label>
-          <div className="w-full max-w-[420px]">
+          <div className="w-full max-w-420px">
             <NativeSelect id="mw-cmp-run" className="mw-cmp-run" choices={choices} value={runs.some((one) => one.id === open) ? open : ''}
               onChange={(event) => { setChosen(true); setOpen(event.target.value); }} />
           </div>

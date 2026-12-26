@@ -12,7 +12,7 @@ export function QueueRow({ job, act, compare }: { job: Job; act: (action: 'pause
     counts.total ? `${counts.completed ?? 0} / ${counts.total} images` : ''].filter(Boolean).join(' · ');
   const live = ['in_progress', 'paused'].includes(job.status);
   return (
-    <div className="mw-job grid min-h-10 min-w-[670px] grid-cols-[minmax(80px,1fr)_80px_minmax(100px,2fr)_60px_210px] items-center gap-2 py-1">
+    <div className="mw-job grid min-h-10 min-w-670px grid-cols-queue-1 items-center gap-2 py-1">
       <strong data-title title={title} className="truncate text-sm">{title}</strong>
       <span data-state className={cn('justify-self-start rounded-full px-2 py-0.5 text-xs font-semibold capitalize',
         failed ? 'bg-danger-soft text-danger' : 'bg-surface-sunken text-text-muted')}>{state}</span>

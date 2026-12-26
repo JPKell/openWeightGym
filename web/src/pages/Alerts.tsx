@@ -177,7 +177,7 @@ function Filters({ desk, onEditing }: { desk: AlertDesk; onEditing: (editing: bo
     setAddress({ q: q.trim(), scope: scope === 'open' ? '' : scope, source });
   };
   return (
-    <form role="search" onSubmit={send} className="grid gap-2 md:grid-cols-[minmax(0,1fr)_14rem_14rem_auto]">
+    <form role="search" onSubmit={send} className="grid gap-2 md:grid-cols-alerts-1">
       <Input id="search" type="search" aria-label="Search alerts" placeholder="Search an episode, node or condition…" value={q} onChange={(event) => setQ(event.target.value)} />
       <NativeSelect id="scope" aria-label="Episode scope" value={scope} onChange={(event) => setScope(event.target.value)} choices={desk.scopes} />
       <NativeSelect id="source" aria-label="Alert source" value={source} onChange={(event) => setSource(event.target.value)}
@@ -238,9 +238,9 @@ export function Alerts() {
             <span className="text-sm text-text-muted" id="result-count" role="status">{desk.total} matching episode{desk.total === 1 ? '' : 's'} · KPIs cover all open episodes</span>
             <a className="text-sm" href="/alerts" onClick={(event) => { event.preventDefault(); setAddress({}); }}>Clear filters</a>
           </div>
-          <div className="grid gap-4 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] 2xl:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)_18rem]">
+          <div className="grid gap-4 lg:grid-cols-rail-16rem-22rem 2xl:grid-cols-alerts-2">
             <Card title="Episode queue" actions={<span className="text-sm text-text-muted">Newest first</span>} className="min-w-0">
-              <div id="episode-list" className="-mx-card max-h-[70vh] overflow-y-auto border-y border-border">
+              <div id="episode-list" className="-mx-card max-h-70vh overflow-y-auto border-y border-border">
                 {desk.rows.length ? desk.rows.map((row) => (
                   <Choice key={row.id} alert={row} selected={row.id === desk.selected?.id} onOpen={() => open(row.id)} preferences={preferences} />
                 )) : <Empty title="No matching episodes">{emptyMessage}</Empty>}

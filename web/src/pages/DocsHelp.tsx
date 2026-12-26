@@ -100,7 +100,7 @@ export function DocsAsk() {
   const earlier = answer && !answer.error ? rows.slice(0, -2) : rows;
   const can = { ask: true, gaps: !!status.data?.gaps };
   return (
-    <div id="docs-help-workspace" className="max-w-[1440px]">
+    <div id="docs-help-workspace" className="max-w-1440px">
       <Modes selected="ask" can={can} />
       <PageHeader title="Ask Documentation" />
       <p className="mb-4 text-text-muted">Ask about openWeightGym. Answers use the documentation and include source links.</p>
@@ -156,7 +156,7 @@ export function DocsGaps() {
   });
   const error = list.data?.error || message(list.error) || message(dismiss.error);
   return (
-    <div id="docs-help-workspace" className="max-w-[1440px]">
+    <div id="docs-help-workspace" className="max-w-1440px">
       <Modes selected="gaps" can={{ ask: true, gaps: true }} />
       <PageHeader title="Documentation gaps" />
       <section id="docs-gaps" aria-label="Documentation gaps">

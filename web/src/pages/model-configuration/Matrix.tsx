@@ -129,7 +129,7 @@ function Group({ ctx, id, title, shared, open, onOpen, changed, summary, childre
         {!open && (
           <dl className="mt-2 grid gap-1 text-sm" data-model-summary>
             {summary.map(([term, value]) => (
-              <div key={term} className="grid grid-cols-[8rem_1fr] gap-2"><dt className="text-text-muted">{term}</dt><dd className="m-0 break-words">{value}</dd></div>
+              <div key={term} className="grid grid-cols-label-8rem-fr gap-2"><dt className="text-text-muted">{term}</dt><dd className="m-0 break-words">{value}</dd></div>
             ))}
           </dl>
         )}
@@ -364,7 +364,7 @@ export function Matrix({ view, draft, visible, onlyDiffer, editNode, editShared,
   const set = (machine: string, patch: Partial<NodeDraft>) => editNode(machine, (node) => ({ ...node, ...patch }));
   const group = (id: GroupKey, title: string, rows: ReactNode, shared = false) => (
     <Group ctx={ctx} id={id} title={title} shared={shared} open={open === id} onOpen={(now) => setOpen(now ? id : null)} changed={changed[id]} summary={summary[id]}
-      note={onlyDiffer ? <p className="mt-2 text-sm text-text-muted group-has-[tr[data-differs=true]]/editor:hidden" data-model-no-differences>No differences in this group. Turn off “Only rows that differ” to see its settings.</p> : null}>
+      note={onlyDiffer ? <p className="mt-2 text-sm text-text-muted editor-differs:hidden" data-model-no-differences>No differences in this group. Turn off “Only rows that differ” to see its settings.</p> : null}>
       {rows}
     </Group>
   );

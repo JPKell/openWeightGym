@@ -53,10 +53,10 @@ function Question({ message, index, editable, act, compare, picker }: {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col items-end" id={`prompt-${index}`} data-prompt tabIndex={-1}>
-      <div className="max-w-[85%] whitespace-pre-wrap rounded-lg bg-highlight-soft px-4 py-2 text-text" data-said-user>{message.content}</div>
-      <div className="max-w-[85%]"><Files files={message.attachments} /></div>
+      <div className="max-w-17/20 whitespace-pre-wrap rounded-lg bg-highlight-soft px-4 py-2 text-text" data-said-user>{message.content}</div>
+      <div className="max-w-17/20"><Files files={message.attachments} /></div>
       {editable ? (
-        <details className="w-full max-w-[85%]" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <details className="w-full max-w-17/20" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer text-right text-sm text-text-muted">Edit</summary>
           <form className="mt-1 rounded-lg border border-border-strong bg-surface-raised p-2"
             onSubmit={(event) => { event.preventDefault(); void act('edit', text).then((sent) => { if (sent) setOpen(false); }); }}>

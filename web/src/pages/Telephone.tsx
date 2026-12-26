@@ -112,7 +112,7 @@ export function Telephone() {
       {found.isError && <Alert tone="danger" title={failure(found.error, 'Telephone could not be loaded. Try again.')} />}
       {found.isPending && <Skeleton lines={8} />}
       {data && (
-        <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-rail-16rem">
           <nav aria-label="Telephone numbers" className="flex flex-col gap-1">
             <p className="m-0 px-2 text-xs font-semibold uppercase text-text-muted">Numbers</p>
             {numbers.map((one) => {
@@ -405,7 +405,7 @@ function Setup({ data, act, round }: { data: TelephoneFound; act: Act; round: nu
               ))}
             </Table>
           )}
-          <form className="grid gap-2 md:grid-cols-[1fr_1fr_auto] md:items-end" onSubmit={submit(async () => {
+          <form className="grid gap-2 md:grid-cols-telephone-1 md:items-end" onSubmit={submit(async () => {
             if (await act({ action: 'add_number', ...added })) setAdded({ number: '', label: '' });
           })}>
             <Labelled id="new-phone-number" label="Number (E.164)">

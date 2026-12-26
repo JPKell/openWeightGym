@@ -235,8 +235,8 @@ export function Models() {
             <div className="mb-2 flex flex-wrap gap-3 text-sm text-text-muted" aria-label="Availability legend">
               {LEGEND.map(([state, label]) => <span key={state} className="inline-flex items-center gap-1"><Dot state={state} />{label}</span>)}
             </div>
-            <div className="max-h-[70vh] overflow-auto" data-catalogue-scroll role="region" tabIndex={0} aria-label="Installed models and compute nodes; scroll to browse all models">
-              <Table id="models-table" label="Installed models" className="min-w-[44rem]"
+            <div className="max-h-70vh overflow-auto" data-catalogue-scroll role="region" tabIndex={0} aria-label="Installed models and compute nodes; scroll to browse all models">
+              <Table id="models-table" label="Installed models" className="min-w-44rem"
                 head={['Model', 'Installed on', kind === 'all' ? 'Context / family' : kind === 'llm' || kind === 'rerank' ? 'Max context' : 'Family', 'File size', 'In memory']}
                 empty={data.catalogue.rows.length ? (
                   <div className="py-4 text-center" data-catalogue-empty><strong className="mb-2 block">No matching models</strong>
@@ -393,7 +393,7 @@ function CopyFacts({ row, preferences }: { row: CatalogueRow; preferences: TimeP
         return (
           <div key={`${place.node}-${copy.name}`} className="rounded-md border border-border p-2">
             <strong>{place.node}</strong>{copy.name !== row.name && <small className="block text-text-muted">{copy.name}</small>}
-            <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3">
+            <dl className="m-0 grid grid-cols-label-auto gap-x-3">
               {kind === 'llm' || kind === 'classifier' ? <>
                 {kind === 'classifier' && <><dt>Decision type</dt><dd className="m-0">{copy.capabilities?.classifier}</dd></>}
                 <dt>Min context</dt><dd className="m-0">{minimum ? thousands(minimum) : 'N/A'}</dd>

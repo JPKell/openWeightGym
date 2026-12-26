@@ -142,7 +142,7 @@ export function Workflows() {
             <StatTile label="Need attention" value={data.counts.attention} />
             <StatTile label="Completed" value={data.counts.completed} />
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-rail-18rem">
             <aside aria-label="Saved workflow runs" className="flex min-w-0 flex-col gap-3">
               <form role="search" className="flex flex-col gap-2" onSubmit={(event) => event.preventDefault()}>
                 <Input id="workflow-search" type="search" aria-label="Search workflows" placeholder="Find a run, collection or model" value={query} onChange={(event) => keepInAddress({ q: event.target.value || null })} />
@@ -153,7 +153,7 @@ export function Workflows() {
                 {rows.map((row) => (
                   <a key={row.id} href={`/workflows/${row.id}${location.search}`} data-evaluation-row data-state={row.group} aria-current={row.id === shown ? 'page' : undefined}
                     onClick={(event) => { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); choose(row.id); }}
-                    className="flex flex-col gap-1 rounded-md border border-border bg-surface p-3 text-text no-underline hover:border-highlight aria-[current=page]:border-highlight aria-[current=page]:bg-highlight-soft">
+                    className="flex flex-col gap-1 rounded-md border border-border bg-surface p-3 text-text no-underline hover:border-highlight aria-current-page:border-highlight aria-current-page:bg-highlight-soft">
                     <strong className="break-words">{row.title}</strong><span className={hint}>{row.collection_title}</span>
                     <span><Badge tone={TONES[row.tone] ?? 'neutral'}>{row.state_label}</Badge></span><span className={hint}>{row.next_action}</span>
                   </a>
@@ -168,7 +168,7 @@ export function Workflows() {
             <section aria-label="Selected workflow" className="flex min-w-0 flex-col gap-4">
               <DisclosureCard id="new-workflow" title="New research-to-draft run" open={open} onToggle={setCreating}>
                 <form className="flex flex-col gap-3" onSubmit={create}>
-                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Labelled id="workflow-title" label="Name"><Input id="workflow-title" maxLength={120} required value={plan.title} onChange={(event) => setPlan({ ...plan, title: event.target.value })} /></Labelled>
                     <Labelled id="workflow-collection" label="Collection">
                       <NativeSelect id="workflow-collection" required value={plan.collection} onChange={(event) => setPlan({ ...plan, collection: event.target.value })}
@@ -179,7 +179,7 @@ export function Workflows() {
                     <textarea id="workflow-question" rows={2} maxLength={500} required value={plan.question} onChange={(event) => setPlan({ ...plan, question: event.target.value })}
                       className="w-full rounded-md border border-border bg-surface px-3 py-2 text-text" />
                   </Labelled>
-                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     {STEPS.map((step) => (
                       <Labelled key={step} id={`${step}-model`} label={`${capital(step)} model`}>
                         <NativeSelect id={`${step}-model`} required value={plan[`${step}_model`]} onChange={(event) => setPlan({ ...plan, [`${step}_model`]: event.target.value })}
@@ -217,7 +217,7 @@ export function Workflows() {
                 </details>
               ))}</div>
               <form className="flex flex-col gap-2" onSubmit={savePrompt}>
-                <div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[2fr_1fr]">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-fr-2-1">
                   <Labelled id="prompt-name" label="Prompt name"><Input id="prompt-name" maxLength={80} required value={prompt.name} onChange={(event) => setPrompt({ ...prompt, name: event.target.value })} /></Labelled>
                   <Labelled id="prompt-kind" label="Kind">
                     <NativeSelect id="prompt-kind" value={prompt.kind} onChange={(event) => setPrompt({ ...prompt, kind: event.target.value })} choices={[{ value: 'research', label: 'Research' }, { value: 'draft', label: 'Draft' }]} />
@@ -321,7 +321,7 @@ function RunView({ workflow, busy, act, afterDelete }: {
             return (
               <section key={step} className="flex flex-col gap-2">
                 <h3 className="m-0 text-base font-semibold">{capital(step)}</h3>
-                <dl className="m-0 grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
+                <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-rail-10rem">
                   <dt className="text-text-muted">Model at setup</dt><dd className="m-0 break-all">{model.id} · {model.model_id}</dd>
                   <dt className="text-text-muted">Fingerprint / build</dt><dd className="m-0 break-all">{model.fingerprint} / {model.build}</dd>
                   <dt className="text-text-muted">Output limit</dt><dd className="m-0">{workflow.config.outputs[step]} tokens</dd>

@@ -126,10 +126,10 @@ export function Collections() {
               value={query} onChange={(event) => keepInAddress({ q: event.target.value || null })} />
             <NativeSelect id="collection-state" aria-label="Collection status" value={state} choices={STATES} onChange={(event) => keepInAddress({ state: event.target.value || null })} />
           </form>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-collections-1">
             <section aria-label="Your collections" className="flex flex-col gap-3">
               <div className={`flex flex-wrap justify-between gap-2 ${hint}`}><span data-evaluation-count>{shown.length} of {data.collections.length} collections</span><span>Only your collections</span></div>
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {shown.map((item) => (
                   <article key={item.id} data-evaluation-row data-state={item.state} className="flex flex-col gap-3 rounded-md border border-border bg-surface p-card shadow-sm">
                     <div className="flex items-start gap-3">
@@ -166,7 +166,7 @@ export function Collections() {
           </div>
           <DisclosureCard id="new-collection" title="New collection" open={open} onToggle={setCreating}>
             <form className="flex flex-col gap-3" onSubmit={create}>
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[5fr_4fr_3fr]">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-fr-5-4-3">
                 <Labelled id="collection-title" label="Name"><Input id="collection-title" name="title" required maxLength={120} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></Labelled>
                 <Labelled id="collection-embedder" label="Local embedder">
                   <NativeSelect id="collection-embedder" name="model" required value={draft.model} onChange={(event) => setDraft({ ...draft, model: event.target.value })}
@@ -246,7 +246,7 @@ export function Collection() {
               </li>
             ))}
           </ol>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-collections-2">
             <Documents record={record} limits={data.content_limits} busy={busy} act={act} failed={found.isError} />
             <div className="flex min-w-0 flex-col gap-4">
               <div id="collection-query"><Card title="Search and ask">
@@ -255,7 +255,7 @@ export function Collection() {
                     <textarea id="collection-question" name="question" rows={3} maxLength={500} required value={asked.question} onChange={(event) => setAsked({ ...asked, question: event.target.value })}
                       className="w-full rounded-md border border-border bg-surface px-3 py-2 text-text" />
                   </Labelled>
-                  <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[2fr_1fr]">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-fr-2-1">
                     <Labelled id="collection-answer-model" label="Answer model">
                       <NativeSelect id="collection-answer-model" name="model" value={asked.model} onChange={(event) => setAsked({ ...asked, model: event.target.value })}
                         choices={[{ value: '', label: 'Retrieve excerpts only' }, ...data.answer_models.map((model) => ({ value: model, label: model }))]} />
@@ -395,7 +395,7 @@ function Maintenance({ record, embedders, busy, act }: {
       <p className={`m-0 ${hint}`}>Deleting a source removes its active original, text and vectors. Earlier answers, ordinary request logs and recovery backups follow their existing retention rules.</p>
       <details className="text-sm">
         <summary className="cursor-pointer">Embedding space</summary>
-        <dl className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
+        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-rail-10rem">
           <dt className="text-text-muted">Model identity</dt><dd className="m-0 break-all">{record.model_id}</dd>
           <dt className="text-text-muted">Fingerprint</dt><dd className="m-0 break-all">{record.fingerprint}</dd>
           <dt className="text-text-muted">Server build</dt><dd className="m-0 break-all">{record.build}</dd>

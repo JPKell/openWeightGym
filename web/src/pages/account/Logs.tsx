@@ -77,7 +77,7 @@ export function AccountLogs() {
               <Button type="submit">Show</Button>
             </form>
             {data.hosted && (
-              <dl className="mb-0 mt-3 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
+              <dl className="mb-0 mt-3 grid grid-cols-label-auto gap-x-3 text-sm">
                 <dt className="text-text-muted">Hosted answers</dt>
                 <dd className="m-0">{dollars(data.hosted.spent)}{data.hosted.limit ? ` of ${dollars(data.hosted.limit)}` : ''} <small className="text-text-muted">in the last 24 hours</small></dd>
               </dl>
