@@ -29,6 +29,8 @@ Use an account allowed to manage benchmarks; see generated [abilities](/docs/sys
 
 Resource measurements always load a fresh server. Execution-mode changes apply to runs started after saving. Choosing a definition or discarding a draft runs no inference.
 
+The selected benchmark is kept in the address (`benchmark`), so a reload or a shared link opens it. Unsaved changes stay in the tab while you switch benchmarks and save others; each one with a draft is marked **Unsaved** in the list. A refused or failed save keeps the draft and says why.
+
 ## Limits and troubleshooting
 
 A valid formula can lack operands for some runs. Inspect recorded values before treating an empty score as model failure.

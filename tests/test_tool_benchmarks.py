@@ -312,9 +312,10 @@ def test_tool_pages_show_actual_errors_category_metrics_and_unsupported(desk, tm
     assert used['evidence']['tool_exchanges'][0]['probe']['evidence']['prompt'] == 'exact native turn'
     assert used['evidence']['prompt'] == '<script>unsafe()</script>'  # React writes it as text
     assert unsupported['values']['unsupported'] and unsupported['values']['error'] == 'Template does not support tools.'
-    manage = browser.get('/benchmarks/manage?benchmark=tool_recovery')
-    assert 'Tasks completed' in manage.text and 'Recovery after injected errors' in manage.text
-    assert 'Correct argument objects' in manage.text
+    manage = browser.get('/api/v1/benchmarks/manage').json()['benchmarks']
+    described = ' '.join(value['description'] for value in next(b for b in manage if b['id'] == 'tool_recovery')['values'])
+    assert 'Tasks completed' in described and 'Recovery after injected errors' in described
+    assert 'Correct argument objects' in described
 
 
 def test_tool_evidence_in_desktop_and_mobile_chromium(desk, tmp_path):

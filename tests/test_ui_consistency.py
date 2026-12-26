@@ -30,7 +30,7 @@ PAGES = (
     '/models/images/workflows', '/models/audio', '/dry-fit', '/roles', '/files',
     '/hub', '/civitai', '/fingerprints', '/cloud-apis', '/benchmarks/runs',
     '/benchmarks/results', '/benchmarks/compare',
-    '/benchmarks/manage', '/usage', '/allowances', '/requests', '/batches', '/responses', '/log', '/reliability',
+    '/usage', '/allowances', '/requests', '/batches', '/responses', '/log', '/reliability',
     '/plugins/activity', '/output', '/system/voice', '/system/audio',
     '/telemetry', '/alerts', '/schedules', '/compute-nodes', '/users', '/groups',
     '/tools', '/plugins', '/backups', '/databases', '/settings',

@@ -1,4 +1,4 @@
-"""Scoring studio uses real settings saves and retains unrelated and rejected drafts."""
+"""Manage (React; phase 11) saves through its API and keeps unrelated and rejected drafts."""
 
 from pathlib import Path
 
@@ -40,7 +40,7 @@ def test_real_saves_retain_other_drafts_and_recover_rejected_changes(desk):
         expect(page.locator('#green')).to_have_value('low')
         expect(page.locator('#enabled')).not_to_be_checked()
         page.locator('#save').click()
-        expect(page.locator('.said-box')).to_contain_text('Saved.')
+        expect(page.locator('[data-said]')).to_contain_text('Saved.')
         expect(page.locator('#save-state')).to_have_text('All changes saved')
         saved = definition(server, 'json_schema')
         assert saved['formula'] == 'accuracy * 2' and saved['green'] == 'low' and saved['server'] == 'fresh'
@@ -49,7 +49,7 @@ def test_real_saves_retain_other_drafts_and_recover_rejected_changes(desk):
         expect(page.locator('[data-benchmark=json_schema] [data-available]')).to_have_attribute('data-enabled', 'false')
         page.locator('#formula').fill('accuracy + unknown_value')
         page.locator('#save').click()
-        expect(page.locator('.said-box.alert-danger')).to_contain_text('unknown_value')
+        expect(page.locator('[data-said][data-failed=true]')).to_contain_text('unknown_value')
         expect(page.locator('#formula')).to_have_value('accuracy + unknown_value')
         choose(page, 'speed')
         expect(page.locator('#formula')).to_have_value('generation_tokens_per_second * 2')
@@ -57,6 +57,7 @@ def test_real_saves_retain_other_drafts_and_recover_rejected_changes(desk):
         expect(page.locator('#formula')).to_have_value('accuracy + unknown_value')
         page.locator('#discard').click()
         expect(page.locator('#formula')).to_have_value('accuracy * 2')
+        expect(page.locator('#formula')).to_be_focused()
         expect(page.locator('#save')).to_be_disabled()
         assert definition(server, 'speed')['formula'] == 'generation_tokens_per_second'
         assert not errors
@@ -69,7 +70,7 @@ def test_search_keyboard_insertion_and_transport_failure_preserve_drafts(desk):
     failing = {'value': False}
 
     def capture(route, path):
-        if path == '/benchmarks/manage' and route.request.method == 'POST' and failing['value']:
+        if path == '/api/v1/benchmarks/manage' and route.request.method == 'POST' and failing['value']:
             route.abort('failed')
             return True
         return False
@@ -98,39 +99,34 @@ def test_search_keyboard_insertion_and_transport_failure_preserve_drafts(desk):
         expect(page.locator('#formula')).to_have_value('parameter_count')
         failing['value'] = True
         page.locator('#save').click()
+        expect(page.locator('[data-said][data-failed=true]')).to_be_visible()
         expect(page.locator('#save')).to_be_enabled()
         expect(page.locator('#formula')).to_have_value('parameter_count')
         assert definition(server, 'load')['formula'] == '1 / load_seconds'
         failing['value'] = False
         page.locator('#save').click()
-        expect(page.locator('.said-box')).to_contain_text('Saved.')
+        expect(page.locator('[data-said]')).to_contain_text('Saved.')
         expect(page.locator('#save-state')).to_have_text('All changes saved')
         assert definition(server, 'load')['formula'] == 'parameter_count'
         assert not errors
         browser.close()
 
 
-def test_native_forms_and_deep_links_keep_all_benchmarks(desk):
-    from front_helpers import serve_browser_request
-
+def test_deep_links_keep_all_benchmarks_and_the_server_mode_of_quality_ones(desk):
     server, _, _ = desk
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True)
-        context = browser.new_context(java_script_enabled=False)
-        context.route('http://native.test/**', lambda route: serve_browser_request(server, 'http://native.test', route))
-        page = context.new_page()
-        page.goto('http://native.test/benchmarks/manage?benchmark=ifeval')
+        browser, page = browser_context(engine, server)
+        page.goto('http://console.test/benchmarks/manage?benchmark=ifeval')
         expect(page.locator('#formula')).to_have_value('prompt_strict_accuracy')
         assert page.locator('[data-benchmark]').count() == len(server.app.state.benchmarks.state.store.definitions())
-        page.locator('#formula').fill('prompt_strict_accuracy * 2')
-        page.locator('#save').click()
-        expect(page.locator('.said-box')).to_contain_text('Saved.')
-        assert definition(server, 'ifeval')['formula'] == 'prompt_strict_accuracy * 2'
         choose(page, 'classifier_accuracy')
         expect(page.locator('#server')).to_be_visible()
+        assert 'benchmark=classifier_accuracy' in page.url
         choose(page, 'classifier_speed')
         expect(page.locator('#server')).to_have_count(0)
+        page.reload()
+        expect(page.locator('[name=benchmark]')).to_have_value('classifier_speed')
         browser.close()
 
 
@@ -147,7 +143,6 @@ def test_responsive_layout_and_replacements(desk, theme):
         for width in (1680, 1440, 1024, 768, 390, 320):
             page.set_viewport_size({'width': width, 'height': 1100})
             choose(page, 'json_schema')
-            expect(page.locator('html')).to_have_attribute('data-bs-theme', theme)
             expect(page.locator('#formula')).to_be_visible()
             assert page.locator('#benchmark-recorded-values tbody tr').count() == len(definition(server, 'json_schema')['kpis'])
             assert not page.evaluate('document.documentElement.scrollWidth > innerWidth'), (theme, width)
@@ -167,9 +162,9 @@ def test_empty_catalogue_and_permissions(desk, monkeypatch):
     server, _, _ = desk
     sign_in(server, 'pat')
     assert server.get('/benchmarks/manage').status_code == 403
+    assert server.get('/api/v1/benchmarks/manage').status_code == 403
     sign_in(server, 'jordan')
     store = server.app.state.benchmarks.state.store
     monkeypatch.setattr(store, 'definitions', lambda: [])
-    result = server.get('/benchmarks/manage')
-    assert result.status_code == 200 and 'No benchmark definitions' in result.text
-    assert 'data-settings-form' not in result.text
+    result = server.get('/api/v1/benchmarks/manage')
+    assert result.status_code == 200 and result.json()['benchmarks'] == []

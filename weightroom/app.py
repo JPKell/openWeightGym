@@ -2083,7 +2083,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     async def benchmark_context(request: Request, person: Person) -> Response | dict[str, Any]:
         """What a benchmark page shows, from the caller's catalogue and authorised run list: a redirect or refusal,
-        or the template (`_template`) and its values. The Jinja sections render it; `/api/v1/benchmarks/…` shapes it."""
+        or the values `/api/v1/benchmarks/…` shapes into each page."""
         section = 'detail' if 'number' in request.path_params else request.path_params.get("section")
         if section is None:
             target = 'results' if any(key in request.query_params for key in ("run", "model")) else 'runs'
@@ -2103,11 +2103,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         models = [model for model in catalogue["data"] if model.get("owned_by") == "loadcoach" and platform().model_enabled(model)]  # in LoadCoach's order: by sort order, then by name
         definitions, runs = found['definitions'], found['runs']
         if section == 'manage':
-            selected = next((bench for bench in definitions if bench['id'] == request.query_params.get('benchmark')),
-                            definitions[0] if definitions else {})
-            return dict(_template='benchmarks.html', section=section, benchmarks=definitions,
-                        benchmark=selected, catalogue_warning=catalogue_warning,
-                        said=request.query_params.get('said', ''), failed='failed' in request.query_params)
+            return dict(section=section, benchmarks=definitions, catalogue_warning=catalogue_warning)
         wanted = next((bench for bench in definitions if bench['id'] == request.query_params.get('benchmark')), {})
         kind = request.query_params.get('kind', 'classifier' if request.query_params.get('family') == 'classifier' else 'llm') if section in ('node-measurements', 'results') else 'llm'
         if kind not in ('llm', 'embedding', 'rerank', 'image', 'audio', 'classifier'):
@@ -2264,7 +2260,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             live_runs.append({'run': active, 'detail': None if isinstance(data, Response) else data})
         live = next((item['detail'] for item in live_runs if item['detail']), None)
         pagination = history_page(runs, request.query_params)
-        return dict(_template='benchmarks.html',
+        return dict(
                     section=section, benchmarks=definitions, benchmark=selected, models=models, selected_models=chosen,
                     comparisons=comparisons, columns=columns, history=filtered_history, history_filter=history_filter,
                     selected_runs=selected_runs, detail=detail, queue=queue, pagination=pagination,
@@ -2302,17 +2298,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         side over the chosen benchmarks (`bench`, all unless `selection` is given), with their ranks.
         `GET /api/v1/benchmarks/runs`: every node's running and queued work, the run workspace for `benchmark` (with `pick_model`
         and `pick_node` chosen), the models whose outstanding benchmarks may be queued, and the page `page` of finished runs
-        found by `q`, `history_node` and `outcome`, `per_page` (10, 25, 50 or 100) at a time. Instants are UTC."""
+        found by `q`, `history_node` and `outcome`, `per_page` (10, 25, 50 or 100) at a time. Instants are UTC.
+        `GET /api/v1/benchmarks/manage`: every benchmark definition with its saved settings and recorded values (manage-settings)."""
         from weightroom import benchmark_views
 
         section = request.path_params['section']
-        if section not in ('results', 'node-measurements', 'compare', 'runs'):
+        if section not in ('results', 'node-measurements', 'compare', 'runs', 'manage'):
             return suite_errors.error_response(404, 'not_found', 'No such benchmark page.')
         scoped = Request({**request.scope, 'path_params': {'section': section}}, request.receive)
         context = await benchmark_context(scoped, person)
         if isinstance(context, Response):  # LoadCoach refused or is not answering: the page it would have shown, as JSON
             status = context.status_code if context.status_code >= 400 else 400
-            return suite_errors.error_response(status, API_CODES.get(status, 'unavailable'), 'The saved benchmark results are not available.')
+            return suite_errors.error_response(status, API_CODES.get(status, 'unavailable'), 'Your account may not manage benchmark settings.'
+                                               if section == 'manage' and status == 403 else 'The saved benchmark results are not available.')
+        if section == 'manage':
+            return JSONResponse(benchmark_views.manage_payload(context), headers={'cache-control': 'no-store'})
         if section == 'compare':
             return JSONResponse(benchmark_views.compare_payload(context), headers={'cache-control': 'no-store'})
         if section == 'runs':
@@ -2336,13 +2336,37 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                                                'No such benchmark run.' if status == 404 else 'This benchmark run is not available.')
         return JSONResponse(benchmark_views.run_payload(context), headers={'cache-control': 'no-store'})
 
-    async def benchmark_page(request: Request, person: Person) -> Response:
-        """Render the benchmark page that is still Jinja (Manage)."""
-        context = await benchmark_context(request, person)
+    async def benchmark_manage_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/benchmarks/manage` `{"benchmark", "formula", "enabled", "green", "server"}`: saves one benchmark's
+        score formula, which end of the heatmap is green, whether it is available and (a quality benchmark) whether its cases
+        share one model server. Compute validates the formula and enforces manage-settings; the answer is `said` with every
+        definition as `GET` gives them."""
+        from weightroom import benchmark_views
+
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'Your account may not manage benchmark settings.')
+        try:
+            body = json.loads(await request.body() or b'{}')
+            asked = {'benchmark': str(body['benchmark']), 'formula': str(body.get('formula', '')), 'enabled': bool(body.get('enabled')),
+                     'green': body.get('green') or None, 'server': body.get('server') or None}
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return suite_errors.error_response(400, 'bad_request', 'Send {"benchmark", "formula", "enabled", "green", "server"}.')
+        answer = await ask('POST', '/benchmarks/definitions', person.key, json=asked)
+        if not answer.is_success:
+            status = answer.status_code if answer.status_code < 500 else 503
+            return suite_errors.error_response(status, API_CODES.get(status, 'unavailable'), answer.json()['error']['message']
+                                               if 'json' in answer.headers.get('content-type', '') else 'Compute is not answering; nothing was changed.')
+        scoped = Request({**request.scope, 'method': 'GET', 'path_params': {'section': 'manage'}}, request.receive)
+        context = await benchmark_context(scoped, person)
         if isinstance(context, Response):
-            return context
-        template = context.pop('_template')
-        return page(request, template, person, **context)
+            return suite_errors.error_response(503, 'dependency_unavailable', 'Saved, but the settings could not be read back. Reload the page.')
+        return JSONResponse({'said': 'Saved.', **benchmark_views.manage_payload(context)}, headers={'cache-control': 'no-store'})
+
+    async def benchmark_page(request: Request, person: Person) -> Response:
+        """Old benchmark addresses: `/benchmarks` (to Runs, or Results for a `run` or `model`) and `/benchmarks/embedders`
+        redirect; any other section is not a page."""
+        context = await benchmark_context(request, person)
+        return context if isinstance(context, Response) else Response("No such benchmark page.", status_code=404)
 
     async def benchmark_do(request: Request, person: Person) -> Response:
         """Pass forms to compute, which enforces run and definition permissions."""
@@ -2377,8 +2401,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                                                     **({'targets': targets} if targets else {'models': form.get('run-model', [])})}, 'runs'
         elif section == 'control':
             path, body, back = '/benchmarks/control', {'action': one('action'), **({'run': one('run')} if one('run') else {})}, 'runs'
-        elif section == 'manage':
-            path, body, back = '/benchmarks/definitions', {'benchmark': one('benchmark'), 'formula': one('formula'), 'enabled': 'enabled' in form, 'green': one('green') or None, 'server': one('server') or None}, 'manage'
         else:
             return Response('No such benchmark action.', status_code=404)
         answer = await ask('POST', path, person.key, json=body)
@@ -2388,8 +2410,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             came = urlsplit(request.headers.get('referer', '')).path  # the page the form is on: Start a run is on two of them
             if came.rstrip('/') == '/benchmarks':
                 came = '/benchmarks/runs'
-            return go((came if came.startswith('/benchmarks') else '/benchmarks/' + back) + '?failed=1&said=' + quote(answer.json()['error']['message'])
-                      + ('&benchmark=' + quote(one('benchmark'), safe='') if section == 'manage' else ''))
+            return go((came if came.startswith('/benchmarks') else '/benchmarks/' + back) + '?failed=1&said=' + quote(answer.json()['error']['message']))
         if section == 'runs' and one('action') == 'outstanding':
             result = answer.json()
             said = f"Queued {result['queued']} outstanding benchmark{'s' if result['queued'] != 1 else ''}."
@@ -2425,7 +2446,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return run_back(said, flag)
         if measurement_setup:
             return run_back('Saved.')
-        return go('/benchmarks/' + back + '?said=' + quote('Saved.') + ('&benchmark=' + quote(one('benchmark'), safe='') if section == 'manage' else ''))
+        return go('/benchmarks/' + back + '?said=' + quote('Saved.'))
 
     MODEL_KINDS = [('all', 'All models'), ('llm', 'LLM'), ('rerank', 'Reranker'), ('image', 'Image'), ('audio', 'Audio'), ('classifier', 'Classifier')]
 
@@ -7337,6 +7358,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/benchmarks/node-measurements", benchmark_web_page),
             route("/benchmarks/compare", benchmark_web_page),
             route("/benchmarks/runs", benchmark_web_page),
+            route("/benchmarks/manage", benchmark_web_page),
             route("/benchmarks/{section}", benchmark_page),
             route("/benchmarks/{section}", benchmark_do, "POST"),
             route('/reliability', reliability_do, 'POST'),
@@ -7416,6 +7438,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/requests", for_api(requests_api)),
             Route("/api/v1/batches", for_api(batches_api)),
             Route("/api/v1/benchmarks/run/{number}", for_api(benchmark_run_api)),
+            Route("/api/v1/benchmarks/manage", for_api(benchmark_manage_api), methods=["POST"]),
             Route("/api/v1/benchmarks/{section}", for_api(benchmarks_api)),
             Route("/api/v1/requests/{number:int}", for_api(request_api)),
             Route("/api/v1/log/{number:int}", for_api(entry_api)),

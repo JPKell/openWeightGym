@@ -186,7 +186,6 @@ scripts/install-classifier-tools.py
 scripts/install-sdcpp.py
 scripts/install-suite-support.py
 scripts/preview-account-designs.py
-scripts/preview-benchmark-manage-designs.py
 scripts/preview-collection-designs.py
 scripts/preview-docs-designs.py
 scripts/preview-extraction-designs.py
@@ -268,7 +267,6 @@ tests/test_batch_history.py
 tests/test_benchmark_browser.py
 tests/test_benchmark_lanes.py
 tests/test_benchmark_manage_browser.py
-tests/test_benchmark_manage_designs.py
 tests/test_benchmark_pages.py
 tests/test_benchmark_progress.py
 tests/test_benchmark_receipts.py

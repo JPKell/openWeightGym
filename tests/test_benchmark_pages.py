@@ -151,6 +151,8 @@ def test_benchmark_pages_filter_models_before_rendering_or_comparing(desk, tmp_p
     target = runs['workspace']['models'][0]['targets'][0]
     assert target['target'] == {'model': 'visible-model', 'machine': 'compute'} and target['reason'] == 'Benchmark ability required'
     assert browser.get("/benchmarks/manage").status_code == 403
+    assert browser.get("/api/v1/benchmarks/manage").status_code == 403
+    assert browser.post("/api/v1/benchmarks/manage", json={"benchmark": "load", "formula": "load_seconds"}).status_code == 403
     assert browser.get("/benchmarks/unknown").status_code == 404
     refused = browser.post("/benchmarks/runs", data={"run-model": "visible-model", "benchmark": "context"}, headers={"referer": "http://testserver/benchmarks"})
     assert refused.url.path == '/benchmarks/runs' and refused.url.params['failed'] == '1' and refused.url.params['said']
@@ -186,14 +188,12 @@ def test_admin_can_review_definitions_and_compare_several_benchmarks(desk, tmp_p
     for name in ("model-one", "model-two"):
         models.put(name, {"flags": {"model": str(tmp_path / f"{name}.gguf")}})
     sign_in(browser, "jordan")
-    manage = browser.get("/benchmarks/manage")
+    manage = browser.get("/api/v1/benchmarks/manage")
     assert manage.status_code == 200
-    assert "IFEval" in manage.text and 'value="max_context_tokens"' in manage.text
-    assert 'value="1 / load_seconds"' in browser.get("/benchmarks/manage?benchmark=load").text
-    assert "Version 1</span>" in manage.text
-    assert "Formula changes rescore saved measurements without rerunning models." in manage.text
-    assert manage.text.count('data-benchmark-search=') == len(browser.app.state.benchmarks.state.store.definitions())
-    assert "max_context_tokens * parameter_count" in manage.text
+    shown = {bench["id"]: bench for bench in manage.json()["benchmarks"]}
+    assert shown["context"]["formula"] == "max_context_tokens" and shown["load"]["formula"] == "1 / load_seconds"
+    assert "ifeval" in shown and shown["context"]["version"] == 1
+    assert len(shown) == len(browser.app.state.benchmarks.state.store.definitions())
     compare = browser.get("/api/v1/benchmarks/compare?selection=1&model=model-one&model=model-two&bench=speed&bench=load").json()
     assert [column["model"] for column in compare["columns"]] == ["model-one", "model-two"] and compare["comparisons"] == ["speed", "load"]
     kpis = {name for bench in compare["benchmarks"] if bench["id"] in compare["comparisons"] for _, name, _ in bench["kpis"]}
@@ -259,11 +259,10 @@ def test_cpu_sample_memory_is_separate_from_historical_gpu_memory(desk, tmp_path
     receipt_page = saved_run(browser, cpu_receipt)
     assert receipt_page["briefing"]["cpu"] and receipt_page["briefing"]["rows"][0]["cpu_ram"] == 700
 
-    manage = browser.get("/benchmarks/manage?benchmark=load").text
-    assert "Peak measured resident RAM of the CPU probe process and its children" in manage
-    assert "GPU generation probes require full layer and KV offload" in manage
-    assert "Configured CPU embedders support Load and embedding resource probes" in manage
-    assert "Model layers must fit on GPUs for these probes" not in manage
+    load = next(bench for bench in browser.get("/api/v1/benchmarks/manage").json()["benchmarks"] if bench["id"] == "load")
+    described = {value["key"]: value["description"] for value in load["values"]}
+    assert described["peak_ram_mib"].startswith("Peak measured resident RAM of the CPU probe process and its children")
+    assert load["values_note"].startswith("Load values are medians")
 
 
 def test_quality_details_render_size_summary_answers_and_pinned_plan(desk,tmp_path):
@@ -406,13 +405,14 @@ def test_green_direction_saves_without_changing_matrix_scores(desk,tmp_path,monk
         assert 'Not run' in [cell['note'] for cell in cells] and data['score_higher']==(direction=='true')
         return {cell['score'] for cell in cells if cell['score'] is not None}
     assert matrix('true')=={-5,0}
-    form={'benchmark':'context','formula':'max_context_tokens','enabled':'on','green':'low'}
-    saved=browser.post('/benchmarks/manage',data=form)
-    assert saved.status_code==200 and 'value="low" selected' in saved.text
+    form={'benchmark':'context','formula':'max_context_tokens','enabled':True,'green':'low'}
+    saved=browser.post('/api/v1/benchmarks/manage',json=form)
+    assert saved.status_code==200 and saved.json()['said']=='Saved.'
+    assert next(b for b in saved.json()['benchmarks'] if b['id']=='context')['green']=='low'
     assert matrix('false')=={-5,0}
     assert [r['score'] for r in runs]==[-5,0]
-    refused=browser.post('/benchmarks/manage',data={**form,'green':'invalid'})
-    assert refused.status_code==400 and 'role="alert"' in refused.text and 'value="max_context_tokens"' in refused.text
+    refused=browser.post('/api/v1/benchmarks/manage',json={**form,'green':'invalid'})
+    assert refused.status_code==400 and refused.json()['error']['message']=='Choose high or low values for green.'
     assert next(d for d in store.definitions() if d['id']=='context')['green']=='low'
     # Tied scores and real zeroes remain recorded evidence.
     runs[0]['score']=0
