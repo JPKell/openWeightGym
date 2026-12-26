@@ -304,12 +304,14 @@ def tool_page(browser, tmp_path):
 def test_tool_pages_show_actual_errors_category_metrics_and_unsupported(desk, tmp_path):
     browser, _, _ = desk
     n = tool_page(browser, tmp_path)
-    page = browser.get('/benchmarks/run/'+n)
-    assert page.status_code == 200
-    for text in ('Tool results by category', 'Tool conversation and actual responses', 'temporarily_unavailable',
-                 'Unsupported', 'unsupported', 'Template does not support tools.', 'exact native turn'):
-        assert text in page.text
-    assert '<script>unsafe()</script>' not in page.text and '&lt;script&gt;unsafe()&lt;/script&gt;' in page.text
+    detail = browser.get('/api/v1/benchmarks/run/'+n).json()['detail']
+    # The page draws Tool results by category for this transport, and each sample's tool conversation (in Chromium below).
+    assert detail['transport'] == 'native chat completions with function calls' and detail['breakdown']
+    used, unsupported = detail['samples']
+    assert used['evidence']['conversation'] == [{'role': 'tool', 'content': 'temporarily_unavailable'}]
+    assert used['evidence']['tool_exchanges'][0]['probe']['evidence']['prompt'] == 'exact native turn'
+    assert used['evidence']['prompt'] == '<script>unsafe()</script>'  # React writes it as text
+    assert unsupported['values']['unsupported'] and unsupported['values']['error'] == 'Template does not support tools.'
     manage = browser.get('/benchmarks/manage?benchmark=tool_recovery')
     assert 'Tasks completed' in manage.text and 'Recovery after injected errors' in manage.text
     assert 'Correct argument objects' in manage.text

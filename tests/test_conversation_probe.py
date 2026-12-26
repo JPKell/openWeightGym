@@ -268,12 +268,10 @@ def test_native_receipts_and_rejections_are_visible_without_rendering_model_mark
     store.plan(number,{'cases':[{'id':'native'}]})
     store.finish(number,'completed');store.synced(number)
     sign_in(server,'jordan')
-    page=server.get('/benchmarks/run/'+number)
-    assert page.status_code==200
-    assert 'Native conversation response' in page.text and 'Native usage and timings' in page.text
-    assert 'Requested response format' in page.text and 'Unavailable at generation' in page.text
-    assert '<strong class="kpi-value" id="run-score">—</strong>' in page.text and '<th>Unsupported</th>' in page.text
-    assert '<script>never_run()' not in page.text and '<script>schema unsupported' not in page.text
+    shown=server.get('/api/v1/benchmarks/run/'+number).json()['detail']
+    evidence=shown['samples'][0]['evidence']
+    assert shown['score'] is None and evidence['native_dialogue'] and evidence['response_format']==SCHEMA
+    assert (evidence['unavailable_stage'],evidence['native_error'])==('generation','<script>schema unsupported</script>')
     from pathlib import Path
     from playwright.sync_api import sync_playwright
     with sync_playwright() as engine:
@@ -281,21 +279,16 @@ def test_native_receipts_and_rejections_are_visible_without_rendering_model_mark
         context=browser.new_context(viewport={'width':1440,'height':1000})
         page=context.new_page();errors=[]
         page.on('pageerror',lambda error:errors.append(str(error)))
-        def serve(route):
-            if route.request.url.split('?', 1)[0] == 'http://native.test/strip/stream':
-                from front_helpers import serve_browser_request
-                return serve_browser_request(server, 'http://native.test', route)
-            request=route.request
-            response=server.request(request.method,request.url.replace('http://native.test',''),
-                content=request.post_data_buffer,headers={'HX-Request':request.headers.get('hx-request','false')})
-            route.fulfill(status=response.status_code,content_type=response.headers.get('content-type','text/html'),body=response.content)
-        context.route('http://native.test/**',serve)
+        from front_helpers import serve_browser_request
+        context.route('http://native.test/**',lambda route:serve_browser_request(server,'http://native.test',route))
         page.goto('http://native.test/benchmarks/run/'+number)
         # The briefing selects a sample from its row and shows each evidence section as a tab.
         page.locator('a[href="#sample-1"]').click()
         page.get_by_role('button', name='Native conversation response', exact=True).click()
         assert 'private' not in page.locator('#sample-1').inner_text()
         assert 'never_run()' in page.locator('#sample-1').inner_text()  # escaped data, never script
+        assert 'Unavailable at generation: <script>schema unsupported</script>' in page.locator('#sample-1').inner_text()
+        assert page.locator('#sample-1 script').count()==0
         folder=Path('data/m101-verification');folder.mkdir(parents=True,exist_ok=True)
         for width in (1440,390,320):
             page.set_viewport_size({'width':width,'height':1000})
@@ -305,7 +298,7 @@ def test_native_receipts_and_rejections_are_visible_without_rendering_model_mark
         browser.close()
     users.change('pat',own={'models':[]})
     sign_in(server,'pat')
-    assert server.get('/benchmarks/run/'+number).status_code==404
+    assert server.get('/api/v1/benchmarks/run/'+number).status_code==404
 
 
 @pytest.mark.parametrize('fault',['cache_missing','cache_boolean','cache_used','prompt_boolean','count_mismatch','choice_shape','media','reason_nonfinite'])

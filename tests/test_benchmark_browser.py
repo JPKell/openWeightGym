@@ -110,13 +110,15 @@ def test_cards_survive_navigation_oob_refresh_accounts_and_sample_anchors(desk, 
         page.locator('#benchmark-history a[href="/benchmarks/run/' + run + '"]').click()
         playwright.expect(page).to_have_url('http://benchmark.test/benchmarks/run/' + run)
         page.locator('a[href="#sample-1"]').click()
-        playwright.expect(page.locator('#sample-1')).to_have_attribute('open', '')
-        headings = page.locator('#sample-1 .sample-section > summary').all_text_contents()
-        assert headings == ['Exact rendered input', 'Graded final answer', 'Checks and answer key', 'Server log', 'Measurements', 'Raw output']
-        assert page.locator('#sample-1 .sample-section[open]').count() == 1
+        playwright.expect(page.locator('#sample-1')).to_be_visible()
+        views = page.get_by_role('group', name='Sample evidence views').get_by_role('button')
+        assert views.all_text_contents() == ['Exact rendered input', 'Graded final answer', 'Checks and answer key', 'Server log', 'Measurements', 'Raw output']
+        playwright.expect(page.get_by_role('group', name='Sample evidence views').locator('[aria-pressed="true"]')).to_have_text('Graded final answer')
         page.get_by_role('button', name='Exact rendered input', exact=True).click()
         page.reload()
-        playwright.expect(page.locator('#sample-1 .sample-section').first).to_have_attribute('open', '')
+        # The chosen view is kept for this tab, and the address still opens the sample.
+        playwright.expect(page.get_by_role('button', name='Exact rendered input', exact=True)).to_have_attribute('aria-pressed', 'true')
+        playwright.expect(page.locator('#sample-1')).to_contain_text('exact input')
         top = page.locator('#sample-1').bounding_box()['y']
         header = page.get_by_role('banner').bounding_box()['height']
         assert top >= header
@@ -237,8 +239,8 @@ def test_embedder_cards_picker_and_mobile_results_are_separate(desk,tmp_path):
             playwright.expect(page.locator('#benchmark-resource-table tbody')).to_contain_text('vector-model')
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.goto('http://embedding.test/benchmarks/run/'+number)
-        assert 'Input tokens/s' in page.locator('thead').inner_text()
-        assert 'First token' not in page.locator('thead').inner_text()
+        playwright.expect(page.locator('#sample-table thead')).to_contain_text('Input tokens/s')
+        assert 'First token' not in page.locator('#sample-table thead').inner_text()
         page.locator('a[href="#sample-1"]').click()
         page.get_by_role('button', name='Embedding receipt', exact=True).click()
         playwright.expect(page.get_by_role('button', name='Embedding receipt', exact=True)).to_have_attribute('aria-pressed', 'true')

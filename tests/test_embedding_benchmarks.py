@@ -647,10 +647,11 @@ def test_embedder_page_cards_results_and_model_page_keep_families_separate(desk,
     store.finish(number,'completed');store.synced(number)
     [cell] = [cell for row in nodes(kind='embedding', benchmark='embedding_speed')['matrix']['rows'] for cell in row['cells'] if cell['run']]
     assert cell['run']['id'] == number and cell['score'] == 5120
-    detail=browser.get('/benchmarks/run/'+number)
-    assert detail.status_code==200
-    assert 'Input tokens/s' in detail.text and 'Dimensions' in detail.text and 'Embedding receipt' in detail.text
-    assert 'Write tokens/s' not in detail.text and 'First token (s)' not in detail.text and 'Checks and answer key' not in detail.text
+    assert browser.get('/benchmarks/run/'+number).status_code==200
+    detail=browser.get('/api/v1/benchmarks/run/'+number).json()
+    # An embedder's page shows Input tokens/s, Embeddings/s and Dimensions, and its Embedding receipt (benchmark-run.test.tsx).
+    assert detail['briefing']['embedding'] and not detail['detail']['has_plan']
+    assert detail['detail']['samples'][0]['evidence']['usage']=={'prompt_tokens':512}
     offered=[bench['id'] for bench in model_view(browser,'/models/vector-only')['scores']['benchmarks']]
     assert 'embedding_speed' in offered and 'extraction' not in offered
 

@@ -164,9 +164,11 @@ def test_hierarchy_ui_keeps_supported_score_and_unsupported_category_separate(de
     detail=store.get(number,True)
     assert detail['score']==100 and detail['metrics']['unsupported_cases']==1 and detail['metrics']['available_cases']==1
     sign_in(browser,'jordan')
-    page=browser.get('/benchmarks/run/'+number)
-    assert page.status_code==200
-    assert 'tool_result' in page.text and 'Unsupported' in page.text and 'Template lacks tools.' in page.text
-    assert '4 / 4' in page.text and 'user_plain-1' in page.text
+    shown=browser.get('/api/v1/benchmarks/run/'+number).json()['detail']
+    # The page shows the Unsupported column because metrics count an unsupported case, and the tool_result category's row.
+    assert shown['metrics']['unsupported_cases']==1 and any(group['category']=='tool_result' for group in shown['breakdown'])
+    used,skipped=shown['samples']
+    assert used['id']==case['id'] and (used['values']['correct'],used['values']['checks'])==(4,4)
+    assert skipped['values']['error']=='Template lacks tools.'
     assert 'System rules correct' in browser.get('/api/v1/benchmarks/results?benchmark=hierarchy').text
     models.db.close()

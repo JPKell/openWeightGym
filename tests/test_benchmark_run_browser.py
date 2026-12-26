@@ -147,20 +147,3 @@ def test_partial_empty_and_direct_sample_links_keep_evidence_and_no_final_score(
         browser.close()
     server.post('/sign-out')
     assert server.get(f'/benchmarks/run/{current}', follow_redirects=False).status_code in (303, 401, 403)
-
-
-def test_native_sample_disclosures_work_without_the_enhancement(recorded_runs):
-    server, current, _, _, _ = recorded_runs
-    def block_enhancement(route, path):
-        if path.startswith('/static/benchmark-run.js'):
-            route.fulfill(content_type='application/javascript', body='')
-            return True
-        return False
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server, capture=block_enhancement)
-        page.goto('http://console.test/benchmarks/run/' + current)
-        playwright.expect(page.locator('#sample-table [data-sample-row]')).to_have_count(6)
-        page.locator('a[href="#sample-6"]').click()
-        page.locator('#sample-6 .sample-section > summary').filter(has_text='Exact rendered input').click()
-        playwright.expect(page.locator('#sample-6')).to_contain_text('sample-token-digest')
-        browser.close()

@@ -204,6 +204,13 @@ def test_admin_can_review_definitions_and_compare_several_benchmarks(desk, tmp_p
     assert "benchmark" in {row["name"] for row in browser.get("/api/v1/groups?name=admin").json()["group"]["ticks"]}
 
 
+def saved_run(browser, number, **params):
+    """A run's page data, as the React page reads it."""
+    response = browser.get('/api/v1/benchmarks/run/' + number, params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 def test_context_details_show_exact_capacity_and_actual_token_counts(desk, tmp_path):
     browser, _, _ = desk
     Models(str(tmp_path / "loadcoach.db")).put("context-model", {"flags": {"model": str(tmp_path / "context.gguf")}})
@@ -216,11 +223,13 @@ def test_context_details_show_exact_capacity_and_actual_token_counts(desk, tmp_p
     store.finish(run, "completed")
     store.synced(run)
     sign_in(browser, "jordan")
-    response = browser.get("/benchmarks/results", params={"benchmark": "context", "model": "context-model", "run": run})
-    assert response.status_code == 200
-    for text in ("Context tokens", "Input tokens", "Output tokens", "Request (s)", "<td>131,072</td>",
-                 "<td>131,040</td>", "<td>16</td>", "<td>227.3</td>", "First-token time starts after loading"):
-        assert text in response.text
+    old_link = browser.get("/benchmarks/results", params={"benchmark": "context", "model": "context-model", "run": run}, follow_redirects=False)
+    assert old_link.headers["location"] == "/benchmarks/run/" + run
+    data = saved_run(browser, run)
+    values = data["detail"]["samples"][0]["values"]
+    assert (values["context_tokens"], values["input_tokens"], values["output_tokens"], values["request_seconds"]) == (131072, 131040, 16, 227.3)
+    assert not data["briefing"]["embedding"] and not data["briefing"]["cpu"]  # the page's columns and notes for a text model
+    assert data["detail"]["environment"]["engine_hash"] == "abc123" and data["detail"]["samples"][0]["log"] == "server log"
 
 
 def test_cpu_sample_memory_is_separate_from_historical_gpu_memory(desk, tmp_path):
@@ -242,15 +251,13 @@ def test_cpu_sample_memory_is_separate_from_historical_gpu_memory(desk, tmp_path
                    {"resource": {"device": "cpu", "peak_ram_mib": 768, "rss_mib": 640}})
     cpu_receipt = recorded({"peak_gpu_mib": None}, {"resource": {"device": "cpu", "peak_ram_mib": 700, "rss_mib": 600}})
     sign_in(browser, "jordan")
-    gpu_page = browser.get(f"/benchmarks/run/{gpu}").text
-    assert "<th>GPU MiB</th>" in gpu_page and "<th>CPU peak RAM (MiB)</th>" not in gpu_page
-    assert "<td>512.0</td>" in gpu_page
-    cpu_page = browser.get(f"/benchmarks/run/{cpu}").text
-    assert "<th>GPU MiB</th><th>CPU peak RAM (MiB)</th>" in cpu_page
-    assert "<td>—</td><td>768.0</td>" in cpu_page
-    assert "final resident sample" in cpu_page and '"rss_mib": 640' in cpu_page
-    receipt_page = browser.get(f"/benchmarks/run/{cpu_receipt}").text
-    assert "<th>CPU peak RAM (MiB)</th>" in receipt_page and "<td>—</td><td>700.0</td>" in receipt_page
+    gpu_page = saved_run(browser, gpu)
+    assert not gpu_page["briefing"]["cpu"] and gpu_page["detail"]["samples"][0]["values"]["peak_gpu_mib"] == 512
+    cpu_page = saved_run(browser, cpu)
+    assert cpu_page["briefing"]["cpu"] and cpu_page["briefing"]["rows"][0]["cpu_ram"] == 768
+    assert cpu_page["detail"]["samples"][0]["values"]["rss_mib"] == 640
+    receipt_page = saved_run(browser, cpu_receipt)
+    assert receipt_page["briefing"]["cpu"] and receipt_page["briefing"]["rows"][0]["cpu_ram"] == 700
 
     manage = browser.get("/benchmarks/manage?benchmark=load").text
     assert "Peak measured resident RAM of the CPU probe process and its children" in manage
@@ -274,23 +281,24 @@ def test_quality_details_render_size_summary_answers_and_pinned_plan(desk,tmp_pa
                 'prompt':'Exact <script>unsafe()</script> input','checks':[{'field':'event','passed':True}]})
     store.finish(n,'completed');store.synced(n)
     sign_in(browser,'jordan')
-    page=browser.get('/benchmarks/results',params={'benchmark':'extraction','model':'quality-model','run':n})
-    assert page.status_code==200
-    for label in ['Results by input size and category','8 / 8','1 / 1','Checks and answer key',
-                  'Cedar Workshop','graded answer','Exact rendered input','raw answer']:
-        assert label in page.text,label
-    assert '<script>unsafe()</script>' not in page.text
-    assert '&lt;script&gt;unsafe()&lt;/script&gt;' in page.text
+    data=saved_run(browser,n)
+    detail,briefing=data['detail'],data['briefing']
+    assert detail['has_plan'] and detail['breakdown'] and briefing['planned']==1 and briefing['quality']
+    assert briefing['counts']['passed']==1 and briefing['counts']['executed']==1
+    sample=detail['samples'][0]
+    assert sample['values']['correct']==8 and sample['values']['checks']==8 and sample['output']=='raw answer'
+    assert sample['evidence']['case']['expected']['event']=='Cedar Workshop' and sample['evidence']['answer']=='graded answer'
+    assert sample['evidence']['prompt']=='Exact <script>unsafe()</script> input'  # React writes it as text
     # The run says which version of its benchmark it was made under, and warns once the benchmark has moved on.
     version=store.module('extraction').PROTOCOL['version']
-    assert f'Benchmark version {version}' in page.text and 'Made under version' not in page.text
+    assert detail['version']==detail['latest_version']==version
     import json
     subject=json.loads(store.db.execute('SELECT subject FROM benchmark_runs WHERE id=?',(n,)).fetchone()[0])
     subject['protocol']['version']=1
     with store.db:
         store.db.execute('UPDATE benchmark_runs SET subject=? WHERE id=?',(json.dumps(subject),n))
-    behind=browser.get('/benchmarks/results',params={'benchmark':'extraction','model':'quality-model','run':n}).text
-    assert f'Made under version 1 of this benchmark, which is now at version {version}.' in behind
+    behind=saved_run(browser,n)['detail']
+    assert (behind['version'],behind['latest_version'])==(1,version)
 
 
 def test_a_model_page_has_a_card_with_its_result_on_each_benchmark(desk, tmp_path):
@@ -434,12 +442,13 @@ def test_removed_history_is_visible_to_managers_without_name_reuse_or_private_le
     sign_in(browser, 'jordan')
     removed = [run['id'] for run in browser.get('/api/v1/benchmarks/compare?history_filter=retired').json()['history']]
     assert ids[0] in removed and ids[1] not in removed
-    assert 'Removed model' in browser.get('/benchmarks/run/' + ids[0]).text
+    assert saved_run(browser, ids[0])['detail']['retired']
     assert ids[0] not in browser.get('/api/v1/benchmarks/results').text
     users.change('pat', own={'models': ['base-1-3b-q4_k_m']})
     sign_in(browser, 'pat')
-    assert browser.get('/benchmarks/run/' + ids[0]).status_code == 404
-    assert browser.get('/benchmarks/run/' + ids[1]).status_code == 404
+    assert browser.get('/api/v1/benchmarks/run/' + ids[0]).status_code == 404
+    refused = browser.get('/api/v1/benchmarks/run/' + ids[1]).json()['error']
+    assert (refused['code'], refused['message']) == ('not_found', 'No such benchmark run.')
     assert ids[0] not in browser.get('/api/v1/benchmarks/compare?history_filter=all').text
 
 
@@ -514,8 +523,6 @@ def test_a_classifier_sample_shows_its_graded_labels_instead_of_a_blank_answer(d
     store.keep(n, 'kev-test-0001', {'success': False}, '', 'log', {'case': {'expected': {}}, 'answer': '', 'prompt': 'input', 'checks': []})
     store.finish(n, 'completed'); store.synced(n)
     sign_in(browser, 'jordan')
-    html = browser.get('/benchmarks/run/' + n).text
-    first, second = html.split('id="sample-1"', 1)[1], html.split('id="sample-2"', 1)[1]
-    answer = lambda part: part.split('<summary>Graded final answer</summary>', 1)[1].split('</details>', 1)[0]
-    assert 'returns labels rather than text' in answer(first) and 'intent: lost_or_stolen_phone' in answer(first)
-    assert 'No answer text was recorded' in answer(second)
+    first, second = saved_run(browser, n)['detail']['samples']
+    assert first['evidence']['answer'] == '' and first['evidence']['checks'][0]['actual'] == 'lost_or_stolen_phone'
+    assert second['evidence']['checks'] == []  # the page then says no answer text was recorded (benchmark-run.test.tsx)

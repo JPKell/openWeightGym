@@ -581,8 +581,9 @@ def test_weightroom_restart_resumes_samples_without_restarting_compute(fake_llam
             run=saved(browser,lambda run:run['state'] in ('completed','failed'))
             assert run['state']=='completed',run
             assert run['samples'][0]==sample and len(run['samples'])==3
-            detail=browser.get('/benchmarks?benchmark=speed&run='+number+'&model=small')
-            assert detail.status_code==200 and 'small' in detail.text
+            assert browser.get('/benchmarks?benchmark=speed&run='+number+'&model=small').url.path=='/benchmarks/run/'+number
+            detail=browser.get('/api/v1/benchmarks/run/'+number)
+            assert detail.status_code==200 and detail.json()['detail']['model']=='small'
             # Wait until the owning batch closes; the worker then sleeps without task polling.
             deadline=time.monotonic()+5
             while browser.app.state.benchmarks.state.store.pending():

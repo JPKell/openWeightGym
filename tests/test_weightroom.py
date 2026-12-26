@@ -375,14 +375,14 @@ def test_front_owned_pages_remain_available_when_every_loadcoach_is_down(desk):
     paths = (
         "/", "/account", "/account/appearance", "/account/logs", "/chat", "/collections", "/workflows",
         "/benchmarks", "/benchmarks/runs", "/api/v1/benchmarks/runs", "/benchmarks/node-measurements?kind=embedding", "/api/v1/benchmarks/node-measurements?kind=embedding", "/benchmarks/results",
-        "/benchmarks/compare", "/api/v1/benchmarks/compare", "/benchmarks/manage", f"/benchmarks/run/{number}", "/usage", "/requests?completed=1", "/batches", "/log", "/reliability",
+        "/benchmarks/compare", "/api/v1/benchmarks/compare", "/benchmarks/manage", f"/benchmarks/run/{number}", f"/api/v1/benchmarks/run/{number}", "/usage", "/requests?completed=1", "/batches", "/log", "/reliability",
         "/status", "/telemetry", "/models", "/compute-nodes", "/chat/images", "/chat/music", "/chat/sounds", "/chat/speech", "/alerts", "/schedules", "/api/v1/schedules", "/users", "/groups", "/tools",
         "/plugins", "/plugins/activity", "/backups", "/api/v1/backups", "/databases", "/settings", "/docs",
     )
     unavailable = [(path, response.status_code) for path in paths if (response := browser.get(path)).status_code != 200]
     assert not unavailable, unavailable
     assert "Saved benchmark results remain available" in browser.get("/api/v1/benchmarks/runs").json()["catalogue_warning"]
-    assert "saved-model" in browser.get(f"/benchmarks/run/{number}").text
+    assert browser.get(f"/api/v1/benchmarks/run/{number}").json()["detail"]["model"] == "saved-model"
     # The control node keeps its last fleet inventory, so saved evidence for a model it no longer lists is historical.
     reliability = browser.get("/api/v1/reliability?fingerprints=all").json()
     assert [(row["model"], row["current"]) for row in reliability["rows"]] == [("saved-model", False)]

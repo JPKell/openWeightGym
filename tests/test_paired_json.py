@@ -321,9 +321,9 @@ def test_paired_result_kpis_and_unavailable_breakdown_render_on_desktop_and_mobi
         expect(page.locator('#benchmark-results thead')).to_contain_text('Free Correct fields')
         expect(page.locator('#benchmark-results thead')).to_contain_text('Matched forced minus free values')
         page.goto('http://paired.test/benchmarks/run/'+number)
-        assert 'types · free' in page.locator('main').inner_text() and 'types · forced' in page.locator('main').inner_text()
-        assert 'array · forced' in page.locator('main').inner_text() and 'Unsupported' in page.locator('main').inner_text()
-        rejected_row=page.locator('tbody tr').filter(has_text='array-1-forced')
+        for text in ('types · free','types · forced','array · forced','Unsupported'):
+            expect(page.locator('main')).to_contain_text(text)
+        rejected_row=page.locator('#sample-table tbody tr').filter(has_text='array-1-forced')
         assert rejected_row.locator('td').nth(4).inner_text()=='—'
         folder=Path(__file__).resolve().parents[1]/'data/m103-verification';folder.mkdir(parents=True,exist_ok=True)
         for width in (1440,390,320):

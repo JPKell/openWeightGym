@@ -11,7 +11,6 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from benchmarks import quality
 from benchmarks.store import Benchmarks
@@ -20,7 +19,7 @@ from loadcoach.probes import Probes
 from loadcoach.tasks import Tasks
 from starlette.requests import Request
 
-from weightroom.display import node_label
+from weightroom.benchmark_views import run_payload
 
 
 @pytest.fixture(scope='module')
@@ -233,15 +232,12 @@ def test_position_splits_are_micro_averages_and_visible_in_the_detail_page(cases
     detail = dict(subject={'protocol':retrieval.PROTOCOL}, breakdown=retrieval.breakdown(samples),
                   environment={}, version=3, latest_version=3, created='', samples_count=20,
                   score=90,formula='accuracy',samples=[],messages=[],plan=None)
-    env = Environment(loader=FileSystemLoader(Path(__file__).resolve().parents[1]/'weightroom/pages'),
-                      autoescape=select_autoescape())
-    env.filters['clock'] = env.filters['timestamp'] = str
-    env.filters['node_label'] = node_label
-    page = env.get_template('benchmark_breakdown.html').render(detail=detail)  # the run page's Results by category card
-    assert 'Invented / absent' in page and '<th>Start</th>' in page and '<th>Middle</th>' in page and '<th>End</th>' in page
-    assert '1 / 2 (50.0%)' in page and 'Combined fields may count in several positions' in page
-    detail['subject']['protocol'] = {'dataset':'retrieval-v1'}
-    assert 'Invented / absent' not in env.get_template('benchmark_breakdown.html').render(detail=detail)
+    # The run page (React) draws Invented / absent and Start, Middle, End for these datasets from what its API gives it.
+    shown = run_payload({'detail': {**detail, 'id': 'r', 'model': 'm', 'state': 'completed', 'benchmark': 'retrieval'},
+                         'briefing': {}, 'runs': [], 'regression': None, 'regression_error': ''})['detail']
+    assert shown['dataset'] in ('retrieval-v2', 'retrieval-v3') and shown['breakdown'] == detail['breakdown']
+    assert any(group.get('invented_fields') == 1 and group.get('absent_fields') == 2 and group.get('invention') == 50 for group in shown['breakdown'])
+    assert all(f'{place}_accuracy' in group for group in shown['breakdown'] for place in ('start', 'middle', 'end'))
 
 
 def test_native_padding_keeps_every_fixed_record_and_reports_positions(cases):

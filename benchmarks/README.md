@@ -39,6 +39,13 @@ with its benchmark, model and node already ticked. The page refreshes every two 
 holds while a batch is being reviewed. Each benchmark keeps the batch being built for it, and a
 reviewed batch lists its runs in the model list's order.
 
+A finished run's page (`/benchmarks/run/ID`, opened from Run history) shows its saved score,
+run passport, budget chart and every saved sample. Sample search, outcome, budget, measurement
+columns, sort order and a comparison baseline are kept in the address, and `#sample-N` opens
+that sample's evidence. **Compare cases** compares the run with another completed run of the
+same benchmark. The sample export downloads only the filtered rows. The saved score and grading
+stay authoritative; the page never re-grades a run.
+
 ## What the benchmarks measure
 
 Resource suites measure context fit, speed, load time or embedding resources. Quality suites

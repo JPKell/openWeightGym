@@ -2283,9 +2283,13 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     partial='partial' in request.query_params)
 
     async def benchmark_web_page(request: Request, person: Person) -> Response:
-        """`/benchmarks/runs`, `/benchmarks/results`, `/benchmarks/node-measurements` and `/benchmarks/compare`: the React pages (phase 11). An old Results `?run=` link goes to that run's page."""
+        """`/benchmarks/runs`, `/benchmarks/run/NUMBER`, `/benchmarks/results`, `/benchmarks/node-measurements` and `/benchmarks/compare`: the React pages (phase 11). An old Results `?run=` link goes to that run's page."""
         if request.url.path == '/benchmarks/results' and request.query_params.get('run'):
             return go('/benchmarks/run/' + quote(request.query_params['run'], safe=''))
+        if request.url.path.startswith('/benchmarks/run/'):  # a missing or unreadable run keeps its 404 or 403 page
+            context = await benchmark_context(request, person)
+            if isinstance(context, Response) and context.status_code >= 400:
+                return context
         return await web_page(request, person)
 
     async def benchmarks_api(request: Request, person: Person) -> Response:
@@ -2319,8 +2323,21 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         kinds = [kind for kind in ('llm', 'classifier') if platform().kind_enabled(kind)]
         return JSONResponse(benchmark_views.results_payload(context, kinds), headers={'cache-control': 'no-store'})
 
+    async def benchmark_run_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/benchmarks/run/{number}`: one saved run as its page shows it: the run, its samples and their evidence, the
+        briefing built from them, the completed runs of the same benchmark to compare it with, and the case comparison against
+        `baseline`. The saved score is never recalculated. Instants are UTC."""
+        from weightroom import benchmark_views
+
+        context = await benchmark_context(request, person)
+        if isinstance(context, Response):  # LoadCoach refused or is not answering
+            status = context.status_code if context.status_code >= 400 else 400
+            return suite_errors.error_response(status, API_CODES.get(status, 'unavailable'),
+                                               'No such benchmark run.' if status == 404 else 'This benchmark run is not available.')
+        return JSONResponse(benchmark_views.run_payload(context), headers={'cache-control': 'no-store'})
+
     async def benchmark_page(request: Request, person: Person) -> Response:
-        """Render a benchmark page that is still Jinja (Runs, Manage, one run)."""
+        """Render the benchmark page that is still Jinja (Manage)."""
         context = await benchmark_context(request, person)
         if isinstance(context, Response):
             return context
@@ -7315,7 +7332,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route('/collections/{collection}/documents/{document}/download',collection_download),
             route("/chat/{ref}", chat_web_page),
             route("/benchmarks", benchmark_page),
-            route("/benchmarks/run/{number}", benchmark_page),
+            route("/benchmarks/run/{number}", benchmark_web_page),
             route("/benchmarks/results", benchmark_web_page),
             route("/benchmarks/node-measurements", benchmark_web_page),
             route("/benchmarks/compare", benchmark_web_page),
@@ -7398,6 +7415,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/reliability", for_api(reliability_api)),
             Route("/api/v1/requests", for_api(requests_api)),
             Route("/api/v1/batches", for_api(batches_api)),
+            Route("/api/v1/benchmarks/run/{number}", for_api(benchmark_run_api)),
             Route("/api/v1/benchmarks/{section}", for_api(benchmarks_api)),
             Route("/api/v1/requests/{number:int}", for_api(request_api)),
             Route("/api/v1/log/{number:int}", for_api(entry_api)),

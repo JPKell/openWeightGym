@@ -598,3 +598,34 @@ def runs_payload(context: dict[str, Any], may_stop: bool) -> dict[str, Any]:
             'q': pagination['search'], 'node': pagination['node'], 'outcome': pagination['outcome'],
         },
     }
+
+
+def run_payload(context: dict[str, Any]) -> dict[str, Any]:
+    """`GET /api/v1/benchmarks/run/{number}`: one saved run as its page shows it: the run and its samples (instants in UTC), the
+    briefing built from them, the completed runs of the same benchmark it may be compared with, and the case comparison
+    against the asked `baseline` (or why there is none). The saved score is never recalculated."""
+    from weightroom.request_views import instant
+
+    detail, briefing = context['detail'], context['briefing']
+    protocol = (detail.get('subject') or {}).get('protocol') or {}
+    plan = detail.get('plan') or {}
+    return {
+        'detail': {
+            'id': detail['id'], 'model': detail['model'], 'model_at_run': detail.get('model_at_run') or '', 'state': detail['state'],
+            'benchmark': detail['benchmark'], 'version': detail.get('version', 1), 'latest_version': detail.get('latest_version', detail.get('version', 1)),
+            'location': detail.get('location') or '', 'created': instant(detail.get('created')), 'started': instant(detail.get('started')),
+            'ended': instant(detail.get('ended')), 'retired': bool(detail.get('retired')), 'settings_changed': detail.get('current_fingerprint') is False,
+            'context_size': detail.get('context_size'), 'rerun': detail.get('rerun') or [], 'score': detail.get('score'), 'formula': detail.get('formula') or '',
+            'samples_count': detail.get('samples_count', len(detail.get('samples') or [])), 'reason': detail.get('reason') or '', 'user': detail.get('user') or '',
+            'fingerprint': detail.get('fingerprint') or '', 'has_plan': bool(plan), 'environment': detail.get('environment') or {},
+            'subject': detail.get('subject') or {}, 'metrics': detail.get('metrics') or {}, 'breakdown': detail.get('breakdown') or [],
+            'transport': protocol.get('transport') or '', 'dataset': protocol.get('dataset') or '',
+            'samples': [{'id': sample['id'], 'values': sample.get('values') or {}, 'evidence': sample.get('evidence') or None,
+                         'log': sample.get('log') or '', 'output': sample.get('output') or ''} for sample in detail.get('samples') or []],
+            'messages': [{'at': instant(message.get('at')), 'text': message.get('text', '')} for message in detail.get('messages') or []],
+        },
+        'briefing': briefing,
+        'baselines': [{'id': run['id'], 'model': run['model'], 'created': instant(run.get('created')), 'version': run.get('version', 1)}
+                      for run in context['runs'] if run['id'] != detail['id'] and run['benchmark'] == detail['benchmark'] and run['state'] == 'completed'],
+        'regression': context['regression'], 'regression_error': context['regression_error'],
+    }
