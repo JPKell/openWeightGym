@@ -3977,9 +3977,10 @@ of their own. Nothing on this page is in a card, at the owner's wish on 2026-10-
 
 A model's page links its file to this page, and this page links back to the models.
 
-In `app.py`: `files_page`, `file_page` and `change_file`. The pieces are `files_list.html`,
-which is what refreshes itself, and `file_says.html`, which the file's page and the model's
-page both include. A model cannot be loaded or unloaded by
+Since phase 11 both pages are the React console's: `web/src/pages/Files.tsx` over `files_api` and
+`files_change_api` (`/api/v1/files`), which asks again every five seconds unless boxes are ticked
+or files selected, and `web/src/pages/FilePage.tsx` over `file_api` and `file_change_api`
+(`/api/v1/file`). The model's page draws what the file says itself. A model cannot be loaded or unloaded by
 hand from its page. Two people saving the same model at once: the last one wins.
 
 ### How a page is made
@@ -6029,9 +6030,10 @@ of their own. Nothing on this page is in a card, at the owner's wish on 2026-10-
 
 A model's page links its file to this page, and this page links back to the models.
 
-In `app.py`: `files_page`, `file_page` and `change_file`. The pieces are `files_list.html`,
-which is what refreshes itself, and `file_says.html`, which the file's page and the model's
-page both include. A model cannot be loaded or unloaded by
+Since phase 11 both pages are the React console's: `web/src/pages/Files.tsx` over `files_api` and
+`files_change_api` (`/api/v1/files`), which asks again every five seconds unless boxes are ticked
+or files selected, and `web/src/pages/FilePage.tsx` over `file_api` and `file_change_api`
+(`/api/v1/file`). The model's page draws what the file says itself. A model cannot be loaded or unloaded by
 hand from its page. Two people saving the same model at once: the last one wins.
 
 ### How a page is made
@@ -8918,10 +8920,10 @@ repository written `OWNER/NAME`. Words give a table of repositories. A repositor
 files with a tick box each, a storage place to choose, and one button. A file that is in a place
 already is marked and cannot be ticked.
 
-**The list of downloads** is `downloads.html`. It is on that page and on Files, and asks for
-itself again every 2 seconds. Each line has a bar, how much has come, the speed and the
+**The list of downloads** is `downloads.html` on that page and `web/src/components/Downloads.tsx`
+(over `GET`/`POST /api/v1/downloads`) on Files. Each asks again every 2 seconds. Each line has a bar, how much has come, the speed and the
 minutes left, and the buttons that fit its state: Stop, or Continue and Discard. A button
-sends its form with htmx and gets the list back, so the page around it stays as it was.
+sends its form with htmx (on Files, a JSON request) and gets the list back, so the page around it stays as it was.
 
 ### Limits
 

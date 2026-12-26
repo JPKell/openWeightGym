@@ -2,7 +2,7 @@
 title = "Files"
 summary = "Inspect model metadata and manage verified file copies."
 order = 80
-covers = ["/files"]
+covers = ["/files", "/file"]
 -->
 # Files
 
@@ -17,6 +17,8 @@ Use an account with [model management](/docs/system/abilities#ability-manage-mod
 1. Open **Files** and use the location summary or searchable library matrix to find a file. The file-type pills narrow the matrix; **Video** lists components of video models (Wan, LTX-2, HunyuanVideo and MiniMax-H3), which **Images** then leaves out.
 2. Select the source and desired destinations before copying or moving. Review transfer progress and errors. Finished transfers, installs, bulk changes and conversions leave the list a day after they end; **Clear finished** removes them at once and leaves running tasks.
 3. Open the individual file to inspect metadata, node copies and its offered configuration actions. **Search metadata** and **Metadata group** narrow the record.
+
+The file type, the node, **Search files**, **From** and the sorted column are kept in the address, so a view can be bookmarked. The page refreshes itself every five seconds, and holds off while files are selected or boxes are ticked, so a refresh never undoes a choice. Ticked and cleared boxes are only a plan until **Apply changes**, which asks **Are you sure?** first; **Undo changes** clears the plan, and leaving the page with one asks first. On a file's page, **Delete this file** also asks **Are you sure?** after the name is typed.
 
 An adapter or projector file offers **Make a model with this adapter** or **Make a model that sees**.
 Choose a language model from any node; models the file names come first, and others are marked. The new

@@ -161,33 +161,52 @@ def library_desk(tmp_path, monkeypatch, request):
         yield browser, compute, storage, node
 
 
-def boxes(page):
-    """The Storage view's boxes by their names, each with what it sends and whether it is ticked or locked."""
-    found = re.findall(r'name="want" value="([^"]+)" data-column="\d+" aria-label="([^"]+)"( checked)?( disabled)?>', page)
-    return {label.split(": ", 1)[0]: {"value": value, "label": label, "ticked": bool(ticked), "locked": bool(locked)}
-            for value, label, ticked, locked in found}
+def storage_view(browser, **params):
+    """The Files page's inventory (`GET /api/v1/files`), as web/src/pages/Files.tsx reads it."""
+    answer = browser.get("/api/v1/files", params=params)
+    assert answer.status_code == 200, answer.text
+    return answer.json()["found"]
 
 
-def send(browser, page, tick=(), clear=(), forged=()):
-    """Send the Storage view's form as a browser would, after ticking and clearing the boxes named."""
-    shown = boxes(page)
-    wanted = {name for name, box in shown.items() if box["ticked"] and not box["locked"]} | set(tick)
-    wanted -= set(clear)
-    form = {"do": "arrange", "column": re.findall(r'name="column" value="([^"]+)"', page),
-            "boxes": re.findall(r'name="boxes" value="([^"]+)"', page) + list(forged),
-            "want": [shown[name]["value"] for name in wanted]}
-    return browser.post("/files", data=form)
+def boxes(found):
+    """The Storage view's boxes by their names ("FILE in LOCATION"), each with its label, its row and column, and
+    whether it is ticked or locked, as the page draws them."""
+    shown = {}
+    for row in found["library"]:
+        for column in found["library_columns"]:
+            box = row["cells"].get(column["name"])
+            if box is None:
+                continue
+            name = f"{row['name']} in {column['label']}"
+            shown[name] = {"row": row["id"], "at": column["name"], "label": name + (f": {box['why']}" if box.get("why") else ""),
+                           "ticked": bool(box.get("present")), "locked": bool(box.get("why"))}
+    return shown
+
+
+def send(browser, found, tick=(), clear=(), forged=()):
+    """Apply the Storage view's changes as the page sends them, after ticking and clearing the boxes named."""
+    changes = []
+    for name, box in boxes(found).items():
+        wanted = (box["ticked"] or name in tick) and name not in clear
+        if not box["locked"] and wanted != box["ticked"]:
+            changes.append({"row": box["row"], "at": box["at"], "keep": not box["ticked"]})
+    return browser.post("/api/v1/files", json={"do": "arrange", "changes": changes + list(forged)})
+
+
+def arranged(found):
+    """The bulk changes in the list of tasks."""
+    return [job for job in found["distributions"] if job.get("kind") == "arrange"]
 
 
 def finished(browser, seconds=10):
-    """Wait for the bulk change to end, and give the Storage view as it is then."""
+    """Wait for the bulk change to end, and give the inventory as it is then."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        page = browser.get("/files?complete=1").text
-        if "Bulk change finished" in page:
-            return page
+        found = storage_view(browser)
+        if arranged(found) and all(job["state"] != "running" for job in arranged(found)):
+            return found
         time.sleep(.05)
-    raise AssertionError("The bulk change did not finish: " + page[page.find("files-distributions"):][:800])
+    raise AssertionError("The bulk change did not finish: " + str(arranged(found))[:800])
 
 
 def test_bulk_change_copies_to_a_node_keeps_a_node_file_in_storage_and_removes_a_copy(library_desk, monkeypatch):
@@ -199,47 +218,47 @@ def test_bulk_change_copies_to_a_node_keeps_a_node_file_in_storage_and_removes_a
     (node / "llm" / "d.gguf").write_bytes(d.read_bytes())
     own = Path(gguf(node / "llm" / "own.gguf", general__name="Own", general__architecture="tiny"))
     Models(str(node.parent / "loadcoach.db")).put("mine", {"gpus": 0, "flags": {"model": str(node / "llm" / "b.gguf"), "ctx-size": 2048}})
-    browser.post("/files", data={"do": "refresh-files", "back": "/files?"})
+    browser.post("/api/v1/files", json={"do": "refresh"})
 
-    page = browser.get("/files?complete=1").text
-    head = page.split('id="files-storage-table"', 1)[1].split("</thead>", 1)[0]
-    assert all(f">{label}<input" in head for label in ("Storage", "compute")) and ">Cache<" not in head
+    page = storage_view(browser)
+    labels = [column["label"] for column in page["library_columns"]]
+    assert {"Storage", "compute"} <= set(labels) and "Cache" not in labels
     shown = boxes(page)
     assert shown["a.gguf in Storage"] == {**shown["a.gguf in Storage"], "ticked": True, "locked": True}
     assert not shown["a.gguf in compute"]["ticked"] and not shown["a.gguf in compute"]["locked"]
     assert shown["b.gguf in compute"]["label"] == "b.gguf in compute: Used by mine. Change that model first."
     assert shown["d.gguf in compute"] == {**shown["d.gguf in compute"], "ticked": True, "locked": False}
     assert shown["own.gguf in compute"]["locked"] and not shown["own.gguf in Storage"]["locked"]
-    assert page.count("not in storage</span>") == 1 and "in use</small>" in page
+    assert sum(not row.get("stored") for row in page["library"]) == 1  # "not in storage"
+    assert any(box.get("used") for row in page["library"] for box in row["cells"].values())  # "in use"
     # QA-104: the storage original's own record agrees with the list, through the node copy's model.
-    record = browser.get("/file", params={"path": str(used)}).text
-    assert "No model references this file" not in record and "Through node copies" in record
-    assert 'data-file-copies-used' in record and "copies of this file on compute" in record and ">mine</a>" in record
-    assert "copies in use" in record and 'data-file-delete-copies' in record
-    assert "No model references this file" in browser.get("/file", params={"path": str(a)}).text
+    record = browser.get("/api/v1/file", params={"path": str(used)}).json()["file"]
+    assert not record.get("used_by") and record["used_by_all"] == ["mine"] and record["used_nodes"] == ["compute"]  # "Through node copies", "copies in use"
+    assert not browser.get("/api/v1/file", params={"path": str(a)}).json()["file"]["used_by_all"]  # "No model references this file"
 
     started = send(browser, page, tick=["a.gguf in compute", "own.gguf in Storage"], clear=["d.gguf in compute"])
-    assert started.status_code == 200 and "Started 2 copies and 1 removal." in started.text, started.text[started.text.find("said-box"):][:400]
+    assert started.status_code == 200 and started.json()["said"] == "Started 2 copies and 1 removal. Progress is shown here.", started.text
     page = finished(browser)
-    assert "Bulk change finished: 3 of 3 done." in page and "failed" not in page.split("files-distributions", 1)[1][:600]
+    steps = arranged(page)[0]["steps"]
+    assert len(steps) == 3 and all(step["state"] == "done" for step in steps), steps  # "Bulk change finished: 3 of 3 done."
     assert a.read_bytes() == (node / "llm" / "a.gguf").read_bytes()
     assert (storage / "llm" / "own.gguf").read_bytes() == own.read_bytes() and own.is_file()
     assert not (node / "llm" / "d.gguf").exists() and d.is_file()  # the storage copy stays
     assert not list((storage / "llm").glob(".*.receiving"))
-    browser.post("/files", data={"do": "refresh-files", "back": "/files?"})
-    shown = boxes(browser.get("/files?complete=1").text)
+    browser.post("/api/v1/files", json={"do": "refresh"})
+    shown = boxes(storage_view(browser))
     assert shown["a.gguf in compute"]["ticked"] and not shown["d.gguf in compute"]["ticked"]
     assert shown["own.gguf in Storage"]["locked"] and not shown["own.gguf in compute"]["locked"]  # kept in storage, so removable
 
     # A finished task leaves the list a day after it ends, or at once with Clear finished.
-    assert 'value="clear-finished"' in page
+    assert any(job.get("finished") for job in page["distributions"])  # the page offers Clear finished
     monkeypatch.setattr("turnstile.app.FINISHED_TASK_SECONDS", 0)
-    assert "Bulk change finished" not in browser.get("/files?complete=1").text
+    assert not arranged(storage_view(browser))
     monkeypatch.undo()
-    cleared = browser.post("/files", data={"do": "clear-finished"})
-    assert "Finished tasks cleared." in cleared.text
-    page = browser.get("/files?complete=1").text
-    assert "Bulk change finished" not in page and 'value="clear-finished"' not in page
+    cleared = browser.post("/api/v1/files", json={"do": "clear-finished"})
+    assert cleared.json()["said"] == "Finished tasks cleared."
+    page = storage_view(browser)
+    assert not arranged(page) and not any(job.get("finished") for job in page["distributions"])
 
 
 def test_video_components_have_their_own_file_type():
@@ -255,15 +274,15 @@ def test_a_refused_change_leaves_every_file_as_it_was(library_desk):
     used = Path(gguf(storage / "llm" / "b.gguf", general__name="B", general__architecture="tiny"))
     (node / "llm" / "b.gguf").write_bytes(used.read_bytes())
     Models(str(node.parent / "loadcoach.db")).put("mine", {"gpus": 0, "flags": {"model": str(node / "llm" / "b.gguf"), "ctx-size": 2048}})
-    browser.post("/files", data={"do": "refresh-files", "back": "/files?"})
-    page = browser.get("/files?complete=1").text
-    b = boxes(page)["b.gguf in compute"]["value"].split(":")[0]
+    browser.post("/api/v1/files", json={"do": "refresh"})
+    page = storage_view(browser)
+    b = boxes(page)["b.gguf in compute"]["row"]
     # A page that offered to clear the locked box, as a stale or forged one might: turnstile checks again.
-    forged = send(browser, page, tick=["a.gguf in compute"], forged=[f"{b}:-1"])
-    assert "b.gguf at compute: Used by mine. Change that model first. No files were changed." in forged.text
-    assert 'class="alert alert-danger d-block said said-box"' in forged.text
+    forged = send(browser, page, tick=["a.gguf in compute"], forged=[{"row": b, "at": "compute", "keep": False}])
+    assert forged.status_code == 422
+    assert "b.gguf at compute: Used by mine. Change that model first. No files were changed." in forged.json()["error"]["message"]
     assert not (node / "llm" / "a.gguf").exists() and (node / "llm" / "b.gguf").exists()
-    assert "Nothing was changed" in send(browser, page).text
+    assert send(browser, page).json()["said"].startswith("Nothing was changed")
 
 
 def test_control_node_model_storage_is_one_folder_with_no_cache_to_clear(desk, tmp_path):
@@ -276,15 +295,14 @@ def test_control_node_model_storage_is_one_folder_with_no_cache_to_clear(desk, t
     saved = browser.post("/api/v1/settings/model-files", json={"node": "front", "models_folder": str(one)})
     assert saved.status_code == 200 and "Control node file locations are available now" in saved.json()["said"]
     model = Path(gguf(one / "llm" / "both.gguf", general__name="Both", general__architecture="tiny"))
-    browser.post("/files", data={"do": "refresh-files", "back": "/files?"})
+    browser.post("/api/v1/files", json={"do": "refresh"})
 
-    page = browser.get("/files?complete=1").text
-    places = page.split('id="files-places"', 1)[1].split('<nav class="nav nav-pills', 1)[0]
-    assert 'aria-label="Storage"' in places and "cache" not in places.lower()
-    assert 'value="clear-cache"' not in page and 'value="consolidate-cache"' not in page and "Optional maintenance" not in page
+    page = storage_view(browser)
+    front = next(node for node in page["nodes"] if node["name"] == "front")
+    assert page["artifact_machine"] == "front" and front["place_groups"] and "cache" not in str(front["place_groups"]).lower()  # its row is "Storage"
     assert boxes(page)["both.gguf in Storage"]["ticked"]
-    detail = browser.get("/file", params={"path": str(model)}).text
-    assert 'value="storage_llm"' not in detail and "active cache" not in detail
+    detail = browser.get("/api/v1/file", params={"path": str(model)}).json()
+    assert "storage_llm" not in {place["name"] for place in detail["places"]} and "active cache" not in str(detail)
 
     store, owner = compute.front.state.front_files, compute.front.state.users.by_name("jordan")
     listed = browser.portal.call(store.request, owner, "GET", "/loadcoach/files", b"").json()
@@ -292,7 +310,7 @@ def test_control_node_model_storage_is_one_folder_with_no_cache_to_clear(desk, t
     assert all("tier" not in one and "shared" not in one for one in listed["places"] + listed["files"])
     cleared = browser.portal.call(store.request, owner, "POST", "/loadcoach/files/cleanup", b'{"mode": "clear-cache"}')
     assert cleared.status_code == 409 and model.is_file()
-    assert browser.post("/files", data={"do": "clear-cache"}).status_code == 400 and model.is_file()
+    assert browser.post("/api/v1/files", json={"do": "clear-cache"}).status_code == 400 and model.is_file()
 
 
 def test_a_former_second_folder_shows_until_it_is_cleared_and_its_files_stay_usable(desk, tmp_path):
@@ -367,13 +385,14 @@ def test_bulk_copy_never_overwrites_a_different_file_at_the_destination(library_
         gguf(storage / 'llm' / f'{name}.gguf', general__name=name, general__architecture='tiny')
     conflict = Path(gguf(node / 'llm' / 'a.gguf', general__name='Different', general__architecture='tiny'))
     before = conflict.read_bytes()
-    browser.post('/files', data={'do': 'refresh-files'})
-    page = browser.get('/files?complete=1').text
-    selected = re.findall(r'name="selected" value="([^"]+)"', page)[:2]  # the stored a and b; the node's own a.gguf is a different file
-    answer = browser.post('/files', data={'do': 'transfer', 'selected': selected, 'source': 'storage', 'destination': 'compute', 'operation': 'copy'})
-    assert 'Transfer started' in answer.text, str(answer.url)
+    browser.post('/api/v1/files', json={'do': 'refresh'})
+    page = storage_view(browser)
+    selected = [row['id'] for row in page['library'] if row['stored']]  # the stored a and b; the node's own a.gguf is a different file
+    assert len(selected) == 2
+    answer = browser.post('/api/v1/files', json={'do': 'transfer', 'rows': selected, 'source': 'storage', 'destination': 'compute', 'mode': 'copy'})
+    assert answer.json()['said'].startswith('Transfer started'), answer.text
     result = finished(browser)
-    assert 'failed' in result.split('files-distributions', 1)[1][:1500]
+    assert any(step['state'] == 'failed' for job in arranged(result) for step in job['steps'])
     assert conflict.read_bytes() == before
     assert (node / 'llm' / 'b.gguf').read_bytes() == (storage / 'llm' / 'b.gguf').read_bytes()
     assert (storage / 'llm' / 'a.gguf').exists() and (storage / 'llm' / 'b.gguf').exists()
@@ -384,9 +403,9 @@ def test_one_button_cleanup_only_removes_safe_node_copies(library_desk):
     original = Path(gguf(storage / 'llm' / 'spare.gguf', general__name='Spare', general__architecture='tiny'))
     (node / 'llm' / original.name).write_bytes(original.read_bytes())
     unique = Path(gguf(node / 'llm' / 'unique.gguf', general__name='Unique', general__architecture='tiny'))
-    browser.post('/files', data={'do': 'refresh-files'})
-    answer = browser.post('/files', data={'do': 'clean-unused'})
-    assert 'Unused-copy cleanup started' in answer.text
+    browser.post('/api/v1/files', json={'do': 'refresh'})
+    answer = browser.post('/api/v1/files', json={'do': 'clean-unused'})
+    assert answer.json()['said'].startswith('Unused-copy cleanup started')
     finished(browser)
     assert original.exists() and unique.exists()
     assert not (node / 'llm' / original.name).exists()
@@ -397,7 +416,7 @@ def test_files_matrix_browser_selection_transfer_and_polling(library_desk, tmp_p
     browser, compute, storage, node = library_desk
     for name in ('alpha', 'beta'):
         gguf(storage / 'llm' / f'{name}.gguf', general__name=name.title(), general__architecture='tiny')
-    browser.post('/files', data={'do': 'refresh-files'})
+    browser.post('/api/v1/files', json={'do': 'refresh'})
     with playwright.sync_playwright() as engine:
         chrome, page = browser_context(engine, browser)
         errors = []
@@ -408,12 +427,12 @@ def test_files_matrix_browser_selection_transfer_and_polling(library_desk, tmp_p
         playwright.expect(page.locator('[data-matrix-changes]')).to_be_hidden()
         page.screenshot(path=str(tmp_path / 'files-matrix.png'), full_page=True)
         page.get_by_label('From', exact=True).select_option('compute')
-        playwright.expect(page.locator('[data-file-empty]')).to_be_visible()
+        playwright.expect(page.locator('#files-storage-table')).to_contain_text('No files match this search or location.')
         page.get_by_label('From', exact=True).select_option('storage')
         page.get_by_label('Search files', exact=True).fill('alpha')
         page.get_by_label('Select all visible files', exact=True).check()
         playwright.expect(page.get_by_label('Select alpha.gguf', exact=True)).to_be_checked()
-        playwright.expect(page.get_by_label('Select beta.gguf', exact=True)).not_to_be_checked()
+        playwright.expect(page.get_by_label('Select beta.gguf', exact=True)).to_have_count(0)  # not shown, so not selected
         # Let a real scheduled refresh run: unsent selection, search, and source must survive.
         page.wait_for_timeout(5300)
         playwright.expect(page.get_by_label('Select alpha.gguf', exact=True)).to_be_checked()
@@ -421,8 +440,10 @@ def test_files_matrix_browser_selection_transfer_and_polling(library_desk, tmp_p
         playwright.expect(page.get_by_label('From', exact=True)).to_have_value('storage')
         playwright.expect(page.locator('[data-file-operation] option[value="move"]')).to_be_disabled()
         playwright.expect(page.get_by_label('To', exact=True)).to_have_value('compute')
-        page.locator('[data-transfer-files]').click()
-        page.locator('[data-transfer-files]').click()
+        page.locator('#files-transfer').click()
+        # The page's request is served on this thread, so wait for its answer before polling here.
+        with page.expect_response(lambda answer: answer.url.endswith('/api/v1/files') and answer.request.method == 'POST'):
+            page.locator('#files-transfer').click()
         finished(browser)
         assert (node / 'llm' / 'alpha.gguf').exists() and not (node / 'llm' / 'beta.gguf').exists()
         page.goto('http://console.test/files')
@@ -430,7 +451,7 @@ def test_files_matrix_browser_selection_transfer_and_polling(library_desk, tmp_p
         # The refreshed form is initialized too, including direct matrix edits.
         page.get_by_label('beta.gguf in compute', exact=True).check()
         page.get_by_label('Select beta.gguf', exact=True).check()
-        playwright.expect(page.locator('[data-transfer-files]')).to_be_disabled()
+        playwright.expect(page.locator('#files-transfer')).to_be_disabled()
         playwright.expect(page.locator('[data-transfer-note]')).to_contain_text('Apply or undo')
         playwright.expect(page.locator('[data-matrix-changes]')).to_be_visible()
         page.set_viewport_size({'width': 390, 'height': 1000})
@@ -453,7 +474,7 @@ def test_a_node_box_copies_in_bulk_and_shows_progress(library_desk, monkeypatch)
         return sha256_of(path, *args, **kwargs)
 
     monkeypatch.setattr('turnstile.artifacts.sha256_of', slow_hash)
-    browser.post('/files', data={'do': 'refresh-files'})
+    browser.post('/api/v1/files', json={'do': 'refresh'})
     with playwright.sync_playwright() as engine:
         chrome, page = browser_context(engine, browser)
         errors = []
@@ -468,14 +489,14 @@ def test_a_node_box_copies_in_bulk_and_shows_progress(library_desk, monkeypatch)
             waiting = page.get_by_role('checkbox', name=f'{source.name} in compute: Waiting for the bulk change running now.', exact=True)
             playwright.expect(waiting).to_be_disabled()
             # No second change can start while this one runs: both ways to start one are disabled.
-            playwright.expect(page.locator('[data-apply-boxes]')).to_be_disabled()
-            playwright.expect(page.locator('[data-transfer-files]')).to_be_disabled()
+            playwright.expect(page.locator('#files-apply')).to_be_disabled()
+            playwright.expect(page.locator('#files-transfer')).to_be_disabled()
             assert 'The form could not be submitted' not in page.content()
             assert source.is_file() and not (node / 'llm' / source.name).exists()
             release.set()
             playwright.expect(page.locator('#files-distributions')).to_contain_text('Bulk change finished: 1 of 1 done.', timeout=15000)
             assert source.read_bytes() == (node / 'llm' / source.name).read_bytes()
-            browser.post('/files', data={'do': 'refresh-files'})  # the node looks through its folders again
+            browser.post('/api/v1/files', json={'do': 'refresh'})  # the node looks through its folders again
             page.reload()
             playwright.expect(page.get_by_role('checkbox', name=f'{source.name} in compute', exact=True)).to_be_checked()
             assert not errors
@@ -540,13 +561,12 @@ def test_a_node_mounting_storage_reads_copies_there_checks_them_and_is_sent_what
     changed = Path(gguf(storage / "llm" / "changed.gguf", general__name="Changed", general__architecture="tiny"))
     (nas / "llm" / "changed.gguf").write_bytes(changed.read_bytes()[:-4] + b"XXXX")  # same size, other bytes
     absent = Path(gguf(storage / "llm" / "absent.gguf", general__name="Absent", general__architecture="tiny"))
-    browser.post("/files", data={"do": "refresh-files", "back": "/files?"})
-    page = browser.get("/files?complete=1").text
-    started = send(browser, page, tick=["same.gguf in compute", "changed.gguf in compute", "absent.gguf in compute"])
-    assert "Started 3 copies" in started.text, started.text[started.text.find("said-box"):][:400]
-    page = finished(browser)
-    assert "Bulk change finished: 2 of 3 done, 1 failed." in page
-    assert "failed SHA-256 verification and was removed" in page  # the mounted copy is checked, like a sent one
+    browser.post("/api/v1/files", json={"do": "refresh"})
+    started = send(browser, storage_view(browser), tick=["same.gguf in compute", "changed.gguf in compute", "absent.gguf in compute"])
+    assert started.json()["said"].startswith("Started 3 copies"), started.text
+    steps = arranged(finished(browser))[0]["steps"]
+    assert [step["state"] for step in steps].count("done") == 2 and [step["state"] for step in steps].count("failed") == 1  # "2 of 3 done, 1 failed"
+    assert any("failed SHA-256 verification and was removed" in (step.get("why") or "") for step in steps)  # the mounted copy is checked, like a sent one
     assert (node / "llm" / "same.gguf").read_bytes() == same.read_bytes()
     assert (node / "llm" / "absent.gguf").read_bytes() == absent.read_bytes()  # not in the mount: sent instead
     assert not (node / "llm" / "changed.gguf").exists()

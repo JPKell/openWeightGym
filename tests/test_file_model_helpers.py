@@ -60,20 +60,19 @@ def console(tmp_path):
 
 def test_a_stored_adapter_offers_the_compute_nodes_models_and_installs_onto_the_base_node(console):
     browser, sent, _ = console
-    page = browser.get('/file', params={'path': ADAPTER})
+    page = browser.get('/api/v1/file', params={'path': ADAPTER})
     assert page.status_code == 200, page.text
-    assert '<option value="base">' in page.text and 'embedder' not in page.text  # language models only
-    assert 'value="adapt" disabled' not in page.text
-    made = browser.post('/file', data={'path': ADAPTER, 'do': 'adapt', 'model': 'base', 'short': 'terse', 'name': 'base-terse'})
+    assert page.json()['models'] == ['base']  # language models only
+    made = browser.post('/api/v1/file', json={'path': ADAPTER, 'do': 'adapt', 'model': 'base', 'short': 'terse', 'name': 'base-terse'})
     assert sent == [('/turnstile/models/install', {}, {'name': 'base-terse', 'machine': 'gpu-1',
                      'settings': {**BASE, 'adapters': {'terse': {'file': ADAPTER}}}})]
-    assert made.url.path == '/models' and 'Making base-terse on gpu-1' in made.url.params['said']  # the React Models page says it
+    assert made.json()['href'] == '/models?kind=llm' and 'Making base-terse on gpu-1' in made.json()['said']  # the React Models page says it
 
 
 def test_a_stored_projector_makes_a_seeing_copy_and_leaves_the_base_as_it_was(console):
     browser, sent, _ = console
-    assert '<option value="base">' in browser.get('/file', params={'path': PROJECTOR}).text
-    browser.post('/file', data={'path': PROJECTOR, 'do': 'project', 'model': 'base', 'name': 'base-vision'})
+    assert browser.get('/api/v1/file', params={'path': PROJECTOR}).json()['models'] == ['base']
+    browser.post('/api/v1/file', json={'path': PROJECTOR, 'do': 'project', 'model': 'base', 'name': 'base-vision'})
     assert sent[0][2]['settings'] == {'flags': {**BASE['flags'], 'mmproj': PROJECTOR}, 'gpus': 1}
     assert BASE['flags'] == {'model': '/gpu/llm/base.gguf', 'ctx-size': 4096}
 
@@ -81,10 +80,10 @@ def test_a_stored_projector_makes_a_seeing_copy_and_leaves_the_base_as_it_was(co
 def test_a_file_already_on_the_node_is_made_at_once_without_copying(console):
     browser, sent, held = console
     held['gpu-1'].append(ADAPTER)
-    made = browser.post('/file', data={'path': ADAPTER, 'do': 'adapt', 'model': 'base', 'short': 'terse', 'name': 'base-terse'})
+    made = browser.post('/api/v1/file', json={'path': ADAPTER, 'do': 'adapt', 'model': 'base', 'short': 'terse', 'name': 'base-terse'})
     assert sent == [('/turnstile/machines/gpu-1/model-api/models/base-terse', {'new': '1'},
                      {**BASE, 'adapters': {'terse': {'file': ADAPTER}}})]
-    assert str(made.url).split('?')[0].endswith('/models/base-terse')
+    assert made.json()['href'] == '/models/base-terse'
 
 
 @pytest.mark.parametrize('form, why', [
@@ -94,5 +93,5 @@ def test_a_file_already_on_the_node_is_made_at_once_without_copying(console):
 ])
 def test_incomplete_forms_are_refused_without_creating_anything(console, form, why):
     browser, sent, _ = console
-    refused = browser.post('/file', data={'path': ADAPTER, 'do': 'adapt', **form})
-    assert refused.status_code == 400 and why in refused.text and not sent
+    refused = browser.post('/api/v1/file', json={'path': ADAPTER, 'do': 'adapt', **form})
+    assert refused.status_code == 422 and why in refused.json()['error']['message'] and not sent

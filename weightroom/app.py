@@ -1128,29 +1128,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     response.form_retained = True
         return response
 
-    def fragment_url(request: Request, part: str) -> str:
-        """Preserve bookmarkable filters while selecting one independently loaded section."""
-        return request.url.path + '?' + urlencode([(key, value) for key, value in request.query_params.multi_items()
-                                                   if key not in ('part', 'complete')] + [('part', part)])
-
-    def initial_page(request: Request) -> bool:
-        """Plain navigations render immediately; fragments and explicit full-data views do work separately."""
-        return (request.method == 'GET' and not request.query_params.get('part')
-                and request.query_params.get('complete') != '1' and request.headers.get('hx-request') != 'true')
-
-    def fragment_error(request: Request, person: Person, region: str, part: str, answer: Response | httpx.Response) -> Response:
-        """Keep a delayed-data refusal and its retry inside the original section."""
-        why = 'This section could not be loaded. Check the filters and retry.'
-        if isinstance(answer, httpx.Response):
-            try:
-                why = answer.json().get('error', {}).get('message') or why
-            except (ValueError, AttributeError):
-                pass
-        # A refused filter would be refused again on retry: offer the page without its filters too (QA-071).
-        filtered = any(key not in ('part', 'complete') for key in request.query_params)
-        return page(request, 'deferred_error.html', person, status=answer.status_code, region=region, why=why,
-                    retry_url=fragment_url(request, part), reset_url=request.url.path if answer.status_code == 400 and filtered else '')
-
     async def http_error(request: Request, problem: HTTPException) -> Response:
         """Keep missing pages and HTTP refusals inside the console, without changing their status."""
         person = getattr(request.state, 'person', None)
@@ -6201,121 +6178,100 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             found["library"].append(row)
         return found
 
-    async def files_page(request: Request, person: Person) -> Response:
-        """Render the selected node's model files, storage and active transfers.
+    def files_refused(person: Person) -> Response | None:
+        """Model files are for an account that manages models: a 403 for the rest."""
+        if "manage-models" not in person.can:
+            return suite_errors.refusal(403, "Your account may not manage model files.")
+        return None
 
-        A plain visit gets the page at once and its files afterwards (`part=page`), since reading
-        every node's folders can take seconds; `complete=1` gives the whole page in one answer.
-        """
-        if "manage-models" not in person.can:  # asked here too, so the page that comes first is refused like its files
-            return page(request, "refused.html", person, status=403, why="Your account may not manage model files.")
+    async def inventory(person: Person) -> dict[str, Any] | Response:
+        """Turnstile's files on every node as `files_view` arranges them, or its refusal in the suite's shape."""
+        answer = await ask("GET", "/turnstile/artifacts/files", person.key)
+        if answer.status_code != 200:
+            return suite_errors.relayed(answer, "The model files could not be read. Try again.")
+        return files_view(answer.json())
+
+    async def files_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/files?type=&machine=`: the Files page. `found` is the inventory as `files_view` arranges it (each
+        node's `place_groups`, the Storage view's `library` rows and `library_columns`, `distributions`, `cleanable`,
+        `arranging`, `store_available`), keeping what Platform services allow and, with `type`, files of that kind; a
+        `machine` must name a compute node. `file_types` are the type pills, `downloads` whether downloads are offered.
+        Needs `manage-models`."""
+        if refused := files_refused(person):
+            return refused
         asked = request.query_params
-        file_type = asked.get("type", "")
-        file_type = file_type if file_type in dict(file_types) else ""
+        file_type = asked.get("type", "") if asked.get("type", "") in dict(file_types) else ""
         machine = asked.get("machine", "")
-        said, failed = asked.get("said", ""), asked.get("failed") == "1"
-        # Where Refresh comes back to: this view, without what was said on it.
-        here = "/files?" + urlencode({"machine": machine} if machine else {"type": file_type} if file_type else {})
-        if initial_page(request):  # the downloads list asks for itself as soon as it is on the page
-            return page(request, "files.html", person, deferred=True, fragment_url=fragment_url(request, "page"),
-                        said=said, failed=failed, downloads=[], downloads_later=True, machine=machine, here=here)
-        part = asked.get("part") if asked.get("complete") != "1" else None
-        found = await all_files(request, person)
+        found = await inventory(person)
         if isinstance(found, Response):
-            return fragment_error(request, person, "files-content", "page", found) if part == "page" else found
-        found = files_view(found)
-        found = {**found, 'files': [file for file in found.get('files', []) if platform().file_enabled(file)],
-                 'library': [row for row in found.get('library', []) if platform().file_enabled(row)],
-                 'nodes': [{**node, 'files': [file for file in node.get('files', []) if platform().file_enabled(file)]}
-                           for node in found.get('nodes', [])]}
-        if file_type:
-            def matching(files):
-                """Filter rows after resolving model usage, copies and location totals."""
-                return [file for file in files if file_kind(file) == file_type]
+            return found
+        allowed = platform().file_enabled
+        kept = (lambda one: allowed(one) and file_kind(one) == file_type) if file_type else allowed
+        found = {**found, "files": [one for one in found.get("files", []) if kept(one)],
+                 "library": [row for row in found.get("library", []) if kept(row)],
+                 "nodes": [{**node, "label": display.node_label(node["name"]), "files": [one for one in node.get("files", []) if kept(one)]}
+                           for node in found.get("nodes", [])]}
+        if machine and not any(node["name"] == machine and node["name"] != "front" for node in found["nodes"]):
+            return suite_errors.refusal(404, f"There is no compute node named {machine}.")
+        return JSONResponse({"found": found, "type": file_type, "machine": machine, "downloads": platform().downloads,
+                             "file_types": [{"value": value, "label": label} for value, label in file_types if not value or platform().kind_enabled(value)]},
+                            headers={"cache-control": "no-store"})
 
-            found = {**found, "files": matching(found.get("files", [])),
-                     "library": [row for row in found.get("library", []) if file_kind(row) == file_type],
-                     "nodes": [{**node, "files": matching(node.get("files", []))} for node in found.get("nodes", [])]}
-        selected_node = next((node for node in found.get("nodes", [])
-                              if node["name"] == machine and node["name"] != "front"), None)
-        if machine and selected_node is None:
-            return page(request, "refused.html", person, status=404, why=f"There is no compute node named {machine}.")
-        template = {"list": "files_poll.html", "page": "files_content.html"}.get(part, "files.html")  # list: the pieces, asked for again
-        downloads = await coming(person) if template == "files.html" and platform().downloads else []
-        return page(request, template, person, found=found, said=said, failed=failed, downloads=downloads, here=here,
-                    machine=machine, selected_node=selected_node, file_type=file_type, file_types=file_types,
-                    address=model_address, file_address=file_address)  # fmt: skip
-
-    async def files_do(request: Request, person: Person) -> Response:
-        """Validate and dispatch a model-file transfer, unused-copy cleanup or bulk change."""
-        fields = await typed_lists(request)
-        form = {name: values[-1] for name, values in fields.items()}
-        action = form.get("do", "")
-        if action == "refresh-files":
-            return await refresh_files(person, form.get("back", ""))
-        if action == "arrange":
-            return await arrange_files(person, fields)
+    async def files_change_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/files`: `{"do": "refresh"}` looks through every model folder again now; `"clear-finished"` clears
+        finished tasks; `"clean-unused"` removes unused node copies; `"transfer"` copies or moves `rows` from `source` to
+        `destination` (`mode` copy or move); `"arrange"` sends the Storage view's `changes` (`[{row, at, keep}]`, a copy
+        for each box ticked and a removal for each cleared). It answers `{said}`; a refusal is 422 with turnstile's reason."""
+        if refused := files_refused(person):
+            return refused
+        body = await json_body(request)
+        if body is None:
+            return suite_errors.refusal(400, "Send a JSON object.")
+        action = body.get("do", "")
+        long = httpx.Timeout(75, connect=2)
+        if action == "refresh":
+            # Each node has thirty seconds to look through its folders; the page waits for the slowest.
+            answer = await ask("GET", "/turnstile/artifacts/files", person.key, params={"refresh": "1"}, timeout=long)
+            if answer.status_code != 200:
+                return suite_errors.error_response(422, "validation_failed", answer.json()["error"]["message"])
+            silent = [node["name"] for node in answer.json().get("nodes", []) if not node.get("answering")]
+            return JSONResponse({"said": "Looked through every model folder again." + (" Not answering, so not looked at: " + ", ".join(silent) + "." if silent else "")})
         if action == "clear-finished":
             answer = await ask("POST", "/turnstile/artifacts/distributions/clear", person.key)
             if answer.status_code != 200:
-                return go("/files?failed=1&said=" + quote(answer.json()["error"]["message"]))
-            return go("/files?said=" + quote("Finished tasks cleared."))
-        if action in ("transfer", "clean-unused"):
-            body = {"cleanup": True} if action == "clean-unused" else {"transfer": {
-                "rows": fields.get("selected", []), "source": form.get("source", ""),
-                "destination": form.get("destination", ""), "mode": form.get("operation", "copy")}}
-            answer = await ask("POST", "/turnstile/artifacts/arrange", person.key, json=body, timeout=httpx.Timeout(75, connect=2))
+                return suite_errors.error_response(422, "validation_failed", answer.json()["error"]["message"])
+            return JSONResponse({"said": "Finished tasks cleared."})
+        if action in ("transfer", "clean-unused", "arrange"):
+            if action == "arrange":
+                changes = [{"row": str(one.get("row", "")), "at": str(one.get("at", "")), "keep": bool(one.get("keep"))}
+                           for one in body.get("changes", []) if isinstance(one, dict)] if isinstance(body.get("changes"), list) else []
+                if not changes:
+                    return JSONResponse({"said": "Nothing was changed: no box was ticked or cleared."})
+                sent: dict[str, Any] = {"changes": changes}
+            elif action == "clean-unused":
+                sent = {"cleanup": True}
+            else:
+                rows = body.get("rows") if isinstance(body.get("rows"), list) else []
+                sent = {"transfer": {"rows": [str(one) for one in rows], "source": str(body.get("source", "")),
+                                     "destination": str(body.get("destination", "")), "mode": "move" if body.get("mode") == "move" else "copy"}}
+            answer = await ask("POST", "/turnstile/artifacts/arrange", person.key, json=sent, timeout=long)
             if answer.status_code not in (200, 202):
-                return go("/files?failed=1&said=" + quote(answer.json()["error"]["message"]))
+                return suite_errors.error_response(422, "validation_failed", answer.json()["error"]["message"])
             steps = answer.json().get("steps", [])
-            message = ("Unused-copy cleanup started. Storage originals and in-use copies stay." if action == "clean-unused"
-                       else "Transfer started. Source copies stay until destination copies succeed.") if steps else "Nothing to change. Files are already in place or protected."
-            return go("/files?said=" + quote(message))
-        return Response("That file maintenance action is not available.", status_code=400)
+            if action == "arrange":
+                if not steps:
+                    return JSONResponse({"said": "Nothing to change: the files are already where the boxes say."})
+                made, removed = sum(step["action"] == "copy" for step in steps), sum(step["action"] == "remove" for step in steps)
+                return JSONResponse({"said": "Started " + " and ".join(part for part in (
+                    f"{made} {'copy' if made == 1 else 'copies'}" if made else "",
+                    f"{removed} {'removal' if removed == 1 else 'removals'}" if removed else "") if part) + ". Progress is shown here."})
+            if not steps:
+                return JSONResponse({"said": "Nothing to change. Files are already in place or protected."})
+            return JSONResponse({"said": "Unused-copy cleanup started. Storage originals and in-use copies stay." if action == "clean-unused"
+                                 else "Transfer started. Source copies stay until destination copies succeed."})
+        return suite_errors.refusal(400, "That file maintenance action is not available.")
 
-    async def arrange_files(person: Person, fields: dict[str, list[str]]) -> Response:
-        """Send turnstile the boxes changed on the Storage view: a copy for each box ticked, a removal for each cleared.
-
-        The page sends the columns in order, and for each file `boxes`, "ID:FLAGS", with a flag per
-        column: 1 if the file was there, 0 if not, - for a box that could not be changed. A ticked box
-        sends `want`, "ID:COLUMN". Only a box whose state differs from what the page showed is a change,
-        so a file that arrived somewhere since the page was drawn is not taken away again.
-        """
-        file_type = form_type if (form_type := (fields.get("file_type") or [""])[-1]) in dict(file_types) else ""
-        back = "/files?" + urlencode({"type": file_type} if file_type else {})  # what is said is added with &
-        columns, wanted, changes = fields.get("column", []), set(fields.get("want", [])), []
-        for box in fields.get("boxes", []):
-            row, _, flags = box.partition(":")
-            for index, flag in enumerate(flags[:len(columns)]):
-                if flag in "01" and (flag == "1") != (f"{row}:{index}" in wanted):
-                    changes.append({"row": row, "at": columns[index], "keep": flag == "0"})
-        if not changes:
-            return go(back + "&said=" + quote("Nothing was changed: no box was ticked or cleared."))
-        answer = await ask("POST", "/turnstile/artifacts/arrange", person.key, json={"changes": changes},
-                           timeout=httpx.Timeout(75, connect=2))
-        if answer.status_code not in (200, 202):
-            return go(back + "&failed=1&said=" + quote(answer.json()["error"]["message"]))
-        steps = answer.json().get("steps", [])
-        if not steps:
-            return go(back + "&said=" + quote("Nothing to change: the files are already where the boxes say."))
-        made, removed = sum(step["action"] == "copy" for step in steps), sum(step["action"] == "remove" for step in steps)
-        said = "Started " + " and ".join(part for part in (
-            f"{made} {'copy' if made == 1 else 'copies'}" if made else "",
-            f"{removed} {'removal' if removed == 1 else 'removals'}" if removed else "") if part) + ". Progress is shown here."
-        return go(back + "&said=" + quote(said))
-
-    async def refresh_files(person: Person, back: str) -> Response:
-        """Have control node and every node look through their model folders again now, then show the view Refresh was pressed on."""
-        back = back if back.startswith("/files?") and "//" not in back and "said=" not in back else "/files?"
-        # Each node has thirty seconds to look through its folders; the page waits for the slowest.
-        answer = await ask("GET", "/turnstile/artifacts/files", person.key, params={"refresh": "1"}, timeout=httpx.Timeout(75, connect=2))
-        if answer.status_code != 200:
-            return go(back + "&said=" + quote(answer.json()["error"]["message"]))
-        silent = [node["name"] for node in answer.json().get("nodes", []) if not node.get("answering")]
-        said = "Looked through every model folder again." + (" Not answering, so not looked at: " + ", ".join(silent) + "." if silent else "")
-        return go(back + "&said=" + quote(said))
-
-    async def base_models(person: Person) -> list[dict]:
+    async def base_models(person: Person) -> list[dict[str, Any]]:
         """The language models an adapter or projector can go onto, on every node, each with its per-node settings.
 
         Files may be on the control node's storage while models are on compute nodes, so the choices come from
@@ -6326,23 +6282,29 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return [one for one in answer.json().get("models", []) if one.get("engine", "llama_cpp") == "llama_cpp"
                 and not one.get("embedding") and not one.get("reranking") and one.get("locations")]
 
-    async def make_with_part(request: Request, person: Person, path: str, form: dict, adapter: bool) -> Response:
+    async def make_with_part(person: Person, path: str, form: dict[str, Any], adapter: bool) -> Response:
         """A new model on each node that has the chosen base: its settings plus this adapter or projector.
 
         The ordinary installation places the file on each node first, from storage if need be."""
-        new, chosen = form.get("name", "").strip(), form.get("model", "")
+        def refused(message: str) -> Response:
+            """The reason, as the page shows it by the form."""
+            return suite_errors.error_response(422, "validation_failed", message)
+
+        new, chosen = str(form.get("name", "")).strip(), form.get("model", "")
         base = next((one for one in await base_models(person) if one["name"] == chosen), None)
         if base is None:
-            return await file_page(request, person, f"Choose the model this {'adapter' if adapter else 'projector'} is for.", failed=True, path=path)
+            return refused(f"Choose the model this {'adapter' if adapter else 'projector'} is for.")
         if not new:
-            return await file_page(request, person, "Give the new model a name.", failed=True, path=path)
-        short = form.get("short", "").strip()
+            return refused("Give the new model a name.")
+        short = str(form.get("short", "")).strip()
         if adapter and not short:
-            return await file_page(request, person, "Give the adapter a word to be known by.", failed=True, path=path)
-        found = await all_files(request, person)
-        held = {(node["name"], file["path"]) for node in (found.get("nodes", []) if isinstance(found, dict) else [])
+            return refused("Give the adapter a word to be known by.")
+        found = await ask("GET", "/turnstile/artifacts/files", person.key)
+        held = {(node["name"], file["path"]) for node in (found.json().get("nodes", []) if found.status_code == 200 else [])
                 for file in node.get("files", [])}
-        made_now, installing, problems = [], [], []
+        made_now: list[str] = []
+        installing: list[str] = []
+        problems: list[str] = []
         for place in base["locations"]:
             machine = place["machine"]
             made = {key: place[key] for key in ("flags", "gpus", "alone", "allow_split", "adapters", "min_context", "host_ram_mib") if key in place}
@@ -6363,109 +6325,126 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             else:
                 problems.append(f"{machine}: {answer.json()['error']['message']}")
         if not made_now and not installing:
-            return await file_page(request, person, " ".join(problems), failed=True, path=path)
+            return refused(" ".join(problems))
         part = f"the adapter {short}" if adapter else f"the projector {Path(path).name}, so that it can be sent pictures"
         kept = "It can be asked for from now on." if adapter else f"{base['name']} stays as it was."
         if made_now and not installing and not problems:
-            return go(model_address(new) + "?said=" + quote(f"Made {new}: {base['name']} with {part}. {kept}"))
+            return JSONResponse({"said": f"Made {new}: {base['name']} with {part}. {kept}", "href": model_address(new)})
         said = " ".join(part for part in (
             f"Made {new} on {', '.join(made_now)}." if made_now else "",
             f"Making {new} on {', '.join(installing)}: the file is copied there first; progress is shown on Models." if installing else "",
             f"{base['name']} with {part}. {base['name']} stays as it was.",
             "Not made on " + "; ".join(problems) if problems else "") if part)
-        return go("/models?kind=llm&said=" + quote(said))
+        return JSONResponse({"said": said, "href": "/models?kind=llm"})
 
-    async def file_page(request: Request, person: Person, said: str = "", failed: bool = False, path: str = "") -> Response:
-        """The one page for a file: what it is, what it says about itself, and moving or deleting it."""
-        found = await all_files(request, person)
+    async def file_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/file?path=`: one model file's page. `file` is its inventory row (with `used_by_all` and
+        `used_nodes` across nodes), `told` what it says about itself (`facts`, and `metadata` as `[name, value]` text
+        pairs) or `unread` why it could not be read; `places` the control node's places; `destinations` each other
+        node, as `weightroom.file_views.destinations` describes them; `nodes` the answering compute nodes;
+        `models` and `fits` the base models an adapter or projector can go onto; `video` whether a video component may
+        be converted. Needs `manage-models`; a path in no place is 404."""
+        if refused := files_refused(person):
+            return refused
+        found = await inventory(person)
         if isinstance(found, Response):
             return found
-        path = path or request.query_params.get("path", "")
-        found = files_view(found)  # a storage original is used through its node copies, as the Files list counts it
+        path = request.query_params.get("path", "")
         file = next((one for one in found["files"] if one["path"] == path), None)
         if file is None:
-            return page(request, "refused.html", person, status=404, why=f"There is no model file at {path} in any of the places.")
+            return suite_errors.refusal(404, f"There is no model file at {path} in any of the places.")
         read_it = await ask("GET", "/turnstile/artifacts/file", person.key, params={"path": path})
         told, unread = (read_it.json(), "") if read_it.status_code == 200 else (None, read_it.json()["error"]["message"])
-        # An adapter or a projector goes onto a model. The page offers the models there are: first those the file says it was made for, then the rest, marked.
-        part = file.get("facts", {}).get("what") in ("adapter", "projector")
+        if told:
+            told = {**told, "metadata": [[name, shown(value)] for name, value in (told.get("metadata") or {}).items()]}
+        # An adapter or a projector goes onto a model: first those the file says it was made for, then the rest.
+        part = (file.get("facts") or {}).get("what") in ("adapter", "projector")
         names = [one["name"] for one in await base_models(person)] if part else []
-        fits = {name for one in file.get("goes_with", []) for name in one["models"]}
+        fits = sorted({name for one in file.get("goes_with", []) for name in one["models"]})
         names = [name for name in names if name in fits] + [name for name in names if name not in fits]
+        identity = (file.get("facts") or {}).get("image_identity") or {}
+        video = (path.lower().endswith(".safetensors") and (identity.get("family") == "hunyuan-video-1.5" or identity.get("variant") == "ltx-gemma4-12b")
+                 and platform().images and platform().videos)
         from weightroom.file_views import destinations
-        return page(request, "file.html", person, status=400 if failed else 200, file=file, places=found["places"], told=told, unread=unread, models=names, fits=fits,
-                    said=said or request.query_params.get("said", ""), failed=failed, nodes=found.get("nodes", []), artifact_machine=found.get("artifact_machine", "front"),
-                    destinations=destinations(file, found), address=model_address, file_address=file_address)  # fmt: skip
+        return JSONResponse({"file": file, "told": told, "unread": unread, "places": found.get("places", []), "models": names, "fits": fits,
+                             "artifact_machine": found.get("artifact_machine", "front"), "destinations": destinations(file, found), "video": bool(video),
+                             "nodes": [{"name": node["name"], "label": display.node_label(node["name"])} for node in found.get("nodes", [])
+                                       if node["name"] != "front" and node.get("answering")]}, headers={"cache-control": "no-store"})
 
-    async def change_file(request: Request, person: Person) -> Response:
-        """Validate and dispatch the selected model-file action."""
-        fields = await typed_lists(request)
-        form = {name: values[-1] for name, values in fields.items()}
-        path, name = form.get("path", ""), Path(form.get("path", "")).name
-        if form.get('do')=='convert-video':
-            if 'manage-models' not in person.can:
-                return page(request,'refused.html',person,status=403,why='Model management is required.')
-            inventory=await all_files(request,person)
-            if isinstance(inventory,Response):
-                return inventory
-            machine=form.get('machine','')
-            local=next((file for node in inventory.get('nodes',[]) if node['name']==machine
-                        for file in node.get('files',[]) if file['path']==path),None)
-            if not local:
-                return await file_page(request,person,'Copy the source to the chosen node using Files first.',failed=True,path=path)
-            try:
-                body={'path':path,'ram_mib':int(form.get('ram_mib','16384')),'disk_mib':int(form.get('disk_mib','65536'))}
-            except ValueError:
-                return await file_page(request,person,'Use whole MiB budgets.',failed=True,path=path)
-            answer=await ask('POST',f'/turnstile/machines/{quote(machine,safe="")}/model-api/video-conversions',person.key,json=body,timeout=30)
-            if answer.status_code!=202:
-                return await file_page(request,person,answer.json()['error']['message'],failed=True,path=path)
-            return go('/files?type=image&said='+quote('Video conversion started. Progress appears on Files.'))
-        if form.get('do') == 'convert-classifier':
-            machine = form.get('machine', '')
-            inventory = await all_files(request, person)
-            if isinstance(inventory, Response):
-                return inventory
-            local = next((file for node in inventory.get('nodes', []) if node['name'] == machine
-                          for file in node.get('files', []) if Path(file['path']).name == name
-                          and Path(file['path']).parent.name == Path(path).parent.name), None)
+    async def file_change_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/file`: `{"do", "path", …}` for one model file. `copy` or `move` to the place `to`; `delete` with
+        the file's `name` typed to confirm (LoadCoach checks it); `distribute` to the compute nodes `machines`;
+        `adapt` or `project` makes a model from base `model` named `name` (an adapter also needs `short`);
+        `convert-classifier` or `convert-video` (with `ram_mib` and `disk_mib`) on the node `machine`. It answers
+        `{said, href}`, where the page goes next; a refusal is 422 with the reason. Needs `manage-models`."""
+        if refused := files_refused(person):
+            return refused
+        form = await json_body(request)
+        if form is None:
+            return suite_errors.refusal(400, "Send a JSON object.")
+
+        def refused_with(message: str) -> Response:
+            """The reason, as the page shows it by the form."""
+            return suite_errors.error_response(422, "validation_failed", message)
+
+        path, action = str(form.get("path", "")), form.get("do", "")
+        name = Path(path).name
+        if action in ("convert-video", "convert-classifier"):
+            found = await ask("GET", "/turnstile/artifacts/files", person.key)
+            if found.status_code != 200:
+                return suite_errors.relayed(found, "The model files could not be read. Try again.")
+            machine = str(form.get("machine", ""))
+            held = [file for node in found.json().get("nodes", []) if node["name"] == machine for file in node.get("files", [])]
+            if action == "convert-video":
+                if not any(file["path"] == path for file in held):
+                    return refused_with("Copy the source to the chosen node using Files first.")
+                try:
+                    body = {"path": path, "ram_mib": int(form.get("ram_mib", 16384)), "disk_mib": int(form.get("disk_mib", 65536))}
+                except (TypeError, ValueError):
+                    return refused_with("Use whole MiB budgets.")
+                answer = await ask("POST", f"/turnstile/machines/{quote(machine, safe='')}/model-api/video-conversions", person.key, json=body, timeout=30)
+                if answer.status_code != 202:
+                    return refused_with(answer.json()["error"]["message"])
+                return JSONResponse({"said": "Video conversion started. Progress appears on Files.", "href": "/files?type=image"})
+            local = next((file for file in held if Path(file["path"]).name == name and Path(file["path"]).parent.name == Path(path).parent.name), None)
             if local is None:
-                return await file_page(request, person, 'Copy the complete source bundle to that compute node using Files first.', failed=True, path=path)
-            answer = await ask('POST', f'/turnstile/machines/{quote(machine, safe="")}/model-api/classifier-conversions',
-                               person.key, json={'path': local['path']}, timeout=30)
+                return refused_with("Copy the complete source bundle to that compute node using Files first.")
+            answer = await ask("POST", f"/turnstile/machines/{quote(machine, safe='')}/model-api/classifier-conversions",
+                               person.key, json={"path": local["path"]}, timeout=30)
             if answer.status_code != 202:
-                return await file_page(request, person, answer.json()['error']['message'], failed=True, path=path)
-            return go('/files?type=classifier&said=' + quote('Classifier conversion started. Progress and parity appear on Files.'))
-        if form.get("do") in ("adapt", "project"):
-            return await make_with_part(request, person, path, form, adapter=form.get("do") == "adapt")
-        if form.get("do") == "distribute":
-            machines = fields.get("machine", [])
-            if not machines:
-                return await file_page(request, person, "Choose at least one destination node.", failed=True, path=path)
+                return refused_with(answer.json()["error"]["message"])
+            return JSONResponse({"said": "Classifier conversion started. Progress and parity appear on Files.", "href": "/files?type=classifier"})
+        if action in ("adapt", "project"):
+            return await make_with_part(person, path, form, adapter=action == "adapt")
+        if action == "distribute":
+            machines = [str(one) for one in form.get("machines", [])] if isinstance(form.get("machines"), list) else []
+            if not machines:  # turnstile takes an empty list as every node
+                return refused_with("Choose at least one destination node.")
             answer = await ask("POST", "/turnstile/artifacts/distribute", person.key, json={"path": path, "machines": machines})
             if answer.status_code != 202:
-                return await file_page(request, person, answer.json()["error"]["message"], failed=True, path=path)
-            return go("/files?said=" + quote(f"Distributing {name}. Progress is shown on Files."))
-        if form.get("do") == "copy":
-            answer = await ask("POST", "/turnstile/artifacts/files/copy", person.key, json={"path": path, "to": form.get("to", "")})
-            done = f"Copying {name} to {form.get('to', '')}. The library copy is retained."
-        elif form.get("do") == "move":
-            answer = await ask("POST", "/turnstile/artifacts/files/move", person.key, json={"path": path, "to": form.get("to", "")})
-            done = f"Moving {name} to {form.get('to', '')}. The list shows how far it has got. Nobody using it is cut off."
-        else:
+                return refused_with(answer.json()["error"]["message"])
+            return JSONResponse({"said": f"Distributing {name}. Progress is shown on Files.", "href": "/files"})
+        to = str(form.get("to", ""))
+        if action == "copy":
+            answer = await ask("POST", "/turnstile/artifacts/files/copy", person.key, json={"path": path, "to": to})
+            done = f"Copying {name} to {to}. The library copy is retained."
+        elif action == "move":
+            answer = await ask("POST", "/turnstile/artifacts/files/move", person.key, json={"path": path, "to": to})
+            done = f"Moving {name} to {to}. The list shows how far it has got. Nobody using it is cut off."
+        elif action == "delete":
             # LoadCoach checks the typed name itself, so the proof cannot be skipped by going round this page.
-            answer = await ask("POST", "/turnstile/artifacts/files/delete", person.key, json={"path": path, "name": form.get("name", "").strip()})
+            answer = await ask("POST", "/turnstile/artifacts/files/delete", person.key, json={"path": path, "name": str(form.get("name", "")).strip()})
             done = f"Deleted {name}. {size(answer.json().get('freed'))} freed." if answer.status_code == 200 else ""
+        else:
+            return suite_errors.refusal(400, "That file action is not available.")
         if answer.status_code not in (200, 202):
-            return await file_page(request, person, answer.json()["error"]["message"], failed=True, path=path)
-        destination = {}
-        if form.get("file_type") in dict(file_types) and form["file_type"]:
-            destination["type"] = form["file_type"]
-        return go("/files?" + urlencode({**destination, "said": done}))
+            return refused_with(answer.json()["error"]["message"])
+        file_type = form.get("file_type") if form.get("file_type") in dict(file_types) else ""
+        return JSONResponse({"said": done, "href": "/files" + (f"?type={file_type}" if file_type else "")})
 
     # ---- Hugging Face: finding a model file and bringing it down ------------------------------
 
-    async def coming(person: Person) -> list[dict]:
+    async def coming(person: Person) -> list[dict[str, Any]]:
         """The downloads LoadCoach has: coming, failed, or left half done. None, for someone who may not see them."""
         answer = await ask("GET", "/turnstile/artifacts/downloads", person.key)
         return answer.json()["downloads"] if answer.status_code == 200 else []
@@ -6528,6 +6507,27 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         else:
             answer = await ask("POST", "/turnstile/artifacts/downloads/" + ("stop" if form.get("do") == "stop" else "discard"), person.key, json={"path": form.get("path", "")})
         return await downloads_part(request, person, "" if answer.is_success else answer.json()["error"]["message"])
+
+    async def downloads_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/downloads`: the downloads from Hugging Face (`downloads`: coming, queued, being checked, failed
+        or stopped). `POST` with `{"do": "stop" | "continue" | "discard", "path", "repository", "file", "place"}` acts
+        on one and answers the list again; a refusal is 422 with LoadCoach's reason. Needs Platform services' downloads."""
+        if not platform().downloads:
+            return suite_errors.refusal(403, "Model downloads are turned off.")
+        if request.method == "POST":
+            form = await json_body(request)
+            if form is None:
+                return suite_errors.refusal(400, "Send a JSON object.")
+            if form.get("do") == "continue":  # asked for again, by its name: LoadCoach goes on from what is there
+                body = {"repository": str(form.get("repository", "")), "files": [str(form.get("file", ""))], "place": str(form.get("place", ""))}
+                answer = await ask("POST", "/turnstile/artifacts/downloads", person.key, json=body)
+            elif form.get("do") in ("stop", "discard"):
+                answer = await ask("POST", "/turnstile/artifacts/downloads/" + form["do"], person.key, json={"path": str(form.get("path", ""))})
+            else:
+                return suite_errors.refusal(400, "Stop, continue or discard a download.")
+            if not answer.is_success:
+                return suite_errors.error_response(422, "validation_failed", answer.json()["error"]["message"])
+        return JSONResponse({"downloads": await coming(person)}, headers={"cache-control": "no-store"})
 
     # ---- the machine ------------------------------------------------------------------------
 
@@ -7312,10 +7312,13 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/machine/power/{action}", power_action, "POST"),
             Route("/wake", for_people(wake_compute), methods=["POST"]),
             route("/account/display", choose_display, "POST"),
-            route("/files", files_page),
-            route("/files", files_do, "POST"),
-            route("/file", file_page),
-            route("/file", change_file, "POST"),
+            route("/files", web_page),  # moved to the React console (phase 11)
+            route("/file", web_page),
+            Route("/api/v1/files", for_api(files_api)),
+            Route("/api/v1/files", for_api(files_change_api), methods=["POST"]),
+            Route("/api/v1/file", for_api(file_api)),
+            Route("/api/v1/file", for_api(file_change_api), methods=["POST"]),
+            Route("/api/v1/downloads", for_api(downloads_api), methods=["GET", "POST"]),
             route("/roles", web_page),
             Route("/api/v1/roles", for_api(roles_api), methods=["GET", "POST"]),
             Route("/api/v1/models", for_api(models_api)),

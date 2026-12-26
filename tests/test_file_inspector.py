@@ -36,11 +36,11 @@ def inspector(library_desk):
                      general__architecture='qwen3', general__size_label='32B',
                      qwen3__context_length=40960, qwen3__block_count=64, qwen3__attention__layer_norm_rms_epsilon='9.999999974752427e-07',
                      tokenizer__chat_template='safe <script>window.badMetadata = true</script> ' + 'long metadata ' * 50))
-    server.post('/files', data={'do': 'refresh-files'})
+    server.post('/api/v1/files', json={'do': 'refresh'})
     return server, file, storage, node, compute
 
 
-def test_inspector_search_sort_full_values_dynamic_replacement_and_resizing(inspector, tmp_path):
+def test_inspector_search_sort_full_values_and_resizing(inspector, tmp_path):
     server, file, _, _, _ = inspector
     url = 'http://console.test/file?path=' + quote(str(file), safe='')
     with playwright.sync_playwright() as engine:
@@ -50,7 +50,7 @@ def test_inspector_search_sort_full_values_dynamic_replacement_and_resizing(insp
         page.goto(url)
         playwright.expect(page.locator('[data-file-page]')).to_have_attribute('data-layout', 'inspector')
         playwright.expect(page.locator('#file-metadata')).to_have_attribute('open', '')
-        playwright.expect(page.locator('.file-metadata .facts')).to_contain_text('Inspector <test>')
+        playwright.expect(page.locator('[data-file-facts]')).to_contain_text('Inspector <test>')
         assert not page.evaluate('window.badMetadata')
         page.get_by_label('Search metadata').fill('missing-key')
         playwright.expect(page.locator('[data-file-metadata-empty]')).to_be_visible()
@@ -61,11 +61,10 @@ def test_inspector_search_sort_full_values_dynamic_replacement_and_resizing(insp
         page.get_by_label('Search metadata').fill('')
         page.locator('#metadata td details summary').click()
         playwright.expect(page.locator('#metadata pre')).to_contain_text('long metadata ' * 50)
-        page.locator('#metadata th').first.focus()
+        page.locator('#metadata th button').first.focus()
         page.keyboard.press('Enter')
-        playwright.expect(page.locator('[data-file-metadata-row]:visible')).to_have_count(1)
-        # Replace the actual fragment while keeping the page's script instance alive.
-        page.evaluate("async url => { await htmx.ajax('GET', url, {target: '#page-content', select: '#page-content', swap: 'outerHTML'}); }", url)
+        playwright.expect(page.locator('#metadata th').first).to_have_attribute('aria-sort', 'ascending')
+        page.get_by_label('Metadata group').select_option('all')
         page.get_by_label('Search metadata').fill('context')
         playwright.expect(page.locator('[data-file-metadata-row]:visible')).to_have_count(1)
         for theme in ('light', 'dark'):
@@ -91,11 +90,11 @@ def test_empty_node_selection_is_refused_on_client_and_server(inspector):
         page.goto('http://console.test/file?path=' + quote(str(file), safe=''))
         page.get_by_label('Distribute to compute', exact=True).uncheck()
         playwright.expect(page.get_by_role('button', name='Distribute', exact=True)).to_be_disabled()
-        page.evaluate("document.querySelector('[data-file-distribute]').requestSubmit()")
+        page.evaluate("document.querySelector('#distribution-card form').requestSubmit()")
         playwright.expect(page.locator('[data-file-page]')).to_be_visible()
         browser.close()
-    refused = server.post('/file', data={'path': str(file), 'do': 'distribute'})
-    assert refused.status_code == 400 and 'Choose at least one destination node.' in refused.text
+    refused = server.post('/api/v1/file', json={'path': str(file), 'do': 'distribute'})
+    assert refused.status_code == 422 and 'Choose at least one destination node.' in refused.json()['error']['message']
 
 
 def test_real_copy_move_distribution_and_confirmed_deletion(inspector):
@@ -104,7 +103,7 @@ def test_real_copy_move_distribution_and_confirmed_deletion(inspector):
         browser, page = browser_context(engine, server)
         page.goto('http://console.test/file?path=' + quote(str(file), safe=''))
         page.get_by_role('button', name='Distribute', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Distributing inspector.gguf.')
+        playwright.expect(page.locator('#files-said')).to_contain_text('Distributing inspector.gguf.')
         deadline = time.monotonic() + 10
         target = node / 'llm' / file.name
         while not target.exists() and time.monotonic() < deadline:
@@ -113,35 +112,33 @@ def test_real_copy_move_distribution_and_confirmed_deletion(inspector):
         page.goto('http://console.test/file?path=' + quote(str(file), safe=''))
         page.get_by_label('Destination', exact=True).select_option('classifier')
         page.get_by_role('button', name='Copy file', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Copying inspector.gguf to classifier.')
+        playwright.expect(page.locator('#files-said')).to_contain_text('Copying inspector.gguf to classifier.')
         copied = storage / 'classifier' / file.name
         deadline = time.monotonic() + 10
         while not copied.exists() and time.monotonic() < deadline:
             page.wait_for_timeout(50)
         assert copied.read_bytes() == file.read_bytes()
         deadline = time.monotonic() + 10
-        while 'View transfer progress' in server.get('/file', params={'path': str(file)}).text and time.monotonic() < deadline:
+        while server.get('/api/v1/file', params={'path': str(file)}).json()['file'].get('moving') and time.monotonic() < deadline:
             page.wait_for_timeout(50)
-        # The real server refuses overwriting the copy; errors render in the same inspector.
-        refused = server.post('/file', data={'path': str(file), 'to': 'classifier', 'do': 'move'})
-        assert refused.status_code == 400 and 'The destination already exists. No file was overwritten.' in refused.text
-        assert 'data-file-page' in refused.text
+        # The real server refuses overwriting the copy; the page shows the reason above its cards.
+        refused = server.post('/api/v1/file', json={'path': str(file), 'to': 'classifier', 'do': 'move'})
+        assert refused.status_code == 422 and 'The destination already exists. No file was overwritten.' in refused.json()['error']['message']
         page.goto('http://console.test/file?path=' + quote(str(copied), safe=''))
-        page.locator('.file-delete summary').click()
+        page.locator('[data-file-delete] summary').click()
         page.locator('#name').fill(copied.name)
         page.get_by_role('button', name='Delete this file', exact=True).click()
         playwright.expect(page.get_by_role('button', name='Are you sure? Delete this file', exact=True)).to_be_visible()
         assert copied.exists()
         page.get_by_role('button', name='Are you sure? Delete this file', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Deleted inspector.gguf.')
-        playwright.expect(page.locator('#danger-confirmation')).to_be_hidden()
+        playwright.expect(page.locator('#files-said')).to_contain_text('Deleted inspector.gguf.')
         assert not copied.exists() and file.exists() and target.exists()
         page.goto('http://console.test/file?path=' + quote(str(file), safe=''))
         page.get_by_label('Action', exact=True).select_option('move')
         page.get_by_label('Destination', exact=True).select_option('classifier')
         original = file.read_bytes()
         page.get_by_role('button', name='Move file', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Moving inspector.gguf to classifier.')
+        playwright.expect(page.locator('#files-said')).to_contain_text('Moving inspector.gguf to classifier.')
         deadline = time.monotonic() + 10
         while file.exists() and time.monotonic() < deadline:
             page.wait_for_timeout(50)
@@ -156,7 +153,7 @@ def test_companion_and_unreadable_states_remain_usable(inspector, kind):
         file.write_bytes(b'invalid gguf')
     else:
         gguf(file, general__type=kind, general__architecture='clip' if kind == 'mmproj' else 'qwen3', general__name='Companion')
-    server.post('/files', data={'do': 'refresh-files'})
+    server.post('/api/v1/files', json={'do': 'refresh'})
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.goto('http://console.test/file?path=' + quote(str(file), safe=''))
@@ -174,7 +171,7 @@ def test_companion_and_unreadable_states_remain_usable(inspector, kind):
 def test_a_file_with_no_metadata_says_so_instead_of_offering_to_clear_filters(inspector):
     server, file, _, _, _ = inspector
     plain = Path(gguf(file.parent / 'blank.gguf'))
-    server.post('/files', data={'do': 'refresh-files'})
+    server.post('/api/v1/files', json={'do': 'refresh'})
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.goto('http://console.test/file?path=' + quote(str(plain), safe=''))

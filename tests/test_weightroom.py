@@ -770,31 +770,21 @@ def test_the_files_page_lists_every_file_and_a_model_page_shows_what_its_file_sa
     sign_in(browser, "jordan")
     assert "/files" in menu(browser, "/models")  # Files belongs to the Models category's rail.
 
-    files = browser.get("/files?complete=1").text
+    found = browser.get("/api/v1/files").json()["found"]
     # One kind of model storage: no cache to clear or consolidate, and no tier to choose.
-    assert 'value="clear-cache"' not in files and 'value="consolidate-cache"' not in files and "tier=" not in files
     for retired in ("clear-cache", "consolidate-cache", "cleanup-nodes"):
-        assert browser.post("/files", data={"do": retired}).status_code == 400
-    assert f"{folder}" in files and "</b> free" in files and 'class="progress-bar"' in files  # the place, and the room on its drive
-    # One compact location table and library matrix; polling replaces their fragments.
-    assert "Library &amp; distribution" in files and 'id="files-places"' in files and 'aria-label="Model file locations"' in files
-    assert "Fresh-Download.Q8.gguf" in files and "In-Use.Q4.gguf" in files and 'in use</small>' in files
-    assert 'href="/models/mine">mine</a>' not in files
-    assert "Fresh &lt;b&gt;Download&lt;/b&gt;" in files  # what a file says of itself is text like any other, never HTML
-    part = browser.get("/files?part=list").text
-    # The pieces alone, each to be put in the place of the one with its id, so that a part of the page someone closed stays closed.
-    assert "<html" not in part and part.count('hx-swap-oob="true"') == 5 and "Fresh-Download.Q8.gguf" in part
-    assert 'id="files-distributions" hx-swap-oob="true"' in part
-    assert 'id="files-checked" hx-swap-oob="true"' in part  # when each list of files was last checked
-    assert 'data-refresh-companions="#files-checked, #files-distributions, #files-places' in files
-    assert 'hx-get="/files?part=list"' in files and 'data-file-matrix' in files
-    assert 'All locations</option>' in files and 'Select all visible files' in files
-    assert "Last used" not in files and "<th data-sort=\"text\">Place</th>" not in files
+        assert browser.post("/api/v1/files", json={"do": retired}).status_code == 400
+    groups = [group for node in found["nodes"] for group in node["place_groups"]]
+    assert any(str(folder) in group["root"] or any(place["folder"] == str(folder) for place in group["places"]) for group in groups)
+    assert all(place["total"] >= place["free"] for group in groups for place in group["places"])  # the room on each drive
+    rows = {row["name"]: row for row in found["library"]}
+    assert {"Fresh-Download.Q8.gguf", "In-Use.Q4.gguf"} <= set(rows)
+    assert any(box.get("used") for box in rows["In-Use.Q4.gguf"]["cells"].values())  # "in use" by its box
+    assert rows["Fresh-Download.Q8.gguf"]["facts"]["name"] == "Fresh <b>Download</b>"  # text like any other; React writes it as text
+    assert {column["name"] for column in found["library_columns"]}  # the Storage view's places
 
-    # "Add" beside a file no model uses opens the Add form with the file in it and a name made from the file's own.
-    link = re.search(r'href="(/models\?file=[^"]+)"', files).group(1).replace("&amp;", "&")
-    asked = dict(parse_qsl(urlsplit(link).query))
-    assert asked["file"] == fresh and browser.get(link).status_code == 200  # the React page picks the file once Add model lists it (web/src/pages/models.test.tsx)
+    # "Add model" beside a file no model uses opens the Add form with the file in it (web/src/pages/Files.tsx draws the link).
+    assert browser.get("/models?" + urlencode({"file": fresh, "trained": 32768})).status_code == 200  # the React page picks the file once Add model lists it (web/src/pages/models.test.tsx)
     offered = browser.get("/api/v1/models/editor").json()["files"]
     assert any(file["path"] == fresh and file["machine"] == "compute" and file["facts"].get("trained_context", file["facts"].get("context")) == 32768 for file in offered)
 
@@ -803,12 +793,11 @@ def test_the_files_page_lists_every_file_and_a_model_page_shows_what_its_file_sa
     facts = its["told"]["facts"]
     assert facts["name"] == "In Use" and facts["trained_context"] == 4096 and facts["takes_tools"] and not facts["thinking_switch"]
     assert "tiny.block_count" in its["told"]["metadata"] and len(its["told"]["metadata"]) == 5
-    address = "/file?path=" + used
-    assert its["file_href"] == address
-    one = browser.get(address).text
-    assert "In-Use.Q4.gguf" in one and "<code>tiny.block_count</code>" in one and '<a href="/models/mine">mine</a>' in one
-    assert "Remove that model first" in one and 'value="delete"' not in one  # a file in use offers no way to delete it
-    assert browser.get("/file?path=/etc/passwd").status_code == 404
+    assert its["file_href"] == "/file?path=" + used
+    assert browser.get(its["file_href"]).status_code == 200  # the React file page
+    one = browser.get("/api/v1/file", params={"path": used}).json()
+    assert "tiny.block_count" in dict(one["told"]["metadata"]) and one["file"]["used_by"] == ["mine"]  # in use: the page offers no way to delete it
+    assert browser.get("/api/v1/file", params={"path": "/etc/passwd"}).status_code == 404
 
 
 def test_a_file_is_moved_and_deleted_from_its_own_page(desk, tmp_path):
@@ -824,25 +813,24 @@ def test_a_file_is_moved_and_deleted_from_its_own_page(desk, tmp_path):
         kept.put(f"stays-{folder.name}", {"gpus": 1, "flags": {"model": gguf(folder / "stays.gguf", general__name="Stays"), "ctx-size": 2048}})
     sign_in(browser, "jordan")
 
-    page = browser.get("/file?path=" + used).text
-    assert 'name="to" class="form-select form-select-sm"' in page and f'<option value="{slow}">' in page
-    assert 'value="move"' in page and 'value="copy"' in page and 'data-layout="inspector"' in page
-    moved = browser.post("/file", data={"path": used, "to": str(slow), "do": "move"})
-    assert f"Moving used.gguf to {slow}." in moved.text, re.findall(r'<div[^>]*class="[^"]*alert[^>]*>(.*?)</div>', moved.text, re.S)
+    page = browser.get("/api/v1/file", params={"path": used}).json()
+    assert str(slow) in [place["name"] for place in page["places"]]  # the other place to copy or move to
+    moved = browser.post("/api/v1/file", json={"path": used, "to": str(slow), "do": "move"})
+    assert moved.status_code == 200 and f"Moving used.gguf to {slow}." in moved.json()["said"], moved.text
     deadline = time.monotonic() + 5
     while (fast / "used.gguf").exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     assert (slow / "used.gguf").exists() and kept.stored("mine")["flags"]["model"] == str(slow / "used.gguf")  # its model followed it
-    again = browser.post("/file", data={"path": str(slow / "used.gguf"), "to": str(slow), "do": "move"})
-    assert again.status_code == 400 and "already has a file named used.gguf" in again.text  # LoadCoach's own words
+    again = browser.post("/api/v1/file", json={"path": str(slow / "used.gguf"), "to": str(slow), "do": "move"})
+    assert again.status_code == 422 and "already has a file named used.gguf" in again.json()["error"]["message"]  # LoadCoach's own words
 
     # Deleting needs the file's name typed, and LoadCoach is the one that checks it.
-    page = browser.get("/file?path=" + spare).text
-    assert "type the file" in page and 'value="delete"' in page
-    wrong = browser.post("/file", data={"path": spare, "name": "spare", "do": "delete"})
-    assert wrong.status_code == 400 and "give its file name exactly: spare.gguf" in wrong.text and Path(spare).exists()
-    gone = browser.post("/file", data={"path": spare, "name": "spare.gguf", "do": "delete"})
-    assert "Deleted spare.gguf." in gone.text and not Path(spare).exists() and "spare.gguf</a>" not in browser.get("/files?complete=1").text
+    assert not browser.get("/api/v1/file", params={"path": spare}).json()["file"].get("used_by")
+    wrong = browser.post("/api/v1/file", json={"path": spare, "name": "spare", "do": "delete"})
+    assert wrong.status_code == 422 and "give its file name exactly: spare.gguf" in wrong.json()["error"]["message"] and Path(spare).exists()
+    gone = browser.post("/api/v1/file", json={"path": spare, "name": "spare.gguf", "do": "delete"})
+    assert "Deleted spare.gguf." in gone.json()["said"] and gone.json()["href"] == "/files" and not Path(spare).exists()
+    assert "spare.gguf" not in {row["name"] for row in browser.get("/api/v1/files").json()["found"]["library"]}
 
 
 @pytest.fixture
@@ -1621,8 +1609,8 @@ def test_a_model_file_is_found_at_hugging_face_and_brought_down_from_the_site(de
     assert browser.get("/hub?q=tiny").status_code == 403 and "acme" not in browser.get("/hub?q=tiny").text
     browser.post("/sign-out")
     sign_in(browser, "jordan")
-    assert 'Find a model file at Hugging Face</a>' not in browser.get("/files?complete=1").text and 'id="downloads"' in browser.get("/files").text
-    assert 'href="/hub">Hugging Face</a>' in browser.get("/files").text
+    assert browser.get("/api/v1/files").json()["downloads"]  # the Files page lists the downloads (web/src/components/Downloads.tsx)
+    assert '"/hub"' in browser.get("/api/v1/shell?path=/files").text  # and Hugging Face is in its menu
 
     found = browser.get("/hub?q=tiny").text
     assert '<h1 class="page-title wrap">Hugging Face</h1>' in found
@@ -1663,7 +1651,7 @@ def test_a_model_file_is_found_at_hugging_face_and_brought_down_from_the_site(de
     # What is here already is marked and cannot be ticked. It is on Files, to be added as a model.
     again = browser.get("/hub?repository=acme/tiny-GGUF").text
     assert "in llm</span>" in again and 'value="tiny-q4.gguf" type="checkbox" class="form-check-input" disabled' in again
-    assert "tiny-q4.gguf</a>" in browser.get("/files?complete=1").text
+    assert "tiny-q4.gguf" in {row["name"] for row in browser.get("/api/v1/files").json()["found"]["library"]}
     assert not any(path.name.startswith("tiny-q4") for path in fast.rglob("*"))  # nothing of it went into the models' own folder
 
 
@@ -1823,24 +1811,25 @@ def test_adapters_and_projectors_are_listed_with_the_model_each_is_for_and_put_o
     sign_in(browser, "jordan")
 
     # The library matrix filters by file kind; compatibility is inspected on the file page.
-    adapters = browser.get('/files?complete=1&type=adapter').text
-    projectors = browser.get('/files?complete=1&type=projector').text
-    assert 'terse.gguf' in adapters and 'stray.gguf' in adapters and 'eyes.gguf' not in adapters
-    assert 'eyes.gguf' in projectors and 'terse.gguf' not in projectors
+    listed = lambda kind: {row["name"] for row in browser.get("/api/v1/files", params={"type": kind}).json()["found"]["library"]}  # noqa: E731
+    adapters, projectors = listed("adapter"), listed("projector")
+    assert {"terse.gguf", "stray.gguf"} <= adapters and "eyes.gguf" not in adapters
+    assert "eyes.gguf" in projectors and "terse.gguf" not in projectors
 
     # A model is made with an adapter from the adapter's own page. The model its file names comes first in the list, and a file that names none here is marked.
-    page, other = browser.get("/file?path=" + terse).text, browser.get("/file?path=" + stray).text
-    assert "Make a model with this adapter" in page and '<option value="base">base</option>' in page and 'name="short" class="form-control" value="terse"' in page
-    assert "base · not what this file says it is for" in other and "This file says it was made for Another Model." in other
-    unnamed = browser.post("/file", data={"path": terse, "do": "adapt", "model": "base", "short": "terse", "name": ""})
-    assert unnamed.status_code == 400 and "Give the new model a name." in unnamed.text
-    made = browser.post("/file", data={"path": terse, "do": "adapt", "model": "base", "short": "terse", "name": "base-terse"})
-    assert made.url.path == "/models/base-terse" and made.url.params["said"].startswith("Made base-terse: base with the adapter terse.")
+    page = browser.get("/api/v1/file", params={"path": terse}).json()
+    other = browser.get("/api/v1/file", params={"path": stray}).json()
+    assert page["file"]["facts"]["what"] == "adapter" and page["models"] == ["base"] and page["fits"] == ["base"]  # the page offers "terse" as its word, from the file's name
+    assert other["models"] == ["base"] and not other["fits"] and other["file"]["facts"]["made_for"] == "Another Model"  # marked "not what this file says it is for"
+    unnamed = browser.post("/api/v1/file", json={"path": terse, "do": "adapt", "model": "base", "short": "terse", "name": ""})
+    assert unnamed.status_code == 422 and "Give the new model a name." in unnamed.json()["error"]["message"]
+    made = browser.post("/api/v1/file", json={"path": terse, "do": "adapt", "model": "base", "short": "terse", "name": "base-terse"}).json()
+    assert made["href"] == "/models/base-terse" and made["said"].startswith("Made base-terse: base with the adapter terse.")
     # A copy of the model with the adapter attached. The model it was made from is as it was.
     assert kept.stored("base-terse") == {"flags": {"model": base, "ctx-size": 2048}, "gpus": 1, "adapters": {"terse": {"file": terse}}}
     assert kept.stored("base") == {"gpus": 1, "flags": {"model": base, "ctx-size": 2048}}
     assert catalogue(browser)["base-terse"]["adapters"] == ["terse"]
-    assert 'href="/models/base-terse"' in browser.get('/file', params={'path': terse}).text
+    assert "base-terse" in browser.get("/api/v1/file", params={"path": terse}).json()["file"]["used_by"]
 
     # On a model's page an adapter is chosen from the adapters there are, not typed. A row with its word emptied is an adapter taken away.
     parts = {part["path"]: part for part in model_view(browser, "/models/base-terse")["parts"]}
@@ -1854,10 +1843,10 @@ def test_adapters_and_projectors_are_listed_with_the_model_each_is_for_and_put_o
     assert "adapters" not in kept.stored("base-terse")
 
     # A model that sees is made from the projector's page: a copy with the projector, under a name of its own. The model it was made from stays blind.
-    unnamed = browser.post("/file", data={"path": eyes, "do": "project", "model": "base", "name": ""})
-    assert unnamed.status_code == 400 and "Give the new model a name." in unnamed.text
-    seeing = browser.post("/file", data={"path": eyes, "do": "project", "model": "base", "name": "base-vision"})
-    assert seeing.url.path == "/models/base-vision" and seeing.url.params["said"].startswith("Made base-vision: base with the projector eyes.gguf")
+    unnamed = browser.post("/api/v1/file", json={"path": eyes, "do": "project", "model": "base", "name": ""})
+    assert unnamed.status_code == 422 and "Give the new model a name." in unnamed.json()["error"]["message"]
+    seeing = browser.post("/api/v1/file", json={"path": eyes, "do": "project", "model": "base", "name": "base-vision"}).json()
+    assert seeing["href"] == "/models/base-vision" and seeing["said"].startswith("Made base-vision: base with the projector eyes.gguf")
     assert kept.stored("base-vision") == {"flags": {"model": base, "ctx-size": 2048, "mmproj": eyes}, "gpus": 1} and "mmproj" not in kept.stored("base")["flags"]
     assert catalogue(browser)["base-vision"]["vision"]
     # On a model's page the projector is chosen from the projectors there are, or taken away. It is not a flag to type.

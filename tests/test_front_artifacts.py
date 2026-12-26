@@ -16,6 +16,18 @@ from loadcoach.settings import Changes, said
 from loadcoach.models import Models
 
 
+def files_of(server, **params):
+    """The Files page's inventory (`GET /api/v1/files`), as web/src/pages/Files.tsx reads it."""
+    answer = server.get('/api/v1/files', params=params)
+    assert answer.status_code == 200, answer.text
+    return answer.json()['found']
+
+
+def names(found):
+    """The file names of the Storage view's rows."""
+    return {row['name'] for row in found['library']}
+
+
 @pytest.mark.parametrize('front_settings', [True, False])
 def test_cold_settings_and_files_are_accessible_without_compute(desk, front_settings):
     browser, compute, _ = desk
@@ -28,9 +40,9 @@ def test_cold_settings_and_files_are_accessible_without_compute(desk, front_sett
         response = browser.get(path)
         assert response.status_code == 200, (path, response.status_code, response.text[:500])
         assert 'Something went wrong' not in response.text
-    files = browser.get('/files?complete=1').text
-    assert 'Set up optional control node model storage' in files
-    assert 'store (compute)' not in files
+    found = files_of(browser)
+    assert found['store_available'] is False  # the page offers to set up optional control node model storage
+    assert 'store (compute)' not in browser.get('/api/v1/files').text
     files = general_settings(browser)['model_files']
     assert files['node'] == 'front' and not files['error'] and files['locations']['models_folder'] == ''
 
@@ -44,11 +56,11 @@ def test_front_locations_work_without_compute_and_persist(desk, tmp_path):
     assert saved.status_code == 200 and 'Control node file locations are available now' in said_in(saved), saved.url
     assert (storage / 'llm').is_dir() and (storage / 'image').is_dir()
     file = gguf(storage / 'llm' / 'front-model.gguf', general__name='Control node model', general__architecture='qwen')
-    listing = browser.get('/files?complete=1')
-    assert listing.status_code == 200 and 'front-model.gguf' in listing.text and 'Control node model' in listing.text
-    assert 'No model-file locations are available yet' not in listing.text
-    detail = browser.get('/file', params={'path': file})
-    assert detail.status_code == 200 and 'Control node model' in detail.text
+    found = files_of(browser)
+    row = next(row for row in found['library'] if row['name'] == 'front-model.gguf')
+    assert row['facts']['name'] == 'Control node model' and found['store_available'] is not False
+    detail = browser.get('/api/v1/file', params={'path': file})
+    assert detail.status_code == 200 and detail.json()['told']['facts']['name'] == 'Control node model'
     changed = compute.front.state.console_settings.changes.of('turnstile')
     assert changed['models_folder'] == str(storage) and not changed.get('models_storage_folder')
     sign_in(browser, 'pat')
@@ -79,37 +91,24 @@ def categorized_files(desk, tmp_path):
 @pytest.mark.parametrize('kind', ['model', 'image', 'audio', 'adapter', 'projector'])
 def test_file_categories_filter_full_pages_and_polling(categorized_files, kind):
     server, files = categorized_files
-    listing = server.get('/files', params={'type': kind, 'complete': '1'})
-    assert listing.status_code == 200
-    assert f'hx-get="/files?part=list&amp;type={kind}"' in listing.text
-    assert f'href="/files?type={kind}"' in listing.text  # the type pills
-    assert 'href="/files"' in listing.text and 'tier=' not in listing.text  # the Storage row; there is no cache to choose
-    poll = server.get('/files', params={'type': kind, 'part': 'list'})
-    assert poll.status_code == 200
-    for body in (listing.text, poll.text):
-        assert files[kind].name in body
-        assert all(path.name not in body for other, path in files.items() if other != kind)
-    assert f'aria-label="{files[kind].name} in Storage: In storage.' in listing.text
-    # Each polled piece of the page, with when the files were last checked and the maintenance panel.
-    assert set(re.findall(r'id="([^"]+)"[^>]*hx-swap-oob="true"', poll.text)) == {
-        'files-checked', 'files-distributions', 'files-places', 'files-storage', 'files-maintenance'}
+    answer = server.get('/api/v1/files', params={'type': kind}).json()
+    assert answer['type'] == kind and kind in {one['value'] for one in answer['file_types']}  # the type pills
+    assert 'tier' not in server.get('/api/v1/files', params={'type': kind}).text  # there is no cache to choose
+    assert names(answer['found']) == {files[kind].name}
+    row = answer['found']['library'][0]
+    assert row['cells']['storage']['why'].startswith('In storage.')  # the storage copy's box cannot be cleared
 
 
 def test_file_category_keeps_location_totals_and_storage_actions(categorized_files, desk):
     server, files = categorized_files
-    original = server.get('/files?complete=1').text
-    filtered = server.get('/files?type=audio&complete=1').text
-    model_bytes = lambda text: re.findall(r'<span class="text-secondary">Models</span> <b>([^<]+)</b>', text)
-    assert model_bytes(original) == model_bytes(filtered)
-    assert 'name="file_type" value="audio"' in filtered
+    totals = lambda found: [(node['name'], [(place['name'], place['files']) for group in node['place_groups'] for place in group['places']]) for node in found['nodes']]  # noqa: E731
+    assert totals(files_of(server)) == totals(files_of(server, type='audio'))  # a type narrows the files, not the locations' totals
     desk[1].off = False  # deleting a library file requires every node to verify it is unused
     path = files['audio']
-    deleted = server.post('/file', data={'do': 'delete', 'path': str(path), 'name': path.name,
-                                        'return': 'storage', 'file_type': 'audio'})
-    assert deleted.status_code == 200, re.findall(r'role="alert"[^>]*>(.*?)</div>', deleted.text, re.S)
-    assert deleted.url.params['type'] == 'audio'
-    left = server.get(str(deleted.url) + '&complete=1')
-    assert path.name not in left.text.split('id="files-storage-table"', 1)[1] and not path.exists()
+    deleted = server.post('/api/v1/file', json={'do': 'delete', 'path': str(path), 'name': path.name, 'file_type': 'audio'})
+    assert deleted.status_code == 200, deleted.text
+    assert deleted.json()['href'] == '/files?type=audio'
+    assert path.name not in names(files_of(server, type='audio')) and not path.exists()
     assert all(path.exists() for kind, path in files.items() if kind != 'audio')
 
 
@@ -128,8 +127,8 @@ def test_file_category_survives_polling_refresh_and_reload(categorized_files):
             table = page.locator('#files-storage-table')
             playwright.expect(table).to_contain_text(files['audio'].name)
             assert 'category-model.gguf' not in table.inner_text()
-            page.evaluate('window.priorFiles = document.querySelector("#files-storage")')
-            page.wait_for_function('document.querySelector("#files-storage") !== window.priorFiles', timeout=10000)
+            with page.expect_response(lambda answer: '/api/v1/files?type=audio' in answer.url, timeout=10000):
+                pass  # the next poll
             assert 'category-model.gguf' not in page.locator('#files-storage-table').inner_text()
             page.reload()
             playwright.expect(selected).to_have_text('Audio')
@@ -153,17 +152,11 @@ def test_compute_node_files_join_the_library_and_survive_polling(desk, tmp_path)
     worker_file = gguf(worker / 'node-only.gguf', general__name='Node model', general__architecture='qwen')
     Models(str(tmp_path / 'loadcoach.db')).put('on-compute', {'flags': {'model': worker_file}})
 
-    listing = server.get('/files?machine=compute&complete=1')
-    assert listing.status_code == 200
+    found = files_of(server, machine='compute')
     # The node's files join the one library table, beside the control node's, with a column for the node.
-    table = listing.text.split('id="files-storage-table"', 1)[1].split('</table>', 1)[0]
-    assert 'node-only.gguf' in table and 'Node model' in table and 'front-only.gguf' in table and '>compute<' in table
-    assert 'href="/files?machine=compute&amp;type=model"' in listing.text  # the type pills keep the node
-    assert 'hx-get="/files?part=list&amp;machine=compute"' in listing.text
-    part = server.get('/files?part=list&machine=compute').text
-    assert 'id="files-storage" hx-swap-oob="true"' in part and 'node-only.gguf' in part
-    shell = server.get('/files?machine=compute').text
-    assert 'machine=compute' in shell and 'part=page' in shell
+    assert {'node-only.gguf', 'front-only.gguf'} <= names(found) and 'compute' in {column['label'] for column in found['library_columns']}
+    assert next(row for row in found['library'] if row['name'] == 'node-only.gguf')['facts']['name'] == 'Node model'
+    assert server.get('/files?machine=compute').status_code == 200  # the React page, which keeps the node in its type pills
 
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
@@ -172,8 +165,8 @@ def test_compute_node_files_join_the_library_and_survive_polling(desk, tmp_path)
         try:
             page.goto('http://console.test/files?machine=compute')
             playwright.expect(page.locator('#files-storage-table')).to_contain_text('node-only.gguf')
-            page.evaluate('window.priorFiles = document.querySelector("#files-storage")')
-            page.wait_for_function('document.querySelector("#files-storage") !== window.priorFiles', timeout=10000)
+            with page.expect_response(lambda answer: '/api/v1/files?machine=compute' in answer.url, timeout=10000):
+                pass  # the next poll
             playwright.expect(page.locator('#files-storage-table')).to_contain_text('node-only.gguf')
             page.reload()
             playwright.expect(page.locator('#files-storage-table')).to_contain_text('node-only.gguf')
@@ -186,23 +179,20 @@ def test_compute_node_files_distinguish_empty_offline_unknown_and_forbidden(desk
     server, compute, _ = desk
     sign_in(server, 'jordan')
 
-    def node_row(text):
-        """The compute node's row in the Locations table, as plain text."""
-        places = text.split('id="files-places"', 1)[1]
-        row = re.search(r'<tr[^>]*>(?:(?!</tr>).)*?>compute<.*?</tr>', places, re.S).group(0)
-        return ' '.join(re.sub(r'<[^>]+>', ' ', row).split())
+    def node_row(found):
+        """The compute node in the Locations table: answering, and its folders (web/src/pages/Files.tsx says which)."""
+        node = next(node for node in found['nodes'] if node['name'] == 'compute')
+        return node['answering'], node['place_groups']
 
-    empty = server.get('/files?machine=compute&complete=1')
-    assert empty.status_code == 200 and 'No folders configured.' in node_row(empty.text)
-    assert 'No model files found.' in empty.text
-    assert server.get('/files?machine=missing&complete=1').status_code == 404
+    empty = files_of(server, machine='compute')
+    assert node_row(empty) == (True, [])  # "No folders configured."
+    assert not empty['library']  # "No model files found."
+    assert server.get('/api/v1/files', params={'machine': 'missing'}).status_code == 404
     compute.off = True
-    offline = server.get('/files?machine=compute&complete=1')
-    assert offline.status_code == 200 and 'This node is offline.' in node_row(offline.text)
-    assert 'No folders configured.' not in node_row(offline.text)
+    assert not node_row(files_of(server, machine='compute'))[0]  # "This node is offline."
     sign_in(server, 'pat')
     assert server.get('/files?machine=compute').status_code == 403
-    assert server.get('/files?part=list&machine=compute').status_code == 403
+    assert server.get('/api/v1/files', params={'machine': 'compute'}).status_code == 403
 
 
 def test_offline_node_locations_are_queued_then_delivered_only_to_that_node(desk, tmp_path):
@@ -253,10 +243,11 @@ def test_a_former_folders_file_copies_into_model_storage_without_overwriting_and
     former_folder(browser, storage, former)
     source = Path(gguf(former / 'llm' / 'tiny.gguf', general__architecture='qwen'))
     original = source.read_bytes()
-    detail = browser.get('/file', params={'path': str(source)}).text
-    assert '<option value="llm" selected>' in detail  # moving out of the former folder is what is offered
-    promoted = browser.post('/file', data={'do': 'copy', 'path': str(source), 'to': 'llm', 'return': 'storage'})
-    assert promoted.status_code == 200
+    detail = browser.get('/api/v1/file', params={'path': str(source)}).json()
+    # Moving out of the former folder is what is offered: the page chooses the place named without its storage_ (FilePage.tsx).
+    assert detail['file']['place'] == 'storage_llm' and 'llm' in {place['name'] for place in detail['places']}
+    promoted = browser.post('/api/v1/file', json={'do': 'copy', 'path': str(source), 'to': 'llm'})
+    assert promoted.status_code == 200, promoted.text
     target = storage / 'llm' / source.name
     store = compute.front.state.front_files
     deadline = time.monotonic() + 5
@@ -264,8 +255,8 @@ def test_a_former_folders_file_copies_into_model_storage_without_overwriting_and
     while (not target.exists() or str(source) in store.moving) and time.monotonic() < deadline:
         time.sleep(.01)
     assert source.read_bytes() == target.read_bytes() == original and str(source) not in store.moving
-    repeated = browser.post('/file', data={'do': 'copy', 'path': str(source), 'to': 'llm', 'return': 'storage'})
-    assert 'already exists' in repeated.text and target.read_bytes() == original
+    repeated = browser.post('/api/v1/file', json={'do': 'copy', 'path': str(source), 'to': 'llm'})
+    assert repeated.status_code == 422 and 'already exists' in repeated.json()['error']['message'] and target.read_bytes() == original
     outside = tmp_path / 'private.gguf'
     outside.write_bytes(b'private')
     owner = compute.front.state.users.by_name('jordan')
@@ -295,21 +286,22 @@ def test_front_copy_returns_before_it_finishes_and_prevents_conflicting_actions(
         carry(source, target, progress)
 
     monkeypatch.setattr('turnstile.artifacts.carry', slow_copy)
-    form = {'do': action, 'path': str(source), 'to': 'llm', 'return': 'storage'}
+    form = {'do': action, 'path': str(source), 'to': 'llm'}
     with ThreadPoolExecutor(max_workers=1) as pool:
-        pending = pool.submit(browser.post, '/file', data=form, follow_redirects=False)
+        pending = pool.submit(browser.post, '/api/v1/file', json=form)
         try:
             assert started.wait(2)
             response = pending.result(timeout=1)
-            assert response.status_code == 303 and response.headers['location'].startswith('/files?')
-            inventory = browser.get('/files?complete=1').text
-            assert ('copying' if action == 'copy' else 'moving') + ' to llm' in inventory, re.findall(r'aria-label="slow[^"]*"[^>]*>', inventory)
-            assert f'aria-label="{source.name} in Storage: It is being copied or moved now." checked disabled' in inventory, re.findall(r'aria-label="slow[^"]*"[^>]*>', inventory)
+            assert response.status_code == 200 and response.json()['href'].startswith('/files')
+            row = next(row for row in files_of(browser)['library'] if row['name'] == source.name)
+            moving = [copy['moving'] for copies in row['copies'].values() for copy in copies if copy.get('moving')]
+            assert moving and moving[0]['to'] == 'llm' and bool(moving[0].get('copy')) == (action == 'copy'), row
+            assert row['cells']['storage'] == {**row['cells']['storage'], 'present': True, 'why': 'It is being copied or moved now.'}, row['cells']
             assert not (storage / 'llm' / source.name).exists() and source.is_file()
-            repeated = browser.post('/file', data=form)
-            assert repeated.status_code == 400 and 'already being copied or moved' in repeated.text
-            deleted = browser.post('/file', data={**form, 'do': 'delete', 'name': source.name})
-            assert deleted.status_code == 400 and source.is_file()
+            repeated = browser.post('/api/v1/file', json=form)
+            assert repeated.status_code == 422 and 'already being copied or moved' in repeated.json()['error']['message']
+            deleted = browser.post('/api/v1/file', json={**form, 'do': 'delete', 'name': source.name})
+            assert deleted.status_code == 422 and source.is_file()
         finally:
             release.set()
     deadline = time.monotonic() + 5
@@ -332,23 +324,21 @@ def test_a_front_copy_failure_is_visible_and_can_be_retried(desk, tmp_path, monk
     def refused(*args):
         raise OSError('The storage drive refused the copy.')
     monkeypatch.setattr('turnstile.artifacts.carry', refused)
-    form = {'do': 'copy', 'path': str(source), 'to': 'llm', 'return': 'storage'}
-    response = browser.post('/file', data=form)
-    assert response.status_code == 200
+    form = {'do': 'copy', 'path': str(source), 'to': 'llm'}
+    response = browser.post('/api/v1/file', json=form)
+    assert response.status_code == 200, response.text
     deadline = time.monotonic() + 5
     while compute.front.state.front_files.tasks and time.monotonic() < deadline:
         time.sleep(.01)
-    listing = browser.get('/files?complete=1').text
-    assert 'The storage drive refused the copy.' in listing
+    assert 'The storage drive refused the copy.' in browser.get('/api/v1/files').text  # by its row, as Transfer failed
     assert source.is_file() and not (storage / 'llm' / source.name).exists()
-    assert 'The storage drive refused the copy.' in browser.get('/file', params={'path': str(source)}).text
+    assert browser.get('/api/v1/file', params={'path': str(source)}).json()['file']['transfer_failure'] == 'The storage drive refused the copy.'
     monkeypatch.setattr('turnstile.artifacts.carry', carry)
-    assert browser.post('/file', data=form).status_code == 200
+    assert browser.post('/api/v1/file', json=form).status_code == 200
     deadline = time.monotonic() + 5
     while compute.front.state.front_files.tasks and time.monotonic() < deadline:
         time.sleep(.01)
-    listing = browser.get('/files?complete=1').text
-    assert 'The storage drive refused the copy.' not in listing
+    assert 'The storage drive refused the copy.' not in browser.get('/api/v1/files').text
     assert (storage / 'llm' / source.name).read_bytes() == source.read_bytes()
 
 

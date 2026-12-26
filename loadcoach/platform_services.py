@@ -95,7 +95,7 @@ class PlatformServices:
             return self.images and (query.get('kind') != 'video' or self.videos)
         if path.startswith(('/civitai', '/mirrorwall-discovery')):
             return self.images and self.downloads
-        if path.startswith(('/hub', '/downloads')):
+        if path.startswith(('/hub', '/downloads', '/api/v1/downloads')):
             return self.downloads
         if path.startswith(('/chat/images', '/models/images', '/mirrorwall-', '/settings/image', '/api/v1/settings/image', '/mirrorwall/')):
             return self.images
@@ -120,7 +120,7 @@ class PlatformServices:
         if path in ('/models', '/api/v1/models', '/benchmarks/node-measurements', '/benchmarks/results',
                     '/api/v1/benchmarks/node-measurements', '/api/v1/benchmarks/results'):
             return self.kind_enabled(query.get('kind'))
-        if path == '/files':
+        if path in ('/files', '/api/v1/files'):
             return self.kind_enabled(query.get('type'))
         if path == '/turnstile/models/image-check':
             return self.images

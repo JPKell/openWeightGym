@@ -135,19 +135,17 @@ def test_the_files_page_refresh_button_looks_again_on_front_and_every_node(desk,
     storage = tmp_path / "front-storage"
     browser.post("/settings/model-files", data={"file_machine": "front", "models_folder": str(storage)})
     (storage / "llm" / "first.gguf").write_bytes(b"first")
-    page = browser.get("/files?complete=1").text
-    assert "first.gguf" in page and 'value="refresh-files"' in page and 'name="back" value="/files?"' in page
-    assert "Files last checked: Control node <time" in page
+    listed = lambda: {row["name"] for row in browser.get("/api/v1/files").json()["found"]["library"]}  # noqa: E731
+    found = browser.get("/api/v1/files").json()["found"]
+    assert "first.gguf" in {row["name"] for row in found["library"]}
+    assert any(node["name"] == "front" and node["checked"] for node in found["nodes"])  # "Files last checked: Control node …"
     (storage / "llm" / "dropped-in.gguf").write_bytes(b"dropped in")
-    assert "dropped-in.gguf" not in browser.get("/files?complete=1").text  # the kept list, until refreshed
-    refreshed = browser.post("/files", data={"do": "refresh-files", "back": "/files?"}, follow_redirects=False)
-    said = refreshed.headers["location"]
-    assert refreshed.status_code in (302, 303) and said.startswith("/files?&said=Looked%20through")
-    assert "not%20looked%20at%3A%20compute" in said  # an offline node is named, not waited for
-    assert "dropped-in.gguf" in browser.get("/files?complete=1").text
-    # Only the Files page itself can be the way back.
-    away = browser.post("/files", data={"do": "refresh-files", "back": "https://elsewhere.example/files?"}, follow_redirects=False)
-    assert away.headers["location"].startswith("/files?&said=")
+    assert "dropped-in.gguf" not in listed()  # the kept list, until refreshed
+    refreshed = browser.post("/api/v1/files", json={"do": "refresh"})
+    said = refreshed.json()["said"]
+    assert refreshed.status_code == 200 and said.startswith("Looked through every model folder again.")
+    assert "Not answering, so not looked at: compute." in said  # an offline node is named, not waited for
+    assert "dropped-in.gguf" in listed()
 
 
 @pytest.mark.parametrize("minutes,ok", [(0, True), (2.5, True), (-1, False)])

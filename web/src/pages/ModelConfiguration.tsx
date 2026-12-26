@@ -337,7 +337,7 @@ function Figure({ label, value, note, kpi }: { label: string; value: string; not
   );
 }
 
-/** What the model file says about itself, and the memory its copy measured (file_says.html on a model's page). */
+/** What the model file says about itself, and the memory its copy measured (what the Jinja file_says.html drew). */
 function FileFacts({ view, model }: { view: LlmView; model: ModelEntry }) {
   const told = view.told;
   const facts = told?.facts ?? {};

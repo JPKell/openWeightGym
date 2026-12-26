@@ -94,19 +94,13 @@ def test_slow_report_does_not_block_navigation_and_expired_sessions_are_refused(
 
 def test_files_page_comes_first_and_its_files_after(deferred_console):
     browser, calls, state, _, _ = deferred_console
-    response = browser.get('/files?tier=storage&said=Done.')
-    assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
-    assert 'id="files-content" data-deferred-loader' in response.text and 'Loading model files' in response.text
-    assert '/files?tier=storage&amp;said=Done.&amp;part=page' in response.text and 'Done.' in response.text
-    assert 'hx-trigger="load, every 2s"' in response.text  # the downloads ask for themselves straight away
+    response = browser.get('/files?said=Done.')  # the React console's page: the files and the downloads come after
+    assert response.status_code == 200 and '<div id="root"></div>' in response.text
     assert not calls  # neither the nodes' files nor the downloads were waited for
-    part = browser.get('/files?tier=storage&part=page')
-    assert part.status_code == 200 and '<html' not in part.text
-    assert part.text.lstrip().startswith('<div id="files-content">') and 'id="files-places"' in part.text and 'id="files-storage"' in part.text
-    assert calls == ['/turnstile/artifacts/files']  # the part does not ask for the downloads, which are not in it
-    whole = browser.get('/files?complete=1')
-    assert '<html' in whole.text and 'id="files-places"' in whole.text and 'data-deferred-loader' not in whole.text
-    assert '/turnstile/artifacts/downloads' in calls
+    files = browser.get('/api/v1/files')
+    assert files.status_code == 200 and files.headers['cache-control'] == 'no-store' and 'library' in files.json()['found']
+    assert calls == ['/turnstile/artifacts/files']  # the files do not wait for the downloads, which the page asks for itself
+    assert browser.get('/api/v1/downloads').status_code == 200 and '/turnstile/artifacts/downloads' in calls
     state['fail'] = True
-    failed = browser.get('/files?part=page')
-    assert failed.status_code == 503 and 'id="files-content" data-load-error' in failed.text and 'part=page' in failed.text
+    failed = browser.get('/api/v1/files')
+    assert failed.status_code == 503 and failed.json()['error']['code'] == 'dependency_unavailable'  # the page says so and asks again
