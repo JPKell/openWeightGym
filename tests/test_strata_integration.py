@@ -21,7 +21,8 @@ from loadcoach.users import Users
 from front_helpers import front_of
 from test_app import GROUPS, fake_llama_server, add_user, in_an_empty_folder  # noqa: F401
 from test_strata_settings import settings, node  # noqa: F401
-from test_weightroom import desk, sign_in  # noqa: F401
+from model_form import Form
+from test_weightroom import desk, model_view, sign_in  # noqa: F401
 
 
 def test_registered_strata_remains_disabled_and_never_falls_back(settings):
@@ -140,11 +141,11 @@ def test_engine_node_form_does_not_modify_llama_alias_and_model_controls_are_typ
     library = Models(str(tmp_path/"loadcoach.db"))
     library.put("strata-fixture", {"engine": "strata", "flags": {"model": "/fixture.gguf", "ctx-size": 512},
                                   "strata": {"tokenizer": "/fixture/tokenizer"}, "gpus": "any"})
-    page = browser.get("/models/strata-fixture?node=compute")
-    assert page.status_code == 200, page.text
-    assert 'name="tokenizer"' in page.text and 'id="placement-cpu"' not in page.text
-    assert 'name="flag"' not in page.text and 'id="allow-split"' not in page.text
-    assert '>llama-server</dt>' not in page.text  # never attribute the node's llama.cpp build to Strata
+    assert browser.get("/models/strata-fixture?node=compute").status_code == 200
+    view = model_view(browser, "/models/strata-fixture?node=compute")
+    assert view["engine"]["id"] == "strata"  # the page then shows no llama-server build: never the node's llama.cpp build attributed to Strata
+    names = {name for name, _ in Form(view).fields}
+    assert "tokenizer" in names and not names & {"placement_controls", "cpu", "flag", "allow_split"}
     assert browser.post("/api/v1/compute-nodes/engines", json={"machine": "compute", "engine": "llama_cpp",
         "options": {"enabled": True, "executable": "/fixture/llama-server"}}).status_code == 200
     assert browser.post("/api/v1/compute-nodes/engines", json={"machine": "compute", "engine": "strata", "do": "reset"}).status_code == 200

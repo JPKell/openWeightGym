@@ -9,7 +9,8 @@ from loadcoach.config import Config
 from loadcoach.models import Models, at_context, check_model
 from loadcoach.runner import Runner, Server, Ticket
 from test_app import fake_llama_server, fake_cards, in_an_empty_folder, gateway, model, ask, alive
-from test_weightroom import desk, sign_in
+from model_form import Form
+from test_weightroom import change_model, desk, model_view, sign_in
 
 
 def adaptive(name="new", maximum=10000):
@@ -122,15 +123,14 @@ def test_context_range_saved_and_shown_on_model_pages(desk, tmp_path):
     assert settings["min_context"] == 2000
     for ctx, size in [(2000, 3000), (6000, 7000), (10000, 11000)]:
         kept.measured("ranged", at_context(settings, ctx), [size])
-    page = browser.get("/models/ranged").text
-    assert 'name="min_context" type="number" min="1" step="1" class="form-control" value="2000"' in page
-    # The minimum and the maximum are said at the top of the page. The midpoint is not.
-    assert "2.9 GB <small class=\"text-secondary\">at 2,000 tokens</small>" in page and "10.7 GB <small class=\"text-secondary\">at 10,000 tokens</small>" in page
-    assert "6,000" not in page and "Measured at" not in page
+    view = model_view(browser, "/models/ranged")
+    assert ["min_context", "2000"] in Form(view).fields
+    # The page says the memory at the minimum and at the maximum, from the copy's measurements. The midpoint is not shown.
+    assert view["model"]["min_context"] == 2000 and {one["context"]: one["mib"] for one in view["model"]["measurements"]}.items() >= {2000: [3000], 10000: [11000]}.items()
     copy = browser.get("/api/v1/models").json()["catalogue"]["rows"][0]["placements"][0]["copy"]  # its row's details: Memory at min and at max
     assert copy["min_context"] == 2000 and {one["context"] for one in copy["measurements"]} >= {2000, 10000}
-    refused = browser.post("/models/ranged", data={"file": str(file), "ctx": "1000", "min_context": "2000", "cards": "1"})
-    assert refused.status_code == 400 and "no larger than ctx-size" in refused.text
+    refused = change_model(browser, "/models/ranged", {"file": str(file), "ctx": "1000", "min_context": "2000", "cards": "1"})
+    assert refused.status_code == 422 and "no larger than ctx-size" in refused.json()["error"]["message"]
     assert kept.get("ranged")["flags"]["ctx-size"] == 10000
 
 

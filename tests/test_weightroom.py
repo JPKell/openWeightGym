@@ -13,7 +13,7 @@ import threading
 import time
 from html import unescape
 from pathlib import Path
-from urllib.parse import parse_qs, parse_qsl, urlsplit
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 
 import httpx
 import pytest
@@ -23,6 +23,7 @@ from starlette.testclient import TestClient
 
 import spotter.app as spotter
 from fake_hub import FakeHub
+from model_form import Form
 from weightroom.app import Settings, build_app, load_settings, of_its_own, tail
 from loadcoach.app import build_app as build_loadcoach
 from loadcoach.config import Config
@@ -107,6 +108,20 @@ def landed(answer) -> bool:
 def add_model(browser, node: str = "", **fields):
     """Add a model as the Models page's API does (`POST /api/v1/models`) from a file path, without preparing files: on `node`, or the first."""
     return browser.post("/api/v1/models", json={"fields": fields}, params={"node": node} if node else None)
+
+
+def change_model(browser, path: str, data: dict | None = None, **more):
+    """Change a model as its Configuration page does: `POST /api/v1/models/NAME?node=` with `do` and the form's fields by
+    name (each a list, as the form sends them). `path` is the page's own address, `/models/NAME?node=`."""
+    fields = {**(data or {}), **more}
+    action = fields.pop("do", "")
+    form = {key: value if isinstance(value, list) else [value] for key, value in fields.items()}
+    return browser.post("/api/v1" + path, json={"do": action[-1] if isinstance(action, list) else action, "form": form})
+
+
+def model_view(browser, path: str) -> dict:
+    """What a model's Configuration page shows (`GET /api/v1/models/NAME?node=`); `path` is the page's own address."""
+    return browser.get("/api/v1" + path).json()
 
 
 def catalogue(browser, **asked) -> dict:
@@ -646,9 +661,9 @@ def test_a_model_is_added_edited_and_removed_from_its_one_page(desk, tmp_path):
     assert half.status_code == 422 and "needs both" in half.json()["error"]["message"]
     added = add_model(browser, name="org/small:v1", file=str(file), ctx="4096", cards="1")
     assert added.status_code == 201 and added.json() == {"said": "Added org/small:v1. It can be asked for from now on.", "href": "/models/org/small:v1"}
-    shown = browser.get("/models/org/small:v1").text
-    assert "Last used</span> never" in shown and "3 MB" in shown
-    assert "could not be read as a model file" in shown  # three megabytes of x is no model, and the page says so
+    shown = model_view(browser, "/models/org/small:v1")
+    assert shown["model"]["last_used"] is None and shown["model"]["size"] == 3 * 2**20
+    assert shown["told"] is None and "could not be read as a model file" in shown["unread"]  # three megabytes of x is no model, and the page says so
     assert kept.stored("org/small:v1") == {"gpus": "any", "allow_split":True, "flags": {"model": str(file), "ctx-size": 4096}}
     again = add_model(browser, name="org/small:v1", file=str(file), ctx="1", cards="")
     assert again.status_code == 422 and "already a model named org/small:v1" in again.json()["error"]["message"]
@@ -657,59 +672,64 @@ def test_a_model_is_added_edited_and_removed_from_its_one_page(desk, tmp_path):
     # Seed a legacy placement for the remaining editor coverage; creation uses automatic placement.
     kept.put("org/small:v1", {"gpus":1,"flags":{"model":str(file),"ctx-size":4096}})
     # Its page shows what is kept, and the defaults every model gets.
-    its = browser.get("/models/org/small:v1").text
-    assert 'name="ctx" class="form-control" value="4096"' in its and 'name="placement_controls" value="yes"' in its and "flash-attn = on" in its
-    assert 'name="gpu" value="yes" type="checkbox" class="form-check-input" data-placement-device="gpu" aria-controls="gpu-placement" checked' in its
-    assert 'name="cards"' not in its and 'name="cpu"' in its and 'name="gpu_card" value="A"' in its and 'name="gpu_card" value="B"' in its
-    assert "Manage GPUs in Compute nodes" not in its
+    its = model_view(browser, "/models/org/small:v1")
+    column = its["columns"][0]
+    assert column["showing"]["flags"]["ctx-size"] == 4096 and column["showing"]["gpus"] == 1 and column["defaults"]["flash-attn"] == "on"
+    assert column["cards"] == ["A", "B"]
+    fields = Form(its).fields
+    assert ["placement_controls", "yes"] in fields and ["gpu", "yes"] in fields and ["keep_gpu_count", "1"] in fields and not any(name == "cards" for name, _ in fields)
 
     # A model on a card is offered the flag that puts all of it there. Ticked and saved, it is set, and offered no more.
-    assert 'name="suggested" value="gpu-layers=all"' in its and "tensor-split=" not in its  # one card: nothing to divide
-    ticked = browser.post("/models/org/small:v1", data={"file": str(file), "ctx": "4096", "cards": "", "suggested": ["gpu-layers=all", "tensor-split=[1, 1]"], "do": "save"})
-    assert kept.stored("org/small:v1")["flags"] == {"model": str(file), "ctx-size": 4096, "gpu-layers": "all", "tensor-split": [1, 1]} and 'name="suggested"' not in ticked.text
+    assert [one["flag"] for one in column["suggestions"]] == ["gpu-layers"]  # one card: nothing to divide
+    ticked = change_model(browser, "/models/org/small:v1", {"file": str(file), "ctx": "4096", "cards": "", "suggested": ["gpu-layers=all", "tensor-split=[1, 1]"], "do": "save"})
+    assert ticked.json() == {"said": "Saved."}
+    assert kept.stored("org/small:v1")["flags"] == {"model": str(file), "ctx-size": 4096, "gpu-layers": "all", "tensor-split": [1, 1]}
+    assert model_view(browser, "/models/org/small:v1")["columns"][0]["suggestions"] == []
     # On both cards, and without them: the division over the cards is offered too. On the processor alone, nothing is.
-    both = browser.post("/models/org/small:v1", data={"file": str(file), "ctx": "4096", "cards": "", "do": "save"}).text
-    assert 'value="gpu-layers=all"' in both and 'value="tensor-split=[1, 1]"' in both and "evenly over its 2 cards" in both
-    assert 'name="suggested"' not in browser.post("/models/org/small:v1", data={"file": str(file), "ctx": "4096", "cards": "0", "do": "save"}).text
-    browser.post("/models/org/small:v1", data={"file": str(file), "ctx": "4096", "cards": "1", "do": "save"})
+    change_model(browser, "/models/org/small:v1", {"file": str(file), "ctx": "4096", "cards": "", "do": "save"})
+    both = model_view(browser, "/models/org/small:v1")["columns"][0]["suggestions"]
+    assert [(one["flag"], one["value"]) for one in both] == [("gpu-layers", "all"), ("tensor-split", [1, 1])] and "evenly over its 2 cards" in both[1]["why"]
+    change_model(browser, "/models/org/small:v1", {"file": str(file), "ctx": "4096", "cards": "0", "do": "save"})
+    assert model_view(browser, "/models/org/small:v1")["columns"][0]["suggestions"] == []
+    change_model(browser, "/models/org/small:v1", {"file": str(file), "ctx": "4096", "cards": "1", "do": "save"})
 
     # Edited: rows of flag and value. A leading dash is dropped, a row with no value takes the flag away.
     form = {"file": str(file), "ctx": "8192", "placement_controls": "yes", "gpu": "yes", "gpu_card": ["A", "B"], "allow_split": "yes",
             "flag": ["parallel", "temp", "--top-k", "tensor-split", "embedding", "gone", ""],
             "value": ["2", "0.7", "20", "[1, 1]", "true", "", ""], "do": "save"}  # fmt: skip
-    saved = browser.post("/models/org/small:v1", data=form)
-    assert "Saved." in saved.text
+    saved = change_model(browser, "/models/org/small:v1", form)
+    assert saved.json() == {"said": "Saved."}
     assert kept.stored("org/small:v1") == {"gpus": ["A", "B"], "allow_split": True, "flags": {
         "model": str(file), "ctx-size": 8192, "parallel": 2, "temp": 0.7, "top-k": 20, "tensor-split": [1, 1], "embedding": True}}  # fmt: skip
-    assert 'name="gpu_card" value="A" type="checkbox" class="form-check-input" data-gpu-card checked' in saved.text
-    assert 'name="gpu_card" value="B" type="checkbox" class="form-check-input" data-gpu-card checked' in saved.text
-    assert 'value="[1, 1]"' in saved.text  # --embedding has its own control rather than a flag row
-    assert 'name="embedding" value="yes" type="checkbox" class="form-check-input" aria-describedby="embedding-help" checked' in saved.text
-    assert '<code>--tensor-split</code>' in saved.text and '<input name="flag" class="form-control" type="hidden" value="tensor-split">' in saved.text
+    fields = Form(model_view(browser, "/models/org/small:v1")).fields
+    assert ["gpu_card", "A"] in fields and ["gpu_card", "B"] in fields
+    assert ["value", "[1, 1]"] in fields and ["embedding", "yes"] in fields  # --embedding has its own control rather than a flag row
+    assert ["flag", "tensor-split"] in fields
 
-    # What LoadCoach refuses is said in its words, and what was typed stays in the form.
-    refused = browser.post("/models/org/small:v1", data={**form, "gpu_card": "C", "ctx": "16384"})
-    assert refused.status_code == 400 and "gpus must be" in refused.text and 'name="ctx" class="form-control" value="16384"' in refused.text
+    # What LoadCoach refuses is said in its words; what was typed stays in the page's draft.
+    refused = change_model(browser, "/models/org/small:v1", {**form, "gpu_card": "C", "ctx": "16384"})
+    assert refused.status_code == 422 and "gpus must be" in refused.json()["error"]["message"]
     assert kept.stored("org/small:v1")["flags"]["ctx-size"] == 8192
 
-    # The list, and the piece of it that the page asks for again by itself.
+    # The list, and the model's state, which the page asks for again by itself.
     kept.put("lost", {"gpus": 0, "flags": {"model": "/no/such/file.gguf", "ctx-size": 1}})
     listed = catalogue(browser)
     assert listed["org/small:v1"]["href"] == "/models/org/small:v1" and listed["org/small:v1"]["contexts"] == [8192]
     assert listed["lost"]["placements"][0]["state"] == "missing" and listed["lost"]["placements"][0]["copy"]["size"] is None
-    state = browser.get("/models/org/small:v1?part=state").text
-    assert "<html" not in state and "Last used" in state and str(file) in state and "Fingerprint" not in state
+    state = browser.get("/api/v1/models/org/small:v1?part=state").json()
+    assert set(state) == {"model", "build", "file_href"} and state["model"]["flags"]["model"] == str(file)
 
-    assert browser.get("/models/nobody").status_code == 404
-    # Renamed from among its settings, by a form of its own. A name that is taken is refused, with the reason shown.
-    taken = browser.post("/models/org/small:v1", data={"do": "rename", "to": "lost"})
-    assert "There is already a model named" in taken.text and '<input id="to" name="to" form="rename"' in taken.text and '<button form="rename"' in taken.text
-    renamed = browser.post("/models/org/small:v1", data={"do": "rename", "to": "small-v1"})
-    assert str(renamed.url).split("?")[0].endswith("/models/small-v1") and "Renamed org/small:v1 to small-v1." in renamed.text
+    assert browser.get("/models/nobody").status_code == 404 and browser.get("/api/v1/models/nobody").status_code == 404
+    # Renamed from among its settings. A name that is taken is refused, with the reason.
+    taken = change_model(browser, "/models/org/small:v1", {"do": "rename", "to": "lost"})
+    assert taken.status_code == 422 and "There is already a model named" in taken.json()["error"]["message"]
+    renamed = change_model(browser, "/models/org/small:v1", {"do": "rename", "to": "small-v1"}).json()
+    assert renamed["href"] == "/models/small-v1" and renamed["said"].startswith("Renamed org/small:v1 to small-v1.")
     assert kept.names() == ["lost", "small-v1"] and browser.get("/models/org/small:v1").status_code == 404
 
-    removed = browser.post("/models/small-v1", data={"do": "remove"})
-    assert removed.url.params["said"] == "Removed small-v1. Its file is left where it is." and removed.url.path == "/models"
+    removed = change_model(browser, "/models/small-v1", {"do": "remove"}).json()
+    assert removed["said"] == "Removed small-v1. Its file is left where it is."
+    assert removed["href"] == "/models?" + urlencode({"said": "Removed small-v1. Its file is left where it is."})
     assert kept.stored("org/small:v1") is None and file.exists()
 
 
@@ -724,21 +744,16 @@ def gguf(path, **told):
 def test_a_model_page_lists_every_flag_llama_server_knows(live_desk):
     browser, _, _ = live_desk
     sign_in(browser, "jordan")
-    page = browser.get("/models/small").text
-    # The settings matrix took the place of the Compute locations card: one column per node holding a copy.
-    assert page.index('data-model-configuration') < page.index('data-model-matrix') < page.index('class="card-heading">Benchmark results</span>')
-    assert "Compute locations" not in page and page.count('data-model-group="') == 6
-    listed = page.split('<table id="every-flag"')[1].split("</table>")[0]
-    assert "Every flag this llama-server knows" in page and "<code>flash-attn</code>" in listed and "<code>[on|off|auto]</code>" in listed
-    assert "<code>help</code>" not in listed
-    assert "--no-kv-offload" in listed and "nothing: a switch" in listed and "set by the compute service" in listed  # a switch, and a flag that is not the model's to set
-    assert '<input type="hidden" name="flag" value="temp">' in page
-    assert 'name="value" class="form-select" aria-label="value of reasoning">' in page and '<option value="" selected>Runtime default</option>' in page and '<option value="auto">Auto</option>' in page
-    assert '<option value="temp">' not in page and '<option value="host">' not in page  # dedicated and owned flags are not offered as generic flags
-    for dedicated in ("temp", "top-p", "top-k", "min-p", "reasoning", "reasoning-effort"):
-        assert f"<code>{dedicated}</code>" not in listed and f'<option value="{dedicated}">' not in page
-    box = page.split('data-filter="every-flag"')[0].rsplit("<input", 1)[1] + page.split('data-filter="every-flag"')[1].split(">")[0]
-    assert 'type="search"' in box and "name=" not in box  # the box that finds a flag is not part of what is saved
+    view = model_view(browser, "/models/small")
+    # The settings matrix: one column per node holding a copy.
+    assert view["kind"] == "llm" and [column["machine"] for column in view["columns"]] == ["compute"]
+    listed = {flag["name"]: flag for flag in view["every"]["flags"]}
+    assert listed["flash-attn"]["takes"] == "[on|off|auto]" and "help" not in listed  # a flag that cannot be saved is not offered
+    switches = [flag for flag in listed.values() if not flag.get("takes")]
+    assert any("--no-kv-offload" in flag.get("also", []) for flag in switches) and view["every"]["ours"]  # a switch, and flags that are not the model's to set
+    fields = Form(view).fields
+    assert ["flag", "temp"] in fields and fields[fields.index(["flag", "reasoning"]) + 1] == ["value", ""]  # Runtime default
+    # Dedicated and owned flags are not offered as generic flags: web/src/pages/model-configuration.test.tsx.
 
 
 def test_the_files_page_lists_every_file_and_a_model_page_shows_what_its_file_says(desk, tmp_path):
@@ -784,11 +799,12 @@ def test_the_files_page_lists_every_file_and_a_model_page_shows_what_its_file_sa
     assert any(file["path"] == fresh and file["machine"] == "compute" and file["facts"].get("trained_context", file["facts"].get("context")) == 32768 for file in offered)
 
     # A model's page shows what its file says, and leads to the file's own page, which shows the same.
-    its = browser.get("/models/mine").text
-    assert "In Use" in its and "trained for 4,096" in its and "its template handles them" in its and "no switch in its template" in its
-    assert "<code>tiny.block_count</code>" in its and "Everything it says, 5 entries" in its
+    its = model_view(browser, "/models/mine")
+    facts = its["told"]["facts"]
+    assert facts["name"] == "In Use" and facts["trained_context"] == 4096 and facts["takes_tools"] and not facts["thinking_switch"]
+    assert "tiny.block_count" in its["told"]["metadata"] and len(its["told"]["metadata"]) == 5
     address = "/file?path=" + used
-    assert f'href="{address}"' in its
+    assert its["file_href"] == address
     one = browser.get(address).text
     assert "In-Use.Q4.gguf" in one and "<code>tiny.block_count</code>" in one and '<a href="/models/mine">mine</a>' in one
     assert "Remove that model first" in one and 'value="delete"' not in one  # a file in use offers no way to delete it
@@ -1661,24 +1677,25 @@ def test_the_cards_show_their_room_and_a_model_page_what_the_model_measured(live
         return {card["card"]: card for card in node["cards"]}, {model["model"]: model for model in node["loaded"]}
 
     assert card()[0]["GPU0"]["free"] == 16000 - 1024 and card()[0]["GPU0"]["total"] == 16000  # an empty card of 16000 MiB: all of it but the margin of 1024
-    assert unmeasured(browser) == 4 and browser.get("/models/small").text.count("not measured yet") == 2
+    assert unmeasured(browser) == 4 and not model_view(browser, "/models/small")["model"].get("measurements")
 
     # A model that has loaded was measured. Status shows it on its card with that figure, and the room that is left.
     assert jordan.post("/v1/chat/completions", json={"model": "small"}).status_code == 200
     room, loaded = card()
     assert room[loaded["small"]["cards"][0]]["free"] == 16000 - 1024 - 3000 and loaded["small"]["href"] == "/models/small" and loaded["small"]["mib"] == [3000]
     assert measured(browser)["small"] == [3000] and unmeasured(browser) == 2
-    page = browser.get("/models/small").text
-    # Its page says it at the top, among what is known of the model: at its minimum and its maximum context, which are one here.
-    assert page.count('2.9 GB <small class="text-secondary">at 2,048 tokens</small>') == 2 and 'value="forget-measure"' in page
+    small = model_view(browser, "/models/small")["model"]
+    # Its page says it among what is known of the model: at its minimum and its maximum context, which are one here.
+    assert [(one["context"], one["mib"]) for one in small["measurements"]] == [(2048, [3000])] and small["flags"]["ctx-size"] == 2048
 
-    forgotten = browser.post("/models/small", data={"do": "forget-measure"})
-    assert "Forgot what small measured." in forgotten.text and forgotten.text.count("not measured yet") == 2 and 'value="forget-measure"' not in forgotten.text and kept.measure("small") is None
+    forgotten = change_model(browser, "/models/small", {"do": "forget-measure"})
+    assert forgotten.json()["said"].startswith("Forgot what small measured.") and kept.measure("small") is None
+    assert not model_view(browser, "/models/small")["model"].get("measurements")
 
     # The box that keeps a model's cards to itself is one of its settings.
-    browser.post("/models/tiny", data={"file": "tiny.gguf", "ctx": "2048", "cards": "1", "alone": "yes", "flag": ["mib"], "value": ["1000"]})
+    change_model(browser, "/models/tiny", {"file": "tiny.gguf", "ctx": "2048", "cards": "1", "alone": "yes", "flag": ["mib"], "value": ["1000"]})
     assert kept.stored("tiny") == {"flags": {"model": "tiny.gguf", "ctx-size": 2048, "mib": 1000}, "gpus": 1, "alone": True}
-    assert 'name="alone" value="yes" type="checkbox" class="form-check-input" checked' in browser.get("/models/tiny").text
+    assert ["alone", "yes"] in Form(model_view(browser, "/models/tiny")).fields
     assert jordan.post("/v1/chat/completions", json={"model": "tiny"}).status_code == 200
     room, loaded = card()
     assert not loaded["tiny"]["mib"] and room[loaded["tiny"]["cards"][0]]["free"] == 0 and catalogue(browser)["tiny"]["alone"]  # the whole card
@@ -1696,8 +1713,8 @@ def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read
 
     listed = browser.get("/api/v1/models").json()
     assert catalogue(browser)["small"]["fingerprint"] == mark and listed["build"] == "1 (fake)"
-    page = browser.get("/models/small").text
-    assert f"<code>{mark}</code>" in page and f"<code>{nothing}</code>" in page and "1 (fake)" in page
+    view = model_view(browser, "/models/small")
+    assert view["model"]["fingerprint"] == mark and view["model"]["sha256"] == nothing and view["build"] == "1 (fake)"
 
     # An answer says which model gave it, and so does the page of the request.
     answer = jordan.post("/v1/chat/completions", json={"model": "small"})
@@ -1716,7 +1733,7 @@ def test_the_models_pages_show_a_fingerprint_and_every_one_ever_seen_can_be_read
     assert not archived("zzzz")
 
     # The model is removed and its file deleted. What the fingerprint stood for can still be read.
-    browser.post("/models/small", data={"do": "remove"})
+    change_model(browser, "/models/small", {"do": "remove"})
     (tmp_path / "small.gguf").unlink()
     (after,) = archived(mark)
     assert after["files"]["model"]["path"].endswith("small.gguf") and "small" not in catalogue(browser)
@@ -1730,7 +1747,7 @@ def test_a_button_measures_every_model_that_has_no_measure(live_desk):
     sign_in(browser, "jordan")
     measuring = browser.get("/api/v1/models").json()["measuring"]
     assert sorted(measuring["models"]) == ["small", "tiny"] and not measuring["running"]  # Measure memory · 2
-    assert 'value="measure"' in browser.get("/models/small").text  # File facts has its own button, for the one model
+    assert model_view(browser, "/models/small")["measure"] == {"nodes": ["compute"], "busy": False}  # File facts has its own button, for the one model
     pressed = browser.post("/api/v1/models/measure", json={"do": "start"})
     assert pressed.json()["said"].startswith("Measuring the models that have no measure.")
     deadline = time.monotonic() + 8
@@ -1740,9 +1757,8 @@ def test_a_button_measures_every_model_that_has_no_measure(live_desk):
     (run,) = measuring["runs"]
     assert len(run["done"]) == 2 and not run["left"] and run["ended"] == "Every model was tried."
     assert measuring["models"] == [] and not measuring["running"]  # nothing left to measure: greyed out
-    small = browser.get("/models/small").text
-    assert " disabled" in small[small.index('value="measure"'):small.index(">Measure memory</button>")]
-    assert "already has its memory measured" in browser.post("/models/small", data={"do": "measure"}).text
+    assert model_view(browser, "/models/small")["measure"]["nodes"] == []  # its button is greyed out
+    assert "already has its memory measured" in change_model(browser, "/models/small", {"do": "measure"}).json()["error"]["message"]
     assert measured(browser) == {"small": [3000], "tiny": [1000]}  # what small and tiny use, as the stand-in for nvidia-smi says
     assert browser.post("/api/v1/models/measure", json={"do": "stop"}).json()["said"] == "Asked for the measuring to stop."  # nothing is under way, and saying so does no harm
     browser.post("/sign-out")
@@ -1819,7 +1835,7 @@ def test_adapters_and_projectors_are_listed_with_the_model_each_is_for_and_put_o
     unnamed = browser.post("/file", data={"path": terse, "do": "adapt", "model": "base", "short": "terse", "name": ""})
     assert unnamed.status_code == 400 and "Give the new model a name." in unnamed.text
     made = browser.post("/file", data={"path": terse, "do": "adapt", "model": "base", "short": "terse", "name": "base-terse"})
-    assert "Made base-terse: base with the adapter terse." in made.text and str(made.url).split("?")[0].endswith("/models/base-terse")
+    assert made.url.path == "/models/base-terse" and made.url.params["said"].startswith("Made base-terse: base with the adapter terse.")
     # A copy of the model with the adapter attached. The model it was made from is as it was.
     assert kept.stored("base-terse") == {"flags": {"model": base, "ctx-size": 2048}, "gpus": 1, "adapters": {"terse": {"file": terse}}}
     assert kept.stored("base") == {"gpus": 1, "flags": {"model": base, "ctx-size": 2048}}
@@ -1827,25 +1843,28 @@ def test_adapters_and_projectors_are_listed_with_the_model_each_is_for_and_put_o
     assert 'href="/models/base-terse"' in browser.get('/file', params={'path': terse}).text
 
     # On a model's page an adapter is chosen from the adapters there are, not typed. A row with its word emptied is an adapter taken away.
-    assert f'<option value="{terse}" selected>{terse} · metadata names agree</option>' in made.text and f'<option value="{stray}" >{stray} · says it is for Another Model</option>' in made.text
+    parts = {part["path"]: part for part in model_view(browser, "/models/base-terse")["parts"]}
+    assert parts[terse]["fits"] and not parts[stray]["fits"] and parts[stray]["made_for"] == "Another Model"
     form = {"file": base, "ctx": "2048", "cards": "1"}
-    browser.post("/models/base-terse", data={**form, "adapter": ["terse", "half", ""], "adapter_file": [terse, stray, ""], "adapter_scale": ["", "0.5", ""]})
+    change_model(browser, "/models/base-terse", {**form, "adapter": ["terse", "half", ""], "adapter_file": [terse, stray, ""], "adapter_scale": ["", "0.5", ""]})
     assert kept.stored("base-terse")["adapters"] == {"terse": {"file": terse}, "half": {"file": stray, "scale": 0.5}}
-    wrong = browser.post("/models/base-terse", data={**form, "adapter": ["a name"], "adapter_file": [terse], "adapter_scale": [""]})
-    assert wrong.status_code == 400 and "A name is letters, digits, dots and dashes." in wrong.text and 'value="a name"' in wrong.text  # what was typed is still there to mend
-    browser.post("/models/base-terse", data={**form, "adapter": ["", ""], "adapter_file": [terse, stray], "adapter_scale": ["", ""]})
+    wrong = change_model(browser, "/models/base-terse", {**form, "adapter": ["a name"], "adapter_file": [terse], "adapter_scale": [""]})
+    assert wrong.status_code == 422 and "A name is letters, digits, dots and dashes." in wrong.json()["error"]["message"]  # the page's draft keeps what was typed
+    change_model(browser, "/models/base-terse", {**form, "adapter": ["", ""], "adapter_file": [terse, stray], "adapter_scale": ["", ""]})
     assert "adapters" not in kept.stored("base-terse")
 
     # A model that sees is made from the projector's page: a copy with the projector, under a name of its own. The model it was made from stays blind.
     unnamed = browser.post("/file", data={"path": eyes, "do": "project", "model": "base", "name": ""})
     assert unnamed.status_code == 400 and "Give the new model a name." in unnamed.text
     seeing = browser.post("/file", data={"path": eyes, "do": "project", "model": "base", "name": "base-vision"})
-    assert "Made base-vision: base with the projector eyes.gguf" in seeing.text and str(seeing.url).split("?")[0].endswith("/models/base-vision")
+    assert seeing.url.path == "/models/base-vision" and seeing.url.params["said"].startswith("Made base-vision: base with the projector eyes.gguf")
     assert kept.stored("base-vision") == {"flags": {"model": base, "ctx-size": 2048, "mmproj": eyes}, "gpus": 1} and "mmproj" not in kept.stored("base")["flags"]
     assert catalogue(browser)["base-vision"]["vision"]
     # On a model's page the projector is chosen from the projectors there are, or taken away. It is not a flag to type.
-    assert f'<option value="{eyes}" selected>{eyes} · metadata names agree</option>' in seeing.text and 'name="flag" class="form-control" value="mmproj"' not in seeing.text
-    browser.post("/models/base-vision", data={**form, "projector": ""})
+    fields = Form(model_view(browser, "/models/base-vision")).fields
+    assert ["projector", eyes] in fields and ["flag", "mmproj"] not in fields
+    assert next(part for part in model_view(browser, "/models/base-vision")["parts"] if part["path"] == eyes)["fits"]
+    change_model(browser, "/models/base-vision", {**form, "projector": ""})
     assert "mmproj" not in kept.stored("base-vision")["flags"]
 
 
@@ -2012,10 +2031,8 @@ def test_multimedia_gpu_names_are_escaped_in_attribute(desk, tmp_path):
         'engine': 'sdcpp', 'gpus': ['CUDA0'], 'flags': {'model': file, 'ctx-size': 0},
         'sdcpp': {'family': 'sdxl', 'components': {}, 'defaults': {}, 'limits': {}, 'host_ram_mib': 8192}})
     sign_in(browser, 'jordan')
-    page = browser.get('/models/escaped-image')
-    assert page.status_code == 200
-    assert 'data-gpus="[&#34;CUDA0&#34;]"' in page.text
-    assert 'name="node_options"' not in page.text
+    view = model_view(browser, '/models/escaped-image')
+    assert view['kind'] == 'multimedia' and view['model']['gpus'] == ['CUDA0']  # React writes it as text, never markup
 
 
 def test_initial_parallel_context_is_capped_to_total():

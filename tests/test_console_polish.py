@@ -104,7 +104,7 @@ def test_purpose_settings_save_through_existing_program_and_hide_duplicates(desk
         assert page.locator('[name^="value-profiles."], [name^="value-audio_"]').count() == 0
         page.get_by_label('Tool call timeout', exact=True).fill('45')
         page.get_by_role('button', name='Save tools', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_have_text('Saved.')
+        playwright.expect(page.get_by_role('status').filter(has_text='Saved.')).to_have_text('Saved.')  # the section's own status line
         assert wire.front.state.console_settings.changes.of('toollocker')['call_timeout'] == 45
         for width in [1440, 390, 320]:
             page.set_viewport_size({'width': width, 'height': 1000})

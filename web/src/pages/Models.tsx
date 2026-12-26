@@ -620,11 +620,12 @@ function AddModel({ nodes, shownNode, kind, downloads, added }: {
   );
 }
 
-function ModeChoice({ id, label, flag, help, checked, onChange }: { id: string; label: string; flag: string; help: string; checked: boolean; onChange: (on: boolean) => void }) {
+/** A llama.cpp mode switch (`--embedding`, `--reranking`): the Jinja `model_mode_choice`. */
+export function ModeChoice({ id, label, flag, help, checked, onChange }: { id: string; label: string; flag: string; help: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <div>
       <label htmlFor={id} className="inline-flex items-center gap-2">
-        <input id={id} name={flag} type="checkbox" checked={checked} aria-describedby={`${id}-help`} onChange={(event) => onChange(event.target.checked)} />
+        <input id={id} name={flag} value="yes" type="checkbox" checked={checked} aria-describedby={`${id}-help`} onChange={(event) => onChange(event.target.checked)} />
         {label} <code>--{flag}</code>
       </label>
       <p id={`${id}-help`} className="m-0 text-sm text-text-muted">{help}</p>

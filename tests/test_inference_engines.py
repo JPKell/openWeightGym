@@ -29,7 +29,8 @@ from turnstile.app import Settings as FrontConfig, build_app as build_front
 from front_helpers import machine_key
 from test_app import add_user, fake_llama_server, gateway, in_an_empty_folder, model  # noqa: F401
 from test_two_machines import Two
-from test_weightroom import desk, sign_in  # noqa: F401
+from model_form import Form
+from test_weightroom import desk, model_view, sign_in  # noqa: F401
 
 
 def test_implicit_llama_selection_preserves_fingerprints_measurements_and_file_revision(tmp_path):
@@ -149,7 +150,7 @@ def test_engine_node_settings_validate_without_executing_programs(tmp_path, monk
     assert audio["enabled"] is False and audio["capabilities"]["audio"] and not audio["capabilities"]["chat"]
     assert strata["enabled"] is False and strata["available"] is False
     assert entry["id"] == "llama_cpp" and entry["available"] is False
-    assert entry["schema"]["matrix_template"].endswith("model_matrix.html") and "create_template" not in entry["schema"]  # Add model is React
+    assert not {"matrix_template", "create_template"} & entry["schema"].keys()  # the Add model form and the model page are React
     checked_installations({"strata": {}}, "llama-server")
     for invalid in ({"llama_cpp": {"enabled": "yes"}}, {"llama_cpp": {"shell": "true"}}, {"strata": {"hooks": "unsafe"}}):
         with pytest.raises(ValueError):
@@ -226,13 +227,15 @@ def test_console_model_and_node_forms_use_engine_schema_and_keep_changes_pending
     sign_in(browser, "jordan")
     offered = browser.get("/api/v1/models/editor", params={"add_to": "compute"}).json()
     assert offered["engine"] == "llama_cpp" and any(one["id"] == "llama_cpp" and one["enabled"] for one in offered["engines"])
-    added = browser.post("/api/v1/models", params={"node": "compute"}, json={"fields": {"engine": "llama_cpp", "name": "explicit", "file": "missing.gguf", "ctx": "2048", "cards": "0"}})
+    added = browser.post("/api/v1/models", params={"node": "compute"}, json={"fields": {"engine": "llama_cpp", "name": "explicit", "file": "missing.gguf", "ctx": "2048", "cards": "0",
+                                                                                        "embedding": False, "reranking": False, "projector": None}})  # unticked boxes, as the Models page sends them
     assert added.status_code == 201 and added.json()["href"] == "/models/explicit?node=compute"
-    made = browser.get(added.json()["href"])
-    # The engine is fixed on the page; generation defaults apply on every node, and the page says which node it configures.
-    assert '<input type="hidden" name="engine" value="llama_cpp">' in made.text and 'Generation defaults' in made.text
-    assert 'class="fw-semibold text-reset" aria-current="true">compute</a>' in made.text  # the node matrix's column for compute
-    assert '?node=compute&amp;part=state' in made.text
+    assert browser.get(added.json()["href"]).status_code == 200
+    made = model_view(browser, added.json()["href"])
+    # The engine is fixed on the page (sent as a hidden field); the node matrix has a column for compute, the one it configures.
+    assert made["engine"]["id"] == "llama_cpp" and ["engine", "llama_cpp"] in Form(made).fields
+    assert [(column["machine"], column["selected"]) for column in made["columns"]] == [("compute", True)] and made["node"] == "compute"
+    assert set(model_view(browser, added.json()["href"] + "&part=state")) == {"model", "build", "file_href"}  # what the page polls for
     listing = browser.get("/api/v1/models", params={"node": "compute"}).json()
     assert listing["node"] == "compute" and any(row["href"] == "/models/explicit?node=compute" for row in listing["catalogue"]["rows"])
     # desk omits the worker lifespan; the GPU endpoint refreshes its settings report.

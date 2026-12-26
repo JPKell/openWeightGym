@@ -10,7 +10,7 @@ from loadcoach.batches import Batches
 from loadcoach.log import Log
 from benchmarks.store import Benchmarks
 from weightroom.chat_store import Conversations
-from test_weightroom import desk, sign_in
+from test_weightroom import change_model, desk, model_view, sign_in
 
 
 def test_model_identity_survives_name_and_settings_but_not_deletion(tmp_path):
@@ -124,22 +124,22 @@ def test_benchmark_follows_multiple_renames_and_never_reused_name(desk,tmp_path)
     models.keep_hash(str(file),hashlib.sha256(b'').hexdigest(),0,file.stat().st_mtime)
     sign_in(browser,'jordan')
     identity=models.identity('old-model')
-    mark=browser.get('/models/old-model').text.split('href="/fingerprints?start=')[1].split('"')[0]
+    mark=model_view(browser,'/models/old-model')['model']['fingerprint']
     store=browser.app.state.benchmarks.state.store
     number=store.create('jordan','old-model','load')  # an old record initially has no ID
     store.activate(number,{'fingerprint':mark,'subject':{'settings':{'flags':{'ctx-size':2048}}},'environment':{'engine':'test','engine_hash':'test','machine':{'host':'test'}}})
     store.keep(number,'one',{'success':True,'context_tokens':2048,'load_seconds':2},'saved output','saved log')
     store.finish(number,'completed');store.synced(number)
     before=store.db.execute('SELECT * FROM benchmark_samples').fetchall()
-    assert browser.post('/models/old-model',data={'do':'rename','to':'new-model'}).status_code==200
+    assert change_model(browser,'/models/old-model',do='rename',to='new-model').status_code==200
     result=browser.get('/api/v1/benchmarks/node-measurements?benchmark=load')
     assert result.status_code==200
     assert [(row['id'],cell['run']['id'],cell['score']) for row in result.json()['matrix']['rows'] for cell in row['cells'] if cell['run']]==[('new-model',number,0.5)]
     assert store.get(number)['model_id']==identity
     assert store.get(number)['model']=='old-model'  # recorded label/evidence is immutable
-    assert browser.get('/models/new-model').text.split('href="/fingerprints?start=')[1].split('"')[0]==mark
-    assert browser.post('/models/new-model',data={'do':'rename','to':'final-model'}).status_code==200
-    assert number in browser.get('/models/final-model?part=benchmark&benchmark=load').text
+    assert model_view(browser,'/models/new-model')['model']['fingerprint']==mark
+    assert change_model(browser,'/models/new-model',do='rename',to='final-model').status_code==200
+    assert number in json.dumps(model_view(browser,'/models/final-model')['scores']['results'])
     models.remove('final-model');models.put('old-model',{'flags':{'model':str(file),'ctx-size':2048}})
     assert models.identity('old-model')!=identity
     assert number not in browser.get('/api/v1/benchmarks/results?benchmark=load&model=old-model').text

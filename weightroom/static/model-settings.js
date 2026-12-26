@@ -1,4 +1,4 @@
-// Shared placement and model form controls, including htmx replacements.
+// Shared placement controls of the image and audio model editors, including htmx replacements.
 (() => {
   'use strict';
   const modeOf = box => box.querySelector('[data-hardware-mode]:checked')?.value || 'auto';
@@ -51,27 +51,6 @@
       return Number(box.dataset.automaticGpus) || automatic;
     }
   };
-  // Each node column of the matrix has its own parallel controls; data-prefix names its fields.
-  function updateParallel() {
-    document.querySelectorAll('[data-parallel-switch]').forEach(box => {
-      (box.getAttribute('aria-controls') || '').split(/\s+/).forEach(id => {
-        const field = id && document.getElementById(id);
-        if (field && field !== box) field.disabled = !box.checked;
-      });
-    });
-    document.querySelectorAll('[data-context-summary]').forEach(summary => {
-      const form = summary.closest('form'), prefix = summary.dataset.prefix || '', field = name => form?.elements[prefix + name];
-      const box = field('parallel_enabled');
-      if (!box || !field('ctx')) return;
-      const count = box.checked ? Number(field('parallel_count').value) : 1;
-      const total = Math.max(1, Number(field('ctx').value));
-      const shared = field('parallel_shared').checked;
-      const cap = Number(field('parallel_context').value);
-      const limit = box.checked ? Math.min(total, cap > 0 ? cap : total, shared ? total : count > 0 ? Math.floor(total / count) : total) : total;
-      summary.textContent = count === -1 ? 'Server auto · concurrency is determined when the model loads.' : `${count.toLocaleString()} request${count === 1 ? '' : 's'}, up to ${limit.toLocaleString()} tokens each`;
-      if (field('parallel_count')) field('parallel_count').setCustomValidity(box.checked && count === 0 ? 'Choose a positive count, or -1 for server auto.' : '');
-    });
-  }
   document.addEventListener('change', event => {
     const box = event.target.closest('[data-hardware]');
     if (box && event.target.matches('[data-hardware-mode], [data-gpu-card]')) updateHardware(box, event.target.matches('[data-hardware-mode]'));
@@ -79,34 +58,9 @@
       box.querySelector(`[data-hardware-mode][value="${event.target.value === 'yes' && event.target.name === 'cpu' && event.target.checked ? 'cpu' : 'auto'}"]`).checked = true;
       updateHardware(box, true);
     }
-    updateParallel();
   });
-  document.addEventListener('input', event => { if (event.target.closest('[data-model-settings]')) updateParallel(); });
-  document.addEventListener('click', event => {
-    const remove = event.target.closest('[data-remove-adapter]');
-    if (remove) {
-      const row = remove.closest('tr'), form = remove.closest('form');
-      if (row.hasAttribute('data-model-added')) row.remove();
-      else { row.hidden = true; row.dataset.adapterRemoved = ''; for (const input of row.querySelectorAll('input, select')) input.value = ''; }
-      form.querySelector('[data-add-row=adapter]')?.focus();
-      form.dispatchEvent(new Event('change', {bubbles: true}));
-      return;
-    }
-    const button = event.target.closest('[data-add-row]');
-    if (!button) return;
-    const form = button.closest('form'), name = button.dataset.addRow;
-    const row = form.querySelector(`[data-row-template="${name}"]`).content.cloneNode(true);
-    if (form.matches('[data-model-settings]')) [...row.children].forEach(item => { item.dataset.modelAdded = ''; });
-    const first = row.querySelector('input');
-    const rows = form.querySelector(`[data-${name}-rows]`), anchor = rows.querySelector(':scope > [data-row-anchor]');
-    if (anchor) anchor.before(row); else rows.append(row);
-    first?.focus();
-  });
-  const update = () => { document.querySelectorAll('[data-hardware]').forEach(box => updateHardware(box)); updateParallel(); };
-  document.addEventListener('reset', event => {
-    event.target.querySelectorAll('[data-adapter-removed]').forEach(row => { row.hidden = false; delete row.dataset.adapterRemoved; });
-    queueMicrotask(update);
-  });
+  const update = () => document.querySelectorAll('[data-hardware]').forEach(box => updateHardware(box));
+  document.addEventListener('reset', () => queueMicrotask(update));
   document.addEventListener('htmx:afterSwap', update);
   update();
 })();

@@ -1,14 +1,14 @@
 """Parallel form controls, saved server flags and the effective request context window."""
 
 import pytest
-import re
 from starlette.testclient import TestClient
 
 from weightroom.model_settings import PARALLEL_FLAGS, UNUSABLE_MODEL_FLAGS, parallel_fields, usable_model_flags
 from loadcoach.models import Models, request_context
 from loadcoach.runner import command_line
 from test_app import add_user, fake_llama_server, gateway, gguf, model  # noqa: F401
-from test_weightroom import add_model, desk, sign_in  # noqa: F401
+from model_form import Form
+from test_weightroom import add_model, change_model, desk, model_view, sign_in  # noqa: F401
 
 
 def test_parallel_fields_start_with_the_training_limit_and_read_existing_settings():
@@ -36,13 +36,11 @@ def test_rendered_placement_control_preserves_legacy_mode_on_unrelated_save(desk
     sign_in(browser, "jordan")
     file = gguf(tmp_path / "placement.gguf")
     Models(str(tmp_path / "loadcoach.db")).put("placement", {"flags":{"model":file,"ctx-size":2048}, **({"gpus":expected} if expected is not None else {})})
-    shown = browser.get("/models/placement").text
-    assert 'name="placement_controls" value="yes"' in shown
-    control = re.search(rf'<input[^>]+name="{field}"[^>]+>', shown)
-    assert control and " checked" in control.group()
-    value = re.search(r'value="([^"]+)"', control.group()).group(1)
+    shown = dict(Form(model_view(browser, "/models/placement")).fields)
+    assert shown["placement_controls"] == "yes"
+    value = shown[field]
     form = {"do": "save", "file": file, "ctx": "4096", "placement_controls": "yes", "gpu": "yes", field: value}
-    saved = browser.post("/models/placement", data=form)
+    saved = change_model(browser, "/models/placement", form)
     assert saved.status_code == 200 and "Saved." in saved.text
     kept = Models(str(tmp_path / "loadcoach.db")).stored("placement")
     assert kept["flags"]["ctx-size"] == 4096
@@ -54,15 +52,15 @@ def test_legacy_gpu_count_can_switch_to_auto_pinned_or_cpu(desk, tmp_path):
     sign_in(browser, "jordan")
     file = gguf(tmp_path / "placement-switch.gguf")
     Models(str(tmp_path / "loadcoach.db")).put("switch", {"flags":{"model":file,"ctx-size":2048},"gpus":1})
-    shown = browser.get("/models/switch").text
-    assert 'name="keep_gpu_count" value="1"' in shown and 'name="gpu_card" value="A"' in shown
+    view = model_view(browser, "/models/switch")
+    assert ["keep_gpu_count", "1"] in Form(view).fields and "A" in view["columns"][0]["cards"]
     base = {"do": "save", "file": file, "ctx": "2048", "placement_controls": "yes", "gpu": "yes"}
     kept = Models(str(tmp_path / "loadcoach.db"))
-    assert browser.post("/models/switch", data=base).status_code == 200
+    assert change_model(browser, "/models/switch", base).status_code == 200
     assert kept.stored("switch")["gpus"] == "any"
-    assert browser.post("/models/switch", data={**base, "gpu_card": "A"}).status_code == 200
+    assert change_model(browser, "/models/switch", {**base, "gpu_card": "A"}).status_code == 200
     assert kept.stored("switch")["gpus"] == ["A"]
-    assert browser.post("/models/switch", data={**base, "gpu": "", "cpu": "yes"}).status_code == 200
+    assert change_model(browser, "/models/switch", {**base, "gpu": "", "cpu": "yes"}).status_code == 200
     assert kept.stored("switch")["gpus"] == 0
 
 
@@ -83,31 +81,31 @@ def test_parallel_model_fields_save_validate_and_remove_the_server_flags(desk, t
     sign_in(browser, "jordan")
     file = gguf(tmp_path / "parallel.gguf", general__architecture="tiny", tiny__context_length=4000)
     add_model(browser, name="one", file=file, ctx="8000", cards="1")
-    shown = browser.get("/models/one").text
-    assert 'aria-label="requests at once" data-parallel-field disabled' in shown
-    assert 'name="parallel_context" type="number" min="0" step="1" class="form-control form-control-sm" value="4000"' in shown
+    shown = model_view(browser, "/models/one")["columns"][0]["parallel"]
+    assert shown == {"enabled": False, "count": 2, "shared": True, "context": 4000}  # its fields start disabled
     form = {"do": "save", "file": file, "ctx": "8000", "cards": "1", "parallel_controls": "yes",
             "parallel_enabled": "yes", "parallel_count": "2", "parallel_shared": "yes", "parallel_context": "4000"}
-    saved = browser.post("/models/one", data=form)
+    saved = change_model(browser, "/models/one", form)
     assert saved.status_code == 200 and "Saved." in saved.text
     kept = Models(str(tmp_path / "loadcoach.db"))
     flags = kept.stored("one")["flags"]
     assert flags == {"model": file, "ctx-size": 8000, "parallel": 2, "kv-unified": True, "kv-unified-per-slot": 4000}
-    assert 'data-parallel-switch checked' in saved.text and 'name="flag" class="form-control" value="parallel"' not in saved.text
+    view = model_view(browser, "/models/one")
+    assert view["columns"][0]["parallel"]["enabled"] and ["flag", "parallel"] not in Form(view).fields
     command = command_line("llama-server", 9999, flags, ("A",))
     assert command[command.index("--parallel") + 1] == "2"
     assert "--kv-unified" in command and command[command.index("--kv-unified-per-slot") + 1] == "4000"
     for field, bad in (("parallel_count", "0"), ("parallel_count", "1.5"), ("parallel_context", "-1"), ("parallel_context", "oops")):
-        refused = browser.post("/models/one", data={**form, field: bad})
-        assert refused.status_code == 400
+        refused = change_model(browser, "/models/one", {**form, field: bad})
+        assert refused.status_code == 422
         assert kept.stored("one")["flags"] == flags
     # A disabled section cannot be bypassed with a hand-typed raw flag row.
     off = {key: value for key, value in form.items() if key != "parallel_enabled"}
-    assert browser.post("/models/one", data={**off, "flag": "parallel", "value": "8"}).status_code == 200
+    assert change_model(browser, "/models/one", {**off, "flag": "parallel", "value": "8"}).status_code == 200
     assert not set(PARALLEL_FLAGS) & kept.get("one")["flags"].keys()
     # Separate slots remain available through the shared-pool checkbox.
     split = {key: value for key, value in form.items() if key != "parallel_shared"}
-    assert browser.post("/models/one", data=split).status_code == 200
+    assert change_model(browser, "/models/one", split).status_code == 200
     assert kept.stored("one")["flags"]["kv-unified"] is False
 
 
@@ -121,9 +119,9 @@ def test_disabling_parallel_also_suppresses_inherited_model_defaults(desk, tmp_p
     assert native.post("/loadcoach/settings/loadcoach?node=compute", json={"model_defaults": defaults}, headers=headers).status_code == 200
     file = gguf(tmp_path / "inherited.gguf")
     add_model(browser, name="inherited", file=file, ctx="8000", cards="1")
-    assert 'data-parallel-switch checked' in browser.get("/models/inherited").text
-    saved = browser.post("/models/inherited", data={"do": "save", "file": file, "ctx": "8000", "cards": "1", "parallel_controls": "yes"})
-    assert saved.status_code == 200 and 'aria-label="requests at once" data-parallel-field disabled' in saved.text
+    assert model_view(browser, "/models/inherited")["columns"][0]["parallel"]["enabled"]
+    saved = change_model(browser, "/models/inherited", {"do": "save", "file": file, "ctx": "8000", "cards": "1", "parallel_controls": "yes"})
+    assert saved.status_code == 200 and not model_view(browser, "/models/inherited")["columns"][0]["parallel"]["enabled"]
     effective = Models(str(tmp_path / "loadcoach.db"), defaults).get("inherited")
     assert not set(PARALLEL_FLAGS) & effective["flags"].keys()
     line = command_line("llama-server", 9999, effective["flags"], ("A",))
@@ -132,7 +130,7 @@ def test_disabling_parallel_also_suppresses_inherited_model_defaults(desk, tmp_p
     assert not {"--" + flag for flag in PARALLEL_FLAGS if flag != "parallel"} & set(line)
     negative_defaults = {"parallel": 2, "no-kv-unified": True, "kv-unified-per-slot": 4000}
     assert native.post("/loadcoach/settings/loadcoach?node=compute", json={"model_defaults": negative_defaults}, headers=headers).status_code == 200
-    enabled = browser.post("/models/inherited", data={"do": "save", "file": file, "ctx": "8000", "cards": "1", "parallel_controls": "yes",
+    enabled = change_model(browser, "/models/inherited", {"do": "save", "file": file, "ctx": "8000", "cards": "1", "parallel_controls": "yes",
                            "parallel_enabled": "yes", "parallel_count": "2", "parallel_shared": "yes", "parallel_context": "4000"})
     assert enabled.status_code == 200
     effective = Models(str(tmp_path / "loadcoach.db"), negative_defaults).get("inherited")

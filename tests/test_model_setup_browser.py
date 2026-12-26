@@ -33,7 +33,8 @@ def test_preset_workflow_in_browser(setup_desk, tmp_path, width):
         page.get_by_role("button", name="Edit Context and requests", exact=True).click()
         page.locator("#ctx").fill("4096")
         page.locator("#preset-name").fill("Daily <safe>")
-        page.evaluate("async () => { await htmx.ajax('GET', '/strip', {target: '#strip', swap: 'innerHTML'}); }")
+        with page.expect_response(lambda response: 'part=state' in response.url, timeout=8000):
+            pass  # the model's state reads itself again, and the name keeps its focus
         playwright.expect(page.locator("#preset-name")).to_be_focused()
         page.locator("#preset-name").press("Enter")  # Enter in the name saves the preset, not the settings
         playwright.expect(page.get_by_text("Saved the preset Daily <safe>.", exact=True)).to_be_visible()
@@ -50,7 +51,7 @@ def test_preset_workflow_in_browser(setup_desk, tmp_path, width):
         playwright.expect(page.locator('#ctx')).to_have_value('4096')
         assert library.stored('second-quant') == other
         page.get_by_role('button', name='Save', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Saved.')  # with any warnings noted after it
+        playwright.expect(page.locator('#model-said')).to_contain_text('Saved.')  # with any warnings noted after it
         assert library.stored('second-quant')['flags']['model'] == str(other_file)
         assert library.stored('second-quant')['flags']['ctx-size'] == 4096
         assert library.stored('example') == original
@@ -58,7 +59,7 @@ def test_preset_workflow_in_browser(setup_desk, tmp_path, width):
         page.get_by_role('button', name='Presets', exact=True).click()
         page.get_by_role('button', name='Undo last change', exact=True).click()
         page.get_by_role('button', name='Are you sure? Undo last change', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Configuration restored.')
+        playwright.expect(page.locator('#model-said')).to_contain_text('Configuration restored.')
         assert library.stored('second-quant') == other
         page.get_by_role("button", name="Presets", exact=True).click()
         preset.get_by_role("button", name="Delete preset", exact=True).click()
@@ -88,11 +89,13 @@ def test_configuration_overview_preserves_drafts_across_groups_views_and_polling
         page.locator('#ctx').fill('4096')
         page.get_by_role('button', name='Edit Generation defaults', exact=True).click()
         page.locator('#generation-temp').fill('0.8')
-        for view in ('nodes', 'presets', 'facts', 'maintenance', 'configuration'):
-            page.locator(f'[data-model-view="{view}"]').click()
-            playwright.expect(page.locator(f'[data-model-panel="{view}"]')).to_be_visible()
+        views = page.get_by_role('group', name='Model workspace', exact=True)
+        for view, label in (('nodes', 'Compute nodes'), ('presets', 'Presets'), ('facts', 'File & benchmarks'), ('maintenance', 'Maintenance'), ('configuration', 'Configuration')):
+            views.get_by_role('button', name=label, exact=True).click()
+            playwright.expect(page.locator(f'#model-view-{view}')).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        page.evaluate("async () => { await htmx.ajax('GET', '/strip', {target: '#strip', swap: 'innerHTML'}); }")
+        with page.expect_response(lambda response: 'part=state' in response.url, timeout=8000):
+            pass  # the model's state reads itself again, and the draft stays
         playwright.expect(page.locator('#ctx')).to_have_value('4096')
         playwright.expect(page.locator('#generation-temp')).to_have_value('0.8')
         playwright.expect(page.locator('[data-model-dirty]')).to_contain_text('Unsaved changes')

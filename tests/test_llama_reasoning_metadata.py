@@ -1,12 +1,10 @@
 """Runtime-discovered template capabilities; no installed engine or GPU is used."""
 import asyncio
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 import pytest
-from jinja2 import Environment, FileSystemLoader
 
 from engines.llama_cpp.adapter import LlamaCpp
 from loadcoach.config import Config
@@ -116,26 +114,3 @@ def test_loaded_metadata_reaches_catalogues_and_identity_without_reinspection(fa
         identity = client.get("/loadcoach/me", headers=owner).json()
         assert identity["chat"]["models"]["example"]["chat_template_caps"] == observed["chat_template_caps"]
         assert calls == ["example"]
-
-
-def test_model_options_suggest_reported_levels_and_escape_them():
-    pages = Path(__file__).resolve().parents[1] / "weightroom" / "pages"
-    environment = Environment(loader=FileSystemLoader(pages), autoescape=True)
-    environment.filters["shown"] = str
-    template = environment.get_template("engines/llama_cpp/model_matrix.html")
-    showing = {"flags": {"model": "m.gguf", "ctx-size": 2048}, "adapters": {}}
-    column = {"machine": "compute", "selected": True, "name": "example", "logical": "example", "model_id": "", "enabled": True,
-              "state": "ready", "showing": showing, "cards": [], "prefix": "", "idp": "", "on": "", "link": "#",
-              "parallel": {"enabled": False, "count": 2, "context": 2048}, "suggestions": []}
-    rendered = template.render(model={"name": "example", "chat_template_caps": {"reasoning_effort_levels": ["brief", "<future>"]}},
-        showing=showing, columns=[column], engine_schema={"label": "llama.cpp"},
-        global_flags=[], unusable_flags=[], every={"ours": [], "flags": [], "why": ""}, known={"defaults": {}},
-        part_choice=lambda *args: "", selected_node="compute")
-    effort = rendered.split('id="generation-reasoning-effort"', 1)[1].split('</select>', 1)[0]
-    assert '<option value="brief">Brief</option>' in effort and '<option value="high">High</option>' in effort  # reported levels join the usual ones
-    assert '&lt;future&gt;' in effort and '<future>' not in effort
-    rendered = environment.get_template("model_reasoning.html").render(
-        model={"chat_template_caps": {"reasoning_effort_levels": ["brief", "<future>"]}}, selected_node="compute")
-    assert '<option value="brief">' in rendered
-    assert '&lt;future&gt;' in rendered and '<future>' not in rendered
-    assert 'include "model_reasoning.html"' in (pages / "model_state.html").read_text()

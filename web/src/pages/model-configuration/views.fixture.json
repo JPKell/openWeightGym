@@ -1,0 +1,515 @@
+{
+ "llm": {
+  "name": "language",
+  "node": "compute",
+  "model": {
+   "name": "language",
+   "model_id": "model_94749d9a85a23000bebdcaae659762c5",
+   "gpus": 1,
+   "flags": {
+    "model": "/models/llm/language.gguf",
+    "ctx-size": 8192
+   },
+   "engine": "llama_cpp",
+   "capabilities": {
+    "version": 1,
+    "chat": true,
+    "streaming": true,
+    "embeddings": false,
+    "tokenize": true,
+    "raw_completion": true,
+    "prompt_rendering": true,
+    "images": false,
+    "json_schema": true,
+    "adapters": true,
+    "native_probes": true
+   },
+   "host_ram_budget_mib": 0,
+   "family": null,
+   "resident_measurements": [],
+   "loadout_profile": null,
+   "size": 107,
+   "order": 10,
+   "loaded": null,
+   "cards": [],
+   "stale": false,
+   "fingerprint": null,
+   "sha256": null,
+   "placement_gpus": 1,
+   "layout_measurements": [],
+   "measured": null,
+   "image_profile": null,
+   "context_loaded": null,
+   "measurements": [],
+   "running": 0,
+   "waiting": 0,
+   "last_used": null,
+   "machine": "compute",
+   "enabled": true,
+   "logical_id": "",
+   "machines": [
+    "compute"
+   ],
+   "locations": [
+    {
+     "name": "language",
+     "model_id": "model_94749d9a85a23000bebdcaae659762c5",
+     "gpus": 1,
+     "flags": {
+      "model": "/models/llm/language.gguf",
+      "ctx-size": 8192
+     },
+     "engine": "llama_cpp",
+     "capabilities": {
+      "version": 1,
+      "chat": true,
+      "streaming": true,
+      "embeddings": false,
+      "tokenize": true,
+      "raw_completion": true,
+      "prompt_rendering": true,
+      "images": false,
+      "json_schema": true,
+      "adapters": true,
+      "native_probes": true
+     },
+     "host_ram_budget_mib": 0,
+     "family": null,
+     "resident_measurements": [],
+     "loadout_profile": null,
+     "size": 107,
+     "order": 10,
+     "loaded": null,
+     "cards": [],
+     "stale": false,
+     "fingerprint": null,
+     "sha256": null,
+     "placement_gpus": 1,
+     "layout_measurements": [],
+     "measured": null,
+     "image_profile": null,
+     "context_loaded": null,
+     "measurements": [],
+     "running": 0,
+     "waiting": 0,
+     "last_used": null,
+     "machine": "compute",
+     "enabled": true
+    }
+   ]
+  },
+  "build": "",
+  "file_href": "/file?path=/models/llm/language.gguf",
+  "scores": {
+   "benchmarks": [
+    {
+     "id": "speed",
+     "name": "Speed",
+     "score_unit": "tokens/s",
+     "kpis": [
+      [
+       "prompt_tokens_per_second",
+       "Read",
+       "tokens/s"
+      ],
+      [
+       "generation_tokens_per_second",
+       "Write",
+       "tokens/s"
+      ],
+      [
+       "ttft_seconds",
+       "First token",
+       "s"
+      ],
+      [
+       "request_seconds",
+       "Request time",
+       "s"
+      ],
+      [
+       "peak_gpu_mib",
+       "Peak GPU memory",
+       "MiB"
+      ],
+      [
+       "input_tokens",
+       "Input",
+       "tokens"
+      ],
+      [
+       "output_tokens",
+       "Output",
+       "tokens"
+      ],
+      [
+       "repetitions",
+       "Repetitions",
+       "count"
+      ]
+     ]
+    },
+    {
+     "id": "load",
+     "name": "Load time",
+     "score_unit": "1/s",
+     "kpis": [
+      [
+       "load_seconds",
+       "Load time",
+       "s"
+      ],
+      [
+       "context_tokens",
+       "Context",
+       "tokens"
+      ],
+      [
+       "peak_gpu_mib",
+       "Peak GPU memory",
+       "MiB"
+      ],
+      [
+       "peak_ram_mib",
+       "Peak resident RAM",
+       "MiB"
+      ],
+      [
+       "repetitions",
+       "Repetitions",
+       "count"
+      ]
+     ]
+    }
+   ],
+   "results": {},
+   "chosen": "load",
+   "unscored": ""
+  },
+  "may_manage": true,
+  "offline": [],
+  "kind": "llm",
+  "engine": {
+   "id": "llama_cpp",
+   "label": "llama.cpp"
+  },
+  "columns": [
+   {
+    "machine": "compute",
+    "selected": true,
+    "name": "language",
+    "logical": "language",
+    "model_id": "model_94749d9a85a23000bebdcaae659762c5",
+    "enabled": true,
+    "state": "unknown",
+    "showing": {
+     "engine": "llama_cpp",
+     "flags": {
+      "model": "/models/llm/language.gguf",
+      "ctx-size": 8192
+     },
+     "gpus": 1,
+     "order": 10
+    },
+    "cards": [
+     "A",
+     "B"
+    ],
+    "defaults": {
+     "flash-attn": "on"
+    },
+    "prefix": "",
+    "idp": "",
+    "on": "",
+    "link": "/models/language?node=compute",
+    "parallel": {
+     "enabled": false,
+     "count": 2,
+     "shared": true,
+     "context": 8192
+    },
+    "suggestions": [
+     {
+      "flag": "gpu-layers",
+      "value": "all",
+      "why": "Left out, llama-server puts as much of the model on its cards as it finds room for and leaves the rest to the processor, which is many times slower, without a word. With all, a model that does not fit refuses to load, and says so. The speed benchmarks refuse a model without it."
+     }
+    ]
+   }
+  ],
+  "targets": [],
+  "parts": [],
+  "told": {
+   "path": "/models/llm/language.gguf",
+   "size": 107,
+   "facts": {
+    "what": "model",
+    "architecture": "qwen",
+    "trained_context": 8192,
+    "chat_template": false,
+    "takes_tools": false,
+    "takes_images": false,
+    "thinking_switch": false
+   },
+   "metadata": {
+    "general.architecture": "qwen",
+    "qwen.context_length": "8192"
+   }
+  },
+  "unread": "",
+  "every": {
+   "flags": [],
+   "ours": [],
+   "why": "llama-server --help could not be run: [Errno 2] No such file or directory: 'llama-server'"
+  },
+  "setup": {
+   "presets": [],
+   "preset_group": {
+    "key": "file:fccac4121ec79e216f87fe51fd1a635a7e5d8bf7cc1202c45cfdd9010ca36a95",
+    "name": "language.gguf",
+    "basis": "file"
+   },
+   "undo": null,
+   "can_undo": false
+  },
+  "measure": {
+   "nodes": [
+    "compute"
+   ],
+   "busy": false
+  },
+  "global_flags": [
+   "adaptive-decay",
+   "adaptive-target",
+   "chat-template",
+   "chat-template-file",
+   "chat-template-kwargs",
+   "dry-allowed-length",
+   "dry-base",
+   "dry-multiplier",
+   "dry-penalty-last-n",
+   "dry-sequence-breaker",
+   "dynatemp-exp",
+   "dynatemp-range",
+   "frequency-penalty",
+   "grammar",
+   "grammar-file",
+   "ignore-eos",
+   "jinja",
+   "json-schema",
+   "logit-bias",
+   "min-p",
+   "mirostat",
+   "mirostat-ent",
+   "mirostat-lr",
+   "n-predict",
+   "penalize-nl",
+   "predict",
+   "presence-penalty",
+   "reasoning",
+   "reasoning-budget",
+   "reasoning-effort",
+   "reasoning-format",
+   "repeat-last-n",
+   "repeat-penalty",
+   "samplers",
+   "sampling-seq",
+   "seed",
+   "temp",
+   "temperature",
+   "top-k",
+   "top-n-sigma",
+   "top-p",
+   "typical",
+   "typical-p",
+   "xtc-probability",
+   "xtc-threshold"
+  ],
+  "unusable_flags": [
+   "api-key",
+   "api-key-file",
+   "api-prefix",
+   "cache-list",
+   "completion-bash",
+   "docker-repo",
+   "help",
+   "hf-file",
+   "hf-repo",
+   "hf-token",
+   "list-devices",
+   "model-url",
+   "models-autoload",
+   "models-dir",
+   "models-max",
+   "models-preset",
+   "ssl-cert-file",
+   "ssl-key-file",
+   "version"
+  ],
+  "loaded": false
+ },
+ "media": {
+  "name": "picture",
+  "node": "compute",
+  "model": {
+   "name": "picture",
+   "model_id": "model_14b2c081f3264a9546eaf8b0b779d447",
+   "engine": "sdcpp",
+   "flags": {
+    "model": "/models/picture.safetensors"
+   },
+   "sdcpp": {
+    "family": "sdxl",
+    "kind": "image"
+   },
+   "capabilities": {
+    "version": 1,
+    "chat": false,
+    "streaming": false,
+    "embeddings": false,
+    "tokenize": false,
+    "raw_completion": false,
+    "prompt_rendering": false,
+    "images": false,
+    "tools": false,
+    "image_generation": true,
+    "image_editing": true,
+    "image_streaming": true,
+    "adapters": true,
+    "native_probes": false,
+    "load_probes": true,
+    "masks": true
+   },
+   "host_ram_budget_mib": 8192,
+   "family": null,
+   "resident_measurements": [],
+   "loadout_profile": "e0752c50b1f63dabcbf4a43371fbee3a79f6eaad86c27724eacc77931e25520b",
+   "size": null,
+   "order": 10,
+   "loaded": null,
+   "cards": [],
+   "stale": false,
+   "fingerprint": null,
+   "sha256": null,
+   "placement_gpus": 1,
+   "layout_measurements": [],
+   "measured": null,
+   "image_profile": null,
+   "context_loaded": null,
+   "measurements": [],
+   "running": 0,
+   "waiting": 0,
+   "last_used": null,
+   "machine": "compute",
+   "enabled": true,
+   "logical_id": "",
+   "machines": [
+    "compute"
+   ],
+   "locations": [
+    {
+     "name": "picture",
+     "model_id": "model_14b2c081f3264a9546eaf8b0b779d447",
+     "engine": "sdcpp",
+     "flags": {
+      "model": "/models/picture.safetensors"
+     },
+     "sdcpp": {
+      "family": "sdxl",
+      "kind": "image"
+     },
+     "capabilities": {
+      "version": 1,
+      "chat": false,
+      "streaming": false,
+      "embeddings": false,
+      "tokenize": false,
+      "raw_completion": false,
+      "prompt_rendering": false,
+      "images": false,
+      "tools": false,
+      "image_generation": true,
+      "image_editing": true,
+      "image_streaming": true,
+      "adapters": true,
+      "native_probes": false,
+      "load_probes": true,
+      "masks": true
+     },
+     "host_ram_budget_mib": 8192,
+     "family": null,
+     "resident_measurements": [],
+     "loadout_profile": "e0752c50b1f63dabcbf4a43371fbee3a79f6eaad86c27724eacc77931e25520b",
+     "size": null,
+     "order": 10,
+     "loaded": null,
+     "cards": [],
+     "stale": false,
+     "fingerprint": null,
+     "sha256": null,
+     "placement_gpus": 1,
+     "layout_measurements": [],
+     "measured": null,
+     "image_profile": null,
+     "context_loaded": null,
+     "measurements": [],
+     "running": 0,
+     "waiting": 0,
+     "last_used": null,
+     "machine": "compute",
+     "enabled": true
+    }
+   ]
+  },
+  "build": "",
+  "file_href": "",
+  "scores": {
+   "benchmarks": [
+    {
+     "id": "load",
+     "name": "Load time",
+     "score_unit": "1/s",
+     "kpis": [
+      [
+       "load_seconds",
+       "Load time",
+       "s"
+      ],
+      [
+       "context_tokens",
+       "Context",
+       "tokens"
+      ],
+      [
+       "peak_gpu_mib",
+       "Peak GPU memory",
+       "MiB"
+      ],
+      [
+       "peak_ram_mib",
+       "Peak resident RAM",
+       "MiB"
+      ],
+      [
+       "repetitions",
+       "Repetitions",
+       "count"
+      ]
+     ]
+    }
+   ],
+   "results": {},
+   "chosen": "load",
+   "unscored": ""
+  },
+  "may_manage": true,
+  "offline": [],
+  "kind": "multimedia",
+  "profile": {
+   "family": "sdxl",
+   "kind": "image"
+  },
+  "global_options": {},
+  "targets": []
+ }
+}

@@ -7,7 +7,8 @@ from loadcoach.config import load_config
 from loadcoach.models import Models, check_model
 from loadcoach.settings import Changes
 from test_app import fake_cards, fake_llama_server, gateway, in_an_empty_folder, model  # noqa: F401
-from test_weightroom import add_model, desk, sign_in  # noqa: F401
+from model_form import Form
+from test_weightroom import add_model, change_model, desk, model_view, sign_in  # noqa: F401
 
 
 def test_detection_has_no_fixed_card_count_and_exclusions_survive_restart(tmp_path, monkeypatch, fake_llama_server):
@@ -82,14 +83,14 @@ def test_cards_page_permissions_and_model_settings_round_trip(desk, tmp_path):
     assert add_model(browser, name="one", file=str(file), ctx="2048", cards="any", allow_split="yes").status_code == 201
     saved = Models(str(tmp_path / "loadcoach.db")).stored("one")
     assert saved["gpus"] == "any" and saved["allow_split"] is True
-    shown = browser.get("/models/one").text
-    assert "Allow split across GPUs" in shown and 'id="placement-cpu"' in shown and 'id="placement-gpu"' in shown and 'id="allow-split"' in shown
-    browser.post("/models/one", data={"do": "save", "file": str(file), "ctx": "2048", "placement_controls": "yes", "cpu": "yes"})
+    shown = Form(model_view(browser, "/models/one")).fields
+    assert ["placement_controls", "yes"] in shown and ["gpu", "yes"] in shown and ["allow_split", "yes"] in shown
+    change_model(browser, "/models/one", {"do": "save", "file": str(file), "ctx": "2048", "placement_controls": "yes", "cpu": "yes"})
     assert Models(str(tmp_path / "loadcoach.db")).stored("one")["gpus"] == 0
-    browser.post("/models/one", data={"do": "save", "file": str(file), "ctx": "2048", "placement_controls": "yes", "gpu": "yes"})
+    change_model(browser, "/models/one", {"do": "save", "file": str(file), "ctx": "2048", "placement_controls": "yes", "gpu": "yes"})
     assert Models(str(tmp_path / "loadcoach.db")).stored("one")["gpus"] == "any"
     assert not Models(str(tmp_path / "loadcoach.db")).stored("one").get("allow_split")
-    browser.post("/models/one", data={"do": "save", "file": str(file), "ctx": "2048", "placement_controls": "yes", "gpu": "yes", "gpu_card": ["A", "B"]})
+    change_model(browser, "/models/one", {"do": "save", "file": str(file), "ctx": "2048", "placement_controls": "yes", "gpu": "yes", "gpu_card": ["A", "B"]})
     saved = Models(str(tmp_path / "loadcoach.db")).stored("one")
     assert saved["gpus"] == ["A", "B"] and saved["allow_split"] is True
 

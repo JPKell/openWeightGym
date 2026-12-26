@@ -9,6 +9,7 @@ import { Backups } from './pages/Backups';
 import { BackupPreview } from './pages/BackupPreview';
 import { CloudApis } from './pages/CloudApis';
 import { Models } from './pages/Models';
+import { ModelConfiguration } from './pages/ModelConfiguration';
 import { Roles } from './pages/Roles';
 import { Apps } from './pages/Apps';
 import { Batches } from './pages/Batches';
@@ -112,11 +113,14 @@ export const ACCOUNT = /^\/users\/[a-z0-9][a-z0-9._-]{0,63}$/;
 export const GROUP = /^\/groups\/[a-z0-9][a-z0-9._-]{0,63}$/;
 /** One backup's restore preview (weightroom/web_console.py `BACKUP`). */
 export const BACKUP = /^\/backups\/[0-9]{8}T[0-9]{6}Z-(?:[a-f0-9]{6}|[a-f0-9]{24})$/;
+/** One model's Configuration page (weightroom/web_console.py `MODEL`): every address under /models/ but the studios'. */
+export const MODEL = /^\/models\/(?!(?:images|audio|video|image-workflows)(?:\/|$)).+$/;
 
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */
 export function pageFor(path: string): ComponentType | null {
   const plain = path.replace(/\/+$/, '') || '/';
   return ROUTES[plain] ?? (CONVERSATION.test(plain) ? Chat : TELEMETRY_HOST.test(plain) ? Telemetry
     : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse
-      : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : BACKUP.test(plain) ? BackupPreview : PLUGIN.test(plain) ? Plugins : null);
+      : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : BACKUP.test(plain) ? BackupPreview : PLUGIN.test(plain) ? Plugins
+        : MODEL.test(plain) ? ModelConfiguration : null);
 }

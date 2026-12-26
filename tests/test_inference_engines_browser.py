@@ -31,10 +31,9 @@ def test_engine_model_selection_and_pending_node_settings_in_browser(desk, tmp_p
         page.locator("#ctx").fill("2048")
         assert page.locator("#cards, #allow-split").count() == 0
         page.get_by_role("button", name="Add model", exact=True).click()
-        page.get_by_role('link',name='Open model',exact=True).click(timeout=10000)
-        # The ASGI bridge follows redirects internally; HTTP tests cover their URLs.
+        page.get_by_role('link',name='Open model',exact=True).click(timeout=10000)  # once its files are verified
         playwright.expect(page.get_by_role("heading", name="engine-example", exact=True)).to_be_visible()
-        assert page.locator('form[action="/models/engine-example?node=compute"][data-model-settings]').count() == 1
+        assert page.locator("form#model-settings[data-model-settings]").count() == 1
         playwright.expect(page.locator('[name="engine"]')).to_have_value("llama_cpp")
         assert library.stored("engine-example")["engine"] == "llama_cpp"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -82,7 +81,7 @@ def test_strata_selection_renders_its_own_fields_and_node_settings(desk, tmp_pat
         page.get_by_role('link',name='Open model',exact=True).click(timeout=10000)
         playwright.expect(page.get_by_role("heading", name="strata-example", exact=True)).to_be_visible()
         playwright.expect(page.locator("#tokenizer")).to_have_value(str(tokenizer))
-        assert page.locator("#placement-cpu").count() == page.locator("#allow-split").count() == 0
+        assert page.locator("[name=placement_controls], [name=cpu]").count() == page.locator("#allow-split").count() == 0
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.goto("http://console.test/compute-nodes?machine=compute")
         strata = page.get_by_role("form", name="Strata engine settings")

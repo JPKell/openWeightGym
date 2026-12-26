@@ -20,7 +20,8 @@ from loadcoach.models import Models, flags_in
 from loadcoach.runner import Runner, Server, Ticket
 from test_app import add_user, alive, fake_llama_server, gateway, in_an_empty_folder, model, wait_for_status  # noqa: F401
 from test_postgresql import postgres  # noqa: F401
-from test_weightroom import desk, gguf, sign_in  # noqa: F401
+from model_form import Form
+from test_weightroom import change_model, desk, gguf, sign_in  # noqa: F401
 
 
 HELP = """----- setup test params -----
@@ -414,26 +415,27 @@ def test_existing_editor_saves_presets_loads_them_and_undoes(setup_desk, tmp_pat
     sign_in(browser, "jordan")
     form = {"file": settings["flags"]["model"], "ctx": "4096", "cards": "0"}
     # Save preset keeps what is typed as a preset and leaves the model as it was. A name is needed, and an existing one is replaced only when asked.
-    assert "Give the preset a name." in browser.post("/models/example", data={**form, "do": "save-preset", "preset": " "}).text
-    saved = browser.post("/models/example", data={**form, "do": "save-preset", "preset": "Daily"})
-    assert saved.status_code == 200 and "Saved the preset Daily." in saved.text
+    nameless = change_model(browser, "/models/example", form, do="save-preset", preset=" ")
+    assert nameless.status_code == 422 and nameless.json()["error"]["message"] == "Give the preset a name."
+    saved = change_model(browser, "/models/example", form, do="save-preset", preset="Daily")
+    assert saved.status_code == 200 and saved.json()["said"] == "Saved the preset Daily."
     assert len(library.presets("example")) == 1 and library.stored("example") == settings
-    again = browser.post("/models/example", data={**form, "do": "save-preset", "preset": "Daily"})
-    assert again.status_code == 400 and "That preset exists" in again.text
-    assert browser.post("/models/example", data={**form, "do": "save-preset", "preset": "Daily", "replace": "on"}).status_code == 200
+    again = change_model(browser, "/models/example", form, do="save-preset", preset="Daily")
+    assert again.status_code == 422 and "That preset exists" in again.json()["error"]["message"]
+    assert change_model(browser, "/models/example", form, do="save-preset", preset="Daily", replace="on").status_code == 200
     # Load preset fills the settings in without saving them.
-    loaded = browser.post("/models/example", data={"do": "load-preset", "preset": "Daily"})
-    assert "Loaded the preset Daily. Save to apply it." in loaded.text and 'id="ctx" name="ctx" class="form-control" value="4096"' in loaded.text
-    assert library.stored("example") == settings and "Configuration preview" not in loaded.text
+    loaded = change_model(browser, "/models/example", do="load-preset", preset="Daily").json()
+    assert loaded["said"] == "Loaded the preset Daily. Save to apply it." and loaded["view"]["loaded"]
+    assert ["ctx", "4096"] in Form(loaded["view"]).fields and library.stored("example") == settings
     # Save applies at once, with an undo.
-    applied = browser.post("/models/example", data={**form, "do": "save-settings"})
-    assert "Saved." in applied.text and library.stored("example")["flags"]["ctx-size"] == 4096
-    assert "No changes to save." in browser.post("/models/example", data={**form, "do": "save-settings"}).text
+    applied = change_model(browser, "/models/example", form, do="save-settings")
+    assert applied.json()["said"].startswith("Saved.") and library.stored("example")["flags"]["ctx-size"] == 4096
+    assert change_model(browser, "/models/example", form, do="save-settings").json()["said"].startswith("No changes to save.")
     undo = library.setup_undo("example")["receipt"]
-    assert "Configuration restored" in browser.post("/models/example", data={"do": "undo", "undo": undo}).text
+    assert change_model(browser, "/models/example", do="undo", undo=undo).json()["said"].startswith("Configuration restored")
     assert library.stored("example") == settings and library.setup_undo("example") is None
-    assert "Preset deleted" in browser.post("/models/example", data={"do": "delete-preset", "preset": "Daily"}).text
-    assert browser.post("/models/example", data={"do": "delete-preset", "preset": "Daily"}, headers={"Origin": "https://elsewhere.test"}).status_code == 403
+    assert change_model(browser, "/models/example", do="delete-preset", preset="Daily").json()["said"] == "Preset deleted."
+    assert browser.post("/api/v1/models/example", json={"do": "delete-preset", "form": {"preset": ["Daily"]}}, headers={"Origin": "https://elsewhere.test"}).status_code == 403
     library.db.close()
 
 

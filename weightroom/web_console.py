@@ -96,14 +96,17 @@ GROUP = re.compile(r"/groups/[a-z0-9][a-z0-9._-]{0,63}")
 BACKUP = re.compile(r"/backups/[0-9]{8}T[0-9]{6}Z-(?:[a-f0-9]{6}|[a-f0-9]{24})")
 # One plugin's page and one of its instances' pages (web/src/routes.tsx `PLUGIN`): slugs as plugins/_sdk.py `SLUG`.
 PLUGIN = re.compile(r"/plugins/[a-z][a-z0-9_-]{0,47}(?:/instances/[a-z][a-z0-9_-]{0,47})?")
+# One model's Configuration page (web/src/routes.tsx `MODEL`): every address under /models/ but the studios'.
+MODEL = re.compile(r"/models/(?!(?:images|audio|video|image-workflows)(?:/|$)).+")
 
 
 def moved(path: str) -> bool:
     """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations, a host's
-    Telemetry, a request, a log entry, a stored response, an account, a group, a backup's restore preview, or a plugin or
-    one of its instances."""
+    Telemetry, a request, a log entry, a stored response, an account, a group, a backup's restore preview, a plugin or
+    one of its instances, or a model."""
     return path in MIGRATED or any(
-        pattern.fullmatch(path) for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE, ACCOUNT, GROUP, BACKUP, PLUGIN)
+        pattern.fullmatch(path)
+        for pattern in (CONVERSATION, TELEMETRY_HOST, REQUEST, LOG_ENTRY, RESPONSE, ACCOUNT, GROUP, BACKUP, PLUGIN, MODEL)
     )
 
 

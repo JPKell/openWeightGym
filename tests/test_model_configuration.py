@@ -9,7 +9,7 @@ from loadcoach.models import Models
 from test_console_browser import browser_context, playwright
 from test_model_matrix import Form, matrix  # noqa: F401
 from test_model_setup import desk, fake_llama_server, native, setup_desk, fixture_model  # noqa: F401
-from test_weightroom import sign_in
+from test_weightroom import change_model, model_view, sign_in
 from turnstile.model_configuration import GLOBAL_FLAGS
 from weightroom.app import read
 
@@ -29,11 +29,9 @@ def test_every_saved_setting_survives_an_unchanged_overview_save(matrix):
         if name == 'compute':
             model.update(gpus='any', allow_split=True)
     before = deepcopy(fleet.models)
-    response = browser.get('/models/qwen?node=compute')
-    assert response.status_code == 200
-    form = Form(response.text, 'data-model-settings')
-    saved = browser.post('/models/qwen?node=compute', data=form.data(do='save-settings'))
-    assert saved.status_code == 200 and 'No changes to save.' in saved.text
+    form = Form(model_view(browser, '/models/qwen?node=compute'))
+    saved = change_model(browser, '/models/qwen?node=compute', form.data(do='save-settings'))
+    assert saved.status_code == 200 and saved.json() == {'said': 'No changes to save.'}
     assert fleet.models == before
 
 
@@ -51,25 +49,21 @@ def test_embedding_box_owns_llama_cpps_embedding_flag():
 
 def test_embedding_box_sets_every_copy_from_the_model_page(matrix):
     browser, fleet = matrix
-    response = browser.get('/models/qwen?node=compute')
-    form = Form(response.text, 'data-model-settings')
+    form = Form(model_view(browser, '/models/qwen?node=compute'))
     assert ['embedding_controls', 'yes'] in form.fields and not any(name == 'embedding' for name, _ in form.fields)
-    assert 'name="embedding"' in response.text and '<code class="matrix-flag">--embedding</code>' in response.text
-    browser.post('/models/qwen?node=compute', data=form.data(do='save-settings', embedding='yes'))
+    change_model(browser, '/models/qwen?node=compute', form.data(do='save-settings', embedding='yes'))
     assert all(models['qwen']['flags'].get('embedding') is True for models in fleet.models.values())
-    response = browser.get('/models/qwen?node=compute')
-    assert ['embedding', 'yes'] in Form(response.text, 'data-model-settings').fields
-    browser.post('/models/qwen?node=compute', data=Form(response.text, 'data-model-settings').set('embedding', '').data(do='save-settings'))
+    form = Form(model_view(browser, '/models/qwen?node=compute'))
+    assert ['embedding', 'yes'] in form.fields
+    change_model(browser, '/models/qwen?node=compute', form.set('embedding', '').data(do='save-settings'))
     assert all('embedding' not in models['qwen']['flags'] for models in fleet.models.values())
 
 
 def test_every_shared_generation_setting_has_a_control_or_picker_option(matrix):
     browser, _ = matrix
-    response = browser.get('/models/qwen?node=compute')
-    form = Form(response.text, 'data-model-settings')
-    direct = {value for name, value in form.fields if name == 'flag'}
-    for flag in GLOBAL_FLAGS - direct:
-        assert f'<option value="{flag}">' in response.text, flag
+    view = model_view(browser, '/models/qwen?node=compute')
+    # Those without a box of their own are offered under Additional generation default, which lists every one.
+    assert set(view['global_flags']) == GLOBAL_FLAGS
 
 
 def test_null_override_is_explicit_and_can_be_removed():
@@ -78,6 +72,19 @@ def test_null_override_is_explicit_and_can_be_removed():
     assert settings_from(form, read)['flags'] == {'model': '/model.gguf', 'ctx-size': 4096, 'threads': None, 'temp': None}
     form.pop('suppress_flag')
     assert settings_from(form, read)['flags']['threads'] == 8
+
+
+def test_the_page_sends_the_fields_the_api_tests_build(matrix):
+    """The React form sends, in order, the fields `Form` builds from the view, so the save tests stand for the page."""
+    server, fleet = matrix
+    fleet.models['compute']['qwen']['adapters'] = {'style': {'file': '/compute/cache/a.gguf', 'scale': 0}}
+    fleet.models['rig']['qwen']['flags']['mmproj'] = None
+    with playwright.sync_playwright() as engine:
+        browser, page = browser_context(engine, server)
+        page.goto('http://console.test/models/qwen?node=compute')
+        sent = page.locator('#model-settings').evaluate('form => [...new FormData(form)]')
+        assert sent == Form(model_view(server, '/models/qwen?node=compute')).fields
+        browser.close()
 
 
 @pytest.mark.parametrize('width', [1440, 390, 320])
@@ -153,7 +160,7 @@ def test_new_shared_flags_save_and_discard_dynamic_rows(setup_desk, tmp_path):
         page.locator('[data-model-added] input[name="suppress_flag"]').uncheck()
         page.get_by_role('button', name='Done editing Advanced loading flags', exact=True).click()
         page.get_by_role('button', name='Save', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Saved.')
+        playwright.expect(page.locator('#model-said')).to_contain_text('Saved.')
         assert library.stored('example')['flags']['threads'] == 3
         browser.close()
     library.db.close()
@@ -180,7 +187,7 @@ def test_native_validation_reveals_a_hidden_editor_and_rejected_save_keeps_draft
         page.get_by_label('another flag', exact=True).fill('unknown-runtime-flag')
         page.get_by_label('its value', exact=True).fill('1')
         page.get_by_role('button', name='Save', exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('not advertised')
+        playwright.expect(page.locator('#model-said')).to_contain_text('not advertised')
         playwright.expect(page.locator('#ctx')).to_have_value('4096')
         playwright.expect(page.get_by_role('button', name='Discard changes', exact=True)).to_be_enabled()
         assert library.stored('example') == original

@@ -2699,8 +2699,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         body = await json_body(request)
         if body is None or not isinstance(body.get('fields'), dict):
             return suite_errors.error_response(400, 'bad_request', 'Send {"fields": {…}, "nodes": […], "artifact": {"path", "machine"}}.')
-        form: dict[str, list[str]] = {str(key): [str(one) for one in value] if isinstance(value, list) else [] if value is None or value is False
-                                      else ['yes' if value is True else str(value)] for key, value in body['fields'].items()}
+        # A box left unticked (false) or a field not given (null) is left out, as a browser leaves it out of a form.
+        form: dict[str, list[str]] = {str(key): [str(one) for one in value] if isinstance(value, list) else ['yes' if value is True else str(value)]
+                                      for key, value in body['fields'].items() if value is not None and value is not False}
         artifact = body.get('artifact')
         if artifact is not None:
             if not isinstance(artifact, dict) or not isinstance(artifact.get('path'), str) or not isinstance(artifact.get('machine'), str):
@@ -2732,22 +2733,20 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             return suite_errors.error_response(422, 'validation_failed', answer.json()["error"]["message"])
         return JSONResponse({'said': f"Added {name}. It can be asked for from now on.", 'href': node_model_address(request, name)}, status_code=201)
 
-    async def model_page(request: Request, person: Person, said: str = "", failed: bool = False, typed_in: dict | None = None,
-                         typed_nodes: dict | None = None) -> Response:
-        """Render one model's settings on every node that has a copy, and its retained benchmark evidence.
+    async def model_view(request: Request, person: Person, typed_in: dict | None = None, typed_nodes: dict | None = None) -> dict[str, Any] | Response:
+        """What a model's Configuration page shows of one model on the chosen node, for `GET /api/v1/models/NAME`: its
+        settings on every node that has a copy (one column each), what its file says, the flags its engine knows, its
+        presets, memory measuring and retained benchmark evidence. An image or audio model gives its read-only profile.
 
-        `typed_in` and `typed_nodes` hold what was typed, or a loaded preset, for this node and the others."""
+        `typed_in` and `typed_nodes` hold a loaded preset for this node and the others, shown instead of what is kept."""
         known = await all_models(request, person)
         if isinstance(known, Response):
-            return known
+            return suite_errors.error_response(known.status_code if known.status_code >= 400 else 502, 'dependency_unavailable', 'The model could not be read. Try again.')
         name = request.path_params["name"]
         model = next((one for one in known["models"] if one["name"] == name), None)
         if model is None:
-            return page(request, "refused.html", person, status=404, why=f"There is no model named {name}.")
+            return suite_errors.error_response(404, 'not_found', f"There is no model named {name}.")
         selected_node = node_named(person, request.query_params.get("node") or first_node(person))
-        if not request.query_params.get("node") and model.get("locations") and model["locations"][0]["machine"] != selected_node:
-            location = model["locations"][0]
-            return go(model_address(location["name"]) + "?node=" + quote(location["machine"]))
         logical_nodes = known.get("nodes") or {}  # each node's defaults and cards, when the catalogue is the logical one
         if request.query_params.get("node"):
             logical = await ask("GET", "/turnstile/models", person.key)
@@ -2758,9 +2757,11 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 model["locations"] = copies
                 logical_nodes = logical.json().get("nodes") or {}
         nodes = await ask("GET", "/turnstile/machines", person.key)
-        node_choices = nodes.json().get("machines", []) if nodes.is_success else []
+        node_choices = [{"name": one["name"], "state": one.get("state", "unknown")}
+                        for one in (nodes.json().get("machines", []) if nodes.is_success else [])]
+        file_href = file_address(model["flags"]["model"]) if model.get("size") is not None else ""
         if request.query_params.get("part") == "state":  # the top of the page asking for itself again
-            return page(request, "model_state.html", person, model=model, build=known.get("build"), address=lambda label: node_model_address(request, label), file_address=file_address)
+            return {"model": model, "build": known.get("build"), "file_href": file_href}
         # Prefer current measurements, retaining saved results when settings have changed.
         scored = await ask("GET", "/benchmarks", person.key)
         benchmarks = scored.json().get("definitions", [])
@@ -2774,29 +2775,33 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                       if node_named(person, run.get('location') or LEGACY) == selected_node
                       and (run.get('model_id') == model.get('model_id') if run.get('model_id') and model.get('model_id') else run['model'] == name)]
         results = latest_results(local_runs).get(name, {})
-        # The benchmark whose figures are shown: the one asked for, or the first this model has run, or the first there is.
+        # The benchmark whose figures are shown first: the first this model has run, or the first there is.
         ids = [bench["id"] for bench in benchmarks]
-        chosen = next((one for one in [request.query_params.get("benchmark"), *results] if one in ids), ids[0] if ids else "")
-        scores = {"benchmarks": benchmarks, "results": results, "chosen": chosen, "unscored": "" if scored.status_code == 200 else scored.json()["error"]["message"]}
-        if request.query_params.get("part") == "benchmark":  # a pill was pressed: the figures of that benchmark alone
-            return page(request, "model_benchmark.html", person, model=model, address=lambda label: node_model_address(request, label), **scores)
+        chosen = next((one for one in results if one in ids), ids[0] if ids else "")
+        scores = {"benchmarks": [{"id": bench["id"], "name": bench["name"], "score_unit": bench.get("score_unit", ""), "kpis": bench.get("kpis", [])}
+                                 for bench in benchmarks],
+                  "results": results, "chosen": chosen, "unscored": "" if scored.status_code == 200 else scored.json()["error"]["message"]}
+        common = {"name": name, "node": selected_node, "model": model, "build": known.get("build"), "file_href": file_href,
+                  "scores": scores, "may_manage": "manage-models" in person.can,
+                  "offline": list((person.me or {}).get("unavailable_machines") or [])}
         if multimedia:
             profile = model[model['engine']]
             model_profile = ({'family': 'whisper.cpp', 'kind': 'transcription', 'host_ram_mib': 8192, **profile}
                              if model['engine'] == 'whispercpp' else profile)
             global_keys = PROFILE_GLOBALS[model['engine']]
-            return page(request, 'multimedia_model.html', person, model=model, selected_node=selected_node,
-                        node_choices=node_choices, installation=None, model_profile=model_profile, global_options={key: profile[key] for key in global_keys if key in profile},
-                        node_options={key: value for key, value in profile.items() if key not in global_keys},
-                        said=said or request.query_params.get('said',''), failed=failed, status=400 if failed else 200,
-                        address=lambda label: node_model_address(request,label), file_address=file_address, **scores)
-        # What the form shows: what was just typed if saving it failed, otherwise what is kept.
+            return {**common, "kind": "multimedia", "profile": model_profile,
+                    "global_options": {key: profile[key] for key in global_keys if key in profile},
+                    "targets": [one for one in node_choices if one["name"] != selected_node
+                                and one["name"] not in {place["machine"] for place in model.get("locations") or []}]}
+        # What the form shows: a loaded preset, otherwise what is kept.
         showing = typed_in or {key: model[key] for key in SHOWN_SETTINGS if key in model}
         if 'engine_cards' in known:
             known['cards'] = known['engine_cards'].get(model.get('engine', 'llama_cpp'), known['cards'])
-        # What the file says about itself, or why it could not be read.
+        # What the file says about itself, or why it could not be read. A long value is cut short, as the page shows it.
         read_it = await model_api(request, person, "GET", "/loadcoach/file", params={"path": model["flags"]["model"]})
         told, unread = (read_it.json(), "") if read_it.status_code == 200 else (None, read_it.json()["error"]["message"])
+        if told:
+            told = {**told, "metadata": {key: shown(value)[:400] for key, value in (told.get("metadata") or {}).items()}}
         # The adapters and projectors there are, to choose from: each with whether its file says it was made for this model's file.
         files = await model_api(request, person, "GET", "/loadcoach/files")
         parts = [
@@ -2816,15 +2821,33 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                    "busy": any(one["measuring"] and not one["measuring"].get("ended") for one in measure_nodes.values())}
         columns = matrix_columns(name, model, selected_node, showing, known, logical_nodes, node_choices, typed_nodes or {},
                                  (told or {}).get("facts", {}).get("trained_context"))
-        return page(request, "model.html", person, columns=columns,
-                    targets=[node for node in node_choices if node["name"] not in {column["machine"] for column in columns}], status=400 if failed else 200, model=model, build=known.get("build"), parts=parts, showing=showing, known=known, told=told, every=every,
-                    selected_node=selected_node, node_choices=node_choices, global_flags=GLOBAL_FLAGS, engine_schema=engine_for(model).schema(),
-                    setup=setup, measure=measure, has_draft=typed_in is not None or bool(typed_nodes),
-                    **scores,
-                    suggestions=suggested(showing, known["defaults"], known["cards"]),
-                    parallel=parallel_fields({**known["defaults"], **showing["flags"]}, (told or {}).get("facts", {}).get("trained_context")),
-                    unusable_flags=UNUSABLE_MODEL_FLAGS,
-                    unread=unread, said=said or request.query_params.get("said", ""), failed=failed, address=lambda label: node_model_address(request, label), file_address=file_address)  # fmt: skip
+        schema = engine_for(model).schema()
+        return {**common, "kind": "llm", "engine": {"id": schema["id"], "label": schema["label"]}, "columns": columns,
+                "targets": [node for node in node_choices if node["name"] not in {column["machine"] for column in columns}],
+                "parts": parts, "told": told, "unread": unread, "every": every, "setup": setup, "measure": measure,
+                "global_flags": sorted(GLOBAL_FLAGS), "unusable_flags": sorted(UNUSABLE_MODEL_FLAGS), "loaded": typed_in is not None}
+
+    async def model_api_view(request: Request, person: Person) -> Response:
+        """`GET /api/v1/models/NAME?node=`: one model's Configuration page (`model_view`); `part=state` gives only the
+        model's current state, which the page polls. 404 for a model there is not."""
+        found = await model_view(request, person)
+        return found if isinstance(found, Response) else JSONResponse(found, headers={"cache-control": "no-store"})
+
+    async def model_web_page(request: Request, person: Person) -> Response:
+        """A model's own address, `/models/NAME`: the React Configuration page, once the model is known to be there. With
+        no node named it goes to the model's first copy."""
+        known = await all_models(request, person)
+        if isinstance(known, Response):
+            return known
+        name = request.path_params["name"]
+        model = next((one for one in known["models"] if one["name"] == name), None)
+        if model is None:
+            return page(request, "refused.html", person, status=404, why=f"There is no model named {name}.")
+        selected_node = node_named(person, request.query_params.get("node") or first_node(person))
+        if not request.query_params.get("node") and model.get("locations") and model["locations"][0]["machine"] != selected_node:
+            location = model["locations"][0]
+            return go(model_address(location["name"]) + "?node=" + quote(location["machine"]))
+        return web_console.index(request)
 
     async def preview_nodes(person: Person, form: dict[str, list[str]], name: str, made: dict, others: list[str], here: str) -> tuple[list, dict, str, bool]:
         """Preview the node matrix's other columns, each on its own node: the reviews, what was typed
@@ -2906,98 +2929,104 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         A shared setting that changes is saved on every copy."""
         candidate = {"settings": {k: v for k, v in made.items() if k != "order"}, "order": FIRST_PLACE if made["order"] is None else made["order"]}
         others = matrix_nodes(form)
-        def done(where: list[str], note: str = "") -> RedirectResponse:
-            """Return to model configuration with feedback naming the changed nodes."""
+        def done(where: list[str], note: str = "") -> Response:
+            """Feedback naming the changed nodes."""
             text = "No changes to save." if not where else "Saved." if where == [here] else "Saved on " + (
                 where[0] if len(where) == 1 else ", ".join(where[:-1]) + " and " + where[-1]) + "."
-            return go(node_model_address(request, name) + ("&said=" if request.query_params.get("node") else "?said=") + quote(text + note))
+            return model_said(text + note)
         here = request.query_params.get("node") or first_node(person)
         if not others:
             applied = await apply_setup(request, person, name, {"configuration": candidate})
             if isinstance(applied, str):
-                return await model_page(request, person, applied, failed=True, typed_in=made)
+                return model_refused(applied)
             return done([] if applied["unchanged"] else [here], applied["note"])
         checked = await model_api(request, person, "POST", "/loadcoach/model-setup", json={"name": name, "action": "preview", "configuration": candidate})
         if checked.status_code != 200:
-            return await model_page(request, person, checked.json()["error"]["message"], failed=True, typed_in=made)
+            return model_refused(checked.json()["error"]["message"])
         reviewed, typed_nodes, problem, drifted = await preview_nodes(person, form, name, made, others, here)
         if problem:
-            return await model_page(request, person, problem, failed=True, typed_in=made, typed_nodes=typed_nodes)
+            return model_refused(problem)
         reviews = [{"machine": here, "name": name, "review": checked.json()}, *reviewed]
         changed = [one for one in reviews if one["review"].get("changes")]
         if drifted and any(one["machine"] != here for one in changed):  # a shared setting changes, so every copy is saved with it
             changed = reviews
         refused = [f"{one['machine']}: {' '.join(one['review']['errors'])}" for one in reviews if one["review"].get("errors")]
         if refused:
-            return await model_page(request, person, " ".join(refused), failed=True, typed_in=made, typed_nodes=typed_nodes)
+            return model_refused(" ".join(refused))
         note = "".join(warned(one["review"]) for one in changed)
         if not any(one["machine"] != here for one in changed):  # this node alone: turnstile keeps the shared settings in step
             applied = await apply_setup(request, person, name, {"configuration": candidate})
             if isinstance(applied, str):
-                return await model_page(request, person, applied, failed=True, typed_in=made, typed_nodes=typed_nodes)
+                return model_refused(applied)
             return done([] if applied["unchanged"] else [here], applied["note"])
         answer = await ask("POST", "/turnstile/models/configure", person.key, timeout=None, json={"acknowledge": True, "changes": [
             {"machine": one["machine"], "name": one["name"], "configuration": one["review"]["candidate"], "token": one["review"]["token"]}
             for one in changed]})
         if answer.status_code != 200:
-            return await model_page(request, person, answer.json()["error"]["message"], failed=True, typed_in=made, typed_nodes=typed_nodes)
+            return model_refused(answer.json()["error"]["message"])
         return done(answer.json()["applied"], note)
 
-    async def change_model(request: Request, person: Person) -> Response:
-        """Validate and submit one engine-specific model configuration update."""
-        name, form = request.path_params["name"], await typed_lists(request)
+    def model_refused(message: str) -> Response:
+        """A change to a model that was not made, and why (422)."""
+        return suite_errors.error_response(422, "validation_failed", message)
+
+    def model_said(text: str, href: str = "") -> Response:
+        """A change to a model that was made: what to say, and the address to go to when the model is no longer here."""
+        return JSONResponse({"said": text, **({"href": href} if href else {})})
+
+    async def model_change_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/models/NAME?node=` with `{"do", "form"}`: change one model on the chosen node. `form` holds the
+        Configuration page's fields by their names, each a list of values, as its form would send them; `do` is
+        save-settings (the node matrix: this node's fields and other nodes' `n:NODE:` fields), save-preset, load-preset,
+        delete-preset, undo, rename (`to`), measure, forget-measure, remove, location-add (`machine`, `transfer`, `device`),
+        location-enable or location-disable (`machine`, `model_id`).
+
+        Answers `{said}`, with `href` when the model now lives at another address (renamed, removed or being copied);
+        load-preset answers `{said, view}`, the page as the preset fills it in, for Save to apply. A refusal is 422 with
+        the reason, 404 for a model there is not."""
+        body = await json_body(request)
+        if body is None or not isinstance(body.get("form", {}), dict):
+            return suite_errors.error_response(400, "bad_request", "Send the change as a JSON object.")
+        form = {str(key): [str(one) for one in (value if isinstance(value, list) else [value])]
+                for key, value in (body.get("form") or {}).items() if value is not None}
+        form["do"] = [str(body.get("do") or "")]
+        name = request.path_params["name"]
         where = f"/loadcoach/models/{quote(name, safe='/:')}"
-        action = form.get("do", [""])[-1]
-        if action in ("location-add", "save-multimedia"):
+        action = form["do"][-1]
+        if action == "location-add":
             known = await all_models(request, person)
             if isinstance(known, Response):
-                return known
+                return model_refused("The model could not be read. Try again.")
             model = next((row for row in known['models'] if row['name'] == name), None)
             if model is None:
-                return await model_page(request, person, "The source model is no longer available.", True)
+                return model_refused("The source model is no longer available.")
             candidate = model_configuration(model)
-            if action == "location-add":
-                destinations = list(dict.fromkeys(one for one in form.get('machine', []) if one))
-                move = form.get('transfer', ['copy'])[-1] == 'move'
-                if not destinations:
-                    return await model_page(request, person, "Choose a node to copy the model to.", True)
-                if move and len(destinations) != 1:
-                    return await model_page(request, person, "A move takes the model to one node. Choose one, or copy it instead.", True)
-                # Loading choices belong to the destination. Start with portable defaults.
-                engine = candidate.get('engine', 'llama_cpp')
-                candidate['gpus'] = 0 if form.get('device', ['gpu'])[-1] == 'cpu' else 'any' if engine == 'llama_cpp' else 1
-                candidate.pop('allow_split', None)
-                candidate['flags'] = {key: value for key, value in candidate['flags'].items() if key not in ('tensor-split', 'split-mode', 'main-gpu')}
-                if engine == 'sdcpp':
-                    candidate['sdcpp']['split_mode'] = 'single'
-                    for key in ('layer_weights', 'vram_limit_gib'):  # layer_weights: profiles saved before it was removed
-                        candidate['sdcpp'].pop(key, None)
-                answer = await ask('POST', '/turnstile/models/install', person.key, json={
-                    'name': name, 'settings': candidate, 'source_model_id': model.get('model_id'),
-                    **({'machines': destinations} if len(destinations) > 1 else {'machine': destinations[0]}),
-                    **({'move': True} if move else {}),
-                    'generation': generation_settings(engine_for(model).model.effective(model_configuration(model), known.get('defaults') or {})),
-                    'source_machine': request.query_params.get('node') or (model.get('locations') or [{'machine': first_node(person)}])[0]['machine']}, timeout=None)
-                if answer.status_code == 202:
-                    kind = {'sdcpp':'image','audiocpp':'audio','whispercpp':'audio'}.get(engine,'llm')
-                    jobs = answer.json().get('jobs') or [answer.json()]
-                    return go('/models?' + urlencode([('kind', kind), *(('install', job['id']) for job in jobs)]))
-            else:
-                try:
-                    engine = candidate['engine']
-                    loading = json.loads(form.get('node_options', ['{}'])[-1])
-                    shared = json.loads(form.get('global_options', ['{}'])[-1])
-                    if not isinstance(loading, dict) or not isinstance(shared, dict) or shared.keys() - set(PROFILE_GLOBALS[engine]) or loading.keys() & set(PROFILE_GLOBALS[engine]):
-                        raise ValueError('Keep generation defaults in Global settings and loading options in Node settings.')
-                    candidate[engine] = {**loading, **shared}
-                    candidate['gpus'] = read(form.get('gpus', ['1'])[-1])
-                    candidate['alone'] = bool(form.get('alone'))
-                except (ValueError, KeyError, TypeError) as problem:
-                    return await model_page(request, person, str(problem), True)
-                answer = await model_api(request, person, 'POST', where, json=candidate)
-                if answer.is_success:
-                    return go(node_model_address(request, name) + ('&' if request.query_params.get('node') else '?') + 'said=Saved.')
-            return await model_page(request, person, answer.json()['error']['message'], True)
+            destinations = list(dict.fromkeys(one for one in form.get('machine', []) if one))
+            move = form.get('transfer', ['copy'])[-1] == 'move'
+            if not destinations:
+                return model_refused("Choose a node to copy the model to.")
+            if move and len(destinations) != 1:
+                return model_refused("A move takes the model to one node. Choose one, or copy it instead.")
+            # Loading choices belong to the destination. Start with portable defaults.
+            engine = candidate.get('engine', 'llama_cpp')
+            candidate['gpus'] = 0 if form.get('device', ['gpu'])[-1] == 'cpu' else 'any' if engine == 'llama_cpp' else 1
+            candidate.pop('allow_split', None)
+            candidate['flags'] = {key: value for key, value in candidate['flags'].items() if key not in ('tensor-split', 'split-mode', 'main-gpu')}
+            if engine == 'sdcpp':
+                candidate['sdcpp']['split_mode'] = 'single'
+                for key in ('layer_weights', 'vram_limit_gib'):  # layer_weights: profiles saved before it was removed
+                    candidate['sdcpp'].pop(key, None)
+            answer = await ask('POST', '/turnstile/models/install', person.key, json={
+                'name': name, 'settings': candidate, 'source_model_id': model.get('model_id'),
+                **({'machines': destinations} if len(destinations) > 1 else {'machine': destinations[0]}),
+                **({'move': True} if move else {}),
+                'generation': generation_settings(engine_for(model).model.effective(model_configuration(model), known.get('defaults') or {})),
+                'source_machine': request.query_params.get('node') or (model.get('locations') or [{'machine': first_node(person)}])[0]['machine']}, timeout=None)
+            if answer.status_code == 202:
+                kind = {'sdcpp':'image','audiocpp':'audio','whispercpp':'audio'}.get(engine,'llm')
+                jobs = answer.json().get('jobs') or [answer.json()]
+                return model_said(f"{'Moving' if move else 'Copying'} {name}.", '/models?' + urlencode([('kind', kind), *(('install', job['id']) for job in jobs)]))
+            return model_refused(answer.json()['error']['message'])
         if action in ("location-enable", "location-disable"):
             machine = form.get("machine", [""])[-1]
             model_id = form.get("model_id", [""])[-1]
@@ -3005,38 +3034,40 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                                json={"machine": machine, "model_id": model_id,
                                      "enabled": action == "location-enable"})
             if answer.status_code != 200:
-                return await model_page(request, person, answer.json()["error"]["message"], failed=True)
+                return model_refused(answer.json()["error"]["message"])
             state = "Enabled" if action == "location-enable" else "Disabled"
-            return go(node_model_address(request, name) + ("&said=" if request.query_params.get("node") else "?said=") + quote(f"{state} {name} on {machine}."))
-        def said(text: str) -> RedirectResponse:
-            """Return to the current node's model page with escaped feedback."""
-            return go(node_model_address(request, name) + ("&said=" if request.query_params.get("node") else "?said=") + quote(text))
+            return model_said(f"{state} {name} on {machine}.")
         if action == "delete-preset":
             answer = await model_api(request, person, "POST", "/loadcoach/model-setup",
                                      json={"name": name, "action": "delete-preset", "preset": form.get("preset", [""])[-1]})
             if answer.status_code != 200:
-                return await model_page(request, person, answer.json()["error"]["message"], failed=True)
-            return said("Preset deleted.")
+                return model_refused(answer.json()["error"]["message"])
+            return model_said("Preset deleted.")
         if action == "load-preset":
             # A preset fills the settings in, adapted to this model's own file, projector and adapters. Save applies it.
             label = form.get("preset", [""])[-1]
             answer = await model_api(request, person, "POST", "/loadcoach/model-setup", json={"name": name, "action": "preview", "preset": label})
             if answer.status_code != 200:
-                return await model_page(request, person, answer.json()["error"]["message"], failed=True)
+                return model_refused(answer.json()["error"]["message"])
             candidate = answer.json()["candidate"]
-            return await model_page(request, person, f"Loaded the preset {label}. Save to apply it.", typed_in={**candidate["settings"], "order": candidate["order"]})
+            view = await model_view(request, person, typed_in={**candidate["settings"], "order": candidate["order"]})
+            if isinstance(view, Response):
+                return view
+            return JSONResponse({"said": f"Loaded the preset {label}. Save to apply it.", "view": view})
         if action == "undo":
             applied = await apply_setup(request, person, name, {"undo": form.get("undo", [""])[-1]})
             if isinstance(applied, str):
-                return await model_page(request, person, applied, failed=True)
-            return said("Configuration restored." + applied["note"])
+                return model_refused(applied)
+            return model_said("Configuration restored." + applied["note"])
         if form.get("do", [""])[-1] == "remove":
             answer = await model_api(request, person, "DELETE", where)
             if answer.status_code != 200:
-                return await model_page(request, person, answer.json()["error"]["message"], failed=True)
+                return model_refused(answer.json()["error"]["message"])
             left = answer.json()["still_finishing"]
             finishing = f" {left} request{'' if left == 1 else 's'} for it will still be answered, and then it is unloaded." if left else ""
-            return go("/models?said=" + quote(f"Removed {name}.{finishing} Its file is left where it is."))
+            kind = {'sdcpp': 'image', 'audiocpp': 'audio', 'whispercpp': 'audio'}.get(form.get("engine", [""])[-1], '')
+            return model_said(f"Removed {name}.{finishing} Its file is left where it is.",
+                              "/models?" + urlencode({**({"kind": kind} if kind else {}), "said": f"Removed {name}.{finishing} Its file is left where it is."}))
         if form.get("do", [""])[-1] == "measure":
             # Every copy of this model, on whichever node, that has no measure at its minimum and maximum context.
             node = request.query_params.get("node") or first_node(person)
@@ -3049,41 +3080,41 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             else:
                 catalogue = await all_models(request, person)
                 if isinstance(catalogue, Response):
-                    return catalogue
+                    return model_refused("The model could not be read. Try again.")
                 row = next((row for row in catalogue["models"] if row["name"] == name), None)
                 nodes, merged = node_measuring(catalogue, request.query_params.get("node", "")), bool(request.query_params.get("node"))
             if row is None:
-                return page(request, "refused.html", person, status=404, why=f"There is no model named {name}.")
+                return suite_errors.error_response(404, "not_found", f"There is no model named {name}.")
             refused = await measure_on_nodes(person, nodes, False, model_copies(row, node), merged=merged)
             if refused:
-                return await model_page(request, person, refused, failed=True)
-            return go(node_model_address(request, name) + ("&said=" if request.query_params.get("node") else "?said=") + quote(
+                return model_refused(refused)
+            return model_said((
                 f"Measuring {name}'s memory at its minimum and maximum context. It gives way as soon as anyone asks for a model; the Models list shows how far it has got."))
         if form.get("do", [""])[-1] == "forget-measure":
             await model_api(request, person, "POST", "/loadcoach/model-forget-measure", json={"name": name})
-            return go(node_model_address(request, name) + ("&said=" if request.query_params.get("node") else "?said=") + quote(f"Forgot what {name} measured. The next time it loads it has its cards to itself, and is measured afresh."))
+            return model_said((f"Forgot what {name} measured. The next time it loads it has its cards to itself, and is measured afresh."))
         if form.get("do", [""])[-1] == "rename":
             new = form.get("to", [""])[-1].strip()
             # Every node where the model has this name is renamed together, and what lists it follows, on the control node.
             answer = await ask("POST", "/turnstile/models/rename", person.key, json={"name": name, "to": new})
             if answer.status_code != 200:
-                return await model_page(request, person, answer.json()["error"]["message"], failed=True)
+                return model_refused(answer.json()["error"]["message"])
             renamed, followed = answer.json(), answer.json()["followed"]
             new, nodes = renamed["name"], renamed["nodes"]
             where = f" on {', '.join(nodes)}" if len(nodes) > 1 else ""
             also = f" {', '.join(followed)} now list{'s' if len(followed) == 1 else ''} it by its new name." if followed else ""
-            return go(node_model_address(request, new) + ("&said=" if request.query_params.get("node") else "?said=") + quote(f"Renamed {name} to {new}{where}. Whatever asks for it must use the new name from now on.{also}"))
+            return model_said(f"Renamed {name} to {new}{where}. Whatever asks for it must use the new name from now on.{also}", node_model_address(request, new))
         try:
             made = settings_from(form)
         except ValueError as problem:
-            return await model_page(request, person, str(problem), failed=True)
+            return model_refused(str(problem))
         # The sort order is saved with the settings and is not one of them. A box left empty puts it back at what every model starts with.
         order = form.get("order", [""])[-1].strip()
         made["order"] = read(order) if order else None
         if form.get("parallel_controls"):
             known = await all_models(request, person)
             if isinstance(known, Response):
-                return known
+                return model_refused("The model could not be read. Try again.")
             # Disabled controls suppress defaults; enabled controls clear an inherited
             # negative pool flag so it cannot contradict the checkbox's chosen value.
             suppressed = ("no-kv-unified",) if form.get("parallel_enabled") else PARALLEL_FLAGS
@@ -3091,23 +3122,23 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if action == "save-preset":
             label = form.get("preset", [""])[-1].strip()
             if not label:
-                return await model_page(request, person, "Give the preset a name.", failed=True, typed_in=made)
+                return model_refused("Give the preset a name.")
             candidate = {"settings": {k: v for k, v in made.items() if k != "order"}, "order": FIRST_PLACE if made["order"] is None else made["order"]}
             checked = await model_api(request, person, "POST", "/loadcoach/model-setup", json={"name": name, "action": "preview", "configuration": candidate})
             if checked.status_code == 200 and checked.json()["errors"]:
-                return await model_page(request, person, " ".join(checked.json()["errors"]), failed=True, typed_in=made)
+                return model_refused(" ".join(checked.json()["errors"]))
             answer = checked if checked.status_code != 200 else await model_api(request, person, "POST", "/loadcoach/model-setup", json={
                 "name": name, "action": "save-preset", "preset": label, "configuration": candidate, "token": checked.json()["token"],
                 "acknowledge": True, "replace": bool(form.get("replace"))})
             if answer.status_code != 200:
-                return await model_page(request, person, answer.json()["error"]["message"], failed=True, typed_in=made)
-            return await model_page(request, person, f"Saved the preset {label}.", typed_in=made)
+                return model_refused(answer.json()["error"]["message"])
+            return model_said(f"Saved the preset {label}.")
         if action == "save-settings":
             return await save_settings(request, person, form, name, made)
         answer = await model_api(request, person, "POST", where, json=made)
         if answer.status_code != 200:
-            return await model_page(request, person, answer.json()["error"]["message"], failed=True, typed_in=made)
-        return go(node_model_address(request, name) + ("&said=" if request.query_params.get("node") else "?said=") + quote("Saved."))
+            return model_refused(answer.json()["error"]["message"])
+        return model_said("Saved.")
 
     # ---- batches -----------------------------------------------------------------------------
 
@@ -7259,8 +7290,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/model-files", model_files_picker),
             route("/dry-fit", fit_page),  # not under /models/, where everything after is a model's name
             route('/dry-fit', fit_do, 'POST'),
-            route("/models/{name:path}", model_page),
-            route("/models/{name:path}", change_model, "POST"),
+            route("/models/{name:path}", model_web_page),  # moved to the React console (phase 11)
             Route("/strip", for_people(strip_piece)),
             Route("/strip/stream", for_people(strip_stream)),
             route("/machines", machines_page),
@@ -7286,6 +7316,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/models/editor", for_api(models_editor_api)),
             Route("/api/v1/models/measure", for_api(measure_models_api), methods=["POST"]),
             Route("/api/v1/model-installations/{number}/retry", for_api(retry_model_install_api), methods=["POST"]),
+            Route("/api/v1/models/{name:path}", for_api(model_api_view)),
+            Route("/api/v1/models/{name:path}", for_api(model_change_api), methods=["POST"]),
             route("/cloud-apis", web_page),
             Route("/api/v1/cloud-apis", for_api(cloud_apis_api), methods=["GET", "POST"]),
             Route("/api/v1/cloud-apis/{name}/models", for_api(cloud_offers_api)),

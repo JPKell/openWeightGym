@@ -34,9 +34,9 @@ const posts = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.metho
 const pages = (more: Record<string, unknown> = {}) => ({ '/api/v1/models': found(), '/api/v1/models/editor': editor(), '/api/v1/shell': { preferences: {} }, ...more });
 
 describe('Models', () => {
-  it('is a React page, and a model of its own is not', () => {
+  it('is a React page, and a model of its own is another', () => {
     expect(pageFor('/models')).toBe(Models);
-    expect(pageFor('/models/qwen')).toBeNull();
+    expect(pageFor('/models/qwen')).not.toBe(Models);  // a model of its own has its Configuration page
   });
 
   it('filters and sorts the catalogue, and says what each copy is doing', () => {

@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
@@ -21,7 +22,7 @@ from turnstile.app import Settings, build_app
 from turnstile.model_configuration import generation, with_generation
 from turnstile.model_install import execute, plan
 from test_two_machines import Two
-from test_weightroom import desk, gguf, sign_in
+from test_weightroom import change_model, desk, gguf, model_view, sign_in
 
 
 def node(name, files=(), free=10 * SPARE):
@@ -175,14 +176,14 @@ def test_catalogue_pills_and_node_settings_render_for_every_model_type(desk, tmp
             assert missing.status_code >= 400 and missing.json()['error']['message']
         detail = browser.get('/models/'+included)
         assert detail.status_code == 200, detail.text
-        assert ('id="copy-model"' if kind == 'llm' else 'Add model to node') in detail.text
+        view = model_view(browser, '/models/'+included)
+        assert view['kind'] == ('llm' if kind == 'llm' else 'multimedia') and view['may_manage']  # Copy or move, or Add model to node
         if kind != 'llm':
-            assert 'Generation defaults' in detail.text and 'Load-time measurements only.' in detail.text
+            assert [bench['id'] for bench in view['scores']['benchmarks']] == ['load']  # Load-time measurements only
             # An image or audio model can be removed from its own page, keeping its files (QA-084).
-            assert 'name="do" value="remove"' in detail.text.split('Danger zone', 1)[1]
-            removed = browser.post('/models/'+included, data={'do':'remove'})
-            assert removed.url.params['said'] == 'Removed '+included+'. Its file is left where it is.' and library.get(included) is None
-
+            removed = change_model(browser, '/models/'+included, do='remove', engine=view['model']['engine'])
+            said = parse_qs(urlsplit(removed.json()['href']).query)['said'][0]
+            assert said == 'Removed '+included+'. Its file is left where it is.' and library.get(included) is None
 
 @pytest.mark.parametrize('engine', ['sdcpp', 'audiocpp'])
 def test_multimedia_benchmarks_allow_loading_and_refuse_other_work(tmp_path, engine):

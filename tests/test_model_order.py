@@ -14,7 +14,8 @@ from loadcoach.log import Log
 from loadcoach.models import Models
 from test_app import fake_llama_server, gateway, gguf, model  # noqa: F401
 from test_postgresql import postgres  # noqa: F401
-from test_weightroom import desk, sign_in  # noqa: F401  (the first sets a check up)
+from model_form import Form
+from test_weightroom import change_model, desk, model_view, sign_in  # noqa: F401  (the first sets a check up)
 
 
 def test_models_are_listed_by_sort_order_and_then_by_name(tmp_path):
@@ -43,10 +44,10 @@ def test_the_sort_order_is_set_on_a_models_page_and_every_list_follows_it(desk, 
         kept.put(name, {"gpus": 1, "flags": {"model": gguf(tmp_path / f"{name}.gguf"), "ctx-size": 2048}})
     sign_in(browser, "jordan")
     form = {"file": str(tmp_path / "zebra.gguf"), "ctx": "2048", "cards": "1"}
-    refused = browser.post("/models/zebra", data={**form, "order": "first"})
-    assert refused.status_code == 400 and "order is a whole number" in refused.text and 'name="order" type="number" step="1" class="form-control" value="first"' in refused.text
-    saved = browser.post("/models/zebra", data={**form, "order": "0"})
-    assert "Saved." in saved.text and 'name="order" type="number" step="1" class="form-control" value="0"' in saved.text and kept.place("zebra") == 0
+    refused = change_model(browser, "/models/zebra", form, order="first")
+    assert refused.status_code == 422 and "order is a whole number" in refused.json()["error"]["message"] and kept.place("zebra") == 10
+    saved = change_model(browser, "/models/zebra", form, order="0")
+    assert saved.json()["said"] == "Saved." and ["order", "0"] in Form(model_view(browser, "/models/zebra")).fields and kept.place("zebra") == 0
     assert kept.stored("zebra") == {"gpus": 1, "flags": {"model": str(tmp_path / "zebra.gguf"), "ctx-size": 2048}}  # not among its settings
 
     listed = browser.get("/api/v1/models").json()["catalogue"]["rows"]
@@ -62,8 +63,8 @@ def test_the_sort_order_is_set_on_a_models_page_and_every_list_follows_it(desk, 
     start = browser.get("/benchmarks/runs?benchmark=extraction").text.split('id="benchmark-models"', 1)[1]
     assert start.index("zebra") < start.index("apple") < start.index("mango")
 
-    emptied = browser.post("/models/zebra", data=form)  # the box left empty puts it back at 10, where every model starts
-    assert 'name="order" type="number" step="1" class="form-control" value="10"' in emptied.text and kept.place("zebra") == 10 and kept.names() == ["apple", "mango", "zebra"]
+    change_model(browser, "/models/zebra", form)  # the box left empty puts it back at 10, where every model starts
+    assert ["order", "10"] in Form(model_view(browser, "/models/zebra")).fields and kept.place("zebra") == 10 and kept.names() == ["apple", "mango", "zebra"]
 
 
 def test_a_program_is_told_the_models_in_their_sort_order(fake_llama_server):  # noqa: F811

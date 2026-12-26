@@ -20,7 +20,7 @@ import loadcoach.probes as probe_module
 from benchmark_clients import gateway
 from test_app import add_user, fake_cards, fake_llama_server, in_an_empty_folder, model
 from test_benchmarks import bench_model, wait
-from test_weightroom import gguf, desk, sign_in
+from test_weightroom import gguf, desk, model_view, sign_in
 
 
 KINDS = ('embedding_context','embedding_speed','embedding_load')
@@ -651,8 +651,8 @@ def test_embedder_page_cards_results_and_model_page_keep_families_separate(desk,
     assert detail.status_code==200
     assert 'Input tokens/s' in detail.text and 'Dimensions' in detail.text and 'Embedding receipt' in detail.text
     assert 'Write tokens/s' not in detail.text and 'First token (s)' not in detail.text and 'Checks and answer key' not in detail.text
-    card=browser.get('/models/vector-only?part=benchmark').text
-    assert 'embedding_speed' in card and 'benchmark=extraction' not in card
+    offered=[bench['id'] for bench in model_view(browser,'/models/vector-only')['scores']['benchmarks']]
+    assert 'embedding_speed' in offered and 'extraction' not in offered
 
 
 def test_embedding_speed_summary_and_progress_use_their_own_workload():

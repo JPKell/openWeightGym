@@ -1024,7 +1024,7 @@ def test_user_facing_product_name_does_not_rename_runtime_identity(desk):
     manifest = server.get('/static/site.webmanifest').json()
     assert manifest['name'] == manifest['short_name'] == 'openWeightGym'
     assert 'Sign in · openWeightGym</title>' in server.get('/sign-in').text
-    model_copy = (ROOT / 'weightroom/pages/model_locations.html').read_text()
+    model_copy = (ROOT / 'web/src/pages/ModelConfiguration.tsx').read_text()
     assert 'The gateway may place' in model_copy and 'Turnstile may place' not in model_copy
 
 

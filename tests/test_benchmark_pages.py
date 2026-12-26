@@ -11,7 +11,7 @@ from engines import engine_for
 from weightroom.navigation import navigation
 from loadcoach.groups import read_group
 from loadcoach.models import Models
-from test_weightroom import desk, sign_in
+from test_weightroom import desk, model_view, sign_in
 from test_benchmark_lanes import fleet  # noqa: F401
 
 
@@ -316,25 +316,21 @@ def test_a_model_page_has_a_card_with_its_result_on_each_benchmark(desk, tmp_pat
     sign_in(browser, "jordan")
     store = browser.app.state.benchmarks.state.store
     environment = {"engine": "test engine", "engine_hash": "abc123", "machine": {"host": "test"}}
-    now = browser.get("/models/scored-model").text.split('href="/fingerprints?start=')[1].split('"')[0]
+    now = model_view(browser, "/models/scored-model")["model"]["fingerprint"]
     for mark in ("an-older-fingerprint", now):  # only the run for the fingerprint it has now is shown
         number = store.create("jordan", "scored-model", "load")
         store.activate(number, {"fingerprint": mark, "subject": {"values": {}}, "environment": environment})
         store.keep(number, "load-1", {"context_tokens": 2048, "success": True, "load_seconds": 4.0 if mark == "an-older-fingerprint" else 2.0}, "", "")
         store.finish(number, "completed")
         store.synced(number)
-    # Configuration groups stay above saved results; the results card has a pill for every benchmark.
-    whole = browser.get("/models/scored-model").text
-    card = whole.split('<span class="card-heading">Benchmark results</span>')[1].split("</details>")[0]
-    assert whole.index('id="model-group-context"') < whole.index('class="card-heading">Benchmark results</span>') and card.count('class="nav-link') == len([bench for bench in store.definitions() if not bench.get('embedding') and not bench.get('classifier')])
-    assert '<a class="nav-link py-1 active" href="/models/scored-model?benchmark=load#benchmark" aria-current="page" hx-get="/models/scored-model?part=benchmark&amp;benchmark=load">' in card
-    # Its figures, two to a row: the score, then what was measured. They lead to the run they came from.
-    assert "Score <small>1/s</small></th>" in card and '<td class="w-25">0.5<' in card and "Load time <small>s</small></th>" in card and ">2.0</td>" in card
-    assert f"/benchmarks/run/{number}" in card
-    # A pill asks for the piece alone, with its benchmark chosen. One the model has not run says so.
-    piece = browser.get("/models/scored-model?part=benchmark&benchmark=speed").text
-    assert "<html" not in piece and '<div id="benchmark" hx-target="this" hx-swap="outerHTML">' in piece
-    assert 'nav-link py-1 active" href="/models/scored-model?benchmark=speed#benchmark"' in piece and "No completed saved run" in piece and "<table" not in piece
+    # The results card has a pill for every benchmark the model can run, load chosen first as the one it has run.
+    scores = model_view(browser, "/models/scored-model")["scores"]
+    assert [bench["id"] for bench in scores["benchmarks"]] == [bench["id"] for bench in store.definitions() if not bench.get("embedding") and not bench.get("classifier")]
+    assert scores["chosen"] == "load" and set(scores["results"]) == {"load"}
+    # Its figures: the score, then what was measured, from the run they came from. One the model has not run has no result.
+    load = scores["results"]["load"]
+    assert load["id"] == number and load["score"] == 0.5 and load["metrics"]["load_seconds"] == 2.0
+    assert ["load_seconds", "Load time", "s"] in next(bench for bench in scores["benchmarks"] if bench["id"] == "load")["kpis"]
 
     # A result made under an older version of its benchmark is shown with a star that says so.
     import json
@@ -342,7 +338,7 @@ def test_a_model_page_has_a_card_with_its_result_on_each_benchmark(desk, tmp_pat
     subject["protocol"]["version"] = 0
     with store.db:
         store.db.execute("UPDATE benchmark_runs SET subject=? WHERE id=?", (json.dumps(subject), number))
-    assert "benchmark version 0, now 1" in browser.get("/models/scored-model?part=benchmark&benchmark=load").text
+    assert "benchmark version 0, now 1" in model_view(browser, "/models/scored-model")["scores"]["results"]["load"]["rerun"]
     cells = [cell for row in browser.get("/api/v1/benchmarks/node-measurements?benchmark=load").json()['matrix']['rows'] for cell in row['cells'] if cell['run']]
     assert any(cell['run']['version'] == 0 and cell['run']['latest_version'] == 1 and 'benchmark version 0, now 1' in cell['run']['rerun'] for cell in cells)
 
@@ -358,7 +354,7 @@ def test_context_edits_keep_scores_details_comparison_and_model_results(desk, tm
     models.keep_hash(str(file), hashlib.sha256(b'weights').hexdigest(), file.stat().st_size, file.stat().st_mtime)
     sign_in(browser, 'jordan')
     def fingerprint():
-        return browser.get('/models/context-model').text.split('href="/fingerprints?start=')[1].split('"')[0]
+        return model_view(browser, '/models/context-model')['model']['fingerprint']
     mark = fingerprint()
     store = browser.app.state.benchmarks.state.store
     def recorded(fingerprint, context, seconds, state='completed'):
@@ -379,9 +375,9 @@ def test_context_edits_keep_scores_details_comparison_and_model_results(desk, tm
     current = fingerprint()
     assert current != mark
     before = store.db.execute('SELECT * FROM benchmark_samples').fetchall()
-    page = browser.get('/models/context-model?part=benchmark&benchmark=load')
-    assert page.status_code == 200 and 'Settings changed.' in page.text and ('configured context 2048' in page.text or 'configured context: 2048 tokens' in page.text)
-    assert original in page.text and '>0.5' in page.text
+    shown = model_view(browser, '/models/context-model')['scores']['results']['load']
+    assert shown['current_fingerprint'] is False and shown['context_size'] == 2048  # the page says Settings changed, with the configured context
+    assert shown['id'] == original and shown['score'] == 0.5
     [run] = saved()
     assert run['id'] == original and run['settings_changed'] and run['context_size'] == 2048 and run['score'] == 0.5
     [column] = browser.get('/api/v1/benchmarks/compare?selection=1&model=context-model&bench=load').json()['columns']

@@ -50,7 +50,9 @@ Native caching overlaps Strata's hybrid expert execution. Keep Strata available 
 
 ## Limits and troubleshooting
 
-View switches keep one edit form. Check the selected nodes before saving. Unknown measurements do not establish fit, and changing configured context is different from loading a model with that capacity.
+View switches keep one edit form, and unsaved changes stay while you switch views, nodes or groups; **Discard changes** puts back what is saved. A refused save says why at the top of the page and keeps everything you typed. Leaving the page with unsaved changes asks first. The node and the benchmark shown under **Benchmark results** are kept in the address, so a view can be bookmarked; the model's state at the top refreshes itself every five seconds without touching the form. Check the selected nodes before saving. Unknown measurements do not establish fit, and changing configured context is different from loading a model with that capacity.
+
+An image or audio model's page shows its profile read-only, with **Edit settings** opening its studio. **Compute locations** turns each copy on or off and adds the model to another node; **Danger zone → Remove** removes it from this node and leaves its file in place.
 
 Without an explicit `parallel` setting, OWG launches llama-server with one slot, matching its one-request admission default. Explicit counts and `-1` (server auto) remain available in **Context and requests**.
 

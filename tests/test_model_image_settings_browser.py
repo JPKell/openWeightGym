@@ -44,7 +44,7 @@ def test_model_defaults_workflow_versions_and_civitai_destinations(desk,tmp_path
         if width==1440:
             positions=[page.locator(selector).bounding_box() for selector in ['#model-nodes','#file','#model-engine','#name','#projector','#min-context','#ctx']]
             # Compute-node choices live in the Add a model card header, above its file/engine fields.
-            assert page.locator('#model-nodes').evaluate('e=>Boolean(e.closest(".card-header"))')
+            assert page.locator('#model-nodes').evaluate('e=>Boolean(e.closest("[data-create-model]"))') and positions[0]['y']+positions[0]['height']<=positions[1]['y']
             assert positions[0]['x']>positions[1]['x'] and positions[1]['x']<positions[2]['x']
             assert positions[3]['x']<positions[4]['x']<positions[5]['x']<positions[6]['x']
             assert positions[0]['y']<positions[3]['y'] and len({round(box['y']+box['height']) for box in positions[3:]})==1  # the second row's fields line up

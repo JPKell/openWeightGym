@@ -28,10 +28,11 @@ def test_reranker_matrix_control_roundtrip_and_type_filter(setup_desk,tmp_path,w
         page.evaluate('(theme)=>document.documentElement.setAttribute("data-bs-theme",theme)',theme)
         page.get_by_role('button',name='Edit Model',exact=True).click()
         page.locator('#reranking').check()
-        page.evaluate("async()=>await htmx.ajax('GET','/strip',{target:'#strip',swap:'innerHTML'})")
+        with page.expect_response(lambda response: 'part=state' in response.url, timeout=8000):
+            pass  # the page asks for its state again; the draft stays
         playwright.expect(page.locator('#reranking')).to_be_checked()
         page.get_by_role('button',name='Save',exact=True).click()
-        playwright.expect(page.locator('.said-box')).to_contain_text('Saved.')
+        playwright.expect(page.locator('#model-said')).to_contain_text('Saved.')
         assert library.stored('example')['flags']['reranking'] is True
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.goto('http://console.test/models?kind=rerank')

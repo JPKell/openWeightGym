@@ -1,5 +1,4 @@
-{# What a model file says about itself. Shown on the file's own page and on the page of a model that uses it.
-   On a model's page the list ends with what the model measured, which is known even of a file that cannot be read. #}
+{# What a model file says about itself, on the file's own page (a model's page has its own, in web/src/pages/ModelConfiguration.tsx). #}
 {% from 'file_parts.html' import metadata_tools, empty_metadata %}
 {% if not told %}
 <p class="text-danger">{{ unread or "The file could not be read." }}</p>
@@ -17,15 +16,6 @@
   <dt class="col-5 col-md-2">Chat template</dt><dd class="col-7 col-md-4">{{ "yes" if told.facts.chat_template else "none" }}</dd>
   <dt class="col-5 col-md-2">Tool calls</dt><dd class="col-7 col-md-4">{{ "its template handles them" if told.facts.takes_tools else "its template does not mention them" }}</dd>
   <dt class="col-5 col-md-2">Thinking</dt><dd class="col-7 col-md-4">{{ "has a switch (enable_thinking)" if told.facts.thinking_switch else "no switch in its template" }}</dd>
-  {% endif %}
-  {# The memory seen on each card at the model's minimum and its maximum context. The file's own page has no model.
-     The two begin a row of their own, so that they stand side by side. #}
-  {% if model %}
-  <div class="w-100"></div>
-  {% for which, context in [("min", model.min_context|default(model.flags["ctx-size"])), ("max", model.flags["ctx-size"])] %}
-  {% set point = model.measurements|default([])|selectattr("context", "equalto", context)|first %}
-  <dt class="col-5 col-md-2">Memory at {{ which }}</dt><dd class="col-7 col-md-4">{% if point and point.mib %}{{ point.mib|map("mib")|join(" + ") }} <small class="text-secondary">at {{ "{:,}".format(context) if context is number else context }} tokens</small>{% elif point %}<span class="text-danger">load failed: {{ point.error }}</span>{% else %}<span class="text-secondary">not measured yet</span>{% endif %}</dd>
-  {% endfor %}
   {% endif %}
 </dl>
 {% if told %}

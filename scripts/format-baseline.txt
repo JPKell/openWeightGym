@@ -199,7 +199,6 @@ scripts/preview-fit-designs.py
 scripts/preview-generation-designs.py
 scripts/preview-image-designs.py
 scripts/preview-image-workflow-designs.py
-scripts/preview-model-designs.py
 scripts/preview-music-designs.py
 scripts/preview-speech-designs.py
 scripts/preview-video-designs.py
@@ -407,7 +406,6 @@ tests/test_mirrorwall_components.py
 tests/test_mirrorwall.py
 tests/test_model_catalogue.py
 tests/test_model_configuration.py
-tests/test_model_designs.py
 tests/test_model_discovery.py
 tests/test_model_guard.py
 tests/test_model_identity.py
