@@ -14,10 +14,16 @@ Create or edit images using a permitted image model and workflow.
 2. Set the image size and offered sampling controls. Add **Reference images** only when the workflow supports them.
 3. Select **Generate**. Live previews appear on the main canvas even when you have saved images. Use **View images** to browse your results and **View preview** to return to the current generation. Turning off **Live previews** shows saved images instead.
 
+Each model and tool keeps its own draft in the page while you switch between them: prompt, settings,
+LoRA strengths, references, mask and sweep. Choosing **Model defaults** under **Workflow** puts the
+model's settings back and keeps your prompt. The open view (Generate, Gallery, Compare, Library or
+Queue) is kept in the page address, so a bookmark or reload returns to it.
+
 ## Review images and runs
 
-**Gallery** gives the selected image the full available frame height, without a heading, with a
-narrow, scrollable thumbnail list on the right. Click a thumbnail or use the arrow keys to move
+**Gallery** gives the selected image the window's height below the console's header and notices,
+without a heading, with a narrow, scrollable thumbnail list on the right. A new image arriving at
+the top of the list leaves the chosen thumbnail where it was. Click a thumbnail or use the arrow keys to move
 between images; navigation follows the current image filter. Download, reuse, favorite, delete,
 comparison and viewing controls sit below the image, followed by links to the other workspace views.
 **Library** keeps the larger thumbnail grid and batch actions. **Queue** shows one compact row

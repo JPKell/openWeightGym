@@ -46,6 +46,7 @@ MIGRATED: tuple[str, ...] = (
     "/chat",
     "/chat/tools",
     "/chat/classifier",
+    "/chat/images",
     "/compute-nodes",
     "/fingerprints",
     "/groups",

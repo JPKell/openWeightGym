@@ -26,6 +26,7 @@ import { Collection, CollectionSource, Collections } from './pages/Collections';
 import { Workflows } from './pages/Workflows';
 import { ToolChat } from './pages/ToolChat';
 import { Classifier } from './pages/Classifier';
+import { ImageStudio } from './pages/ImageStudio';
 import { BenchmarkRuns } from './pages/BenchmarkRuns';
 import { BenchmarkResults } from './pages/BenchmarkResults';
 import { NodeMeasurements } from './pages/NodeMeasurements';
@@ -121,6 +122,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/tools': Tools,
   '/chat/tools': ToolChat,
   '/chat/classifier': Classifier,
+  '/chat/images': ImageStudio,
   '/usage': Usage,
   '/users': Users,
   '/voice/desktop': VoiceDesktop,

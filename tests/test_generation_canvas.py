@@ -1,4 +1,4 @@
-"""Canvas studio uses real authenticated assets and the ordinary image job contract."""
+"""Image generation (React console) uses real authenticated assets and the ordinary image job contract."""
 import base64
 import io
 import json
@@ -44,6 +44,16 @@ def canvas(studio, monkeypatch):
         'settings': {'model': 'sketch', 'prompt': 'A blue landscape', 'width': 512,
                      'height': 320, 'steps': 28, 'seed': 42, 'sampler': 'euler', 'scheduler': 'discrete'}})
     return server, wire, users, library
+
+
+def test_the_state_names_every_sweep_key_sampler_and_scheduler_the_server_accepts(canvas):
+    """The studio's JSON sweep help, sampler and scheduler choices and largest image come from the state it reads."""
+    from mirrorwall.model import SAMPLERS, SCHEDULERS, SWEEP_FIELDS
+    server, *_ = canvas
+    state = server.get('/mirrorwall-api/state').json()
+    assert state['sweep_fields'] == [list(one) for one in SWEEP_FIELDS]
+    assert [key for key, _ in SWEEP_FIELDS] == ['seed', 'steps', 'guidance', 'cfg_scale', 'width', 'height', 'sampler', 'scheduler']
+    assert state['samplers'] == list(SAMPLERS) and state['schedulers'] == list(SCHEDULERS) and state['image_max_megapixels'] > 0
 
 
 @pytest.mark.parametrize('width', [1600, 390, 320])
@@ -152,7 +162,7 @@ def test_canvas_two_click_delete_resets_when_image_changes_or_escape_is_pressed(
         button = page.locator('#mw-delete')
         button.click()
         playwright.expect(button).to_have_text('Delete this image?')
-        assert not deleted and not page.locator('#danger-confirmation').is_visible()
+        assert not deleted
         page.locator(f'.mw-thumb[data-id="{original["id"]}"]').click()
         playwright.expect(button).to_have_text('Delete image')
         button.click(); page.keyboard.press('Escape')
@@ -164,10 +174,10 @@ def test_canvas_two_click_delete_resets_when_image_changes_or_escape_is_pressed(
         assert store.asset(owner, added['id']) is not None
         page.locator('[data-mw-tool=reference]').click()
         page.locator('#mw-library').click()
-        remove_reference = page.locator('#mw-dialog [data-confirm-two]')
+        remove_reference = page.locator('#mw-dialog [data-delete-reference] button')
         remove_reference.click()
         assert store.asset(owner, reference['id']) is not None
-        assert not page.locator('#danger-confirmation').is_visible()
+        playwright.expect(remove_reference).to_have_text('Delete this image?')
         remove_reference.click()
         playwright.expect(remove_reference).to_have_count(0)
         assert store.asset(owner, reference['id']) is None
@@ -194,15 +204,18 @@ def test_gallery_thumbnail_rail_keyboard_filter_download_and_delete(canvas, widt
         viewer = page.locator('.ig-viewer').bounding_box()
         rail = page.locator('.ig-history').bounding_box()
         artboard = page.locator('#mw-canvas').bounding_box()
-        header_height = page.locator('body > header').bounding_box()['height']
-        playwright.expect(page.locator('#mw-page-header .page-title')).to_be_hidden()
+        header_height = page.locator('header').first.bounding_box()['height']
+        top = page.locator('#mw-studio').bounding_box()['y']  # below the header and any notices of the console's
+        bottom = page.locator('main').evaluate('main => parseFloat(getComputedStyle(main).paddingBottom)')
+        playwright.expect(page.locator('#mw-page-header h1')).to_have_count(0)
         playwright.expect(page.locator('#mw-viewer-heading')).to_be_hidden()
-        playwright.expect(page.locator('.ig-history .section-title')).to_be_hidden()
-        assert abs(artboard['height'] - (1000 - header_height - 32)) < 2
-        assert header_height <= artboard['y'] <= header_height + 18
-        assert page.locator('.ig-subnav').bounding_box()['y'] >= artboard['y'] + artboard['height']
-        assert page.locator('.ig-viewer-bar').bounding_box()['y'] >= artboard['y'] + artboard['height']
-        assert page.locator('#mw-page-header .page-actions').bounding_box()['y'] >= artboard['y'] + artboard['height']
+        playwright.expect(page.locator('.ig-history [data-section-title]')).to_be_hidden()
+        # The image fills the window below the console's header and notices, with the views, viewer bar and page actions below it.
+        assert top >= header_height and abs(artboard['height'] - (1000 - top - bottom)) < 2
+        assert abs(artboard['y'] - top) < 2
+        assert page.locator('[data-subnav]').bounding_box()['y'] >= artboard['y'] + artboard['height']
+        assert page.locator('[data-viewer-bar]').bounding_box()['y'] >= artboard['y'] + artboard['height']
+        assert page.locator('#mw-page-header [data-page-actions]').bounding_box()['y'] >= artboard['y'] + artboard['height']
         assert rail['x'] >= viewer['x'] + viewer['width']
         assert rail['width'] <= 140
         assert page.locator('#mw-thumbnails').evaluate('el => el.scrollHeight > el.clientHeight')
@@ -242,7 +255,7 @@ def test_gallery_thumbnail_rail_keyboard_filter_download_and_delete(canvas, widt
         page.locator('#mw-library-filter').select_option('all')
         thumbs.first.click()
         page.locator('[data-mw-view=generate]').click()
-        playwright.expect(page.locator('#mw-page-header .page-title')).to_be_visible()
+        playwright.expect(page.locator('#mw-page-header h1')).to_be_visible()
         page.locator('#mw-prompt').fill('A draft to keep')
         page.keyboard.press('ArrowRight')
         page.keyboard.press('Delete')
@@ -255,12 +268,13 @@ def test_gallery_thumbnail_rail_keyboard_filter_download_and_delete(canvas, widt
         page.screenshot(path=str(folder / f'gallery-{width}.png'), full_page=True)
         thumbs.last.click()
         focused_id = thumbs.last.get_attribute('data-id')
-        scroll = page.locator('#mw-thumbnails').evaluate('el => el.scrollTop')
+        place = page.locator(f'.mw-thumb[data-id="{focused_id}"]').bounding_box()['y']
         store.save(owner, picture(color='green'), kind='output', metadata={'seed': 99})
         playwright.expect(thumbs).to_have_count(len(rows), timeout=5000)
         playwright.expect(page.locator('.mw-thumb[aria-pressed=true]')).to_have_attribute('data-id', focused_id)
         assert page.evaluate('document.activeElement.dataset.id') == focused_id
-        assert abs(page.locator('#mw-thumbnails').evaluate('el => el.scrollTop') - scroll) < 2
+        # A new image at the top of the rail leaves the chosen one where it was on screen.
+        assert abs(page.locator(f'.mw-thumb[data-id="{focused_id}"]').bounding_box()['y'] - place) < 2
         assert not errors
         browser.close()
 
@@ -326,14 +340,14 @@ def test_main_canvas_previews_switch_and_compact_queue_survive_polling(canvas, w
         playwright.expect(queue_rows.nth(3).locator('[data-state]')).to_have_text('Queued')
         playwright.expect(queue_rows.nth(3).locator('[data-pause]')).to_be_visible()
         playwright.expect(queue_rows.nth(3).locator('[data-stop]')).to_be_visible()
-        for row in queue_rows.all():
-            assert row.bounding_box()['height'] <= 42
-        queue_rows.first.locator('[data-pause]').click()
-        assert controls[-1] == ('/mirrorwall-api/jobs/live', {'action': 'pause'})
-        queue_rows.nth(1).locator('[data-pause]').click()
-        assert controls[-1] == ('/mirrorwall-api/jobs/paused', {'action': 'resume'})
-        queue_rows.first.locator('[data-stop]').click()
-        assert controls[-1] == ('/mirrorwall-api/jobs/live', {'action': 'cancel'})
+        for row in queue_rows.all():  # one line each: a suite control's height (40 px) and the row's padding
+            assert row.bounding_box()['height'] <= 48
+        for row, button, sent in ((0, 'pause', ('/mirrorwall-api/jobs/live', {'action': 'pause'})),
+                                  (1, 'pause', ('/mirrorwall-api/jobs/paused', {'action': 'resume'})),
+                                  (0, 'stop', ('/mirrorwall-api/jobs/live', {'action': 'cancel'}))):
+            with page.expect_response(lambda response: response.url.endswith(sent[0]) and response.request.method == 'POST'):
+                queue_rows.nth(row).locator(f'[data-{button}]').click()
+            assert controls[-1] == sent
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         folder = Path('build/generation-canvas')
         folder.mkdir(parents=True, exist_ok=True)
@@ -357,7 +371,7 @@ def test_canvas_library_selection_zip_and_partial_delete_preserve_remaining_imag
     refuse = [True]
     def capture(route, path):
         if refuse[0] and route.request.method == 'DELETE' and path.endswith('/'+rows[1]['id']):
-            route.fulfill(status=409,content_type='application/json',body='{"error":{"message":"This image is used by an unfinished job."}}')
+            route.fulfill(status=409,content_type='application/json',body='{"error":{"code":"conflict","message":"This image is used by an unfinished job."}}')
             return True
         return False
     with playwright.sync_playwright() as driver:
@@ -395,7 +409,6 @@ def test_canvas_library_selection_zip_and_partial_delete_preserve_remaining_imag
         assert store.asset(owner, rows[0]['id']) is None
         assert store.asset(owner, rows[1]['id']) is not None
         assert store.asset(owner, rows[2]['id']) is not None
-        assert not page.locator('#danger-confirmation').is_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         refuse[0] = False
         page.locator('#mw-select-all').click()
@@ -416,7 +429,7 @@ def test_canvas_poll_error_recovery_sweep_validation_and_empty_model(canvas, mon
 
     def capture(route, path):
         if path == '/mirrorwall-api/state' and fail[0]:
-            route.fulfill(status=503, content_type='application/json', body='{"error":{"message":"Inventory unavailable"}}')
+            route.fulfill(status=503, content_type='application/json', body='{"error":{"code":"unavailable","message":"Inventory unavailable"}}')
             return True
         if path == '/mirrorwall-api/jobs' and route.request.method == 'POST':
             jobs.append(route.request.post_data_json)

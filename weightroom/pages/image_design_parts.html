@@ -1,4 +1,4 @@
-{# Shared fields of the Image and Video generation studios and their proposals (generation_design_parts.html, video_parts.html). #}
+{# Shared fields of the Video generation studio (video_parts.html). #}
 {% from 'model_form.html' import number %}
 {% macro field(id, label, type='text', value='', min='', max='', step='1', required=true, wide=false, name='') %}
 {% if type == 'number' %}{{ number(id,label,min=min,max=max,value=value,step=step,required=required,name=name) }}{% else %}

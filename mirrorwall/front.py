@@ -15,7 +15,7 @@ from starlette.routing import Route
 from loadcoach import observability as observation
 from mirrorwall.requests import checked_request,MAX_REQUEST_BYTES
 from mirrorwall import graph,graph_run,stream
-from mirrorwall.model import SWEEP_FIELDS
+from mirrorwall.model import SAMPLERS,SCHEDULERS,SWEEP_FIELDS
 
 IMAGE_PATHS=("/v1/images/generations","/v1/images/edits")
 COMPARISON_IMAGES=512
@@ -270,7 +270,8 @@ class Front:
         return httpx.Response(200,json={'created':int(time.time()),'data':result},headers={'x-loadcoach-request-id':request_id})
 
     async def state(self,request,user):
-        """List permitted models, private assets/jobs and versioned workflow presets."""
+        """List permitted models, private assets/jobs and versioned workflow presets, with what the studio offers: the
+        sampler and scheduler names, the settings a sweep may vary and the account's largest image (`image_max_megapixels`)."""
         for identifier,row in list(self.transient.items()):
             if row['status']!='in_progress' and time.time()-row.get('completed_at',row['created'])>3600:
                 self.transient.pop(identifier)
@@ -296,7 +297,9 @@ class Front:
                 jobs.insert(0,{'id':identifier,**{k:v for k,v in row.items() if k not in ('owner','task')},'progress':{'stage':'queued'} if identifier in self.batches.image_waiting else self.progress.get(identifier)})
         return JSONResponse({'models':models,'assets':self.store.listing(user.identity,kind='output'),
              'references':self.store.listing(user.identity,kind='reference'),'presets':self.visible_presets(user,models),
-             'jobs':jobs,'preferences':self.store.preferences(user.identity),'can_manage':user.can('manage-models'),'can_unlogged':bool(user.can('unlogged') and await self.batches.can_unlogged(user))},headers={'cache-control':'no-store'})
+             'jobs':jobs,'preferences':self.store.preferences(user.identity),'can_manage':user.can('manage-models'),'can_unlogged':bool(user.can('unlogged') and await self.batches.can_unlogged(user)),
+             'samplers':list(SAMPLERS),'schedulers':list(SCHEDULERS),'sweep_fields':[list(one) for one in SWEEP_FIELDS],
+             'image_max_megapixels':self.limits.for_user(user)['image_max_megapixels']},headers={'cache-control':'no-store'})
 
     async def assets(self,request,user):
         """Page through the caller's retained image library without loading pixels."""

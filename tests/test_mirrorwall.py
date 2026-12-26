@@ -175,27 +175,15 @@ def test_adult_previews_require_global_permission_and_each_users_opt_in(desk,mon
     assert api.post(setting,headers=plain,json={'image_adult_previews':True}).status_code==403
 
 
-def test_the_json_sweep_lists_every_key_the_server_accepts(desk):
-    from mirrorwall.model import SWEEP_FIELDS
-    browser, switch, users = desk
-    sign_in(browser, 'jordan')
-    text = browser.get('/chat/images').text
-    keys = text.split('id="mw-sweep-keys-label"', 1)[1].split('</ul>', 1)[0]
-    assert all(f'<code>{key}</code>' in keys for key, _ in SWEEP_FIELDS)
-    assert [key for key, _ in SWEEP_FIELDS] == ['seed', 'steps', 'guidance', 'cfg_scale', 'width', 'height', 'sampler', 'scheduler']
-
-
 def test_browser_pages_assets_and_mutations_require_current_identity_and_origin(desk):
     browser, switch, users = desk
     assert browser.get('/chat/images', follow_redirects=False).status_code == 303
     sign_in(browser, 'jordan')
-    answer = browser.get('/chat/images')
-    assert answer.status_code == 200 and 'Image generation' in answer.text
-    # The model pages are React console pages, started from the console API.
-    for path in ('/models/images', '/models/images/workflows'):
+    # Image generation and the model pages are React console pages, started from the console API.
+    for path in ('/chat/images', '/models/images', '/models/images/workflows'):
         assert browser.get(path).status_code == 200, path
     assert browser.get('/api/v1/media-models?kind=image').json()['manage'] is True
-    assert browser.get('/mirrorwall-static/images.js').status_code == 200
+    assert browser.get('/mirrorwall-static/image-profiles.js').status_code == 200  # still Sampler comparison's
     created = browser.post('/mirrorwall-api/assets', json={'b64_json':base64.b64encode(image_bytes()).decode(),'filename':'ref.png'})
     assert created.status_code == 201, created.text
     identifier = created.json()['id']

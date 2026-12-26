@@ -13,7 +13,7 @@ from loadcoach import observability as observation
 from loadcoach import suite_errors
 from mirrorwall.civitai import BASE_MODEL_GROUPS, MODEL_TYPE_CHOICES
 from mirrorwall.front import Front
-from mirrorwall.model import check_name, SAMPLERS, SCHEDULERS, SWEEP_FIELDS
+from mirrorwall.model import check_name, SAMPLERS, SCHEDULERS
 from mirrorwall.store import ASSET_ID
 
 
@@ -26,7 +26,7 @@ async def image_archive(ask, person, asked):
     identifiers = asked.get('ids')
     if (not isinstance(identifiers, list) or not 1 <= len(identifiers) <= 200 or
         any(not isinstance(one, str) or not ASSET_ID.fullmatch(one) for one in identifiers)):
-        return JSONResponse({'error': {'message': 'Select between 1 and 200 images to download.'}}, 400)
+        return suite_errors.refusal(400, 'Select between 1 and 200 images to download.')
     headers = {'content-disposition': 'attachment; filename="images.zip"',
                'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff'}
     total = 0
@@ -43,10 +43,10 @@ async def image_archive(ask, person, asked):
                 suffix = {'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp'}.get(
                     answer.headers.get('content-type', '').split(';')[0])
                 if suffix is None:
-                    return JSONResponse({'error': {'message': 'Select image assets for this download.'}}, 400)
+                    return suite_errors.refusal(400, 'Select image assets for this download.')
                 total += len(answer.content)
                 if total > 256 * 2**20:
-                    return JSONResponse({'error': {'message': 'Selected images exceed 256 MiB. Download a smaller selection.'}}, 400)
+                    return suite_errors.refusal(400, 'Selected images exceed 256 MiB. Download a smaller selection.')
                 archive.writestr(identifier + suffix, answer.content)
         return Response(content.getvalue(), media_type='application/zip', headers=headers)
 
@@ -84,10 +84,6 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
         return JSONResponse({"kind": kind, "manage": manage, "graph_manage": kind == "image" and "manage-workflows" in person.can,
                              "samplers": list(SAMPLERS), "schedulers": list(SCHEDULERS), "video_profiles": profiles,
                              "downloads": platform().downloads if platform else True}, headers={"cache-control": "no-store"})
-
-    async def studio(request, person):
-        """Render the private image-generation window."""
-        return page(request, "mirrorwall_studio.html", person, image_samplers=SAMPLERS, image_schedulers=SCHEDULERS, sweep_fields=SWEEP_FIELDS)
 
     async def graphs(request, person):
         """Render the Stage lanes editor for advanced image workflows; data comes from /mirrorwall-api/graphs."""
@@ -333,17 +329,16 @@ def routes(for_people, page, ask, model_api, platform=None, *, for_api=None, web
                                      **{key:request.query_params[key] for key in ('paged','cursor','kind','base') if key in request.query_params}})
         return relayed(answer)
 
-    model_pages = ([Route('/models/video', for_people(web_page)), Route('/models/images', for_people(web_page)),
+    model_pages = ([Route('/chat/images', for_people(web_page)), Route('/models/video', for_people(web_page)), Route('/models/images', for_people(web_page)),
                     Route('/models/images/workflows', for_people(web_page)), Route('/api/v1/media-models', for_api(media_api)),
                     Route('/civitai', for_people(web_page)), Route('/api/v1/civitai', for_api(civitai_api))]
-                   if for_api is not None and web_page is not None else [])  # the React console serves the model pages
+                   if for_api is not None and web_page is not None else [])  # the React console serves Image generation and the model pages
     return [*model_pages, Route('/chat/video',for_people(videos)),
             Route('/video-api',for_people(video_proxy)),
             Route('/video-api/{action:path}',for_people(video_proxy),methods=['GET','POST','DELETE']),
             Route('/video-models',for_people(inventory)),Route('/video-models',for_people(model_save),methods=['POST']),
             Route('/video-models/check',for_people(model_check),methods=['POST']),
             Route('/video-models/rename',for_people(model_rename),methods=['POST']),
-            Route("/chat/images", for_people(studio)),
             Route("/models/images/samplers", for_people(samplers)),
             Route("/models/image-workflows", for_people(graphs)),
             Route("/mirrorwall-models", for_people(inventory)),

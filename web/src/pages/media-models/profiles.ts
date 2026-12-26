@@ -1,7 +1,7 @@
 /**
  * What each image or video family allows and starts from. The image rules are those of
- * mirrorwall/static/image-profiles.js, which Image generation and Sampler comparison still load until
- * they move (wave 4); the video families come from the request contracts (`video_profiles` in
+ * mirrorwall/static/image-profiles.js, which Sampler comparison still loads until it
+ * moves (wave 4); the video families come from the request contracts (`video_profiles` in
  * `GET /api/v1/media-models`).
  */
 

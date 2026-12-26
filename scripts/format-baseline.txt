@@ -188,7 +188,6 @@ scripts/install-suite-support.py
 scripts/preview-account-designs.py
 scripts/preview-docs-designs.py
 scripts/preview-extraction-designs.py
-scripts/preview-generation-designs.py
 scripts/preview-image-workflow-designs.py
 scripts/preview-music-designs.py
 scripts/preview-speech-designs.py
@@ -342,7 +341,6 @@ tests/test_front_https.py
 tests/test_front_tasks.py
 tests/test_front_toollocker.py
 tests/test_generation_canvas.py
-tests/test_generation_designs.py
 tests/test_gpu_inventory.py
 tests/test_groups_browser.py
 tests/test_hierarchy_benchmark.py

@@ -1,4 +1,4 @@
-/* Family-aware controls shared by model setup, workflows and image generation. */
+/* Family-aware controls for Sampler comparison; the React pages use web/src/pages/media-models/profiles.ts. */
 window.SuiteImageProfiles = (() => {
   'use strict';
   const labels={'flux2-klein':'Flux 2 klein','flux2-dev':'Flux 2 Dev',sdxl:'SDXL','qwen-image':'Qwen Image','qwen-image-2.1':'Qwen Image 2.1','moss-image':'MOSS-Image (Base / SFT)',krea2:'Krea 2 (Raw / Turbo)','ming-image':'Ming Image 0.1 Design'};
