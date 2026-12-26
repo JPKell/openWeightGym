@@ -64,19 +64,17 @@ def browser_context(engine, server, **options):
         path = req.url.replace('http://console.test', '')
         if options.get('capture') and options['capture'](route, path):
             return
-        if path.split('?', 1)[0] in ('/strip/stream', '/api/v1/strip/stream'):
+        if path.split('?', 1)[0] == '/api/v1/strip/stream':
             return serve_browser_request(server, 'http://console.test', route)
         response = server.request(req.method, path, content=req.post_data_buffer,
-                                  headers={'HX-Request': req.headers.get('hx-request', 'false'),
-                                           **{name: value for name, value in req.headers.items() if name == 'x-csrf-token'}})
+                                  headers={name: value for name, value in req.headers.items() if name == 'x-csrf-token'})
         landed = urlsplit(str(response.url))
         if response.history and web_console.moved(landed.path):
-            # A React page reads its own address (a control's `said`), so the browser goes there; a Jinja page is drawn in place.
+            # A React page reads its own address (a control's `said`), so the browser goes there.
             # (A redirect answered here would not be routed again, so a page sends the browser on.)
             there = json.dumps(landed.path + ('?' + landed.query if landed.query else '') + ('#' + landed.fragment if landed.fragment else ''))
             return route.fulfill(status=200, content_type='text/html', body=f'<!doctype html><script>location.replace({there})</script>')
-        route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content,
-                      headers={name: value for name, value in response.headers.items() if name.lower().startswith('hx-')})
+        route.fulfill(status=response.status_code, content_type=response.headers.get('content-type', 'text/html'), body=response.content)
     context.route('http://console.test/**', serve)
     return browser, context.new_page()
 
@@ -111,35 +109,6 @@ def test_cloud_api_key_status_install_and_replace(desk, tmp_path):
         refused = server.post("/api/v1/cloud-apis", json={"do": "key", "name": "rented", "api_key": "bad secret"})
         assert refused.status_code == 422 and "bad secret" not in refused.text
         assert credential.read_text() == "replacement-secret\n"
-        assert not errors
-        browser.close()
-
-
-def test_expired_telemetry_session_opens_one_login_and_keeps_password_focus(desk_with_machine):
-    server, _, _, _, _ = desk_with_machine
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/no-such-page')  # the Jinja frame (its 404 page), whose strip htmx refreshes
-        playwright.expect(page.locator('#strip .strip')).to_be_visible()
-        server.cookies.clear()
-        # A background refresh must navigate to sign-in, rather than nest a
-        # fresh autofocus form in the telemetry area every three seconds.
-        page.evaluate("void htmx.ajax('GET', '/strip', {target: '#strip', swap: 'innerHTML'})")
-        page.wait_for_url('**/sign-in')
-        playwright.expect(page.locator('form[action="/sign-in"]')).to_have_count(1)
-        playwright.expect(page.locator('#strip')).to_have_count(0)
-        page.locator('#name').fill('jordan')
-        page.locator('#name').press('Tab')
-        playwright.expect(page.locator('#password')).to_be_focused()
-        page.keyboard.type('first')
-        for _ in range(2):
-            page.evaluate("async () => { await fetch('/strip'); }")
-            playwright.expect(page.locator('#password')).to_be_focused()
-            page.keyboard.type('-more')
-        playwright.expect(page.locator('#password')).to_have_value('first-more-more')
-        playwright.expect(page.locator('form[action="/sign-in"]')).to_have_count(1)
         assert not errors
         browser.close()
 
@@ -427,24 +396,6 @@ def test_system_logs_selection_refresh_and_tools_console(desk_with_machine, tmp_
         images = Path('data/console-previews'); images.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(images / 'tools.png'))
         assert not errors
-        browser.close()
-
-
-def test_enter_in_an_option_search_picks_a_match_not_the_kept_selection(desk):
-    server, _, _ = desk
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.goto('http://console.test/no-such-page')  # console.js serves the Jinja frame's pages
-        page.evaluate("""() => document.querySelector('main').insertAdjacentHTML('beforeend',
-          '<input id="find" type="search" data-filter-options="weights"><select id="weights">' +
-          '<option value="">Choose</option><option value="early" selected>GTM Krea2</option><option value="late">Jib_Mix_Moss_V2</option></select>')""")
-        page.locator('#find').fill('jib_mix')
-        page.locator('#find').press('Enter')
-        playwright.expect(page.locator('#weights')).to_have_value('late')  # QA-098
-        page.locator('#find').fill('nothing fits')
-        page.locator('#find').press('Enter')
-        playwright.expect(page.locator('#weights')).to_have_value('late')
         browser.close()
 
 

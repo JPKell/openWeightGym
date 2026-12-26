@@ -25,7 +25,7 @@ def test_reranker_matrix_control_roundtrip_and_type_filter(setup_desk,tmp_path,w
         browser,page=browser_context(engine,server)
         page.set_viewport_size({'width':width,'height':1000})
         page.goto('http://console.test/models/example')
-        page.evaluate('(theme)=>document.documentElement.setAttribute("data-bs-theme",theme)',theme)
+        page.evaluate('(theme)=>document.documentElement.setAttribute("data-mode",theme)',theme)
         page.get_by_role('button',name='Edit Model',exact=True).click()
         page.locator('#reranking').check()
         with page.expect_response(lambda response: 'part=state' in response.url, timeout=8000):

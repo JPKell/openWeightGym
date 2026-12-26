@@ -202,7 +202,7 @@ def run():
         assert not errors, errors
         note('browser_responsive', themes=2, widths=[1600,1024,760,390,320], errors=errors)
         # Navigation preserves the requested ordering in desktop and mobile menus.
-        links = page.locator('#site-sidebar a').evaluate_all('els => els.map(el=>el.getAttribute("href"))')
+        links = page.locator('aside[aria-label="Section pages"] a').evaluate_all('els => els.map(el=>el.getAttribute("href"))')
         assert links.index('/chat/extraction') == links.index('/chat/images') + 1
         note('navigation', below_image_generation=True)
         browser.close()

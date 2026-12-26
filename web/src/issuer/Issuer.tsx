@@ -46,7 +46,20 @@ export interface ConsentState extends Common {
 
 export interface ProblemState extends Common { view: 'problem'; why: string }
 export interface SignedOutState extends Common { view: 'signed-out' }
-export type IssuerState = SignInState | ConsentState | ProblemState | SignedOutState;
+/** A notice in place of a page (`notice_view` in weightroom/app.py): `error` (not found, refused, failed) or `off` (a service not answering). */
+export interface NoticeState extends Common {
+  view: 'error' | 'off';
+  status: number;
+  heading: string;
+  why: string;
+  /** A server error's request ID, to quote to the administrator. */
+  request_id: string;
+  /** Drawn in the console's frame; otherwise alone, as the issuer's pages are. */
+  signed_in: boolean;
+  /** The host may still be up: Telemetry shows its services. */
+  telemetry: boolean;
+}
+export type IssuerState = SignInState | ConsentState | ProblemState | SignedOutState | NoticeState;
 
 /** The page's state from its JSON data block (`#owg-issuer`), or null on every other page. */
 export function issuerState(): IssuerState | null {
@@ -77,8 +90,28 @@ export function IssuerPage({ state }: { state: IssuerState }) {
           <p className="m-0 text-text-muted">Go back to the app you came from and try again. If it keeps happening, tell your administrator what this page says.</p>
         </Entry>}
         {state.view === 'signed-out' && <Entry title="Signed out" lead="You are signed out of every app you signed in to here." />}
+        {(state.view === 'error' || state.view === 'off') && <Notice state={state} />}
       </main>
     </div>
+  );
+}
+
+/** A refusal, a failure or a service not answering, with the way back to Status. */
+export function Notice({ state }: { state: NoticeState }) {
+  if (state.view === 'off') return (
+    <Entry title={state.heading} lead="The service needed for this action is unavailable.">
+      <p className="m-0">Check the node notices for availability and try again when the service reconnects.</p>
+      <p className="m-0">Your sign-in is kept. <a href="/status">Open Status</a> to check the nodes.</p>
+      {state.telemetry && <p className="m-0">The host may still be up. Open <a href="/telemetry">Telemetry</a> and select its physical host to check services.</p>}
+    </Entry>
+  );
+  return (
+    <Entry title={state.heading}>
+      <div className="break-words"><Alert tone="danger" title={state.why} /></div>
+      {state.status === 403 && <p className="m-0 text-text-muted">Ask your administrator if you need access.</p>}
+      {state.request_id && <p className="m-0 text-text-muted">If you contact your administrator, include request ID <code className="break-all">{state.request_id}</code>.</p>}
+      <p className="m-0"><ButtonLink href="/status" primary>Go to Status</ButtonLink></p>
+    </Entry>
   );
 }
 

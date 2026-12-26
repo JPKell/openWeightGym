@@ -161,8 +161,6 @@ PACKAGES = ('turnstile', 'loadcoach', 'mirrorwall', 'soundroom', 'weightroom', '
 NOT_APP_HEADERS = {
     'cookie': 'console sign-in; the API takes a bearer key',
     'host': 'console and media-preview address checks',
-    'hx-current-url': 'console HTMX navigation',
-    'hx-request': 'console HTMX navigation',
     'if-none-match': 'the voice gateway caches its own prompt recordings',
     'origin': 'browser cross-origin checks on console and voice pages',
     'referer': 'console return links',

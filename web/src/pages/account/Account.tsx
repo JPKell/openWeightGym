@@ -224,7 +224,7 @@ function ShownOnce({ secret }: { secret: string }) {
   useEffect(() => {
     const element = shown.current;
     if (!element) return;
-    element.scrollIntoView({ block: 'center' });
+    element.scrollIntoView?.({ block: 'center' });  // absent where the page is not laid out (jsdom)
     element.focus();
     const range = document.createRange();
     range.selectNodeContents(element);

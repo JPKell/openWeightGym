@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { EMPTY, fileLabel, type FileRef } from './setup';
 
 /**
- * A model file choice with the search the Jinja `option_search` gave it (parts.html, console.js): the
+ * A model file choice with a search: the
  * words narrow the options, the chosen one stays shown, Enter takes the first match. The same path can be
  * listed on several nodes, so an option is chosen by node and path (`data-machine`), not by value alone.
  */

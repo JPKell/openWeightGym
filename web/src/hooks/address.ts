@@ -1,8 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
- * A view worth bookmarking keeps itself in the address (the rule weightroom/static/sort.js keeps for
- * Jinja pages): filters, sorting, the open item, the page of rows. Each value is one query
+ * A view worth bookmarking keeps itself in the address: filters, sorting, the open item, the page of rows. Each value is one query
  * parameter; the default is left out of the address, and changes replace the current history
  * entry, so Back leaves the page instead of stepping through every filter change.
  */

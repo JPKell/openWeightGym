@@ -147,14 +147,8 @@ AUTH_ERRORS = {
     "sign_in_expired": "The sign-in took too long or was started in another tab. Sign in again.",
     "sign_in_failed": "The sign-in could not be completed. Sign in again, or tell your administrator if it keeps failing.",
 }
-POST_FORM = re.compile(rb"<form\b(?=[^>]*\bmethod\s*=\s*[\"']?post\b)[^>]*>", re.IGNORECASE)
 
 
-def with_csrf_fields(html: bytes, token: str) -> bytes:
-    """Every POST form in a page carries the session's CSRF token, so it works without scripts too."""
-    from html import escape
-    field = f'<input type="hidden" name="{console_auth_module.CSRF_FIELD}" value="{escape(token)}">'.encode()
-    return POST_FORM.sub(lambda found: found.group(0) + field, html)
 LEGACY_COOKIE = "frontdesk"
 # What the control node itself lets people do, in the words LoadCoach uses for its own. Someone who can do everything can do these.
 FRONT_ABILITIES = {"front-wake": "wake an unavailable compute node from the site", "front-voice": "use voice conversations",
@@ -1134,37 +1128,34 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             title = "Signed out · " + title
         return web_console.issuer_page(view, state, title, status)
 
-    def page(request: Request, template: str, person: Person | None = None, status: int = 200, **more) -> Response:
-        """One of the pages in pages/, filled in. Every page is told who is signed in and how compute is."""
-        # The strip of meters is shown to someone signed in at compute, unless they chose not to see it.
-        strip = bool(person and person.key and person.me.get("choices", {}).get("show_telemetry", True))
-        nav_path = more.get('settings_return_to') or request.url.path
-        nav = navigation(nav_path, person.can, bool(spotter), platform(), tool_chat=person.me.get('tool_chat', False)) if person else None
-        error_request_id = ''
-        if template == 'refused.html' and status >= 500:
-            context = getattr(request.state, 'observation', None)
-            error_request_id = context.root.request_id if context else uuid.uuid4().hex
-        api_base_url = api_base(request)
-        csrf_token = console_auth.csrf(request)
-        response = pages.TemplateResponse(request, template, {"person": person, "csrf_token": csrf_token, "api_base_url": api_base_url, "front_state": front_state, "strip": strip, "spotter_available": bool(spotter), "wake_button": bool(settings.wake_mac), "nav": nav, "error_status": status, "error_request_id": error_request_id, "content_limits": content_limits.for_user(person), "settings_surface": bool(person and "manage-settings" in person.can and settings_views.surface(nav_path)), **more}, status_code=status)
-        if csrf_token:
-            response.body = with_csrf_fields(bytes(response.body), csrf_token)
-            response.headers['content-length'] = str(len(response.body))
-        if error_request_id:
-            response.headers['x-request-id'] = error_request_id
-        response.headers['cache-control'] = 'no-store'
-        response.headers['x-content-type-options'] = 'nosniff'
-        if status >= 400:
-            values = (getattr(request.state, 'form_values', None) if request.method == 'POST' else
-                      {key: request.query_params.getlist(key) for key in request.query_params} if request.method == 'GET' else None)
-            if values is not None:
-                restored, found = refill(response.body.decode('utf-8'), str(request.url), request.url.path, request.method, values)
-                if found:
-                    response.body = restored.encode('utf-8')
-                    response.headers['content-length'] = str(len(response.body))
-                    response.headers['cache-control'] = 'no-store'
-                    response.form_retained = True
-        return response
+    notice_headings = {404: "Page not found", 403: "Access denied"}
+
+    def notice_view(request: Request, template: str, person: Person | None, status: int, why: str = "") -> Response:
+        """A refusal or failure (`refused.html`) or a service not answering (`off.html`), drawn by `web/src/issuer/`:
+        in the console's frame for someone signed in, alone otherwise. A server error carries its request ID."""
+        request_id = ""
+        if template == "refused.html" and status >= 500:
+            context = getattr(request.state, "observation", None)
+            request_id = context.root.request_id if context else uuid.uuid4().hex
+        view = "error" if template == "refused.html" else "off"
+        heading = ("Service not answering" if view == "off" else notice_headings.get(status)
+                   or ("Something went wrong" if status >= 500 else "Request could not be completed"))
+        signed = bool(person and person.key)
+        state = {"site_name": settings.site_name, "banner": display.site_banner(settings.site_banner),
+                 "theme_defaults": {"palette": settings.default_palette, "mode": settings.default_appearance}, "csrf": "",
+                 "status": status, "heading": heading, "why": str(why or ""), "request_id": request_id,
+                 "signed_in": signed, "telemetry": bool(spotter) and signed}
+        answer = web_console.notice_page(view, state, f"{'Service unavailable' if view == 'off' else heading} · {settings.site_name or 'openWeightGym'}", status)
+        if request_id:
+            answer.headers["x-request-id"] = request_id
+        return answer
+
+    def page(request: Request, template: str, person: Person | None = None, status: int = 200, **more: Any) -> Response:
+        """A notice in place of a page: `refused.html` (not found, refused, failed) or `off.html` (a service not
+        answering), the names the handlers have always used; `notice_view` draws them with the React console."""
+        if template not in ("refused.html", "off.html"):
+            raise ValueError(f"no page is drawn from {template}")
+        return notice_view(request, template, person, status, str(more.get("why") or ""))
 
     async def http_error(request: Request, problem: HTTPException) -> Response:
         """Keep missing pages and HTTP refusals inside the console, without changing their status."""
@@ -1197,7 +1188,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         Only for a full page on the console's configured address, and not again for a minute after
         the issuer said there was no shared sign-in.
         """
-        if request.method != 'GET' or request.headers.get('hx-request') == 'true' or request.cookies.get('owg_sso_tried'):
+        if request.method != 'GET' or request.cookies.get('owg_sso_tried'):
             return None
         shared = await shared_sign_in()
         if not shared or request.headers.get('host') != urlsplit(shared['console']).netloc:
@@ -1207,9 +1198,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return shared['issuer'] + '/sso/console?' + urlencode({'next': wanted})
 
     def browser_redirect(request: Request, where: str) -> Response:
-        """An authentication redirect must replace the page, never a polling fragment."""
-        if request.headers.get('hx-request') == 'true':
-            return Response(status_code=204, headers={'HX-Redirect': where, 'Cache-Control': 'no-store'})
+        """An authentication redirect: the page's own address goes to sign-in (the console's API answers 401 instead)."""
         return go(where)
 
     async def typed_lists(request: Request) -> dict[str, list[str]]:
@@ -1436,18 +1425,16 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return '/status' if value == '/' else value
 
     def sign_in_url(request: Request) -> str:
-        """Keep deep links; background fragments return to their current console page."""
+        """Keep deep links; a form returns to the console page it was sent from."""
         path = return_path(request)
         return '/sign-in' + ('?next=' + quote(path, safe='') if path != '/status' else '')
 
     def return_path(request: Request) -> str:
-        """Where a sign-in returns to: this page, or for a background fragment or a form the page it came from."""
+        """Where a sign-in returns to: this page, or for a form the page it came from."""
         path = request.url.path + ('?' + request.url.query if request.url.query else '')
-        if request.headers.get('hx-request') == 'true' or request.method != 'GET':
-            current = urlsplit(request.headers.get('hx-current-url') or request.headers.get('referer', ''))
+        if request.method != 'GET':
+            current = urlsplit(request.headers.get('referer', ''))
             path = current.path + ('?' + current.query if current.query else '') if current.netloc == request.url.netloc else '/'
-        if request.url.path in ('/strip', '/strip/stream'):
-            path = '/'
         parsed = urlsplit(path)
         query = [(name, value) for name, value in parse_qsl(parsed.query) if name != 'part']
         return sign_in_next(parsed.path + ('?' + urlencode(query) if query else ''))
@@ -3727,23 +3714,43 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return (Path(settings.path).parent / "migrations" if settings.path else data / "migration-profiles",
                 data / "migrations")
 
-    async def database_migration_preview(request: Request, person: Person) -> Response:
-        """Validate the selected profile and render proposed store-binding changes."""
+    def migration_view(preview: dict[str, Any]) -> dict[str, Any]:
+        """What Databases shows of a migration preview: the move, its preflight, each host's configuration changes and
+        services, and the approval the Start form sends back."""
+        preflight = preview.get("preflight", {})
+        space = preflight.get("server_space")
+        return {
+            "binding": preview.get("source", {}).get("binding", ""),
+            "source_engine": preflight.get("source_engine", ""), "target_engine": preflight.get("target_engine", ""),
+            "source_version": str(preflight.get("source_version", "")), "target_version": str(preflight.get("target_version", "")),
+            "free_bytes": preflight.get("free_bytes"), "required_bytes": preflight.get("required_bytes"),
+            "server_space": {"path": space.get("path", ""), "free_bytes": space.get("free_bytes")} if space else None,
+            "tables": len(preflight.get("counts", {})), "chain_checked": preflight.get("chain", {}).get("checked", 0),
+            "artifacts": len(preflight.get("artifacts", [])),
+            "views": [{"host": host, "configurations": [{"path": config.get("path", ""), "bindings": list(config.get("bindings", [])),
+                                                         "toml": config.get("toml", "")} for config in view.get("configurations", [])]}
+                      for host, view in preview.get("views", {}).items()],
+            "hosts": [{"host": host, "active": list(info.get("active", []))} for host, info in preview.get("hosts", {}).items()],
+            "approval": preview.get("approval", ""),
+        }
+
+    async def database_migration_preview_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/databases/migrations/PROFILE/preview` (manage-settings): check the profile and answer the proposed
+        store-binding change (`preview`), or 400 with why the preflight failed."""
         if "manage-settings" not in person.can:
-            return Response("You may not migrate databases.", status_code=403)
+            return suite_errors.error_response(403, "forbidden", "You may not migrate databases.")
         folder, _ = migration_locations()
-        name = request.path_params["profile"]
         try:
-            profile = migration_profile(folder, name)
+            profile = migration_profile(folder, request.path_params["profile"])
             preview = await asyncio.to_thread(migration_preview, profile)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as problem:
             # Do not return arbitrary driver/configuration errors containing secret values.
             why = str(problem) if isinstance(problem, MigrationError) else "Preflight failed. Check the profile, SSH, database connectivity and native tools."
-            return page(request, "database_migration.html", person, status=400, profile=name, preview=None, why=why)
-        return page(request, "database_migration.html", person, profile=name, preview=preview, why="")
+            return suite_errors.error_response(400, "bad_request", why)
+        return JSONResponse({"preview": migration_view(preview)}, headers={"cache-control": "private, no-store"})
 
     async def database_migration_start(request: Request, person: Person) -> Response:
-        """Start the reviewed migration using the existing migration coordinator."""
+        """Start the reviewed migration using the existing migration coordinator; back to Databases with what happened."""
         if "manage-settings" not in person.can:
             return Response("You may not migrate databases.", status_code=403)
         folder, reports = migration_locations()
@@ -3753,7 +3760,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             job = await asyncio.to_thread(migration_launch, folder, name, approval, reports)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as problem:
             why = str(problem) if isinstance(problem, MigrationError) else "Migration could not start. Another job may hold the lease; inspect the migration report and user service journal."
-            return page(request, "database_migration.html", person, status=409, profile=name, preview=None, why=why)
+            return go("/databases?failed=1&said=" + quote(why))
         return go("/databases?said=" + quote(f"Migration {job} started. The console will close during maintenance; return here after services restart."))
 
     async def front_store_health():
@@ -6661,36 +6668,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
 
     # ---- the machine ------------------------------------------------------------------------
 
-    async def strip_piece(request: Request, person: Person) -> Response:
-        """One compact pair of meters per physical host in the top navigation."""
-        found = await fetch(request, person, "/turnstile/machines")
-        return found if isinstance(found, Response) else page(request, "strip.html", person, hosts=found.get("hosts", []))
-
-    async def strip_stream(request: Request, person: Person) -> Response:
-        """Stream changed compact telemetry instead of repeatedly replacing it with HTMX."""
-        template = pages.get_template("strip.html")
-
-        async def events():
-            """Forward current service updates as browser server-sent events."""
-            previous = None
-            while not await request.is_disconnected():
-                found = await fetch(request, person, "/turnstile/machines")
-                if isinstance(found, Response):
-                    break
-                rendered = template.render(person=person, front_state=front_state, strip=True,
-                                           hosts=found.get("hosts", []))
-                if rendered != previous:
-                    previous = rendered
-                    yield f"data: {json.dumps(rendered)}\n\n"
-                else:
-                    yield ": keep-alive\n\n"
-                await asyncio.sleep(5)
-
-        return StreamingResponse(events(), media_type="text/event-stream", headers={
-            "cache-control": "no-cache, no-store",
-            "x-accel-buffering": "no",
-        })
-
     def web_frame(person: Person) -> web_console.Frame:
         """What the Jinja frame shows besides the page, for the React shell."""
         return web_console.Frame(
@@ -7373,10 +7350,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/backups/retention", for_api(backup_retention_api), methods=["POST"]),
             Route("/api/v1/backups/{backup_id}", for_api(backup_preview_api)),
             route("/databases", web_page),
+            Route("/api/v1/databases/migrations/{profile}/preview", for_api(database_migration_preview_api), methods=["POST"]),  # before the desk's catch-all
             Route("/api/v1/databases/{operation:path}", for_api(databases_api), methods=["GET", "POST"]),
             Route("/databases/{machine}/operation/{operation:path}", for_people(database_node_operation), methods=["GET", "POST"]),
             route("/databases/{machine}/{database}/details", database_details),
-            route("/databases/migrations/{profile}/preview", database_migration_preview, "POST"),
             route("/databases/migrations/{profile}/start", database_migration_start, "POST"),
             route("/databases/{machine}/{database}/dump", database_dump),
             *remote_routes(for_people, for_api, tool_http, typed, go),
@@ -7418,8 +7395,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/dry-fit", for_api(fit_change_api), methods=["POST"]),
             Route("/api/v1/dry-fit/roles", for_api(fit_roles_api)),
             route("/models/{name:path}", model_web_page),  # moved to the React console (phase 11)
-            Route("/strip", for_people(strip_piece)),
-            Route("/strip/stream", for_people(strip_stream)),
             route("/machines", machines_page),
             route("/telemetry/{fingerprint}", telemetry_host),
             Route("/telemetry/nodes/{name}/wake", for_people(wake_node), methods=["POST"]),

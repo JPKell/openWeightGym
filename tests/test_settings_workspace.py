@@ -2,7 +2,7 @@
 import pytest
 from urllib.parse import parse_qs, urlsplit
 
-from front_helpers import general_settings, said, setting_rows
+from front_helpers import general_settings, issuer_state, said, setting_rows
 from test_weightroom import desk, sign_in
 from weightroom.navigation import navigation
 from weightroom.settings_views import GROUPS, PAGES, filtered
@@ -108,6 +108,5 @@ def test_unknown_settings_page_uses_the_shared_error_frame(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
     response = browser.get('/settings/not-a-section')
-    assert response.status_code == 404
-    assert 'That settings page does not exist.' in response.text
-    assert 'id="page-content"' in response.text
+    drawn = issuer_state(response.text)  # the shared notice, in the console's frame (web/src/issuer/)
+    assert response.status_code == 404 and drawn['why'] == 'That settings page does not exist.' and drawn['signed_in'] is True

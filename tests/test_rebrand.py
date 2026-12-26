@@ -54,26 +54,19 @@ def test_legacy_browser_preferences_and_icons(desk):
         context.add_init_script("""(() => {
           const identity = """ + json.dumps(identity) + """;
           localStorage.setItem('frontdesk-theme-v1:' + identity, JSON.stringify({palette:'ocean',mode:'dark'}));
-          localStorage.setItem('frontdesk-cards-v1:' + identity, JSON.stringify({'account:delivery-status':true}));
-          localStorage.setItem('frontdesk-sidebar','closed');
         })()""")
-        def serve(route):
-            if route.request.url.split('?', 1)[0] == 'http://branding.test/strip/stream':
-                from front_helpers import serve_browser_request
-                return serve_browser_request(server, 'http://branding.test', route)
-            response = server.get(route.request.url.replace('http://branding.test', ''))
-            route.fulfill(status=response.status_code, content_type=response.headers.get('content-type','text/html'), body=response.content)
+        def serve(route):  # the strip's endless stream answers with one frame (front_helpers)
+            from front_helpers import serve_browser_request
+            return serve_browser_request(server, 'http://branding.test', route)
         context.route('http://branding.test/**', serve)
         page = context.new_page(); errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.goto('http://branding.test/no-such-page')  # the error pages keep the Jinja frame, which moves the old keys
-        engine_api.expect(page.locator('html')).to_have_attribute('data-site-theme','galaxy')
-        engine_api.expect(page.locator('html')).to_have_attribute('data-bs-theme','dark')
-        engine_api.expect(page.locator('html')).to_have_attribute('data-sidebar','closed')
+        page.goto('http://branding.test/account')  # the React frame moves the old key once (web/src/shell/theme.ts)
+        engine_api.expect(page.locator('html')).to_have_attribute('data-theme','galaxy')
+        engine_api.expect(page.locator('html')).to_have_attribute('data-mode','dark')
         assert 'openWeightGym' in page.title()
-        assert page.locator('.navbar-brand use').get_attribute('href') == '/static/icons.svg?v=3#barbell'
         assert page.locator('link[rel="icon"]').get_attribute('href') == '/static/favicon.svg'
-        # The React console reads the account's theme from the key the old one moved to (web/src/shell/theme.ts).
+        assert page.locator('link[rel="manifest"]').get_attribute('href') == '/static/site.webmanifest'
         moved = page.evaluate('identity => JSON.parse(localStorage.getItem("weightroom-theme-v2:" + encodeURIComponent(identity)))', identity)
         assert moved == {'palette': 'galaxy', 'mode': 'dark'}, moved
         images=Path('data/rebrand-previews');images.mkdir(parents=True,exist_ok=True)

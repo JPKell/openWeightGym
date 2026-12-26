@@ -799,7 +799,8 @@ System → DB (`/databases`, a React console page since phase 11) is the operati
 database ledger, expandable table inventories and an operations panel. The page reads
 `/api/v1/databases/snapshot`, `/api/v1/databases/migrations` and `/api/v1/databases/jobs`, and
 starts exports and reviewed maintenance with `POST /api/v1/databases/export`, `preview` and
-`execute`. The search, node and engine filters stay in the address (`find`, `node`, `engine`).
+`execute`. A migration profile's **Check and preview** is `POST /api/v1/databases/migrations/{profile}/preview`,
+shown on the same page; **Start reviewed migration** posts the reviewed approval as before. The search, node and engine filters stay in the address (`find`, `node`, `engine`).
 Install matching code on Control node and every configured LoadCoach to enable the node-scoped API.
 Existing SQLite/PostgreSQL bindings are preserved; this change does not migrate an engine or delete
 production records on installation.

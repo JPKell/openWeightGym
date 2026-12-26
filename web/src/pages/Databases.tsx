@@ -11,6 +11,7 @@ import { Sub, Table, Td, Tr } from '../components/Table';
 import { TwoClickButton } from '../components/TwoClickButton';
 import { keepInAddress, useAddress } from '../hooks/address';
 import { usePolling } from '../hooks/polling';
+import { diskSize } from '../format';
 import { formatInstant, type TimePreferences } from '../time';
 import { nodeName } from './requests/api';
 
@@ -38,6 +39,15 @@ export interface Snapshot {
 export interface Migrations {
   profiles: string[];
   reports: { id: string; state: string; failure?: string | null; operator_action?: string | null; recovery: string[]; acceptance?: unknown; steps: { state: string; at: string | null }[] }[];
+}
+/** `POST /api/v1/databases/migrations/PROFILE/preview`: the move, its preflight and what Start changes on each host. */
+export interface MigrationPreview {
+  binding: string; source_engine: string; target_engine: string; source_version: string; target_version: string;
+  free_bytes: number | null; required_bytes: number | null; server_space: { path: string; free_bytes: number | null } | null;
+  tables: number; chain_checked: number; artifacts: number;
+  views: { host: string; configurations: { path: string; bindings: string[]; toml: string }[] }[];
+  hosts: { host: string; active: string[] }[];
+  approval: string;
 }
 interface TableDetail { name: string; records?: number | null; size?: number | null; indexes?: number | null }
 interface Detail {
@@ -315,11 +325,7 @@ function Diagnostics({ snapshot, migrations, preferences }: { snapshot: Snapshot
         <section aria-labelledby="migration-heading" className="flex flex-col gap-2">
           <h3 id="migration-heading" className="m-0 text-base font-semibold">Offline migration</h3>
           {migrations && !migrations.profiles.length && <p className="m-0 text-sm text-text-muted">No migration profiles are configured. Configure an owner-only profile under <code>settings/migrations/</code> before changing a populated store's engine.</p>}
-          {migrations?.profiles.map((profile) => (
-            <SessionForm key={profile} action={`/databases/migrations/${encodeURIComponent(profile)}/preview`} fields={{}}>
-              {(ready) => <div className="flex items-center gap-2"><strong>{profile}</strong><Button type="submit" disabled={!ready}>Check and preview</Button></div>}
-            </SessionForm>
-          ))}
+          {migrations?.profiles.map((profile) => <MigrationProfile key={profile} profile={profile} />)}
           {migrations?.reports.map((report) => (
             <details key={report.id}>
               <summary className="cursor-pointer">{report.id} · {report.state}</summary>
@@ -332,6 +338,61 @@ function Diagnostics({ snapshot, migrations, preferences }: { snapshot: Snapshot
         </section>
       </div>
     </Card>
+  );
+}
+
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * One offline migration profile: **Check and preview** runs its preflight and shows the move, each host's
+ * configuration changes and services, and **Start reviewed migration** (a native post with the preview's approval).
+ */
+function MigrationProfile({ profile }: { profile: string }) {
+  const [preview, setPreview] = useState<MigrationPreview | null>(null);
+  const [why, setWhy] = useState('');
+  const [busy, setBusy] = useState(false);
+  const check = () => {
+    setBusy(true); setWhy('');
+    apiFetch<{ preview: MigrationPreview }>(`${API}migrations/${encodeURIComponent(profile)}/preview`, { method: 'POST', json: {} })
+      .then((answer) => setPreview(answer.preview),
+        (problem) => { setPreview(null); setWhy(problem instanceof ApiError ? problem.message : 'Preflight failed. Try again.'); })
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="flex flex-col gap-3" data-migration-profile={profile}>
+      <div className="flex items-center gap-2"><strong>{profile}</strong><Button onClick={check} disabled={busy}>{busy ? 'Checking…' : 'Check and preview'}</Button></div>
+      {why && <Alert tone="danger" title={why} />}
+      {preview && <section aria-label={`Migrate database · ${profile}`} className="flex flex-col gap-3">
+        <p className="m-0">Move the store bound to <strong>{preview.binding}</strong> from {preview.source_engine} to {preview.target_engine}. Every service using this store switches together. Other store bindings retain their selections.</p>
+        <Card title="Preflight and recovery">
+          <div className="flex flex-col gap-2 text-sm">
+            <p className="m-0">Source version: {preview.source_version}. Target version: {preview.target_version}. Local free space: {diskSize(preview.free_bytes)}; required reserve: {diskSize(preview.required_bytes)}.</p>
+            {preview.server_space && <p className="m-0">PostgreSQL server filesystem <code>{preview.server_space.path}</code>: {diskSize(preview.server_space.free_bytes)} available.</p>}
+            <p className="m-0">{preview.tables} tables, {preview.chain_checked} verified event-chain links and {preview.artifacts} required artifacts. The oldest retained event is the trusted chain anchor.</p>
+            <p className="m-0">The worker closes traffic, drains active requests and stops openWeightGym services on all selected hosts. It creates a verified recovery set on every host, copies and validates the store, applies the preview, restarts services behind the maintenance barrier, and checks sign-in, models, requests, chat, benchmarks and tools. A failed check restores the original bindings. The source and recovery archives are retained.</p>
+          </div>
+        </Card>
+        {preview.views.map((view) => (
+          <Card key={view.host} title={`${capitalised(view.host)} · configuration changes`}>
+            <div className="flex flex-col gap-2">
+              {view.configurations.map((config) => <div key={config.path}>
+                <p className="m-0 text-sm"><code>{config.path}</code> · {config.bindings.join(', ')}</p>
+                <pre className="m-0 overflow-x-auto rounded-md bg-surface-sunken p-2 font-mono text-sm"><code>{config.toml}</code></pre>
+              </div>)}
+            </div>
+          </Card>
+        ))}
+        <Card title="Maintenance window">
+          <div className="flex flex-col gap-2 text-sm">
+            {preview.hosts.map((host) => <p key={host.host} className="m-0">{capitalised(host.host)}: {host.active.join(', ') || 'no active services'}</p>)}
+            <p className="m-0">The console will be unavailable during cutover. Reopen System → DB when it returns to inspect the durable report. If rollback cannot complete, traffic stays closed for operator recovery.</p>
+            <SessionForm action={`/databases/migrations/${encodeURIComponent(profile)}/start`} fields={{ approval: preview.approval }}>
+              {(ready) => <Button type="submit" variant="danger" disabled={!ready}>Start reviewed migration</Button>}
+            </SessionForm>
+          </div>
+        </Card>
+      </section>}
+    </div>
   );
 }
 
@@ -396,7 +457,7 @@ export function Databases() {
   return (
     <div id="database-console" className="flex flex-col gap-4">
       <PageHeader title="Databases" description="SQL exports, maintenance, store health and migration across the fleet." actions={headerActions} />
-      {said && <div data-said><Alert tone="success" title={said} action={<Button variant="ghost" onClick={() => keepInAddress({ said: null })}>Dismiss</Button>} /></div>}
+      {said && <div data-said><Alert tone={asked.get('failed') ? 'danger' : 'success'} title={said} action={<Button variant="ghost" onClick={() => keepInAddress({ said: null, failed: null })}>Dismiss</Button>} /></div>}
       <div aria-label="Snapshot summary" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
         <div id="coverage"><StatTile label="Compute nodes reporting" value={`${active.filter((item) => item.answering).length} / ${active.length}`} /><Sub>Control node reachable</Sub></div>
         <div id="totals"><StatTile label="Databases" value={snapshot.databases.length} /></div>

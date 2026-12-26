@@ -135,8 +135,7 @@ export function Player({ take, audioRef, canRepaint, showEditRange, emptyTitle, 
     const observer = new MutationObserver(() => draw());
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode', 'class', 'style'] });
     addEventListener('resize', draw);
-    document.addEventListener('weightroom:theme', draw);
-    return () => { observer.disconnect(); removeEventListener('resize', draw); document.removeEventListener('weightroom:theme', draw); };
+    return () => { observer.disconnect(); removeEventListener('resize', draw); };
   }, []);
 
   /** Choose a region (or none), keeping the fields, looping and the waveform in step with it. */

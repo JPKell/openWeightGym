@@ -1,11 +1,10 @@
 import type { ThemeChoice } from '@jpkell/ui';
 
 /**
- * While pages move one at a time, the Jinja pages and the React pages must show the same theme.
- * The Jinja pages keep each account's choice in `weightroom-theme-v2:<identity>` as
- * `{palette, mode}`, where palette is one of the suite's 16 theme ids (weightroom/static/themes.js);
- * the React pages keep theirs in the suite's `suite-theme:weight-room`. The shell reads the account's
- * choice once it knows who is signed in, and every change is written to both.
+ * Each account's theme is kept in this browser under `weightroom-theme-v2:<identity>` as `{palette, mode}`,
+ * where palette is one of the suite's 16 theme ids; the suite's own `suite-theme:weight-room` holds what this
+ * browser shows. The shell reads the account's choice once it knows who is signed in, and every change is
+ * written to both, so another account in the same browser keeps its own.
  */
 let identity = '';
 // The site's default while the account has chosen none; applying it is not the account choosing it.
@@ -13,10 +12,36 @@ let inherited: Pick<ThemeChoice, 'theme' | 'mode'> | null = null;
 const MODES = new Set(['system', 'light', 'dark']);
 
 const accountKey = (who: string) => `weightroom-theme-v2:${encodeURIComponent(who)}`;
+const oldKeys = (who: string) => [`weightroom-theme-v1:${encodeURIComponent(who)}`, `frontdesk-theme-v1:${encodeURIComponent(who)}`];
 
-/** The account's choice as the Jinja pages saved it, or null. */
-export function accountChoice(who: string): Pick<ThemeChoice, 'theme' | 'mode'> | null {
+/**
+ * The console's 17 palettes before phase 11, mapped to the nearest suite theme (docs/migration/phase11-palette-mapping.md).
+ * Some old ids (sage, slate, graphite) name a different suite theme, so they are mapped only from the old storage keys.
+ */
+export const LEGACY: Record<string, string> = {
+  sunflower: 'hearth', clay: 'ember', coffee: 'paper', sage: 'moss', forest: 'sage', lagoon: 'tide',
+  ocean: 'galaxy', snow: 'harbour', slate: 'harbour', indigo: 'dusk', orchid: 'heather', rose: 'rosewood',
+  graphite: 'steel', 'carbon-cyan': 'slate', 'carbon-green': 'moss', 'carbon-amber': 'graphite', 'carbon-violet': 'steel',
+};
+
+/**
+ * A choice saved before the suite themes moves once to the theme it became, under the current key. An old id
+ * with no suite theme keeps its light or dark on `fallback`, the site's default theme, as the old console did.
+ */
+function moveOldChoice(who: string, fallback: string): void {
+  if (localStorage.getItem(accountKey(who)) !== null) return;
+  const before = oldKeys(who).map((name) => localStorage.getItem(name)).find((value) => value !== null);
+  if (before == null) return;
+  const old = JSON.parse(before) as { palette?: string; mode?: string } | null;
+  const palette = LEGACY[old?.palette ?? ''] ?? fallback;
+  if (palette) localStorage.setItem(accountKey(who), JSON.stringify({ palette, mode: old?.mode ?? 'system' }));
+  oldKeys(who).forEach((name) => localStorage.removeItem(name));
+}
+
+/** The account's saved choice in this browser, or null. */
+export function accountChoice(who: string, fallback = ''): Pick<ThemeChoice, 'theme' | 'mode'> | null {
   try {
+    moveOldChoice(who, fallback);
     const saved = JSON.parse(localStorage.getItem(accountKey(who)) ?? 'null') as { palette?: string; mode?: string } | null;
     if (!saved?.palette) return null;
     return { theme: saved.palette as ThemeChoice['theme'], mode: (MODES.has(saved.mode ?? '') ? saved.mode : 'system') as ThemeChoice['mode'] };
@@ -25,10 +50,10 @@ export function accountChoice(who: string): Pick<ThemeChoice, 'theme' | 'mode'> 
   }
 }
 
-/** Remember who is signed in, so later changes reach the Jinja pages' key too. */
+/** Remember who is signed in, so later changes reach the account's key too. */
 export function signedIn(who: string): void {
   identity = who;
-  // As on the Jinja pages, the page names whose theme it shows.
+  // The page names whose theme it shows (data-theme-user), for the browser tests and other tabs.
   document.documentElement.dataset.themeUser = who;
 }
 
@@ -40,7 +65,7 @@ export function siteDefault(defaults: { palette: string; mode: string }): Pick<T
 
 /**
  * Show the site's default for an account that has chosen no theme, without saving it as the account's: the
- * account then follows later changes to the default, as on the Jinja pages.
+ * account then follows later changes to the default.
  */
 export function inherit(set: (choice: Partial<ThemeChoice>) => void, choice: Pick<ThemeChoice, 'theme' | 'mode'>): void {
   inherited = choice;
@@ -53,8 +78,8 @@ export function followSiteDefault(set: (choice: Partial<ThemeChoice>) => void, c
   inherit(set, choice);
 }
 
-/** ThemeProvider's onChange: copy the choice to the Jinja pages' key for this account. */
-export function saveForJinja(choice: ThemeChoice): void {
+/** ThemeProvider's onChange: copy the choice to this account's key. */
+export function saveForAccount(choice: ThemeChoice): void {
   if (!identity) return;
   if (inherited && choice.theme === inherited.theme && choice.mode === inherited.mode) return;  // the default shown, not chosen
   inherited = null;

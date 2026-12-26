@@ -10,11 +10,9 @@ from test_weightroom import desk, sign_in  # noqa: F401
 
 playwright = pytest.importorskip("playwright.sync_api")
 
-# The suite's 16 themes, in the picker's order (`themes` in @jpkell/ui; the Jinja frame's tokens in style.css follow them).
+# The suite's 16 themes, in the picker's order (`themes` in @jpkell/ui).
 PALETTES = ["hearth", "ember", "sandstone", "moss", "sage", "tide", "harbour", "dusk",
             "heather", "rosewood", "galaxy", "paper", "graphite", "slate", "ash", "steel"]
-# A page still drawn in the Jinja frame (with its menu and section rail) until wave 6: a missing model's 404.
-JINJA_PAGE = '/models/no-such-model'
 
 
 def change_theme(page, palette, mode):
@@ -87,54 +85,33 @@ def test_chat_code_and_thinking_retheme_with_readable_text_in_every_palette(desk
         browser.close()
 
 
-@pytest.mark.parametrize('width', [1440, 390])
-def test_table_headers_follow_the_saved_theme(desk, width):
-    from test_console_browser import browser_context
-    server, _, users = desk
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.set_viewport_size({'width': width, 'height': 1000})
-        page.goto('http://console.test' + JINJA_PAGE)
-        for mode in ('light', 'dark'):
-            previous = None
-            for palette in ('harbour', 'hearth', 'slate'):
-                change_theme(page, palette, mode)
-                page.reload()
-                # No live Jinja page lists rows since My account moved (the React tables are the suite's), so a sample
-                # Bootstrap table stands in for the ones the error pages could hold, beside the frame's menu.
-                page.evaluate("""() => document.querySelector('main').insertAdjacentHTML('beforeend',
-                  '<table class="table"><thead><tr><th>Sample</th></tr></thead><tbody><tr><td>row</td></tr></tbody></table>')""")
-                read = '''selector => {
-                    const style = getComputedStyle(document.querySelector(selector));
-                    const root = getComputedStyle(document.documentElement);
-                    const sample = document.createElement('span');
-                    sample.style.background = root.getPropertyValue('--theme-subtle');
-                    document.body.append(sample);
-                    const subtle = getComputedStyle(sample).backgroundColor;
-                    sample.remove();
-                    return [[style.color, style.backgroundColor], [getComputedStyle(document.querySelector('.suite-top')).color,
-                            getComputedStyle(document.querySelector('.suite-top')).backgroundColor], subtle];
-                }'''
-                header, nav, subtle = page.evaluate(read, 'main .table thead th')
-                colors = {'nav': nav, 'header': header, 'subtle': subtle}
-                for component in ('nav', 'header'):
-                    assert colors[component][1] == colors['subtle'], (mode, palette, component, colors)
-                assert contrast(*colors['header']) >= 4.5, (mode, palette, colors)
-                if previous:
-                    assert colors['nav'][1] != previous['nav'][1]
-                    assert colors['header'] != previous['header']
-                previous = colors
-                if width == 390:
-                    page.get_by_role('button', name='Menu', exact=True).click()
-                    dialog = page.get_by_role('dialog', name='Navigation', exact=True)
-                    assert dialog.evaluate('(e) => getComputedStyle(e).backgroundColor === getComputedStyle(document.documentElement).backgroundColor')
-                    page.keyboard.press('Escape')
-                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        browser.close()
+COLORS = """() => {
+    // The suite's tokens as the browser draws them, and the shell's navigation link on what lies under it.
+    const drawn = (name, property) => {
+        const sample = document.createElement('span');
+        sample.style[property] = `var(--${name})`;
+        document.body.append(sample);
+        const value = getComputedStyle(sample)[property];
+        sample.remove();
+        return value;
+    };
+    const under = node => {
+        let background;
+        do { background = getComputedStyle(node).backgroundColor; node = node.parentElement; }
+        while (background === 'rgba(0, 0, 0, 0)' && node);
+        return background;
+    };
+    const link = [...document.querySelectorAll('header a, nav a')].find(node => node.offsetParent);
+    return {bg: drawn('bg', 'backgroundColor'), surface: drawn('surface', 'backgroundColor'),
+        text: drawn('text', 'color'), muted: drawn('text-muted', 'color'),
+        bodyText: getComputedStyle(document.body).color, bodyBg: under(document.body),
+        linkText: getComputedStyle(link).color, linkBg: under(link)};
+}"""
 
 
 def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tmp_path):
+    """Every suite theme reads in both modes in the React frame; a choice saved in My account → Appearance stays
+    with the account in this browser, follows the device in Match my device, and old saved choices move once."""
     server, _, users = desk
     sign_in(server, "jordan")
     with playwright.sync_playwright() as engine:
@@ -144,45 +121,25 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
 
-        def serve(route):
-            if route.request.url.split('?', 1)[0] in ('http://themes.test/strip/stream', 'http://themes.test/api/v1/strip/stream'):  # the React pages' strip
-                from front_helpers import serve_browser_request
-                return serve_browser_request(server, 'http://themes.test', route)
-            response = server.get(route.request.url.replace("http://themes.test", ""))
-            route.fulfill(status=response.status_code, content_type=response.headers.get("content-type", "text/html"), body=response.content)
+        def serve(route):  # the strip's endless stream answers with one frame (front_helpers)
+            from front_helpers import serve_browser_request
+            return serve_browser_request(server, 'http://themes.test', route)
 
         context.route("http://themes.test/**", serve)
-        page.goto("http://themes.test" + JINJA_PAGE)
+        page.goto("http://themes.test/usage")
         page.add_style_tag(content="*, *::before, *::after { transition: none !important; animation: none !important; }")
-        assert page.locator("html").get_attribute("data-theme-user") == users.identity("jordan")
+        playwright.expect(page.locator("html")).to_have_attribute("data-theme-user", users.identity("jordan"))
         for mode in ("light", "dark"):
             for palette in PALETTES:
                 change_theme(page, palette, mode)
-                assert page.locator("html").get_attribute("data-site-theme") == palette
-                assert page.locator("html").get_attribute("data-bs-theme") == mode
-                colors = page.evaluate("""() => {
-                    const root = getComputedStyle(document.documentElement);
-                    const token = name => root.getPropertyValue('--theme-' + name).trim();
-                    const body = getComputedStyle(document.body);
-                    const navbar = getComputedStyle(document.querySelector('.suite-top'));
-                    const navLink = getComputedStyle(document.querySelector('.category-links .nav-link'));
-                    const rail = getComputedStyle(document.querySelector('.site-sidebar'));
-                    const logout = getComputedStyle(document.querySelector('.site-sidebar .section-link:not(.active)'));  // a rail link
-                    return {bg: token('bg'), surface: token('surface'), text: token('text'),
-                        muted: token('muted'), accent: token('accent'), button: token('button'),
-                        bodyText: body.color, bodyBg: body.backgroundColor,
-                        navText: navLink.color, navBg: navbar.backgroundColor,
-                        logoutText: logout.color, logoutBg: logout.backgroundColor, railBg: rail.backgroundColor};
-                }""")
-                for foreground, background in (("text", "bg"), ("text", "surface"), ("muted", "surface"), ("accent", "surface")):
-                    assert contrast(colors[foreground], colors[background]) >= 4.5, (palette, mode, foreground)
-                assert contrast("#ffffff", colors["button"]) >= 4.5, (palette, mode, "button")
-                assert contrast(colors["bodyText"], colors["bodyBg"]) >= 4.5, (palette, mode, "body CSS")
-                assert contrast(colors['navText'], colors['navBg']) >= 4.5, (palette, mode, 'navigation CSS')
-                assert contrast(colors['logoutText'], colors['railBg']) >= 4.5, (palette, mode, 'rail link CSS')
-                assert colors['logoutBg'] == 'rgba(0, 0, 0, 0)', (palette, mode, 'rail link background')
+                playwright.expect(page.locator("html")).to_have_attribute("data-theme", palette)
+                playwright.expect(page.locator("html")).to_have_attribute("data-mode", mode)
+                colors = page.evaluate(COLORS)
+                for foreground, background in (("text", "bg"), ("text", "surface"), ("muted", "surface"),
+                                               ("bodyText", "bodyBg"), ("linkText", "linkBg")):
+                    assert contrast(colors[foreground], colors[background]) >= 4.5, (palette, mode, foreground, colors)
 
-        # My account → Appearance (React) saves the choice for the account in this browser; the Jinja frame follows it.
+        # My account → Appearance saves the choice for the account in this browser; every page follows it.
         page.goto("http://themes.test/account/appearance")
         page.get_by_role("combobox", name="Theme", exact=True).click()
         options = page.get_by_role("option").all_text_contents()
@@ -201,29 +158,31 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.screenshot(path=str(images / "mobile.png"))
         page.set_viewport_size({"width": 1440, "height": 1100})
-        page.goto("http://themes.test" + JINJA_PAGE)
-        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
-        assert page.locator("html").get_attribute("data-bs-theme") == "light"
+        page.goto("http://themes.test/usage")
+        playwright.expect(page.locator("html")).to_have_attribute("data-theme", "galaxy")
+        playwright.expect(page.locator("html")).to_have_attribute("data-mode", "light")
 
         sign_in(server, "pat")  # another account in the same browser keeps its own choice (the site default)
         page.reload()
-        assert page.locator("html").get_attribute("data-site-theme") == "harbour"
+        playwright.expect(page.locator("html")).to_have_attribute("data-theme-user", users.identity("pat"))
+        playwright.expect(page.locator("html")).to_have_attribute("data-theme", "harbour")
         sign_in(server, "jordan")
         page.reload()
-        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
+        playwright.expect(page.locator("html")).to_have_attribute("data-theme", "galaxy")
 
-        page.emulate_media(color_scheme="dark")
         for palette in ("ash", "hearth", "sandstone", "slate", "steel"):
             change_theme(page, palette, "system")  # follow the device
             page.reload()
-            assert page.locator("html").get_attribute("data-site-theme") == palette
-            assert page.locator("html").get_attribute("data-bs-theme") == "dark"
-            page.emulate_media(color_scheme="light")
-            playwright.expect(page.locator("html")).to_have_attribute("data-bs-theme", "light")
-            page.emulate_media(color_scheme="dark")
-            playwright.expect(page.locator("html")).to_have_attribute("data-bs-theme", "dark")
-        # A choice saved before the suite themes moves once to the theme it became, by the approved table;
-        # an old id that is also a suite id (slate) still means the old palette.
+            playwright.expect(page.locator("html")).to_have_attribute("data-theme", palette)
+            assert page.locator("html").get_attribute("data-mode") is None
+            backgrounds = []
+            for scheme in ("dark", "light"):
+                page.emulate_media(color_scheme=scheme)
+                backgrounds.append(page.evaluate(COLORS)["bg"])
+            assert backgrounds[0] != backgrounds[1], (palette, backgrounds)
+        # A choice saved before the suite themes moves once to the theme it became, by the approved table
+        # (LEGACY in web/src/shell/theme.ts); an old id that is also a suite id (slate) still means the old palette,
+        # and one with no suite theme (linen) keeps its mode on the site's default.
         moved = {"sunflower": "hearth", "forest": "sage", "slate": "harbour", "carbon-cyan": "slate", "linen": "harbour"}
         for old, new in moved.items():
             page.evaluate("""([identity, palette]) => {
@@ -232,8 +191,8 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
                 localStorage.setItem('weightroom-theme-v1:' + name, JSON.stringify({palette, mode: 'dark'}));
             }""", [users.identity("jordan"), old])
             page.reload()
-            assert page.locator("html").get_attribute("data-site-theme") == new, old
-            assert page.locator("html").get_attribute("data-bs-theme") == "dark"
+            playwright.expect(page.locator("html")).to_have_attribute("data-theme", new)
+            playwright.expect(page.locator("html")).to_have_attribute("data-mode", "dark")
             assert page.evaluate("""identity => [localStorage.getItem('weightroom-theme-v1:' + encodeURIComponent(identity)),
                 JSON.parse(localStorage.getItem('weightroom-theme-v2:' + encodeURIComponent(identity))).palette]""",
                 users.identity("jordan")) == [None, new]
@@ -241,29 +200,3 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
         browser.close()
 
 
-def test_shared_link_and_danger_buttons_have_readable_text(desk):
-    from test_console_browser import browser_context
-    server, _, _ = desk
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.goto('http://console.test' + JINJA_PAGE)  # the Jinja frame's Bootstrap buttons
-        palettes = PALETTES
-        page.evaluate('''() => {
-            const card = document.createElement('div'); card.className = 'card'; card.id = 'contrast-samples';
-            for (const kind of ['link', 'outline-danger']) {
-                const button = document.createElement('button'); button.className = 'btn btn-' + kind;
-                button.textContent = kind; card.append(button);
-            }
-            document.querySelector('main').append(card);
-        }''')
-        for mode in ('light', 'dark'):
-            for palette in palettes:
-                change_theme(page, palette, mode)
-                page.wait_for_timeout(220)  # Allow the shared button color transition to settle.
-                samples = page.locator('#contrast-samples button').evaluate_all('''nodes => nodes.map(node => ({
-                    color: getComputedStyle(node).color, background: getComputedStyle(node.parentElement).backgroundColor
-                }))''')
-                for sample in samples:
-                    assert contrast(sample['color'], sample['background']) >= 4.5, (palette, mode, sample)
-        browser.close()

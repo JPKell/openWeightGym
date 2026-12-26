@@ -282,16 +282,33 @@ ISSUER_POLICY = "; ".join(part for part in POLICY.split("; ") if not part.starts
 ISSUER_VIEWS = frozenset({"sign-in", "consent", "problem", "signed-out"})
 
 
+NOTICE_VIEWS = frozenset({"error", "off"})
+
+
 def issuer_page(view: str, state: dict[str, Any], title: str, status: int = 200) -> Response:
     """One of the issuer's signed-out pages, drawn by `web/src/issuer/`: the same app without the console's frame.
 
-    `state` travels in a JSON data block (`#owg-issuer`), which no browser runs, so the strict policy holds; its
-    `<`, `>` and `&` are escaped so no value can end the block. The page's forms are ordinary posts, answered by the
-    same handlers as before. 503 without a build, as every React page.
+    The page's forms are ordinary posts, answered by the same handlers as before. See `data_page`.
     """
-    built = WEB_DIR / "index.html"
     if view not in ISSUER_VIEWS:
         raise ValueError(view)
+    return data_page(view, state, title, status, ISSUER_POLICY)
+
+
+def notice_page(view: str, state: dict[str, Any], title: str, status: int) -> Response:
+    """A notice in place of a page (`error`: not found, refused, failed; `off`: a service not answering), drawn by
+    `web/src/issuer/`: in the console's frame for someone signed in (`signed_in`), alone otherwise. It has no forms,
+    so it keeps the whole strict policy. See `data_page`."""
+    if view not in NOTICE_VIEWS:
+        raise ValueError(view)
+    return data_page(view, state, title, status, POLICY)
+
+
+def data_page(view: str, state: dict[str, Any], title: str, status: int, policy: str) -> Response:
+    """The React app's page carrying a server-made page's values: `state` travels in a JSON data block (`#owg-issuer`),
+    which no browser runs, so the strict policy holds; its `<`, `>` and `&` are escaped so no value can end the block.
+    503 without a build, as every React page."""
+    built = WEB_DIR / "index.html"
     if not built.is_file():
         return HTMLResponse(MISSING, status_code=503, headers={"cache-control": "no-store"})
     nonce = secrets.token_urlsafe(18)
@@ -307,7 +324,8 @@ def issuer_page(view: str, state: dict[str, Any], title: str, status: int = 200)
         status_code=status,
         headers={
             "cache-control": "no-store",
-            "content-security-policy": f"{ISSUER_POLICY}; style-src-elem 'self' 'nonce-{nonce}'",
+            "x-content-type-options": "nosniff",
+            "content-security-policy": f"{policy}; style-src-elem 'self' 'nonce-{nonce}'",
         },
     )
 
@@ -374,7 +392,7 @@ def shell(nav: dict[str, Any], person_name: str, identity: str, can: list[str], 
 
 
 def meters(hosts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The strip's two bars per physical host, as `strip.html` works them out: VRAM and GPU, else RAM and CPU."""
+    """The strip's two bars per physical host: VRAM and GPU, else RAM and CPU."""
     shown = []
     for host in hosts:
         now = host.get("telemetry") or {}

@@ -10,7 +10,6 @@ from db.alembic_history import upgrade as alembic_upgrade
 from db.database import Database
 from db.models_source import streams
 from weightroom import console_auth
-from weightroom.app import with_csrf_fields
 
 
 def test_the_session_key_is_made_once_and_only_its_owner_may_read_it(tmp_path):
@@ -18,13 +17,6 @@ def test_the_session_key_is_made_once_and_only_its_owner_may_read_it(tmp_path):
     again = console_auth.session_secret(tmp_path / "keys")
     mode = stat.S_IMODE(os.stat(tmp_path / "keys" / console_auth.SECRET_FILE).st_mode)
     assert first == again and len(first) >= 64 and mode == 0o600
-
-
-def test_every_post_form_carries_the_csrf_field_and_no_other_form_does():
-    html = b'<form method="post" action="/x"><form method=get action="/y"><FORM class="a" METHOD=POST><form action="/z">'
-    sent = with_csrf_fields(html, 'a"b').decode()
-    assert sent.count('<input type="hidden" name="csrf_token" value="a&quot;b">') == 2
-    assert '<form method=get action="/y"><FORM' in sent and sent.endswith('<form action="/z">')
 
 
 def test_only_a_local_path_is_a_place_to_return_to():

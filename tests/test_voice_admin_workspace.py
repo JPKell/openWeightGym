@@ -123,7 +123,6 @@ def test_account_phone_section_layout_and_screenshots(registration):
         images=Path('data/voice-admin-previews');images.mkdir(parents=True,exist_ok=True)
         for theme,width in [('light',1440),('dark',390)]:
             page.emulate_media(color_scheme=theme)
-            playwright.expect(page.locator('html')).to_have_attribute('data-bs-theme',theme)
             page.set_viewport_size({'width':width,'height':1000})
             page.locator('#phone-numbers').scroll_into_view_if_needed()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')

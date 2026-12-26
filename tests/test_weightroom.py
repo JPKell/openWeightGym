@@ -251,24 +251,16 @@ def test_rename_from_users_page_and_case_insensitive_login(desk):
 
 def test_signing_in_is_checked_by_loadcoach_and_the_browser_gets_a_session(desk, tmp_path):
     browser, _, users = desk
-    assert "Sign in" in browser.get("/").text  # nobody yet, so every page leads here
-    background = browser.get('/strip', headers={'HX-Request': 'true'}, follow_redirects=False)
-    assert background.status_code == 204 and background.headers['HX-Redirect'] == '/sign-in'
-    assert background.headers['cache-control'] == 'no-store'
-    assert not background.content  # no autofocus login form inside the telemetry fragment
-    regular = browser.get('/strip', follow_redirects=False)
-    assert regular.status_code == 303 and regular.headers['location'] == '/sign-in'
+    assert issuer_state(browser.get("/").text)["view"] == "sign-in"  # nobody yet, so every page leads here
+    background = browser.get('/api/v1/strip/stream?once=1', follow_redirects=False)
+    assert background.status_code == 401  # the React frame's strip asks again after a sign-in; no form in its place
 
     wrong = sign_in(browser, "pat", "wrong horse")
-    assert wrong.status_code == 401 and "Wrong name or password." in wrong.text
+    assert wrong.status_code == 401 and issuer_state(wrong.text)["why"] == "Wrong name or password."
     home = sign_in(browser, "pat")
     assert landed(home)
-    home = browser.get("/no-such-page")  # the Jinja frame, which the error pages keep until wave 6
-    assert home.status_code == 404 and '>System</a>' in home.text
-    # The categories stay in view. Section pages have a collapsible rail; the name opens the account menu.
-    assert '<header class="sticky-top bg-body">' in home.text and 'pat</summary>' in home.text
-    assert '<a class="dropdown-item" href="/account">My account</a>' in home.text and '<button class="dropdown-item">Sign out</button>' in home.text
-    assert home.text.count('<a class="dropdown-item" href="/account">') == 1  # the account is reached from the name, and from nowhere else
+    shell = browser.get("/api/v1/shell?path=/status").json()  # the React frame: categories, and the account under the name
+    assert shell["person"]["name"] == "pat" and "System" in [category["name"] for category in shell["categories"]]
     key = browser.cookies["weightroom"]
     assert users.by_key(key).name == "pat" and users.by_key(key).until  # the cookie is pat's own session key, and it ends
 
@@ -430,8 +422,6 @@ def test_the_settings_file_names_where_the_key_is(tmp_path):
         file.write_text(wrong)
         with pytest.raises(SystemExit):
             load_settings(file)
-    static = Path(__file__).parent.parent / "weightroom/static"  # the two files that are not ours, exactly as fetched
-    assert (static / "htmx.min.js").stat().st_size == 50917 and "Tabler v1.4.0" in (static / "tabler.min.css").read_text()
 
 
 DISABLED = "<fieldset disabled>"  # what a page wraps its forms in when LoadCoach would refuse them all
@@ -1304,9 +1294,14 @@ def test_the_strip_of_meters_is_on_every_page_until_someone_chooses_not_to_see_i
     shell = lambda: browser.get("/api/v1/shell?path=/status").json()  # noqa: E731
     assert shell()["strip"] is True  # the React frame draws its strip from /api/v1/strip/stream
 
-    strip = browser.get("/strip").text
-    assert "<html" not in strip and "RAM" in strip and "CPU" in strip
-    assert "temperature" not in strip
+    def frame():  # one frame of meters; web/src/shell/TelemetryStrip.tsx names them RAM and CPU
+        text = browser.get("/api/v1/strip/stream?once=1").text
+        assert text.startswith("data: "), text
+        return json.loads(text.removeprefix("data: "))
+
+    meters = frame()
+    assert [node["hostname"] for node in meters] == ["compute"]
+    assert {"memory_percent", "load"} <= set(meters[0]) and not any("temperature" in key for key in meters[0])
     overview = browser.get("/api/v1/telemetry").json()
     assert not any(host["has_inventory"] for host in overview["hosts"])  # this fixture does not start turnstile's background poll
 
@@ -1319,20 +1314,7 @@ def test_the_strip_of_meters_is_on_every_page_until_someone_chooses_not_to_see_i
     assert restored.status_code == 200 and shell()["strip"] is True
 
     machine.off = True
-    assert "RAM" in browser.get("/strip").text
-
-
-def test_every_button_result_uses_the_shared_temporary_notice():
-    pages = Path(__file__).parents[1] / "weightroom" / "pages"
-    for template in pages.glob("*.html"):
-        if template.name == "parts.html":
-            continue
-        text = template.read_text()
-        assert "{% if said %}" not in text, template.name
-    script = (Path(__file__).parents[1] / "weightroom" / "static" / "pieces.js").read_text()
-    style = (Path(__file__).parents[1] / "weightroom" / "static" / "style.css").read_text()
-    assert 'setTimeout(() => notice.remove(), 250)' in script and '}, 7000);' in script
-    assert '.said-box { position: fixed; top: calc(var(--top, 6rem) + .75rem)' in style
+    assert [node["hostname"] for node in frame()] == ["compute"]  # a node that is off keeps its place
 
 
 def test_benchmark_runs_offers_one_model_outstanding_queue(desk):

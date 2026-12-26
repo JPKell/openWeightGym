@@ -5,6 +5,7 @@ import time
 from datetime import UTC, datetime
 
 import pytest
+from front_helpers import issuer_state
 
 from loadcoach.setting_catalog import validate, banner_end
 from weightroom.display import site_banner
@@ -57,19 +58,18 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
     assert issuer_state(shown.text)['banner']['text']=='<script>alert(1)</script> Maintenance'
     assert '<img src=x' not in shown.text and '<script>alert(1)' not in shown.text
     assert 'Sign in · Owner &lt;img src=x onerror=alert(1)&gt;</title>' in shown.text
-    for path in ('/no-such-page',):  # the Jinja frame; the React shell is tests/test_web_console.py
-        reply=server.get(path)
-        assert 'Owner &lt;img' in reply.text and '<img src=x' not in reply.text,path
-        assert '&lt;script&gt;alert(1)&lt;/script&gt; Maintenance' in reply.text,path
-        assert 'id="site-banner"' in reply.text and 'alert-danger' in reply.text,path
-        assert 'Owner &lt;img src=x onerror=alert(1)&gt;</title>' in reply.text,path
+    reply=server.get('/no-such-page')  # a notice, drawn by web/src/issuer/ from its data block; the shell is tests/test_web_console.py
+    drawn=issuer_state(reply.text)
+    assert drawn['site_name']==name and '<img src=x' not in reply.text and '<script>alert(1)' not in reply.text
+    assert drawn['banner']=={**drawn['banner'],'text':'<script>alert(1)</script> Maintenance','level':'danger'}
+    assert 'Owner &lt;img src=x onerror=alert(1)&gt;</title>' in reply.text
     assert 'weightroom' in server.cookies
     save(server,site_banner={'text':'Expired','ends_at':'2000-01-01T00:00:00Z'})
-    assert 'id="site-banner"' not in server.get('/no-such-page').text
+    assert not issuer_state(server.get('/no-such-page').text)['banner']
     server.post('/settings/weightroom',data={'reset':'site_name'})
-    assert '<span>openWeightGym</span>' in server.get('/no-such-page').text
+    assert issuer_state(server.get('/no-such-page').text)['site_name']=='openWeightGym'
     save(server,site_banner={'text':''})
-    assert 'id="site-banner"' not in server.get('/no-such-page').text
+    assert not issuer_state(server.get('/no-such-page').text)['banner']
 
 
 def test_global_chat_model_or_role_yields_to_personal_explicit_and_permission_scope(desk,tmp_path):
@@ -152,7 +152,7 @@ def test_native_display_refusals_preserve_effective_policy_and_permissions(desk)
                    {'value-site_banner':'text = "Maintenance"\nlevel = "success"'}):
         response=server.post('/settings/weightroom',data={'return_to':'/settings',**fields})
         assert response.status_code==200 and 'failed=1' in str(response.url) and said(response)  # General shows why
-        assert '<span>Training room</span>' in server.get('/no-such-page').text
+        assert issuer_state(server.get('/no-such-page').text)['site_name']=='Training room'
     sign_in(server,'pat')
     assert server.post('/settings/weightroom',data={'value-site_name':'Unauthorized'}).status_code==403
-    assert '<span>Training room</span>' in server.get('/no-such-page').text
+    assert issuer_state(server.get('/no-such-page').text)['site_name']=='Training room'

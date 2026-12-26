@@ -399,17 +399,25 @@ def test_migration_wizard_permission_preview_start_and_origin(desk, tmp_path, mo
     monkeypatch.setattr(front, "migration_preview", lambda *a: plan)
     monkeypatch.setattr(front, "migration_launch", lambda folder, name, approval, reports: launched.append((name, approval)) or new_id())
     sign_in(browser, "pat")
-    assert browser.post("/databases/migrations/core/preview").status_code == 403
+    assert browser.post("/api/v1/databases/migrations/core/preview", json={}).status_code == 403
     assert browser.post("/databases/migrations/core/start").status_code == 403 and launched == []
     sign_in(browser, "jordan")
     assert browser.get("/api/v1/databases/migrations").json()["profiles"] == ["core"]
-    response = browser.post("/databases/migrations/core/preview")
-    assert response.status_code == 200 and "Start reviewed migration" in response.text
-    assert '/private/core.dsn' in response.text and 'name="approval" value="reviewed"' in response.text
+    response = browser.post("/api/v1/databases/migrations/core/preview", json={})  # Databases → Offline migration → Check and preview
+    shown = response.json()["preview"]
+    assert response.status_code == 200 and shown["approval"] == "reviewed" and shown["binding"] == "loadcoach.core"
+    assert shown["views"] == [{"host": "compute", "configurations": [{"path": "/settings/loadcoach.toml", "bindings": ["loadcoach.core"], "toml": 'dsn_file = "/private/core.dsn"'}]}]
+    assert shown["hosts"] == [{"host": "compute", "active": ["loadcoach", "toollocker", "spotter"]}] and shown["tables"] == 1 and shown["chain_checked"] == 4
+    monkeypatch.setattr(front, "migration_preview", lambda *a: (_ for _ in ()).throw(RuntimeError("dsn=secret")))
+    failed = browser.post("/api/v1/databases/migrations/core/preview", json={})
+    assert failed.status_code == 400 and "secret" not in failed.text and "Preflight failed" in failed.json()["error"]["message"]
     assert browser.post("/databases/migrations/core/start", data={"approval": "reviewed"}, headers={"origin": "https://other.test"}).status_code == 403
     response = browser.post("/databases/migrations/core/start", data={"approval": "reviewed"})
     assert response.status_code == 200 and launched == [("core", "reviewed")]
     assert response.url.path == "/databases" and "console will close during maintenance" in response.url.params["said"]
+    monkeypatch.setattr(front, "migration_launch", lambda *a: (_ for _ in ()).throw(RuntimeError("lease held")))
+    refused = browser.post("/databases/migrations/core/start", data={"approval": "reviewed"})
+    assert refused.url.path == "/databases" and refused.url.params["failed"] == "1" and "Another job may hold the lease" in refused.url.params["said"]
 
 
 def test_crash_recovery_restores_snapshots_and_preserves_accepted_cutovers(tmp_path):

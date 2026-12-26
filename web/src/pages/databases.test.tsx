@@ -54,6 +54,34 @@ describe('Databases', () => {
     expect(await screen.findByText('No database operations recorded for your account.')).toBeTruthy();
   });
 
+  it('previews a migration profile and starts it with the reviewed approval', async () => {
+    const preview = {
+      binding: 'loadcoach.core', source_engine: 'sqlite', target_engine: 'postgresql', source_version: '3', target_version: '16',
+      free_bytes: 2 * 1024 ** 3, required_bytes: 1024 ** 3, server_space: null, tables: 6, chain_checked: 4, artifacts: 0,
+      views: [{ host: 'compute', configurations: [{ path: '/settings/loadcoach.toml', bindings: ['loadcoach.core'], toml: 'dsn_file = "/private/core.dsn"' }] }],
+      hosts: [{ host: 'compute', active: ['loadcoach', 'toollocker'] }], approval: 'reviewed',
+    };
+    const asked = serve(pages({ 'POST /api/v1/databases/migrations/core/preview': { preview } }), '/databases');
+    show(Databases);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check and preview' }));
+    const shown = await screen.findByRole('region', { name: 'Migrate database · core' });
+    expect(asked).toContain('POST /api/v1/databases/migrations/core/preview');
+    expect(within(shown).getByText('dsn_file = "/private/core.dsn"')).toBeTruthy();
+    expect(within(shown).getByText('Compute: loadcoach, toollocker')).toBeTruthy();
+    const start = within(shown).getByRole('button', { name: 'Start reviewed migration' });
+    const form = start.closest('form')!;
+    expect(form.getAttribute('action')).toBe('/databases/migrations/core/start');
+    expect(form.querySelector<HTMLInputElement>('[name="approval"]')!.value).toBe('reviewed');
+  });
+
+  it('says why a migration preflight failed', async () => {
+    serve(pages({ 'POST /api/v1/databases/migrations/core/preview': 400 }), '/databases');
+    show(Databases);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check and preview' }));
+    expect(await screen.findByText('Refused.')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Migrate database · core' })).toBeNull();
+  });
+
   it('keeps the filters in the address and selects across them', async () => {
     serve(pages(), '/databases');
     show(Databases);

@@ -152,16 +152,22 @@ def test_the_sign_in_page_is_the_react_app_with_its_state_in_a_data_block(built,
     """The console's own sign-in form (no issuer): web/src/issuer/ draws it from `#owg-issuer`, under the strict
     policy without `form-action` (an issuer form's answer is a redirect to the app that asked)."""
     from front_helpers import issuer_state
+
     browser = desk[0]
     shown = browser.get("/sign-in?next=/chat")
     assert shown.status_code == 200 and '<div id="root">' in shown.text and "__CSP_NONCE__" not in shown.text
     policy = shown.headers["content-security-policy"]
-    assert "script-src 'self'" in policy and "frame-ancestors 'none'" in policy and "form-action" not in policy and "unsafe-inline" not in policy
+    assert (
+        "script-src 'self'" in policy
+        and "frame-ancestors 'none'" in policy
+        and "form-action" not in policy
+        and "unsafe-inline" not in policy
+    )
     assert shown.headers["cache-control"] == "no-store"
     state = issuer_state(shown.text)
     assert state["view"] == "sign-in" and state["action"] == "/sign-in" and state["next"] == "/chat" and state["password"] == ""
     # What a person typed comes back escaped: it cannot end the data block, and reads back as typed.
-    typed = '</script><script>alert(1)</script>&'
+    typed = "</script><script>alert(1)</script>&"
     refused = browser.post("/sign-in", data={"name": typed, "password": "wrong", "next": "/chat"})
     assert refused.status_code == 401 and "<script>alert(1)" not in refused.text and "</script><script>" not in refused.text
     assert issuer_state(refused.text)["name"] == typed and issuer_state(refused.text)["password"] == ""

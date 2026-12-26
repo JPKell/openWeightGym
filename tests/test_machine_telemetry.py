@@ -95,35 +95,6 @@ def test_new_log_entries_include_physical_host_fingerprint():
     assert len(detail["machine_fingerprint"]) == 64
 
 
-def test_the_jinja_strip_shows_each_hosts_devices():
-    pages = Path(__file__).parents[1] / "weightroom/pages"
-    env = Environment(loader=FileSystemLoader(pages), autoescape=True)
-    env.filters["worded"] = lambda value, name: "—" if value is None else worded(name, value)
-    env.filters["node_label"] = node_label
-    host = {"fingerprint": "a" * 64, "hostname": "compute", "machines": ["compute"],
-            "state": "ready", "age": 1, "loaded": [{"model": "qwen-test", "state": "ready", "machine": "compute"}],
-            "models_unknown": False, "telemetry": {"cards": [
-                {"card": 0, "memory_used": 2**30, "memory_total": 2**31, "load": 100, "temperature": 99}],
-                "memory": {"used": 2**30, "total": 2**32},
-                "processor": {"load": 100, "temperature": 99}, "disks": []}}
-    strip = env.get_template("strip.html").render(hosts=[host])
-    assert "compute" in strip and "VRAM" in strip and "GPU" in strip and "host-state-ready" in strip
-    assert "background-color: hsl(30 60% 42%)" in strip
-    states = []
-    for state in ("sleeping", "not answering"):
-        host["state"] = state
-        states.append(env.get_template("strip.html").render(hosts=[host]))
-    assert "host-state-sleeping" in states[0] and "host-state-not-answering" in states[1]
-
-
-def test_telemetry_stream_defers_updates_while_a_select_has_focus():
-    script = (Path(__file__).parents[1] / "weightroom/static/telemetry.js").read_text()
-    assert 'new EventSource(strip.dataset.telemetryStream)' in script
-    assert 'document.addEventListener("pointerdown"' in script
-    assert 'if (isSelect(event.target)) selectOpen = true' in script
-    assert 'pending = html' in script
-
-
 def test_signed_sleep_notice_marks_only_its_own_host_sleeping_until_it_answers_again():
     hosts = [{"hostname": "main", "machines": ["box-main"], "state": "not answering"},
              {"hostname": "remote", "machines": ["remote"], "state": "not answering"}]
@@ -134,21 +105,6 @@ def test_signed_sleep_notice_marks_only_its_own_host_sleeping_until_it_answers_a
     assert notice == {"action": None, "at": 0.0, "machine": "box-main"}
     # The notice of a node the control node does not know marks nothing.
     assert with_power_state(hosts, {}, {"action": "sleep", "at": 20.0, "machine": ""}) == hosts
-
-
-def test_host_wake_controls_are_node_specific_and_explain_missing_configuration():
-    from types import SimpleNamespace
-    pages = Path(__file__).parents[1] / "weightroom/pages"
-    env = Environment(loader=FileSystemLoader(pages), autoescape=True)
-    host = {"hostname": "gpu", "state": "not answering", "models_unknown": True,
-            "machines": ["compute", "rig"], "wake_nodes": ["rig"]}
-    template = env.get_template("host_wake.html")
-    rendered = template.render(host=host, person=SimpleNamespace(can={"front-wake"}))
-    assert '/telemetry/nodes/rig/wake' in rendered and 'Wake rig</button>' in rendered
-    assert 'disabled title="Configure Wake-on-LAN for this node"' in rendered
-    assert '<p' not in rendered
-    assert '<form' not in template.render(host=host, person=SimpleNamespace(can=set()))
-    assert "{% include 'host_wake.html' %}" in (pages / 'frame.html').read_text()  # each page's node notice
 
 
 def test_node_capacity_keeps_an_explicit_empty_model_device_policy():

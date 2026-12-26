@@ -8,14 +8,14 @@ import { SessionForm } from '../components/SessionForm';
 import { TelemetryStrip } from './TelemetryStrip';
 import { accountChoice, inherit, signedIn, siteDefault } from './theme';
 
-/** Each category's icon in the bar, as the Jinja frame draws them. */
+/** Each category's icon in the bar. */
 const CATEGORY_ICONS: Record<string, IconName> = {
   Interact: 'agent', Models: 'model', Benchmark: 'trophy', Logs: 'log', System: 'server', Apps: 'app-switcher',
   Settings: 'settings', Docs: 'book', 'My account': 'user',
 };
-const RAIL_KEY = 'weightroom-sidebar'; // the Jinja frame's key, so the rail stays as it was left across both kinds of page
+const RAIL_KEY = 'weightroom-sidebar'; // the old console's key, so the rail stays as it was left
 
-/** The console's frame around a React page: the same categories, rail, menu and notices as the Jinja frame. */
+/** The console's frame around every page: its categories, rail, menu and notices. */
 export function ConsoleShell({ path, children }: { path: string; children: ReactNode }) {
   const shell = useQuery(shellQuery(path));
   const [menuOpen, setMenuOpen] = useState(false);
@@ -30,12 +30,12 @@ export function ConsoleShell({ path, children }: { path: string; children: React
     const page = data.links.flatMap((link) => [link, ...link.children]).find((link) => link.href === data.active);
     document.title = page ? `${page.label} · ${data.site_name}` : data.site_name;
     signedIn(data.person.identity);
-    // Text size and motion follow the account (My account → Appearance), as the Jinja frame's preferences.css does.
+    // Text size and motion follow the account (My account → Appearance).
     document.documentElement.dataset.textSize = data.preferences.text_size === 'large' ? 'large' : 'standard';
     document.documentElement.dataset.motion = data.preferences.motion === 'reduce' ? 'reduce' : 'system';
-    // The Jinja pages hold this account's theme until every page has moved: follow it when it differs.
-    // An account that has chosen none follows the site's default (Settings → General), which may change.
-    const chosen = accountChoice(data.person.identity);
+    // The account's theme in this browser, when it differs; an account that has chosen none follows the
+    // site's default (Settings → General), which may change.
+    const chosen = accountChoice(data.person.identity, data.theme_defaults.palette);
     const site = chosen ? null : siteDefault(data.theme_defaults);
     if (chosen && (chosen.theme !== theme.theme || chosen.mode !== theme.mode)) theme.set(chosen);
     else if (site && (site.theme !== theme.theme || site.mode !== theme.mode)) inherit(theme.set, site);
@@ -43,7 +43,7 @@ export function ConsoleShell({ path, children }: { path: string; children: React
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  // A theme saved in another tab (Jinja or React) reaches this one at once, as it does on the Jinja pages.
+  // A theme saved in another tab reaches this one at once.
   const setTheme = useRef(theme.set);
   setTheme.current = theme.set;
   const who = data?.person.identity ?? '';
@@ -229,7 +229,7 @@ function WakeButton({ name, path }: { name: string; path: string }) {
   );
 }
 
-/** "Connection lost — retrying" while the console's requests or streams are failing (the Jinja frame's notice). */
+/** "Connection lost — retrying" while the console's requests or streams are failing. */
 function ConnectionNotice() {
   const [lost, setLost] = useState(false);
   useEffect(() => {

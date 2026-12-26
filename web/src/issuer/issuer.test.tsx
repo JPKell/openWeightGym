@@ -1,7 +1,7 @@
 import { ThemeProvider } from '@jpkell/ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { IssuerPage, issuerState, type IssuerState, type SignInState } from './Issuer';
+import { IssuerPage, issuerState, type IssuerState, type NoticeState, type SignInState } from './Issuer';
 
 afterEach(() => { cleanup(); document.getElementById('owg-issuer')?.remove(); });
 
@@ -77,5 +77,33 @@ describe('issuer pages', () => {
     cleanup();
     draw({ view: 'signed-out', ...common });
     expect(screen.getByRole('heading', { name: 'Signed out' })).toBeTruthy();
+  });
+
+  const notice = (more: Partial<NoticeState> = {}): NoticeState => ({
+    view: 'error', ...common, status: 404, heading: 'Page not found', why: 'There is no page at this address.', request_id: '', signed_in: false, telemetry: false, ...more,
+  });
+
+  it('show a refusal with the way back to Status', () => {
+    draw(notice({ status: 403, heading: 'Access denied', why: 'Your account may not manage settings.' }));
+    expect(screen.getByRole('heading', { name: 'Access denied' })).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Your account may not manage settings.');
+    expect(screen.getByText('Ask your administrator if you need access.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to Status' }).getAttribute('href')).toBe('/status');
+  });
+
+  it("name a server error's request ID, and only then", () => {
+    draw(notice({ status: 500, heading: 'Something went wrong', why: 'This page could not be loaded.', request_id: 'r-123' }));
+    expect(screen.getByText('r-123')).toBeTruthy();
+    expect(screen.queryByText('Ask your administrator if you need access.')).toBeNull();
+    cleanup();
+    draw(notice());
+    expect(screen.queryByText(/request ID/)).toBeNull();
+  });
+
+  it('say a service is not answering, with Telemetry when the host may be up', () => {
+    draw(notice({ view: 'off', status: 503, heading: 'Service not answering', why: '', telemetry: true }));
+    expect(screen.getByRole('heading', { name: 'Service not answering' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open Status' }).getAttribute('href')).toBe('/status');
+    expect(screen.getByRole('link', { name: 'Telemetry' }).getAttribute('href')).toBe('/telemetry');
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Recorded instants stay UTC; they are shown in the account's zone, clock and date style (My account →
- * Workspace), as `window.suiteFormatTime` in weightroom/static/console.js shows them on the Jinja pages.
+ * Workspace).
  */
 export interface TimePreferences { timezone?: string | null; clock?: string | null; date_format?: string | null }
 

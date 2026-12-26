@@ -1,6 +1,7 @@
 # The React console (phase 11)
 
-Weight Room is moving from Jinja + HTMX pages to a React app, one page at a time. The owner's
+Weight Room's pages moved from Jinja + HTMX to a React app, one page at a time; since wave 6 every page is
+React, and the Jinja frame, htmx and the old style sheets and scripts are gone. The owner's
 decisions and the page order are in galaxy-standards `audit/openweightgym-phase11-plan.md`.
 This file is how the app is built, served and extended.
 
@@ -11,8 +12,8 @@ This file is how the app is built, served and extended.
 | The app | `web/`: Vite, React 19, TypeScript strict, Tailwind 4 with the suite tokens, `@jpkell/ui`, `@jpkell/icons`, `@jpkell/auth-client`, TanStack Query |
 | Its pages | `web/src/pages/`, listed by address in `web/src/routes.tsx` |
 | The frame | `web/src/shell/`: categories, section rail, account menu, banner, node notices, connection notice, telemetry strip, mobile menu |
-| Hooks | `web/src/hooks/address.ts` (state kept in the address, the `sort.js` rule) and `polling.ts` (polling that pauses while hidden or while a draft is held, the `data-hold-refresh` rule) |
-| Server side | `weightroom/web_console.py`: `MIGRATED` (addresses the app answers), the page with its nonce and policy, the shell payload, the strip meters |
+| Hooks | `web/src/hooks/address.ts` (state kept in the address) and `polling.ts` (polling that pauses while hidden or while a draft is held) |
+| Server side | `weightroom/web_console.py`: `MIGRATED` (addresses the app answers), the page with its nonce and policy, `data_page` (a server-made page's values in a JSON data block: `issuer_page`, `notice_page`), the shell payload, the strip meters |
 | Routes | `weightroom/app.py`: `GET /api/v1/shell?path=`, `GET /api/v1/strip/stream`, each page's `/api/v1/…`, each `MIGRATED` address, `/web/assets/*` |
 
 `/api/v1/*` is the console's own API. It answers in the suite's error shape (API-003,
@@ -25,15 +26,16 @@ app-builder brief.
 
 A `MIGRATED` address answers with `web/dist/index.html`, with a fresh style nonce in place of
 `__CSP_NONCE__` and the suite's strict Content-Security-Policy (SECURITY-006): no inline scripts or
-style attributes. Jinja pages keep no policy until they move. Links between the two kinds of page
-are ordinary links. Sign-in is phase 10's: the session cookie, `/auth/*`, and the safety token
+style attributes. Sign-in is phase 10's: the session cookie, `/auth/*`, and the safety token
 that `apiFetch` reads from `/auth/session`. A plain form posted from a React page (the Wake button)
 carries it as `csrf_token`. Without single sign-on, `/auth/session` answers for the console's own
 sign-in with an empty token: no token is checked then, only where the request came from.
 
-Themes: the Jinja pages keep each account's choice in `weightroom-theme-v2:<identity>`; the React
-pages use the suite's `suite-theme:weight-room`. The shell follows the account's choice when it
-loads and writes every change to both (`web/src/shell/theme.ts`), until every page has moved.
+Themes: each account's choice in this browser is kept in `weightroom-theme-v2:<identity>`, beside the
+suite's `suite-theme:weight-room`. The shell follows the account's choice when it loads and writes every
+change to both (`web/src/shell/theme.ts`). A choice saved before the suite themes
+(`weightroom-theme-v1:` or `frontdesk-theme-v1:`) moves once by `LEGACY`; an old palette with no suite
+theme keeps its light or dark on the site's default theme.
 
 ## Moved pages
 
@@ -56,7 +58,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Model requests, one request, one log entry | `/requests`, `/requests/NUMBER`, `/log/NUMBER` | `web/src/pages/Requests.tsx` (filter rail, ledger, trace search, operational metrics, client access), `Request.tsx` (outcome, facts, evidence views, feedback, stop), `LogEntry.tsx` with `web/src/components/AskModel.tsx`, shared types in `web/src/pages/requests/api.ts` | `GET /api/v1/requests` (filters, page, rows, stats, choices, accesses, `observe` trace search and metrics; `export=csv`, `jsonl`, `receipt`), `GET /api/v1/requests/NUMBER` (`summary=1` once for the distribution; `export=metadata`), `GET /api/v1/log/NUMBER`, `POST /api/v1/ask`; shaped by `weightroom/request_views.py`; feedback and stop still post to `/requests/{id}/feedback` and `/requests/{id}/stop` |
 | Batches | `/batches` | `web/src/pages/Batches.tsx` (overview, filters, ledger with progress and actions, batch dialog, API guide) | `GET /api/v1/batches` (`q`, `status`, `owner`, `sort`, `limit`, `page`; `export=csv` for every matching batch), shaped by `weightroom/batch_views.py` (`row` gives UTC instants and `may_cancel`, `may_download`, `may_history`); cancellation still posts to `POST /batches`, which now always redirects (`said`, `failed=1`); downloads stay at `/batches/FILE_ID` |
 | Responses, one stored response | `/responses`, `/responses/ID` | `web/src/pages/Responses.tsx` (filters, KPIs, ledger, paging), `StoredResponse.tsx` (facts, usage, chain, input and output items, settings) | `GET /api/v1/responses` (`scope`, `user`, `group`, `model`, `status`, `application`, `project`, `conversation`, `operation`, `q`, `since`, `until` as ISO instants, `limit`, `page`), `GET /api/v1/responses/ID` (record, `previous`, `following`, `can_delete`), both in `weightroom/response_views.py`; `?format=json` and `POST /responses/ID` (`do=delete`) unchanged |
-| Databases | `/databases` | `web/src/pages/Databases.tsx` (KPIs, node strip, inventory and table details, export and maintenance dialogs, recent operations, diagnostics, store health, migration, discovered files) | `/api/v1/databases/snapshot`, `migrations`, `jobs`, `jobs/ID`, `jobs/ID/download`, `POST jobs/ID/cancel`, `POST export`, `POST preview`, `POST execute` (formerly `/databases/api/…`); table details and dumps at `/databases/MACHINE/DB/details` and `/dump`; the migration preview stays a Jinja page posted from the desk |
+| Databases | `/databases` | `web/src/pages/Databases.tsx` (KPIs, node strip, inventory and table details, export and maintenance dialogs, recent operations, diagnostics, store health, migration, discovered files) | `/api/v1/databases/snapshot`, `migrations`, `jobs`, `jobs/ID`, `jobs/ID/download`, `POST jobs/ID/cancel`, `POST export`, `POST preview`, `POST execute` (formerly `/databases/api/…`); the offline migration's Check and preview is `POST /api/v1/databases/migrations/{profile}/preview` (formerly the Jinja `/databases/migrations/{profile}` page), and its Start stays a native post; table details and dumps at `/databases/MACHINE/DB/details` and `/dump`; the migration preview stays a Jinja page posted from the desk |
 | Results | `/benchmarks/results` | `web/src/pages/BenchmarkResults.tsx` (family pills, KPIs, heatmap, filters, findings, measurements, leaders), `web/src/pages/benchmarks/format.tsx` | `GET /api/v1/benchmarks/results` (`kind`, `benchmark`, `q`, `baseline`, `evidence`), built from `benchmark_context` (shared with the Jinja Runs, Manage and run pages) by `benchmark_views.results_payload`; the ECharts heatmap is replaced by the coloured score table, since the strict policy refuses ECharts' inline styles |
 | Node measurements | `/benchmarks/node-measurements` | `web/src/pages/NodeMeasurements.tsx` (counts, node cards, type and resource pills, Display, sortable matrix, legend), `web/src/pages/benchmarks/RunWorkspace.tsx` (Start a run, Running now, Benchmark queue; shared with Runs in wave 3) | `GET /api/v1/benchmarks/node-measurements` (`kind`, `benchmark`) by `benchmark_views.measurements_payload`/`workspace_payload`; queueing and run controls keep their POSTs to `/benchmarks/node-measurements` and `/benchmarks/control` |
 | Compare | `/benchmarks/compare` | `web/src/pages/BenchmarkCompare.tsx` (Choose models, Recorded fingerprints, benchmark choices, Comparison) | `GET /api/v1/benchmarks/compare` (`selection`, `model`, `run`, `bench`, `history_filter`) by `benchmark_views.compare_payload`; repeated names through `setAddressParams` |
@@ -103,6 +105,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Docs | `/docs`, `/docs/{section}`, `/docs/{section}/{topic}`, `/docs/ask`, `/docs/gaps` | `web/src/pages/Docs.tsx`, `web/src/pages/DocsHelp.tsx`, `web/src/pages/docs/Library.tsx`, `docs/api.ts`, `docs/article.css` | `/api/v1/docs` (also `/{section}`, `/{section}/{topic}`; `q`, `scope`, `module`) in `weightroom/docs_views.py` `documentation_api`; `/api/v1/docs/ask` (GET status, POST streamed answer), `/api/v1/docs/gaps` in `weightroom/docs_help.py`; articles stay server-rendered (`docs_article.html`) |
 | My account | `/account`, `/account/keys`, `/account/appearance`, `/account/workspace`, `/account/privacy`, `/account/logs`, `/account/audio` | `web/src/pages/account/Account.tsx`, `account/Preferences.tsx`, `account/Logs.tsx`, `account/Desk.tsx`, `account/api.ts`; shared `web/src/components/Deliveries.tsx` | `GET /api/v1/account`, `POST /api/v1/account` (`do`), `GET /api/v1/account/logs` in `weightroom/app.py`; `GET /api/v1/account/{appearance,workspace,privacy}`, `POST /api/v1/account/preferences/{section}`, `/api/v1/account/images`, `/api/v1/account/notices/read` in `weightroom/account_views.py`; audio over `/soundroom-api/`; the shell's `preferences` carry text size and motion |
 | Issuer pages (signed out) | `/sign-in`, the issuer's `/oauth/authorize` (its own sign-in form and consent), `/oauth/sign-in`, `/oauth/consent`, `/oauth/end-session` (Signed out), its errors (Sign-in problem); `/` redirects to Status | `web/src/issuer/Issuer.tsx`, chosen in `web/src/main.tsx` by the page's `#owg-issuer` data block, without the console's frame or session | `issuer_view` in `weightroom/app.py` (called with the old template names by `sign_in_page`, `sign_in` and `weightroom/sso_views.py`), `web_console.issuer_page` and `ISSUER_POLICY` (the strict policy without `form-action`, since the forms' answers redirect to the app); the forms stay native posts to the same handlers |
+| Notices | any address that answers not found, refused or failed (`refused.html`), or whose service is not answering (`off.html`) | `Notice` in `web/src/issuer/Issuer.tsx`, inside the console's frame (`ConsoleShell`) for someone signed in and alone otherwise (`web/src/main.tsx`) | `notice_view` in `weightroom/app.py` (`page()` keeps the old template names for the handlers), `web_console.notice_page` with the full strict policy; a server error carries its request ID (`x-request-id`) |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.
@@ -133,7 +136,7 @@ The Markdown renderer sits in `@jpkell/ui`'s `data` module with Badge and the ot
 in the console's main bundle; splitting Text chat into its own chunk saved only 30 kB. A separate
 `Markdown` module is a note for the next ui release.
 Times are shown in the account's zone, clock and date style (`web/src/time.ts`, from the shell's
-`preferences`), as `console.js` shows them on the Jinja pages.
+`preferences`).
 
 Each moved page's browser tests drive the built app (`web/dist`); they are skipped when it is not
 built. `/web/shell`, the empty frame used to check wave 0, went when Event log moved.

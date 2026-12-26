@@ -2,7 +2,7 @@ import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-libr
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { keepInAddress, useAddressState } from '../hooks/address';
 import { NodeNotices, SectionRail } from './ConsoleShell';
-import { accountChoice, followSiteDefault, inherit, saveForJinja, signedIn, siteDefault } from './theme';
+import { accountChoice, followSiteDefault, inherit, saveForAccount, signedIn, siteDefault } from './theme';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -29,7 +29,7 @@ describe('SectionRail', () => {
 });
 
 describe('NodeNotices', () => {
-  it('says what the Jinja frame says, and offers Wake only where the person may wake', async () => {
+  it('says what the console notices say, and offers Wake only where the person may wake', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ user: { sub: 'j', name: 'jordan', email: null, groups: [], is_admin: true }, csrf_token: 'token-1', expires_at: '' }))));
     render(<NodeNotices path="/log" nodes={[{ name: 'jpk-main', age: 300, wake: true }, { name: 'rig', age: null, wake: false }]} />);
     expect(screen.getByText('jpk-main is not answering; last seen 5 min ago.')).toBeTruthy();
@@ -61,12 +61,25 @@ describe('useAddressState', () => {
 });
 
 describe('theme bridge', () => {
-  it('reads the account choice the Jinja pages saved and writes changes back to it', () => {
+  it('moves a choice saved before the suite themes once, by the table', () => {
+    localStorage.clear();
+    localStorage.setItem('frontdesk-theme-v1:pat', JSON.stringify({ palette: 'carbon-cyan', mode: 'dark' }));
+    expect(accountChoice('pat')).toEqual({ theme: 'slate', mode: 'dark' });
+    expect(localStorage.getItem('frontdesk-theme-v1:pat')).toBeNull();
+    localStorage.setItem('weightroom-theme-v1:pat', JSON.stringify({ palette: 'sunflower', mode: 'light' }));
+    expect(accountChoice('pat')).toEqual({ theme: 'slate', mode: 'dark' });  // the current key wins; the old one waits
+    localStorage.clear();
+    localStorage.setItem('weightroom-theme-v1:pat', JSON.stringify({ palette: 'linen', mode: 'dark' }));
+    expect(accountChoice('pat', 'harbour')).toEqual({ theme: 'harbour', mode: 'dark' });  // no suite theme: the site's, in dark
+    localStorage.clear();
+  });
+
+  it('reads the account choice saved in this browser and writes changes back to it', () => {
     localStorage.setItem('weightroom-theme-v2:jordan', JSON.stringify({ palette: 'tide', mode: 'dark' }));
     expect(accountChoice('jordan')).toEqual({ theme: 'tide', mode: 'dark' });
     expect(accountChoice('nobody')).toBeNull();
     signedIn('jordan');
-    saveForJinja({ theme: 'moss', mode: 'system', density: 'compact' });
+    saveForAccount({ theme: 'moss', mode: 'system', density: 'compact' });
     expect(JSON.parse(localStorage.getItem('weightroom-theme-v2:jordan')!)).toEqual({ palette: 'moss', mode: 'system' });
   });
 
@@ -76,7 +89,7 @@ describe('theme bridge', () => {
     const site = siteDefault({ palette: 'sage', mode: 'dark' })!;
     expect(site).toEqual({ theme: 'sage', mode: 'dark' });
     expect(siteDefault({ palette: '', mode: 'dark' })).toBeNull();
-    const set = (choice: object) => saveForJinja({ theme: 'hearth', mode: 'system', density: 'comfortable', ...choice } as Parameters<typeof saveForJinja>[0]);
+    const set = (choice: object) => saveForAccount({ theme: 'hearth', mode: 'system', density: 'comfortable', ...choice } as Parameters<typeof saveForAccount>[0]);
     inherit(set, site);
     expect(localStorage.getItem('weightroom-theme-v2:pat')).toBeNull();
     set({ theme: 'galaxy', mode: 'light' });

@@ -34,12 +34,14 @@ def test_a_saved_site_default_moves_once_to_the_theme_it_became(tmp_path):
 
 
 def test_the_picker_and_the_setting_list_the_same_sixteen_suite_themes():
-    """themes.js, the catalogue and the legacy table agree; every old palette has a destination."""
-    script = (ROOT / "weightroom/static/themes.js").read_text()
-    assert re.findall(r'\{id: "([a-z-]+)", name:', script) == list(PALETTES)
+    """The catalogue and the browser's table of old palettes (web/src/shell/theme.ts) agree; every old palette has a
+    destination among the 16 (the picker is @jpkell/ui's ThemePicker)."""
+    script = (ROOT / "web/src/shell/theme.ts").read_text()
     assert len(PALETTES) == 16 and get("weightroom", "default_palette").default == "harbour"
     assert set(LEGACY_PALETTES.values()) <= set(PALETTES) and len(LEGACY_PALETTES) == 17
-    legacy = dict(re.findall(r'"?([a-z-]+)"?: "([a-z]+)"', script.split("const legacy = {", 1)[1].split("};", 1)[0]))
+    legacy = dict(
+        re.findall(r"'?([a-z-]+)'?: '([a-z]+)'", script.split("export const LEGACY: Record<string, string> = {", 1)[1].split("};", 1)[0])
+    )
     assert legacy == LEGACY_PALETTES
 
 

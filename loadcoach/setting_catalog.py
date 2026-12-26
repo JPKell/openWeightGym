@@ -856,7 +856,7 @@ _add('weightroom', 'backup_time', 'text', tier=NOW, scope='front', page='retenti
      help='HH:MM in the configured control node time zone, or its host zone when empty. Changes recalculate the next future run. The latest missed run may catch up after downtime; overlapping runs are skipped.')
 
 
-# The suite's 16 theme IDs (@jpkell/tokens); the color definitions are in the shared theme picker (themes.js).
+# The suite's 16 theme IDs (@jpkell/tokens); their colours are the tokens', and the picker is @jpkell/ui's.
 PALETTES = ('hearth', 'ember', 'sandstone', 'moss', 'sage', 'tide', 'harbour', 'dusk', 'heather', 'rosewood',
             'galaxy', 'paper', 'graphite', 'slate', 'ash', 'steel')
 # The console's palettes before phase 11 and the suite theme each became (docs/migration/phase11-palette-mapping.md).

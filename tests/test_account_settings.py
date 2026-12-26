@@ -349,23 +349,3 @@ def test_activity_filters_are_owner_scoped_and_ignore_captured_text(desk):
     assert page.json()['total'] == 1 and 'foreign-model' not in page.text and 'private-needle' not in page.text
     assert page.json()['events'][0]['at'].endswith('+00:00') and [row['days'] for row in page.json()['usage']][-1] == 28
     assert server.get('/api/v1/account/logs?kind=other').status_code == 400
-
-
-def test_preferred_time_zone_keeps_existing_filter_wire_values():
-    from pathlib import Path
-    from test_console_browser import playwright
-    script = (Path(__file__).resolve().parents[1] / 'weightroom/static/console.js').read_text()
-    markup = '''<html data-personal-preferences='{"timezone":"Asia/Tokyo"}'><body>
-      <form id="filter"><label for="at">Around</label><input id="at" name="at" type="datetime-local"
-      data-input-zone="UTC" data-instant="2026-10-30T12:00:00Z"><button>Show</button></form>'''
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True)
-        context = browser.new_context(timezone_id='America/Vancouver')
-        page = context.new_page()
-        page.set_content(markup + '<script>' + script + '</script></body></html>')
-        playwright.expect(page.locator('#at')).to_have_value('2026-10-30T21:00')
-        page.evaluate('document.getElementById("filter").addEventListener("submit",event=>{event.preventDefault();window.sent=new FormData(event.target).get("at");})')
-        page.get_by_role('button', name='Show').click()
-        assert page.evaluate('window.sent') == '2026-10-30T12:00'
-        playwright.expect(page.locator('#at')).to_have_value('2026-10-30T21:00')
-        browser.close()

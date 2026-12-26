@@ -88,24 +88,23 @@ Owner decisions D1–D7, recorded 2026-10-15/16, apply to the approved disposabl
 - **Durable work:** use stable IDs, current owner/model permissions and scoped revocable grants
   for execution and scheduled wake requests; missing readings do not resolve alerts. Preserve confirmed playback
   history and separate Direct/Hermes sessions. Broader tools/voice approval flows need explicit scope.
-- **UI:** server-rendered Jinja/HTMX with small JS modules, vendored Tabler 1.4 CSS/ECharts; no Node
-  build requirement. Responsive controls, escaped content and one detail view per object. Refreshes
-  preserve selected text, focus and independent card state. Keep detail-page actions above metadata.
-  Use the shared `card`, `page_header`, `section_title` and `form_section` macros in
-  [parts.html](../weightroom/pages/parts.html), including inert templates for client-created cards.
+- **UI:** every console page is the React console in [`web/`](../web/) (Vite, React, TanStack Query),
+  built from the suite's `@jpkell/ui` components and `@jpkell/tokens` themes; JavaScript is required.
+  Server-made notices (not found, refused, failed, a service not answering), sign-in and consent carry
+  their values in a JSON data block (`web_console.data_page`), so every page keeps the strict policy.
+  Responsive controls, escaped content and one detail view per object. Refreshes
+  preserve selected text, focus, drafts and independent card state. Keep detail-page actions above metadata.
+  A component the suite package lacks goes in `web/src/components/` first (`SessionForm`, `TwoClickSubmit`,
+  `TwoClickButton`, `DisclosureCard`, `Pager`, `Table`, …); confirmed actions use the two-click buttons.
   User-facing text uses plain words: say what the person can do, give a next step in empty states,
   and avoid metaphors or service names outside administrator diagnostics and source Docs.
-  Use `form_actions` for Add/Create and editor footers; put the primary submitter first,
-  then secondary actions and status. Use `confirm_two` for confirmed form and JavaScript buttons
-  (`confirm_loss` is an alias). JavaScript handlers that own confirmation call
-  `window.suiteConfirmAction(button, prompt)` instead of also adding `data-confirm-two`.
-  For server acknowledgement fields, pass `fields` to `confirm_two`; those fields are sent only
-  on the second submission. Dispatch `suite:actionsChanged` when code changes an action's scope.
-  Use `timestamp` for recorded instants
-  and `count` for whole totals. Preserve browser-local display and UTC recovery values.
-  Shared size/spacing tokens live at the top of [style.css](../weightroom/static/style.css):
-  forms use 40px controls, toolbars/filters 32px. Run [UI consistency checks](../tests/test_ui_consistency.py)
-  when changing components or page composition; they require CPU-only Chromium/Playwright.
+  Put the primary action first, then secondary actions and status. Recorded instants stay UTC and are
+  shown through [time.ts](../web/src/time.ts) in the account's zone; whole totals through
+  [format.ts](../web/src/format.ts). A view worth bookmarking keeps itself in the address
+  ([address.ts](../web/src/hooks/address.ts)); polling holds while someone edits ([polling.ts](../web/src/hooks/polling.ts)).
+  Run `make web` (types, unit tests, build) and the page's browser tests by name; the
+  [UI consistency checks](../tests/test_ui_consistency.py) cover the notices and the shared audits
+  and need CPU-only Chromium/Playwright.
 
 ## Documentation maintenance
 

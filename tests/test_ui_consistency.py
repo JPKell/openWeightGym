@@ -134,8 +134,7 @@ def test_templates_use_shared_components():
             assert not any({'kpi-row', 'kpi', 'kpi-value'} & set(value.split()) for value in classes), path
             assert not any('alert' in value.split() for value in classes), path
             assert not re.search(r'<details\b[^>]*class=["\']more["\']', markup), path
-            if path.name != 'navigation_parts.html':
-                assert not any('nav-pills' in value.split() for value in classes), path
+            assert not any('nav-pills' in value.split() for value in classes), path
             # A spanning row with only a message belongs in empty_row; group headings use th. The node
             # matrix's rows of shared settings (data-matrix-shared) span its node columns with controls.
             assert not re.search(r'<tr\b(?![^>]*data-matrix-shared)[^>]*>\s*<td\b[^>]*\bcolspan=[^>]+>'
@@ -251,246 +250,6 @@ def shard_of(paths, shard):
     return paths[shard::SHARDS]
 
 
-@pytest.mark.parametrize('shard', range(SHARDS))
-@pytest.mark.parametrize('width', [1440, 390])
-@pytest.mark.parametrize('theme,palette', [('light', 'harbour'), ('dark', 'harbour'), ('light', 'sage')])
-def test_all_console_pages_share_sizes_and_fit(ui_console, tmp_path, width, theme, palette, shard):
-    """Every audited route renders in two widths, both appearances and a second palette."""
-    server, paths = ui_console
-    audit_sizes(server, shard_of(paths, shard), tmp_path, width, theme, palette, f'-{shard}')
-
-
-def audit_sizes(server, paths, tmp_path, width, theme, palette, part=''):
-    from test_console_browser import browser_context, playwright
-    failures = []
-    measurements = []
-    errors = []
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.set_viewport_size({'width': width, 'height': 1000})
-        page.emulate_media(color_scheme=theme)
-        # Exercise the real account-scoped palette preference reader on every navigation.
-        page.add_init_script('''(() => {
-            const save = () => {
-                const identity = document.documentElement?.dataset.themeUser;
-                if (identity) localStorage.setItem('weightroom-theme-v2:' + encodeURIComponent(identity),
-                    JSON.stringify(%s));
-            };
-            new MutationObserver(save).observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ['data-theme-user']});
-            save();
-        })();''' % json.dumps({'mode': theme, 'palette': palette}))
-        page.on('pageerror', lambda error: errors.append(str(error)))
-        for path in paths:
-            sign_in(server, 'jordan')
-            response = page.goto('http://console.test' + path)
-            if response.status != 200:
-                failures.append(f'{path}: HTTP {response.status}')
-                continue
-            page.wait_for_function('''!document.querySelector('[data-deferred-loader][hx-trigger="load"][aria-busy="true"], .htmx-settling')''')
-            result = page.evaluate(MEASURE)
-            measurements.append({'path': path, **result})
-            problems = []
-            if result['headerDescriptions']:
-                problems.append(('page descriptions', result['headerDescriptions']))
-            if len(result['titles']) != 1 or any(t['size'] != '24px' for t in result['titles']):
-                problems.append(('page title', result['titles']))
-            wrong_headers = [h for h in result['headers'] if (h['size'], h['weight'], h['padding']) !=
-                             ('14px', '600', ['16px', '20px', '16px', '20px'])]
-            if wrong_headers:
-                problems.append(('card headers', wrong_headers))
-            wrong_sections = [h for h in result['sections'] if h['size'] != '14.4px' or h['weight'] != '600']
-            if wrong_sections:
-                problems.append(('section titles', wrong_sections))
-            if result['mismatches'] or result['invalidControls']:
-                problems.append(('controls', result['mismatches'], result['invalidControls']))
-            if result['namelessFields']:
-                problems.append(('fields without accessible names', result['namelessFields']))
-            wrong_kpis = [item for item in result['kpis'] if not item['label'] or not item['value'] or
-                          item['value']['weight'] != '600' or
-                          item['value']['size'] != ('27.2px' if width > 767 else '21.6px') or
-                          item['padding'] != ['10.4px', '14.4px', '10.4px', '14.4px']]
-            if wrong_kpis:
-                problems.append(('KPI presentation', wrong_kpis))
-            if result['rawValues'] and not path.startswith('/docs'):
-                problems.append(('raw display values', result['rawValues']))
-            if result['overflow']:
-                problems.append(('horizontal overflow', width))
-            if (result['theme'], result['palette']) != (theme, palette):
-                problems.append(('appearance', result['theme'], result['palette']))
-            if problems:
-                failures.append(f'{path}: {problems}')
-                page.screenshot(path=str(tmp_path / f'failure-{len(failures)}.png'), full_page=True)
-        browser.close()
-    output = Path(os.environ.get('UI_REPORT_DIR', tmp_path))
-    output.mkdir(parents=True, exist_ok=True)
-    (output / f'{width}-{theme}-{palette}{part}.json').write_text(json.dumps(measurements, indent=2))
-    assert not errors, errors
-    assert not failures, '\n'.join(failures)
-
-
-@pytest.mark.parametrize('shard', range(SHARDS))
-@pytest.mark.parametrize('width', [1440, 390])
-def test_all_console_neutral_surfaces_retheme_without_reloading(ui_console, width, shard):
-    from test_console_browser import browser_context, playwright
-    from test_themes import change_theme
-
-    server, paths = ui_console
-    paths = shard_of(paths, shard)
-    failures = []
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.set_viewport_size({'width': width, 'height': 1000})
-        for path in paths:
-            sign_in(server, 'jordan')
-            response = page.goto('http://console.test' + path)
-            assert response.status == 200, path
-            page.wait_for_function('!document.querySelector("[data-deferred-loader][aria-busy=true], .htmx-settling")')
-            if not page.locator('html').get_attribute('data-theme-user'):
-                continue
-            change_theme(page, 'slate', 'dark')
-            page.evaluate('''() => {
-                const selector = 'main pre, main code, main kbd, main .kbd, main .frame, main .card, ' +
-                    'main .card-header, main .card-footer, main .form-control, main .form-select, ' +
-                    'main .input-group-text, main .text-bg-light, main .text-bg-dark, main .text-bg-secondary';
-                window.themeSurfaces = [...document.querySelectorAll(selector)].map(node => ({
-                    node, background: getComputedStyle(node).backgroundColor
-                })).filter(sample => sample.background !== 'rgba(0, 0, 0, 0)');
-            }''')
-            change_theme(page, 'forest', 'dark')
-            stuck = page.evaluate('''() => window.themeSurfaces.filter(({node, background}) =>
-                node.isConnected && getComputedStyle(node).backgroundColor === background
-            ).map(({node, background}) => ({tag: node.tagName, id: node.id, classes: node.className, background}))''')
-            if stuck:
-                failures.append({'path': path, 'surfaces': stuck})
-        browser.close()
-    assert not failures, json.dumps(failures, indent=2)
-
-
-@pytest.mark.parametrize('shard', range(SHARDS))
-@pytest.mark.parametrize('sidebar', ['closed', 'open'])
-def test_all_console_pages_share_outer_layout_when_resized(ui_console, tmp_path, sidebar, shard):
-    """Page gutters stay equal through navigation, rail toggles and breakpoint crossings."""
-    from test_console_browser import browser_context, playwright
-    server, paths = ui_console
-    widths = (1440, 320, 390, 575, 576, 767, 768, 900, 992, 1024, 1920, 2560)
-    failures = []
-    cases = [(path, 'jordan', 200) for path in paths]
-    cases.extend([('/no-such-page', 'jordan', 404), ('/settings', 'pat', 403),
-                  ('/models/no-such-model', 'jordan', 404)])
-    cases = shard_of(cases, shard)
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.add_init_script(f"localStorage.setItem('weightroom-sidebar', '{sidebar}')")
-        for path, account, status in cases:
-            sign_in(server, account)
-            response = page.goto('http://console.test' + path)
-            assert response.status == status, (path, response.status, failures)
-            for width in widths:
-                page.set_viewport_size({'width': width, 'height': 1000})
-                # Let matchMedia move the navigation before measuring the new layout.
-                page.evaluate('() => new Promise(requestAnimationFrame)')
-                layout = page.evaluate('''() => {
-                    const main = document.querySelector('#page-content');
-                    const rect = main.getBoundingClientRect(), style = getComputedStyle(main);
-                    const rail = document.querySelector('#site-sidebar');
-                    const start = rail?.getBoundingClientRect().right || 0;
-                    const viewport = document.documentElement.clientWidth;
-                    const header = main.querySelector('.page-header');
-                    // Chat and sign-in deliberately center an inner reading/form column.
-                    const centered = header?.closest('.chat-main, .entry');
-                    return {
-                        left: rect.left - start + parseFloat(style.paddingLeft),
-                        right: viewport - rect.right + parseFloat(style.paddingRight),
-                        start, mainLeft: rect.left, mainRight: rect.right, viewport,
-                        headerLeft: centered ? null : header?.getBoundingClientRect().left,
-                        contentLeft: rect.left + parseFloat(style.paddingLeft),
-                        overflow: document.documentElement.scrollWidth > viewport,
-                        overflowing: [...document.querySelectorAll('body *')]
-                            .filter(e => e.getBoundingClientRect().right > viewport + 1)
-                            .slice(0, 8).map(e => [e.tagName, e.className]),
-                        sidebar: document.documentElement.dataset.sidebar,
-                        hasRail: !!rail,
-                    };
-                }''')
-                problems = []
-                if abs(layout['left'] - layout['right']) > 1 or not 12 <= layout['left'] <= 28:
-                    problems.append(('gutters', layout['left'], layout['right']))
-                if abs(layout['mainLeft'] - layout['start']) > 1 or abs(layout['mainRight'] - layout['viewport']) > 1:
-                    problems.append(('container bounds', layout['start'], layout['mainLeft'], layout['mainRight']))
-                if layout['overflow']:
-                    problems.append(('overflow', layout['overflowing']))
-                if layout['headerLeft'] is not None:
-                    if abs(layout['headerLeft'] - layout['contentLeft']) > 1:
-                        problems.append(('header alignment', layout['headerLeft'], layout['contentLeft']))
-                if layout['hasRail']:
-                    expected = 'closed' if width < 768 else sidebar
-                    if layout['sidebar'] != expected:
-                        problems.append(('sidebar', layout['sidebar'], expected))
-                if problems:
-                    failures.append((path, width, sidebar, problems))
-                if (path, width) in {('/system/voice', 390), ('/system/voice', 1440),
-                                     ('/models/images', 768), ('/usage', 2560)}:
-                    page.screenshot(path=str(tmp_path / f'{sidebar}-{path.strip("/").replace("/", "-")}-{width}.png'))
-            # Keep a desktop viewport for the next full navigation as well.
-            page.set_viewport_size({'width': 1440, 'height': 1000})
-        browser.close()
-    assert not failures, '\n'.join(map(str, failures))
-
-
-def test_component_tokens_resize_fields_and_keep_native_card_behavior():
-    """A single token edit can shrink controls; forms/actions and native details keep working."""
-    from jinja2 import FileSystemLoader
-    from test_console_browser import playwright
-    environment = Environment(loader=FileSystemLoader(ROOT / 'weightroom/pages'), autoescape=True)
-    fragment = environment.from_string('''
-        {% from 'parts.html' import card, page_header, form_section %}
-        {{ page_header(title, 'Shared components') }}
-        {% set actions %}<form id="header-form"><button class="btn btn-sm">Refresh</button></form>{% endset %}
-        {% call card(title, actions=actions, id='fixed') %}
-          <form id="fields"><div class="row g-3">{% call form_section('Options', 'This node') %}
-          <div class="col"><label for="field" class="form-label">Value</label><input id="field" class="form-control"></div>
-          <div class="col"><label for="time" class="form-label">Time</label><input id="time" type="time" class="form-control" value="03:00"></div>
-          <div class="col"><label for="select" class="form-label">Choice</label><select id="select" class="form-select"><option>One</option></select></div>
-          <div class="col-12"><button class="btn">Save</button></div>{% endcall %}</div></form>
-          <div class="input-group input-group-sm"><input id="compact" class="form-control"><span class="input-group-text">s</span><button class="btn">Apply</button></div>
-        {% endcall %}
-        {% call card('Collapsed', false, key='collapsed', id='closed', body_attrs={'id':'body-fragment'}) %}Content{% endcall %}
-        {% call card('Expanded', true, key='expanded', id='opened') %}Content{% endcall %}
-    ''').render(title='<img src=x onerror=alert(1)>')
-    assert '&lt;img' in fragment and '<img' not in fragment
-    styles = '\n'.join((ROOT / 'weightroom/static' / name).read_text() for name in ('tabler.min.css', 'style.css'))
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        page = browser.new_page(viewport={'width': 390, 'height': 1000})
-        page.set_content('<!doctype html><style>' + styles + '</style><main>' + fragment + '</main>')
-        assert page.locator('#fixed').evaluate('(e) => e.tagName') == 'SECTION'
-        assert page.locator('#closed').get_attribute('open') is None
-        assert page.locator('#opened').get_attribute('open') == ''
-        page.locator('#closed > summary').focus()
-        page.keyboard.press('Enter')
-        assert page.locator('#closed').get_attribute('open') == ''
-        assert page.locator('#header-form button').evaluate('(e) => e.form.id') == 'header-form'
-        assert page.locator('#fields button').evaluate('(e) => e.form.id') == 'fields'
-        assert page.locator('#body-fragment').get_attribute('class') == 'card-body'
-        page.evaluate('''() => {
-          const style = document.documentElement.style;
-          style.setProperty('--suite-page-title-size', '28px');
-          style.setProperty('--suite-card-title-size', '18px');
-          style.setProperty('--suite-section-title-size', '16px');
-          style.setProperty('--suite-card-header-padding', '12px 18px');
-          style.setProperty('--suite-control-height', '36px');
-          style.setProperty('--suite-control-compact-height', '28px');
-        }''')
-        assert page.locator('.page-title').evaluate('(e) => getComputedStyle(e).fontSize') == '28px'
-        assert page.locator('#fixed .card-header').evaluate('(e) => getComputedStyle(e).padding') == '12px 18px'
-        assert page.locator('#fixed .card-heading').evaluate('(e) => getComputedStyle(e).fontSize') == '18px'
-        assert page.locator('.section-title').evaluate('(e) => getComputedStyle(e).fontSize') == '16px'
-        for selector, expected in [('#fields input, #fields select, #fields button', 36), ('.input-group-sm > *', 28), ('#header-form button', 28)]:
-            heights = page.locator(selector).evaluate_all('(items) => items.map(e => e.getBoundingClientRect().height)')
-            assert all(abs(height - expected) < 1 for height in heights), (selector, heights)
-        browser.close()
-
-
 def test_dynamic_image_cards_use_shared_templates(ui_console):
     """Search results and workflow submissions use cloned components with unchanged payloads."""
     from test_console_browser import browser_context, playwright
@@ -592,50 +351,50 @@ def test_dynamic_warning_and_empty_rows_keep_their_actions(ui_console):
 
 
 def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch):
-    """404/403/500 differ, keep the right navigation and never expose exception details."""
+    """404/403/500 differ, keep the console's frame for someone signed in and never expose exception details.
+    The notice is drawn by web/src/issuer/ from its data block (`front_helpers.issuer_state`)."""
     from starlette.routing import Route
     from starlette.exceptions import HTTPException
-    from starlette.templating import Jinja2Templates
+    from front_helpers import issuer_state
 
     server, _, _ = desk
     unknown = server.get('/no-such-page')
-    assert unknown.status_code == 404 and '<main ' in unknown.text
-    assert '<title>Page not found · openWeightGym</title>' in unknown.text
-    assert 'href="/status"' in unknown.text and 'Not here' not in unknown.text
+    drawn = issuer_state(unknown.text)
+    assert unknown.status_code == 404 and drawn['view'] == 'error' and drawn['heading'] == 'Page not found'
+    assert '<title>Page not found · openWeightGym</title>' in unknown.text and drawn['signed_in'] is False
     sign_in(server, 'pat')
     for path, explanation in [('/settings', 'settings'), ('/models', 'models'),
                               ('/users', 'users'), ('/compute-nodes', 'settings'), ('/docs/api', 'documentation')]:
         refused = server.get(path)
-        assert refused.status_code == 403
-        assert 'Access denied' in refused.text and explanation in refused.text
-        assert 'Ask your administrator' in refused.text
-        assert 'said-box' not in refused.text
-        assert ('nav-link active' in refused.text) == (path == '/docs/api')
-        assert ('sidebar-toggle' in refused.text) == (path == '/docs/api')
+        drawn = issuer_state(refused.text)
+        assert refused.status_code == 403 and drawn['status'] == 403 and drawn['heading'] == 'Access denied', path
+        assert explanation in drawn['why'] and drawn['signed_in'] is True, path
     sign_in(server, 'jordan')
     for path, explanation in [('/models/no-such-model', 'no-such-model'),
                               ('/requests/999999', 'request'), ('/benchmarks/run/nope', 'run'),
                               ('/docs/no-such-topic', 'Documentation page not found')]:
         missing = server.get(path)
-        assert missing.status_code == 404 and 'Page not found' in missing.text
-        assert explanation.lower() in missing.text.lower()
-        assert 'Access denied' not in missing.text
+        drawn = issuer_state(missing.text)
+        assert missing.status_code == 404 and drawn['heading'] == 'Page not found', path
+        assert explanation.lower() in drawn['why'].lower(), path
     escaped = server.get('/models/%3Cimg%20src=x%20onerror=alert(1)%3E')
-    assert escaped.status_code == 404 and '&lt;img' in escaped.text and '<img src=x' not in escaped.text
-    original = Jinja2Templates.TemplateResponse
+    assert escaped.status_code == 404 and '<img src=x' not in escaped.text
+    assert issuer_state(escaped.text)['why'] == 'There is no model named <img src=x onerror=alert(1)>.'
+    original = web_console.notice_page
 
-    def broken_page(self, request, name, *args, **kwargs):
-        if name == 'refused.html' and args and args[0].get('error_status') == 404:  # the 404 page breaks; the 500 page draws
+    def broken_page(view, state, title, status):
+        if status == 404:  # the 404 notice breaks; the 500 one draws
             raise RuntimeError('private exception details')
-        return original(self, request, name, *args, **kwargs)
+        return original(view, state, title, status)
 
-    monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_page)
+    monkeypatch.setattr(web_console, 'notice_page', broken_page)
     failed = server.get('/no-such-page')
-    assert failed.status_code == 500 and 'Something went wrong' in failed.text
-    assert failed.headers['x-request-id'] in failed.text
-    assert 'private exception details' not in failed.text and 'jordan</summary>' in failed.text
+    drawn = issuer_state(failed.text)
+    assert failed.status_code == 500 and drawn['heading'] == 'Something went wrong'
+    assert drawn['request_id'] == failed.headers['x-request-id'] and len(drawn['request_id']) == 32
+    assert 'private exception details' not in failed.text and drawn['signed_in'] is True
     assert failed.headers['cache-control'] == 'no-store'
-    monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', original)
+    monkeypatch.setattr(web_console, 'notice_page', original)
 
     async def unavailable(request):
         raise RuntimeError('private API details')
@@ -647,7 +406,7 @@ def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch)
     api = server.get('/loadcoach/test-error')
     assert api.status_code == 500 and api.json() == {'error': {'message': 'Internal server error.'}}
     method = server.get('/test-method')
-    assert method.status_code == 405 and method.headers['allow'] == 'POST' and '<main ' in method.text
+    assert method.status_code == 405 and method.headers['allow'] == 'POST' and issuer_state(method.text)['status'] == 405
     server.cookies.clear()
     # A stale cookie and an unavailable identity service must not break the error renderer.
     server.cookies.set('weightroom', 'expired')
@@ -662,24 +421,26 @@ def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch)
 
     monkeypatch.setattr(httpx.AsyncClient, 'request', no_identity)
     unavailable_identity = server.get('/no-such-page')
-    assert unavailable_identity.status_code == 404 and 'Page not found' in unavailable_identity.text
+    assert unavailable_identity.status_code == 404 and issuer_state(unavailable_identity.text)['heading'] == 'Page not found'
 
 
 @pytest.mark.parametrize('width', [1440, 390])
 @pytest.mark.parametrize('theme', ['light', 'dark'])
 def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme):
-    """The reason stays below the heading, remains visible, and fits both screen sizes."""
+    """The reason stays below the heading, remains visible, and fits both screen sizes; signed in, the
+    console's frame stays around it, so its navigation still works."""
     from test_console_browser import browser_context, playwright
-    from starlette.templating import Jinja2Templates
-    original = Jinja2Templates.TemplateResponse
+    original = web_console.notice_page
 
-    def broken_status(self, request, name, *args, **kwargs):
-        if name == 'refused.html' and 'simulate_error' in request.query_params and args and args[0].get('error_status') == 404:
+    simulated = [False]  # set for the address that asks for a failure
+
+    def broken_status(view, state, title, status):
+        if status == 404 and simulated[0]:
             raise RuntimeError('private exception details')
-        return original(self, request, name, *args, **kwargs)
+        return original(view, state, title, status)
 
-    monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_status)
     server, _, _ = desk
+    monkeypatch.setattr(web_console, 'notice_page', broken_status)
     output = Path(os.environ.get('UI_REPORT_DIR', 'data/qualification/usability/v1'))
     output.mkdir(parents=True, exist_ok=True)
     with playwright.sync_playwright() as engine:
@@ -688,245 +449,41 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
         page.emulate_media(color_scheme=theme)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        for account, path, status, heading, section in [
-            ('jordan', '/no-such-page', 404, 'Page not found', None),
-            ('jordan', '/models/no-such-model', 404, 'Page not found', 'Models'),
-            ('jordan', '/requests/999999', 404, 'Page not found', 'Logs'),
-            ('jordan', '/benchmarks/run/nope', 404, 'Page not found', 'Benchmark'),
-            ('pat', '/settings', 403, 'Access denied', None),
-            ('pat', '/models', 403, 'Access denied', None),
-            ('pat', '/users', 403, 'Access denied', None),
-            ('pat', '/deploy', 404, 'Page not found', None),
-            ('jordan', '/no-such-page?simulate_error=1', 500, 'Something went wrong', None),
-            ('', '/no-such-page', 404, 'Page not found', None),
+        for account, path, status, heading in [
+            ('jordan', '/no-such-page', 404, 'Page not found'),
+            ('jordan', '/models/no-such-model', 404, 'Page not found'),
+            ('jordan', '/requests/999999', 404, 'Page not found'),
+            ('pat', '/settings', 403, 'Access denied'),
+            ('pat', '/users', 403, 'Access denied'),
+            ('pat', '/deploy', 404, 'Page not found'),
+            ('jordan', '/no-such-page?simulate_error=1', 500, 'Something went wrong'),
+            ('', '/no-such-page', 404, 'Page not found'),
         ]:
             server.cookies.clear()
             if account:
                 sign_in(server, account)
+            simulated[0] = 'simulate_error' in path
             response = page.goto('http://console.test' + path)
             assert response.status == status
             playwright.expect(page.get_by_role('heading', name=heading, exact=True)).to_be_visible()
-            reason = page.locator('main [role=alert]')
+            reason = page.get_by_role('alert')
             playwright.expect(reason).to_be_visible()
-            assert page.locator('main h1').bounding_box()['y'] + page.locator('main h1').bounding_box()['height'] <= reason.bounding_box()['y']
-            assert page.evaluate("getComputedStyle(document.querySelector('main [role=alert]')).position") == 'static'
+            title = page.get_by_role('heading', name=heading, exact=True).bounding_box()
+            assert title['y'] + title['height'] <= reason.bounding_box()['y']
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            active = page.locator('.category-links [aria-current]')
-            assert active.all_text_contents() == ([section] if section else [])
+            assert (page.locator('#page-content').count() == 1) == bool(account)  # signed in: inside the frame
+            if status == 403:
+                playwright.expect(page.get_by_text('Ask your administrator if you need access.')).to_be_visible()
             if status == 500:
-                playwright.expect(page.locator('main code')).to_have_text(re.compile(r'^[0-9a-f]{32}$'))
+                playwright.expect(page.locator('code')).to_have_text(re.compile(r'^[0-9a-f]{32}$'))
                 assert 'private exception details' not in page.content()
             name = (account or 'signed-out') + path.replace('/', '-').replace('?', '-').replace('=', '-') + f'-{width}-{theme}.png'
             page.screenshot(path=str(output / name), full_page=True)
-            if width == 1440 and theme == 'light' and path == '/settings':
-                page.wait_for_timeout(7200)
-                playwright.expect(reason).to_be_visible()
             page.get_by_role('link', name='Go to Status', exact=True).click()
             playwright.expect(page.get_by_role('heading', name='Status' if account else 'Sign in', exact=True)).to_be_visible()
             # Leave the React Status page before the cookies change: its next poll would send it to sign in mid-navigation.
             page.goto('about:blank')
         assert not errors
-        browser.close()
-
-
-def test_destructive_submitters_have_shared_confirmation(ui_console):
-    from test_console_browser import browser_context, playwright
-    server, paths = ui_console
-    failures = []
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        for path in paths:
-            sign_in(server, 'jordan')
-            page.goto('http://console.test' + path)
-            unsafe = page.evaluate(r"""() => [...document.querySelectorAll('form button')].filter(b => {
-              if (b.type !== 'submit' || b.closest('dialog')) return false;
-              const label = b.getAttribute('aria-label') || b.textContent;
-              return /\b(delete|remove|forget|revoke|reset embedding|rotate|stop|unload|cancel|disable|clear queue|clear cache|cleanup nodes|restart|reboot|power off)\b/i.test(label) &&
-                !b.matches('[data-confirm-two]') && !b.form?.matches('[data-confirm-two]');
-            }).map(b => b.outerHTML.slice(0, 220))""")
-            if unsafe: failures.append((path, unsafe))
-        browser.close()
-    assert not failures, failures
-
-
-def test_shared_confirmation_blocks_native_and_htmx_until_approved(tmp_path):
-    from jinja2 import FileSystemLoader
-    from test_console_browser import playwright
-    environment = Environment(loader=FileSystemLoader(ROOT / 'weightroom/pages'), autoescape=True)
-    fragment = environment.from_string("""
-      {% from 'parts.html' import confirm_two, confirm_loss, confirmation_status %}
-      <form method="post" action="/action" target="result"><input name="kept" value="original">
-      <button name="action" value="stop" {{ confirm_two() }}>Stop</button>
-      <button name="action" value="delete" {{ confirm_loss() }}>Delete saved output</button></form>
-      <form hx-post="/action" hx-target="#response"><button name="action" value="clear" {{ confirm_two() }}>Clear queue</button></form>
-      <div id="response"></div><iframe name="result" title="Result" hidden></iframe>
-      {{ confirmation_status() }}
-    """).render()
-    markup = '<html><meta charset="utf-8"><body>' + fragment + '<script>' + (ROOT / 'weightroom/static/htmx.min.js').read_text() + '</script><script>' + (ROOT / 'weightroom/static/console.js').read_text() + '</script></body></html>'
-    requests = []
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        page = browser.new_page()
-        def serve(route):
-            if route.request.method == 'POST':
-                requests.append(route.request.post_data)
-                route.fulfill(content_type='text/html', body='Completed')
-            else: route.fulfill(content_type='text/html', body=markup)
-        page.route('http://confirmation.test/**', serve)
-        page.goto('http://confirmation.test/')
-        page.get_by_role('button', name='Stop', exact=True).click()
-        assert not requests
-        with page.expect_response(lambda response: response.url.endswith('/action') and response.request.method == 'POST'):
-            page.get_by_role('button', name='Are you sure? Stop', exact=True).click()
-        page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")
-        playwright.expect(page.get_by_role('button', name='Stop', exact=True)).to_be_enabled()
-        assert requests == ['kept=original&action=stop']
-        page.get_by_role('button', name='Delete saved output', exact=True).click()
-        assert len(requests) == 1
-        page.keyboard.press('Escape')
-        playwright.expect(page.get_by_role('button', name='Delete saved output', exact=True)).to_be_visible()
-        page.get_by_role('button', name='Delete saved output', exact=True).click()
-        page.get_by_role('button', name='Are you sure? Delete saved output', exact=True).click()
-        page.wait_for_timeout(50)
-        assert requests[-1] == 'kept=original&action=delete'
-        page.get_by_role('button', name='Clear queue', exact=True).click()
-        assert len(requests) == 2
-        page.get_by_role('button', name='Are you sure? Clear queue', exact=True).click()
-        playwright.expect(page.locator('#response')).to_have_text('Completed')
-        assert requests[-1] == 'action=clear' and len(requests) == 3
-        browser.close()
-
-
-def test_confirmation_cancellation_keyboard_and_acknowledgement():
-    """No action or acknowledgement survives edits, timeout, replacement or cancellation."""
-    from jinja2 import FileSystemLoader
-    from test_console_browser import playwright
-    environment = Environment(loader=FileSystemLoader(ROOT / 'weightroom/pages'), autoescape=True)
-    fragment = environment.from_string("""
-      {% from 'parts.html' import confirm_two, confirmation_status %}
-      <form id="native" method="post" action="/native" target="result">
-        <input name="name" required value="reviewed">
-        <button id="apply" name="do" value="apply" {{ confirm_two(fields={'acknowledge':'yes'}) }}>Apply</button>
-        <button id="other" type="button">Other</button>
-      </form>
-      <form hx-post="/htmx" hx-target="#response">
-        <button id="rebuild" name="do" value="rebuild" {{ confirm_two(fields={'confirmed':'yes'}) }}>Rebuild</button>
-      </form>
-      <button id="direct" type="button">Delete audio</button>
-      <button id="delegated" type="button" {{ confirm_two() }}>Purge</button>
-      <dialog><form method="dialog"><button id="close" value="confirm" {{ confirm_two() }}>Confirm</button></form></dialog>
-      <div id="response"></div><iframe name="result" title="Result" hidden></iframe>
-      {{ confirmation_status() }}
-    """).render()
-    markup = '<html><body>' + fragment
-    for asset in ('htmx.min.js', 'console.js'):
-        markup += '<script>' + (ROOT / 'weightroom/static' / asset).read_text() + '</script>'
-    markup += """<script>
-      window.actions = [];
-      document.querySelector('#direct').onclick = event => {
-        if (suiteConfirmAction(event.currentTarget, 'Delete this audio permanently?')) actions.push('audio');
-      };
-      document.querySelector('#delegated').onclick = () => actions.push('purge');
-    </script></body></html>"""
-    requests = []
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        page = browser.new_page()
-        page.clock.install()
-        def serve(route):
-            if route.request.method == 'POST':
-                requests.append(route.request.post_data)
-                route.fulfill(content_type='text/html', body='Completed')
-            else:
-                route.fulfill(content_type='text/html', body=markup)
-        page.route('http://confirmation.test/**', serve)
-        page.goto('http://confirmation.test/')
-        apply = page.locator('#apply')
-        field = page.locator('[name=name]')
-        for cancel in ('escape', 'edit', 'other', 'timeout', 'refresh', 'back'):
-            apply.click()
-            playwright.expect(apply).to_have_attribute('data-confirm-armed', 'true')
-            assert page.locator('[name=acknowledge]').count() == 0
-            # A late initial load must not disarm a click on the newly rendered page.
-            page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', {persisted:false}))")
-            playwright.expect(apply).to_have_attribute('data-confirm-armed', 'true')
-            if cancel == 'back': page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))")
-            elif cancel == 'escape': page.keyboard.press('Escape')
-            elif cancel == 'edit': field.fill('changed')
-            elif cancel == 'other': page.locator('#other').click()
-            elif cancel == 'timeout': page.clock.fast_forward(10001)
-            else: page.evaluate("document.dispatchEvent(new CustomEvent('htmx:beforeCleanupElement', {detail:{elt:document.querySelector('#native')}}))")
-            playwright.expect(apply).not_to_have_attribute('data-confirm-armed', 'true')
-            assert not requests
-        # Invalid native forms cannot be armed; programmatic implicit submits cannot skip confirmation.
-        field.fill('')
-        apply.click()
-        playwright.expect(apply).not_to_have_attribute('data-confirm-armed', 'true')
-        field.fill('reviewed')
-        page.locator('#native').evaluate('(form) => form.requestSubmit()')
-        assert not requests
-        apply.press('Enter')
-        apply.dispatch_event('keydown', {'key':'Enter', 'repeat':True})
-        assert not requests
-        with page.expect_response('**/native'):
-            apply.press('Enter')
-        assert requests == ['name=reviewed&do=apply&acknowledge=yes']
-        page.locator('#rebuild').click()
-        assert len(requests) == 1
-        page.locator('#rebuild').click()
-        playwright.expect(page.locator('#response')).to_have_text('Completed')
-        from urllib.parse import parse_qs
-        assert parse_qs(requests[-1]) == {'do':['rebuild'], 'confirmed':['yes']}
-        for selector, action in (('#direct', 'audio'), ('#delegated', 'purge')):
-            button = page.locator(selector)
-            button.click()
-            assert action not in page.evaluate('actions')
-            button.click()
-            assert page.evaluate('actions').count(action) == 1
-        page.locator('dialog').evaluate('(dialog) => dialog.showModal()')
-        page.locator('#close').click()
-        playwright.expect(page.locator('dialog')).to_be_visible()
-        page.locator('#close').click()
-        playwright.expect(page.locator('dialog')).not_to_be_visible()
-        browser.close()
-
-
-def test_submission_feedback_preserves_values_blocks_duplicates_and_restores():
-    from test_console_browser import playwright
-    markup = """<html><meta charset="utf-8"><body><form method="post" action="/native" target="result"><input name="kept" value="original"><button name="action" value="deploy">Deploy</button></form><iframe name="result" title="Result" hidden></iframe><form hx-post="/htmx" hx-target="#response"><button name="action" value="start">Start run</button></form><div id="response"></div>"""
-    markup += '<script>' + (ROOT / 'weightroom/static/htmx.min.js').read_text() + '</script><script>' + (ROOT / 'weightroom/static/console.js').read_text() + '</script></body></html>'
-    pending = []
-    with playwright.sync_playwright() as engine:
-        browser = engine.chromium.launch(headless=True, args=['--disable-gpu'])
-        page = browser.new_page()
-        def serve(route):
-            if route.request.method == 'POST': pending.append(route)
-            else: route.fulfill(content_type='text/html', body=markup)
-        def posted():
-            """The held POST. The button is disabled on submit, before the request reaches the route, so wait for the request itself."""
-            for _ in range(250):
-                if pending:
-                    return pending[0]
-                page.wait_for_timeout(20)  # route handlers run only while Playwright is being waited on
-            raise AssertionError('the form was never posted')
-        page.route('http://feedback.test/**', serve)
-        page.goto('http://feedback.test/')
-        page.get_by_role('button', name='Deploy', exact=True).click()
-        button = page.get_by_role('button', name='Working…', exact=True)
-        playwright.expect(button).to_be_disabled()
-        assert posted().request.post_data == 'kept=original&action=deploy'
-        page.evaluate("document.querySelector('form').requestSubmit(document.querySelector('button'))")
-        page.wait_for_timeout(200)  # time for a duplicate request to arrive, if one were sent
-        assert len(pending) == 1
-        pending.pop().fulfill(content_type='text/html', body='Done')
-        page.evaluate("dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))")
-        playwright.expect(page.get_by_role('button', name='Deploy', exact=True)).to_be_enabled()
-        page.get_by_role('button', name='Start run', exact=True).click()
-        playwright.expect(page.get_by_role('button', name='Working…', exact=True)).to_be_disabled()
-        assert posted().request.post_data == 'action=start'
-        pending.pop().fulfill(status=500, content_type='text/html', body='Try again')
-        playwright.expect(page.get_by_role('button', name='Start run', exact=True)).to_be_enabled()
-        assert not page.locator('form[aria-busy=true]').count()
         browser.close()
 
 
@@ -948,41 +505,6 @@ def test_sign_in_keeps_safe_deep_links_and_rejects_external_destinations(desk):
         server.cookies.clear()
         refused = server.post('/sign-in', data={'name': 'pat', 'password': 'correct horse', 'next': destination}, follow_redirects=False)
         assert refused.status_code == 303 and refused.headers['location'] == '/status'
-
-
-def test_mobile_menu_keyboard_return_and_desktop_rail(desk):
-    # The Jinja frame's menu, on a Jinja page. Text chat, Tool chat and the other React pages have the suite's frame (web/src/shell).
-    from test_console_browser import browser_context, playwright
-    server, _, _ = desk
-    sign_in(server, 'jordan')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.set_viewport_size({'width': 390, 'height': 844})
-        page.goto('http://console.test/models/no-such-model')  # the error pages keep the Jinja frame until wave 6; this one is in Models
-        menu = page.get_by_role('button', name='Menu', exact=True)
-        playwright.expect(menu).to_be_visible()
-        playwright.expect(page.locator('#sidebar-toggle')).not_to_be_visible()
-        menu.click()
-        dialog = page.get_by_role('dialog', name='Navigation', exact=True)
-        playwright.expect(dialog).to_be_visible()
-        assert dialog.locator('summary').all_text_contents() == ['Interact','Models','Benchmark','Logs','System','Apps','Settings','Docs']
-        dialog.locator('summary').filter(has_text='Settings').click()
-        playwright.expect(dialog.get_by_role('link', name='General', exact=True)).to_be_visible()
-        page.keyboard.press('Escape')
-        playwright.expect(menu).to_be_focused()
-        page.set_viewport_size({'width': 1440, 'height': 1000})
-        playwright.expect(menu).not_to_be_visible()
-        playwright.expect(page.locator('#site-sidebar')).to_be_visible()
-        category = page.locator('.category-links a[href="/chat"]')
-        playwright.expect(category).to_have_text('Interact')
-        playwright.expect(category.locator('use')).to_have_attribute('href', '/static/icons.svg?v=3#chat')
-        control = page.locator('#sidebar-toggle')
-        assert control.bounding_box()['y'] > 800
-        control.click()
-        playwright.expect(page.locator('#site-sidebar')).not_to_be_visible()
-        control.click()
-        playwright.expect(page.locator('#site-sidebar')).to_be_visible()
-        browser.close()
 
 
 @pytest.mark.skipif(not (web_console.WEB_DIR / 'index.html').exists(), reason='the React console is not built (make web)')
@@ -1010,8 +532,8 @@ def test_chat_keeps_answering_model_visible_and_explains_no_access(desk):
 def test_user_facing_product_name_does_not_rename_runtime_identity(desk):
     server, _, _ = desk
     sign_in(server, 'pat')
-    home = server.get('/no-such-page')  # the Jinja frame; the React shell takes the name from /api/v1/shell
-    assert '<span>openWeightGym</span>' in home.text and '· openWeightGym</title>' in home.text
+    home = server.get('/no-such-page')  # a notice; the React shell takes the name from /api/v1/shell
+    assert '· openWeightGym</title>' in home.text
     assert server.get('/api/v1/shell?path=/account').json()['site_name'] == 'openWeightGym'
     assert 'weightroom' in server.cookies
     manifest = server.get('/static/site.webmanifest').json()
@@ -1036,51 +558,6 @@ def test_display_preserves_zero_and_formats_counts(desk):
     assert display.value(0) == 0 and display.count(10000.0) == '10,000'
     assert display.count(None) == '—' and display.count(0) == '0'
     # Usage's zero total is drawn by the React page (web/src/pages/usage.test.tsx, `compact`).
-
-
-def test_times_use_browser_zone_keep_utc_and_label_tables_once(desk):
-    from test_console_browser import playwright
-    from weightroom import display
-    mark = str(display.timestamp('2026-10-30T12:00:00Z'))
-    script = (ROOT/'weightroom/static/console.js').read_text()
-    markup = '<html><meta charset="utf-8"><body><table><tbody><tr><td>' + mark + mark + '</td></tr></tbody></table><div id="outside">' + mark + '</div><script>' + script + '</script></body></html>'
-    with playwright.sync_playwright() as engine:
-        browser=engine.chromium.launch(headless=True,args=['--disable-gpu'])
-        for zone,hour in [('America/Vancouver','05:00'),('Asia/Tokyo','21:00')]:
-            context=browser.new_context(timezone_id=zone,locale='en-GB')
-            page=context.new_page();page.set_content(markup)
-            assert hour in page.locator('table time').first.inner_text()
-            assert page.locator('time').first.get_attribute('title') == '2026-10-30T12:00:00Z'
-            assert page.locator('[data-table-time-zone]').all_text_contents() == ['Times: '+zone]
-            page.evaluate('SuiteTime.localize()')
-            assert page.locator('[data-table-time-zone]').count() == 1
-            page.evaluate("document.querySelector('td').insertAdjacentHTML('beforeend',document.querySelector('time').outerHTML);document.body.dispatchEvent(new CustomEvent('htmx:afterSwap',{bubbles:true,detail:{target:document.querySelector('td')}}))")
-            assert hour in page.locator('table time').last.inner_text()
-            context.close()
-        browser.close()
-
-
-def test_local_time_filters_serialize_in_the_existing_server_zone():
-    from test_console_browser import playwright
-    from weightroom.display import input_utc
-    assert input_utc('2026-10-30T12:00:00','UTC') == '2026-10-30T12:00:00+00:00'
-    script=(ROOT/'weightroom/static/console.js').read_text()
-    html='<html><meta charset="utf-8"><form method="get" action="/filter" target="result"><label for="at">Around</label><input id="at" name="at" type="datetime-local" data-input-zone="UTC" data-instant="2026-10-30T12:00:00Z"><button>Show</button></form><iframe name="result" title="Result" hidden></iframe><script>'+script+'</script></html>'
-    urls=[]
-    with playwright.sync_playwright() as engine:
-        browser=engine.chromium.launch(headless=True,args=['--disable-gpu'])
-        context=browser.new_context(timezone_id='America/Vancouver')
-        page=context.new_page()
-        def serve(route):
-            if '/filter?' in route.request.url:
-                urls.append(route.request.url);route.fulfill(content_type='text/html',body='Done')
-            else:route.fulfill(content_type='text/html',body=html)
-        page.route('http://time.test/**',serve);page.goto('http://time.test/')
-        playwright.expect(page.get_by_label('Around')).to_have_value('2026-10-30T05:00')
-        with page.expect_response(lambda r:'/filter?' in r.url):page.get_by_role('button',name='Show',exact=True).click()
-        assert 'at=2026-10-30T12%3A00' in urls[0]
-        playwright.expect(page.get_by_label('Around')).to_have_value('2026-10-30T05:00')
-        browser.close()
 
 
 def test_empty_editor_tables_have_next_steps_and_clear_placeholder_on_add(ui_console):
@@ -1155,52 +632,6 @@ def test_every_account_has_usage_help_but_source_reference_stays_private(desk):
     assert moved.status_code == 308 and moved.headers['location'] == '/docs/web-app'
     server.cookies.clear()
     assert server.get('/docs/web-app',follow_redirects=False).status_code == 303
-
-
-def test_failed_polls_show_connection_loss_until_each_region_recovers(desk):
-    from test_console_browser import browser_context, playwright
-    server,_,_=desk;sign_in(server,'pat')
-    failing = {'value':False}
-    def capture(route,path):
-        if path.startswith('/retry-test'):
-            route.fulfill(status=503 if failing['value'] else 200,content_type='text/html',body='<div id=retry-test hx-get=/retry-test hx-trigger="every 0.2s" hx-swap=outerHTML>Fresh</div>')
-            return True
-        return False
-    with playwright.sync_playwright() as engine:
-        browser,page=browser_context(engine,server,capture=capture)
-        # This fixture bridges SSE with a finite snapshot; isolate actual polling failures.
-        page.add_init_script("""const NativeEventSource = window.EventSource;
-          window.EventSource = class { constructor(url) { if (!String(url).includes('/strip/stream')) return new NativeEventSource(url); } close() {} };""")
-        page.goto('http://console.test/no-such-page')  # a page in the Jinja frame, whose htmx polls report a lost connection
-        page.evaluate("""document.querySelector('main').insertAdjacentHTML('beforeend','<div id=retry-test hx-get=/retry-test hx-trigger="every 0.2s" hx-swap=outerHTML>Saved</div>');htmx.process(document.querySelector('#retry-test'))""")
-        failing['value']=True
-        bar=page.locator('#connection-status')
-        playwright.expect(bar).to_be_visible()
-        playwright.expect(bar).to_have_text('Connection lost — retrying')
-        page.evaluate("document.dispatchEvent(new CustomEvent('suite:connection',{detail:{source:'another-stream',okay:false,retrying:true}}))")
-        failing['value']=False
-        playwright.expect(page.locator('#retry-test')).to_have_text('Fresh')
-        playwright.expect(bar).to_be_visible()
-        page.evaluate("document.dispatchEvent(new CustomEvent('suite:connection',{detail:{source:'another-stream',okay:true}}))")
-        playwright.expect(bar).not_to_be_visible()
-        browser.close()
-
-
-def test_a_closed_stream_after_the_session_ended_offers_sign_in(desk):
-    """A stream the browser closed is not "retrying"; when the session has ended, the bar says so (QA-062)."""
-    from test_console_browser import browser_context, playwright
-    server, _, _ = desk; sign_in(server, 'pat')
-    with playwright.sync_playwright() as engine:
-        browser, page = browser_context(engine, server)
-        page.add_init_script("""const NativeEventSource = window.EventSource;
-          window.EventSource = class { constructor(url) { if (!String(url).includes('/strip/stream')) return new NativeEventSource(url); window.strip = this; this.readyState = 0; } close() {} };""")
-        page.goto('http://console.test/no-such-page')  # a page in the Jinja frame, whose strip streams
-        server.post('/sign-out')  # the session ends elsewhere, as when the account is removed
-        page.evaluate("window.strip.readyState = 2; window.strip.onerror()")
-        bar = page.locator('#connection-status')
-        playwright.expect(bar).to_have_text('Your session has ended. Sign in again')
-        playwright.expect(bar.get_by_role('link', name='Sign in again')).to_have_attribute('href', '/sign-in')
-        browser.close()
 
 
 def test_system_logs_refusal_is_permanent_and_unavailable_link_is_hidden(desk_with_machine):

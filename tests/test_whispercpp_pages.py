@@ -20,7 +20,7 @@ def test_whisper_individual_model_page_preserves_native_settings(desk,profile,tm
         browser,page=browser_context(engine,client)
         page.set_viewport_size({'width':width,'height':1000})
         page.goto('http://console.test/models/whisper?node=compute')
-        page.evaluate('(theme)=>document.documentElement.setAttribute("data-bs-theme",theme)',theme)
+        page.evaluate('(theme)=>document.documentElement.setAttribute("data-mode",theme)',theme)
         playwright.expect(page.locator('p',has_text='Host RAM budget')).to_contain_text('8,192 MiB')
         playwright.expect(page.get_by_role('link',name='Edit settings',exact=True)).to_have_attribute('href','/models/audio?node=compute&model=whisper')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

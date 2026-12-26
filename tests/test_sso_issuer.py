@@ -144,7 +144,7 @@ def test_the_console_signs_in_through_its_issuer_and_old_cookies_no_longer_count
     signed = browser.post(f"{ISSUER}/owg/sso/challenges/{challenge}/sign-in", headers=landing, json={"name": "pat", "password": "correct horse"}).json()
     back = browser.get(signed["redirect_to"], follow_redirects=False)
     done = browser.get(back.headers["location"], follow_redirects=False)
-    page = browser.get(CONSOLE + "/no-such-page")  # a page in the Jinja frame (the error pages keep it until wave 6)
+    page = browser.get(CONSOLE + "/no-such-page")  # signed in: a notice in the React frame, which asks /auth/session for its token
     key = console_key(browser)
     token = browser.get(CONSOLE + "/auth/session").json()["csrf_token"]
     silent = browser.get(authorize(client_id=app.client_id, prompt="none"), follow_redirects=False)  # the next app: no questions
@@ -170,8 +170,7 @@ def test_the_console_signs_in_through_its_issuer_and_old_cookies_no_longer_count
     assert done.headers["location"] == "/requests" and "__Host-session=" in cookie
     assert all(flag in cookie.lower() for flag in ("secure", "httponly", "samesite=lax", "path=/"))
     assert page.status_code == 404 and users.by_key(key).name == "pat"
-    assert f'<meta name="csrf-token" content="{token}">' in page.text and "/static/csrf.js" in page.text
-    assert f'<form method="post" action="/sign-out" class="m-0"><input type="hidden" name="csrf_token" value="{token}">' in page.text
+    assert token and token not in page.text and front_helpers.issuer_state(page.text)["signed_in"] is True  # the page itself carries no token
     assert "code=" in silent.headers["location"]
     assert form.headers["location"] == "/auth/login?return_to=%2Fstatus"
     assert posted.status_code == 303 and posted.headers["location"] == "/auth/login?return_to=%2Fchat"
@@ -340,17 +339,15 @@ def test_offline_grant_can_be_revoked_in_my_account_and_users(issuer):
         assert users.db.execute("SELECT 1 FROM sso_offline_grants WHERE id='offline_console'").fetchone() is None
 
 
-def test_a_polling_fragment_is_sent_to_sign_in_as_its_whole_page(issuer):
+def test_a_page_and_a_form_are_sent_to_sign_in_with_where_they_return(issuer):
     browser, *_ = issuer
-    fragment = browser.get(CONSOLE + "/requests?part=list", headers={"hx-request": "true", "hx-current-url": CONSOLE + "/requests?state=done"},
-                           follow_redirects=False)
     posted = browser.post(CONSOLE + "/account/notifications/test/email", headers={"referer": CONSOLE + "/requests"}, follow_redirects=False)
     page = browser.get(CONSOLE + "/requests", follow_redirects=False)
+    filtered = browser.get(CONSOLE + "/requests?state=done", follow_redirects=False)
 
-    assert fragment.status_code == 204 and fragment.headers["hx-redirect"] == "/auth/login?return_to=%2Frequests%3Fstate%3Ddone"
-    assert "location" not in fragment.headers
     assert posted.headers["location"] == "/auth/login?return_to=%2Frequests"
     assert page.headers["location"] == "/auth/login?return_to=%2Frequests"
+    assert filtered.headers["location"] == "/auth/login?return_to=%2Frequests%3Fstate%3Ddone"  # a deep link keeps its view
 
 
 def test_the_users_and_groups_pages_choose_who_may_use_each_app(issuer):
