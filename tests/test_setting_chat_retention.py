@@ -166,11 +166,12 @@ def test_retention_and_backup_policy_take_effect_in_running_process(desk):
     assert store.rows()[0]['spec']['weekdays']==[6]
     browser.portal.call(browser.app.state.conversations.state.retention_sweep)
     assert chat.get(number,owner) is None
-    shown=browser.get('/schedules?view='+BUILTIN_BACKUP)
-    assert shown.status_code==200 and 'Backup policy' in shown.text and 'Retention and privacy' in shown.text
-    assert 'Control node' in shown.text and 'name="do" value="pause"' not in shown.text
-    action=browser.post('/schedules/'+BUILTIN_BACKUP,data={'do':'pause'})
-    assert action.status_code==200 and action.url.path=='/settings/retention' and store.rows()[0]['enabled']
+    shown=browser.get('/api/v1/schedules')
+    builtin=next(row for row in shown.json()['schedules'] if row['id']==BUILTIN_BACKUP)
+    assert shown.status_code==200 and builtin['builtin'] and not builtin['can_edit'] and 'Control node' in builtin['work']
+    # The built-in backup is changed in Retention and privacy, never paused from Schedules.
+    action=browser.post('/api/v1/schedules/'+BUILTIN_BACKUP,json={'do':'pause'})
+    assert action.status_code==409 and 'Retention and privacy' in action.json()['error']['message'] and store.rows()[0]['enabled']
     browser.post('/settings/weightroom',data={'return_to':'/settings/retention','value-chat_keep_days':'0','value-backup_every':'"off"'})
     wait_for(lambda:not store.rows()[0]['enabled'])
     fresh=chat.start(owner,'kept'); age(chat,fresh,time.time()-10*DAY)
@@ -210,7 +211,7 @@ def test_retention_controls_error_search_and_builtin_inspector_fit(desk,width):
             browser.app.state.schedules.sync_backup_policy('weekly','03:00','UTC',10)
             page.goto('http://console.test/schedules?view='+BUILTIN_BACKUP)
             playwright.expect(page.get_by_role('link',name='Backup policy',exact=True)).to_be_visible()
-            assert page.locator('#schedule-form input[name=name]').is_disabled()
+            playwright.expect(page.locator('#schedule-form input[name=name]')).to_be_disabled()
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         finally:chromium.close()
 

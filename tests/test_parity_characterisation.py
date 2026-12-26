@@ -152,8 +152,6 @@ UNSIGNED = {
     ("weightroom", "POST", "/oauth/consent"): 503,
     ("weightroom", "POST", "/oauth/end-session"): 503,
     ("weightroom", "POST", "/owg/account/{rest:path}"): 503,
-    ("weightroom", "POST", "/schedules/{identifier}"): 303,
-    ("weightroom", "POST", "/schedules/{identifier}/edit"): 303,
     ("weightroom", "POST", "/settings/machine-key"): 303,
     ("weightroom", "POST", "/tools/credentials/web_search_key"): 303,
 }

@@ -74,6 +74,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Audio settings | `/system/audio` | `web/src/pages/AudioSettings.tsx` | `GET /api/v1/system/audio` in `soundroom/ui.py`; saves through `POST /api/v1/settings/weightroom` |
 | Voice settings | `/system/voice` (`profile`, `machine`) | `web/src/pages/VoiceSettings.tsx`, `web/src/pages/voice/VoiceTabs.tsx` | `GET /api/v1/system/voice`, `POST /api/v1/system/voice/preview` and `/regenerate` in `weightroom/app.py`; saves through `POST /api/v1/settings/voice` (with `node`) and `/voice-gateway`; recordings stay `GET /system/voice/recordings` |
 | Telephone | `/system/voice/telephone` (`number`: a number, `setup` or `tools`) | `web/src/pages/Telephone.tsx`, `web/src/pages/voice/VoiceChoice.tsx` | `GET`/`POST /api/v1/system/voice/telephone` (`{action, …}`) in `weightroom/app.py`, passing the gateway's `/admin/telephone` |
+| Schedules | `/schedules` (`view`, `new`, `find`, `status`, `function`, `page`) | `web/src/pages/Schedules.tsx` | `GET`/`POST /api/v1/schedules`, `GET /api/v1/schedules/timing`, `POST /api/v1/schedules/{id}` (`{do: save, pause, resume or delete}`) in `weightroom/app.py` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

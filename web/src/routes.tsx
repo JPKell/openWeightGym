@@ -4,6 +4,7 @@ import { Allowances } from './pages/Allowances';
 import { AudioSettings } from './pages/AudioSettings';
 import { VoiceSettings } from './pages/VoiceSettings';
 import { Telephone } from './pages/Telephone';
+import { Schedules } from './pages/Schedules';
 import { Apps } from './pages/Apps';
 import { Batches } from './pages/Batches';
 import { BenchmarkResults } from './pages/BenchmarkResults';
@@ -76,6 +77,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/system/audio': AudioSettings,
   '/system/voice': VoiceSettings,
   '/system/voice/telephone': Telephone,
+  '/schedules': Schedules,
   '/system/components': Components,
   '/system/voice/status': VoiceStatus,
   '/telemetry': Telemetry,

@@ -300,20 +300,23 @@ def test_schedule_ui_authorization_pause_resume_csrf_and_backup(desk, tmp_path, 
     browser, wire, users = desk
     core = wire.front.state.task_records.batches.db  # the control node keeps the grants
     sign_in(browser, 'pat')
-    assert browser.get('/schedules').status_code == 403
-    assert browser.post('/schedules', data={}).status_code == 403
+    assert browser.get('/api/v1/schedules').status_code == 403
+    assert browser.post('/api/v1/schedules', json={}).status_code == 403
     sign_in(browser, 'jordan')
     data={'name':'Nightly backup','kind':'backup','timezone':'America/Vancouver','time':'23:59',
           'weekdays':['0','1','2','3','4','5','6'],'missed':'skip','retention':'10'}
-    assert browser.post('/schedules',data=data,headers={'origin':'https://elsewhere.invalid'}).status_code == 403
-    response = browser.post('/schedules', data=data)
-    assert response.status_code == 200 and 'Nightly backup' in response.text
+    assert browser.post('/api/v1/schedules',json=data,headers={'origin':'https://elsewhere.invalid'}).status_code == 403
+    response = browser.post('/api/v1/schedules', json=data)
+    assert response.status_code == 200 and response.json()['said'] == 'Schedule created.'
     store = browser.app.state.schedules
     row = store.rows()[0]
-    assert row['grant_token'] not in response.text and browser.cookies['weightroom'] not in response.text
-    assert browser.post('/schedules/'+row['id'],data={'do':'pause'}).status_code == 200
+    assert response.json()['id'] == row['id']
+    listed = browser.get('/api/v1/schedules')
+    assert 'Nightly backup' in listed.text and row['grant_token'] not in listed.text and browser.cookies['weightroom'] not in listed.text
+    url = '/api/v1/schedules/'+row['id']
+    assert browser.post(url,json={'do':'pause'}).json()['said'] == 'Schedule paused.'
     assert not store.rows()[0]['enabled']
-    assert browser.post('/schedules/'+row['id'],data={'do':'resume'}).status_code == 200
+    assert browser.post(url,json={'do':'resume'}).json()['said'] == 'Schedule resumed.'
     assert store.rows()[0]['enabled']
     # Controlled due time in the recent past, valid for the same calendar definition.
     due = next_at(row['spec'], time.time()-86400)
@@ -323,7 +326,9 @@ def test_schedule_ui_authorization_pause_resume_csrf_and_backup(desk, tmp_path, 
     assert store.occurrences()[0]['state'] == 'completed'
     # Each node's archive is verified on its own and reported in the run history.
     assert store.occurrences()[0]['message'] == 'compute: verified; front: verified'
-    assert 'compute: verified; front: verified' in browser.get('/schedules').text
+    history = browser.get('/api/v1/schedules').json()['history'][0]
+    assert history['message'] == 'compute: verified; front: verified' and history['href'] == '/backups'
+    assert {node['node']: node['state'] for node in history['backup_nodes']} == {'compute': 'verified', 'front': 'verified'}
     assert 'weightroom.schedules' in browser.get('/backups').text
 
 
@@ -333,45 +338,45 @@ def test_schedule_ui_edit_delete_validation_and_history(desk, tmp_path):
     sign_in(browser, 'jordan')
     data = {'name': 'Nightly backup', 'kind': 'backup', 'timezone': 'America/Vancouver', 'time': '23:59',
             'weekdays': ['0', '3'], 'missed': 'skip', 'retention': '10'}
-    assert browser.post('/schedules', data=data).status_code == 200
+    assert browser.post('/api/v1/schedules', json=data).status_code == 200
     store = browser.app.state.schedules
     row = store.rows()[0]
-    url = '/schedules/'+row['id']
-    editor = browser.get('/schedules?edit='+row['id'])
-    assert editor.status_code == 200 and 'Save schedule' in editor.text
-    assert 'value="Nightly backup"' in editor.text and 'value="23:59"' in editor.text
-    assert 'value="0" checked' in editor.text and 'value="3" checked' in editor.text
-    assert 'value="1" checked' not in editor.text
+    url = '/api/v1/schedules/'+row['id']
+    shown = next(one for one in browser.get('/api/v1/schedules').json()['schedules'] if one['id'] == row['id'])
+    assert shown['can_edit'] and shown['name'] == 'Nightly backup'
+    assert shown['spec']['time'] == '23:59' and shown['spec']['weekdays'] == [0, 3]
     changes = {**data, 'name': 'Weekly backup', 'time': '07:05', 'weekdays': ['1', '4'], 'missed': 'latest', 'retention': '4'}
-    assert browser.post(url+'/edit', data=changes, headers={'origin': 'https://elsewhere.invalid'}).status_code == 403
+    assert browser.post(url, json={'do': 'save', **changes}, headers={'origin': 'https://elsewhere.invalid'}).status_code == 403
     assert store.rows()[0]['name'] == row['name']
-    assert browser.post(url, data={'do': 'pause'}).status_code == 200
-    saved = browser.post(url+'/edit', data=changes)
-    assert saved.status_code == 200 and 'Schedule saved.' in saved.text
+    assert browser.post(url, json={'do': 'pause'}).status_code == 200
+    saved = browser.post(url, json={'do': 'save', **changes})
+    assert saved.status_code == 200 and saved.json()['said'] == 'Schedule saved.'
     edited = store.rows()[0]
     assert edited['id'] == row['id'] and edited['spec']['weekdays'] == [1, 4]
     assert not edited['enabled'] and edited['grant_token'] != row['grant_token']
     assert edited['grant_token'] not in saved.text
     assert core.execute('SELECT enabled FROM schedule_grants WHERE id=?', (row['id'],)).fetchone()[0] == 0
-    refused = browser.post(url+'/edit', data={**changes, 'weekdays': []})
-    assert refused.status_code == 400 and 'Select at least one' in refused.text
+    refused = browser.post(url, json={'do': 'save', **changes, 'weekdays': []})
+    assert refused.status_code == 422 and 'Select at least one' in refused.json()['error']['message']
     assert store.rows()[0]['spec'] == edited['spec']
+    assert browser.post(url, json={'do': 'nothing'}).status_code == 400
     # Existing history keeps its name after removal from the schedule list.
-    assert browser.post(url, data={'do': 'resume'}).status_code == 200
+    assert browser.post(url, json={'do': 'resume'}).status_code == 200
     due = store.rows()[0]['next_at']
     store.claim(due)
-    blocked = browser.post(url+'/edit', data={**changes, 'time': '08:00'})
-    assert blocked.status_code == 400 and 'claimed occurrence' in blocked.text
+    blocked = browser.post(url, json={'do': 'save', **changes, 'time': '08:00'})
+    assert blocked.status_code == 422 and 'claimed occurrence' in blocked.json()['error']['message']
     store.finish(store.occurrences()[0]['id'], 'completed', 'Retained result.', due+1)
-    assert browser.post(url, data={'do': 'delete'}, headers={'origin': 'https://elsewhere.invalid'}).status_code == 403
+    assert browser.post(url, json={'do': 'delete'}, headers={'origin': 'https://elsewhere.invalid'}).status_code == 403
     assert store.rows()
-    removed = browser.post(url, data={'do': 'delete'})
-    assert removed.status_code == 200 and 'Schedule deleted.' in removed.text
-    assert not store.rows() and 'Weekly backup' in removed.text and 'Retained result.' in removed.text
+    removed = browser.post(url, json={'do': 'delete'})
+    assert removed.status_code == 200 and removed.json()['said'] == 'Schedule deleted. History and submitted work are kept.'
+    after = browser.get('/api/v1/schedules').json()
+    assert not store.rows() and not after['schedules']
+    assert [(one['name'], one['message']) for one in after['history']] == [('Weekly backup', 'Retained result.')]
     assert core.execute('SELECT enabled FROM schedule_grants WHERE id=?', (row['id'],)).fetchone()[0] == 0
-    assert browser.get('/schedules?edit='+row['id']).status_code == 404
-    assert browser.post(url+'/edit', data=changes).status_code == 404
-    assert browser.post(url, data={'do': 'resume'}).status_code == 404
+    assert browser.post(url, json={'do': 'save', **changes}).status_code == 404
+    assert browser.post(url, json={'do': 'resume'}).status_code == 404
     assert core.execute('SELECT enabled FROM schedule_grants WHERE id=?', (row['id'],)).fetchone()[0] == 0
 
 
@@ -380,18 +385,19 @@ def test_schedule_ui_edit_permissions_and_edits_while_nodes_are_off(desk):
     sign_in(browser, 'jordan')
     data = {'name': 'Backup', 'kind': 'backup', 'timezone': 'America/Vancouver', 'time': '23:59',
             'weekdays': ['0'], 'missed': 'skip', 'retention': '10'}
-    browser.post('/schedules', data=data)
+    browser.post('/api/v1/schedules', json=data)
     row = browser.app.state.schedules.rows()[0]
-    url = '/schedules/'+row['id']
+    url = '/api/v1/schedules/'+row['id']
     sign_in(browser, 'pat')
-    assert browser.post(url+'/edit', data=data).status_code == 403
-    assert browser.post(url, data={'do': 'delete'}).status_code == 403
+    assert browser.post(url, json={'do': 'save', **data}).status_code == 403
+    assert browser.post(url, json={'do': 'delete'}).status_code == 403
     sign_in(browser, 'sam')
-    assert browser.get('/schedules?edit='+row['id']).status_code == 403
-    assert browser.post(url+'/edit', data=data).status_code == 403
+    shown = next(one for one in browser.get('/api/v1/schedules').json()['schedules'] if one['id'] == row['id'])
+    assert not shown['can_edit']
+    assert browser.post(url, json={'do': 'save', **data}).status_code == 403
     sign_in(browser, 'jordan')
     wire.off = True  # the control node keeps the grant, so a backup schedule can be edited with every node off
-    response = browser.post(url+'/edit', data={**data, 'name': 'Changed'})
+    response = browser.post(url, json={'do': 'save', **data, 'name': 'Changed'})
     assert response.status_code == 200, response.text
     assert browser.app.state.schedules.rows()[0]['name'] == 'Changed'
 

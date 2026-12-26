@@ -5209,7 +5209,7 @@
    "method": "GET",
    "path": "/api/v1/alerts",
    "handler": "alerts_api",
-   "source": "weightroom/app.py:6916",
+   "source": "weightroom/app.py:6911",
    "abilities": [
     "manage-settings"
    ],
@@ -5536,6 +5536,32 @@
    "handler": "routes.<locals>.record_api",
    "source": "weightroom/response_views.py:94",
    "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/schedules",
+   "handler": "schedules_api",
+   "source": "weightroom/app.py:6752",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/schedules/timing",
+   "handler": "schedule_timing_api",
+   "source": "weightroom/app.py:6819",
+   "abilities": [
+    "manage-settings"
+   ],
    "returns": [
     "JSON"
    ]
@@ -7062,13 +7088,10 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/schedules",
-   "handler": "schedules_page",
-   "source": "weightroom/app.py:6740",
-   "abilities": [
-    "manage-settings"
-   ],
+   "handler": "web_page",
+   "source": "weightroom/app.py:6458",
+   "abilities": [],
    "returns": [
-    "fragment",
     "page"
    ]
   },
@@ -7760,7 +7783,7 @@
    "method": "POST",
    "path": "/alerts/{identifier}",
    "handler": "alert_action",
-   "source": "weightroom/app.py:6965",
+   "source": "weightroom/app.py:6960",
    "abilities": [
     "manage-settings"
    ],
@@ -7948,6 +7971,32 @@
    "handler": "build_routes.<locals>.instance_api",
    "source": "weightroom/plugin_pages.py:101",
    "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/api/v1/schedules",
+   "handler": "schedules_api",
+   "source": "weightroom/app.py:6752",
+   "abilities": [
+    "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
+   "path": "/api/v1/schedules/{identifier}",
+   "handler": "schedule_api",
+   "source": "weightroom/app.py:6841",
+   "abilities": [
+    "manage-settings"
+   ],
    "returns": [
     "JSON"
    ]
@@ -8914,48 +8963,6 @@
    "handler": "roles_do",
    "source": "weightroom/app.py:3256",
    "abilities": [],
-   "returns": [
-    "page",
-    "redirect"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "POST",
-   "path": "/schedules",
-   "handler": "schedule_create",
-   "source": "weightroom/app.py:6835",
-   "abilities": [
-    "manage-settings"
-   ],
-   "returns": [
-    "page",
-    "redirect"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "POST",
-   "path": "/schedules/{identifier}",
-   "handler": "schedule_action",
-   "source": "weightroom/app.py:6883",
-   "abilities": [
-    "manage-settings"
-   ],
-   "returns": [
-    "page",
-    "redirect"
-   ]
-  },
-  {
-   "program": "weightroom",
-   "method": "POST",
-   "path": "/schedules/{identifier}/edit",
-   "handler": "schedule_edit",
-   "source": "weightroom/app.py:6855",
-   "abilities": [
-    "manage-settings"
-   ],
    "returns": [
     "page",
     "redirect"

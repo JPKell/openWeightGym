@@ -6737,24 +6737,51 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     schedule_worker = ScheduleWorker(schedules, loadcoach, benchmarks.state.store, scheduled_front_backup, gate, benchmarks.state.worker.wake,
         backup_policy=lambda: (settings.backup_every, settings.backup_time, display.configured_timezone(settings.timezone), settings.backup_retention))
 
-    async def schedules_page(request: Request, person: Person, said='', failed=False, editing_id='', selected_id='', new_form=False):
-        """Render durable recurring schedules and their occurrence history."""
+    def schedule_rows(person: Person, catalogue: list[dict[str, Any]], now: float) -> list[dict[str, Any]]:
+        """Every schedule as the studio shows it, without its grant: who may edit it, its work, next run and last outcome."""
+        rows = schedules.rows()
+        for row in rows:
+            row.pop('grant_token')
+            row['can_edit'] = bool(not row['builtin'] and person.key and row['owner_id'] == person.me.get('identity'))
+            row['model_name'] = next((model['id'] for model in catalogue if model['model_id'] == row['spec']['model_id']), row['model_name'])
+            latest = schedules.db.execute('SELECT state,message FROM schedule_occurrences WHERE schedule_id=? ORDER BY due_at DESC LIMIT 1', (row['id'],)).fetchone()
+            row['last'] = dict(zip(('state', 'message'), latest)) if latest else None
+            schedule_views.decorate(row, now)
+        return rows
+
+    async def schedules_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/schedules`: Schedules for the React studio: every schedule (never its grant) with who may edit it,
+        its work, next run and last outcome; the overview counts and the next run; 25 recent occurrences on `page`, each
+        with its work's link and, for backups, each node's result; and the choices a schedule can take (local models
+        and where they are, enabled benchmarks, nodes) with a new schedule's defaults. Needs `manage-settings`.
+
+        `POST` creates the caller's schedule from `{"name", "kind", "time", "timezone", "weekdays", "missed", "retention",
+        "nodes" | "machine", "model", "benchmark", "model_ids", "benchmarks"}` and answers its `id`; a refusal is 422."""
         if 'manage-settings' not in person.can:
-            return Response('You may not manage schedules.', status_code=403)
-        now = time.time()
-        if request.query_params.get('part') == 'timing':
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage schedules.')
+        if request.method == 'POST':
+            identifier, token = uuid.uuid4().hex, secrets.token_urlsafe(32)
             try:
-                weekdays = [int(day) for day in request.query_params.getlist('weekdays')]
-            except ValueError:
-                weekdays = []
-            return page(request, 'schedule_timing.html', person, **schedule_views.timing(
-                dict(time=request.query_params.get('time', ''), timezone=request.query_params.get('timezone', ''), weekdays=weekdays),
-                request.query_params.get('preview_enabled') != 'no', now))
+                if sum(not row['builtin'] for row in schedules.rows()) >= 100:
+                    raise ValueError('At most 100 schedules are supported.')
+                if not person.key or not person.me.get('identity'):
+                    raise ValueError('Create schedules with an online sign-in.')
+                name, spec = schedule_form_values(await schedule_body(request))
+                answer = await ask('POST', '/loadcoach/schedules', person.key, json={'id': identifier, 'token': token, 'spec': spec})
+                if not answer.is_success:
+                    raise ValueError(answer.json()['error']['message'])
+                schedules.create(identifier, name, person.me['identity'], person.name, spec, token, model_name=answer.json().get('model_name', ''))
+            except ServiceUnavailable:
+                return suite_errors.error_response(503, 'dependency_unavailable', 'The control node is unavailable.')
+            except (ValueError, TypeError, KeyError) as problem:
+                return suite_errors.error_response(422, 'validation_failed', str(problem))
+            return JSONResponse({'id': identifier, 'said': 'Schedule created.'})
         try:
             number = max(1, min(1_000_000, int(request.query_params.get('page', 1))))
         except ValueError:
-            return Response('Page must be a whole number.', status_code=400)
-        catalogue = []
+            return suite_errors.error_response(400, 'bad_request', 'Page must be a whole number.')
+        now = time.time()
+        catalogue: list[dict[str, Any]] = []
         if person.key:
             try:
                 answer = await ask('GET', '/v1/models', person.key)
@@ -6762,59 +6789,108 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     catalogue = [row for row in answer.json()['data'] if row['owned_by'] == 'loadcoach' and row.get('model_id')]
             except ServiceUnavailable:
                 pass
-        rows = schedules.rows()
-        for row in rows:
-            row.pop('grant_token')
-            row['can_edit'] = bool(not row['builtin'] and person.key and row['owner_id'] == person.me.get('identity'))
-            row['model_name'] = next((model['id'] for model in catalogue if model['model_id'] == row['spec']['model_id']), row['model_name'])
-            row['next_display'] = 'Paused'
-            if row['enabled']:
-                next_moment = datetime.fromtimestamp(row['next_at'], ZoneInfo(row['spec']['timezone']))
-                row['next_display'] = f'{next_moment:%Y-%m-%d %H:%M} {utc_offset(next_moment)}'
-            latest = schedules.db.execute('SELECT state,message FROM schedule_occurrences WHERE schedule_id=? ORDER BY due_at DESC LIMIT 1', (row['id'],)).fetchone()
-            row['last'] = dict(zip(('state', 'message'), latest)) if latest else None
-            schedule_views.decorate(row, now)
-        editing_id = editing_id or request.query_params.get('edit', '')
-        editing = next((row for row in rows if row['id'] == editing_id), None)
-        if editing_id and not editing:
-            return Response('No such schedule.', status_code=404)
-        if editing and not editing['can_edit']:
-            return Response('Only the schedule owner may edit it with an online sign-in.', status_code=403)
-        selected_id = editing_id or selected_id or request.query_params.get('view', '')
-        selected = next((row for row in rows if row['id'] == selected_id), None)
-        if selected_id and not selected:
-            return Response('No such schedule.', status_code=404)
-        if not selected and not new_form and request.query_params.get('new') != '1':
-            selected = next(iter(rows), None)
-        editing = selected if selected and selected['can_edit'] else None
-        form_spec = selected['spec'] if selected else {'kind': 'backup', 'model_id': '', 'benchmark': '',
-            'time': '03:00', 'timezone': display.configured_timezone(settings.timezone), 'retention': settings.backup_retention,
-            'weekdays': list(range(7)), 'missed': 'skip'}
+        rows = schedule_rows(person, catalogue, now)
         upcoming = min((row for row in rows if row['enabled']), key=lambda row: row['next_at'], default=None)
         names = {row['id']: row['name'] for row in schedules.rows(include_deleted=True)}
         history = schedules.occurrences(limit=26, offset=(number-1)*25)
-        for row in history:
-            row.pop('grant_token')
-            row.pop('task_token')
-            row['name'] = names.get(row['schedule_id'], row['schedule_id'])
+        shown = []
+        for row in history[:25]:
             due_moment = datetime.fromtimestamp(row['due_at'], ZoneInfo(row['spec']['timezone']))
-            row['due_display'] = f'{due_moment:%Y-%m-%d %H:%M} {utc_offset(due_moment)}'
-            if row['spec']['kind'] in ('benchmark','outstanding'):
-                row['href'] = '/benchmarks/run/' + row['id'] if benchmarks.state.store.get(row['id']) else ''
-            else:
-                from loadcoach.schedule_time import occurrence_ids
-                _, backup_id = occurrence_ids(row['schedule_id'], row['due_at'])
-                row['href'] = '/backups' if row.get('backup_nodes') else ''
-        return page(request, 'schedules.html', person, status=400 if failed else 200,
-            schedules=rows, history=history[:25], history_page=number, more_history=len(history)>25,
-            catalogue=catalogue, schedule_nodes=sorted({*person.me.get('machines', []), *(one['machine'] for model in catalogue for one in model.get('locations', []))}), definitions=[row for row in benchmarks.state.store.definitions() if row['enabled']],
-            timezone=display.configured_timezone(settings.timezone), retention=settings.backup_retention,
-            editing=editing, selected=selected, form_spec=form_spec, upcoming=upcoming,
-            active_count=sum(bool(row['enabled']) for row in rows), paused_count=sum(not row['enabled'] for row in rows),
-            attention_count=sum(row['attention'] for row in rows),
-            can_save=bool(person.key and (not selected or selected['can_edit'])),
-            timing=schedule_views.timing(form_spec, bool(selected['enabled']) if selected else True, now),
-            said=said or request.query_params.get('said', ''), failed=failed)
+            href = ('/benchmarks/run/' + row['id'] if benchmarks.state.store.get(row['id']) else '') if row['spec']['kind'] in ('benchmark', 'outstanding') \
+                else '/backups' if row.get('backup_nodes') else ''
+            shown.append({'id': row['id'], 'name': names.get(row['schedule_id'], row['schedule_id']), 'state': row['state'], 'message': row['message'],
+                          'due': f'{due_moment:%Y-%m-%d %H:%M} {utc_offset(due_moment)}', 'href': href,
+                          'backup_nodes': [{key: node.get(key, '') for key in ('id', 'node', 'state', 'message')} for node in row.get('backup_nodes') or []]})
+        keep = ('id', 'name', 'owner_name', 'builtin', 'can_edit', 'enabled', 'spec', 'work', 'next_time', 'next_day', 'attention', 'last', 'model_name')
+        return JSONResponse({
+            'schedules': [{key: row[key] for key in keep} for row in rows],
+            'counts': {'active': sum(bool(row['enabled']) for row in rows), 'paused': sum(not row['enabled'] for row in rows),
+                       'attention': sum(row['attention'] for row in rows)},
+            'upcoming': {key: upcoming[key] for key in ('name', 'next_time', 'next_day')} | {'timezone': upcoming['spec']['timezone']} if upcoming else None,
+            'history': shown, 'page': number, 'more_history': len(history) > 25,
+            'catalogue': [{'model_id': model['model_id'], 'id': model['id'], 'machines': [one['machine'] for one in model.get('locations', [])]} for model in catalogue],
+            'nodes': sorted({*person.me.get('machines', []), *(one['machine'] for model in catalogue for one in model.get('locations', []))}),
+            'definitions': [{'id': row['id'], 'name': row['name']} for row in benchmarks.state.store.definitions() if row['enabled']],
+            'defaults': {'kind': 'backup', 'model_id': '', 'benchmark': '', 'time': '03:00', 'timezone': display.configured_timezone(settings.timezone),
+                         'retention': settings.backup_retention, 'weekdays': list(range(7)), 'missed': 'skip'},
+            'can_create': bool(person.key), 'me': person.name,
+        }, headers={'cache-control': 'no-store'})
+
+    async def schedule_timing_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/schedules/timing?time=HH:MM&timezone=…&weekdays=0…6` (repeated; `enabled=no` for a paused one):
+        a draft's next three runs from the dispatcher's own calendar, or why its timing is refused (`timing_error`).
+        Changes nothing and works with every node off. Needs `manage-settings`."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage schedules.')
+        try:
+            weekdays = [int(day) for day in request.query_params.getlist('weekdays')]
+        except ValueError:
+            weekdays = []
+        found = schedule_views.timing(dict(time=request.query_params.get('time', ''), timezone=request.query_params.get('timezone', ''), weekdays=weekdays),
+                                      request.query_params.get('enabled') != 'no', time.time())
+        return JSONResponse({'next_runs': found['next_runs'], 'timing_error': found['timing_error']}, headers={'cache-control': 'no-store'})
+
+    async def schedule_body(request: Request) -> dict[str, list[str]]:
+        """A schedule sent as JSON, in the shape `schedule_form_values` reads (each field a list of text)."""
+        body = json.loads(await request.body() or b'{}')
+        if not isinstance(body, dict):
+            raise ValueError('Send the schedule as a JSON object.')
+        return {name: [str(one) for one in value] if isinstance(value, list) else [str(value)] for name, value in body.items()
+                if name != 'do' and isinstance(value, str | int | list) and not isinstance(value, bool)}
+
+    async def schedule_api(request: Request, person: Person) -> Response:
+        """`POST /api/v1/schedules/{identifier}` with `{"do": "save", …fields}` (the same fields as creating one; the owner
+        only, with an online sign-in, and not while an occurrence is claimed; rotates its grant and keeps it paused or
+        active), `"pause"`, `"resume"` or `"delete"` (stops future runs, keeps history and submitted work). The built-in
+        control node backup is changed in Retention and privacy (409). Needs `manage-settings`."""
+        if 'manage-settings' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', 'You may not manage schedules.')
+        identifier = request.path_params['identifier']
+        try:
+            body = json.loads(await request.body() or b'{}')
+        except ValueError:
+            body = None
+        action = body.get('do') if isinstance(body, dict) else None
+        if action not in ('save', 'pause', 'resume', 'delete'):
+            return suite_errors.error_response(400, 'bad_request', 'Choose save, pause, resume or delete.')
+        if identifier == BUILTIN_BACKUP:
+            return suite_errors.error_response(409, 'conflict', 'Change the control node backup policy in Retention and privacy.')
+        try:
+            async with schedule_worker.lock:
+                row = next((row for row in schedules.rows() if row['id'] == identifier), None)
+                if not row:
+                    return suite_errors.error_response(404, 'not_found', 'No such schedule.')
+                if action == 'save':
+                    if not person.key or row['owner_id'] != person.me.get('identity'):
+                        return suite_errors.error_response(403, 'forbidden', 'Only the schedule owner may edit it with an online sign-in.')
+                    if schedules.has_active(identifier):
+                        raise ValueError('Wait for the claimed occurrence to finish before editing this schedule. Submitted benchmarks can be cancelled from Runs.')
+                    name, spec = schedule_form_values(await schedule_body(request))
+                    token = secrets.token_urlsafe(32)
+                    answer = await ask('POST', '/loadcoach/schedules/'+identifier+'/edit', person.key, json={'spec': spec, 'token': token, 'enabled': bool(row['enabled'])})
+                    if answer.status_code == 404:
+                        raise ValueError('Update LoadCoach on compute before editing schedules.')
+                    if not answer.is_success:
+                        raise ValueError(answer.json()['error']['message'])
+                    schedules.update(identifier, name, spec, token, model_name=answer.json().get('model_name', ''))
+                    return JSONResponse({'said': 'Schedule saved.'})
+                if action in ('delete', 'resume'):
+                    if not person.key:
+                        raise ValueError('Delete requires an online sign-in to revoke the schedule authorization.' if action == 'delete' else 'Resume requires an online sign-in.')
+                    answer = await ask('POST', '/loadcoach/schedules/'+identifier, person.key, json={'enabled': action == 'resume'})
+                    if not answer.is_success:
+                        if answer.status_code == 403:
+                            return suite_errors.error_response(403, 'forbidden', answer.json()['error']['message'])
+                        raise ValueError(answer.json()['error']['message'])
+                if action == 'delete':
+                    schedules.delete(identifier)
+                    return JSONResponse({'said': 'Schedule deleted. History and submitted work are kept.'})
+                schedules.enable(identifier, action == 'resume')
+        except ServiceUnavailable:
+            return suite_errors.error_response(503, 'dependency_unavailable', 'The control node is unavailable; nothing was changed.')
+        except (ValueError, TypeError, KeyError) as problem:
+            return suite_errors.error_response(422, 'validation_failed', str(problem))
+        return JSONResponse({'said': 'Schedule paused.' if action == 'pause' else 'Schedule resumed.'})
 
     def schedule_form_values(form):
         """Parse schedule form fields into the validated schedule contract."""
@@ -6831,87 +6907,6 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if kind == 'benchmark' and not any(row['id'] == spec['benchmark'] and row['enabled'] for row in benchmarks.state.store.definitions()):
             raise ValueError('Choose an enabled benchmark.')
         return name, spec
-
-    async def schedule_create(request: Request, person: Person):
-        """Register the current owner's validated recurring schedule."""
-        if 'manage-settings' not in person.can:
-            return Response('You may not manage schedules.', status_code=403)
-        form = await typed_lists(request)
-        identifier, token = uuid.uuid4().hex, secrets.token_urlsafe(32)
-        try:
-            if sum(not row['builtin'] for row in schedules.rows()) >= 100:
-                raise ValueError('At most 100 schedules are supported.')
-            if not person.key or not person.me.get('identity'):
-                raise ValueError('Create schedules with an online sign-in.')
-            name, spec = schedule_form_values(form)
-            answer = await ask('POST', '/loadcoach/schedules', person.key, json={'id': identifier, 'token': token, 'spec': spec})
-            if not answer.is_success:
-                raise ValueError(answer.json()['error']['message'])
-            schedules.create(identifier, name, person.me['identity'], person.name, spec, token, model_name=answer.json().get('model_name', ''))
-        except (ValueError, TypeError, KeyError, ServiceUnavailable) as problem:
-            return await schedules_page(request, person, 'The control node is unavailable.' if isinstance(problem, ServiceUnavailable) else str(problem), failed=True, new_form=True)
-        return go('/schedules?edit='+identifier+'&said=Schedule+created.')
-
-    async def schedule_edit(request: Request, person: Person):
-        """Replace the selected schedule and rotate its execution grant."""
-        if 'manage-settings' not in person.can:
-            return Response('You may not manage schedules.', status_code=403)
-        identifier = request.path_params['identifier']
-        form = await typed_lists(request)
-        try:
-            async with schedule_worker.lock:
-                row = next((row for row in schedules.rows() if row['id'] == identifier), None)
-                if not row:
-                    return Response('No such schedule.', status_code=404)
-                if not person.key or row['owner_id'] != person.me.get('identity'):
-                    return Response('Only the schedule owner may edit it with an online sign-in.', status_code=403)
-                if schedules.has_active(identifier):
-                    raise ValueError('Wait for the claimed occurrence to finish before editing this schedule. Submitted benchmarks can be cancelled from Runs.')
-                name, spec = schedule_form_values(form)
-                token = secrets.token_urlsafe(32)
-                answer = await ask('POST', '/loadcoach/schedules/'+identifier+'/edit', person.key,
-                    json={'spec': spec, 'token': token, 'enabled': bool(row['enabled'])})
-                if answer.status_code == 404:
-                    raise ValueError('Update LoadCoach on compute before editing schedules.')
-                if not answer.is_success:
-                    raise ValueError(answer.json()['error']['message'])
-                schedules.update(identifier, name, spec, token, model_name=answer.json().get('model_name', ''))
-        except (ValueError, TypeError, KeyError, ServiceUnavailable) as problem:
-            return await schedules_page(request, person, 'The control node is unavailable; the edit was not saved.' if isinstance(problem, ServiceUnavailable) else str(problem), failed=True, editing_id=identifier)
-        return go('/schedules?edit='+identifier+'&said=Schedule+saved.')
-
-    async def schedule_action(request: Request, person: Person):
-        """Pause, resume or remove a schedule after ownership checks."""
-        if 'manage-settings' not in person.can:
-            return Response('You may not manage schedules.', status_code=403)
-        action = (await typed(request)).get('do')
-        if action not in ('pause', 'resume', 'delete'):
-            return Response('Choose pause, resume or delete.', status_code=400)
-        identifier = request.path_params['identifier']
-        if identifier == BUILTIN_BACKUP:
-            return go('/settings/retention?said=Change+the+control+node+backup+policy+here.')
-        try:
-            async with schedule_worker.lock:
-                if not any(row['id'] == identifier for row in schedules.rows()):
-                    return Response('No such schedule.', status_code=404)
-                if action == 'delete':
-                    if not person.key:
-                        raise ValueError('Delete requires an online sign-in to revoke the schedule authorization.')
-                    answer = await ask('POST', '/loadcoach/schedules/'+identifier, person.key, json={'enabled': False})
-                    if not answer.is_success:
-                        raise ValueError(answer.json()['error']['message'])
-                    schedules.delete(identifier)
-                    return go('/schedules?said=Schedule+deleted.+History+and+submitted+work+are+kept.')
-                if action == 'resume':
-                    if not person.key:
-                        raise ValueError('Resume requires an online sign-in.')
-                    answer = await ask('POST', '/loadcoach/schedules/'+identifier, person.key, json={'enabled': True})
-                    if not answer.is_success:
-                        raise ValueError(answer.json()['error']['message'])
-                schedules.enable(identifier, action == 'resume')
-        except (ValueError, ServiceUnavailable) as problem:
-            return await schedules_page(request, person, 'The control node is unavailable.' if isinstance(problem, ServiceUnavailable) else str(problem), failed=True, selected_id=identifier)
-        return go('/schedules?view='+identifier)
 
     async def alerts_api(request: Request, person: Person) -> Response:
         """`GET /api/v1/alerts`: the Alert desk's episodes, after collecting fresh evidence. Needs `manage-settings`.
@@ -7164,10 +7159,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             route("/telemetry/{fingerprint}", telemetry_host),
             Route("/telemetry/nodes/{name}/wake", for_people(wake_node), methods=["POST"]),
             Route('/alerts/{identifier}', for_people(alert_action), methods=['POST']),
-            Route('/schedules', for_people(schedules_page)),
-            Route('/schedules', for_people(schedule_create), methods=['POST']),
-            Route('/schedules/{identifier}/edit', for_people(schedule_edit), methods=['POST']),
-            Route('/schedules/{identifier}', for_people(schedule_action), methods=['POST']),
+            route('/schedules', web_page),
+            Route('/api/v1/schedules', for_api(schedules_api), methods=['GET', 'POST']),
+            Route('/api/v1/schedules/timing', for_api(schedule_timing_api)),
+            Route('/api/v1/schedules/{identifier}', for_api(schedule_api), methods=['POST']),
             route("/machine/services/{name}/{action}", act_on_service, "POST"),
             route("/machine/power/{action}", power_action, "POST"),
             Route("/wake", for_people(wake_compute), methods=["POST"]),

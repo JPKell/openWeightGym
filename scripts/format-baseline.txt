@@ -204,7 +204,6 @@ scripts/preview-model-designs.py
 scripts/preview-models-designs.py
 scripts/preview-music-designs.py
 scripts/preview-role-designs.py
-scripts/preview-schedule-designs.py
 scripts/preview-speech-designs.py
 scripts/preview-video-designs.py
 scripts/preview-voice-chat-designs.py
@@ -480,7 +479,6 @@ tests/test_roles_browser.py
 tests/test_roles_page.py
 tests/test_roles.py
 tests/test_sampler_comparison.py
-tests/test_schedule_designs.py
 tests/test_schedules.py
 tests/test_schedule_studio.py
 tests/test_schedule_wake.py

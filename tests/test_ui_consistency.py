@@ -682,7 +682,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
     original = Jinja2Templates.TemplateResponse
 
     def broken_status(self, request, name, *args, **kwargs):
-        if name == 'schedules.html' and 'simulate_error' in request.query_params:
+        if name == 'backups.html' and 'simulate_error' in request.query_params:
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
@@ -705,7 +705,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
             ('pat', '/models', 403, 'Access denied', None),
             ('pat', '/users', 403, 'Access denied', None),
             ('pat', '/deploy', 404, 'Page not found', None),
-            ('jordan', '/schedules?simulate_error=1', 500, 'Something went wrong', 'System'),
+            ('jordan', '/backups?simulate_error=1', 500, 'Something went wrong', 'System'),
             ('', '/no-such-page', 404, 'Page not found', None),
         ]:
             server.cookies.clear()
