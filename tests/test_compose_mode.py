@@ -79,6 +79,8 @@ FAKE_DOCKER = r"""#!/usr/bin/env bash
 printf 'APP_VERSION=%s %s\n' "${APP_VERSION:-}" "$*" >>"$DOCKER_CALLS"
 case "$1 $2" in
   "image inspect") exit 0 ;;
+  "image ls") printf '%s\n' ${OWG_IMAGES:-} ; exit 0 ;;
+  "image rm") [[ $3 == "${IN_USE:-}" ]] && exit 1; exit 0 ;;
 esac
 [[ " $* " == *" run --rm --no-deps -T turnstile python -m db.upgrade "* ]] && exit "${UPGRADE_EXIT:-0}"
 if [[ $1 == inspect ]]; then printf 'healthy\n'; fi
@@ -173,6 +175,19 @@ def test_rollback_starts_the_image_the_last_restart_replaced(installation):
     assert any(call.startswith("APP_VERSION=0.3.8-aaaaaaa ") and "up -d --no-build --force-recreate" in call for call in calls)
     receipt = (root / ".install-receipt").read_text()
     assert "image=openweightgym:0.3.8-aaaaaaa\n" in receipt and f"previous_image=openweightgym:0.3.9-{sha(root)}\n" in receipt
+
+
+def test_a_restart_keeps_only_the_image_it_started_and_the_one_it_replaced(installation):
+    root, bin_dir, _ = installation
+    tag = f"0.3.9-{sha(root)}"
+    with open(root / ".install-receipt", "a") as receipt:
+        receipt.write("image=openweightgym:0.3.8-aaaaaaa\n")
+    images = f"openweightgym:{tag} openweightgym:0.3.8-aaaaaaa openweightgym:0.3.7-bbbbbbb openweightgym:0.3.6-ccccccc openweightgym:0.3.5-ddddddd"
+    answer, calls = owg(installation, "restart", OWG_IMAGES=images, IN_USE="openweightgym:0.3.5-ddddddd")
+    assert answer.returncode == 0, answer.stderr
+    removed = [call.split()[-1] for call in calls if " image rm " in call]
+    assert removed == ["openweightgym:0.3.7-bbbbbbb", "openweightgym:0.3.6-ccccccc", "openweightgym:0.3.5-ddddddd"]
+    assert "Removed 2 older openweightgym image(s)" in answer.stdout + answer.stderr
 
 
 def test_logs_and_status_read_the_containers(installation):

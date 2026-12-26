@@ -143,15 +143,28 @@ compose_control() {
       ui_step "Start ${chosen[*]} (openweightgym:$APP_VERSION)" -- owg_compose up -d --no-build --force-recreate "${chosen[@]}" || failed=1
       ((failed == 0)) && { ui_step "Waiting for ${chosen[*]} to be healthy" -- compose_wait "${chosen[@]}" || failed=1; }
       if ((failed == 0)); then
-        local running=${RECEIPT[image]:-}
+        local running=${RECEIPT[image]:-} previous=${RECEIPT[previous_image]:-}
         if [[ $running != "openweightgym:$APP_VERSION" ]]; then
           receipt_set "previous_image=$running" "image=openweightgym:$APP_VERSION"
+          previous=$running
         fi
+        compose_prune_images "openweightgym:$APP_VERSION" "$previous"
         ui_step "Recording component versions" -- owg_compose exec -T weightroom python -m loadcoach.component_versions --root /app ||
           ui_warn "Component versions were not recorded" "the Components page shows the last ones"
       fi ;;
   esac
   return "$failed"
+}
+
+# Each update builds an image; only the one running and the one it replaced (for owg rollback) are kept.
+# A removal Docker refuses, such as an image a container still uses, is left alone.
+compose_prune_images() {
+  local image removed=0
+  while read -r image; do
+    [[ $image == "$1" || $image == "${2:-}" ]] && continue
+    docker image rm "$image" >/dev/null 2>&1 && removed=$((removed + 1))
+  done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' openweightgym 2>/dev/null)
+  ((removed == 0)) || ui_info "Removed $removed older openweightgym image(s); kept ${1}${2:+ and $2}"
 }
 
 # Stores on the suite's PostgreSQL are reached by the programs with a role that may change no schema, so

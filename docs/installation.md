@@ -407,7 +407,8 @@ TLS). The same commands then drive the containers (`scripts/lib/compose.sh`):
   touched; the checkout's `.venv` still runs `owg`'s own helpers.
 - `owg restart [PROGRAM…]` stops the chosen containers, starts them on the commit's image, waits until
   each reports healthy (180 seconds; `OWG_COMPOSE_WAIT` changes it) and records the image in the receipt,
-  keeping the one before as `previous_image`. Weight Room, ToolLocker and the voice gateway share
+  keeping the one before as `previous_image`. It then removes every other `openweightgym` image, so
+  each update's build does not fill the disk (an image a container still uses is left). Weight Room, ToolLocker and the voice gateway share
   Turnstile's network namespace, so restarting Turnstile restarts them too.
 - `owg start` and `stop` do the same without the other half; `owg status` shows each container's state
   and health; `owg logs [PROGRAM] [-f] [-n LINES]` reads `docker compose logs`.
