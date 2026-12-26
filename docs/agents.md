@@ -137,7 +137,7 @@ allowlists (nested ones included), require every `x-…` header literal in the s
 header or query parameter a client handler reads to be named, and run its examples through the real validators and gateway. List a route an app
 should not call in that test's `NOT_FOR_APPS`, and a console-only request header in
 `NOT_APP_HEADERS`, each with the reason. [Docs help checks](../tests/test_docs_help.py) exercise the small fake-model smoke set and question-only gap privacy; [Docs tool checks](../tests/test_docs_tools.py) cover caller proof and source visibility.
-Run `rtk proxy .venv/bin/pytest tests/test_documentation.py tests/test_docs_library.py tests/test_docs_coverage.py tests/test_source_docs.py tests/test_doc_markdown.py tests/test_docs_designs.py tests/test_api_guide.py`,
+Run `rtk proxy .venv/bin/pytest tests/test_documentation.py tests/test_docs_library.py tests/test_docs_coverage.py tests/test_source_docs.py tests/test_doc_markdown.py tests/test_api_guide.py`,
 plus Docs browser checks and UI consistency checks for UI changes. [API example checks](../tests/test_docs_examples.py) execute the published payloads against isolated gateway/console routes. `scripts/docs-coverage.py` prints
 the same coverage report. Guide metadata uses TOML in a leading `<!--docs` comment; public prose can
 wrap private paragraphs in `<!-- audience: admin -->` / `<!-- /audience -->`. An explicit heading

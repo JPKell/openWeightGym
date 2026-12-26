@@ -16,6 +16,8 @@ import { FilePage } from './pages/FilePage';
 import { DryFit } from './pages/DryFit';
 import { Hub } from './pages/Hub';
 import { Civitai } from './pages/Civitai';
+import { Docs } from './pages/Docs';
+import { DocsAsk, DocsGaps } from './pages/DocsHelp';
 import { Models } from './pages/Models';
 import { ModelConfiguration } from './pages/ModelConfiguration';
 import { Roles } from './pages/Roles';
@@ -138,6 +140,9 @@ export const ROUTES: Record<string, ComponentType> = {
   '/chat/music': Music,
   '/chat/sounds': Sounds,
   '/chat/speech': Speech,
+  '/docs': Docs,
+  '/docs/ask': DocsAsk,
+  '/docs/gaps': DocsGaps,
   '/usage': Usage,
   '/users': Users,
   '/voice': VoiceChat,
@@ -171,6 +176,8 @@ export const GROUP = /^\/groups\/[a-z0-9][a-z0-9._-]{0,63}$/;
 export const BACKUP = /^\/backups\/[0-9]{8}T[0-9]{6}Z-(?:[a-f0-9]{6}|[a-f0-9]{24})$/;
 /** One model's Configuration page (weightroom/web_console.py `MODEL`): every address under /models/ but the studios'. */
 export const MODEL = /^\/models\/(?!(?:images|audio|video|image-workflows)(?:\/|$)).+$/;
+/** A documentation section or topic (weightroom/web_console.py `DOC`); Ask and Gaps are in `ROUTES`. */
+export const DOC = /^\/docs\/[a-z0-9-]+(?:\/[a-z0-9-]+)?$/;
 
 /** The page for an address, or null when it has not moved (the server would not have sent this app). */
 export function pageFor(path: string): ComponentType | null {
@@ -179,5 +186,5 @@ export function pageFor(path: string): ComponentType | null {
     : REQUEST.test(plain) ? Request : LOG_ENTRY.test(plain) ? LogEntry : RESPONSE.test(plain) ? StoredResponse : BENCHMARK_RUN.test(plain) ? BenchmarkRun
       : COLLECTION.test(plain) ? Collection : COLLECTION_SOURCE.test(plain) ? CollectionSource : WORKFLOW.test(plain) ? Workflows : TOOL_CONVERSATION.test(plain) ? ToolChat
       : ACCOUNT.test(plain) ? Users : GROUP.test(plain) ? Groups : BACKUP.test(plain) ? BackupPreview : PLUGIN.test(plain) ? Plugins
-        : MODEL.test(plain) ? ModelConfiguration : null);
+        : MODEL.test(plain) ? ModelConfiguration : DOC.test(plain) ? Docs : null);
 }

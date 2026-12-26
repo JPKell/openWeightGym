@@ -13,6 +13,7 @@ from loadcoach import statement
 from toollocker.docs import DocsTools, descriptions
 from toollocker.door import Config, build_app
 from test_weightroom import desk, sign_in  # noqa: F401
+from test_docs_library import article
 
 
 @pytest.fixture
@@ -82,8 +83,7 @@ def test_public_and_admin_reads_use_the_same_library_visibility(docs_gateway):
     assert found['hits'] and len(found['hits']) <= 10
     assert all('#' in hit['url'] for hit in found['hits'])
     for hit in found['hits']:
-        response = server.get(hit['url'].split('#')[0])
-        assert response.status_code == 200 and 'id="'+hit['url'].split('#')[1]+'"' in response.text
+        assert 'id="'+hit['url'].split('#')[1]+'"' in article(server, hit['url'].split('#')[0])
     read = result_data(call('read',{'url':'/docs/web-app/tools'}))
     assert 'ToolLocker setup and adding tools' not in read['text']
     assert call('read',{'url':'/docs/api'})['result']['isError']
@@ -110,9 +110,8 @@ def test_every_tool_works_through_settings_try_a_tool(docs_gateway):
         if 'text' in data:
             assert len(data['text']) <= 8000
             page, _, anchor = data['url'].partition('#')
-            resolved = server.get(page)
-            assert resolved.status_code == 200
-            assert not anchor or 'id="'+anchor+'"' in resolved.text
+            resolved = article(server, page)
+            assert not anchor or 'id="'+anchor+'"' in resolved
 
 
 def test_proof_replay_forgery_bounds_and_path_rejection(docs_gateway):

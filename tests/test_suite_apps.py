@@ -164,13 +164,13 @@ def test_the_apps_api_lists_each_app_read_only(apps_listed, desk):  # noqa: F811
 def test_the_apps_tab_is_before_settings_with_a_status_link_and_only_for_managers(apps_listed, desk):  # noqa: F811
     browser = desk[0]
     sign_in(browser, "jordan")
-    page = browser.get("/docs").text
+    page = browser.get("/account").text
     assert 'href="/apps"' in page and page.index('href="/apps"') < page.index('href="/settings"')
     sign_in(browser, "pat")
     assert browser.get("/apps").status_code == 403
     refused = browser.get("/api/v1/apps")
     assert refused.status_code == 403 and refused.json()["error"]["code"] == "forbidden"
-    assert 'href="/apps"' not in browser.get("/docs").text
+    assert 'href="/apps"' not in browser.get("/account").text
 
 
 def test_an_empty_catalogue_lists_nothing(desk):  # noqa: F811

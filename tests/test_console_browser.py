@@ -121,7 +121,7 @@ def test_expired_telemetry_session_opens_one_login_and_keeps_password_focus(desk
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto('http://console.test/docs')  # a page in the Jinja frame, whose strip htmx refreshes
+        page.goto('http://console.test/account')  # a page in the Jinja frame, whose strip htmx refreshes
         playwright.expect(page.locator('#strip .strip')).to_be_visible()
         server.cookies.clear()
         # A background refresh must navigate to sign-in, rather than nest a

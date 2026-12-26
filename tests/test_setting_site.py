@@ -51,7 +51,7 @@ def test_brand_and_banner_are_live_escaped_on_pages_signin_and_errors(desk):
     server,wire,users=desk;sign_in(server,'jordan')
     name='Owner <img src=x onerror=alert(1)>'
     save(server,site_name=name,site_banner={'text':'<script>alert(1)</script> Maintenance','level':'danger','ends_at':''})
-    for path in ('/account','/docs','/sign-in','/no-such-page'):  # Jinja pages; the React shell is tests/test_web_console.py
+    for path in ('/account','/account/keys','/sign-in','/no-such-page'):  # Jinja pages; the React shell is tests/test_web_console.py
         reply=server.get(path)
         assert 'Owner &lt;img' in reply.text and '<img src=x' not in reply.text,path
         assert '&lt;script&gt;alert(1)&lt;/script&gt; Maintenance' in reply.text,path
@@ -143,7 +143,7 @@ def test_native_display_refusals_preserve_effective_policy_and_permissions(desk)
                    {'value-site_banner':'text = "Maintenance"\nlevel = "success"'}):
         response=server.post('/settings/weightroom',data={'return_to':'/settings',**fields})
         assert response.status_code==200 and 'failed=1' in str(response.url) and said(response)  # General shows why
-        assert '<span>Training room</span>' in server.get('/docs').text
+        assert '<span>Training room</span>' in server.get('/account').text
     sign_in(server,'pat')
     assert server.post('/settings/weightroom',data={'value-site_name':'Unauthorized'}).status_code==403
-    assert '<span>Training room</span>' in server.get('/docs').text
+    assert '<span>Training room</span>' in server.get('/account').text

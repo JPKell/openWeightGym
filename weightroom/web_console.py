@@ -85,6 +85,9 @@ MIGRATED: tuple[str, ...] = (
     "/models",
     "/models/audio",
     "/models/image-workflows",
+    "/docs",
+    "/docs/ask",
+    "/docs/gaps",
     "/models/images",
     "/models/images/samplers",
     "/models/images/workflows",
@@ -131,12 +134,15 @@ BACKUP = re.compile(r"/backups/[0-9]{8}T[0-9]{6}Z-(?:[a-f0-9]{6}|[a-f0-9]{24})")
 PLUGIN = re.compile(r"/plugins/[a-z][a-z0-9_-]{0,47}(?:/instances/[a-z][a-z0-9_-]{0,47})?")
 # One model's Configuration page (web/src/routes.tsx `MODEL`): every address under /models/ but the studios'.
 MODEL = re.compile(r"/models/(?!(?:images|audio|video|image-workflows)(?:/|$)).+")
+# A documentation section or topic (web/src/routes.tsx `DOC`); weightroom/docs_views.py `place` answers moved,
+# hidden and unknown ones before the app is sent.
+DOC = re.compile(r"/docs/[a-z0-9-]+(?:/[a-z0-9-]+)?")
 
 
 def moved(path: str) -> bool:
     """Whether the React app answers this address: a page in `MIGRATED`, one of Text chat's conversations, a host's
     Telemetry, a request, a log entry, a stored response, a benchmark run, a collection or one of its excerpts, a workflow run, a tool conversation, an account, a group, a backup's restore preview, a plugin or
-    one of its instances, or a model."""
+    one of its instances, a model, or a documentation page."""
     return path in MIGRATED or any(
         pattern.fullmatch(path)
         for pattern in (
@@ -154,6 +160,7 @@ def moved(path: str) -> bool:
             BACKUP,
             PLUGIN,
             MODEL,
+            DOC,
         )
     )
 
@@ -200,6 +207,8 @@ REQUIRES: dict[str, tuple[str, str]] = {
     "/models/images": ("manage-models", "Your account may not manage image models."),
     "/models/images/samplers": ("manage-models", "Your account may not manage image models."),
     "/models/image-workflows": ("manage-workflows", "Your account may not manage image workflows."),
+    "/docs/ask": ("use-tools", "Ask needs tool access. Search is available to this account."),
+    "/docs/gaps": ("manage-settings", "Your account may not review documentation gaps."),
     "/models/video": ("manage-models", "Your account may not manage video models."),
     "/files": ("manage-models", "Your account may not manage model files."),
     "/file": ("manage-models", "Your account may not manage model files."),

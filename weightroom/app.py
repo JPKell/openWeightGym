@@ -57,7 +57,7 @@ from weightroom import batch_views
 from weightroom import suite_apps
 from weightroom import web_console
 from weightroom import evaluation_views
-from weightroom.docs_views import documentation_page
+from weightroom.docs_views import documentation_api, documentation_page
 from starlette.applications import Starlette
 from starlette.background import BackgroundTask
 from starlette.exceptions import HTTPException
@@ -6855,8 +6855,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
     docs_search_cache = {}
 
     async def docs_page(request: Request, person: Person) -> Response:
-        """Search the permitted documentation or read a guide and its separate code reference."""
-        return await documentation_page(request, person, page, pages.env, source_reference, api_reference, docs_search_cache)
+        """A documentation page (moved to the React console): its redirect, refusal or not found as before, else the app."""
+        return await documentation_page(request, person, page, web_console.index)
+
+    async def docs_api_page(request: Request, person: Person) -> Response:
+        """`GET /api/v1/docs…`: one documentation page and the library around it (`documentation_api`)."""
+        return await documentation_api(request, person, pages.env, source_reference, api_reference, docs_search_cache)
 
     async def guide_moved(request: Request) -> Response:
         """The user guide is now the Web app section of the docs; old links and bookmarks arrive there."""
@@ -7290,7 +7294,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         exception_handlers={HTTPException: http_error, 500: server_error},
         routes=suite_app.api_routes([
             *docs_api.routes(),
-            *docs_help_routes(for_people, page, ask, loadcoach, pages.env, ServiceUnavailable, typed),
+            *docs_help_routes(for_api, ask, loadcoach, ServiceUnavailable),
+            route('/docs/ask', web_page),  # moved to the React console; before `/docs/{section}`
+            route('/docs/gaps', web_page),
             *image_routes(for_people, page, ask, model_api, platform, for_api=for_api, web_page=web_page),
             *audio_routes(for_people, page, ask, model_api, lambda: settings, platform, content_limits=content_limits,
                           for_api=for_api, web_page=web_page),
@@ -7464,6 +7470,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/collections/{collection}", for_api(collections_api)),
             Route("/api/v1/collections/{collection}", for_api(collections_change_api), methods=["POST"]),
             Route("/api/v1/collections/{collection}/sources/{chunk}", for_api(collection_source_api)),
+            Route("/api/v1/docs", for_api(docs_api_page)),
+            Route("/api/v1/docs/{section}", for_api(docs_api_page)),
+            Route("/api/v1/docs/{section}/{topic}", for_api(docs_api_page)),
             Route("/api/v1/workflows", for_api(workflows_api)),
             Route("/api/v1/workflows", for_api(workflows_change_api), methods=["POST"]),
             Route("/api/v1/workflows/{workflow}", for_api(workflows_api)),

@@ -46,9 +46,8 @@ def test_desktop_and_mobile_render_the_same_menus(desk):
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        # Jinja pages only: the React console draws its own menu (tests/test_web_console.py). Every Logs, Settings and Models page is React.
-        for path, section in [('/docs','Docs'),
-                              ('/account/appearance','My account')]:
+        # Jinja pages only: the React console draws its own menu (tests/test_web_console.py). Every Logs, Settings, Models and Docs page is React.
+        for path, section in [('/account/appearance','My account')]:
             page.set_viewport_size({'width':1440, 'height':1000})
             page.goto('http://console.test' + path)
             sidebar = page.locator(f'#site-sidebar nav[aria-label="{section} pages"]')

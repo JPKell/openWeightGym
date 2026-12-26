@@ -627,12 +627,12 @@ def test_errors_keep_console_status_identity_and_safe_details(desk, monkeypatch)
     original = Jinja2Templates.TemplateResponse
 
     def broken_page(self, request, name, *args, **kwargs):
-        if name == 'docs_page.html':
+        if name == 'account.html':
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
     monkeypatch.setattr(Jinja2Templates, 'TemplateResponse', broken_page)
-    failed = server.get('/docs')
+    failed = server.get('/account')
     assert failed.status_code == 500 and 'Something went wrong' in failed.text
     assert failed.headers['x-request-id'] in failed.text
     assert 'private exception details' not in failed.text and 'jordan</summary>' in failed.text
@@ -675,7 +675,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
     original = Jinja2Templates.TemplateResponse
 
     def broken_status(self, request, name, *args, **kwargs):
-        if name == 'docs_page.html' and 'simulate_error' in request.query_params:
+        if name == 'account.html' and 'simulate_error' in request.query_params:
             raise RuntimeError('private exception details')
         return original(self, request, name, *args, **kwargs)
 
@@ -698,7 +698,7 @@ def test_error_pages_are_readable_and_navigable(desk, monkeypatch, width, theme)
             ('pat', '/models', 403, 'Access denied', None),
             ('pat', '/users', 403, 'Access denied', None),
             ('pat', '/deploy', 404, 'Page not found', None),
-            ('jordan', '/docs?simulate_error=1', 500, 'Something went wrong', 'Docs'),
+            ('jordan', '/account?simulate_error=1', 500, 'Something went wrong', None),
             ('', '/no-such-page', 404, 'Page not found', None),
         ]:
             server.cookies.clear()
@@ -958,14 +958,14 @@ def test_mobile_menu_keyboard_return_and_desktop_rail(desk):
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
         page.set_viewport_size({'width': 390, 'height': 844})
-        page.goto('http://console.test/docs')
+        page.goto('http://console.test/account')
         menu = page.get_by_role('button', name='Menu', exact=True)
         playwright.expect(menu).to_be_visible()
         playwright.expect(page.locator('#sidebar-toggle')).not_to_be_visible()
         menu.click()
         dialog = page.get_by_role('dialog', name='Navigation', exact=True)
         playwright.expect(dialog).to_be_visible()
-        assert dialog.locator('summary').all_text_contents() == ['Interact','Models','Benchmark','Logs','System','Apps','Settings','Docs']
+        assert dialog.locator('summary').all_text_contents() == ['Interact','Models','Benchmark','Logs','System','Apps','Settings','Docs','My account']
         dialog.locator('summary').filter(has_text='Settings').click()
         playwright.expect(dialog.get_by_role('link', name='General', exact=True)).to_be_visible()
         page.keyboard.press('Escape')
@@ -1140,11 +1140,12 @@ def test_status_is_the_landing_page_without_home_navigation(ui_console):
 
 def test_every_account_has_usage_help_but_source_reference_stays_private(desk):
     server,_,_=desk;sign_in(server,'pat')
-    guide=server.get('/docs/web-app/api-keys')
-    assert guide.status_code == 200 and 'Create a key' in guide.text
-    assert 'http://testserver:8442/v1' in guide.text and 'href="/docs/api"' not in guide.text
-    assert server.get('/docs/web-app').status_code == 200
-    assert server.get('/docs/web-app/chat').status_code == 200
+    from test_docs_library import article
+    guide=article(server,'/docs/web-app/api-keys')
+    assert 'Create a key' in guide
+    assert 'http://testserver:8442/v1' in guide and 'href="/docs/api"' not in guide
+    assert server.get('/docs/web-app').status_code in (200, 503)  # the React app, or its missing build
+    assert server.get('/docs/web-app/chat').status_code in (200, 503)
     assert 'href="/docs/web-app/chat"' not in server.get('/chat').text
     assert 'href="/docs/web-app/api-keys"' in server.get('/account').text
     assert server.get('/docs').url.path == '/docs'

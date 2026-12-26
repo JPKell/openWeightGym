@@ -3,6 +3,7 @@
 import asyncio
 from html import escape
 from html.parser import HTMLParser
+from urllib.parse import urlencode
 
 from markupsafe import Markup
 from starlette.requests import Request
@@ -120,39 +121,86 @@ def search(environment, sections, person, api_base, query, scope, source_reader,
     return sorted(results, key=lambda item: (-item['score'], item['title'].casefold()))
 
 
-async def documentation_page(request, person, page, environment, source_reader, api_reader, cache):
-    """Serve native docs routes and search fragments with the same authorization and no-store policy."""
-    name, part = request.path_params.get('section'), request.path_params.get('topic')
-    path = request.url.path
-    sections = system_docs.visible(person.can)
-    admin = 'manage-settings' in person.can
+def place(path, can, query_string='', module=''):
+    """Where a documentation address leads for these abilities: `('redirect', url)`, `('refused', why)`,
+    `('missing', text)` or `('page', section, topic)`; the home page is `('page', None, None)`."""
+    refused = ('refused', 'Your account may not view system documentation.')
+    admin = 'manage-settings' in can
+    sections = system_docs.visible(can)
+    query = '?' + query_string if query_string else ''
+    parts = path.strip('/').split('/')[1:]
+    name, part = (parts + [None, None])[:2] if parts else (None, None)
     alias = system_docs.ALIASES.get(path)
     if alias:
         destination = system_docs.BY_SLUG.get(alias.split('/')[2])
         if destination and destination['audience'] == 'admin' and not admin:
-            return page(request, 'refused.html', person, status=403, why='Your account may not view system documentation.')
-        return RedirectResponse(alias + ('?' + request.url.query if request.url.query else ''), status_code=308)
+            return refused
+        return ('redirect', alias + query)
     if part is None and name in system_docs.MOVED:
         if not admin and name != 'collections':
-            return page(request, 'refused.html', person, status=403, why='Your account may not view system documentation.')
-        target = system_docs.MOVED[name]
-        return RedirectResponse(target + ('?' + request.url.query if request.url.query else ''), status_code=308)
+            return refused
+        return ('redirect', system_docs.MOVED[name] + query)
     section = system_docs.BY_SLUG.get(name) if name else None
-    if name and section is None:
-        return Response('Documentation page not found.', status_code=404)
+    if name and section is None or len(parts) > 2:
+        return ('missing', 'Documentation page not found.')
     if section and section not in sections:
-        return page(request, 'refused.html', person, status=403, why='Your account may not view system documentation.')
+        return refused
     alias = system_docs.CODE_ALIASES.get(path)
-    if alias or request.query_params.get('module') and path in system_docs.SOURCE_PAGES:
+    if alias or module and path in system_docs.SOURCE_PAGES:
         if not admin:
-            return page(request, 'refused.html', person, status=403, why='Your account may not view system documentation.')
-        target = alias or system_docs.SOURCE_PAGES[path]
-        return RedirectResponse(target + ('?' + request.url.query if request.url.query else ''), status_code=308)
+            return refused
+        return ('redirect', (alias or system_docs.SOURCE_PAGES[path]) + query)
     topic = section['by_slug'].get(part) if section and part else None
     if topic and topic['audience'] == 'admin' and not admin:
-        return page(request, 'refused.html', person, status=403, why='Your account may not view system documentation.')
+        return refused
     if part and topic is None:
-        return Response('Documentation page not found.', status_code=404)
+        return ('missing', 'Documentation page not found.')
+    return ('page', section, topic)
+
+
+async def documentation_page(request, person, page, index):
+    """A documentation address: its redirect or refusal as before, otherwise the React console (`index`), which reads
+    the page from `GET /api/v1/docs…`."""
+    found = place(request.url.path, person.can, request.url.query, request.query_params.get('module', ''))
+    if found[0] == 'redirect':
+        return RedirectResponse(found[1], status_code=308)
+    if found[0] == 'refused':
+        return page(request, 'refused.html', person, status=403, why=found[1])
+    if found[0] == 'missing':
+        return Response(found[1], status_code=404)
+    return index(request)
+
+
+def _link(item):
+    """A page of the library as the console shows it in lists: its title, summary and address."""
+    return {'slug': item['slug'], 'title': item['title'], 'summary': item['summary'], 'url': item['url']}
+
+
+async def documentation_api(request, person, environment, source_reader, api_reader, cache):
+    """`GET /api/v1/docs`, `/api/v1/docs/{section}` and `/api/v1/docs/{section}/{topic}`: one documentation page for
+    this account, the library's sections, and with `q` or `scope` the matching pages.
+
+    `sections` are the visible sections with their `topics`; `section` and `topic` the page read (both null at home);
+    `article_html` the page's server-rendered article (guide Markdown, generated references and, with `module`, a
+    code reference), `contents` its section links as `{id, label}` and `previous`/`following` its neighbours. Home adds
+    `page_guides` (each console page and its guides). A search fills `results` (`url`, `title`, `summary`, `category`,
+    `excerpt`) or `search_error`; `can` says whether Ask and Gaps are offered. An address that moved answers
+    `{"redirect": url}`; a hidden page is 403 and an unknown one 404."""
+    from starlette.responses import JSONResponse
+    from loadcoach import suite_errors
+    path = '/docs' + ''.join('/' + request.path_params[key] for key in ('section', 'topic') if key in request.path_params)
+    module = request.query_params.get('module', '')
+    kept = urlencode([(key, value) for key, value in request.query_params.multi_items() if key == 'module'])
+    found = place(path, person.can, kept, module)
+    headers = {'cache-control': 'no-store'}
+    if found[0] == 'redirect':
+        return JSONResponse({'redirect': found[1]}, headers=headers)
+    if found[0] == 'refused':
+        return suite_errors.error_response(403, 'forbidden', found[1])
+    if found[0] == 'missing':
+        return suite_errors.error_response(404, 'not_found', found[1])
+    _, section, topic = found
+    sections = system_docs.visible(person.can)
     host = request.url.hostname or 'FRONT'
     host = '[' + host + ']' if ':' in host else host
     api_base = f'http://{host}:8442/v1'
@@ -161,29 +209,34 @@ async def documentation_page(request, person, page, environment, source_reader, 
     if scope not in {item['slug'] for item in sections}:
         scope = ''
     searching = bool(query or scope)
-    context = dict(section=section, topic=topic, sections=sections, q=query, scope=scope, searching=searching,
-                   home=section is None, results=[], search_error='', article_html='', contents=[], previous=None, following=None,
-                   page_count=sum(1 + len(item['topics']) for item in sections))
-    if section is None:
+    result = {'sections': [_link(one) | {'topics': [_link(item) for item in one['topics']]} for one in sections],
+              'section': _link(section) | {'topics': [_link(item) for item in section['topics']]} if section else None,
+              'topic': _link(topic) if topic else None, 'q': query, 'scope': scope, 'searching': searching,
+              'results': [], 'search_error': '', 'article_html': '', 'contents': [], 'previous': None, 'following': None,
+              'page_count': sum(1 + len(item['topics']) for item in sections), 'page_guides': [],
+              'can': {'ask': 'use-tools' in person.can, 'gaps': 'manage-settings' in person.can,
+                      'system': 'manage-settings' in person.can}}
+    if section is None and not searching:
         from weightroom.docs_reference import page_map
-        context['page_guides'] = page_map(person.can)
+        result['page_guides'] = page_map(person.can)
     try:
         if searching:
-            context['results'] = await asyncio.to_thread(search, environment, sections, person, api_base, query, scope, source_reader, api_reader, cache)
+            found_pages = await asyncio.to_thread(search, environment, sections, person, api_base, query, scope, source_reader, api_reader, cache)
+            result['results'] = [{key: one[key] for key in ('url', 'title', 'summary', 'category', 'excerpt')} for one in found_pages]
         elif section:
-            html, _, contents = await asyncio.to_thread(article, environment, section, topic, person, api_base, source_reader, api_reader, request.query_params.get('module', ''))
+            html, _, contents = await asyncio.to_thread(article, environment, section, topic, person, api_base, source_reader, api_reader, module)
             siblings = [section, *section['topics']]
             index = siblings.index(topic or section)
-            context.update(article_html=html, contents=contents, previous=siblings[index - 1] if index else None,
-                           following=siblings[index + 1] if index + 1 < len(siblings) else None)
+            result.update(article_html=str(html), contents=[{'id': ident, 'label': label} for ident, label in contents],
+                          previous=_link(siblings[index - 1]) if index else None,
+                          following=_link(siblings[index + 1]) if index + 1 < len(siblings) else None)
     except ValueError:
-        return Response('Documentation source not found.', status_code=404)
+        return suite_errors.error_response(404, 'not_found', 'Documentation source not found.')
     except (OSError, SyntaxError, UnicodeError):
         if not searching:
-            return Response('Source documentation is temporarily unavailable.', status_code=503)
-        context['search_error'] = 'Documentation search is temporarily unavailable. Try again, or browse the sections below.'
-    template = 'docs_search_results.html' if request.query_params.get('part') == 'search' else 'docs_page.html'
-    return page(request, template, person, status=503 if context['search_error'] else 200, **context)
+            return suite_errors.error_response(503, 'dependency_unavailable', 'Source documentation is temporarily unavailable.')
+        result['search_error'] = 'Documentation search is temporarily unavailable. Try again, or browse the sections.'
+    return JSONResponse(result, headers=headers)
 
 
 class DocsAPI:

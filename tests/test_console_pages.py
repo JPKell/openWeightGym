@@ -18,6 +18,7 @@ from weightroom.system_docs import SECTIONS
 from weightroom.app import Settings, Person, build_app, current_batch_jobs
 from benchmarks.store import Benchmarks
 from test_weightroom import GROUPS, Switch, desk, desk_with_machine, sign_in  # noqa: F401
+from test_docs_library import article
 from front_helpers import door, loadcoach_through, machine_key, turnstile_to
 from loadcoach.statement import PROOF
 
@@ -118,29 +119,30 @@ def test_admin_docs_map_and_component_outlines(desk):
     sign_in(browser, 'pat')
     assert browser.get('/docs/api').status_code == 403
     assert browser.get('/docs/modules/voice').status_code == 403
-    assert browser.get('/docs', follow_redirects=False).status_code == 200  # the home is scoped to permitted guides
+    assert browser.get('/docs', follow_redirects=False).status_code in (200, 503)  # the React app, or its missing build
+    assert browser.get('/api/v1/docs').status_code == 200  # the home is scoped to permitted guides
     sign_in(browser, 'jordan')
-    overview = browser.get('/docs/system')
-    assert overview.status_code == 200
+    listed = [one['url'] for one in browser.get('/api/v1/docs/system').json()['sections']]
     for section in SECTIONS:
-        assert f'href="{section["url"]}"' in overview.text
-        page = browser.get(section['url'])
-        assert page.status_code == 200 and '<h1 class="page-title wrap">' in page.text and 'id="topics"' in page.text
+        assert section['url'] in listed
+        shown = browser.get('/api/v1' + section['url']).json()
+        assert '<h1 class="page-title wrap">' in shown['article_html'] and 'id="topics"' in shown['article_html']
+        assert [one['url'] for one in shown['section']['topics']] == [topic['url'] for topic in section['topics']]  # the rail beside it
         for topic in section['topics']:
-            assert f'href="{topic["url"]}"' in page.text  # the overview lists its topics, and the menu opens beneath it
-            page = browser.get(topic['url'])
-            assert page.status_code == 200 and '<h1 ' in page.text, topic['url']
-            assert f'aria-current="page">{topic["title"]}</a>' in page.text
-            assert ('aria-label="Source modules"' in page.text) == bool(topic['source']), topic['url']
-    voice = browser.get('/docs/code/voice').text
+            assert f'href="{topic["url"]}"' in shown['article_html']  # the overview lists its topics
+            page = browser.get('/api/v1' + topic['url']).json()
+            assert '<h1 ' in page['article_html'], topic['url']
+            assert page['topic']['title'] == topic['title']
+            assert ('aria-label="Source modules"' in page['article_html']) == bool(topic['source']), topic['url']
+    voice = article(browser, '/docs/code/voice')
     assert 'gateway.py' in voice and 'desktop.py' in voice
     assert browser.get('/docs/not-a-topic').status_code == 404 and browser.get('/docs/modules/not-a-topic').status_code == 404
-    assert browser.get('/docs/system', follow_redirects=False).status_code == 200
+    assert browser.get('/docs/system', follow_redirects=False).status_code in (200, 503)
     assert browser.get('/docs/mirrorwall', follow_redirects=False).headers['location'] == '/docs/modules/mirrorwall'
-    images = browser.get('/docs/modules/mirrorwall').text
+    images = article(browser, '/docs/modules/mirrorwall')
     # The module page points to the maintained image guides instead of repeating them.
     assert 'id="models"' in images and 'href="/docs/model-guides/image-models"' in images
-    assert browser.get('/docs/model-guides/image-models').status_code == 200
+    assert browser.get('/api/v1/docs/model-guides/image-models').status_code == 200
 
 
 def test_current_batch_jobs_includes_one_running_benchmark_without_duplicate_probe():

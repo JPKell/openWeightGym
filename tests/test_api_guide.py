@@ -159,7 +159,6 @@ PACKAGES = ('turnstile', 'loadcoach', 'mirrorwall', 'soundroom', 'weightroom', '
 
 # Ordinary headers the code reads from requests that an app does not send to the API, each with the reason.
 NOT_APP_HEADERS = {
-    'accept': 'the console chooses HTML or a fragment; API answers are always JSON or the file',
     'cookie': 'console sign-in; the API takes a bearer key',
     'host': 'console and media-preview address checks',
     'hx-current-url': 'console HTMX navigation',

@@ -12,7 +12,7 @@ Use the category menu to reach the pages your account is allowed to use.
 
 1. Choose **Interact**, **Models**, **Benchmark**, **Logs**, **System**, **Settings** or **Docs**. Empty categories and disabled features disappear.
 2. Choose a page in that category's section menu. On a phone, open **Menu** to see both levels.
-3. In **Docs**, enter a search phrase and optionally choose a section. **Clear** returns to browsing. Article contents and **Next** links help you read related topics.
+3. In **Docs**, enter a search phrase and optionally choose a section. Results appear as you type, and the words and section stay in the address. **Clear** or Escape returns to browsing. Article contents and **Next** links help you read related topics.
 
 **Find the guide for a page** on the Docs home maps available pages to their guides. Administrator references and private paragraphs are hidden from other accounts and their search results.
 
@@ -21,7 +21,8 @@ Use the category menu to reach the pages your account is allowed to use.
 | Control | Use |
 |---|---|
 | `/` in Docs | Focus search when you are not typing in a field. |
-| **Ask** in Docs | Ask about the console, then follow the cited guides to verify the answer. Available with tool access and a configured help model. |
+| **Ask** in Docs | Ask about the console, then follow the cited guides to verify the answer. The conversation stays in this browser tab until **Clear conversation**. Available with tool access and a configured help model. |
+| **Gaps** in Docs | Questions Ask could not answer, kept as text only with a count and when last asked. **Dismiss** removes one. For settings administrators. |
 | **My account** | Open the account menu by selecting your name. |
 | **Conversations** | On a smaller screen, open Text chat's or Tool chat's conversations. |
 
@@ -36,7 +37,7 @@ applies to every page. **Event log** is the first page to move.
 
 A page's address keeps the view you chose: its searches, filters, sort order and page of
 results. Reload it, open it in another tab, bookmark it or send it, and the same view opens.
-This covers Fingerprints, Files, Models, System logs, Databases, Cloud APIs, Users, Groups,
+This covers Docs searches, Fingerprints, Files, Models, System logs, Databases, Cloud APIs, Users, Groups,
 Schedules, Civitai searches, benchmark run samples, Telemetry hosts and history ranges, and
 the paged ledgers. A page number past the end opens the last page. An opened Fingerprints
 record's **All fingerprints** link returns to the archive's rows, page and sort. Unsaved form

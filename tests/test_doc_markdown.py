@@ -6,6 +6,7 @@ from pathlib import Path
 from weightroom import doc_markdown
 from weightroom.system_docs import ROOT, SECTIONS, written
 from test_weightroom import desk, sign_in  # noqa: F401
+from test_docs_library import article
 
 SAMPLE = """# Sample guide
 
@@ -97,14 +98,13 @@ def test_doc_pages_put_each_section_in_a_card_with_links_to_them(desk):
              "/docs/benchmarks/measures": ("what-the-benchmarks-measure", "tool-use-and-recovery-p4"),
              "/docs/web-app/chat": ("chat", "chat-options", "chat-list")}
     for path, sections in pages.items():
-        page = browser.get(path)
-        assert page.status_code == 200, path
-        cards = re.findall(r'<section class="card mb-3 docs-section" id="([^"]+)" aria-labelledby="\1-title">', page.text)
+        shown = article(browser, path)
+        cards = re.findall(r'<section class="card mb-3 docs-section" id="([^"]+)" aria-labelledby="\1-title">', shown)
         assert set(sections) <= set(cards), (path, cards)
-        assert 'class="card-body docs-prose"' in page.text
+        assert 'class="card-body docs-prose"' in shown
         for ident in sections[:-1]:
-            assert f'href="#{ident}"' in page.text or ident == "overview", (path, ident)  # the links at the top reach the sections
-    toollocker = browser.get("/docs/modules/toollocker").text
+            assert f'href="#{ident}"' in shown or ident == "overview", (path, ident)  # the links at the top reach the sections
+    toollocker = article(browser, "/docs/modules/toollocker")
     assert toollocker.count('class="docs-step"') >= 4 and toollocker.count("data-copy-target=") >= 8
     assert '<nav class="docs-crumbs" aria-label="Documentation breadcrumb"><a href="/docs/modules">Modules</a>' in toollocker
 
@@ -171,8 +171,7 @@ def test_public_search_never_indexes_admin_blocks_even_after_admin_search(desk):
     browser, _, _ = desk
     sign_in(browser, 'jordan')
     query = {'q': 'ToolLocker setup and adding tools', 'scope': 'web-app'}
-    assert '/docs/web-app/tools' in browser.get('/docs', params=query).text
+    assert '/docs/web-app/tools' in [one['url'] for one in browser.get('/api/v1/docs', params=query).json()['results']]
     sign_in(browser, 'pat')
-    response = browser.get('/docs', params=query)
-    assert 'id="docs-search-empty"' in response.text
-    assert 'ToolLocker setup and adding tools' not in browser.get('/docs/web-app/tools').text
+    assert browser.get('/api/v1/docs', params=query).json()['results'] == []
+    assert 'ToolLocker setup and adding tools' not in article(browser, '/docs/web-app/tools')

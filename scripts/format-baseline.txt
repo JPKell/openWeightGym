@@ -186,7 +186,6 @@ scripts/install-classifier-tools.py
 scripts/install-sdcpp.py
 scripts/install-suite-support.py
 scripts/preview-account-designs.py
-scripts/preview-docs-designs.py
 scripts/preview-voice-designs.py
 scripts/prune-frontdesk.py
 scripts/qualify-observability.py
@@ -305,7 +304,6 @@ tests/test_discard_install.py
 tests/test_doc_markdown.py
 tests/test_docs_browser.py
 tests/test_docs_coverage.py
-tests/test_docs_designs.py
 tests/test_docs_examples.py
 tests/test_docs_help.py
 tests/test_docs_library.py

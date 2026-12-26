@@ -1,5 +1,6 @@
-"""The live search-first library, native article routes and separate source browser fit every screen."""
+"""The React Docs library: search as you type, article reading, the code reference, Ask and Gaps, on every screen."""
 
+import json
 import re
 
 import pytest
@@ -19,22 +20,19 @@ def test_docs_search_navigation_history_contents_and_source_browser(desk, tmp_pa
         browser, page = browser_context(engine, server)
         errors = []
         page.on('pageerror', lambda problem: errors.append(str(problem)))
-        page.goto('http://console.test/account')  # a page in the Jinja frame, whose menu this follows
-        page.locator('.category-links .nav-link', has_text='Docs').click()
-        expect(page).to_have_url('http://console.test/docs')
+        page.goto('http://console.test/docs')
         expect(page.get_by_role('heading', name='A clear path to what you need.', exact=True)).to_be_visible()
-        expect(page.locator('.category-links .nav-link.active')).to_have_text('Docs')
-        menu = page.get_by_role('navigation', name='Docs pages')
-        expect(menu.get_by_role('link', name='Documentation', exact=True)).to_have_attribute('aria-current', 'page')
-        expect(menu.get_by_role('link', name='Code references', exact=True)).to_be_visible()
+        expect(page.get_by_role('navigation', name='Documentation mode').get_by_role('link', name='Search', exact=True)).to_have_attribute('aria-current', 'page')
         page.locator('#docs-query').fill('recipients.txt')
         expect(page.locator('#docs-results-list a[href="/docs/data/backups"]')).to_be_visible(timeout=15000)
         expect(page.locator('.result-excerpt mark').first).to_have_text('recipients.txt')
         expect(page).to_have_url(re.compile(r'/docs\?q=recipients.txt'))
+        expect(page.locator('.docs-hero')).to_have_count(0)
         page.locator('#docs-scope').select_option('web-app')
         expect(page.locator('#docs-search-empty')).to_be_visible(timeout=15000)  # a search under full-suite load, as above
         page.locator('#docs-search-empty [data-docs-clear]').click()
         expect(page.locator('.docs-hero')).to_be_visible()
+        expect(page).to_have_url('http://console.test/docs')
         page.locator('#docs-query').fill('shift+enter')
         page.locator('#docs-results-list a[href="/docs/web-app/chat"]').click()
         expect(page.locator('#docs-article .page-title')).to_have_text('Chat')
@@ -44,11 +42,18 @@ def test_docs_search_navigation_history_contents_and_source_browser(desk, tmp_pa
         expect(page).not_to_have_url(re.compile('#chat-options$'))
         page.go_back()
         expect(page.locator('#docs-results-list a[href="/docs/web-app/chat"]')).to_be_visible()
+        page.goto('http://console.test/docs/web-app/chat#chat-options')
+        expect(page.locator('#chat-options')).to_be_in_viewport()
+        copy = page.locator('#docs-article [data-copy-target]').first
+        if copy.count():
+            copy.click()
+            expect(copy).to_have_text('Copied')
         page.goto('http://console.test/docs#system-map')
         expect(page).to_have_url('http://console.test/docs/system#system-map')
         page.goto('http://console.test/docs/modules/loadcoach#source')
         expect(page).to_have_url('http://console.test/docs/code/loadcoach#source')
         page.goto('http://console.test/docs/modules/loadcoach')
+        expect(page.locator('#docs-article .page-title')).to_be_visible()
         expect(page.locator('#docs-article nav[aria-label="Source modules"]')).to_have_count(0)
         page.locator('.docs-code-reference a').click()
         expect(page).to_have_url('http://console.test/docs/code/loadcoach')
@@ -66,7 +71,7 @@ def test_docs_search_navigation_history_contents_and_source_browser(desk, tmp_pa
 
 @pytest.mark.parametrize('width', [1440, 1024, 390, 320])
 @pytest.mark.parametrize('theme', ['light', 'dark'])
-def test_docs_library_reading_and_mobile_navigation(desk, tmp_path, width, theme):
+def test_docs_library_reading_on_every_screen(desk, tmp_path, width, theme):
     server, _, _ = desk
     sign_in(server, 'jordan')
     with playwright.sync_playwright() as engine:
@@ -78,42 +83,43 @@ def test_docs_library_reading_and_mobile_navigation(desk, tmp_path, width, theme
         for address in ('/docs', '/docs/system', '/docs/api/openai', '/docs/operations/installation', '/docs/web-app/chat', '/docs/web-app/image-extraction', '/docs/data/backups', '/docs/code/loadcoach'):
             response = page.goto('http://console.test' + address)
             assert response.status == 200
+            expect(page.locator('main h1:visible')).to_have_count(1)
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (address, width, theme)
-            assert page.locator('main h1:visible').count() == 1
             ids = page.locator('[id]').evaluate_all('(nodes) => nodes.map(node => node.id)')
             assert len(ids) == len(set(ids)), address
+        expect(page.get_by_role('navigation', name='Related topics').get_by_role('link', name='Overview')).to_be_visible()
         page.goto('http://console.test/docs')
-        if width <= 390:
-            page.locator('#mobile-menu-toggle').click()
-            page.locator('#mobile-navigation').get_by_role('link', name='Code references', exact=True).click()
-            expect(page.locator('#docs-article .page-title')).to_have_text('Code references')
-        page.goto('http://console.test/docs')
+        expect(page.locator('.library-category').first).to_be_visible()
         page.screenshot(path=str(tmp_path / f'docs-library-{width}-{theme}.png'), full_page=True)
         page.locator('#docs-query').fill('not-a-real-document-needle')
         expect(page.locator('#docs-search-empty')).to_be_visible(timeout=15000)  # a search under full-suite load, as above
         page.keyboard.press('Escape')
         expect(page.locator('#docs-query')).to_have_value('')
         expect(page.locator('.docs-hero')).to_be_visible()
+        page.locator('main').click(position={'x': 5, 'y': 5})
+        page.keyboard.press('/')
+        expect(page.locator('#docs-query')).to_be_focused()
         assert not errors
         browser.close()
 
 
-def test_docs_search_and_reading_work_without_javascript(desk):
+def test_docs_for_an_account_without_administration(desk):
     server, _, _ = desk
     sign_in(server, 'pat')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        page.context.set_extra_http_headers({})
-        # Disable execution after context creation; request routing still uses the isolated test app.
-        session = page.context.new_cdp_session(page)
-        session.send('Emulation.setScriptExecutionDisabled', {'value': True})
         page.goto('http://console.test/docs')
         expect(page.locator('.library-category')).to_have_count(2)
+        expect(page.get_by_role('link', name='Run your installation')).to_have_count(0)
+        modes = page.get_by_role('navigation', name='Documentation mode')
+        expect(modes.get_by_role('link', name='Ask', exact=True)).to_have_count(0)
+        expect(page.get_by_text('Ask needs tool access. Search is available to this account.')).to_be_visible()
+        expect(modes.get_by_role('link', name='Gaps', exact=True)).to_have_count(0)
         page.locator('#docs-query').fill('Shift+Enter')
-        page.locator('#docs-search button[type=submit]').click()
         page.locator('#docs-results-list a[href="/docs/web-app/chat"]').click()
         expect(page.locator('#docs-article')).to_contain_text('Shift+Enter adds a line')
         expect(page.locator('a[href="/docs/code"]')).to_have_count(0)
+        expect(page.get_by_role('link', name='Explore the Web app guides →')).to_be_visible()
         browser.close()
 
 
@@ -122,21 +128,20 @@ def test_docs_live_search_recovers_from_an_unavailable_response(desk):
     sign_in(server, 'pat')
     offline = {'value': True}
     def capture(route, path):
-        if offline['value'] and path.startswith('/docs?') and 'part=search' in path:
-            route.fulfill(status=503, content_type='text/plain', body='Unavailable')
+        if offline['value'] and path.startswith('/api/v1/docs?') and 'q=' in path:
+            route.fulfill(status=503, content_type='application/json', body=json.dumps({'error': {'code': 'dependency_unavailable', 'message': 'Unavailable'}}))
             return True
         return False
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server, capture=capture)
         page.goto('http://console.test/docs')
         page.locator('#docs-query').fill('Shift+Enter')
-        expect(page.locator('#docs-result-count')).to_contain_text('Press Search to retry')
+        expect(page.locator('#docs-result-count')).to_contain_text('Press Search to retry', timeout=15000)
         expect(page.locator('#docs-search')).not_to_have_attribute('aria-busy', 'true')
         offline['value'] = False
         page.locator('#docs-search button[type=submit]').click()
         expect(page.locator('#docs-results-list a[href="/docs/web-app/chat"]')).to_be_visible()
         page.keyboard.press('Escape')
-        expect(page.locator('#docs-search')).not_to_have_attribute('aria-busy', 'true')
         expect(page.locator('.docs-hero')).to_be_visible()
         browser.close()
 
@@ -154,11 +159,13 @@ def test_ask_citations_tab_draft_history_gaps_and_failures(help_desk, width, the
         page.on('pageerror', lambda problem: errors.append(str(problem)))
         page.goto('http://console.test/docs/ask')
         expect(page.get_by_role('heading', name='Ask Documentation', exact=True)).to_be_visible()
+        expect(page.get_by_role('navigation', name='Documentation mode').get_by_role('link', name='Gaps', exact=True)).to_be_visible()
         page.locator('#docs-question').fill('Shift+Enter')
+        page.wait_for_timeout(100)
         page.reload()
         expect(page.locator('#docs-question')).to_have_value('Shift+Enter')
         page.locator('#docs-ask-form button[type=submit]').click()
-        expect(page.locator('#docs-answer')).to_contain_text('Sources')
+        expect(page.locator('#docs-answer')).to_contain_text('Sources', timeout=15000)  # a model loop under full-suite load
         expect(page.locator('#docs-answer a[href^="/docs/"][href*="#"]')).to_have_count(2)
         expect(page.locator('#docs-question')).to_have_value('')
         page.reload()
@@ -175,6 +182,7 @@ def test_ask_citations_tab_draft_history_gaps_and_failures(help_desk, width, the
         page.locator('#docs-question').fill('chat')
         page.locator('#docs-ask-form button[type=submit]').click()
         expect(page.locator('#docs-answer')).to_contain_text('ToolLocker is not answering')
+        expect(page.locator('#docs-question')).to_have_value('chat')  # a failed question stays to try again
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         gaps.record('<img src=x onerror=alert(1)> How do lunar jobs work?')
         page.goto('http://console.test/docs/gaps')
@@ -187,19 +195,14 @@ def test_ask_citations_tab_draft_history_gaps_and_failures(help_desk, width, the
         browser.close()
 
 
-def test_ask_native_post_works_without_javascript(help_desk):
-    server, _, users, _, _ = help_desk
+def test_ask_without_the_help_role_says_how_to_set_it_up(help_desk):
+    server, _, _, rig, _ = help_desk
+    rig.configured = False
     sign_in(server, 'pat')
     with playwright.sync_playwright() as engine:
         browser, page = browser_context(engine, server)
-        session = page.context.new_cdp_session(page)
-        session.send('Emulation.setScriptExecutionDisabled', {'value': True})
         page.goto('http://console.test/docs/ask')
-        page.locator('#docs-question').fill('Shift+Enter')
-        page.locator('#docs-ask-form button[type=submit]').click()
-        expect(page.locator('#docs-answer')).to_contain_text('Sources')
-        assert 'use-tools' in users.by_name('pat').group.can
-        page.locator('[data-docs-new]').click()
-        expect(page.locator('#docs-question')).to_have_value('')
-        expect(page.locator('#docs-answer')).not_to_contain_text('Sources')
+        expect(page.get_by_text('The docs-help role is not configured')).to_be_visible()
+        expect(page.locator('main')).to_contain_text('Ask an administrator to configure the docs-help role in Roles.')
+        expect(page.get_by_role('navigation', name='Documentation mode').get_by_role('link', name='Gaps', exact=True)).to_have_count(0)
         browser.close()

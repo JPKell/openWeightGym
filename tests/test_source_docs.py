@@ -7,6 +7,7 @@ import pytest
 
 from weightroom import system_docs
 from test_weightroom import desk, sign_in  # noqa: F401
+from test_docs_library import article
 
 
 def test_production_definitions_have_docstrings():
@@ -31,15 +32,15 @@ def test_toollocker_setup_guide_is_available_without_compute_and_stays_private(d
     switch.off = True
     assert browser.get('/tools').status_code == 200  # the React page, which links the guide:
     assert 'href="/docs/modules/toollocker"' in (Path(__file__).parents[1] / 'web/src/pages/Tools.tsx').read_text()
-    response = browser.get('/docs/modules/toollocker')
-    assert response.status_code == 200
+    assert browser.get('/docs/modules/toollocker').status_code in (200, 503)  # the React app, or its missing build
+    shown = article(browser, '/docs/modules/toollocker')
     for anchor in ('requirements', 'install-toollocker-on-the-control-node', 'verify-the-connection', 'add-a-python-tool', 'troubleshooting'):
-        assert f'href="#{anchor}"' in response.text and f'id="{anchor}"' in response.text
+        assert f'href="#{anchor}"' in shown and f'id="{anchor}"' in shown
     for instruction in ('keep_console_settings_on_front', 'toollocker_url', 'install-suite.sh --services toollocker',
                         'restart toollocker.service', 'example__greet'):
-        assert instruction in response.text
+        assert instruction in shown
     sign_in(browser, 'pat')
-    guide = browser.get('/docs/web-app/tools').text
+    guide = article(browser, '/docs/web-app/tools')
     assert 'id="tools"' in guide and 'http://testserver:8443/mcp' in guide
     assert 'href="/docs/modules/toollocker"' not in guide
     assert browser.get('/docs/modules/toollocker').status_code == 403
@@ -82,11 +83,10 @@ def test_source_docs_require_admin_and_reject_unknown_files(desk):
     sign_in(browser, 'jordan')
     moved = browser.get('/docs/accounts?module=loadcoach/users.py', follow_redirects=False)  # a link from before the docs had sections
     assert moved.status_code == 308 and moved.headers['location'] == '/docs/system/accounts?module=loadcoach/users.py'
-    response = browser.get('/docs/system/accounts?module=loadcoach/users.py')
-    assert response.status_code == 200
-    assert 'Users.sign_in' in response.text and 'deliberately slow, salted hash' in response.text
-    assert response.headers['cache-control'] == 'no-store'
-    assert browser.get('/docs/system/accounts?module=../../.env').status_code == 404
+    shown = article(browser, '/docs/system/accounts?module=loadcoach/users.py')
+    assert 'Users.sign_in' in shown and 'deliberately slow, salted hash' in shown
+    assert browser.get('/api/v1/docs/code/accounts?module=loadcoach/users.py').headers['cache-control'] == 'no-store'
+    assert browser.get('/api/v1/docs/code/accounts', params={'module': '../../.env'}).status_code == 404
     assert browser.get('/docs/system/nope').status_code == 404 and browser.get('/docs/nope/models').status_code == 404
 
 
@@ -99,10 +99,10 @@ def test_docstring_html_is_escaped(desk, monkeypatch):
             'definitions': [{'name': 'example', 'line': 1, 'kind': 'def', 'signature': '()', 'doc': '<img onerror="bad()">'}]}})
     monkeypatch.setattr('weightroom.app.api_reference', lambda *args: [{'path': 'example.py', 'rows': [{'method': 'GET', 'path': '/<script>bad()</script>',
             'summary': '<img onerror="bad()">', 'headers': ['<script>bad()</script>']}]}])
-    text = browser.get('/docs/system/accounts?module=example.py').text
+    text = article(browser, '/docs/system/accounts?module=example.py')
     assert '&lt;script&gt;bad()&lt;/script&gt;' in text
     assert '<img onerror="bad()">' not in text
-    api = browser.get('/docs/api/custom').text
+    api = article(browser, '/docs/api/custom')
     assert '&lt;script&gt;bad()&lt;/script&gt;' in api
     assert '<script>bad()</script>' not in api and '<img onerror="bad()">' not in api
 
@@ -123,9 +123,8 @@ def test_identity_portability_reference_and_backup_guidance_are_admin_only(desk)
     """Offline credential tools have source guidance, never a raw-credential web route."""
     browser, _, _ = desk
     sign_in(browser, 'jordan')
-    response = browser.get('/docs/system/accounts?module=loadcoach/identity_bundle.py')
-    assert response.status_code == 200
-    assert 'restore' in response.text and 'AES-256-GCM' in response.text
+    shown = article(browser, '/docs/system/accounts?module=loadcoach/identity_bundle.py')
+    assert 'restore' in shown and 'AES-256-GCM' in shown
     assert browser.get('/backups').status_code == 200
     # The Backups page's identity guidance (web/src/pages/Backups.tsx) names the offline tool.
     assert 'suite-identity' in (Path(__file__).parents[1] / 'web/src/pages/Backups.tsx').read_text()
@@ -168,10 +167,10 @@ def test_api_page_lists_compatibility_gaps_custom_routes_and_scoped_headers(desk
     sign_in(browser, 'pat')
     assert browser.get('/docs/api').status_code == 403
     sign_in(browser, 'jordan')
-    assert 'href="/docs/api"' in browser.get('/docs').text
-    pages = [browser.get('/docs/api' + part) for part in ('', '/openai', '/custom', '/headers')]
+    assert '/docs/api' in [one['url'] for one in browser.get('/api/v1/docs').json()['sections']]
+    pages = [browser.get('/api/v1/docs/api' + part) for part in ('', '/openai', '/custom', '/headers')]
     assert all(page.status_code == 200 and page.headers['cache-control'] == 'no-store' for page in pages)
-    response = type('Pages', (), {'text': ''.join(page.text for page in pages)})
+    response = type('Pages', (), {'text': ''.join(page.json()['article_html'] for page in pages)})
     for text in ('Implemented OpenAI endpoints', 'Not implemented by openWeightGym', '/v1/chat/completions',
                  '/v1/responses', 'backend-dependent passthrough', 'purpose=batch',
                  '/v1/audio/generations', '/v1/audio/diarizations', '/turnstile/models/install',
@@ -180,8 +179,8 @@ def test_api_page_lists_compatibility_gaps_custom_routes_and_scoped_headers(desk
                  'X-LoadCoach-Require-Model-ID', 'X-LoadCoach-Task', 'X-ToolLocker-Sets', 'X-Twilio-Signature',
                  'X-Suite-Application', 'X-Suite-Session-Mode', 'Idempotency-Key'):
         assert text in response.text, text
-    assert browser.get('/docs/api/source?module=../../settings/voice.toml').status_code == 404
-    assert browser.get('/docs/api/source?module=turnstile/app.py').status_code == 200
+    assert browser.get('/api/v1/docs/code/api', params={'module': '../../settings/voice.toml'}).status_code == 404
+    assert 'turnstile/app.py' in article(browser, '/docs/api/source?module=turnstile/app.py')
     assert system_docs.api_headers('loadcoach/app.py', '/loadcoach/settings', 'GET') == ()
     assert 'X-LoadCoach-Lock' in system_docs.api_headers('loadcoach/app.py', '/loadcoach/facts', 'GET')
     assert 'X-LoadCoach-Task' in system_docs.api_headers('loadcoach/tasks.py', '/loadcoach/tasks/{number}/probe', 'POST')
