@@ -131,8 +131,7 @@ def test_templates_use_shared_components():
             # Mask Jinja before checking class tokens, including conditional attributes.
             markup = re.sub(r'{{.*?}}|{%.*?%}|{#.*?#}', 'template', source, flags=re.S)
             classes = re.findall(r'<[^>]+\bclass=["\']([^"\']*)["\']', markup)
-            if path.name != 'kpi_parts.html':
-                assert not any({'kpi-row', 'kpi', 'kpi-value'} & set(value.split()) for value in classes), path
+            assert not any({'kpi-row', 'kpi', 'kpi-value'} & set(value.split()) for value in classes), path
             assert not any('alert' in value.split() for value in classes), path
             assert not re.search(r'<details\b[^>]*class=["\']more["\']', markup), path
             if path.name != 'navigation_parts.html':

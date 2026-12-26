@@ -1,5 +1,0 @@
-{# Where machine-file values are inspected: Machine configuration is the React console's page (phase 11). #}
-{% from 'parts.html' import card %}
-{% call card('Machine configuration', false, 'machine-values') %}
-<p class="mb-0">Listeners, paths and other machine-file values are read-only. <a href="/settings/machine{% if selected_machine|default('') %}?machine={{ selected_machine|urlencode }}{% endif %}">Inspect machine configuration{% if selected_machine|default('') %} for {{ selected_machine }}{% endif %}</a>.</p>
-{% endcall %}

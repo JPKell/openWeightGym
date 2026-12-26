@@ -185,7 +185,6 @@ scripts/export-igen-flux2.py
 scripts/install-classifier-tools.py
 scripts/install-sdcpp.py
 scripts/install-suite-support.py
-scripts/preview-voice-designs.py
 scripts/prune-frontdesk.py
 scripts/qualify-observability.py
 scripts/qualify-soundroom.py
@@ -516,7 +515,6 @@ tests/test_video_store.py
 tests/test_voice_admin.py
 tests/test_voice_admin_workspace.py
 tests/test_voice_browser.py
-tests/test_voice_designs.py
 tests/test_voice_desktop.py
 tests/test_voice_echo.py
 tests/test_voice_gateway.py
