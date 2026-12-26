@@ -379,10 +379,11 @@ def test_audio_pages_assets_sharing_and_voices_require_identity_origin_and_conse
     browser, switch, users = desk
     assert browser.get("/chat/music", follow_redirects=False).status_code == 303
     sign_in(browser, "jordan")
-    for path, title in (("/chat/music", "Music"), ("/chat/sounds", "Sounds"), ("/chat/speech", "Voice generation"), ("/chat/transcribe", "Transcribe"),
+    for path, title in (("/chat/music", "Music"), ("/chat/sounds", "Sounds"), ("/chat/speech", "Voice generation"),
                         ("/account/audio", "Download format")):
         answer = browser.get(path)
         assert answer.status_code == 200 and title in answer.text, path
+    assert browser.get("/chat/transcribe").status_code == 200  # the React console's page
     assert browser.get("/soundroom-static/music.js").status_code == 200
     # Audio models is a React console page; its start payload comes from the console API.
     assert browser.get("/models/audio").status_code == 200
@@ -781,3 +782,14 @@ def test_audio_capture_counts_streamed_or_whole_audio_without_keeping_it():
     text.feed(b'{"text": "Hello"}')
     text.snapshot()
     assert text.outcome() == "success"
+
+
+def test_audio_proxy_refuses_in_the_suite_shape_and_state_says_defaults_and_limit(desk):
+    """The React audio pages read refusals' codes, the default models and the upload limit from the proxy."""
+    browser, _, _ = desk
+    sign_in(browser, "jordan")
+    refused = browser.get("/soundroom-api/settings")
+    assert refused.status_code == 404 and refused.json()["error"]["code"] == "not_found"
+    state = browser.get("/soundroom-api/state?kinds=recording")
+    assert state.status_code == 200, state.text
+    assert set(state.json()["defaults"]) >= {"transcription", "speech"} and state.json()["upload_mib"] > 0

@@ -17,7 +17,7 @@ def test_browser_tests_are_marked_by_what_they_reach():
     # In its body, through a fixture and through a helper of the same module.
     assert 'test_ledger_fits_themes_dialogs_and_retains_filters_during_refresh' in browser
     assert 'test_models_list_leads_and_add_explains_disabled_state' in browser
-    assert 'test_video_surfaces_share_console_controls_and_fit[light-1440]' in browser
+    assert 'test_all_console_pages_share_sizes_and_fit[light-harbour-1440-0]' in browser
     # Plain tests in the same files are not.
     assert 'test_filters_export_pagination_and_permissions_use_real_records' not in browser
     assert 'test_templates_use_shared_components' not in browser

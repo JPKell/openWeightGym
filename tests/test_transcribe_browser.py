@@ -30,9 +30,9 @@ def test_transcribe_requires_identity_and_navigation_distinguishes_chat_modes(de
     speech = server.get('/chat/speech').text
     assert 'Voice generation' in speech and 'Spoken chat' not in speech
     assert 'sc-open' not in speech and 'tr-model' not in speech
-    transcript = server.get('/chat/transcribe').text
-    assert 'tr-model' in transcript and 'sr-generate' not in transcript
-    assert 'speech.js?' not in transcript and 'music.js?' not in transcript
+    transcript = server.get('/chat/transcribe')
+    assert transcript.status_code in (200, 503)  # the React console's page (503 without a build)
+    assert 'speech.js?' not in transcript.text and 'music.js?' not in transcript.text
 
 
 def test_transcription_upload_options_copy_and_all_exports(desk, tmp_path):
@@ -69,7 +69,8 @@ def test_transcription_upload_options_copy_and_all_exports(desk, tmp_path):
         assert uploaded == [{'b64_audio': base64.b64encode(content).decode(), 'filename': 'meeting.wav', 'kind': 'recording'}]
         page.locator('#tr-diarize').select_option('speakers')
         page.locator('#tr-language').fill('en')
-        page.locator('#tr-go').click()
+        with page.expect_response(lambda response: response.url.endswith('/soundroom-api/transcribe')):
+            page.locator('#tr-go').click()
         playwright.expect(page.locator('#tr-result')).to_contain_text(result['text'])
         assert not page.locator('#tr-result b').count()
         assert transcribed == [{'asset': recording['id'], 'model': 'preferred', 'diarization_model': 'speakers', 'language': 'en', 'translate': False}]
@@ -103,7 +104,7 @@ def test_failed_transcription_keeps_the_saved_transcript_and_can_retry(desk):
 
     def capture(route, path):
         if path == '/soundroom-api/transcribe':
-            route.fulfill(status=503, content_type='application/json', body='{"error":{"message":"Transcription model unavailable"}}')
+            route.fulfill(status=503, content_type='application/json', body='{"error":{"code":"dependency_unavailable","message":"Transcription model unavailable"}}')
             return True
         return fallback(route, path)
 

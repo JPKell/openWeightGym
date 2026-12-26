@@ -5027,7 +5027,7 @@
    "method": "DELETE",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:112",
+   "source": "soundroom/ui.py:108",
    "abilities": [
     "unlogged"
    ],
@@ -5099,7 +5099,7 @@
    "method": "GET",
    "path": "/account/audio",
    "handler": "routes.<locals>.preferences",
-   "source": "soundroom/ui.py:41",
+   "source": "soundroom/ui.py:37",
    "abilities": [],
    "returns": [
     "page"
@@ -5251,7 +5251,7 @@
    "method": "GET",
    "path": "/api/v1/audio-models",
    "handler": "routes.<locals>.models_api",
-   "source": "soundroom/ui.py:99",
+   "source": "soundroom/ui.py:95",
    "abilities": [
     "manage-models"
    ],
@@ -5955,7 +5955,7 @@
    "method": "GET",
    "path": "/api/v1/system/audio",
    "handler": "routes.<locals>.system_api",
-   "source": "soundroom/ui.py:47",
+   "source": "soundroom/ui.py:43",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -6362,8 +6362,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/chat/transcribe",
-   "handler": "routes.<locals>.transcribe",
-   "source": "soundroom/ui.py:37",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6714",
    "abilities": [],
    "returns": [
     "page"
@@ -7519,7 +7519,7 @@
    "method": "GET",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:112",
+   "source": "soundroom/ui.py:108",
    "abilities": [
     "unlogged"
    ],
@@ -7532,7 +7532,7 @@
    "method": "GET",
    "path": "/soundroom-installations",
    "handler": "routes.<locals>.installations",
-   "source": "soundroom/ui.py:174",
+   "source": "soundroom/ui.py:178",
    "abilities": [
     "manage-models"
    ],
@@ -7545,7 +7545,7 @@
    "method": "GET",
    "path": "/soundroom-models",
    "handler": "routes.<locals>.inventory",
-   "source": "soundroom/ui.py:152",
+   "source": "soundroom/ui.py:156",
    "abilities": [
     "manage-models"
    ],
@@ -9359,7 +9359,7 @@
    "method": "POST",
    "path": "/soundroom-api/{action:path}",
    "handler": "routes.<locals>.proxy",
-   "source": "soundroom/ui.py:112",
+   "source": "soundroom/ui.py:108",
    "abilities": [
     "unlogged"
    ],
@@ -9372,7 +9372,7 @@
    "method": "POST",
    "path": "/soundroom-models",
    "handler": "routes.<locals>.model_save",
-   "source": "soundroom/ui.py:192",
+   "source": "soundroom/ui.py:196",
    "abilities": [
     "manage-models"
    ],

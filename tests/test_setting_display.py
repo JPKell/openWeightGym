@@ -54,8 +54,9 @@ def test_all_audio_defaults_reach_new_page_requests_without_restart(desk):
     chosen = {kind: 'catalogue-' + kind for kind in ('lyrics', 'music', 'sound', 'speech', 'transcription')}
     response = browser.post('/api/v1/settings/weightroom', json={'values': {'audio_' + kind + '_model': '"' + value + '"' for kind, value in chosen.items()}})
     assert response.status_code == 200, response.text
-    for path in ('/chat/music', '/chat/sounds', '/chat/speech', '/chat/transcribe'):
+    for path in ('/chat/music', '/chat/sounds', '/chat/speech'):
         assert audio_defaults(browser.get(path).text) == chosen
+    assert browser.get('/soundroom-api/state?kinds=recording').json()['defaults'] == chosen  # the React audio pages read them here
     for kind in chosen:
         assert browser.post('/settings/weightroom', data={'reset': 'audio_' + kind + '_model'}).status_code == 200
     assert audio_defaults(browser.get('/chat/music').text) == {

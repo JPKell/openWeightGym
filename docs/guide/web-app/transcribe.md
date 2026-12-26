@@ -22,6 +22,7 @@ Turn recorded speech into text using a permitted listening model.
 | **Who spoke when** | Add a compatible diarization model to identify speaker turns. |
 | **txt**, **json** | Export plain text or structured transcript data. |
 | **srt**, **vtt** | Export subtitles when real segment timings are available. |
+| **Recordings** | Choose an earlier recording to play it and see its latest transcript. |
 | **Load older recordings** | Page through retained recordings. |
 
 ## Limits and troubleshooting

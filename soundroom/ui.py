@@ -34,10 +34,6 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
         """Render private voice generation and the saved voice library."""
         return page(request, "soundroom_speech.html", person, mode="speech", audio=defaults())
 
-    async def transcribe(request, person):
-        """Render the independent authenticated transcription workspace."""
-        return page(request, "soundroom_transcribe.html", person, audio=defaults())
-
     async def preferences(request, person):
         """Render the person's own audio choices."""
         return page(request, "soundroom_preferences.html", person)
@@ -115,7 +111,7 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
         if request.method not in ("GET", "HEAD"):
             origin = request.headers.get("origin")
             if origin and urlsplit(origin).netloc != request.headers.get("host"):
-                return JSONResponse({"error": {"message": "Use this site's own audio page."}}, 403)
+                return suite_errors.refusal(403, "Use this site's own audio page.")
         # Explicit shapes keep this proxy from becoming a general management API.
         parts = action.split("/")
         permitted = ((action in ("state", "preferences") and request.method == "GET") or
@@ -125,7 +121,7 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
                      (len(parts) == 3 and parts[0] == "voices" and parts[2] == "share" and request.method == "POST") or
                      (len(parts) == 3 and parts[0] == "assets" and parts[2] == "content" and request.method in ("GET", "HEAD")))
         if not permitted:
-            return JSONResponse({"error": {"message": "Unknown audio operation."}}, 404)
+            return suite_errors.refusal(404, "Unknown audio operation.")
         more = {}
         if len(parts) == 3 and parts[0] == 'assets' and parts[2] == 'content' and request.headers.get('range'):
             more['headers'] = {'range': request.headers['range']}
@@ -133,10 +129,10 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
             try:
                 more["json"] = await Front.read_json(request, content_limits.for_user(person))
             except (ValueError, TypeError) as problem:
-                return JSONResponse({"error": {"message": str(problem)}}, 400)
+                return suite_errors.refusal(400, str(problem))
             if more["json"].get("temporary"):
                 if "unlogged" not in person.can:
-                    return JSONResponse({"error": {"message": "Your account may not use no-log audio."}}, 403)
+                    return suite_errors.refusal(403, "Your account may not use no-log audio.")
                 observation.silence()
         if action == 'transcribe':
             # Native recognition and translation outlast the console's short management timeout.
@@ -144,6 +140,14 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
         answer = await ask(request.method, "/soundroom/" + action, person.key, params=dict(request.query_params), **more)
         if answer.headers.get("x-suite-audio-temporary") == "1":
             observation.silence()
+        if answer.is_error and answer.headers.get("content-type", "").startswith("application/json"):
+            return suite_errors.relayed(answer)
+        if action == "state" and answer.is_success:
+            # The React audio pages read the administrator's first choices and the upload limit here.
+            from loadcoach.content_limits import value as limit
+            body = {**answer.json(), "defaults": defaults(), "upload_mib": limit(content_limits.for_user(person), "audio_upload_mib")}
+            return JSONResponse(body, headers={"cache-control": "no-store", "x-content-type-options": "nosniff",
+                                               **({"x-suite-audio-temporary": "1"} if answer.headers.get("x-suite-audio-temporary") == "1" else {})})
         headers = {key: value for key, value in answer.headers.items()
                    if key.lower() in ("content-type", "content-disposition", "content-length", "accept-ranges", "content-range", "x-suite-audio-temporary")}
         headers.update({"cache-control": "no-store", "x-content-type-options": "nosniff"})
@@ -216,7 +220,7 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
     return [Route("/chat/music", for_people(music)),
             Route("/chat/sounds", for_people(sounds)),
             Route("/chat/speech", for_people(speech)),
-            Route("/chat/transcribe", for_people(transcribe)),
+            Route("/chat/transcribe", for_people(web_page)),
             Route("/account/audio", for_people(preferences)),
             *([Route("/system/audio", for_people(web_page)), Route("/api/v1/system/audio", for_api(system_api))] if for_api and web_page else []),
             *([Route("/models/audio", for_people(web_page)), Route("/api/v1/audio-models", for_api(models_api))] if for_api and web_page else []),
