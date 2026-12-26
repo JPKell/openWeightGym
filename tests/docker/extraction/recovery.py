@@ -75,8 +75,8 @@ print(json.dumps({'gpu':subprocess.check_output(['nvidia-smi','--query-gpu=index
     feature_paths = ['weightroom/extraction.py','weightroom/extraction_store.py','weightroom/extraction_views.py',
         'turnstile/extractions.py','turnstile/responses.py','toollocker/extraction.py','toollocker/door.py',
         'turnstile/app.py','turnstile/roles.py','turnstile/accounts.py','turnstile/hosted.py',
-        'weightroom/app.py','weightroom/navigation.py','weightroom/pages/extraction.html','weightroom/pages/extraction_parts.html',
-        'weightroom/static/extraction.js','weightroom/static/extraction.css','db/schemas.py','engines/llama_cpp/adapter.py']
+        'weightroom/app.py','weightroom/navigation.py','web/src/pages/Extraction.tsx','web/src/pages/extraction/api.ts',
+        'db/schemas.py','engines/llama_cpp/adapter.py']
     evidence = {'before_crash':created,'after_restart':recovered,'explicit_retry':retried,'runtime':runtime,
                 'source_sha256':{name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in feature_paths}}
     output = ROOT/'build/extraction-live/recovery.json'

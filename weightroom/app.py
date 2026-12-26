@@ -7300,7 +7300,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             *image_routes(for_people, page, ask, model_api, platform, for_api=for_api, web_page=web_page),
             *audio_routes(for_people, page, ask, model_api, lambda: settings, platform, content_limits=content_limits,
                           for_api=for_api, web_page=web_page),
-            *extraction_routes(for_people, page, ask, content_limits),
+            *extraction_routes(for_people, web_page, ask, content_limits),
             *download_routes(for_people, typed, go, ask),
             *response_routes(for_people, for_api, web_page, page, response_store),
             *classifier_routes(for_api, ask, platform, api_base),

@@ -187,7 +187,6 @@ scripts/install-sdcpp.py
 scripts/install-suite-support.py
 scripts/preview-account-designs.py
 scripts/preview-docs-designs.py
-scripts/preview-extraction-designs.py
 scripts/preview-image-workflow-designs.py
 scripts/preview-music-designs.py
 scripts/preview-speech-designs.py
@@ -324,7 +323,6 @@ tests/test_engine_resources.py
 tests/test_engine_upgrades.py
 tests/test_evaluation_studio.py
 tests/test_extraction_browser.py
-tests/test_extraction_designs.py
 tests/test_extraction.py
 tests/test_fake_cards_in_process.py
 tests/test_file_index.py

@@ -105,3 +105,13 @@ def test_database_headroom_permission_failure_is_safe_and_actionable(monkeypatch
     with pytest.raises(operations.OperationRefused, match='filesystem permissions') as caught:
         operations.storage_headroom(None, 100)
     assert 'secret database path' not in str(caught.value)
+
+
+def test_extraction_proxy_refuses_in_the_suite_shape_and_serves_the_react_page(desk):
+    browser, _, _ = desk
+    sign_in(browser, 'jordan')
+    refused = browser.get('/chat/extraction/api/secrets')
+    assert refused.status_code == 404
+    assert refused.json()['error']['code'] == 'not_found' and refused.headers['cache-control'] == 'private, no-store'
+    page = browser.get('/chat/extraction')
+    assert page.status_code in (200, 503) and 'extraction.js' not in page.text

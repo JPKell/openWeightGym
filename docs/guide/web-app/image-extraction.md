@@ -27,11 +27,13 @@ Use a permitted vision model with JSON Schema support. Upload limits are listed 
 | **Instructions** | Add guidance; it does not replace the task's structured contract. |
 | **Field schema · JSON Schema** | For custom fields, use a closed object, require every field and allow null where information may be absent. A schema no value could match, such as `minLength` above `maxLength` or an empty `enum`, is refused before the model runs. |
 | **Preview** / **Raw output** | Compare readable output with the returned data. |
-| **Image inbox** | Keep separate settings per image; **Extract selected images** starts independent jobs. |
+| **Batch inbox** | Opens the **Image inbox** (it opens by itself when you add more than one image). Each image keeps its own settings while the page is open; **Extract selected images** starts independent jobs. |
+| **Extraction presets** | Save the current settings under a name and apply them to the shown image. |
+| **Result history** | Reopen an earlier result with the settings it was made with; **Refresh history** reloads it. |
 
 ## Limits and troubleshooting
 
-Corrections create revisions; the original model output stays available. Review may be refused if another revision was saved meanwhile: reopen the result before correcting again. CSV is offered for receipts and tables. A schema failure is an error, not a verified extraction. Check uncertain fields before relying on them.
+Corrections create revisions; the original model output stays available. Review may be refused if another revision was saved meanwhile: reopen the result before correcting again. CSV is offered for receipts and tables. A schema failure is an error, not a verified extraction. **Settings changed** means the shown result was made with earlier settings; extract again for a new result. Drafts are kept only while the page is open. Check uncertain fields before relying on them.
 
 ## Related
 

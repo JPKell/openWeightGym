@@ -132,5 +132,5 @@ def test_shared_confirmation_and_no_model_validation(workspace):
 def test_shared_header_fits_long_account_names_at_320px(workspace):
     page, _, _ = workspace
     page.set_viewport_size({'width': 320, 'height': 1000})
-    page.locator('.user-menu > summary').evaluate('element => element.textContent = "operator-with-a-long-name"')
+    page.locator('header').get_by_role('button', name=re.compile('jordan')).first.evaluate('element => element.textContent = "operator-with-a-long-name"')
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')

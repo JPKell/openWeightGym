@@ -4958,7 +4958,7 @@
    "method": "DELETE",
    "path": "/chat/extraction/api/{path:path}",
    "handler": "routes.<locals>.api",
-   "source": "weightroom/extraction_views.py:21",
+   "source": "weightroom/extraction_views.py:25",
    "abilities": [],
    "returns": [
     "JSON"
@@ -6274,8 +6274,8 @@
    "program": "weightroom",
    "method": "GET",
    "path": "/chat/extraction",
-   "handler": "routes.<locals>.workspace",
-   "source": "weightroom/extraction_views.py:17",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6714",
    "abilities": [],
    "returns": [
     "page"
@@ -6286,7 +6286,7 @@
    "method": "GET",
    "path": "/chat/extraction/api/{path:path}",
    "handler": "routes.<locals>.api",
-   "source": "weightroom/extraction_views.py:21",
+   "source": "weightroom/extraction_views.py:25",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7897,7 +7897,7 @@
    "method": "PATCH",
    "path": "/chat/extraction/api/{path:path}",
    "handler": "routes.<locals>.api",
-   "source": "weightroom/extraction_views.py:21",
+   "source": "weightroom/extraction_views.py:25",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8721,7 +8721,7 @@
    "method": "POST",
    "path": "/chat/extraction/api/{path:path}",
    "handler": "routes.<locals>.api",
-   "source": "weightroom/extraction_views.py:21",
+   "source": "weightroom/extraction_views.py:25",
    "abilities": [],
    "returns": [
     "JSON"
