@@ -24,6 +24,8 @@ Use an account with [model management](/docs/system/abilities#ability-manage-mod
 
 ## Limits and troubleshooting
 
+The model, the node and **Add audio model** (`new=1`) are kept in the address, so a view can be bookmarked. A node that does not answer keeps its last known models, marked **Node unavailable**; **Retry** reads every node again and keeps what you typed. Installation progress is checked every second until each copy is installed or has failed, without touching the form you are filling in; **Retry progress** reconnects if progress cannot be read. Leaving the page with an unfinished draft asks first.
+
 Families advertise different music, speech, transcription, translation and diarization capabilities. Choose a family matching the actual files. Required runtime components must be installed on each selected node. Review real installation progress before using the model.
 
 ## Related

@@ -80,6 +80,7 @@ loads and writes every change to both (`web/src/shell/theme.ts`), until every pa
 | Roles | `/roles` (`role`) | `web/src/pages/Roles.tsx` | `GET`/`POST /api/v1/roles` (`{do, name, models, …}`) in `weightroom/app.py` |
 | Models | `/models` (`kind`, `node`, `search`, `status`, `sort`, `install`, `add_to`, `file`, `said`) | `web/src/pages/Models.tsx` | `GET`/`POST /api/v1/models`, `GET /api/v1/models/editor`, `POST /api/v1/models/measure`, `POST /api/v1/model-installations/{id}/retry` in `weightroom/app.py` |
 | Model configuration | `/models/NAME` (`node`, `benchmark`, `said`, `failed`) | `web/src/pages/ModelConfiguration.tsx`, `web/src/pages/model-configuration/` | `GET`/`POST /api/v1/models/{name}?node=` (`part=state`; `{do, form}`) in `weightroom/app.py` |
+| Audio models | `/models/audio` (`node`, `model`, `new`) | `web/src/pages/AudioModels.tsx`, `web/src/pages/audio-models/studio.ts` | `GET /api/v1/audio-models` in `soundroom/ui.py`, with `GET`/`POST /soundroom-models?node=`, `GET /soundroom-installations` and `GET /model-files` |
 
 A moved page reads the address the Jinja page did, so links from other pages (`/log?trace=…`,
 `/log?selected=…`) and old bookmarks open the same view. Its API reads that same query string.

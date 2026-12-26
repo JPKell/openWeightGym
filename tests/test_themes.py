@@ -112,7 +112,7 @@ def test_table_headers_and_field_groups_follow_the_saved_theme(desk, width):
                 page.goto('http://console.test/account/logs')
                 page.locator('main .table thead th').first.wait_for()  # the list arrives after the page
                 header, nav, subtle = page.evaluate(read, 'main .table thead th')
-                page.goto('http://console.test/models/audio')  # a Jinja page with unit fields (audio_model_parts.html)
+                page.goto('http://console.test/models/images')  # a Jinja page with unit fields (model_form.html in the setup dialog; move again when Images moves)
                 page.locator('.input-group-text').first.wait_for(state='attached')
                 field, _, _ = page.evaluate(read, '.input-group-text')
                 colors = {'nav': nav, 'header': header, 'field': field, 'subtle': subtle}
@@ -144,7 +144,7 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
         page.on("pageerror", lambda error: errors.append(str(error)))
 
         def serve(route):
-            if route.request.url.split('?', 1)[0] == 'http://themes.test/strip/stream':
+            if route.request.url.split('?', 1)[0] in ('http://themes.test/strip/stream', 'http://themes.test/api/v1/strip/stream'):  # the React pages' strip
                 from front_helpers import serve_browser_request
                 return serve_browser_request(server, 'http://themes.test', route)
             response = server.get(route.request.url.replace("http://themes.test", ""))
@@ -203,8 +203,9 @@ def test_theme_picker_contrast_persistence_account_isolation_and_mobile(desk, tm
         page.reload()
         assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
         assert page.locator("html").get_attribute("data-bs-theme") == "light"
-        page.goto("http://themes.test/models")
-        assert page.locator("html").get_attribute("data-site-theme") == "galaxy"
+        page.goto("http://themes.test/models")  # a React console page: the suite's attributes carry the same choice
+        playwright.expect(page.locator("html")).to_have_attribute("data-theme", "galaxy")
+        playwright.expect(page.locator("html")).to_have_attribute("data-mode", "light")
 
         sign_in(server, "pat")
         page.goto("http://themes.test/account/appearance")

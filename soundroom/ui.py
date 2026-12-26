@@ -6,6 +6,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 from loadcoach import observability as observation
+from loadcoach import suite_errors
 from soundroom.front import Front
 from loadcoach.platform_services import PlatformServices
 from loadcoach.setting_catalog import entries
@@ -95,15 +96,18 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
         return JSONResponse({'section': section, 'nodes': nodes, 'may_restart': 'restart-services' in person.can},
                             headers={'cache-control': 'no-store'})
 
-    async def models(request, person):
-        """Render audio-only model management for authorized administrators."""
+    async def models_api(request, person):
+        """`GET /api/v1/audio-models`: what the React Audio models page starts from: the compute nodes (`name`, `state`,
+        `accepting_work`) and whether Platform services offer music and sound (`audio`) and voices and understanding
+        (`speech`). Each node's models come from `GET /soundroom-models?node=`, the files from `GET /model-files`, a
+        save goes to `POST /soundroom-models?node=` and install progress is `GET /soundroom-installations?install=`.
+        Needs `manage-models`."""
         if "manage-models" not in person.can:
-            return page(request, "refused.html", person, status=403, why="Your account may not manage audio models.")
+            return suite_errors.error_response(403, "forbidden", "Your account may not manage audio models.")
         answer = await ask("GET", "/turnstile/machines", person.key)
         nodes = answer.json().get("machines", []) if answer.is_success else []
-        return page(request, "soundroom_models.html", person,
-                    audio_nodes=[{key: node[key] for key in ("name", "state", "accepting_work") if key in node}
-                                 for node in nodes])
+        return JSONResponse({"nodes": [{key: node[key] for key in ("name", "state", "accepting_work", "lifecycle") if key in node} for node in nodes],
+                             "audio": services().audio, "speech": services().speech}, headers={"cache-control": "no-store"})
 
     async def proxy(request, person):
         """Forward only allowlisted audio operations using the current server-side session."""
@@ -148,10 +152,10 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
     async def inventory(request, person):
         """The selected node's audio models, runtime availability and pinned catalogue."""
         if "manage-models" not in person.can:
-            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+            return suite_errors.refusal(403, "Model management is required.")
         answer = await model_api(request, person, "GET", "/loadcoach/models")
         if answer.is_error:
-            return Response(answer.content, answer.status_code, media_type="application/json")
+            return suite_errors.relayed(answer)
         value = answer.json()
         value['cards'] = value.get('engine_cards', {}).get('audiocpp', value.get('cards', []))
         value["models"] = [one for one in value["models"] if one.get("engine") in ("audiocpp", "whispercpp")]
@@ -170,15 +174,15 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
     async def installations(request, person):
         """Report the requested installation jobs without leaving the Audio studio."""
         if "manage-models" not in person.can:
-            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+            return suite_errors.refusal(403, "Model management is required.")
         wanted = set(request.query_params.getlist('install'))
         if len(wanted) > 1000:
-            return JSONResponse({"error": {"message": "Too many installation jobs."}}, 400)
+            return suite_errors.refusal(400, "Too many installation jobs.")
         if not wanted:
             return JSONResponse({"installations": []})
         answer = await ask('GET', '/turnstile/artifacts/distributions', person.key)
         if answer.is_error:
-            return Response(answer.content, answer.status_code, media_type="application/json")
+            return suite_errors.relayed(answer)
         fields = {'id', 'name', 'machine', 'state', 'file', 'done', 'of', 'why'}
         jobs = [{key: value for key, value in job.items() if key in fields}
                 for job in answer.json().get('distributions', [])
@@ -188,14 +192,14 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
     async def model_save(request, person):
         """Validate the audio envelope before updating the selected compute node."""
         if "manage-models" not in person.can:
-            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+            return suite_errors.refusal(403, "Model management is required.")
         try:
             body = await Front.read_json(request, content_limits.for_user(person))
             name, settings = body["name"], body["settings"]
             if not isinstance(name, str) or not isinstance(settings, dict) or settings.get("engine") not in ("audiocpp", "whispercpp"):
                 raise ValueError("Choose an audio model name and settings.")
             if not services().model_enabled(settings):
-                return JSONResponse({'error': {'message': 'This audio task is disabled in Platform services.'}}, 403)
+                return suite_errors.refusal(403, 'This audio task is disabled in Platform services.')
             destinations = body.get('machines')
             if destinations is not None and (not body.get('new') or not isinstance(destinations, list) or not destinations
                 or len(destinations) > 100 or any(not isinstance(node, str) or not node.strip() for node in destinations)):
@@ -203,11 +207,11 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
             if destinations is not None:
                 destinations = list(dict.fromkeys(destinations))
         except (ValueError, KeyError, TypeError) as problem:
-            return JSONResponse({"error": {"message": str(problem)}}, 400)
+            return suite_errors.refusal(400, str(problem))
         answer = await model_api(request, person, "POST", "/loadcoach/models/" + quote(name, safe="/:"),
                                  json=settings, params={"new": "1"} if body.get("new") else {},
                                  prepare_files=bool(body.get("new")), source_machine=body.get("source_machine", ""), machines=destinations)
-        return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control": "no-store"})
+        return suite_errors.relayed(answer)
 
     return [Route("/chat/music", for_people(music)),
             Route("/chat/sounds", for_people(sounds)),
@@ -215,7 +219,7 @@ def routes(for_people, page, ask, model_api, settings=None, platform=None, conte
             Route("/chat/transcribe", for_people(transcribe)),
             Route("/account/audio", for_people(preferences)),
             *([Route("/system/audio", for_people(web_page)), Route("/api/v1/system/audio", for_api(system_api))] if for_api and web_page else []),
-            Route("/models/audio", for_people(models)),
+            *([Route("/models/audio", for_people(web_page)), Route("/api/v1/audio-models", for_api(models_api))] if for_api and web_page else []),
             Route("/soundroom-models", for_people(inventory)),
             Route("/soundroom-models", for_people(model_save), methods=["POST"]),
             Route("/soundroom-installations", for_people(installations)),

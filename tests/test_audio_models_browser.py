@@ -1,8 +1,7 @@
-"""Live Audio studio contracts over isolated apps and node-scoped mock inventories."""
+"""Live Audio studio contracts (the React page, web/src/pages/AudioModels.tsx) over isolated apps and node-scoped mock inventories."""
 
 import copy
 import json
-import re
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -46,15 +45,12 @@ def studio(desk):
 
     def capture(route, path):
         parsed = urlsplit(path)
-        if parsed.path == '/models/audio':
-            html = server.get(path).text
-            html = re.sub(r'(<script type="application/json" id="am-nodes">).*?(</script>)',
-                          lambda match:match[1]+json.dumps(nodes)+match[2],html,flags=re.S)
-            route.fulfill(content_type='text/html',body=html)
+        if parsed.path == '/api/v1/audio-models':  # the compute nodes the page starts from; Platform services stay real
+            route.fulfill(content_type='application/json',body=json.dumps({**server.get('/api/v1/audio-models').json(),'nodes':nodes}))
             return True
         if parsed.path == '/model-files':
             route.fulfill(status=503 if state['file_error'] else 200,content_type='application/json',
-                          body=json.dumps({'error':{'message':'File scan unavailable'}} if state['file_error'] else {'nodes':state['files']}))
+                          body=json.dumps({'error':{'code':'dependency_unavailable','message':'File scan unavailable'}} if state['file_error'] else {'nodes':state['files']}))
             return True
         if parsed.path == '/soundroom-installations':
             jobs=[]
@@ -67,14 +63,14 @@ def studio(desk):
                     inventories[target].append(dict(name=body['name'],**copy.deepcopy(body['settings'])))
                 jobs.append(job)
             route.fulfill(status=503 if state['progress_error'] else 200,content_type='application/json',
-                          body=json.dumps({'error':{'message':'Progress temporarily unavailable'}} if state['progress_error'] else {'installations':jobs}))
+                          body=json.dumps({'error':{'code':'dependency_unavailable','message':'Progress temporarily unavailable'}} if state['progress_error'] else {'installations':jobs}))
             return True
         if parsed.path == '/soundroom-models':
             node = parse_qs(parsed.query).get('node',[''])[0]
             state['requests'].append(node)
             assert node in state['inventories'], 'Every request must explicitly name its compute node.'
             if node in state['failed']:
-                route.fulfill(status=503,content_type='application/json',body='{"error":{"message":"Offline"}}')
+                route.fulfill(status=503,content_type='application/json',body='{"error":{"code":"dependency_unavailable","message":"Offline"}}')
                 return True
             if route.request.method == 'POST':
                 body = route.request.post_data_json

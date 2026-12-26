@@ -379,11 +379,14 @@ def test_audio_pages_assets_sharing_and_voices_require_identity_origin_and_conse
     browser, switch, users = desk
     assert browser.get("/chat/music", follow_redirects=False).status_code == 303
     sign_in(browser, "jordan")
-    for path, title in (("/chat/music", "Music"), ("/chat/sounds", "Sounds"), ("/chat/speech", "Voice generation"), ("/chat/transcribe", "Transcribe"), ("/models/audio", "Audio models"),
+    for path, title in (("/chat/music", "Music"), ("/chat/sounds", "Sounds"), ("/chat/speech", "Voice generation"), ("/chat/transcribe", "Transcribe"),
                         ("/account/audio", "Download format")):
         answer = browser.get(path)
         assert answer.status_code == 200 and title in answer.text, path
     assert browser.get("/soundroom-static/music.js").status_code == 200
+    # Audio models is a React console page; its start payload comes from the console API.
+    assert browser.get("/models/audio").status_code == 200
+    assert set(browser.get("/api/v1/audio-models").json()) == {"nodes", "audio", "speech"}
     # Reported defaults are editable and apply to the next page request in this app.
     assert browser.get("/system/audio").status_code == 200 and browser.get("/api/v1/system/audio").json()["section"]["key"] == "default-models"
     saved = browser.post("/api/v1/settings/weightroom", json={"values": {"audio_lyrics_model": '"writer-model"'}})

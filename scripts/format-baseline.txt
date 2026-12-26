@@ -186,7 +186,6 @@ scripts/install-classifier-tools.py
 scripts/install-sdcpp.py
 scripts/install-suite-support.py
 scripts/preview-account-designs.py
-scripts/preview-audio-designs.py
 scripts/preview-benchmark-designs.py
 scripts/preview-benchmark-manage-designs.py
 scripts/preview-benchmark-run-designs.py

@@ -127,10 +127,11 @@ def test_audio_task_filters_follow_independent_speech_and_generation_choices(des
     server, _, _ = desk
     sign_in(server, 'jordan')
     assert save_services(server, allow_speech=speech, allow_audio_generation=audio).status_code == 200
-    studio = server.get('/models/audio')
+    assert server.get('/models/audio').status_code == 200
+    # The React page offers music and sound tasks for `audio` and voice and understanding for `speech`.
+    studio = server.get('/api/v1/audio-models')
     assert studio.status_code == 200
-    for task, enabled in [('music', audio), ('sound', audio), ('voice', speech), ('understand', speech)]:
-        assert (f'data-audio-task="{task}"' in studio.text) == enabled
+    assert (studio.json()['audio'], studio.json()['speech']) == (audio, speech)
     preferences = server.get('/account/audio')
     assert preferences.status_code == 200
     assert ('id="ap-speech"' in preferences.text) == speech

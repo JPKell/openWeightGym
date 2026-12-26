@@ -48,7 +48,7 @@ def install_llm(page, origin, name, nodes, filename, context):
     page.wait_for_url('**/models*', timeout=60000)
     page.goto(origin + '/models')
     for node in nodes:
-        link = page.locator('a.inventory-placement[href="/models/' + name + '?node=' + node + '"]')
+        link = page.locator('[data-column=placements] a[href="/models/' + name + '?node=' + node + '"]')  # the row's node chip
         expect(link).to_be_visible(timeout=180000)
         expect(link).to_have_attribute('href', '/models/' + name + '?node=' + node)
     return {'installed': name, 'nodes': nodes}

@@ -2592,10 +2592,17 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         return JSONResponse({'said': "Asked for the measuring to stop." if stop else "Measuring the models that have no measure. The list shows how far it has got."})
 
     async def model_files_picker(request: Request, person: Person) -> Response:
-        """Expose managed file choices through the signed-in session, without browser API keys."""
+        """`GET /model-files`: every node's managed model files, through the signed-in session, without browser API keys
+        (the Images and Audio studios). A refusal is in the suite's shape, with the node's message."""
         if "manage-models" not in person.can:
-            return JSONResponse({"error": {"message": "Model management is required."}}, 403)
+            return suite_errors.error_response(403, "forbidden", "Model management is required.")
         answer = await ask("GET", "/turnstile/models/files", person.key)
+        if not answer.is_success:
+            try:
+                message = answer.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                message = "The model files could not be read. Try again."
+            return suite_errors.error_response(answer.status_code, API_CODES.get(answer.status_code, "dependency_unavailable"), message)
         return Response(answer.content, answer.status_code, media_type="application/json", headers={"cache-control":"no-store"})
 
     async def fit_page(request: Request, person: Person, said: str = '', failed: bool = False, review: dict | None = None, machine_override: str = '',

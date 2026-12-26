@@ -1,5 +1,5 @@
-{# Model identities and node chips shared by the Images, Video and Audio model studios (the Models catalogue is React). #}
-{% from 'parts.html' import more, node_state %}
+{# Model identities and node choices shared by the Images and Video model studios (the Models catalogue and Audio models are React). #}
+{% from 'parts.html' import node_state %}
 {# Model identity is shared by text, image, video and audio setup; runtime-specific constraints stay with callers. #}
 {% macro model_name(id='name', value='', attrs={}) %}
 <label for="{{ id }}" class="form-label">Model name</label><input id="{{ id }}" name="name" type="text" class="form-control" value="{{ value }}" autocapitalize="none" spellcheck="false" required{{ attrs|xmlattr }}>
@@ -12,13 +12,4 @@
 <fieldset id="{{ id }}" class="m-0 p-0 border-0" aria-label="Compute nodes"><div class="form-selectgroup justify-content-end" data-target-choices>
 {% for node in nodes %}{{ node_target(node,node.name in selected) }}{% else %}{% if fallback and person and person.me.get('machines') %}{{ node_target({'name':person.me.machines[0],'state':'ready'},true) }}{% endif %}{% endfor %}
 </div></fieldset>
-{% endmacro %}
-{% macro subject(name='', meta='', href='', initial='', attrs={}) %}
-<{{ 'a' if href else 'button' }}{% if href %} href="{{ href }}"{% else %} type="button"{% endif %} class="inventory-subject"{{ attrs|xmlattr }}>
-  <span class="inventory-monogram" aria-hidden="true" data-initial>{{ initial or name[:1]|upper }}</span>
-  <span class="min-w-0"><strong class="d-block" data-name>{{ name }}</strong><small class="d-block text-secondary" data-meta>{{ meta }}</small></span>
-</{{ 'a' if href else 'button' }}>
-{% endmacro %}
-{% macro placement(node='', state='', label='', href='', attrs={}) %}
-<{{ 'a' if href else 'button' }}{% if href %} href="{{ href }}"{% else %} type="button"{% endif %} class="inventory-placement"{% if state %} data-state="{{ state }}"{% endif %}{% if label %} title="{{ node }} · {{ label }}" aria-label="{{ node }}: {{ label }}. Open model settings"{% endif %}{{ attrs|xmlattr }}><span class="inventory-dot" aria-hidden="true"></span><span data-node-name>{{ (node)|node_label }}</span><span class="visually-hidden" data-status>{{ ' · ' ~ label if label }}</span></{{ 'a' if href else 'button' }}>
 {% endmacro %}

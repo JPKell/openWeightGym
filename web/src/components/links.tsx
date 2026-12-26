@@ -43,12 +43,13 @@ export function Pills({ label, items }: { label: string; items: { label: ReactNo
 
 /** The Jinja `pills(buttons=true)` row: one choice of several within the page, each a toggle button (`aria-pressed`). */
 export function ChoicePills<T extends string>({ label, items, value, onChange }: {
-  label: string; items: { label: ReactNode; value: T; controls?: string }[]; value: T; onChange: (value: T) => void;
+  label: string; items: { label: ReactNode; value: T; controls?: string; data?: Record<string, string> }[]; value: T; onChange: (value: T) => void;
 }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap gap-2">
       {items.map((item) => (
         <button key={item.value} type="button" aria-pressed={item.value === value} aria-controls={item.controls}
+          {...Object.fromEntries(Object.entries(item.data ?? {}).map(([name, one]) => [`data-${name}`, one]))}
           onClick={() => onChange(item.value)}
           className={cn('rounded-full border px-3 py-1 text-sm font-semibold transition-ui',
             item.value === value ? 'border-transparent bg-highlight-soft text-highlight' : 'border-border text-text-muted hover:bg-surface-sunken hover:text-text')}>
