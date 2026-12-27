@@ -4,6 +4,10 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+## 1.0.3 (2026-12-26)
+
+- Fixed: benchmark probes now restore control/special thinking delimiters (such as Qwen4's `</think>`) by detokenizing emitted non-stop token IDs when `/completion` suppresses them, pass `add_special=true` on the opening fragment of evaluation prompts and conversation token counts so `add_bos_token=true` models (Gemma-4, Muse-Glimmer) keep their BOS token and match `/v1/chat/completions`, default `gpu-layers=all` for GPU probes on explicit card placements that omit it (while still refusing explicit partial offload), fail quality runs whose samples all failed placement instead of scoring `0.0%`, check multi-card measured memory against empty card totals in `impossible_layout`, and tolerate transient `nvidia-smi` misses during long probes.
+- **Results** (`/benchmarks/results`) now includes the selected compute node's **Context**, **Speed**, and **Load time** measurements (or **Classifier speed** and **Load time**) on the score-table heatmap, with compute-node selector pills above the heatmap (`?node=`).
 - The control node in Docker no longer publishes plain HTTP 8442–8444 on the host's `127.0.0.1`. Programs on that machine that used it must call the API through the HTTPS proxy (`https://api.jpk.sh/v1`) with a key. The programs inside the containers still reach one another at `127.0.0.1`, compute nodes and suite apps keep TLS, and systemd installations are unchanged.
 - `make check` uses conformance 0.1.12, which tells command output from logging: the 18 prints that are a command's output carry `# command output`, and LOG-001 reports no warnings.
 - Background failures in the running services (schedule processing, task evidence publication, automatic qualification, component version checks, the file index, kept request texts) and the settings warnings at start-up are logged as suite JSON lines instead of printed, so they carry the severity, process and trace fields. Commands still print their output.
