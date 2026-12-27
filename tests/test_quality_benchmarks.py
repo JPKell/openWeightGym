@@ -536,3 +536,98 @@ def test_only_a_quality_benchmark_may_reuse_a_server(tmp_path):
     assert {b['id']:b['server'] for b in store.definitions()}['tables']=='fresh'
     store.configure('tables',True,'accuracy')  # leaving it out keeps the choice
     assert {b['id']:b['server'] for b in store.definitions()}['tables']=='fresh'
+
+
+def test_completion_restores_suppressed_control_tokens_such_as_qwen4_close_think():
+    """llama-server /completion suppresses control tokens like Qwen4's </think> in content unless --special
+    is enabled, while still emitting their IDs in return_tokens. Detokenize emitted non-stop tokens so
+    final_answer sees </think> without including the final EOS stop token."""
+    from types import SimpleNamespace
+    import httpx
+    from engines.llama_cpp.probes import Probes
+
+    eos = 151645
+    pieces = {1: 'work: 2+2=4', 151668: '</think>', 2: '{"a": 4}', eos: '<|im_end|>'}
+    sse = (
+        'data: ' + json.dumps({'content': 'work: 2+2=4', 'tokens': [1], 'stop': False}) + '\n\n'
+        'data: ' + json.dumps({'content': '', 'tokens': [151668], 'stop': False}) + '\n\n'
+        'data: ' + json.dumps({'content': '{"a": 4}', 'tokens': [2], 'stop': False}) + '\n\n'
+        'data: ' + json.dumps({'content': '', 'tokens': [eos], 'stop': True, 'stop_type': 'eos',
+                               'timings': {'prompt_n': 10, 'predicted_n': 4, 'prompt_per_second': 100, 'predicted_per_second': 50, 'cache_n': 0}}) + '\n\n'
+    )
+    detok_calls = []
+
+    async def native(request):
+        if request.url.path == '/completion':
+            return httpx.Response(200, content=sse.encode(), headers={'content-type': 'text/event-stream'})
+        if request.url.path == '/detokenize':
+            body = json.loads(request.content)
+            detok_calls.append(body['tokens'])
+            return httpx.Response(200, json={'content': ''.join(pieces[t] for t in body['tokens'])})
+        raise AssertionError(request.url.path)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(native)) as client:
+            probe = Probes(SimpleNamespace(client=client), None, None)
+            return await probe.completion(SimpleNamespace(url='http://native', settings={}), [1, 2], 64, ignore_eos=False)
+
+    measured, output = asyncio.run(run())
+    assert detok_calls == [[1, 151668, 2]]
+    assert output == 'work: 2+2=4</think>{"a": 4}'
+    assert quality.final_answer(output, '<|im_start|>assistant\n<think>') == '{"a": 4}'
+    assert measured['stop_type'] == 'eos'
+
+
+def test_evaluation_prompt_adds_bos_only_on_first_fragment():
+    """Models with add_bos_token=true (such as Gemma-4) need add_special=True on the opening fragment
+    so BOS is present, while subsequent fragments and filler keep add_special=False."""
+    from types import SimpleNamespace
+    import httpx
+    from engines.llama_cpp.probes import Probes
+
+    tokenize_requests = []
+
+    async def native(request):
+        body = json.loads(request.content)
+        if request.url.path == '/apply-template':
+            return httpx.Response(200, json={'prompt': '<|turn>user\n' + body['messages'][0]['content'] + '<turn|>\n<|turn>model\n'})
+        if request.url.path == '/tokenize':
+            tokenize_requests.append(body)
+            prefix = [2] if body.get('add_special') else []
+            return httpx.Response(200, json={'tokens': prefix + [ord(c) for c in body['content']]})
+        if request.url.path == '/detokenize':
+            return httpx.Response(200, json={'content': '<bos>' + ''.join(chr(t) for t in body['tokens'] if t != 2)})
+        raise AssertionError(request.url.path)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(native)) as client:
+            probe = Probes(SimpleNamespace(client=client), None, None)
+            return await probe.evaluation_prompt(SimpleNamespace(url='http://native', settings={}), {
+                'inputs': 120, 'evaluation': {'question': 'What is x?', 'blocks': ['fact A'], 'filler': 'pad '}
+            })
+
+    prompt, evidence = asyncio.run(run())
+    assert prompt[0] == 2 and prompt.count(2) == 1
+    assert [req['add_special'] for req in tokenize_requests] == [True, False, False, False]
+    assert evidence['prompt'].startswith('<bos>')
+
+
+def test_quality_measure_fails_instead_of_scoring_zero_when_no_case_executes(tmp_path):
+    """If every case fails placement (0 available, capacity_basis='placement'), fail the run instead of
+    completing with a misleading 0.0% score."""
+    store = Benchmarks(str(tmp_path / 'b.db'))
+    number = store.create('owner', 'big-model', 'arithmetic')
+    store.activate(number, {'fingerprint': 'fp', 'subject': {'settings': {'flags': {'ctx-size': 8192}}}, 'environment': {}})
+    store.state(number, 'running')
+
+    class FailingWorker:
+        def __init__(self):
+            self.store = store
+        async def evaluate(self, run_id, case, grade):
+            self.store.keep(run_id, case['id'], {'success': False, 'capacity_basis': 'placement', 'correct': 0, 'checks': 1, 'passed': False,
+                            'error': 'big-model cannot fit on the enabled cards at 8,192 context tokens.'}, '', '', {'case': case, 'checks': []})
+
+    with pytest.raises(ValueError, match='cannot fit on the enabled cards'):
+        asyncio.run(quality.measure(FailingWorker(), store.execution(number), 8192,
+                                    arithmetic.PROTOCOL, lambda limit: [{'id': 'c1', 'context': limit}], quality.grade_fields))
+    store.db.close()

@@ -118,13 +118,17 @@ Use [Scores and results](../docs/guide/benchmarks/scores.md),
 [Manage scoring](../docs/guide/benchmarks/manage.md) for page controls.
 
 **Results** (`/benchmarks/results`) opens with the complete heatmap: every model you may use
-against every quality benchmark of the chosen family (LLM or Classifier), each saved score coloured
-within its own benchmark, — where nothing is measured, † where the model's settings changed and *
-where a rerun is recommended. Select a score to open its saved run, or a benchmark's heading to focus
-it. Below, **Find a model**, **Focus benchmark**, **Compare against** and **Evidence** filter the
-focused benchmark's measurements, which list every recorded metric under its group; select a column
-heading to sort by it. The findings and **Benchmark leaders** rank current-protocol scores, with
-deltas against the chosen baseline. The address keeps the filters, so a view can be bookmarked.
+against every quality benchmark of the chosen family (LLM or Classifier), alongside the selected
+compute node's Context, Speed and Load time measurements (or Classifier speed and Load time). Use
+the compute-node pills above the heatmap to switch which node's measurements are shown. Each saved
+score or measurement is coloured within its own column, with — where nothing is measured, † where
+the model's settings changed and * where a rerun is recommended. Select a cell to open its saved
+run, a quality benchmark's heading to focus it, or a node-measurement heading to open Node
+measurements. Below, **Find a model**, **Focus benchmark**, **Compare against** and **Evidence**
+filter the focused benchmark's measurements, which list every recorded metric under its group;
+select a column heading to sort by it. The findings and **Benchmark leaders** rank current-protocol
+scores, with deltas against the chosen baseline. The address keeps the filters and chosen node, so a
+view can be bookmarked.
 
 **Node measurements** (`/benchmarks/node-measurements`) shows one resource benchmark for one model
 type: a row per model, a column per compute node, each cell that node's own saved evidence (never

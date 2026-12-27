@@ -2069,9 +2069,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             embedding_family = False
             models = [model for model in models if benchmark_model_kind(model) == ('classifier' if kind == 'classifier' else 'llm')]
         if section in ('node-measurements', 'results', 'compare'):
-            definitions = [bench for bench in definitions if bool(bench.get('classifier')) == (kind == 'classifier') or bench['id'] == 'load' and section == 'node-measurements']
+            definitions = [bench for bench in definitions if bool(bench.get('classifier')) == (kind == 'classifier') or bench['id'] == 'load' and section in ('node-measurements', 'results')]
             definitions = [bench for bench in definitions if bool(bench.get('embedding')) == bool(embedding_family)]
             models = [model for model in models if bool(model.get('embedding')) == bool(embedding_family)]
+        all_kind_definitions = list(definitions)
         if section == 'node-measurements':
             definitions = [bench for bench in definitions if bench['id'] in resource_ids]
         if section == 'results':
@@ -2099,7 +2100,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                 location_latest[key] = run
         inventory = {'machines': list(benchmark_inventory.values())}
         inventory_warning = ''
-        if section in ('runs', 'node-measurements'):
+        if section in ('runs', 'node-measurements', 'results'):
             try:
                 answer = await ask('GET', '/turnstile/machines', person.key)
                 if answer.is_success:
@@ -2205,6 +2206,58 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             live_runs.append({'run': active, 'detail': None if isinstance(data, Response) else data})
         live = next((item['detail'] for item in live_runs if item['detail']), None)
         pagination = history_page(runs, request.query_params)
+        score_models = [model for model in models if benchmark_model_kind(model) == ('classifier' if kind == 'classifier' else 'llm') and not model.get('embedding')]
+        node_order = ('context', 'speed', 'load') if kind != 'classifier' else ('classifier_speed', 'load')
+        heatmap_node_benchmarks = [bench for key in node_order if (bench := next((item for item in all_kind_definitions if item['id'] == key), None))] if section == 'results' else []
+        heatmap_nodes: list[str] = []
+        heatmap_node = ''
+        heatmap_node_runs: dict[tuple[str, str], dict[str, Any]] = {}
+        heatmap_node_values: dict[tuple[str, str], float | None] = {}
+        heatmap_node_colours: dict[tuple[str, str], int] = {}
+        if section == 'results':
+            node_names: dict[str, None] = {}
+            for machine in inventory.get('machines', []):
+                node_names.setdefault(machine['name'], None)
+            for name in sorted(set(catalogue.get('available_machines', [])) | set(catalogue.get('unavailable_machines', []))):
+                node_names.setdefault(name, None)
+            for model in score_models:
+                for place in model.get('locations') or []:
+                    node_names.setdefault(place['machine'], None)
+            node_bench_ids = {bench['id'] for bench in heatmap_node_benchmarks}
+            for run in runs:
+                if run['state'] == 'completed' and not run.get('retired') and run['benchmark'] in node_bench_ids and run['model'] in visible_models and run.get('location'):
+                    node_names.setdefault(run['location'], None)
+            if not node_names and score_models:
+                node_names[LEGACY] = None
+            heatmap_nodes = list(node_names)
+            asked_node = request.query_params.get('node', '')
+            heatmap_node = asked_node if asked_node in heatmap_nodes else (heatmap_nodes[0] if heatmap_nodes else '')
+            legacy_node_latest = latest_results([run for run in runs if not run.get('location')])
+            metric_for = {'context': 'max_context_tokens', 'speed': 'generation_tokens_per_second',
+                          'load': 'load_seconds', 'classifier_speed': 'decisions_per_second'}
+            for bench in heatmap_node_benchmarks:
+                metric = metric_for[bench['id']]
+                values_here: list[float] = []
+                for model in score_models:
+                    saved = location_latest.get((model['id'], heatmap_node, bench['id'])) if heatmap_node else None
+                    if not model.get('locations') and heatmap_node == LEGACY:
+                        saved = saved or legacy_node_latest.get(model['id'], {}).get(bench['id'])
+                    if saved:
+                        heatmap_node_runs[(model['id'], bench['id'])] = saved
+                        raw = (saved.get('metrics') or {}).get(metric)
+                        val = float(raw) if isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw) else None
+                        heatmap_node_values[(model['id'], bench['id'])] = val
+                        if val is not None:
+                            values_here.append(val)
+                if values_here:
+                    lo, hi = min(values_here), max(values_here)
+                    for model in score_models:
+                        val = heatmap_node_values.get((model['id'], bench['id']))
+                        if val is not None:
+                            fraction = (val - lo) / (hi - lo) if hi != lo else .5
+                            if bench['id'] == 'load':
+                                fraction = 1 - fraction
+                            heatmap_node_colours[(model['id'], bench['id'])] = round(fraction * 100)
         return dict(
                     section=section, benchmarks=definitions, benchmark=selected, models=models, selected_models=chosen,
                     comparisons=comparisons, columns=columns, history=filtered_history, history_filter=history_filter,
@@ -2215,7 +2268,10 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                     latest=latest, measurement_models=measurement_models,
                     results=results_workspace(models, measurement_models, definitions, selected, latest, request.query_params) if section == 'results' else None,
                     resource_benchmarks=resource_benchmarks, score_benchmarks=score_benchmarks,
-                    score_models=[model for model in models if benchmark_model_kind(model) == ('classifier' if kind == 'classifier' else 'llm') and not model.get('embedding')],
+                    score_models=score_models,
+                    heatmap_nodes=heatmap_nodes, heatmap_node=heatmap_node,
+                    heatmap_node_benchmarks=heatmap_node_benchmarks, heatmap_node_runs=heatmap_node_runs,
+                    heatmap_node_values=heatmap_node_values, heatmap_node_colours=heatmap_node_colours,
                     resource_selected=resource_selected, matrix=matrix, inventory_warning=inventory_warning,
                     colours=colours, runs=runs, paused=found['paused'], live=live,
                     embedding_family=embedding_family, kind=kind, type_benchmarks=type_benchmarks,

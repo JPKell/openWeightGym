@@ -356,9 +356,19 @@ class Runner:
         wanted = set(contexts(settings))
         if self.models.calibrated(model, settings) and not any(point["mib"] for point in points if point["context"] in wanted):
             return True
-        if settings["gpus"] != 1 or not self.engine_cards(settings):
+        cards = self.engine_cards(settings)
+        if not cards:
             return False
         minimum = next((point for point in points if point["context"] == contexts(settings)[0] and point["mib"]), None)
+        if settings["gpus"] != 1:
+            if (isinstance(settings["gpus"], int) and settings["gpus"] > 1 and minimum
+                    and len(minimum["mib"]) == settings["gpus"] and all(self.known(card) for card in cards)):
+                return not any(
+                    all((info := self.known(card)) is not None and size <= info["total"] - self.config.card_margin
+                        for card, size in zip(combo, minimum["mib"]))
+                    for combo in combinations(cards, settings["gpus"])
+                )
+            return False
         lower = 0
         offload = settings["flags"].get("gpu-layers", settings["flags"].get("n-gpu-layers"))
         if offload in ("all", -1, "-1"):
@@ -367,7 +377,7 @@ class Runner:
             except OSError:
                 pass
         required = minimum["mib"][0] if minimum else lower
-        return all(self.known(card) and required > self.known(card)["total"] - self.config.card_margin for card in self.engine_cards(settings))
+        return all(self.known(card) and required > self.known(card)["total"] - self.config.card_margin for card in cards)
 
     def busy(self, server: Server) -> int:
         """How many requests are being answered by this server right now."""

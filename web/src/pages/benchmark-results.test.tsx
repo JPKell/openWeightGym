@@ -47,7 +47,7 @@ describe('Results', () => {
   });
 
   it('passes only its filters to the API', () => {
-    expect(resultsQuery('?benchmark=tables&q=a&said=x&evidence=gaps')).toBe('benchmark=tables&q=a&evidence=gaps');
+    expect(resultsQuery('?benchmark=tables&q=a&said=x&evidence=gaps&node=jpk-main')).toBe('benchmark=tables&q=a&evidence=gaps&node=jpk-main');
   });
 
   it('sorts measurements by a column with missing values last', () => {
@@ -101,5 +101,43 @@ describe('Results', () => {
     show(BenchmarkResults);
     await screen.findByRole('table', { name: 'JSON schema measurements' });
     expect(screen.queryByRole('navigation', { name: 'Model family' })).toBeNull();
+  });
+
+  it('shows node selector pills above the heatmap and renders context, speed and load time columns', async () => {
+    const withNodes = payload({
+      heatmap: {
+        ...payload().heatmap,
+        nodes: ['node-a', 'node-b'],
+        node: 'node-a',
+        node_benchmarks: [
+          { id: 'context', name: 'Context', unit: 'tokens', green: 'high' },
+          { id: 'speed', name: 'Speed', unit: 'tokens/s', green: 'high' },
+          { id: 'load', name: 'Load time', unit: 's', green: 'low' },
+        ],
+        node_cells: {
+          alpha: {
+            context: { ...run({ id: 'c1', good: 100 }), value: 262144 },
+            speed: { ...run({ id: 's1', good: 100 }), value: 84.4 },
+            load: { ...run({ id: 'l1', good: 0 }), value: 18.5 },
+          },
+          beta: {
+            load: { ...run({ id: 'l2', good: 100 }), value: 4.2 },
+          },
+        },
+      },
+    });
+    serve({ '/api/v1/benchmarks/results': withNodes }, '/benchmarks/results');
+    show(BenchmarkResults);
+    const nav = await screen.findByRole('navigation', { name: 'Compute node' });
+    expect(within(nav).getByRole('link', { name: 'node-a' }).getAttribute('aria-current')).toBe('page');
+    const heatmap = screen.getByRole('table', { name: 'Saved scores by model and benchmark' });
+    const ctxCell = within(heatmap).getByRole('link', { name: 'alpha, Context (node-a): 262.1K tokens' });
+    expect(ctxCell.getAttribute('href')).toBe('/benchmarks/run/c1');
+    expect(ctxCell.getAttribute('style')).toContain('var(--color-success) 100%');
+    expect(within(heatmap).getByRole('link', { name: 'alpha, Speed (node-a): 84.4 tokens/s' }).getAttribute('href')).toBe('/benchmarks/run/s1');
+    expect(within(heatmap).getByRole('link', { name: 'alpha, Load time (node-a): 18.5 s' }).getAttribute('href')).toBe('/benchmarks/run/l1');
+    expect(within(heatmap).getByRole('link', { name: 'beta, Context (node-a): —' }).getAttribute('href')).toBe('/benchmarks/node-measurements?kind=llm&benchmark=context');
+    fireEvent.click(within(nav).getByRole('link', { name: 'node-b' }));
+    await waitFor(() => expect(location.search).toBe('?node=node-b'));
   });
 });

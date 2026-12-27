@@ -343,7 +343,12 @@ class Probes:
             raise ValueError('GPU probes require KV offload; this model disables it.')
         layers = task['subject']['values'].get('layers')
         offload = settings['flags'].get('gpu-layers', settings['flags'].get('n-gpu-layers'))
-        if not cpu and layers and offload not in ('all', -1, '-1') and (offload is None or int(offload) < layers):
+        if not cpu and offload is None:
+            # Automatic placement supplies gpu-layers=all in layouts(); explicit card placements that
+            # omit gpu-layers should run GPU probes with full offload too rather than failing up front.
+            settings = {**settings, 'flags': {**settings['flags'], 'gpu-layers': 'all'}}
+            offload = 'all'
+        if not cpu and layers and offload not in ('all', -1, '-1') and int(offload) < layers:
             raise ValueError('GPU probes require all model layers offloaded; increase gpu-layers first.')
         if not cpu and not self.runner.config.disable_ram_offload:
             raise ValueError('Disable CUDA unified memory before GPU probes; it may spill allocations into host RAM.')
@@ -447,12 +452,19 @@ class Probes:
                 peak[0] = sum(self.runner.uses(server) or [])
                 if not peak[0]:
                     raise ValueError('No GPU allocation was reported for this model process.')
+                misses = 0
                 async def memory():
                     """Observe current host-memory usage during the active probe phase."""
+                    nonlocal misses
                     while True:
                         await self.runner.look(fresh=True)
                         if self.runner.seen is None:
-                            raise ValueError('GPU telemetry was lost during the measurement.')
+                            misses += 1
+                            if misses >= 3:
+                                raise ValueError('GPU telemetry was lost during the measurement.')
+                            await asyncio.sleep(.5)
+                            continue
+                        misses = 0
                         peak[0] = max(peak[0], sum(self.runner.uses(server) or []))
                         if outside := self.outside_processes(indexes, server.process.pid):
                             gpu_violation[0] = Refusal(502, f'Another GPU model process appeared during measurement: '
@@ -773,7 +785,7 @@ class Probes:
             raise ValueError('Native conversation template did not return a text prompt.')
         evidence['prompt'] = prompt
         tokenized = await self.runner.client.post(server.url+'/tokenize',
-            json={'content':prompt,'add_special':False,'parse_special':True},timeout=30)
+            json={'content':prompt,'add_special':True,'parse_special':True},timeout=30)
         tokenized.raise_for_status()
         token_body = tokenized.json()
         tokens = token_body.get('tokens') if isinstance(token_body,dict) else None
@@ -805,13 +817,21 @@ class Probes:
             raise ValueError('Native conversation response is not an object.')
         json.dumps(result,allow_nan=False)
         usage, timing, choices = result.get('usage',{}),result.get('timings',{}),result.get('choices')
-        if (not isinstance(usage,dict) or not isinstance(timing,dict) or not isinstance(choices,list) or len(choices)!=1
-                or not isinstance(choices[0],dict) or not isinstance(choices[0].get('message'),dict)
-                or type(usage.get('prompt_tokens')) is not int or usage['prompt_tokens']!=len(tokens)
-                or type(usage.get('completion_tokens')) is not int or not 0<=usage['completion_tokens']<=budget
-                or timing.get('cache_n',0)
-                or general and (type(timing.get('cache_n')) is not int or timing['cache_n']!=0)):
-            raise ValueError('Native conversation response lacks complete uncached token counts or an assistant message.')
+        bad: list[str] = []
+        if not isinstance(usage,dict):
+            bad.append('missing usage')
+        if not isinstance(timing,dict):
+            bad.append('missing timings')
+        if not isinstance(choices,list) or len(choices)!=1 or not isinstance(choices[0],dict) or not isinstance(choices[0].get('message'),dict):
+            bad.append('missing assistant message')
+        if isinstance(usage,dict) and (type(usage.get('prompt_tokens')) is not int or usage['prompt_tokens']!=len(tokens)):
+            bad.append(f"prompt_tokens={usage.get('prompt_tokens')!r} != {len(tokens)}")
+        if isinstance(usage,dict) and (type(usage.get('completion_tokens')) is not int or not 0<=usage['completion_tokens']<=budget):
+            bad.append(f"completion_tokens={usage.get('completion_tokens')!r} outside 0..{budget}")
+        if isinstance(timing,dict) and (timing.get('cache_n',0) or general and (type(timing.get('cache_n')) is not int or timing['cache_n']!=0)):
+            bad.append(f"cache_n={timing.get('cache_n')!r}")
+        if bad or not isinstance(choices,list) or not isinstance(usage,dict):
+            raise ValueError('Native conversation response lacks complete uncached token counts or an assistant message (' + '; '.join(bad) + ').')
         message = choices[0]['message']
         if message.get('role')!='assistant' or message.get('content') is not None and not isinstance(message['content'],str):
             raise ValueError('Native conversation response is not a text assistant message.')
@@ -844,16 +864,16 @@ class Probes:
             json={'messages': [{'role': 'user', 'content': user}]}, timeout=30)
         response.raise_for_status()
         rendered = response.json()['prompt']
-        async def tokenize(text, special=True):
+        async def tokenize(text, special=True, add_special=False):
             """Ask the selected native engine to tokenize the evaluation prompt."""
             response = await self.runner.client.post(server.url + '/tokenize',
-                json={'content': text, 'add_special': False, 'parse_special': special}, timeout=30)
+                json={'content': text, 'add_special': add_special, 'parse_special': special}, timeout=30)
             response.raise_for_status()
             tokens = response.json()['tokens']
             if not all(type(token) is int for token in tokens):
                 raise ValueError('Tokenizer did not return token IDs.')
             return tokens
-        parts = [await tokenize(part) for part in rendered.split(marker)]
+        parts = [await tokenize(part, add_special=(index == 0)) for index, part in enumerate(rendered.split(marker))]
         base = sum(map(len, parts))
         target = options['inputs'] or base
         if target < base:
@@ -937,6 +957,8 @@ class Probes:
         if server.settings.get('adapters'):
             body['lora'] = [{'id': index, 'scale': float(adapter.get('scale', 1))} for index, adapter in enumerate(server.settings['adapters'].values())]
         began, first, text, timing, stopped = time.perf_counter(), None, '', None, None
+        emitted_tokens: list[int] = []
+        suppressed = False
         async with self.runner.client.stream('POST', server.url + '/completion', json=body, timeout=httpx.Timeout(600, connect=5)) as response:
             if response.status_code != 200:
                 raise ValueError((await response.aread()).decode(errors='replace')[:1000])
@@ -946,9 +968,15 @@ class Probes:
                 piece = json.loads(line[5:])
                 if piece.get('error'):
                     raise ValueError(str(piece['error']))
-                if first is None and (piece.get('content') or piece.get('tokens')):
+                chunk_content = piece.get('content', '')
+                chunk_tokens = piece.get('tokens') or []
+                if first is None and (chunk_content or chunk_tokens):
                     first = time.perf_counter() - began
-                text += piece.get('content', '')
+                if not piece.get('stop') and chunk_tokens and all(type(token) is int for token in chunk_tokens):
+                    emitted_tokens.extend(chunk_tokens)
+                    if not chunk_content:
+                        suppressed = True
+                text += chunk_content
                 if piece.get('timings'):
                     timing = piece['timings']
                 if piece.get('stop'):
@@ -957,6 +985,15 @@ class Probes:
                     raise ValueError('The server truncated the prompt.')
         if (first is None and ignore_eos) or timing is None or timing.get('cache_n', 0):
             raise ValueError('The response did not provide uncached token timings and an emitted token.')
+        if not ignore_eos and suppressed and emitted_tokens:
+            # llama-server /completion suppresses control/special tokens (such as Qwen4's </think>)
+            # in content when --special is off. Detokenize the emitted non-stop token IDs so thinking
+            # boundaries stay intact without including the final EOS stop token.
+            detok = await self.runner.client.post(server.url + '/detokenize', json={'tokens': emitted_tokens}, timeout=30)
+            detok.raise_for_status()
+            rendered = detok.json().get('content')
+            if isinstance(rendered, str):
+                text = rendered
         return {'input_tokens': timing['prompt_n'], 'output_tokens': timing['predicted_n'],
                 'prompt_tokens_per_second': timing['prompt_per_second'], 'generation_tokens_per_second': timing['predicted_per_second'],
                 'ttft_seconds': first, 'request_seconds': time.perf_counter() - began, 'stop_type': stopped,

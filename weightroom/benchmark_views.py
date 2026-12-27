@@ -461,6 +461,11 @@ def results_payload(context: dict[str, Any], kinds: list[str]) -> dict[str, Any]
     """`GET /api/v1/benchmarks/results`: the Results briefing's data from the shared benchmark context."""
     view, latest, colours = context['results'], context['latest'], context['colours']
     score_models, score_benchmarks = context['score_models'], context['score_benchmarks']
+    node_benchmarks = context.get('heatmap_node_benchmarks') or []
+    node_runs = context.get('heatmap_node_runs') or {}
+    node_values = context.get('heatmap_node_values') or {}
+    node_colours = context.get('heatmap_node_colours') or {}
+    node_units = {'context': 'tokens', 'speed': 'tokens/s', 'load': 's', 'classifier_speed': 'decisions/s'}
     def leader(row: Any) -> Any:
         """A ranked result: its model, rank, delta from the baseline, bar width and run."""
         return row and {'model': row['model'], 'rank': row.get('rank'), 'delta': row.get('delta'), 'bar': row.get('bar'), 'run': result_view(row['run'])}
@@ -475,6 +480,18 @@ def results_payload(context: dict[str, Any], kinds: list[str]) -> dict[str, Any]
             'cells': {model['id']: {bench['id']: {**result_view(run), 'good': colours.get((model['id'], bench['id']))}
                                     for bench in score_benchmarks if (run := latest.get(model['id'], {}).get(bench['id']))}
                       for model in score_models},
+            'nodes': list(context.get('heatmap_nodes') or []),
+            'node': context.get('heatmap_node') or '',
+            'node_benchmarks': [{'id': bench['id'], 'name': bench['name'], 'unit': node_units.get(bench['id'], bench.get('score_unit', '')),
+                                 'green': 'low' if bench['id'] == 'load' else 'high'} for bench in node_benchmarks],
+            'node_cells': {
+                model['id']: {
+                    bench['id']: {**result_view(run), 'value': node_values.get((model['id'], bench['id'])),
+                                  'good': node_colours.get((model['id'], bench['id']))}
+                    for bench in node_benchmarks if (run := node_runs.get((model['id'], bench['id'])))
+                }
+                for model in score_models
+            },
         },
         'results': {
             'rows': [{'model': model['id'], 'run': result_view(latest.get(model['id'], {}).get(view['benchmark']['id']))} for model in view['models']],

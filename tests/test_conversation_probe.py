@@ -369,3 +369,37 @@ def test_model_output_the_native_server_cannot_parse_is_a_failed_sample_not_a_br
         assert response.status_code==200,response.text
         result=response.json()['values']
         assert not result['success'] and not result['unsupported'] and 'could not parse' in result['error']
+
+
+def test_dialogue_requests_add_special_so_bos_models_match_native_prompt_tokens():
+    """Models with add_bos_token=true (Gemma-4, Muse-Glimmer) prepend BOS in /v1/chat/completions;
+    /tokenize must pass add_special=True so expected prompt_tokens matches."""
+    import asyncio
+    from types import SimpleNamespace
+    import httpx
+
+    seen = []
+
+    async def native(request):
+        body = json.loads(request.content)
+        if request.url.path == '/apply-template':
+            return httpx.Response(200, json={'prompt': '<|turn>user\nhi<turn|>\n<|turn>model\n'})
+        if request.url.path == '/tokenize':
+            seen.append(body)
+            tokens = ([2] if body.get('add_special') else []) + [10, 11, 12]
+            return httpx.Response(200, json={'tokens': tokens})
+        return httpx.Response(200, json={
+            'choices': [{'message': {'role': 'assistant', 'content': '{}'}, 'finish_reason': 'stop'}],
+            'usage': {'prompt_tokens': 4, 'completion_tokens': 1},
+            'timings': {'cache_n': 0},
+        })
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(native)) as client:
+            probe = Probes(SimpleNamespace(client=client), None, None)
+            return await probe.dialogue(SimpleNamespace(url='http://native', settings={}),
+                dict(context=256, outputs=64, evaluation={'messages': MESSAGES}))
+
+    measured, _, _ = asyncio.run(run())
+    assert seen == [{'content': '<|turn>user\nhi<turn|>\n<|turn>model\n', 'add_special': True, 'parse_special': True}]
+    assert measured['input_tokens'] == 4

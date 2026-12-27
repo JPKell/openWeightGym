@@ -137,3 +137,53 @@ def test_live_filters_sorting_chart_and_dense_columns_in_browser(scored_library)
         page.wait_for_url('http://console.test/benchmarks/run/' + ids['alpha-model'])
         assert not errors
         browser.close()
+
+
+def test_results_heatmap_includes_node_measurements_per_selected_node(desk, tmp_path):
+    """Context, Speed and Load time appear on the Results heatmap for the chosen node, never mixing nodes."""
+    server, _, _ = desk
+    library = Models(str(tmp_path / 'loadcoach.db'))
+    store = server.app.state.benchmarks.state.store
+    for name in ('alpha-model', 'beta-model'):
+        library.put(name, {'flags': {'model': str(tmp_path / (name + '.gguf')), 'ctx-size': 65536}})
+
+    def save(model, bench, location, values):
+        ref = store.create('jordan', model, bench, library.identity(model), location=location)
+        store.activate(ref, {'fingerprint': 'fp', 'subject': {'values': {}}, 'environment': {}, 'machine': location})
+        store.keep(ref, 's1', {'success': True, **values}, '', '')
+        store.finish(ref, 'completed'); store.synced(ref)
+        return ref
+
+    alpha_ctx_a = save('alpha-model', 'context', 'node-a', {'context_tokens': 131072, 'max_context_tokens': 131072})
+    save('beta-model', 'context', 'node-a', {'context_tokens': 65536, 'max_context_tokens': 65536})
+    save('alpha-model', 'speed', 'node-a', {'input_tokens': 512, 'generation_tokens_per_second': 80.0})
+    save('beta-model', 'speed', 'node-a', {'input_tokens': 512, 'generation_tokens_per_second': 40.0})
+    save('alpha-model', 'load', 'node-a', {'context_tokens': 65536, 'load_seconds': 20.0})
+    save('beta-model', 'load', 'node-a', {'context_tokens': 65536, 'load_seconds': 5.0})
+    alpha_ctx_b = save('alpha-model', 'context', 'node-b', {'context_tokens': 262144, 'max_context_tokens': 262144})
+    sign_in(server, 'jordan')
+
+    on_a = server.get('/api/v1/benchmarks/results', params={'node': 'node-a'}).json()['heatmap']
+    assert set(on_a['nodes']) >= {'node-a', 'node-b'}
+    assert on_a['node'] == 'node-a'
+    assert [(b['id'], b['unit'], b['green']) for b in on_a['node_benchmarks']] == [
+        ('context', 'tokens', 'high'), ('speed', 'tokens/s', 'high'), ('load', 's', 'low')
+    ]
+    assert on_a['node_cells']['alpha-model']['context']['id'] == alpha_ctx_a
+    assert on_a['node_cells']['alpha-model']['context']['value'] == 131072.0
+    assert on_a['node_cells']['alpha-model']['context']['good'] == 100
+    assert on_a['node_cells']['beta-model']['context']['good'] == 0
+    assert on_a['node_cells']['alpha-model']['speed']['good'] == 100
+    assert on_a['node_cells']['beta-model']['speed']['good'] == 0
+    # Lower load_seconds is greener.
+    assert on_a['node_cells']['beta-model']['load']['value'] == 5.0
+    assert on_a['node_cells']['beta-model']['load']['good'] == 100
+    assert on_a['node_cells']['alpha-model']['load']['value'] == 20.0
+    assert on_a['node_cells']['alpha-model']['load']['good'] == 0
+
+    on_b = server.get('/api/v1/benchmarks/results', params={'node': 'node-b'}).json()['heatmap']
+    assert on_b['node'] == 'node-b'
+    assert on_b['node_cells']['alpha-model']['context']['id'] == alpha_ctx_b
+    assert on_b['node_cells']['alpha-model']['context']['value'] == 262144.0
+    assert 'speed' not in on_b['node_cells']['alpha-model']
+    assert on_b['node_cells'].get('beta-model', {}) == {}

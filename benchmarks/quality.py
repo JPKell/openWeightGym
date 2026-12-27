@@ -76,6 +76,10 @@ async def measure(worker, run, ceiling, protocol, make_cases, grade):
         raise ValueError('Benchmark protocol changed; submit a new run instead of mixing case versions.')
     for case in plan['cases']:
         await worker.evaluate(number,case,grade)
+    samples=worker.store.samples(number)
+    if samples and all(not s['values'].get('success') and s['values'].get('capacity_basis') == 'placement' for s in samples):
+        reason=next((s['values'].get('error') for s in samples if s['values'].get('error')), '')
+        raise ValueError('The model could not be placed for any benchmark case.' + (f' {reason}' if reason else ''))
 
 
 FIRST=('Mira','Oren','Jalen','Ilse','Tomas','Priya','Anders','Noor','Callum','Yuki','Rosa','Emeka','Greta','Hamid','Lucia',

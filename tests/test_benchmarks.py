@@ -822,3 +822,48 @@ def test_a_probe_with_no_room_on_an_idle_node_stops_waiting(monkeypatch):
     with pytest.raises(ValueError, match='no placement at 262,144 context tokens for 120 seconds'):
         probes.no_room(task, {'gpus': 'any'}, 262144)
     assert probes.room_waits == {}
+
+
+def test_explicit_gpu_placement_omitting_gpu_layers_defaults_to_all_while_partial_offload_is_refused(fake_llama_server, fake_cards):
+    """Explicit card placements without gpu-layers (like muse-glimmer-1.5-30b-q4 pinned to CUDA0+CUDA1)
+    run GPU probes with full offload, while an explicit partial gpu-layers count is still refused."""
+    gguf('muse.gguf', general__architecture='tiny', tiny__context_length=8192, tiny__block_count=52)
+    models = {
+        'implicit': {'engine': 'llama_cpp', 'gpus': ['GPU0', 'GPU1'], 'flags': {'model': 'muse.gguf', 'ctx-size': 4096, 'mib': 1000}},
+        'partial': {'engine': 'llama_cpp', 'gpus': ['GPU0', 'GPU1'], 'flags': {'model': 'muse.gguf', 'ctx-size': 4096, 'gpu-layers': 20, 'mib': 1000}},
+    }
+    def launch(caller, who, model_name):
+        deadline = time.monotonic() + 3
+        while True:
+            response = caller.post('/benchmarks', headers=who, json={'benchmark': 'load', 'models': [model_name]})
+            if response.status_code == 202:
+                return response.json()['runs'][0]
+            if 'fingerprinted' not in response.text or time.monotonic() > deadline:
+                raise AssertionError(response.text)
+            time.sleep(.05)
+    with gateway(fake_llama_server, models=models, nvidia_smi=fake_cards[0]) as c:
+        owner = add_user(c, 'owner', 'admin')
+        ok_run = wait(c, owner, launch(c, owner, 'implicit'), lambda r: r['state'] in ('completed', 'failed'), seconds=30)
+        assert ok_run['state'] == 'completed', ok_run
+        bad_run = wait(c, owner, launch(c, owner, 'partial'), lambda r: r['state'] in ('completed', 'failed'), seconds=30)
+        assert bad_run['state'] == 'failed' and 'increase gpu-layers first' in bad_run['reason']
+
+
+def test_impossible_layout_checks_multi_card_measured_memory_against_empty_card_totals():
+    from types import SimpleNamespace
+    from loadcoach.runner import Runner
+
+    runner = Runner.__new__(Runner)
+    runner.config = SimpleNamespace(card_margin=512, gpus=['CUDA0', 'CUDA1'])
+    runner.engine_cards = lambda settings: ('CUDA0', 'CUDA1')
+    runner.known = lambda card: {'total': 16000, 'used': 0}
+    runner.models = SimpleNamespace(
+        measurements=lambda model, settings: [{'context': 196608, 'mib': [15600, 15600]}],
+        calibrated=lambda model, settings: True,
+    )
+    settings = {'engine': 'llama_cpp', 'gpus': 2, 'flags': {'ctx-size': 196608}}
+    assert runner.impossible_layout('qwen3.8', settings) is True
+    runner.known = lambda card: {'total': 24000, 'used': 0}
+    assert runner.impossible_layout('qwen3.8', settings) is False
+    runner.known = lambda card: None
+    assert runner.impossible_layout('qwen3.8', settings) is False

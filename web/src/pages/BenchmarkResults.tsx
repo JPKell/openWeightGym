@@ -16,12 +16,18 @@ export interface Definition {
   id: string; name: string; score_unit: string; green: string; version: number; method: string; formula: string; classifier: boolean;
   kpis: [string, string, string][]; metric_sections: { name: string; metrics: [string, string, string][] }[];
 }
+/** A node-specific resource measurement shown alongside quality benchmarks on the Results heatmap. */
+export interface NodeMeasurement { id: string; name: string; unit: string; green: string }
+export type NodeCell = ResultRun & { value?: number | null };
 interface Leader { model: string; rank: number | null; delta: number | null; bar: number | null; run: ResultRun }
 /** `GET /api/v1/benchmarks/results`. */
 export interface ResultsPayload {
   kind: string; kinds: string[]; catalogue_warning: string;
   benchmarks: { id: string; name: string; metrics: number }[]; models: string[]; benchmark: Definition;
-  heatmap: { models: string[]; benchmarks: Definition[]; cells: Record<string, Record<string, ResultRun>> };
+  heatmap: {
+    models: string[]; benchmarks: Definition[]; cells: Record<string, Record<string, ResultRun>>;
+    nodes?: string[]; node?: string; node_benchmarks?: NodeMeasurement[]; node_cells?: Record<string, Record<string, NodeCell>>;
+  };
   results: {
     rows: { model: string; run: ResultRun | null }[]; search: string; evidence: string; baseline: string;
     model_count: number; benchmark_count: number; scored: number; total: number; coverage: number | null; review: number; gaps: number;
@@ -29,7 +35,7 @@ export interface ResultsPayload {
   };
 }
 
-export const FILTERS = ['kind', 'benchmark', 'q', 'baseline', 'evidence'] as const;
+export const FILTERS = ['kind', 'benchmark', 'q', 'baseline', 'evidence', 'node'] as const;
 const EVIDENCE = [{ value: 'all', label: 'All saved evidence' }, { value: 'current', label: 'Current results only' },
   { value: 'review', label: 'Needs review' }, { value: 'gaps', label: 'Missing final scores' }];
 const KINDS: Record<string, string> = { llm: 'LLM', classifier: 'Classifier' };
@@ -47,20 +53,34 @@ export const benchmarkResultsQuery = (query: string) => ({
 /** A heatmap cell: the theme's warning colour for the worst score here, its success colour for the best. */
 const heat = (good: number) => ({ background: `color-mix(in oklab, var(--color-success) ${good}%, var(--color-warning))`, color: 'var(--color-success-fg)' });
 const runLink = (run: ResultRun | null | undefined, benchmark: string) => run ? `/benchmarks/run/${encodeURIComponent(run.id)}` : `/benchmarks/runs?benchmark=${encodeURIComponent(benchmark)}`;
+const nodeMeasureLink = (run: ResultRun | null | undefined, kind: string, benchmark: string) =>
+  run ? `/benchmarks/run/${encodeURIComponent(run.id)}` : `/benchmarks/node-measurements?kind=${encodeURIComponent(kind)}&benchmark=${encodeURIComponent(benchmark)}`;
 
-/** The complete heatmap: every model against every quality benchmark, each saved score coloured within its benchmark. */
+/** The complete heatmap: node measurements for the chosen compute node alongside every quality benchmark, each coloured within its column. */
 function Heatmap({ data, focus, onFocus }: { data: ResultsPayload; focus: string; onFocus: (benchmark: string) => void }) {
   const { models, benchmarks, cells } = data.heatmap;
+  const selectedNode = data.heatmap.node ?? '';
+  const nodeBenchmarks = selectedNode ? (data.heatmap.node_benchmarks ?? []) : [];
+  const nodeCells = data.heatmap.node_cells ?? {};
   return (
     <Card title="Model × benchmark">
       <div id="heatmap-panel" className="flex flex-col gap-2">
-        <p className="m-0 flex flex-wrap justify-between gap-2 text-sm text-text-muted"><span>{models.length} models · {benchmarks.length} benchmarks</span>
+        <p className="m-0 flex flex-wrap justify-between gap-2 text-sm text-text-muted">
+          <span>{models.length} models · {benchmarks.length} benchmarks{nodeBenchmarks.length > 0 && selectedNode ? ` · ${selectedNode} measurements` : ''}</span>
           <span>Select a column to focus it; select a score to inspect its saved run.</span></p>
         <div className="max-h-36rem overflow-auto" role="region" aria-label="Score table" tabIndex={0}>
           <table id="benchmark-score-table" className="w-max min-w-full border-collapse text-sm" aria-label="Saved scores by model and benchmark">
             <thead>
               <tr>
                 <th scope="col" className="sticky top-0 left-0 z-20 bg-surface px-2 py-2 text-left">Model</th>
+                {nodeBenchmarks.map((bench, index) => (
+                  <th key={bench.id} scope="col" data-bench={bench.id} data-node-metric=""
+                    className={`sticky top-0 z-10 min-w-75px bg-surface px-2 py-2 text-left align-bottom ${index === nodeBenchmarks.length - 1 ? 'border-r-2 border-border' : ''}`}>
+                    <a href={`/benchmarks/node-measurements?kind=${encodeURIComponent(data.kind)}&benchmark=${encodeURIComponent(bench.id)}`}
+                      className="font-semibold text-text no-underline hover:underline">{bench.name}</a>
+                    <small className="block font-normal text-text-muted">{bench.unit}</small>
+                  </th>
+                ))}
                 {benchmarks.map((bench) => (
                   <th key={bench.id} scope="col" data-bench={bench.id} className={`sticky top-0 z-10 min-w-75px bg-surface px-2 py-2 text-left align-bottom ${bench.id === focus ? 'text-highlight' : ''}`}>
                     <button type="button" className="text-left font-semibold" aria-pressed={bench.id === focus} onClick={() => onFocus(bench.id)}>{bench.name}</button>
@@ -73,6 +93,20 @@ function Heatmap({ data, focus, onFocus }: { data: ResultsPayload; focus: string
               {models.map((model) => (
                 <tr key={model} className="border-t border-border">
                   <th scope="row" className="sticky left-0 z-10 max-w-14rem bg-surface px-2 py-1 text-left font-semibold break-words">{model}</th>
+                  {nodeBenchmarks.map((bench, index) => {
+                    const run = nodeCells[model]?.[bench.id];
+                    const measured = run && typeof run.value === 'number';
+                    return (
+                      <td key={bench.id} className={`p-0.5 ${index === nodeBenchmarks.length - 1 ? 'border-r-2 border-border' : ''}`}>
+                        <a href={nodeMeasureLink(run, data.kind, bench.id)} data-score={measured ? run.value : ''}
+                          aria-label={`${model}, ${bench.name} (${selectedNode}): ${number(run?.value, bench.unit)}${measured ? ` ${bench.unit}` : ''}`}
+                          className={`block rounded px-2 py-1 text-center ${measured ? 'font-semibold' : 'text-text-muted'}`}
+                          style={measured && typeof run.good === 'number' ? heat(run.good) : undefined}>
+                          {number(run?.value, bench.unit)}<Flags run={run} />
+                        </a>
+                      </td>
+                    );
+                  })}
                   {benchmarks.map((bench) => {
                     const run = cells[model]?.[bench.id];
                     const scored = run && typeof run.score === 'number';
@@ -88,7 +122,7 @@ function Heatmap({ data, focus, onFocus }: { data: ResultsPayload; focus: string
                   })}
                 </tr>
               ))}
-              {!models.length && <tr><td colSpan={benchmarks.length + 1} className="px-2 py-4 text-text-muted">No local models are available to your account.</td></tr>}
+              {!models.length && <tr><td colSpan={nodeBenchmarks.length + benchmarks.length + 1} className="px-2 py-4 text-text-muted">No local models are available to your account.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -132,7 +166,7 @@ function Filters({ data, asked }: { data: ResultsPayload; asked: URLSearchParams
       </Labelled>
       <ButtonLink id="reset" href={`/benchmarks/results?benchmark=${data.benchmark.id}`} onClick={(event) => {
         event.preventDefault(); window.clearTimeout(typing.current); setSearch('');
-        setAddress({ benchmark: data.benchmark.id, ...(data.kind !== 'llm' ? { kind: data.kind } : {}) });
+        setAddress({ benchmark: data.benchmark.id, ...(data.kind !== 'llm' ? { kind: data.kind } : {}), ...(asked.get('node') ? { node: asked.get('node')! } : {}) });
       }}>Reset</ButtonLink>
     </form>
   );
@@ -317,6 +351,13 @@ export function BenchmarkResults() {
             <div id="kpi-coverage"><StatTile label="Scored coverage" value={data.results.coverage != null ? `${data.results.coverage}%` : '—'} /><Sub>{data.results.scored} of {data.results.total} model / benchmark pairs</Sub></div>
             <div id="kpi-review"><StatTile label="Evidence to review" value={data.results.review} /><Sub>Changed settings or older protocols</Sub></div>
           </div>
+          {(data.heatmap.nodes?.length ?? 0) > 0 && (data.heatmap.node_benchmarks?.length ?? 0) > 0 && (
+            <Pills label="Compute node" items={(data.heatmap.nodes ?? []).map((name) => {
+              const next = new URLSearchParams(asked);
+              next.set('node', name);
+              return { label: name, href: `/benchmarks/results?${next.toString()}`, current: (data.heatmap.node ?? '') === name, go: () => keepInAddress({ node: name }) };
+            })} />
+          )}
           {data.heatmap.benchmarks.length > 0 && <Heatmap data={data} focus={data.benchmark.id} onFocus={(benchmark) => keepInAddress({ benchmark })} />}
           <div id="benchmark-measurements" className="flex flex-col gap-4">
             <Filters data={data} asked={asked} />

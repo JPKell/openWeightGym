@@ -47,7 +47,11 @@ def test_results_are_llm_only_and_node_comparisons_keep_types_separate(desk, typ
     for kind, (name, number) in typed_models.items():
         result = browser.get('/api/v1/benchmarks/results', params={'kind': kind, 'benchmark': 'load'})
         assert result.status_code == 200 and result.json()['kind'] == 'llm'
-        assert number not in result.text
+        if kind == 'llm':
+            assert result.json()['heatmap']['node_cells']['llm-model']['load']['id'] == number
+            assert all(row['run'] is None for row in result.json()['results']['rows'])
+        else:
+            assert number not in result.text
         shown = [row['model'] for row in result.json()['results']['rows']]
         assert 'llm-model' in shown and 'image-model' not in shown and 'audio-model' not in shown
         options = [bench['id'] for bench in result.json()['benchmarks']]
