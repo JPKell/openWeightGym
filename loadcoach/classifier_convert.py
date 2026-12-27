@@ -189,7 +189,7 @@ def install_ollama(tools):
     if not re.fullmatch('[a-f0-9]{64}', expected):
         raise ValueError('The official Ollama release has no SHA-256 digest; reference installation refused.')
     archive = tools / 'ollama-reference.tar.zst.part'
-    print('Downloading the verified Ollama 0.35.1 parity reference', flush=True)
+    print('Downloading the verified Ollama 0.35.1 parity reference', flush=True)  # command output
     with urllib.request.urlopen(asset['browser_download_url'], timeout=60) as response, archive.open('wb') as output:
         size = 0
         while chunk := response.read(2**20):

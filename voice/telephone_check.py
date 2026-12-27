@@ -64,7 +64,7 @@ async def _check(args):
     if not parameters.get('session') or not parameters.get('nonce'):
         raise ValueError('The signed webhook did not admit this caller.')
     stages.append({"stage": "Signed webhook", "ms": round((time.monotonic()-phase)*1000, 1), "passed": True})
-    print("Signed webhook accepted", flush=True)
+    print("Signed webhook accepted", flush=True)  # command output
     if getattr(args, 'audio_pcm', None) is not None:
         pcm, _ = audioop.ratecv(args.audio_pcm, 2, 1, 24000, 8000, None)
     else:
@@ -216,7 +216,7 @@ async def _check(args):
     report['stages'] = stages
     if output:
         output.with_suffix('.json').write_text(json.dumps(report, indent=2) + '\n')
-    print(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2))  # command output
     assert received and marks and first_answer is not None, "Telephone call ended without playback audio"
     if interruption:
         assert interrupt_position >= len(interruption) and clears == 1, "Expected one voice interruption"

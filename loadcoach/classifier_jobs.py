@@ -191,7 +191,7 @@ async def install_for_node(root):
     jobs = ClassifierJobs(folder / 'classifier-tools', server, lambda: {})
     try:
         if jobs.status()['available']:
-            print('Classifier conversion tools already match the configured llama.cpp build.', flush=True)
+            print('Classifier conversion tools already match the configured llama.cpp build.', flush=True)  # command output
             return
         row = await jobs.install('installer')
         progress = None
@@ -200,12 +200,12 @@ async def install_for_node(root):
             if current.get('progress') != progress:
                 progress = current.get('progress')
                 if progress:
-                    print(progress, flush=True)
+                    print(progress, flush=True)  # command output
             await asyncio.wait(tuple(jobs.jobs.tasks), timeout=0.5)
         result = jobs.jobs.read(row['id'])
         if result['state'] != 'complete' or not jobs.status()['available']:
             raise ValueError(f"{result.get('error') or 'Tools did not become ready.'} Log: {jobs.jobs.folder(row['id']) / 'worker.log'}")
-        print('Classifier conversion tools installed and verified against the configured llama.cpp build.', flush=True)
+        print('Classifier conversion tools installed and verified against the configured llama.cpp build.', flush=True)  # command output
     finally:
         await jobs.close()
 

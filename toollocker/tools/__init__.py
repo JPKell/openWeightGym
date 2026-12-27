@@ -61,7 +61,7 @@ def load(folder: Path, settings: dict) -> list[Callable]:
             spec.loader.exec_module(module)
             if hasattr(module, "setup"):
                 if path.stem not in settings:
-                    print(f"tools: {path.name} is left out: it needs a [{path.stem}] section in the settings", file=sys.stderr)
+                    print(f"tools: {path.name} is left out: it needs a [{path.stem}] section in the settings", file=sys.stderr)  # command output
                     continue
                 module.setup(settings[path.stem])
             # Its own tools only: one it imports from another file is that file's.
@@ -73,14 +73,14 @@ def load(folder: Path, settings: dict) -> list[Callable]:
             for one in mine:
                 describe(one)  # a parameter of an unknown kind is found now, not when a model is shown it
         except Exception as problem:  # anything wrong in one file leaves that file out, not the folder
-            print(f"tools: {path.name} is left out: {type(problem).__name__}: {problem}", file=sys.stderr)
+            print(f"tools: {path.name} is left out: {type(problem).__name__}: {problem}", file=sys.stderr)  # command output
             continue
         for one in mine:
             if one.__name__ in found:
                 raise SystemExit(f"tools: the tool {one.__name__} is in both {found[one.__name__]} and {path.name}. Rename one.")
             found[one.__name__] = path.name
         tools += mine
-        print(f"tools: {path.name}: {', '.join(one.__name__ for one in mine) or 'no tools'}", file=sys.stderr)
+        print(f"tools: {path.name}: {', '.join(one.__name__ for one in mine) or 'no tools'}", file=sys.stderr)  # command output
     return tools
 
 
@@ -158,7 +158,7 @@ def serve(name: str, *tools: Callable, http: tuple[int, str] | tuple[int, str, s
     for line in sys.stdin:
         # ponytail: one call at a time per tool server. Run calls in threads if that pinches.
         if (answered := answer(name, tools, json.loads(line))) is not None:
-            print(json.dumps(answered), file=out, flush=True)
+            print(json.dumps(answered), file=out, flush=True)  # command output
 
 
 def serve_http(name: str, tools: tuple[Callable, ...], port: int, key_file: str, bind: str = "") -> None:
@@ -191,7 +191,7 @@ def serve_http(name: str, tools: tuple[Callable, ...], port: int, key_file: str,
             """Keep request IDs and status in journals while excluding URLs, headers and bodies."""
             print(json.dumps({"version": 1, "event": "tool_host_http", "service": "tool-host",
                               "at": time.time(), "request_id": getattr(self, "ingress_id", ""),
-                              "status": getattr(self, "response_status", None)}), file=sys.stderr)
+                              "status": getattr(self, "response_status", None)}), file=sys.stderr)  # command output
 
 
         def setup(self):
@@ -234,5 +234,5 @@ def serve_http(name: str, tools: tuple[Callable, ...], port: int, key_file: str,
 
     # ponytail: one call at a time, as over stdio. ThreadingHTTPServer if two harnesses must overlap.
     listening = HTTPServer((bind, port), Handler)
-    print(f"{name}: answering MCP over HTTP on {bind or 'all interfaces'} port {port}", file=sys.stderr, flush=True)
+    print(f"{name}: answering MCP over HTTP on {bind or 'all interfaces'} port {port}", file=sys.stderr, flush=True)  # command output
     listening.serve_forever()

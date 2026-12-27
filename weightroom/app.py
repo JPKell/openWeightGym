@@ -7532,7 +7532,7 @@ def pair(ctx: typer.Context, minutes: Annotated[int, typer.Option(help="How long
                                  param_hint="--url")
     console = url.rstrip("/") or pairing.console_url("", told.get("port", 8440))
     until = datetime.fromtimestamp(expires).strftime("%H:%M")
-    print(f"Pairing code {code}, good once until {until}. On the GPU machine, run:\n\n  {pairing.command(console, code)}\n")
+    print(f"Pairing code {code}, good once until {until}. On the GPU machine, run:\n\n  {pairing.command(console, code)}\n")  # command output
 
 
 @cli.command("accounts-from")
@@ -7556,7 +7556,7 @@ def accounts_from(ctx: typer.Context, file: Annotated[Path, typer.Argument(metav
             users.db.executemany(f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})", rows.fetchall())
     count, groups = len(users.memberships()), len(list(users.groups))
     log.add("user", "moved-here", "command-line", users=count, groups=groups, source=str(file))
-    print(f"Took {count} users and {groups} groups from {file}.")
+    print(f"Took {count} users and {groups} groups from {file}.")  # command output
 
 
 @cli.command("roles-from")
@@ -7581,7 +7581,7 @@ def roles_from(ctx: typer.Context, file: Annotated[Path, typer.Argument(metavar=
     RoleEvidence(roles.db).accept(snapshot)
     count, outcomes = len(roles.names()), roles.db.execute("SELECT COUNT(*) FROM reliability_outcomes").fetchone()[0]
     log.add("role", "moved-here", "command-line", roles=count, outcomes=outcomes, evidence=len(snapshot["results"]), source=str(file))
-    print(f"Took {count} roles and {outcomes} reliability outcomes from {file}, and published {len(snapshot['results'])} benchmark results.")
+    print(f"Took {count} roles and {outcomes} reliability outcomes from {file}, and published {len(snapshot['results'])} benchmark results.")  # command output
 
 
 @cli.command("outside-from")
@@ -7599,7 +7599,7 @@ def outside_from(ctx: typer.Context, file: Annotated[Path, typer.Argument(metava
     for name, settings in rows:
         kept.put(name, json.loads(settings))
     log.add("service", "moved-here", "command-line", services=len(rows), source=str(file))
-    print(f"Took {len(rows)} outside services from {file}. Copy their NAME.key files into the keys folder by hand: " + ", ".join(f"{name}.key" for name, _ in rows) + ".")
+    print(f"Took {len(rows)} outside services from {file}. Copy their NAME.key files into the keys folder by hand: " + ", ".join(f"{name}.key" for name, _ in rows) + ".")  # command output
 
 
 @cli.command("batches-from")
@@ -7632,7 +7632,7 @@ def batches_from(ctx: typer.Context, file: Annotated[Path, typer.Argument(metava
             kept.db.executemany(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})", found)
             moved[table] = len(found)
     log.add("batch", "moved-here", "command-line", source=str(file), **moved)
-    print(f"Took {moved.get('batches', 0)} batches, {moved.get('batch_lines', 0)} requests and {moved.get('files', 0)} files from {file}.")
+    print(f"Took {moved.get('batches', 0)} batches, {moved.get('batch_lines', 0)} requests and {moved.get('files', 0)} files from {file}.")  # command output
 
 
 @cli.command("log-from")
@@ -7654,7 +7654,7 @@ def log_from(ctx: typer.Context, file: Annotated[Path, typer.Argument(metavar="F
         count += len(batch)
     log.take(LEGACY, [], texts, len(texts))
     log.add("log", "moved-here", "command-line", entries=count, texts=len(texts), source=str(file))
-    print(f"Took {count} entries and {len(texts)} requests kept in full from {file}.")
+    print(f"Took {count} entries and {len(texts)} requests kept in full from {file}.")  # command output
 
 
 def main() -> None:
