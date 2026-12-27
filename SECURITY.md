@@ -39,7 +39,7 @@ machine on the LAN; a caller trying to make a tool or model do more than its own
 | Cross-site request forgery | same-site cookie and the console's request checks on every unsafe form |
 | Secrets in logs | one redaction filter (`loadcoach/suite_log.py`) on every line; test `tests/test_suite_observability.py::test_no_secret_reaches_a_log_line` |
 | Prompts and answers in logs | never written to the service logs; the event log keeps content only when a retention setting says so |
-| Eavesdropping between machines | mutual TLS between the control node and compute nodes and from suite apps to Turnstile (phases 1–3); plain HTTP stays on loopback |
+| Eavesdropping between machines | mutual TLS between the control node and compute nodes and from suite apps to Turnstile (phases 1–3); plain HTTP stays on loopback (in Docker, inside the containers' network: none is published on the host) |
 | A tool or plugin doing harm | tools run as separate programs; calls are gated by level, audited, and each tool's description is watched for changes |
 | Tampering with the audit log | hash-chained event log; `weightroom log verify` checks it |
 
@@ -49,7 +49,7 @@ machine on the LAN; a caller trying to make a tool or model do more than its own
 |---|---|
 | `owg.jpk.sh`, `auth.jpk.sh` → nginx → `127.0.0.1:8440` (Weight Room and the issuer) | internet via VPS, behind sign-in; `/health`, `/health/ready` need no key and show no data |
 | `api.jpk.sh` → nginx → Turnstile TLS listener; only `/v1/` and `/owg/` pass | LAN, and the internet once published; API key on every request |
-| Turnstile `:8442` (model API), `:8443` (`/mcp`), `:8444` (Spotter) | `127.0.0.1` plain; TLS on the host-only suite address and the LAN address, client certificate required for suite apps. In the prepared container (phase 9) Docker publishes the same addresses and ports, with TLS on container ports 18442-18444 (`tls_ports`) |
+| Turnstile `:8442` (model API), `:8443` (`/mcp`), `:8444` (Spotter) | TLS on the host-only suite address and the LAN address, client certificate required for suite apps; in Docker these publish container ports 18442-18444 (`tls_ports`). Plain HTTP: `127.0.0.1` on a systemd installation; in Docker only inside the containers, not published. Programs on the control host use `https://api.jpk.sh/v1` |
 | ToolLocker, Weight Room plain listeners | loopback only |
 | LoadCoach `:8442`, Spotter `:8444`, voice `:8445` on each compute node | plain on loopback; TLS on the node's LAN address for the control node only |
 | Voice gateway `:8446` (browser), desktop port, public telephone port | browser and desktop behind the console's sign-in; the telephone port passes only signed provider webhooks |

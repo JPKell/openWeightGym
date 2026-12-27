@@ -10,9 +10,10 @@
 # programs still reach one another at 127.0.0.1 as they did on one host, and Turnstile's trust in its own
 # machine's address is unchanged. Turnstile's service therefore publishes every port.
 #
-# Callers keep today's addresses and ports. Docker publishes them: plain HTTP on 127.0.0.1, TLS on the suite
-# address 10.88.0.1 and on the LAN address compute nodes use (OWG_LAN_ADDRESS). Inside the namespace plain
-# HTTP and TLS share one address, so Turnstile's TLS listens on 18442-18444 (its `tls_ports`) and each
+# Docker publishes Weight Room on 127.0.0.1 for nginx and Turnstile's TLS on the suite address 10.88.0.1 and
+# on the LAN address compute nodes use (OWG_LAN_ADDRESS). Turnstile's plain HTTP is not published: only the
+# programs in its namespace call it, at 127.0.0.1. The host's own callers use https://api.jpk.sh. Inside the
+# namespace plain HTTP and TLS share one address, so Turnstile's TLS listens on 18442-18444 (its `tls_ports`) and each
 # request is still told the service port it stands for. nginx's requests arrive from the gateway 10.89.21.1,
 # which Weight Room's trusted_proxies names after the switchover (scripts/compose-settings.py).
 name: openweightgym
@@ -91,7 +92,6 @@ services:
     networks: [app]
     ports:
       - "127.0.0.1:8440:8440"                                           # Weight Room, for nginx (owg.jpk.sh)
-      - "127.0.0.1:8442-8444:8442-8444"                                 # plain HTTP, the host's own callers
       - "10.88.0.1:8442-8444:18442-18444"                               # TLS, suite apps (turnstile.suite.internal)
       - "${OWG_LAN_ADDRESS:?set OWG_LAN_ADDRESS}:8442-8444:18442-18444"  # TLS, compute nodes
     mem_limit: 2g

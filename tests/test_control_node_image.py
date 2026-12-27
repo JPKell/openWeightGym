@@ -87,6 +87,8 @@ def test_every_service_is_hardened_and_runs_a_project_command():
     assert published and all(
         address in ("127.0.0.1", "10.88.0.1", "${OWG_LAN_ADDRESS:?set OWG_LAN_ADDRESS}") for address, _, _ in published
     )  # never every address
+    # Plain HTTP is not published on the host (phase 14): only nginx's console port and the TLS ports.
+    assert [(a, p, t) for a, p, t in published if a == "127.0.0.1"] == [("127.0.0.1", "8440", "8440")]
 
 
 @pytest.mark.skipif(not shutil.which("docker"), reason="docker is not installed")
@@ -112,5 +114,5 @@ def test_compose_file_is_valid():
         if name != "turnstile"
     )
     turnstile = {(port.get("host_ip"), port["published"], port["target"]) for port in services["turnstile"]["ports"]}
-    assert ("10.88.0.1", "8442", 18442) in turnstile and ("127.0.0.1", "8442", 8442) in turnstile
+    assert ("10.88.0.1", "8442", 18442) in turnstile and ("127.0.0.1", "8442", 8442) not in turnstile
     assert ("127.0.0.1", "8440", 8440) in turnstile and not any(target == 9443 for _, _, target in turnstile)  # ToolLocker stays inside

@@ -4,6 +4,7 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+- The control node in Docker no longer publishes plain HTTP 8442–8444 on the host's `127.0.0.1`. Programs on that machine that used it must call the API through the HTTPS proxy (`https://api.jpk.sh/v1`) with a key. The programs inside the containers still reach one another at `127.0.0.1`, compute nodes and suite apps keep TLS, and systemd installations are unchanged.
 - `make check` uses conformance 0.1.12, which tells command output from logging: the 18 prints that are a command's output carry `# command output`, and LOG-001 reports no warnings.
 - Background failures in the running services (schedule processing, task evidence publication, automatic qualification, component version checks, the file index, kept request texts) and the settings warnings at start-up are logged as suite JSON lines instead of printed, so they carry the severity, process and trace fields. Commands still print their output.
 
