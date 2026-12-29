@@ -90,7 +90,7 @@ from loadcoach import waiting as waits
 from loadcoach.loadouts import Conflict as LoadoutConflict, Loadouts
 from loadcoach.media_setup import profile_key as loadouts_profile_key
 from loadcoach.qualification import Qualifier
-from loadcoach.runner import Lock, Refusal, Runner, Ticket
+from loadcoach.runner import Lock, Refusal, Runner, Ticket, retire
 from loadcoach.groups import ABILITIES, LEVELS
 from loadcoach.front import Accounts
 from loadcoach.statement import Statements, read_key, replace_key, sign, unseal, user_of
@@ -1070,7 +1070,12 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
                     if media_capture:  # generated media load weights on their first request: measure what the run left resident
                         with anyio.CancelScope(shield=True):
                             if broke or not (complete or speech_stream):
-                                await runner.stop(ticket.server)
+                                try:
+                                    if cut := ticket.server:
+                                        await retire(runner, cut)
+                                        log.add("model", "unloaded", model=cut.model, why="its answer was cut short")
+                                except Exception:  # its reservation stays; the request must still be finished below
+                                    logging.getLogger("owg.runner").exception("%s could not be cleaned up", ticket.model)
                             else:
                                 await runner.measure(ticket.server)
                     finish()
@@ -1332,8 +1337,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             reloaded = {one["name"] for one in snapshot["placements"] if not one["reuse"]}
             for server in movable:
                 if server.model in reloaded and runner.servers.get(server.model) is server and not runner.busy(server) and not runner.pinned(server):
-                    del runner.servers[server.model]
-                    await runner.stop(server)
+                    await retire(runner, server)
                     log.add("model", "unloaded", user.name, address(request), model=server.model,
                             why="reloaded as a set hold planned")
             runner.wake.set()
@@ -2887,7 +2891,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     @asynccontextmanager
     async def lifespan(_: Starlette):
         """Start background workers and release service resources on shutdown."""
-        dispatcher = asyncio.create_task(runner.dispatch())
+        dispatcher = app.state.dispatcher = asyncio.create_task(runner.dispatch())
         housekeeping = asyncio.create_task(forget_old_entries())
         if not log.chained:
             carrying.add(asyncio.create_task(users.send_log(log, config.keep_text, dict)))  # the log entries, to the control node
@@ -3069,9 +3073,10 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
             for name in asked:
                 if CHANGEABLE[program][name] == NOW:
                     setattr(config, name, getattr(candidate, name))
+            for server in affected:  # all at once, so none takes new work while another is stopped
+                runner.detach(server)
+            await runner.stop_each(affected)
             for server in affected:
-                del runner.servers[server.model]
-                await runner.stop(server)
                 log.add("model", "unloaded", user.name, address(request), model=server.model, why="its card was disabled")
             runner.wake.set()
             log.keep_days, log.keep_text, library.defaults = (0 if config.front else config.keep_days), config.keep_text, config.model_defaults
@@ -3579,6 +3584,7 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     route("/v1/{path:path}", asked_of, "POST")
     app = suite_app.create(lifespan=lifespan, routes=router.routes)
     app.state.databases = databases
+    app.state.dispatcher = None  # the task that lets requests in, once LoadCoach has started
     app.state.download_slots = download_slots
     app.add_middleware(Barrier, gate=gate)
     app.add_middleware(Statements, key_file=config.machine_key_file)  # who each caller is, as turnstile signed it
@@ -3586,5 +3592,15 @@ def build_app(config: Config, web: httpx.AsyncClient | None = None, front: httpx
     app.add_middleware(RerankAlias)
     # Model requests reach /v1/ only through Turnstile, which limits each kind (images 60 MiB, audio 96 MiB).
     suite_app.finish(app, "loadcoach", log=log, machine=config.machine_name, unlimited=("/v1/",))
-    app.router.routes[:0] = suite_health.routes("loadcoach", {"database": (lambda: log.db.execute("SELECT 1").fetchone(), True)})
+
+    def dispatching() -> None:
+        """Ready only while requests are being let in: otherwise each one would wait out its time in line."""
+        dispatcher = app.state.dispatcher
+        if dispatcher is None or dispatcher.done() or not runner.dispatch_healthy():
+            raise RuntimeError("requests are not being dispatched")
+
+    app.router.routes[:0] = suite_health.routes("loadcoach", {
+        "database": (lambda: log.db.execute("SELECT 1").fetchone(), True),
+        "dispatcher": (dispatching, True),
+    })
     return app

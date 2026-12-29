@@ -32,7 +32,7 @@ Every program writes one JSON object per line (`journalctl --user -u turnstile`,
 
 The `x-request-id` on a response is this request's id. Search for it in the logs of every program: Turnstile passes it, and the trace, to compute inside its signed statement and as headers. A caller's own `x-request-id` is kept as `data.caller_request_id` and is never taken as ours. The event log (the security audit) is separate and keeps its own retention (**Event log retention**).
 
-`GET /health` (the process can serve) and `GET /health/ready` (its stores answer, and for Turnstile, whether compute was last seen awake) need no key on Turnstile, Weight Room, ToolLocker, LoadCoach, Spotter, Voice and the voice gateway. Readiness never wakes compute, and reports `ok`, `degraded` or `down` with `503` only for `down`. Existing checks (`/turnstile/ready`, `/voice/ready`, `/loadcoach/status`, `/spotter/now`) are unchanged.
+`GET /health` (the process can serve) and `GET /health/ready` (its stores answer; for LoadCoach, whether requests are being let in, its `dispatcher` check; and for Turnstile, whether compute was last seen awake) need no key on Turnstile, Weight Room, ToolLocker, LoadCoach, Spotter, Voice and the voice gateway. Readiness never wakes compute, and reports `ok`, `degraded` or `down` with `503` only for `down`. Existing checks (`/turnstile/ready`, `/voice/ready`, `/loadcoach/status`, `/spotter/now`) are unchanged.
 
 ## Recovery
 

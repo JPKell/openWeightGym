@@ -24,7 +24,7 @@ from engines import engine_for
 from engines.llama_cpp.gguf import facts, read_metadata
 from loadcoach.host_memory import resident_mib
 from loadcoach.models import at_context
-from loadcoach.runner import ConfiguredRamCapacity, LaunchFailure, Lock, Refusal, Server, ServiceRamCapacity, Ticket
+from loadcoach.runner import ConfiguredRamCapacity, LaunchFailure, Lock, Refusal, Server, ServiceRamCapacity, Ticket, retire
 
 KEEP_SECONDS = 60  # a kept server is let go when its task has asked for nothing in this long
 ROOM_WAIT_SECONDS = 120  # with nothing loaded or stopping, longer waiting for room cannot help
@@ -131,7 +131,8 @@ class Probes:
     def outside_processes(self, indexes: set[int], own_pid: int | None = None) -> str:
         """Identify other model processes on measured cards, allowing monitor and desktop use."""
         processes = []
-        owned = {server.process.pid for server in self.runner.servers.values() if server.process}
+        ours = [*self.runner.servers.values(), *getattr(self.runner, 'retiring', ())]  # one being stopped still holds its cards
+        owned = {server.process.pid for server in ours if server.process}
         for pid, used in sorted(self.runner.seen['pids'].items()):
             cards = indexes & set(used)
             if pid != own_pid and cards and (pid in owned or self.model_process(pid)):
@@ -193,14 +194,19 @@ class Probes:
                 self.kept = dict(task=task['id'], key=held[1], server=held[0], lock=lock, ticket=ticket, at=time.monotonic())
                 self.kept['watch'] = asyncio.create_task(self.watch_kept(self.kept))
                 keeping = True
-            elif held:
-                await self.runner.stop(held[0])
-                self.runner.servers.pop(task['model'], None)
-            if not keeping:
-                self.runner.release(ticket)
-                if self.runner.lock is lock:
-                    self.runner.lock = None
-                    self.runner.wake.set()
+            try:
+                if held and not keeping:
+                    await retire(self.runner, held[0])
+            finally:  # a failed cleanup keeps its own reservation; the lock must not outlive the probe
+                if not keeping:
+                    self.let_go(ticket, lock)
+
+    def let_go(self, ticket: Ticket, lock: Lock) -> None:
+        """Give a probe's place and its lock on the GPUs back."""
+        self.runner.release(ticket)
+        if self.runner.lock is lock:
+            self.runner.lock = None
+            self.runner.wake.set()
 
     async def drop_kept(self, task: str | None = None):
         """Stop a kept server and give its GPUs back; with a task, only if it is that task's."""
@@ -210,13 +216,10 @@ class Probes:
         self.kept = None
         if kept['watch'] is not asyncio.current_task():
             kept['watch'].cancel()
-        await self.runner.stop(kept['server'])
-        if self.runner.servers.get(kept['server'].model) is kept['server']:
-            del self.runner.servers[kept['server'].model]
-        self.runner.release(kept['ticket'])
-        if self.runner.lock is kept['lock']:
-            self.runner.lock = None
-            self.runner.wake.set()
+        try:
+            await retire(self.runner, kept['server'])
+        finally:  # a failed cleanup keeps its own reservation; the lock must not outlive the probe
+            self.let_go(kept['ticket'], kept['lock'])
 
     async def watch_kept(self, kept: dict):
         """Let go of a kept server when it has been idle, its task is over, or other work wants the GPUs."""
@@ -248,8 +251,7 @@ class Probes:
             if outside := self.outside_processes(indexes):
                 raise Refusal(503, f'Waiting for another GPU model process to finish: {outside}.')
         for old in evictions:
-            await self.runner.stop(old)
-            self.runner.servers.pop(old.model, None)
+            await retire(self.runner, old)
         server = Server(current, tuple(cards), settings=settings, configured=original, health_interval=.02, probing=True)
         self.runner.servers[current] = server
         peak_gpu = 0
@@ -289,9 +291,7 @@ class Probes:
         finally:
             monitor.cancel()
             await asyncio.gather(monitor, return_exceptions=True)
-            await self.runner.stop(server)
-            if self.runner.servers.get(current) is server:
-                self.runner.servers.pop(current)
+            await retire(self.runner, server)
 
     async def sample(self, task: dict, options: dict, kept: dict | None = None):
         """Run a fresh process, collect native timings and GPU telemetry, then stop it.
@@ -326,9 +326,7 @@ class Probes:
                 settings, cards = kept['server'].settings, kept['server'].cards
             else:
                 if kept:
-                    await self.runner.stop(kept['server'])
-                    if self.runner.servers.get(task['model']) is kept['server']:
-                        del self.runner.servers[task['model']]
+                    await retire(self.runner, kept['server'])
                     kept = None
                 placed = self.runner.fit(task["model"], {**settings, "min_context": context}, set())
                 if placed is None:
@@ -354,8 +352,7 @@ class Probes:
             raise ValueError('Disable CUDA unified memory before GPU probes; it may spill allocations into host RAM.')
         key = json.dumps([task['id'], settings, sorted(cards)], sort_keys=True, default=str)
         if kept and kept['key'] != key:
-            await self.runner.stop(kept['server'])
-            self.runner.servers.pop(task['model'], None)
+            await retire(self.runner, kept['server'])
             kept = None
         if host_budget and not kept:
             room = self.runner.host_memory(cache_admission=True)
@@ -387,8 +384,8 @@ class Probes:
                         'output': '', 'log': '', 'evidence': {'admission': admission}}
             if required > room['free']:
                 raise Refusal(503, f"{task['model']} does not fit the available host/service RAM budget.", 10)
-        server = kept['server'] if kept else Server(task['model'], cards, settings=settings, configured=original, health_interval=.02)
-        self.runner.servers[task['model']] = server
+        server = kept['server'] if kept else Server(self.current_name(task) or task['model'], cards, settings=settings, configured=original, health_interval=.02)
+        self.runner.servers[server.model] = server  # by its own name: the task's may be older or newer than a rename
         values = {'context_tokens': context, 'success': False, 'peak_gpu_mib': None, 'cards': list(cards)}
         if cpu:
             values.update(device='cpu', peak_ram_mib=None, rss_mib=None)
@@ -580,14 +577,11 @@ class Probes:
                         observer.cancel()
                     await asyncio.gather(observer, return_exceptions=True)
             if not (ok and options.get('reuse')):
-                await self.runner.stop(server)
-                if self.runner.servers.get(task['model']) is server:
-                    del self.runner.servers[task['model']]
+                await retire(self.runner, server)
         current = self.current_name(task)
         if self.runner.models.fingerprint(self.runner.models.get(current), current or '') != task['fingerprint']:
             if ok and options.get('reuse'):
-                await self.runner.stop(server)
-                self.runner.servers.pop(task['model'], None)
+                await retire(self.runner, server)
             raise ValueError('Model fingerprint changed during the sample; the sample was discarded.')
         if ok and options.get('reuse'):
             self.candidate = (server, key)

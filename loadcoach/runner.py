@@ -11,6 +11,7 @@ model server to talk to or with a `Refusal` saying why not.
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import os
 import shutil
@@ -37,6 +38,8 @@ from loadcoach.devices import allowed, disabled, inventory, telemetry_index
 # outranks everything; the other three are chosen by the caller.
 RANK = {"lock": 0, "high": 1, "normal": 2, "low": 3}
 LOOK_EVERY = 5  # seconds that what nvidia-smi said is believed, before it is asked again
+DISPATCH_RETRY_SECONDS = 1  # how long dispatch waits after an unexpected error before it reads the line again
+DISPATCH_FAILURES = 3  # this many passes failing in a row, and the node is reported unhealthy
 STUCK_SECONDS = 2  # how long a quiet node must stay unable to place a request, with a fresh look, before it is refused
 
 
@@ -46,6 +49,9 @@ from engines import engine_for, engine_ids
 from engines.llama_cpp.adapter import (
     command_line as command_line, server_environment as server_environment, engine_stamp,
 )
+
+
+log = logging.getLogger("owg.runner")
 
 
 def free_port() -> int:
@@ -190,6 +196,18 @@ class Ticket:
     stuck_since: float | None = None  # when a quiet node was first seen unable to place it; see Runner.stuck
 
 
+async def retire(runner: Any, server: Server) -> None:
+    """Take a server off the list and stop it. The one way to end a server that is loaded under a name.
+
+    The name goes first, so nothing else finds a half-stopped server under it, and a newer server
+    of the same name is left alone. `stop` puts the server in `retiring` before it first waits, so
+    its cards and memory stay reserved until its processes are gone, or for good if that fails.
+    """
+    if runner.servers.get(server.model) is server:
+        del runner.servers[server.model]
+    await runner.stop(server)
+
+
 class Runner:
     """Owns engine processes, their GPU/CPU reservations, the admission queue and the lock.
 
@@ -232,6 +250,7 @@ class Runner:
         self.builds: dict = {}  # engine/install-specific version caches
         self.build: tuple[list | None, str] | None = None  # the date of the llama-server program when it was last asked its build, and what it said
         self.paces = lambda: {}  # measured timing facts; supplied by the application's existing cache
+        self.dispatch_failures = 0  # passes of dispatch that failed in a row; see dispatch_healthy
         self.admitting = 0  # foreground admission preparation; isolated probes yield before it queues
 
     async def acquire(self, ticket: Ticket) -> Ticket:
@@ -889,11 +908,12 @@ class Runner:
             return
         now = time.monotonic()
         for server in list(self.servers.values()):
+            if self.servers.get(server.model) is not server or server.stopping is not None:
+                continue  # it went while an earlier one was being stopped, or is already going
             if (not server.cards and server.ready and not self.busy(server) and not self.pinned(server)
                     and not any(self.answers_for(server, [ticket.model]) for ticket in self.waiting if ticket.model)
                     and now - server.idle_since >= self.config.cpu_idle_minutes * 60):
-                del self.servers[server.model]
-                await self.stop(server)
+                await retire(self, server)
                 self.note('model', 'unloaded', model=server.model, why='CPU idle timer')
 
     def replacements(self, model: str, settings: dict) -> list[Server]:
@@ -1046,8 +1066,7 @@ class Runner:
         replaced = gone + [server for server in self.servers.values() if server not in gone and
                            (server.model == model or kin_base(server.configured or server.settings) == kin_base(configured))]
         for old in replaced:
-            self.retiring.add(old)
-            del self.servers[old.model]
+            self.detach(old)
         measured = self.models.measure(model, settings)
         server = self.servers[model] = Server(model, cards, settings, configured=configured, identity=self.models.identity(model))
         if engine_for(settings).id=='sdcpp' and (not measured or not measured.get('image_profile',{}).get('qualified')):
@@ -1059,6 +1078,24 @@ class Runner:
         self.loads.add(task)
         task.add_done_callback(self.loads.discard)
         return server
+
+    def detach(self, server: Server) -> None:
+        """Take a server off the list now, for its stop to follow, keeping its reservation meanwhile."""
+        if self.servers.get(server.model) is server:
+            del self.servers[server.model]
+        if server.stopping is None:  # otherwise its stop already settled whether it still holds anything
+            self.retiring.add(server)
+
+    async def stop_each(self, servers: list[Server]) -> None:
+        """Stop every one of these, even if one cannot be cleaned up; then raise the first failure."""
+        failure = None
+        for server in servers:
+            try:
+                await self.stop(server)
+            except Exception as problem:
+                failure = failure or problem
+        if failure:
+            raise failure
 
     async def calibrate(self, server: Server) -> None:
         """Load minimum, midpoint and maximum on reserved cards and keep each observed size.
@@ -1264,8 +1301,7 @@ class Runner:
         """Stop the models being replaced, start the new one, and tell dispatch how it went."""
         began = time.monotonic()
         try:
-            for old in replaced:
-                await self.stop(old)
+            await self.stop_each(replaced)
             if self.manages_ram(server):
                 # Reclamation uses resident pages as a conservative planning hint. Shared
                 # mappings/cgroup charging can reclaim less: observe again after exit.
@@ -1309,14 +1345,13 @@ class Runner:
                 context=server.settings["flags"]["ctx-size"],
             )
         except asyncio.CancelledError:
-            await self.stop(server)
-            if self.servers.get(server.model) is server:
-                del self.servers[server.model]
+            await retire(self, server)
             raise
         except Exception as problem:
-            await self.stop(server)
-            if self.servers.get(server.model) is server:
-                del self.servers[server.model]
+            try:
+                await retire(self, server)
+            except Exception:  # its reservation stays; the requests waiting for it are still told
+                log.exception("%s could not be cleaned up after it failed to load", server.model)
             refusal = problem if isinstance(problem, Refusal) else Refusal(502, repr(problem))
             # It was put beside other models and did not load. Most likely there was less room than was counted.
             # Its measure is thrown away, so that it is tried once more with cards to itself, and measured again there.
@@ -1334,8 +1369,28 @@ class Runner:
         finally:
             self.wake.set()
 
+    def dispatch_healthy(self) -> bool:
+        """False once dispatch keeps failing: it is alive, but nothing in line can be let in."""
+        return self.dispatch_failures < DISPATCH_FAILURES
+
     async def dispatch(self) -> None:
-        """Decide who goes next. Runs for the whole life of LoadCoach.
+        """Keep `decide` going for the whole life of LoadCoach.
+
+        Without it every request waits for ever, so an unexpected error is logged with its
+        traceback and the line is read afresh after a pause. Only cancelling it ends it.
+        """
+        while True:
+            try:
+                await self.decide()
+            except Exception:
+                self.dispatch_failures += 1
+                log.exception("dispatch failed (%s in a row); reading the line again in %s s",
+                              self.dispatch_failures, DISPATCH_RETRY_SECONDS)
+                await asyncio.sleep(DISPATCH_RETRY_SECONDS)
+                self.wake.set()
+
+    async def decide(self) -> None:
+        """Decide who goes next, again and again. Only `dispatch` calls this.
 
         Each time something changes, the line is read once from the control node. A ticket goes if what
         it needs is free. If not, the cards it needs are marked as taken, so that nobody further
@@ -1357,15 +1412,20 @@ class Runner:
             # Isolated probes never become ordinary-ready. Reap their exited children
             # too, or an invisible reservation can block foreground admission forever.
             for server in [server for server in self.servers.values() if (server.ready or server.probing) and server.dead()]:
-                await self.stop(server)  # a dead wrapper may still own live native children
-                del self.servers[server.model]  # it died on its own; the next request reloads it
+                if self.servers.get(server.model) is not server or server.stopping is not None or server in self.retiring:
+                    continue  # it is being stopped on purpose, and whoever stops it takes it off the list
+                try:
+                    await retire(self, server)  # it died on its own; a dead wrapper may still own live native children
+                except Exception:  # its reservation stays in `retiring`; the line must go on
+                    log.exception("%s died and what it left could not be cleaned up", server.model)
                 self.note("model", "died", model=server.model, why=server.last_words(), text={"output": server.output()})
             # A model taken off the list stays loaded only until nobody is using or waiting for it.
             for server in [server for server in self.servers.values() if server.ready and not self.busy(server)]:
+                if self.servers.get(server.model) is not server or server.stopping is not None or self.busy(server):
+                    continue  # that changed while an earlier one was being stopped
                 wanted = any(ticket.model == server.model for ticket in self.waiting)
                 if not wanted and not self.pinned(server) and self.models.get(server.model) is None:
-                    del self.servers[server.model]
-                    await self.stop(server)
+                    await retire(self, server)
                     self.note("model", "unloaded", model=server.model, why="it was removed")
             lock = self.holder()
             taken: set[str] = set()  # cards that a ticket ahead in line is waiting for
@@ -1381,7 +1441,14 @@ class Runner:
                     if self.running or self.loads:
                         break  # it needs everything quiet, so nothing behind it may start
                     if not ticket.wants or ticket.wants.unload:
-                        await self.stop_all()
+                        try:
+                            await self.stop_all()
+                        except Exception as problem:  # refuse this request, rather than hold up everyone behind it
+                            log.exception("a model could not be unloaded")
+                            if ticket in self.waiting:
+                                self.waiting.remove(ticket)
+                                ticket.error = Refusal(503, f"A model could not be unloaded: {problem}")
+                                ticket.turn.set()
                     if ticket in self.waiting:  # unless it gave up meanwhile
                         self.waiting.remove(ticket)
                         if ticket.wants:
@@ -1467,6 +1534,7 @@ class Runner:
                     ticket.turn.set()
                 else:
                     taken |= set(server.cards)  # still loading, full, or promised to someone ahead
+            self.dispatch_failures = 0  # a whole pass went through
 
     def stuck(self, ticket: Ticket, settings: dict, taken: set[str]) -> Refusal | None:
         """Refuse, with why and an estimated wait, a request that nothing in progress can let in.
@@ -1761,9 +1829,14 @@ class Runner:
             self.seen_at = 0  # look again before placing the next model, including after cancellation
 
     async def stop_all(self) -> None:
-        """Stop every resident and retiring server before closing the runner."""
+        """Stop every resident and retiring server, even if one cannot be cleaned up; then raise the first failure."""
+        failure = None
         for server in self.reservations():
-            await self.stop(server)
-            if self.servers.get(server.model) is server:
-                del self.servers[server.model]
+            try:
+                await retire(self, server)
+            except Exception as problem:
+                failure = failure or problem
+                continue
             self.note("model", "unloaded", model=server.model)
+        if failure:
+            raise failure

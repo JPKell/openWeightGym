@@ -4,6 +4,9 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+- Fixed: stopping a model server on purpose, most often a benchmark probe's, could end LoadCoach's request dispatcher when the process exited just before its cleanup finished. Every later request and probe then waited until it timed out. A server now leaves the list before its stop begins, the dispatcher leaves it to whoever is stopping it (so it is no longer logged as `died`), and its cards and memory stay reserved until its processes are gone. A failed cleanup no longer leaves a probe's lock on the GPUs or holds up the requests behind an unload; that unload or lock request is refused with `503`.
+- An unexpected error in the dispatcher is logged with its traceback and the line is read again a second later. LoadCoach's `/health/ready` has a required `dispatcher` check, and answers `503` when requests are not being let in.
+
 ## 1.0.3 (2026-12-26)
 
 - Fixed: benchmark probes now restore control/special thinking delimiters (such as Qwen4's `</think>`) by detokenizing emitted non-stop token IDs when `/completion` suppresses them, pass `add_special=true` on the opening fragment of evaluation prompts and conversation token counts so `add_bos_token=true` models (Gemma-4, Muse-Glimmer) keep their BOS token and match `/v1/chat/completions`, default `gpu-layers=all` for GPU probes on explicit card placements that omit it (while still refusing explicit partial offload), fail quality runs whose samples all failed placement instead of scoring `0.0%`, check multi-card measured memory against empty card totals in `impossible_layout`, and tolerate transient `nvidia-smi` misses during long probes.

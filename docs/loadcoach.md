@@ -589,7 +589,15 @@ at them until nothing is running or loading, and starts nothing behind them mean
 unload stops every model server, a lock is granted, and the line is read afresh.
 
 At the top of each pass, any server whose process died on its own is forgotten, so the next
-request for that model loads it again.
+request for that model loads it again. A server that is being stopped on purpose is left to
+whoever is stopping it, and is not logged as `died`. A server leaves the list before its stop
+begins, and its cards and memory stay reserved until its processes are gone. If they cannot be
+cleaned up the reservation stays: `/loadcoach/status` lists it under `stopping` with
+`cleanup_failed`, and an unload tries again.
+
+An unexpected error in the loop is logged with its traceback (`owg.runner`), and the line is read
+again a second later. `/health/ready` has a required `dispatcher` check: it answers `503` when the
+loop has ended or has failed three times in a row.
 
 Five properties follow.
 
