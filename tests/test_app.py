@@ -1282,7 +1282,7 @@ def test_token_counts_are_read_from_the_end_of_an_answer_and_nothing_else_is():
 
 def test_how_each_request_ended_is_on_record(fake_llama_server):
     with gateway(fake_llama_server, max_wait=0.3) as caller, ThreadPoolExecutor() as others:
-        slow = others.submit(ask, caller, "small", sleep=0.8)
+        slow = others.submit(ask, caller, "small", sleep=2)
         wait_for_status(caller, lambda s: s["running"])
         while_running = [entry["what"] for entry in events(caller, kind="request")]
         ask(caller, "small")  # waits too long
