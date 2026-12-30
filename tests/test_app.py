@@ -425,6 +425,8 @@ def test_the_line_is_first_come_first_served_across_a_swap(fake_llama_server):
 
 def test_waiting_too_long_is_a_503_that_says_to_try_again(fake_llama_server):
     with gateway(fake_llama_server, max_wait=0.3) as caller, ThreadPoolExecutor() as others:
+        # Load the model first: on a slow machine loading alone takes longer than this short wait.
+        assert any(ask(caller, "small").status_code == 200 for _ in range(20))
         slow = others.submit(ask, caller, "small", sleep=1.0)
         wait_for_status(caller, lambda s: s["running"])
         impatient = ask(caller, "small")
