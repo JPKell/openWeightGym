@@ -68,11 +68,12 @@ jobs:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
         with: {version: "0.13.6", python-version: "3.13"}
-      - name: PostgreSQL 18 client tools (a backup's trial restore refuses older ones)
+      - name: PostgreSQL 18 client tools (a backup's trial restore refuses older ones), backup encryption and audio
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -yq --no-install-recommends postgresql-client-18 age
-      - run: uv sync --extra dev --extra postgresql
+          sudo apt-get install -yq --no-install-recommends postgresql-client-18 age ffmpeg
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"  # before the runner image's older pg_restore
+      - run: uv sync --extra dev --extra postgresql --group lint
       - name: The history is one linear branch per stream, each frozen stream at its base
         run: uv run python -m db.alembic_history --check
       - name: Stores made and migrated by Alembic on PostgreSQL (serially; the fixtures reset the server)
@@ -95,17 +96,16 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env: {GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
       # DEP-002: the image the front runs, built as `owg update` builds it, scanned for fixable HIGH/CRITICAL findings.
+      # .trivyignore.yaml holds the findings SECURITY.md accepts, each with its expiry.
       - name: Image scan
         env: {NODE_AUTH_TOKEN: "${{ secrets.SUITE_NPM_TOKEN }}"}
         run: |
           docker build --secret id=npm_token,env=NODE_AUTH_TOKEN -t openweightgym:ci .
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed openweightgym:ci
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore.yaml:/ignore.yaml:ro" aquasec/trivy:latest image --ignorefile /ignore.yaml --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed openweightgym:ci
 
   conformance:
-    # Reports where the move stands (audit/migrate-openweightgym.md). It becomes a required check in
-    # phase 14, when the last exceptions are recorded in docs/adr/.
+    # Fails on any departure from the suite standards that standards.lock does not record (phase 14).
     runs-on: ubuntu-24.04
-    continue-on-error: true
     env:
       SUITE_GIT_TOKEN: ${{ secrets.SUITE_GIT_TOKEN }}
     steps:

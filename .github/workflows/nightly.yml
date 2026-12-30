@@ -21,5 +21,11 @@ jobs:
       - name: System programs the tests use (backup encryption, audio and video)
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends age ffmpeg
       - run: uv sync --extra dev --extra benchmarks --extra postgresql --extra knowledge --extra console
+      # The pages under test are the built React console (web/dist), which is not committed.
+      - uses: actions/setup-node@v5
+        with: {node-version: "24"}
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: web
+        env: {NODE_AUTH_TOKEN: "${{ secrets.SUITE_NPM_TOKEN }}"}
       - run: uv run playwright install --with-deps chromium
       - run: uv run pytest -q --browser

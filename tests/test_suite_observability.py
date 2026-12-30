@@ -346,3 +346,11 @@ def test_emit_writes_one_redacted_suite_line_to_stdout_or_stderr(capsys):
         "status",
         "duration_ms",
     }
+
+
+def test_health_reports_the_standards_version_the_app_is_locked_to():
+    import tomllib
+    from pathlib import Path
+
+    lock = tomllib.loads((Path(__file__).resolve().parents[1] / "standards.lock").read_text())
+    assert suite_health.STANDARDS == lock["standards"]

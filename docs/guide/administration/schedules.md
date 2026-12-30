@@ -20,7 +20,7 @@ Only a schedule's owner may change it, with an online sign-in; other administrat
 
 ## Limits and troubleshooting
 
-A scheduled occurrence rechecks its owner's current permissions. The built-in control-node backup row uses **Backup policy** under **Retention and privacy** rather than independent schedule editing. Missed-work behavior is explicit in the editor. Missing/outdated benchmark selection freezes an eligible pair per occurrence; unavailable evidence can defer selection.
+A scheduled occurrence rechecks its owner's current permissions. The built-in control-node backup row uses **Backup policy** under **Retention and privacy** rather than independent schedule editing. Missed-work behavior is explicit in the editor. A backup that cannot finish is retried until the next one is due, which replaces it; the unfinished one is recorded as failed. Missing/outdated benchmark selection freezes an eligible pair per occurrence; unavailable evidence can defer selection.
 
 ## Related
 

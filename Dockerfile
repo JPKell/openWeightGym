@@ -53,9 +53,10 @@ LABEL org.opencontainers.image.source="https://github.com/JPKell/openWeightGym" 
 # postgresql-client-18: pg_dump and pg_restore for the stores on the suite's Postgres (OWG's own
 # verified backups, db/recovery.py). They must match the server's major version, 18; Debian ships 17,
 # so they come from apt.postgresql.org (suite DOCKER-008, as templates/app/Dockerfile).
+# age: encrypts and trial-decrypts those backups (loadcoach/backup_crypto.py); without it none is made.
 # No git: only the build stage fetches with it. pip is removed: nothing installs at run time.
 RUN apt-get update && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends ca-certificates ffmpeg postgresql-common \
+    && apt-get install -y --no-install-recommends age ca-certificates ffmpeg postgresql-common \
     && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
     && apt-get install -y --no-install-recommends postgresql-client-18 \
     && apt-get purge -y --auto-remove postgresql-common ssl-cert \
@@ -65,8 +66,8 @@ RUN apt-get update && apt-get upgrade -y \
     && groupadd -g 10001 app && useradd -u 10001 -g app -M -s /usr/sbin/nologin app
 COPY --from=deps ${ROOT} ${ROOT}
 # step: Turnstile signs each compute node's TLS certificate with the suite CA's owg-nodes provisioner
-# (turnstile/node_certificates.py runs `step ca sign`). A static binary, the release the host carries.
-COPY --from=smallstep/step-cli:0.31.0@sha256:107e8497646c0e7c06cc5b6fd6fa13b5d2001909df6d7da3706b8541ed42bddf /usr/local/bin/step /usr/local/bin/step
+# (turnstile/node_certificates.py runs `step ca sign`). A static binary, the host's release line.
+COPY --from=smallstep/step-cli:0.31.1@sha256:e79867a9ea9053d70db0bd96bea9d652b2f02131b36ff08b4d14ec670ed8075a /usr/local/bin/step /usr/local/bin/step
 ENV PATH=${ROOT}/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 APP_VERSION=${APP_VERSION} OWG_ROOT=${ROOT} \
     OWG_COMMIT=${OWG_COMMIT} OWG_TAG=${OWG_TAG}
 WORKDIR ${ROOT}

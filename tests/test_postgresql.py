@@ -679,7 +679,8 @@ def test_postgresql_private_migration_acceptance_rollback_and_recovery(postgres,
         with connection:
             connection.execute('INSERT INTO tool_schemas VALUES(?,?)', ('read-only-fixture', '{"type":"object"}'))
     for name in ('loadcoach', 'spotter', 'toollocker'):
-        (tmp_path / 'settings' / (name + '.toml')).write_text('data="../data"\n')
+        (tmp_path / 'settings' / (name + '.toml')).write_text('')
+        (tmp_path / 'settings' / (name + '.env')).write_text(f'OWG_{name.upper()}__DATA=../data\n')
     history = Database.sqlite(tmp_path / 'data/spotter.db')
     with history.connection() as connection:
         migrate(history, connection, 'spotter.history', SPOTTER)

@@ -160,7 +160,8 @@ To update to a new standards version:
 4. Refresh the lockfiles: `NODE_AUTH_TOKEN=$(gh auth token) npm install` in `web/`, `uv lock`.
 5. Point `Makefile` and `.github/workflows/ci.yml` at the newest `conformance-v` tag; set the
    standards version in `Dockerfile` (`suite.standards`).
-6. Update `standards.lock`: `standards`, every `[packages]` version, and `checked` (today).
+6. Update `standards.lock`: `standards`, every `[packages]` version, and `checked` (today); set `STANDARDS` in
+   `loadcoach/suite_health.py` to the same version (`/health` reports it).
 7. Run `make ci` and fix every failure, including conformance warnings.
 8. Commit, push, and deploy by this app's own deployment method (`owg update; owg restart`).
 

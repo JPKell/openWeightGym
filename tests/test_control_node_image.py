@@ -26,6 +26,13 @@ def test_the_runtime_can_sign_node_certificates():
     assert re.search(r"^COPY --from=smallstep/step-cli:\S+@sha256:\S+ /usr/local/bin/step /usr/local/bin/step$", runtime, re.M)
 
 
+def test_the_runtime_can_make_encrypted_backups():
+    """The control node's backups need age and PostgreSQL 18's client tools in the container."""
+    runtime = DOCKERFILE.split("Runtime: no compilers", 1)[1]
+    installed = " ".join(re.findall(r"apt-get install -y --no-install-recommends ([^\\&]+)", runtime)).split()
+    assert {"age", "postgresql-client-18"} <= set(installed)
+
+
 def test_runtime_runs_unprivileged_without_pip_or_git():
     """The final stage drops root, the package installer and git; the build records the commit instead."""
     runtime = DOCKERFILE.split("Runtime: no compilers", 1)[1]

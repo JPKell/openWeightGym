@@ -39,8 +39,13 @@ class Node:
     """A runner with its dispatcher going, and one loaded server that is slow to clean up."""
 
     def __init__(self, program, state="probing", fails=False):
-        config = Config(models={"small": model("s.gguf"), "big": model("b.gguf")}, gpus=CARDS,
-                        llama_server=program, nvidia_smi="no-such-program", model_idle_minutes=0)
+        config = Config(
+            models={"small": model("s.gguf"), "big": model("b.gguf")},
+            gpus=CARDS,
+            llama_server=program,
+            nvidia_smi="no-such-program",
+            model_idle_minutes=0,
+        )
         self.events = []
         self.client = httpx.AsyncClient()
         self.runner = Runner(config, self.client, note=lambda kind, what, **facts: self.events.append((what, facts.get("model"))))
@@ -65,7 +70,7 @@ class Node:
         """Let the dispatcher read the line, as its one-second timer would."""
         self.runner.wake.set()
         for _ in range(10):
-            await asyncio.sleep(.01)
+            await asyncio.sleep(0.01)
 
     async def admits(self, name="big"):
         """The next request is loaded for and let in."""
@@ -77,9 +82,15 @@ class Node:
         """The server as a probe's, kept with the lock on the GPUs for its task's next sample."""
         probes = Probes(self.runner, lambda: False, lambda _: True)
         lock = self.runner.lock = Lock("token", "owner", "probe", 86400, False, True, until=float("inf"))
-        probes.kept = dict(task="run", key="", server=self.server, lock=lock,
-                           ticket=Ticket(None, "owner", "probe", "low", wants=lock),
-                           watch=asyncio.create_task(asyncio.sleep(60)), at=0)
+        probes.kept = dict(
+            task="run",
+            key="",
+            server=self.server,
+            lock=lock,
+            ticket=Ticket(None, "owner", "probe", "low", wants=lock),
+            watch=asyncio.create_task(asyncio.sleep(60)),
+            at=0,
+        )
         return probes
 
 
@@ -88,6 +99,7 @@ class Node:
 def test_dispatch_leaves_a_server_being_stopped_to_its_stopper(fake_llama_server, state, way):  # noqa: F811
     async def scenario():
         async with Node(fake_llama_server, state) as node:
+
             async def stop_while_listed():
                 """A stopper that takes the name off only afterwards."""
                 await node.runner.stop(node.server)
@@ -154,7 +166,7 @@ def test_a_server_that_dies_on_its_own_is_logged_once(fake_llama_server, fails):
 
 
 def test_dispatch_logs_an_unexpected_error_and_goes_on(fake_llama_server, monkeypatch, caplog):  # noqa: F811
-    monkeypatch.setattr(runner_module, "DISPATCH_RETRY_SECONDS", .05)
+    monkeypatch.setattr(runner_module, "DISPATCH_RETRY_SECONDS", 0.05)
 
     async def scenario():
         async with Node(fake_llama_server) as node:
@@ -168,7 +180,7 @@ def test_dispatch_logs_an_unexpected_error_and_goes_on(fake_llama_server, monkey
 
             node.runner.evict_idle_cpu = broken
             node.runner.wake.set()
-            await asyncio.sleep(.5)
+            await asyncio.sleep(0.5)
             assert not node.dispatcher.done() and 3 <= len(passes) <= 11  # it retries, and pauses between
             assert not node.runner.dispatch_healthy()
             node.runner.evict_idle_cpu = works

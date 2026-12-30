@@ -59,8 +59,24 @@ def test_calendar_dst_gap_fold_weekdays_and_invalid_specs():
     assert is_due(spec(), NOW+3600) and not is_due(spec(), NOW+3601)
 
 
-def test_claim_restart_dedup_overlap_and_pause(tmp_path):
+def test_a_backup_that_keeps_failing_does_not_block_the_next_one(tmp_path):
     store = seeded(tmp_path)
+    due = store.rows()[0]['next_at']
+    store.claim(due)
+    stuck = store.occurrences()[0]['id']
+    store.waiting(stuck, 'front: missed')
+    store.claim(due+86400)
+    newest, old = store.occurrences()
+    assert newest['state'] == 'dispatching' and old['id'] == stuck
+    assert old['state'] == 'failed' and old['ended_at'] == due+86400
+    assert old['message'] == 'Replaced by the next scheduled backup. front: missed'
+    store.claim(due+2*86400+901)  # too late to run: the open backup keeps retrying
+    assert [row['state'] for row in store.occurrences()] == ['skipped', 'dispatching', 'failed']
+    store.db.close()
+
+
+def test_claim_restart_dedup_overlap_and_pause(tmp_path):
+    store = seeded(tmp_path, kind='benchmark', model_id='model-1', benchmark='speed')
     due = store.rows()[0]['next_at']
     store.claim(due)
     one = store.occurrences()[0]

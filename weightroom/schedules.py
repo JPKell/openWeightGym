@@ -1,9 +1,11 @@
 """Durable calendar occurrences, dispatched into existing backup and benchmark work.
 
 Each due time is claimed atomically before HTTP. Retries reuse the same job ID/token.
-Only one occurrence per schedule may be open; later overlapping occurrences are skipped.
+Only one occurrence per schedule may be open; later overlapping occurrences are skipped, except
+that a newer backup replaces one still retrying.
 """
 
+from typing import Any
 from loadcoach.log import LEGACY  # the old default node, which rows and catalogues without a node name mean
 import logging
 import asyncio
@@ -179,6 +181,12 @@ class Schedules:
                         (following, row['id'], due)).rowcount
                     if not changed:
                         break
+                    if spec['kind'] == 'backup' and not reason:
+                        # A backup still retrying is replaced by the newer one, which covers the same
+                        # nodes: one night that cannot succeed must not cost every later night's backup.
+                        self.db.execute("UPDATE schedule_occurrences SET state='failed',ended_at=?,"
+                            "message=substr('Replaced by the next scheduled backup. ' || message,1,1000) "
+                            "WHERE schedule_id=? AND state='dispatching'", (now, row['id']))
                     overlap = self.db.execute("SELECT 1 FROM schedule_occurrences WHERE schedule_id=? AND state IN ('dispatching','running')", (row['id'],)).fetchone()
                     reason = reason or ('Skipped because the previous occurrence is still open.' if overlap else '')
                     self.db.execute('INSERT INTO schedule_occurrences VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -281,6 +289,7 @@ class ScheduleWorker:
                                 self.store.backup_results(number, [{'node':'front', 'id':front_id, 'state':'verified', 'message':'Archive verified.'}])
                                 self.store.finish(number, 'completed', 'Control node archive verified.', now)
                             except (ValueError, OSError, RuntimeError):
+                                self.log_front_failure(occurrence)
                                 self.store.backup_results(number, [{'node':'front', 'id':front_id, 'state':'missed', 'message':'Backup failed; check Backups and service output.'}])
                                 self.store.waiting(number, 'Control node backup failed; the same occurrence will retry.')
                             continue
@@ -329,6 +338,7 @@ class ScheduleWorker:
                                     await self.front_backup(front_id, spec['retention'])
                                     outcomes.append({'node':'front', 'id':front_id, 'state':'verified', 'message':'Archive verified.'})
                                 except Exception as problem:
+                                    self.log_front_failure(occurrence)
                                     outcomes.append({'node':'front', 'id':front_id, 'state':'missed', 'message':str(problem)})
                             self.store.backup_results(number, outcomes)
                             missed = [row for row in outcomes if row['state'] != 'verified']
@@ -365,6 +375,12 @@ class ScheduleWorker:
                         self.store.finish(number, 'failed', 'Scheduled work failed. Check Backups or the benchmark run and service output.', now)
             finally:
                 self.gate.active -= 1
+
+    @staticmethod
+    def log_front_failure(occurrence: dict[str, Any]) -> None:
+        """Log the control node's failed backup once per occurrence: it is retried every few seconds."""
+        if not any(row['node'] == 'front' and row['state'] == 'missed' for row in occurrence['backup_nodes']):
+            logging.getLogger('owg.schedules').exception('control node backup failed; retrying')
 
     @staticmethod
     def response_message(answer, fallback='Waiting for the execution node; scheduled submission will retry.'):

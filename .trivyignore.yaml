@@ -1,0 +1,18 @@
+# Image scan findings accepted in SECURITY.md, until the date given there. scripts/audit.sh holds the same
+# acceptance for pip-audit. nltk 3.10.3: IFEval refuses any other version so that its scores stay comparable.
+vulnerabilities:
+  - {id: CVE-2026-126297, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-126298, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-126299, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-126303, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-126304, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-128134, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-128135, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-128138, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-128139, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-129222, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-129223, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-129229, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-129234, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: CVE-2026-81726, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}
+  - {id: GHSA-j456-xh4h-cpf2, purls: ["pkg:pypi/nltk@3.10.3"], expired_at: 2027-01-31}

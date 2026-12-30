@@ -21,7 +21,7 @@ from starlette.routing import Route
 
 from loadcoach.suite_log import package_version
 
-STANDARDS = "0.1.9"  # the suite-standards release whose health shape this answers in
+STANDARDS = "0.1.15"  # the suite-standards release this app meets (standards.lock)
 LIMIT = 1.0  # seconds a single check may take before it is "down"
 NO_STORE = {"cache-control": "no-store"}
 
