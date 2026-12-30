@@ -4,6 +4,7 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+- The app has its own icon, a kettlebell on gold, in the browser tab, the console header and on the home screen (suite standards 0.1.16, `ICON-003`; `@jpkell/icons` 0.4.0, conformance 0.1.17). The files in `weightroom/static/` are copies of the package's `app-icons/files/weight-room/`.
 - Fixed: the control node in Docker made no backups, because its image had no `age`. The image now carries it.
 - Fixed: a scheduled backup that could not finish kept retrying and every later night was skipped, on every node. The next scheduled backup now replaces it (the old one is recorded as failed), and the reason the control node's backup failed is logged once.
 - The image's `step` is 0.31.1 (security fixes). CI: the image scan reads the accepted findings from `.trivyignore.yaml`, the PostgreSQL job uses PostgreSQL 18's own tools, the nightly browser tests build the console first, and conformance is a required check.

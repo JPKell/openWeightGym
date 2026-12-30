@@ -71,7 +71,7 @@ export function ConsoleShell({ path, children }: { path: string; children: React
       <header className="sticky top-0 z-30 border-b border-border bg-surface">
         <nav aria-label="Categories" className="flex h-14 items-center gap-2 px-3">
           <a href="/status" className="flex min-w-0 items-center gap-2 font-semibold text-text" aria-label={`${data?.site_name ?? 'openWeightGym'} status`}>
-            <span className="text-highlight"><Icon name="gpu" size={24} /></span>
+            <img src="/static/favicon.svg" alt="" className="size-6 shrink-0" />
             <span className="truncate">{data?.site_name ?? 'openWeightGym'}</span>
           </a>
           <span className="md:hidden"><IconButton icon="menu" label="Menu" onClick={() => setMenuOpen(true)} /></span>
