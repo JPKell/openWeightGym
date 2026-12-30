@@ -304,7 +304,13 @@ def test_confirm_cards_pagination_and_live_usage(desk, tmp_path):
         playwright.expect(page.locator('#request-ledger-table tbody tr')).to_have_count(25)
         page.goto('http://console.test/usage')
         # The React page: the filter rail on the left, the report beside it.
-        rail, report = (page.locator(selector).bounding_box() for selector in ('aside[aria-label="Usage filters"]', '#usage-report > :nth-child(2)'))
+        # Both boxes come from one frame, after the font has loaded: the heading above moves them until then.
+        page.locator('#usage-report').wait_for()
+        rail, report = page.evaluate('''async () => {
+            await document.fonts.ready;
+            return ['aside[aria-label="Usage filters"]', '#usage-report > :nth-child(2)'].map(
+                selector => document.querySelector(selector).getBoundingClientRect().toJSON());
+        }''')
         assert rail['x'] + rail['width'] < report['x'] and abs(rail['y'] - report['y']) < 2
         playwright.expect(page.locator('[data-derived="requests"]')).to_contain_text('a day')
         playwright.expect(page.locator('[data-composition] > span')).to_have_count(2)

@@ -82,10 +82,13 @@ def test_selected_layouts_fit_both_themes_and_empty_states(desk, tmp_path):
         for width in (1440, 768, 390, 320):
             page.set_viewport_size({'width': width, 'height': 1100})
             for path in ('/collections', '/collections/' + collection, '/workflows', '/workflows/' + workflow):
-                page.goto('http://evaluation.test' + path)
+                page.goto('http://evaluation.test' + path, wait_until='networkidle')
+                page.evaluate('() => document.fonts.ready.then(() => null)')
                 for mode in ('light', 'dark'):
                     page.evaluate('(mode) => {document.documentElement.dataset.bsTheme=mode}', mode)
-                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (path, width, mode)
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (path, width, mode, page.evaluate(
+                        '''() => [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > innerWidth + .5)
+                            .slice(0, 8).map(el => el.tagName + ' ' + el.className)'''))
                     assert page.evaluate('''() => {
                         const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
                         return ids.length === new Set(ids).size;
