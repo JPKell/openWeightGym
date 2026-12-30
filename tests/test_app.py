@@ -1961,7 +1961,7 @@ def test_a_model_is_added_changed_and_removed_while_others_keep_answering(fake_l
         Path("new.gguf").touch()
 
         # Someone is being answered throughout. Nothing below may disturb them.
-        busy = others.submit(send, "a", sleep=1.2)
+        busy = others.submit(send, "a", sleep=5)  # must outlast every step below, on a slow machine too
         wait_for_status(_signed(caller, admin), lambda s: s["running"])
         steady = send("b").json()["pid"]
 
