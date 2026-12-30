@@ -140,18 +140,29 @@ here; Claude's entry point imports this file.
 
 ## Suite standards
 
-This app follows suite-standards. The version it meets is in `standards.lock`; the move to the full
-stack is planned in `~/repos/galaxy-standards/audit/migrate-openweightgym.md` (phases 1 to 5 are done).
+This app follows suite-standards (`~/repos/galaxy-standards`, or
+`https://github.com/JPKell/galaxy-standards`). The version it meets is in `standards.lock`; the move
+to the full stack is planned in `~/repos/galaxy-standards/audit/migrate-openweightgym.md`.
 Before changing structure, styling, auth, logging, Docker or docs, read the matching file in
 `suite-standards/docs/`. The rules above (deployment, Web UI, documentation) stay in force.
 
+**Stay current.** Before other work in this app, compare `standards.lock` with the current version
+in suite-standards' `STANDARDS.md` (`git -C ~/repos/galaxy-standards pull` first). If this app is
+behind, update it first, in its own commit. `make check` also warns when it is behind.
+
 To update to a new standards version:
 
-1. Read `suite-standards/CHANGELOG.md` from the locked version to the target.
-2. Apply each version's migration notes in order.
-3. Bump the shared packages to the target versions.
-4. Run the conformance check (`make check`) and fix every failure.
-5. Update `standards.lock`.
+1. Read suite-standards/CHANGELOG.md from the locked version to the newest.
+2. Apply each version's migration notes in order, oldest first.
+3. Bump every shared package to the version in suite-standards' `STANDARDS.md` package table:
+   `@jpkell/*` in `web/package.json`; the `*-v` tags in `pyproject.toml` (`[tool.uv.sources]` and
+   `[tool.uv] override-dependencies`).
+4. Refresh the lockfiles: `NODE_AUTH_TOKEN=$(gh auth token) npm install` in `web/`, `uv lock`.
+5. Point `Makefile` and `.github/workflows/ci.yml` at the newest `conformance-v` tag; set the
+   standards version in `Dockerfile` (`suite.standards`).
+6. Update `standards.lock`: `standards`, every `[packages]` version, and `checked` (today).
+7. Run `make ci` and fix every failure, including conformance warnings.
+8. Commit, push, and deploy by this app's own deployment method (`owg update; owg restart`).
 
 Commands (`make help`): `make ci` runs lint, the mypy baseline, the tests, the API brief and a dependency
 audit with the locked dependencies (`uv.lock`) in `.venv-ci`, never in the `.venv` a service runs from.

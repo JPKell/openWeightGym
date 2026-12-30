@@ -158,7 +158,7 @@ function MobileCategory({ category, open, active }: { category: Category; open: 
   );
 }
 
-/** The signed-in person's menu: My account, Notices with the unread count, Appearance and Sign out. */
+/** The signed-in person's menu: My account, Notices with the unread count, Appearance, Back to jpk.sh (UI-008) and Sign out. */
 function AccountMenu({ shell }: { shell: Shell }) {
   const { signOut } = useSession();
   const [appearance, setAppearance] = useState(false);
@@ -182,6 +182,7 @@ function AccountMenu({ shell }: { shell: Shell }) {
           { label: 'My account', icon: 'user', onSelect: () => location.assign('/account') },
           { label: unread ? `Notices (${unread > 49 ? '50+' : unread} unread)` : 'Notices', icon: 'info', onSelect: () => location.assign('/account/privacy') },
           { label: 'Appearance', icon: 'sun', onSelect: () => setAppearance(true) },
+          { label: 'Back to jpk.sh', icon: 'home', onSelect: () => location.assign('https://jpk.sh'), separatorBefore: true },
           { label: 'Sign out', icon: 'sign-out', onSelect: () => void signOut(), separatorBefore: true },
         ]} />
       <Modal open={appearance} onOpenChange={setAppearance} title="Appearance" description="Theme, light or dark, and density, for this account in this browser.">

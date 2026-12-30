@@ -6,6 +6,7 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 - Fixed: stopping a model server on purpose, most often a benchmark probe's, could end LoadCoach's request dispatcher when the process exited just before its cleanup finished. Every later request and probe then waited until it timed out. A server now leaves the list before its stop begins, the dispatcher leaves it to whoever is stopping it (so it is no longer logged as `died`), and its cards and memory stay reserved until its processes are gone. A failed cleanup no longer leaves a probe's lock on the GPUs or holds up the requests behind an unload; that unload or lock request is refused with `503`.
 - An unexpected error in the dispatcher is logged with its traceback and the line is read again a second later. LoadCoach's `/health/ready` has a required `dispatcher` check, and answers `503` when requests are not being let in.
+- Suite standards 0.1.15: the console's account menu has **Back to jpk.sh** above Sign out (`UI-008`); `@jpkell/ui` 0.1.7, `@jpkell/tokens` 0.1.2 and `@jpkell/schemas` 0.1.1; `make check` uses conformance 0.1.16.
 
 ## 1.0.3 (2026-12-26)
 
