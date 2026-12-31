@@ -6,6 +6,8 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 - Fixed: the control node in Docker said its model folders under `/mnt/models` were not available, because the containers were not given that folder. Turnstile's container now has the host's `/mnt/owg` as its `/mnt`, so the NAS mounts on the host at `/mnt/owg/models`.
 - Turnstile starts and keeps running while the NAS that holds model storage is down. The console (for accounts that manage models), `owg status` and `owg restart` say so, `/health/ready` reports `checks.model_storage`, and the files return without a restart.
+- Fixed: **Text chat** could stop following an answer that grew by much at once: it scrolled before the new words were drawn, and then took the reader to have scrolled away.
+- Fixed: on **Image generation**, a model chosen just as the list arrived could be replaced by the first model.
 - The app has its own icon, a kettlebell on gold, in the browser tab, the console header and on the home screen (suite standards 0.1.16, `ICON-003`; `@jpkell/icons` 0.4.0, conformance 0.1.17). The files in `weightroom/static/` are copies of the package's `app-icons/files/weight-room/`.
 - Fixed: the control node in Docker made no backups, because its image had no `age`. The image now carries it.
 - Fixed: a scheduled backup that could not finish kept retrying and every later night was skipped, on every node. The next scheduled backup now replaces it (the old one is recorded as failed), and the reason the control node's backup failed is logged once.

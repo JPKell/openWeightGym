@@ -1,7 +1,7 @@
 import { ApiError } from '@jpkell/auth-client';
 import { Alert, Badge, Button, cn, Drawer, EmptyState, Skeleton } from '@jpkell/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { shellQuery } from '../api';
 import { ButtonLink } from '../components/links';
 import { TwoClickButton } from '../components/TwoClickButton';
@@ -148,20 +148,27 @@ export function Chat() {
   // (the stream broke), follow it again.
   const pending = Boolean(talk?.pending);
   const [round, setRound] = useState(0);
+  // Scrolled once the new words are drawn: a frame asked for beforehand can come first, which leaves the reader
+  // at the old end and stops the following.
+  const keepEnd = useRef(false);
+  useLayoutEffect(() => {
+    if (!keepEnd.current) return;
+    keepEnd.current = false;
+    scrollToEnd();
+  }, [live, round, talk]);
   useEffect(() => {
     if (!ref || !pending) return undefined;
     return follow(ref, (step) => {
-      const stay = atEnd();
+      keepEnd.current = atEnd();
       setLive(step);
-      if (stay) requestAnimationFrame(scrollToEnd);
     }, () => {
       const stay = atEnd();
       void refresh(ref).then(() => {
         // The finished answer stays on the page until the conversation can be read; then it is read again shortly.
         if (queryClient.getQueryState(['chat', ref])?.status === 'error') { window.setTimeout(() => setRound((n) => n + 1), 1500); return; }
+        keepEnd.current = stay;
         setLive(null);
         setRound((n) => n + 1);
-        if (stay) requestAnimationFrame(scrollToEnd);
       });
     }, (okay) => document.dispatchEvent(new CustomEvent('suite:connection', { detail: { source: 'chat-stream', okay, retrying: !okay } })));
   }, [ref, pending, refresh, round, queryClient]);
@@ -208,8 +215,8 @@ export function Chat() {
     try {
       await saveOptions(ref, draft.options, plugin);
       await sayMore(ref, { do: action, model, ...(content === undefined ? {} : { content }) });
+      keepEnd.current = true;
       await refresh(ref);
-      requestAnimationFrame(scrollToEnd);
       return true;
     } catch (why) {
       setSaid(problem(why, 'The message could not be sent.'));
@@ -238,8 +245,8 @@ export function Chat() {
         await saveOptions(here, draft.options, plugin);
         await sayMore(here, { do: 'say', model, content: draft.prompt, attachments: draft.files });
         setDrafts((all) => ({ ...all, [here]: { ...draft, ...all[here], prompt: '', files: [] } }));
+        keepEnd.current = true;
         await refresh(here);
-        requestAnimationFrame(scrollToEnd);
       }
     } catch (why) {
       setSaid(problem(why, 'The message could not be sent.'));

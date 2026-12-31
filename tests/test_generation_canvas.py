@@ -189,7 +189,7 @@ def test_gallery_thumbnail_rail_keyboard_filter_download_and_delete(canvas, widt
     server, wire, users, _ = canvas
     store = wire.front.state.mirrorwall.store
     owner = users.by_name('jordan').identity
-    for seed in range(12):
+    for seed in range(20):
         store.save(owner, picture(color='red'), kind='output', metadata={'seed': seed})
     rows = store.listing(owner, kind='output')
     with playwright.sync_playwright() as driver:
@@ -266,15 +266,25 @@ def test_gallery_thumbnail_rail_keyboard_filter_download_and_delete(canvas, widt
         folder = Path('build/generation-canvas')
         folder.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(folder / f'gallery-{width}.png'), full_page=True)
-        thumbs.last.click()
-        focused_id = thumbs.last.get_attribute('data-id')
-        place = page.locator(f'.mw-thumb[data-id="{focused_id}"]').bounding_box()['y']
+        # From the middle of the rail, and measured within it: a console notice that comes or goes above moves the
+        # page and changes the rail's height, which shifts a rail that is scrolled to its end.
+        chosen = thumbs.nth(len(rows) // 2)
+        chosen.click()
+        playwright.expect(chosen).to_have_attribute('aria-pressed', 'true')
+        focused_id = chosen.get_attribute('data-id')
+        assert page.locator('#mw-thumbnails').evaluate("""el => {
+            el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+            return el.scrollTop;
+        }""") > 100
+        in_rail = f"""() => document.querySelector('.mw-thumb[data-id="{focused_id}"]').getBoundingClientRect().top
+            - document.querySelector('#mw-thumbnails').getBoundingClientRect().top"""
+        place = page.evaluate(in_rail)
         store.save(owner, picture(color='green'), kind='output', metadata={'seed': 99})
         playwright.expect(thumbs).to_have_count(len(rows), timeout=5000)
         playwright.expect(page.locator('.mw-thumb[aria-pressed=true]')).to_have_attribute('data-id', focused_id)
         assert page.evaluate('document.activeElement.dataset.id') == focused_id
-        # A new image at the top of the rail leaves the chosen one where it was on screen.
-        assert abs(page.locator(f'.mw-thumb[data-id="{focused_id}"]').bounding_box()['y'] - place) < 2
+        # A new image at the top of the rail leaves the chosen one where it was.
+        assert abs(page.evaluate(in_rail) - place) < 2
         assert not errors
         browser.close()
 

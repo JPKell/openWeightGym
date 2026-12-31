@@ -1,7 +1,7 @@
 import { apiFetch, getSession } from '@jpkell/auth-client';
 import { Alert, Badge, Button, Card, cn, Input, PageHeader, TextArea } from '@jpkell/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { shellQuery } from '../api';
 import { ButtonLink, ChoicePills } from '../components/links';
 import { NativeSelect } from '../components/NativeSelect';
@@ -228,7 +228,8 @@ export function ImageStudio() {
   const chooseModel = (id: string) => { remember(); load(id, tool); };
 
   // The first model opens when the list arrives; one that is no longer offered gives way to the first that is.
-  useEffect(() => {
+  // Before the list is shown: opened after it, this would replace a model chosen in between.
+  useLayoutEffect(() => {
     if (!data?.models.length || data.models.some((row) => row.id === modelName)) return;
     load(data.models[0].id, tool);
   });
