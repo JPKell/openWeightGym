@@ -123,3 +123,10 @@ def test_compose_file_is_valid():
     turnstile = {(port.get("host_ip"), port["published"], port["target"]) for port in services["turnstile"]["ports"]}
     assert ("10.88.0.1", "8442", 18442) in turnstile and ("127.0.0.1", "8442", 8442) not in turnstile
     assert ("127.0.0.1", "8440", 8440) in turnstile and not any(target == 9443 for _, _, target in turnstile)  # ToolLocker stays inside
+    # Turnstile has every shared mount and, alone, the control node's model storage.
+    mounts = {
+        name: {(v["source"], v["target"], v.get("read_only", False)) for v in service["volumes"]} for name, service in services.items()
+    }
+    models = ("/mnt/models", "/mnt/models", False)
+    assert mounts["turnstile"] == mounts["weightroom"] | {models}
+    assert all(models not in held for name, held in mounts.items() if name != "turnstile")

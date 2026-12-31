@@ -84,7 +84,17 @@ services:
     <<: [*hardening, *image]
     command: ["turnstile", "--config", "settings/weightroom.toml"]
     environment: *env
-    volumes: *volumes
+    volumes:   # the shared list again (YAML cannot extend a list), and the model files
+      - /srv/suite/openweightgym/data:/app/data
+      - /srv/suite/openweightgym/settings:/app/settings
+      - /srv/suite/openweightgym/keys:/app/keys
+      - /srv/suite/secrets/openweightgym:/srv/suite/secrets/openweightgym:ro
+      - /srv/suite/secrets/suite_ca.crt:/srv/suite/secrets/suite_ca.crt:ro
+      - /srv/suite/turnstile:/srv/suite/turnstile:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      # Control node model storage (Settings -> General -> Model file locations). Only Turnstile reads and
+      # writes it. A folder elsewhere on the host needs its own line here, at the same path.
+      - /mnt/models:/mnt/models
     extra_hosts:
       - postgres.suite.internal:10.88.0.1
       - nats.suite.internal:10.88.0.1

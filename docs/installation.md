@@ -399,7 +399,10 @@ From the phase 9 switchover a control node can run Weight Room, Turnstile and To
 gateway, if installed) as `docker compose` services instead of systemd user units. The install receipt
 says so with `container=compose`, `suite_dir` (normally `/srv/suite/openweightgym`, whose `data`,
 `settings` and `keys` the containers mount) and `lan_address` (where compute nodes reach Turnstile's
-TLS). Only the console is published on `127.0.0.1` (8440); no plain 8442–8444 is published on the host,
+TLS). Turnstile's container also mounts the host's `/mnt/models` at the same path for the control
+node's model storage; model files anywhere else on the host need their own line under Turnstile's
+`volumes` in `compose.yaml`. If `/mnt/models` is a network mount, it must be reachable when the
+containers start. Only the console is published on `127.0.0.1` (8440); no plain 8442–8444 is published on the host,
 so programs on that machine call the API through your HTTPS proxy with a key, as other computers do. The
 same commands then drive the containers (`scripts/lib/compose.sh`):
 
