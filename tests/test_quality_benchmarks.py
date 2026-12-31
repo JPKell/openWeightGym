@@ -400,7 +400,7 @@ def test_quality_preemption_resume_and_answer_keys_stay_local(fake_llama_server,
         owner=add_user(c,'owner','admin');n=start(c,owner,name)
         first=wait(c,owner,n,lambda r:r['samples_count']>=1)['samples'][0]
         response=c.post('/v1/chat/completions',headers=owner,json={'model':'small','messages':[{'role':'user','content':'hi'}]})
-        assert response.status_code==200
+        assert response.status_code==200,response.text
         c.post('/benchmarks/control',headers=owner,json={'run':n,'action':'pause'})
         paused=wait(c,owner,n,lambda r:r['state']=='paused')
         assert paused['samples'][0]==first
