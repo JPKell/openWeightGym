@@ -17,6 +17,7 @@ from loadcoach.file_index import UNLISTED, FileIndex
 from loadcoach.gguf import facts, read_metadata
 from mirrorwall.assets import supported, image_asset, facts as image_facts
 from soundroom.model import audio_asset, facts as audio_facts
+from turnstile.storage_watch import PATIENCE, StorageDown, StorageWatch, message as storage_message
 
 
 def checked_roots(values):
@@ -56,14 +57,23 @@ class FrontFiles:
         self.fetching, self.tasks, self.receiving = {}, set(), set()
         self.moving, self.transfer_failures = {}, {}
         self.stopping = threading.Event()
+        self.storage = StorageWatch()
         # An upgraded installation may predate this kind. Create only its child
         # beneath an already mounted, configured root, never a missing root.
-        for name, folder in self.places().items():
+        for name, folder in ({} if self.down() else self.places()).items():
             if name in ('classifier', 'storage_classifier') and Path(folder).parent.is_dir():
                 Path(folder).mkdir(exist_ok=True)
 
-    def places(self):
-        """Resolve the configured root; an empty path leaves control node storage disabled."""
+    def down(self, patience: float = PATIENCE) -> list[str]:
+        """The configured roots that cannot be reached now, such as a NAS that is off."""
+        return self.storage.down(self.roots(), patience)
+
+    def places(self) -> dict[str, str]:
+        """Resolve the configured root; an empty path leaves control node storage disabled.
+
+        Raises StorageDown, without touching the folders, while a root cannot be reached."""
+        if down := self.down():
+            raise StorageDown(storage_message(down[0]))
         roots = checked_roots(self.roots())
         return model_places(roots['models_folder'], {}, roots['models_storage_folder'])
 
@@ -98,6 +108,10 @@ class FrontFiles:
 
     def inventory(self, refresh=False):
         """List the control node's available folders and files from the kept index, reporting inaccessible locations inline."""
+        if down := self.down():  # the kept index stays as it is, for when the folders are back
+            kept = self.index.read()
+            return {'places': [], 'files': [], 'problems': [storage_message(root) for root in down],
+                    'checked': FileIndex.checked(kept) if kept else None}
         spots = self.places()
         places, files, problems = [], [], []
         for name, folder in spots.items():
@@ -123,7 +137,11 @@ class FrontFiles:
 
     def changed(self, *paths):
         """Put the kept list right for files control node has just made, changed or removed."""
-        spots = {name: folder for name, folder in self.places().items() if Path(folder).is_dir()}
+        try:
+            spots = {name: folder for name, folder in self.places().items() if Path(folder).is_dir()}
+        except StorageDown:  # it went just after the change: the next look reads everything again
+            self.index.stale()
+            return
         self.index.update(list(paths), spots)
 
     async def request(self, user, method, address, body=b''):
@@ -180,7 +198,7 @@ class FrontFiles:
                 return self.start_transfer(user, path, target, asked['to'], copy=action == 'files/copy')
             if method == 'GET' and action == 'downloads':
                 incomplete = {}
-                for place, folder in self.places().items():
+                for place, folder in ({} if self.down() else self.places()).items():
                     for part in Path(folder).glob('*--*/*.part'):
                         if part.is_symlink():
                             continue

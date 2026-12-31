@@ -42,6 +42,8 @@ A node that still has the retired second model folder (`models_storage_folder`) 
 
 The control node's model storage can be a mounted network share, such as an SMB folder on a NAS. Mount it on the control node, then set **Settings → Model file locations** to the mounted folder, as for a local drive. A share that cannot hard-link gets a real copy, renamed into place only once it is complete; an existing file is never overwritten.
 
+While the share cannot be reached, a notice says so on every console page for accounts that manage models, and Files shows it in place of the control node's files. Everything that does not need those files keeps working. The notice clears, and the files return, by themselves within about a minute of the share answering.
+
 A compute node that mounts the same share can read Storage files from it instead of having them sent across the network. On that node, set **Model storage mounted here** (`storage_mount`) to the folder where it mounts the control node's model storage, and restart the node. Copies and model installs then read the file from the mount, check its SHA-256 against Storage's, and remove a copy that does not match. A node without the setting, or one whose mount lacks the file or holds a different size, is sent the file as before. The node reads nothing outside the mounted folder.
 
 The installer can mount the share for you: answer yes to **Mount network model storage** and give the share, such as `//10.77.10.21/ai`, and an account or guest access. On an existing install, run `owg nas`. The password is asked for in the terminal and kept in a root-only credentials file; uninstalling removes the mount and that file.

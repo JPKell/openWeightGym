@@ -86,6 +86,7 @@ case "$1 $2" in
   "image rm") [[ $3 == "${IN_USE:-}" ]] && exit 1; exit 0 ;;
 esac
 [[ " $* " == *" run --rm --no-deps -T turnstile python -m db.upgrade "* ]] && exit "${UPGRADE_EXIT:-0}"
+if [[ $1 == exec && $* == *health/ready* ]]; then printf '{"checks":{"model_storage":{"status":"ok"%s}}}' "${STORAGE_DETAIL:-}"; fi
 if [[ $1 == inspect ]]; then printf 'healthy\n'; fi
 exit 0
 """
@@ -200,6 +201,16 @@ def test_logs_and_status_read_the_containers(installation):
     answer, calls = owg(installation, "status")
     assert answer.returncode == 0, answer.stderr
     assert "turnstile" in answer.stdout and any(call.startswith("APP_VERSION= inspect") for call in calls)
+
+
+@pytest.mark.parametrize("command", ["status", "restart"])
+def test_status_and_restart_say_when_model_storage_is_down(installation, command):
+    """A NAS that is off does not fail either command, and both say so; nothing is said when it answers."""
+    answer, _ = owg(installation, command, STORAGE_DETAIL=',"detail":"storage_unavailable"')
+    assert answer.returncode == 0, answer.stderr
+    assert "Model storage cannot be reached" in answer.stdout + answer.stderr
+    answer, _ = owg(installation, command)
+    assert answer.returncode == 0 and "Model storage" not in answer.stdout + answer.stderr
 
 
 def test_a_systemd_installation_is_unchanged(installation):

@@ -641,7 +641,9 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         names = machines.active_names
         # Which nodes there are, and which of them the console may offer to wake (it never wakes one itself).
         listed = {"machines": list(names), "wake_nodes": [name for name in names if node_policy(name).get("wake_mac")],
-                  "aliases": dict(log.former), "node_status": {row["name"]: {"age": row.get("age"), "state": row["state"]} for row in machines.report()}}
+                  "aliases": dict(log.former), "node_status": {row["name"]: {"age": row.get("age"), "state": row["state"]} for row in machines.report()},
+                  # Model storage folders (a NAS) that cannot be reached: the console says so to those who manage models.
+                  "storage_down": await asyncio.to_thread(front_files.down) if user.can("manage-models") else []}
         answers = await asyncio.gather(*(metadata(name) for name in names))
         good = [answer.json() for answer in answers if answer is not None and answer.status_code == 200]
         if not good:
@@ -1359,7 +1361,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
 
     from loadcoach.download_keys import DownloadKeys
     front_download_keys = DownloadKeys(settings)
-    front_files = FrontFiles(front_file_roots, log, index=Path(settings.data) / FRONT_INDEX, every=front_files_every,
+    front_files: FrontFiles = FrontFiles(front_file_roots, log, index=Path(settings.data) / FRONT_INDEX, every=front_files_every,
                              token=front_download_keys.read)
 
     def file_store():
@@ -4076,7 +4078,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     from turnstile import health
     node_signer = node_certificates.Signer(settings.node_ca_password_file, settings.node_ca_provisioner, settings.node_ca_url,
                                            root=str(Path(settings.tls_cert_dir) / "ca.pem") if settings.tls_cert_dir else "")
-    app = suite_app.create(lifespan=lifespan, routes=suite_app.api_routes([Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report, events_age), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
+    app = suite_app.create(lifespan=lifespan, routes=suite_app.api_routes([Route('/', diagnostic), *health.routes(lambda: users.db.execute('SELECT 1').fetchone(), machines.report, events_age, front_files.down), *classifier_routes(extraction_delegate, routing), *extractions.routes(caller, extraction_delegate), *response_routes(caller, extractions, pass_on), *asset_routes(caller, log, image_work.store, audio_work.store, content_limits), *media_job_routes(caller, log, image_work, audio_work), *image_work.routes(caller,log), *video_work.routes(caller,log), *audio_work.routes(caller, log),*realtime.routes(),Route("/turnstile/ready", ready),
                             Route("/turnstile/power", power_notice, methods=["POST"]),
                             *node_certificates.routes(node_signer, from_compute, to_compute, log, error),
                             Route("/v1/openapi.json", signed_in(caller, log, public_openapi)),

@@ -1,7 +1,7 @@
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { keepInAddress, useAddressState } from '../hooks/address';
-import { NodeNotices, SectionRail } from './ConsoleShell';
+import { NodeNotices, SectionRail, StorageNotice } from './ConsoleShell';
 import { accountChoice, followSiteDefault, inherit, saveForAccount, signedIn, siteDefault } from './theme';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -40,6 +40,14 @@ describe('NodeNotices', () => {
     expect((form.querySelector('[name=return_to]') as HTMLInputElement).value).toBe('/log');
     await waitFor(() => expect((form.querySelector('[name=csrf_token]') as HTMLInputElement).value).toBe('token-1'));
     expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('StorageNotice', () => {
+  it('names the folder that cannot be reached and says it recovers by itself', () => {
+    render(<StorageNotice folders={['/mnt/models']} />);
+    expect(screen.getByText('Model storage at /mnt/models cannot be reached.')).toBeTruthy();
+    expect(screen.getByText(/return by themselves/)).toBeTruthy();
   });
 });
 

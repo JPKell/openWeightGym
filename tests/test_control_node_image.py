@@ -127,6 +127,8 @@ def test_compose_file_is_valid():
     mounts = {
         name: {(v["source"], v["target"], v.get("read_only", False)) for v in service["volumes"]} for name, service in services.items()
     }
-    models = ("/mnt/models", "/mnt/models", False)
+    models = ("/mnt/owg", "/mnt", False)
     assert mounts["turnstile"] == mounts["weightroom"] | {models}
+    storage = next(v for v in services["turnstile"]["volumes"] if v["target"] == "/mnt")
+    assert storage["bind"]["propagation"] == "rslave"  # the NAS mounts later, from the host
     assert all(models not in held for name, held in mounts.items() if name != "turnstile")

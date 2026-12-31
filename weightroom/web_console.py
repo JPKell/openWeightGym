@@ -385,6 +385,8 @@ def shell(nav: dict[str, Any], person_name: str, identity: str, can: list[str], 
             }
             for name in me.get("unavailable_machines", [])
         ],
+        # Control node model storage folders that cannot be reached, for accounts that manage models.
+        "storage_down": list(me.get("storage_down") or []),
         "migrated": list(MIGRATED),
     }
 

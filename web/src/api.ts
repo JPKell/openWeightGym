@@ -19,6 +19,8 @@ export interface Shell {
   links: NavLink[];
   strip: boolean;
   unavailable_nodes: UnavailableNode[];
+  /** Control node model storage folders that cannot be reached; empty for accounts that may not manage models. */
+  storage_down: string[];
   migrated: string[];
 }
 

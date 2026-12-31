@@ -151,6 +151,7 @@ compose_control() {
         compose_prune_images "openweightgym:$APP_VERSION" "$previous"
         ui_step "Recording component versions" -- owg_compose exec -T weightroom python -m loadcoach.component_versions --root /app ||
           ui_warn "Component versions were not recorded" "the Components page shows the last ones"
+        compose_storage_notice
       fi ;;
   esac
   return "$failed"
@@ -187,6 +188,15 @@ compose_rollback() {
   COMPOSE_TAG=${previous#openweightgym:} compose_control restart
 }
 
+# Say when Turnstile runs without its model storage (a NAS that is off). Its readiness answers that
+# without a key; a container that does not answer is reported by its own state instead.
+compose_storage_notice() {
+  timeout 15 docker exec openweightgym-turnstile-1 python -c \
+    'import sys, urllib.request; sys.stdout.write(urllib.request.urlopen("http://127.0.0.1:8442/health/ready", timeout=8).read().decode())' \
+    2>/dev/null | grep -q '"storage_unavailable"' || return 0
+  ui_warn "Model storage cannot be reached" "is the NAS on? See: ls /mnt/owg/models · Turnstile keeps running, and the files return by themselves"
+}
+
 compose_status() {
   ui_note "$(receipt_mode_label) in Docker · ${RECEIPT[image]:-no image started yet} · ${RECEIPT[suite_dir]:-/srv/suite/openweightgym}"
   ui_section "Programs"
@@ -200,6 +210,7 @@ compose_status() {
       *) ui_fail "$program" "${state:-no container} · owg logs $program" 2>&1 ;;
     esac
   done < <(compose_programs)
+  compose_storage_notice
   [[ -z ${RECEIPT[previous_image]:-} ]] || ui_kv "Going back" "owg rollback starts ${RECEIPT[previous_image]}"
   printf '\n'
 }

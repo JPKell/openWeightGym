@@ -92,9 +92,11 @@ services:
       - /srv/suite/secrets/suite_ca.crt:/srv/suite/secrets/suite_ca.crt:ro
       - /srv/suite/turnstile:/srv/suite/turnstile:ro
       - /etc/machine-id:/etc/machine-id:ro
-      # Control node model storage (Settings -> General -> Model file locations). Only Turnstile reads and
-      # writes it. A folder elsewhere on the host needs its own line here, at the same path.
-      - /mnt/models:/mnt/models
+      # Control node model storage (Settings -> General -> Model file locations), for Turnstile alone: the
+      # host's /mnt/owg/models is /mnt/models here. The folder ABOVE the NAS mount is given, on the host's own
+      # disk, because Docker refuses to start a container whose own mount is down. rslave carries the mount
+      # in when the NAS answers, without a restart.
+      - /mnt/owg:/mnt:rslave
     extra_hosts:
       - postgres.suite.internal:10.88.0.1
       - nats.suite.internal:10.88.0.1

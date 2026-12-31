@@ -17,7 +17,7 @@ const RAIL_KEY = 'weightroom-sidebar'; // the old console's key, so the rail sta
 
 /** The console's frame around every page: its categories, rail, menu and notices. */
 export function ConsoleShell({ path, children }: { path: string; children: ReactNode }) {
-  const shell = useQuery(shellQuery(path));
+  const shell = useQuery({ ...shellQuery(path), refetchInterval: 60_000 });
   const [menuOpen, setMenuOpen] = useState(false);
   const [railOpen, setRailOpen] = useState(() => {
     try { return localStorage.getItem(RAIL_KEY) !== 'closed'; } catch { return true; }
@@ -102,6 +102,7 @@ export function ConsoleShell({ path, children }: { path: string; children: React
         <main id="page-content" className="mx-auto w-full min-w-0 grow p-4 md:p-6">
           {data?.banner && <SiteBanner banner={data.banner} />}
           {data && data.unavailable_nodes.length > 0 && <NodeNotices nodes={data.unavailable_nodes} path={path} />}
+          {data && data.storage_down.length > 0 && <StorageNotice folders={data.storage_down} />}
           <ConnectionNotice />
           {children}
         </main>
@@ -217,6 +218,17 @@ export function NodeNotices({ nodes, path }: { nodes: UnavailableNode[]; path: s
           Its live controls are unavailable. Unpinned requests can use another node with verified matching weights.
         </Alert>
       ))}
+    </div>
+  );
+}
+
+/** Says which control node model storage folders (a NAS) cannot be reached, until they answer again. */
+export function StorageNotice({ folders }: { folders: string[] }) {
+  return (
+    <div className="mb-4">
+      <Alert tone="warning" title={`Model storage at ${folders.join(' and ')} cannot be reached.`}>
+        Check that the NAS or drive is on and mounted on the control node. Everything else keeps working, and the files return by themselves when it is back.
+      </Alert>
     </div>
   );
 }

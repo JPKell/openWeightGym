@@ -62,7 +62,8 @@ node. Readiness answers in the suite's health shape: `status` is `ok`, `degraded
 (HTTP 503 only for `down`), with `checks.database` and `checks.models`; a sleeping compute node is
 `degraded` with `detail: "compute_asleep"`, and requests still wake it as usual. Where the suite's
 events are configured, `checks.events` reports `events_delayed` or `events_stuck` when publishing
-falls behind; it never makes readiness `down`.
+falls behind; it never makes readiness `down`. `checks.model_storage` is `degraded` with `detail:
+"storage_unavailable"` while the control node cannot reach its model files; requests still work.
 
 Send `Authorization: Bearer API_KEY` on every request. A key is created under
 **My account → API keys** and carries its account's model access, abilities, spending limits and
