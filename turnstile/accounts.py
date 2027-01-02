@@ -12,7 +12,9 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import datetime
+from collections.abc import Awaitable, Callable
 from functools import partial
+from typing import Any
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -93,6 +95,31 @@ def signed_in(caller, log: Log, handler):
     return checked
 
 
+def audited(log: Log, handler: Callable[..., Awaitable[Response]], who: Callable[[Request], User | None] = lambda request: None, *,
+            must: bool = True) -> Callable[..., Awaitable[Response]]:
+    """Wrap a handler that changes accounts, groups, keys or app access, so that no change or refused try goes unrecorded.
+
+    With `must`, nothing is changed while the event log cannot be written. Ending a sign-in or changing one's own
+    password is without it: someone must be able to shut an intruder out even then. A 403 is recorded with what was tried and why not.
+    `who(request)` is the caller, for a handler that is not handed the user. Reading is not recorded.
+    """
+
+    async def checked(request: Request, *user: User) -> Response:
+        """Refuse without a log, and record a refusal; the handler records what it changed."""
+        if request.method in ("GET", "HEAD"):
+            return await handler(request, *user)
+        person = user[0] if user else who(request)
+        if must and not log.writable():
+            return error(503, "Nothing was changed: the Event log cannot be written, and this change must be recorded.", "audit_unavailable")
+        answer = await handler(request, *user)
+        if answer.status_code == 403:
+            log.add("refused", "403", person.name if person else "", address(request), path=request.url.path, method=request.method,
+                    why=json.loads(bytes(answer.body))["error"]["message"])
+        return answer
+
+    return checked
+
+
 def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambda user: [], batches=None, *, hosted_models=lambda: {}, forget_extractions=None, forget_responses=None, phone_numbers=lambda owner: [], forget_phone=lambda name: None, notification_threshold=lambda: 0, spending=None, sso=None, media_bytes=lambda owner: {}) -> list[Route]:
     """The account addresses. `caller(key)` is who a key belongs to, as turnstile says.
     `ask_compute(user, method, path, body)` asks compute as that user, or gives None if it is not answering.
@@ -102,6 +129,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
     person's shared sign-ins."""
 
     signed_in_here = partial(signed_in, caller, log)
+    recorded = partial(audited, log)  # for each handler that changes what someone may do
 
     # ---- three rules, so that nobody raises themselves through these doors ---------------------
     #
@@ -173,9 +201,15 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         seen = {"at_front_from": request.headers["x-loadcoach-from"]} if trusted and "x-loadcoach-from" in request.headers else {}
         if trusted:
             seen['proxy_seen'] = request.headers.get('x-loadcoach-proxy-seen') == '1'
+
+        def changed(**what: Any) -> None:
+            """Record what this sign-in changed in the account: a password chosen, or an authenticator set up."""
+            log.add("user", "changed", name, address(request), **{**seen, **what, "name": name, "via": "sign-in"})
+
         try:
             key = await users.sign_in(name, password, asked.get("code"), asked.get("new_password"),
-                                      address=seen.get('at_front_from', address(request)))
+                                      address=seen.get('at_front_from', address(request)),
+                                      note=changed)
         except SignInRefused as refused:
             if refused.status == 429:
                 log.add('sign-in','throttled',name,address(request), retry_after=refused.retry_after, **seen)
@@ -350,6 +384,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
             **({"sign_in_id": users.identity(name)} if user.can("manage-users") else {}),
             **({'phone_numbers': phone_numbers(users.identity(name))} if user.can('manage-settings') else {})})
 
+    @recorded
     async def user_add(request: Request, user: User) -> Response:
         """Add an account. It gets a first key unless `key` is false, and with `temporary_password` true a password that only serves to choose one's own. Each is shown this once."""
         if denied := lacks(user, "manage-users"):
@@ -374,6 +409,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         log.add("user", "added", user.name, address(request), name=name, group=group, **({"own": own} if own else {}))
         return JSONResponse(answer, status_code=201)
 
+    @recorded
     async def user_change(request: Request, user: User) -> Response:
         """Change a user. One's own password is one's own to change; everything else needs manage-users.
 
@@ -436,6 +472,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         log.add("user", "changed", user.name, address(request), name=name, **said)
         return JSONResponse(answer)
 
+    @recorded
     async def user_rename(request: Request, user: User) -> Response:
         """Rename an idle account within the caller's reach, keeping its credentials and work.
 
@@ -473,6 +510,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         log.add("user", "renamed", user.name, address(request), name=name, new_name=new)
         return JSONResponse({"renamed": name, "name": new})
 
+    @recorded
     async def user_remove(request: Request, user: User) -> Response:
         """Remove a manageable account after active-work and self-removal checks."""
         name = request.path_params["name"]
@@ -520,6 +558,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
             listed.append({"name": name, **section_of(group), "members": users.members(name), "why_not": why_not(name, group)})
         return JSONResponse({"groups": listed, "abilities": ABILITIES, "own_key": sorted(OWN_KEY), "levels": list(LEVELS)})
 
+    @recorded
     async def group_put(request: Request, user: User) -> Response:
         """Add or replace a group. PATCH changes only the supplied settings."""
         name = request.path_params["name"]
@@ -556,6 +595,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         log.add("group", "changed" if existing else "added", user.name, address(request), name=name, **asked)
         return JSONResponse({"name": name, **kept}, status_code=200 if existing else 201)
 
+    @recorded
     async def group_remove(request: Request, user: User) -> Response:
         """Remove a group that nobody is in."""
         name = request.path_params["name"]
@@ -572,6 +612,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         log.add("group", "removed", user.name, address(request), name=name)
         return JSONResponse({"removed": name})
 
+    @recorded
     async def group_move_members(request: Request, user: User) -> Response:
         """Move every member to another group after checking that every resulting account is within reach."""
         source = request.path_params["name"]
@@ -602,6 +643,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
 
     # ---- keys -------------------------------------------------------------------------------
 
+    @recorded
     async def key_add(request: Request, user: User) -> Response:
         """Create an API key for a currently manageable account and return it once."""
         name = request.path_params["name"]
@@ -620,6 +662,7 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
         log.add("user", "key-added", user.name, address(request), name=name, label=label)
         return JSONResponse({"key":key}, status_code=201)
 
+    @recorded
     async def key_remove(request: Request, user: User) -> Response:
         """Revoke the selected account key after ownership and permission checks."""
         name, key_id = request.path_params["name"], request.path_params["key_id"]

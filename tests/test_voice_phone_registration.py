@@ -68,6 +68,10 @@ def test_sms_ownership_flow_personal_session_limits_and_live_revocation(registra
     assert not store.own(users.identity('pat'))
     assert client.get('/loadcoach/me', headers={'authorization': 'Bearer ' + key}).status_code == 401
     assert not client.post('/loadcoach/telephone/admit', headers=gateway, json=payload).json()['accepted']
+    calls = [entry for entry in client.app.state.log.read(kind='telephone') if entry['what'] in ('signed-in', 'refused')]
+    assert [(entry['what'], entry['user']) for entry in calls] == [('signed-in', 'pat')] + [('refused', '')] * 3
+    assert all(entry['caller'] == 'voice-gateway' and entry['from_number'] == '+1 ••• ••• 0999' for entry in calls)
+    assert all(entry['why'] for entry in calls[1:]) and key not in str(calls)
 
 
 def test_sms_expiry_five_attempts_resend_and_duplicate_privacy(registration):

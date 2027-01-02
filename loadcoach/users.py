@@ -26,6 +26,7 @@ import math
 import secrets
 import struct
 import time
+from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
@@ -450,7 +451,8 @@ class Users:
                                                    (verifier, name)).rowcount > 0
         return False
 
-    async def sign_in(self, name: str, password: str, code: str | None = None, new_password: str | None = None, via: str | None = None, *, address: str = 'unknown') -> str:
+    async def sign_in(self, name: str, password: str, code: str | None = None, new_password: str | None = None, via: str | None = None, *, address: str = 'unknown',
+                      note: Callable[..., object] = lambda **changed: None) -> str:
         """Check who someone is and return a session key for them. Raises SignInRefused if it does not hold.
 
         `via` names the app that is signing them in, when one is. The session is then limited to
@@ -460,12 +462,14 @@ class Users:
         and the helper that must still answer when LoadCoach does not.
         """
         name = name.lower()
-        group, _ = await self.verify(name, password, code, new_password, address=address)
+        group, _ = await self.verify(name, password, code, new_password, address=address, note=note)
         return self.new_key(name, f"session via {via}" if via else "session", group.session_hours, via)
 
-    async def verify(self, name: str, password: str, code: str | None = None, new_password: str | None = None, *, address: str = 'unknown') -> tuple[Group, bool]:
+    async def verify(self, name: str, password: str, code: str | None = None, new_password: str | None = None, *, address: str = 'unknown',
+                     note: Callable[..., object] = lambda **changed: None) -> tuple[Group, bool]:
         """Check who someone is, as sign_in does, without making a key: their group, and whether a code was given.
 
+        `note` is told what the sign-in changed in the account, a password chosen or an authenticator set up, for the event log.
         Raises SignInRefused if it does not hold. Single sign-on starts its own session from this.
         """
         name = name.lower()  # one identity for lookup, failed attempts and authenticator replay checks
@@ -518,6 +522,7 @@ class Users:
                     raise SignInRefused(403, "second_step_setup", message, secret)
                 self.db.execute("UPDATE users SET totp = ? WHERE name = ?", (self.sealed(secret), name))
                 self.db.commit()
+                note(second_step="confirm")
             if code is None:
                 raise SignInRefused(403, "code_required", "Enter the code from your authenticator app.")
             step = step_of(secret, code, now)
@@ -529,6 +534,7 @@ class Users:
             if not isinstance(new_password, str) or len(new_password) < minimum or new_password == password:
                 raise SignInRefused(403, "password_change", f"Choose a password of your own, at least {minimum} characters.")
             self.change(name, password=new_password)
+            note(password=True)
 
         if group.second_step:
             # Only now is the code used up, so that being asked to choose a password does not cost a code.

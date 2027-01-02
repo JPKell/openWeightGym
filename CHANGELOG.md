@@ -4,6 +4,9 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+- The Event log records what it left out: each app a person enters, also when they were already signed in (`sso` `app-signed-in`); a wrong app secret (`client-refused`) and a token an app revokes (`token-revoked`); a password chosen or an authenticator set up during sign-in; a phone call let in or refused (`telephone` `signed-in`, `refused`); and every refused try to change accounts, groups, keys or app access (`refused` `403`, with who, what and why).
+- Accounts, groups, keys and app access are not changed while the Event log cannot be written: the answer is `503` with `audit_unavailable`. Signing in, ending a sign-in, changing one's own password and the `weightroom` command keep working.
+
 ## 1.0.4 (2026-12-31)
 
 - Fixed: the control node in Docker said its model folders under `/mnt/models` were not available, because the containers were not given that folder. Turnstile's container now has the host's `/mnt/owg` as its `/mnt`, so the NAS mounts on the host at `/mnt/owg/models`.

@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+from functools import partial
 from urllib.parse import parse_qsl
 
 from starlette.requests import Request
@@ -33,7 +34,7 @@ from starlette.routing import Route
 
 from loadcoach.users import SignInRefused, check_password
 from turnstile import api
-from turnstile.accounts import address, error, key_of, read_json
+from turnstile.accounts import address, audited, error, key_of, read_json
 from turnstile.sso import SCOPES, Refused, SingleSignOn
 
 NO_STORE = {"cache-control": "no-store", "pragma": "no-cache"}
@@ -96,6 +97,9 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
     def who(request: Request):
         """The account a request's key belongs to, or None."""
         return caller(key_of(request))
+
+    recorded = partial(audited, log, who=who)  # for each handler that changes who may use what
+    tried = partial(audited, log, who=who, must=False)  # these work without the log, and their refusals are recorded
 
     def where(request: Request, user) -> tuple[str, str]:
         """The person's address and browser, as the sign-in page or weightroom reports them; else the caller's own."""
@@ -298,6 +302,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         app = sso.app_for(users.identity(name) or "")
         return JSONResponse(shown(app)) if app else error(404, f"{name} is not registered for single sign-on.")
 
+    @recorded
     async def app_put(request: Request) -> Response:
         """Register an account as an app, or change its registration. A new secret is shown once."""
         name = request.path_params["name"]
@@ -314,6 +319,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         log.add("sso", "app-changed" if existed else "app-registered", who(request).name, address(request), name=name, settings=asked)
         return JSONResponse(shown(app, secret), status_code=200 if existed else 201, headers=NO_STORE)
 
+    @recorded
     async def app_secret(request: Request) -> Response:
         """Replace a confidential app's secret; shown once."""
         name = request.path_params["name"]
@@ -326,6 +332,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         log.add("sso", "secret-regenerated", who(request).name, address(request), name=name)
         return JSONResponse({"client_secret": secret}, headers=NO_STORE)
 
+    @recorded
     async def app_remove(request: Request) -> Response:
         """Remove a registration; sign-ins through the app end."""
         name = request.path_params["name"]
@@ -348,6 +355,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
                                        "sign_in_page": app.sign_in_page} for app in sso.apps_for(user)]},
                             headers={"cache-control": "no-store"})
 
+    @recorded
     async def account_access(request: Request) -> Response:
         """Which apps an account may use, and which its group may: read, or set exactly with `apps` (client IDs)."""
         name = request.path_params["name"]
@@ -371,6 +379,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
                 apps=[one["title"] for one in listed if one["allowed"]])
         return JSONResponse({"apps": listed})
 
+    @recorded
     async def group_access(request: Request) -> Response:
         """Which apps a group's members may use: read, or set exactly with `apps` (client IDs)."""
         name = request.path_params["name"]
@@ -417,6 +426,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         return JSONResponse({"sessions": listed, "offline_grants": sso.offline_grants(name)},
                             headers={"cache-control": "private, no-store"})
 
+    @tried
     async def session_end(request: Request) -> Response:
         """End a shared sign-in or revoke an offline grant with the same ownership checks."""
         user = who(request)
@@ -448,6 +458,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
             return None, error(403, "This needs a single sign-on access token with the owg-account scope.", "scope_missing")
         return user, None
 
+    @tried
     async def own_password(request: Request) -> Response:
         """Change one's own password, proving the current one. Other shared sign-ins end; this one stays."""
         user, denied = account_token(request)
@@ -471,6 +482,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         log.add("user", "changed", user.name, address(request), name=user.name, password=True, via="single sign-on")
         return JSONResponse({"changed": ["password"]})
 
+    @tried
     async def own_second_step(request: Request) -> Response:
         """Set up, confirm or remove one's own authenticator, proving the current password."""
         user, denied = account_token(request)

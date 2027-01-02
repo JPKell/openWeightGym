@@ -10,7 +10,7 @@ from voice.telephone_keys import TelephoneKeys, CredentialValidation, atomic_sec
 from voice.telephone_admin import effective, edited
 from voice.telephone_settings import validate, urls, configuration
 from voice.twilio_api import TwilioAPI, TwilioError
-from voice.phone_access import decide
+from voice.phone_access import decide, masked
 from turnstile.phone_store import PhoneStore
 from turnstile.phone_registration import PhoneRegistration, phone_allowed
 from weightroom.bootstrap import ensure_service_identity
@@ -83,6 +83,9 @@ class TelephoneAdmin:
                     owner = None
                 if owner is None or owner.name != number['account']:
                     decision = {'accepted': False, 'reason': 'account_unavailable'}
+        if decision['accepted'] or form.get('digits') or not decision.get('pin_needed'):  # not the call that is only asked for its PIN
+            self.log.add('telephone', 'signed-in' if decision['accepted'] else 'refused', decision.get('account') or '', user.name,
+                         number=number.get('label', ''), from_number=masked(form.get('caller', '')), **({} if decision['accepted'] else {'why': decision['reason']}))
         return JSONResponse(decision, headers={'cache-control': 'no-store'})
 
     async def handle(self, request, user):

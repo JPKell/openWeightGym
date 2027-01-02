@@ -33,7 +33,7 @@ def digest(folder, value):
     return hmac.new(correlation_key(folder).encode(), value.encode(), hashlib.sha256).hexdigest()
 
 
-def masked(number):
+def masked(number: object) -> str:
     """Show a phone number's ends while hiding its middle digits."""
     return number[:2] + ' ••• ••• ' + number[-4:] if isinstance(number, str) and number.startswith('+') and len(number) >= 9 else 'Hidden'
 

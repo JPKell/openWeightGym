@@ -178,6 +178,27 @@ class Log:
                      benchmark=detail.get('reliability_outcome') == 'benchmark')
         return added
 
+    def writable(self) -> bool:
+        """Whether an entry could be added now: one is added and taken back.
+
+        Asked before a permission change, which must not be made unrecorded. The trial entry names its own
+        id, so that it leaves no gap in the numbering.
+        """
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                self.db.execute("INSERT INTO events (id, at, kind, what, user, caller, detail) VALUES (-1, ?, 'log', 'trial', '', '', '{}')",
+                                (time.time(),))
+            finally:
+                self.db.execute("ROLLBACK")
+        except Exception as problem:
+            if not self.db.database.is_error(problem):
+                raise
+            from loadcoach.observability import diagnostic
+            diagnostic('audit_write_failed', type(problem).__name__, 'loadcoach')
+            return False
+        return True
+
     def write(self, row: tuple, must: bool = False, machine: str | None = None, source: int | None = None) -> int:
         """Append one entry, its columns from `at` to `text` as they are stored, chained to the one before. `machine` and `source` for one from compute."""
         try:

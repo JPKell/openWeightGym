@@ -1097,9 +1097,15 @@ What is recorded:
 | `lock` | `taken`, `extended`, `released`, `broken`, `ran-out` | `seconds`, `refuse`, `unload`, `held_by` |
 | `line` | `cleared` | `removed` |
 | `line` | `draining`, `open` | `why` |
-| `user` | `added`, `changed`, `removed`, `key-added`, `key-removed` | `name`, and what changed |
+| `user` | `added`, `changed`, `renamed`, `removed`, `key-added`, `key-removed` | `name`, and what changed. `via` is `sign-in` for a password chosen or an authenticator set up while signing in |
+| `user` | `signed-in`, `signed-out`, `session-ended`, `sessions-ended` | `hours`, `at_front_from` |
+| `sso` | `signed-in` (the password was checked), `app-signed-in` (an app was given its tokens, each time), `signed-out`, `session-revoked` | `app`, `via`, `second_step` |
+| `sso` | `refused`, `client-refused`, `token-refused`, `token-revoked`, `consented`, `consent-refused`, `offline-granted`, `offline-revoked` | `app`, `why`, `client_id` for an unknown app |
+| `sso` | `app-registered`, `app-changed`, `app-removed`, `secret-regenerated`, `access-changed` | `name` or `group`, and the settings or `apps` |
+| `sign-in` | `throttled`, `unlocked` | `retry_after`, `client_address` |
+| `telephone` | `signed-in`, `refused`: a call let in as an account, or not | `number` (its label), `from_number` (masked), `why` |
 | `group` | `added`, `changed`, `removed`, `taken-over` | `name` and the settings given; `count` for `taken-over` |
-| `refused` | The status: `401`, `403` or `429` | `path`, `why` |
+| `refused` | The status: `401`, `403` or `429`; `sign-in` for a failed sign-in | `path`, `why`; `method` for a refused change to accounts, groups, keys or app access |
 | `file` | `moving`, `moved`, `move-failed`, `deleted` | `path`, `to`, `was`, `size`, `seconds`, `why` |
 | `service` | `start`, `stop`, `restart`, written by `spotter` | `name`, `unit`, `worked`, `said` |
 | `power` | `sleep`, `reboot`, `off`, `called-off`, `woke`, written by `spotter` | `worked`, `forced`, `unasked`, `said`; `slept` for `woke` |

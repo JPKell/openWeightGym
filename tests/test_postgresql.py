@@ -85,6 +85,7 @@ def test_postgresql_offline_grant_survives_transfer_and_is_revoked_with_its_keys
                          "VALUES (?,?,?,?,?,?,?,?,?)",
                          ('client', users.identity('app'), 'App', 'public', json.dumps([BACK]), '[]', 1, '["members"]', time.time()))
     log = Log(postgres)
+    assert log.writable() and log.read() == []  # the trial entry is taken back
     setting = {'sso_issuer': ISSUER}.get
     sso = SingleSignOn(users, log, tmp_path/'keys', setting)
     assert not sso.app('client').offline

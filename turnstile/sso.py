@@ -478,8 +478,10 @@ class SingleSignOn:
         """The app making a token request, checked: a confidential app must prove its secret."""
         app = self.app(client_id or "")
         if app is None or not app.enabled:
+            self.log.add("sso", "client-refused", "", app=app.title if app else "", client_id=str(client_id or "")[:64], why="Unknown or disabled client.")
             raise Refused("invalid_client", "Unknown or disabled client.", 401)
         if app.kind == "confidential" and not same(app.secret, secret):
+            self.log.add("sso", "client-refused", "", app=app.title, why="Wrong client secret.")
             raise Refused("invalid_client", "Wrong client secret.", 401)
         return app
 
@@ -698,7 +700,9 @@ class SingleSignOn:
         Raises SignInRefused for the sign-in page to show, exactly as the console's form does.
         """
         found = self.pending(token, "sign-in")
-        group, code_used = await self.users.verify(name, password, code, new_password, address=address)
+        group, code_used = await self.users.verify(
+            name, password, code, new_password, address=address,
+            note=lambda **changed: self.log.add("user", "changed", name.lower(), address, name=name.lower(), via="sign-in", **changed))
         sid = self.start(name.lower(), group, code_used, via, address, agent)
         with self.db:
             self.db.execute("UPDATE sso_challenges SET stage='signed-in', session=? WHERE id=?", (sid, digest(token)))
@@ -819,8 +823,10 @@ class SingleSignOn:
             self.end(sid)
             self.log.add("sso", "token-refused", session["name"] if session else "", app=app.title, why="code reused; the sign-in was ended")
             raise Refused("invalid_grant", "This code was already used.")
+        name = session["name"] if session else ""
+        self.log.add("sso", "app-signed-in", name, app=app.title)
         if offline:
-            self.log.add("sso", "offline-granted", session["name"], app=app.title)
+            self.log.add("sso", "offline-granted", name, app=app.title)
         return result
 
     def refresh(self, app: App, form: dict) -> dict:
@@ -938,17 +944,22 @@ class SingleSignOn:
 
     def revoke(self, token: str, app: App) -> None:
         """Revoke a refresh token (its whole family) or an access token, as RFC 7009 asks: quietly if unknown."""
-        row = self.db.execute("SELECT family,offline FROM sso_refresh WHERE hash=? AND client_id=?", (digest(token), app.client_id)).fetchone()
+        row = self.db.execute("SELECT family,offline,session FROM sso_refresh WHERE hash=? AND client_id=?", (digest(token), app.client_id)).fetchone()
+        key = self.db.execute('SELECT user FROM keys WHERE hash=?', (digest(token),)).fetchone()
+        session = (self.offline_session(row[1]) if row[1] else self.session_by_id(row[2])) if row else None
+        ended = 0
         with self.db:
             if row and row[1]:
-                self.db.execute("DELETE FROM sso_offline_grants WHERE id=?", (row[1],))
+                ended += self.db.execute("DELETE FROM sso_offline_grants WHERE id=?", (row[1],)).rowcount
             elif row:
-                self.db.execute("DELETE FROM sso_refresh WHERE family=?", (row[0],))
+                ended += self.db.execute("DELETE FROM sso_refresh WHERE family=?", (row[0],)).rowcount
             if app.client_id == CONSOLE:
-                self.db.execute("DELETE FROM keys WHERE hash=? AND scope IS NOT NULL AND via IS NULL", (digest(token),))
+                ended += self.db.execute("DELETE FROM keys WHERE hash=? AND scope IS NOT NULL AND via IS NULL", (digest(token),)).rowcount
             else:
-                self.db.execute("DELETE FROM keys WHERE hash=? AND scope IS NOT NULL AND via=(SELECT name FROM users WHERE identity=?)",
-                                (digest(token), app.account))
+                ended += self.db.execute("DELETE FROM keys WHERE hash=? AND scope IS NOT NULL AND via=(SELECT name FROM users WHERE identity=?)",
+                                (digest(token), app.account)).rowcount
+        if ended:
+            self.log.add("sso", "token-revoked", session["name"] if session else key[0] if key else "", app=app.title, offline=bool(row and row[1]))
 
     def scope_of(self, key: str) -> str | None:
         """The scopes of a single sign-on access token, or None for any other key."""
