@@ -17,8 +17,8 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 - Changing one's own password or authenticator locks after too many wrong current passwords, under the same limits as signing in (`429` `throttled` with `Retry-After`). The lock is the account's own and does not stop the person signing in.
 - The Event log records what it left out: each app a person enters, also when they were already signed in (`sso` `app-signed-in`); a wrong app secret (`client-refused`) and a token an app revokes (`token-revoked`); a password chosen or an authenticator set up during sign-in; a phone call let in or refused (`telephone` `signed-in`, `refused`); and every refused try to change accounts, groups, keys or app access (`refused` `403`, with who, what and why).
 - Accounts, groups, keys and app access are not changed while the Event log cannot be written: the answer is `503` with `audit_unavailable`. Signing in, ending a sign-in, changing one's own password and the `weightroom` command keep working.
-
 - **Apps → Logs** shows what each app of the suite printed, in the same explorer as System logs: by app and container, searched, filtered by level and around a moment. It needs **restart-services** and the log helper on the front machine (galaxy-standards `ops/app-logs/setup.sh`); `compose.yaml` gives Weight Room's container the helper's socket, never Docker's.
+- Meets suite standards 0.1.17: `suite-backend-common` 0.2.2, conformance 0.1.18, and the image carries `standards.lock`.
 
 ## 1.0.4 (2026-12-31)
 

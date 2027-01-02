@@ -1,5 +1,5 @@
-standards = "0.1.16"
-checked = "2026-12-30"
+standards = "0.1.17"
+checked = "2027-01-01"
 
 # openWeightGym's migration to the stack was completed and signed off on 2026-12-31
 # (galaxy-standards audit/migrate-openweightgym.md). The departures that stay are recorded here with the ADR that explains them.

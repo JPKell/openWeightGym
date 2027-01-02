@@ -48,7 +48,7 @@ ARG OWG_COMMIT=""
 ARG OWG_TAG=""
 LABEL org.opencontainers.image.source="https://github.com/JPKell/openWeightGym" \
       org.opencontainers.image.version="${APP_VERSION}" \
-      suite.standards="0.1.16"
+      suite.standards="0.1.17"
 # ffmpeg: video frames and long audio on the control node (mirrorwall/video_media.py, soundroom/longform.py).
 # postgresql-client-18: pg_dump and pg_restore for the stores on the suite's Postgres (OWG's own
 # verified backups, db/recovery.py). They must match the server's major version, 18; Debian ships 17,
@@ -65,6 +65,7 @@ RUN apt-get update && apt-get upgrade -y \
               /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
     && groupadd -g 10001 app && useradd -u 10001 -g app -M -s /usr/sbin/nologin app
 COPY --from=deps ${ROOT} ${ROOT}
+COPY standards.lock /srv/standards.lock
 # step: Turnstile signs each compute node's TLS certificate with the suite CA's owg-nodes provisioner
 # (turnstile/node_certificates.py runs `step ca sign`). A static binary, the host's release line.
 COPY --from=smallstep/step-cli:0.31.1@sha256:e79867a9ea9053d70db0bd96bea9d652b2f02131b36ff08b4d14ec670ed8075a /usr/local/bin/step /usr/local/bin/step
