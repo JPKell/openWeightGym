@@ -22,8 +22,11 @@ def test_every_app_entered_is_recorded_also_without_a_new_password(fake_llama_se
         first = it.through()
         tokens = it.exchange(first["redirect"]).json()
         it.add("garden", "kitchen")
-        garden = caller.post("/owg/sso/apps/garden", headers=it.admin, json={
-            "title": "Garden", "redirects": [BACK], "groups": ["plain"], "trusted": True, "models": True}).json()
+        garden = caller.post(
+            "/owg/sso/apps/garden",
+            headers=it.admin,
+            json={"title": "Garden", "redirects": [BACK], "groups": ["plain"], "trusted": True, "models": True},
+        ).json()
         again = it.authorize(session=first["session"], client_id=garden["client_id"]).json()["redirect"]
         code = parse_qs(urlsplit(again).query)["code"][0]
         known = basic(garden["client_id"], garden["client_secret"])
@@ -94,8 +97,12 @@ def test_nothing_is_changed_while_the_log_cannot_be_written(fake_llama_server):
         assert log.db.execute("SELECT count(*), max(id) FROM events").fetchone() == before  # the trial leaves nothing
         signed = caller.post("/loadcoach/sign-in", headers=it.front, json={"name": "lee", "password": "correct horse"}).json()["key"]
         log.db.execute("CREATE TRIGGER full BEFORE INSERT ON events BEGIN SELECT RAISE(ABORT, 'disk full'); END")
-        for method, path, body in (("PATCH", "/loadcoach/groups/plain", {"priority": "high"}), ("DELETE", "/loadcoach/users/pat", None),
-                                   ("POST", "/loadcoach/users", {"name": "new", "group": "plain"}), ("POST", "/owg/sso/access/groups/plain", {"apps": []})):
+        for method, path, body in (
+            ("PATCH", "/loadcoach/groups/plain", {"priority": "high"}),
+            ("DELETE", "/loadcoach/users/pat", None),
+            ("POST", "/loadcoach/users", {"name": "new", "group": "plain"}),
+            ("POST", "/owg/sso/access/groups/plain", {"apps": []}),
+        ):
             answer = caller.request(method, path, headers=it.admin, json=body)
             assert (answer.status_code, answer.json()["error"]["code"]) == (503, "audit_unavailable")
         users = caller.front.state.sso.users
