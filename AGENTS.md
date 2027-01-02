@@ -142,7 +142,8 @@ here; Claude's entry point imports this file.
 
 This app follows suite-standards (`~/repos/galaxy-standards`, or
 `https://github.com/JPKell/galaxy-standards`). The version it meets is in `standards.lock`; the move
-to the full stack is planned in `~/repos/galaxy-standards/audit/migrate-openweightgym.md`.
+to the full stack was completed on 2026-12-31; its plan and record are in
+`~/repos/galaxy-standards/audit/migrate-openweightgym.md`.
 Before changing structure, styling, auth, logging, Docker or docs, read the matching file in
 `suite-standards/docs/`. The rules above (deployment, Web UI, documentation) stay in force.
 
