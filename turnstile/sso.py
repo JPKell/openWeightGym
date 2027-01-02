@@ -34,11 +34,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
-
 from db import migrate
 from db.schemas import SSO
+from loadcoach.groups import NOTHING
+from turnstile.passkeys import PasskeyRefused, Passkeys
+from turnstile.sso_keys import Signer, b64
 
 # What an app may ask for, and how a person is told about it on the consent page.
 SCOPES = {
@@ -184,47 +184,6 @@ def with_query(address: str, **values) -> str:
     return urlunsplit(parts._replace(query=urlencode(query)))
 
 
-# ---- signing ----------------------------------------------------------------------------------
-
-
-class Signer:
-    """The issuer's RSA key: it signs ID tokens and is published at the JWKS address.
-
-    Kept in the keys folder, readable by its owner only. RS256 is the one algorithm every
-    OpenID Connect app supports.
-    """
-
-    def __init__(self, folder: Path) -> None:
-        """Load the signing key, or make one the first time."""
-        self.file = Path(folder) / "sso-signing.pem"
-        if self.file.exists():
-            self.key = serialization.load_pem_private_key(self.file.read_bytes(), password=None)
-        else:
-            self.key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
-            from voice.telephone_keys import atomic_secret
-            self.file.parent.mkdir(parents=True, exist_ok=True)
-            atomic_secret(self.file, self.key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                                            serialization.NoEncryption()).decode())
-        public = self.key.public_key()
-        der = public.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
-        self.kid = b64(hashlib.sha256(der).digest())[:16]
-        numbers = public.public_numbers()
-        self.jwk = {"kty": "RSA", "use": "sig", "alg": "RS256", "kid": self.kid,
-                    "n": b64(numbers.n.to_bytes((numbers.n.bit_length() + 7) // 8, "big")),
-                    "e": b64(numbers.e.to_bytes((numbers.e.bit_length() + 7) // 8, "big"))}
-
-    def jwks(self) -> dict:
-        """The public keys an app checks ID tokens with."""
-        return {"keys": [self.jwk]}
-
-    def sign(self, claims: dict) -> str:
-        """A compact JWT carrying these claims."""
-        header = b64(json.dumps({"alg": "RS256", "typ": "JWT", "kid": self.kid}, separators=(",", ":")).encode())
-        body = b64(json.dumps(claims, separators=(",", ":")).encode())
-        signature = self.key.sign(f"{header}.{body}".encode(), padding.PKCS1v15(), hashes.SHA256())
-        return f"{header}.{body}.{b64(signature)}"
-
-
 # ---- the provider -----------------------------------------------------------------------------
 
 
@@ -237,13 +196,15 @@ class SingleSignOn:
         migrate(self.db.database, self.db, "turnstile.sso", SSO)
         self.folder = Path(folder)
         self._signer: Signer | None = None
+        self.passkeys = Passkeys(users.factors, lambda: self.issuer, lambda: self.setting("sso_sign_in_page") or "")
+        users.passkey_domain = self.passkeys.domain
 
     @property
     def signer(self) -> Signer:
         """The signing key, made on first use, so that a node without single sign-on never makes one."""
         if self._signer is None:
             self._signer = Signer(self.folder)
-        return self._signer
+        return self._signer.fresh()
 
     @property
     def issuer(self) -> str:
@@ -501,15 +462,15 @@ class SingleSignOn:
                               "WHERE s.id = ? AND s.expires > ? AND u.enabled <> 0", (sid, time.time())).fetchone()
         return dict(zip(("id", "account", "auth_time", "amr", "expires", "name"), row)) if row else None
 
-    def start(self, name: str, group, code_used: bool, via: str, address: str, agent: str) -> str:
-        """Start a shared sign-in for someone whose password was just checked. Returns its ID; it has no cookie yet."""
+    def start(self, name: str, group, code_used: bool, via: str, address: str, agent: str, passkey: bool = False) -> str:
+        """Start a shared sign-in for someone whose password, or passkey, was just checked. Returns its ID; it has no cookie yet."""
         sid = secrets.token_urlsafe(24)
         now = time.time()
         with self.db:
             self.db.execute("INSERT INTO sso_sessions (id,secret,account,created,expires,auth_time,amr,remember,peer,agent,last_seen,via) "
                             "VALUES (?,NULL,?,?,?,?,?,0,?,?,?,?)",
                             (sid, self.users.identity(name), now, now + group.session_hours * 3600, now,
-                             json.dumps(["pwd", "otp"] if code_used else ["pwd"]), address[:100], agent[:300], now, via))
+                             json.dumps(["pop", "mfa"] if passkey else ["pwd", "otp"] if code_used else ["pwd"]), address[:100], agent[:300], now, via))
         return sid
 
     def cookie_for(self, sid: str) -> str:
@@ -545,7 +506,7 @@ class SingleSignOn:
             if self.db.execute("SELECT 1 FROM keys WHERE sso=? AND via IS NULL LIMIT 1", (sid,)).fetchone():
                 apps.insert(0, "Console")
             listed.append({"id": sid, "created": created, "expires": expires, "peer": peer, "agent": agent, "last_seen": seen,
-                           "via": via, "second_step": "otp" in json.loads(amr), "apps": apps})
+                           "via": via, "second_step": bool({"otp", "mfa"} & set(json.loads(amr))), "passkey": "pop" in json.loads(amr), "apps": apps})
         return listed
 
     def offline_grants(self, name: str) -> list[dict]:
@@ -691,7 +652,8 @@ class SingleSignOn:
         found = self.pending(token, "sign-in")
         app = self.app(found["request"]["client_id"])
         return {"app": app.title if app else "", "trusted": bool(app and app.trusted), "scopes": found["request"]["scope"].split(),
-                "login_hint": found["request"].get("login_hint"), "expires_in": CHALLENGE_SECONDS}
+                "login_hint": found["request"].get("login_hint"), "expires_in": CHALLENGE_SECONDS,
+                "passkeys": self.passkeys.place() is not None}
 
     async def challenge_sign_in(self, token: str, name: str, password: str, code: str | None, new_password: str | None,
                                 via: str, address: str, agent: str) -> dict:
@@ -704,11 +666,33 @@ class SingleSignOn:
             name, password, code, new_password, address=address,
             note=lambda **changed: self.log.add("user", "changed", name.lower(), address, name=name.lower(), via="sign-in", **changed))
         sid = self.start(name.lower(), group, code_used, via, address, agent)
+        return self.signed_in(token, found, sid, name.lower(), via, address, second_step=code_used)
+
+    def signed_in(self, token: str, found: dict, sid: str, name: str, via: str, address: str, **how) -> dict:
+        """Tie a new shared sign-in to its challenge, record it, and say where to send the browser next."""
         with self.db:
             self.db.execute("UPDATE sso_challenges SET stage='signed-in', session=? WHERE id=?", (sid, digest(token)))
         app = self.app(found["request"]["client_id"])
-        self.log.add("sso", "signed-in", name.lower(), address, app=app.title if app else "", via=via, second_step=code_used)
+        self.log.add("sso", "signed-in", name, address, app=app.title if app else "", via=via, **how)
         return {"redirect_to": with_query(self.issuer + "/oauth/authorize/resume", challenge=token)}
+
+    def passkey_options(self, token: str) -> dict:
+        """What the browser needs to answer a challenge with a passkey."""
+        self.pending(token, "sign-in")
+        return {"options": self.passkeys.start_sign_in(digest(token))}
+
+    def passkey_sign_in(self, token: str, credential: object, via: str, address: str, agent: str) -> dict:
+        """Sign someone in with a passkey, which stands for the password and the second step. Returns where to send the browser.
+
+        Raises PasskeyRefused for the sign-in page to show.
+        """
+        found = self.pending(token, "sign-in")
+        passkey = self.passkeys.sign_in(digest(token), credential)
+        person = self.users.by_identity(passkey["account"])
+        if person is None:  # removed or disabled since
+            raise PasskeyRefused("This account cannot sign in. Ask your administrator.")
+        sid = self.start(person.name, self.users.groups.get(person.group_name, NOTHING), True, via, address, agent, passkey=True)
+        return self.signed_in(token, found, sid, person.name, via, address, second_step=True, passkey=passkey["name"])
 
     def cancel(self, token: str) -> dict:
         """The person chose not to sign in: the app is told so."""
@@ -993,11 +977,8 @@ class SingleSignOn:
     def audience(self, id_token: str) -> str | None:
         """The app an ID token we signed was for, from a sign-out request's hint. Its expiry does not matter here."""
         try:
-            header, body, signature = id_token.split(".")
-            padded = lambda part: base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))  # noqa: E731
-            self.signer.key.public_key().verify(padded(signature), f"{header}.{body}".encode(), padding.PKCS1v15(), hashes.SHA256())
-            claims = json.loads(padded(body))
-        except Exception:  # noqa: BLE001 - any malformed or foreign token is simply not a hint
+            claims = self.signer.read(id_token)
+        except ValueError:  # any malformed or foreign token is simply not a hint
             return None
         return claims.get("aud") if claims.get("iss") == self.issuer else None
 

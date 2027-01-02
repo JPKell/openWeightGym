@@ -41,6 +41,28 @@ class SignIn(Body):
     new_password: Any = None
 
 
+class PasskeySignIn(Body):
+    """POST /owg/sso/challenges/{challenge}/passkey/sign-in: a browser's answer to a passkey request."""
+
+    credential: Any = None
+
+
+class OwnPasskeys(Body):
+    """POST /owg/account/passkeys: add or remove one's own passkeys."""
+
+    action: Any = None
+    password: Any = None
+    credential: Any = None
+    name: Any = None
+    id: Any = None
+
+
+class OwnRecoveryCodes(Body):
+    """POST /owg/account/recovery-codes: make ten new recovery codes."""
+
+    password: Any = None
+
+
 class OwnPassword(Body):
     """POST /owg/account/password: change one's own password."""
 
@@ -217,6 +239,7 @@ class Background(Body):
 # The routes each model describes in Turnstile's OpenAPI document, as (METHOD, path) in Starlette's path syntax.
 BODIES: dict[tuple[str, str], type[Body]] = {
     ("POST", "/owg/sso/challenges/{challenge}/sign-in"): SignIn,
+    ("POST", "/owg/sso/challenges/{challenge}/passkey/sign-in"): PasskeySignIn,
     ("POST", "/owg/sso/authorize"): SsoAuthorize,
     ("POST", "/owg/sso/resume"): SsoResume,
     ("POST", "/owg/sso/consent"): SsoConsent,
@@ -226,6 +249,8 @@ BODIES: dict[tuple[str, str], type[Body]] = {
     ("POST", "/owg/sso/access/groups/{name}"): AppAccess,
     ("POST", "/owg/account/password"): OwnPassword,
     ("POST", "/owg/account/second-step"): OwnSecondStep,
+    ("POST", "/owg/account/passkeys"): OwnPasskeys,
+    ("POST", "/owg/account/recovery-codes"): OwnRecoveryCodes,
     ("POST", "/owg/extraction-assets"): ExtractionUpload,
     ("POST", "/owg/extraction-presets"): ExtractionPreset,
     ("POST", "/owg/extractions"): Extraction,

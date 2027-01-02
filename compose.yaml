@@ -71,7 +71,17 @@ services:
     <<: [*hardening, *image, *joined]
     command: ["weightroom", "--config", "settings/weightroom.toml"]
     environment: *env
-    volumes: *volumes
+    volumes:   # the shared list again (YAML cannot extend a list), and the log helper's socket
+      - /srv/suite/openweightgym/data:/app/data
+      - /srv/suite/openweightgym/settings:/app/settings
+      - /srv/suite/openweightgym/keys:/app/keys
+      - /srv/suite/secrets/openweightgym:/srv/suite/secrets/openweightgym:ro
+      - /srv/suite/secrets/suite_ca.crt:/srv/suite/secrets/suite_ca.crt:ro
+      - /srv/suite/turnstile:/srv/suite/turnstile:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      # Apps -> Logs, for Weight Room alone: galaxy-standards ops/app-logs answers here, so that no container has
+      # Docker's socket. The folder is given, not the socket, which is made again when the helper is installed.
+      - /run/suite-app-logs:/run/suite-app-logs:ro
     mem_limit: 2g
     healthcheck: &health
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8440/health', timeout=2).status == 200 else 1)"]

@@ -36,7 +36,7 @@ NAV_SECTIONS = {
         ('Data & recovery', ('/databases', '/backups')),
     ),
     'Apps': (
-        ('Monitoring', ('/apps',)),
+        ('Monitoring', ('/apps', '/apps/logs')),
     ),
     'Settings': (
         ('Platform', ('/settings', '/settings/requests', '/settings/retention', '/settings/alerts', '/settings/limits', '/settings/downloads', '/settings/machine', '/settings/history', '/compute-nodes')),
@@ -113,6 +113,8 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
         groups[2]["links"].append(("Manage", "/benchmarks/manage"))
     if "manage-settings" in can:
         apps_links.append(("Status", "/apps"))
+    if "restart-services" in can:
+        apps_links.append(("Logs", "/apps/logs"))
     docs = visible_docs(can)
     groups.append({"name": "Docs", "links": [('Documentation', '/docs'), *[(section["title"], section["url"]) for section in docs]]})
     if "restart-services" in can:
@@ -139,7 +141,7 @@ def navigation(path: str, can: list[str], machine: bool, services: PlatformServi
     root = "/" + path.strip("/").split("/")[0]
     active = {"/": "/status", "/file": "/files", "/downloads": "/hub", "/outside": "/cloud-apis",
               "/control": "/status", "/ask": "/log", "/machines": "/telemetry"}.get(root, root)
-    if path.rstrip("/") in ("/plugins/activity", "/system/components"):
+    if path.rstrip("/") in ("/apps/logs", "/plugins/activity", "/system/components"):
         active = path.rstrip("/")
     if root == "/benchmarks":
         active = path.rstrip("/")

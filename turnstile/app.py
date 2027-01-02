@@ -40,7 +40,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 import httpx
@@ -149,6 +149,7 @@ class Settings:
     sign_in_lockout_minutes: int = default_for('turnstile','sign_in_lockout_minutes')
     password_min_length: int = default_for('turnstile','password_min_length')
     api_key_max_days: int = default_for('turnstile','api_key_max_days')
+    admin_second_step: bool = default_for('turnstile','admin_second_step')
     session_idle_hours: float = default_for('turnstile','session_idle_hours')
     sso_issuer: str = default_for('turnstile', 'sso_issuer')
     sso_sign_in_page: str = default_for('turnstile', 'sso_sign_in_page')
@@ -159,6 +160,7 @@ class Settings:
     sso_console_icon: str = default_for('turnstile', 'sso_console_icon')
     sso_console_description: str = default_for('turnstile', 'sso_console_description')
     sso_access_minutes: int = default_for('turnstile', 'sso_access_minutes')
+    sso_key_days: int = default_for('turnstile', 'sso_key_days')
     allowance_mode: str = default_for('turnstile', 'allowance_mode')
     allowance_period: str = default_for('turnstile', 'allowance_period')
     voice_port: int = 8445
@@ -1303,7 +1305,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
         report['program'] = 'machines'
         return report
 
-    def runtime_setting(name):
+    def runtime_setting(name: str) -> Any:
         """Read a current control-node setting through the common validated getter."""
         return live('turnstile', name, getattr(settings, name))
     from turnstile.telephone import TelephoneAdmin
@@ -1312,6 +1314,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
     telephone_admin = TelephoneAdmin(users, log, console_settings.changes, keys_folder_here)
     from turnstile.sso import SingleSignOn
     sso = SingleSignOn(users, log, keys_folder_here, runtime_setting)
+    for name in users.retire_earlier_passwords():
+        log.add('user', 'password-expired', name, name=name, why='earlier password hash')
 
     def platform():
         """Read the effective platform switches from control-node overrides."""
@@ -2326,6 +2330,12 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, waker
             if last_pruned is None or time.monotonic() - last_pruned >= 86400:
                 users.forget_sessions()
                 sso.forget()
+                if sso.issuer:
+                    try:
+                        if kid := await asyncio.to_thread(sso.signer.rotate, older_than=runtime_setting('sso_key_days') * 86400):
+                            log.add('sso', 'signing-key-replaced', kid=kid, why='age')
+                    except Exception:  # noqa: BLE001 - the key so far goes on signing, and tomorrow tries again
+                        logging.getLogger('owg.sso').exception('the signing key was not replaced')
                 log.prune()
                 await asyncio.to_thread(prune_observations)
                 routing.reliability.prune(7)

@@ -120,7 +120,7 @@
    "method": "DELETE",
    "path": "/loadcoach/hold/{name:path}",
    "handler": "unhold",
-   "source": "loadcoach/app.py:1409",
+   "source": "loadcoach/app.py:1413",
    "abilities": [],
    "returns": [
     "JSON"
@@ -131,7 +131,7 @@
    "method": "DELETE",
    "path": "/loadcoach/holds/{identifier}",
    "handler": "set_hold_one",
-   "source": "loadcoach/app.py:1377",
+   "source": "loadcoach/app.py:1381",
    "abilities": [
     "hold"
    ],
@@ -144,7 +144,7 @@
    "method": "DELETE",
    "path": "/loadcoach/models/{name:path}",
    "handler": "model_remove",
-   "source": "loadcoach/app.py:2718",
+   "source": "loadcoach/app.py:2722",
    "abilities": [
     "manage-models"
    ],
@@ -157,7 +157,7 @@
    "method": "GET",
    "path": "/loadcoach/alert-evidence",
    "handler": "alert_evidence",
-   "source": "loadcoach/app.py:1489",
+   "source": "loadcoach/app.py:1493",
    "abilities": [
     "manage-settings",
     "mirror-users"
@@ -197,7 +197,7 @@
    "method": "GET",
    "path": "/loadcoach/backups",
    "handler": "backups_list",
-   "source": "loadcoach/app.py:3192",
+   "source": "loadcoach/app.py:3197",
    "abilities": [
     "manage-settings"
    ],
@@ -210,7 +210,7 @@
    "method": "GET",
    "path": "/loadcoach/backups/{backup_id}",
    "handler": "backup_one",
-   "source": "loadcoach/app.py:3243",
+   "source": "loadcoach/app.py:3248",
    "abilities": [
     "manage-settings"
    ],
@@ -223,7 +223,7 @@
    "method": "GET",
    "path": "/loadcoach/backups/{backup_id}/archive",
    "handler": "backup_archive",
-   "source": "loadcoach/app.py:3251",
+   "source": "loadcoach/app.py:3256",
    "abilities": [
     "manage-settings"
    ],
@@ -236,7 +236,7 @@
    "method": "GET",
    "path": "/loadcoach/batches",
    "handler": "batch_list",
-   "source": "loadcoach/app.py:2849",
+   "source": "loadcoach/app.py:2853",
    "abilities": [
     "see-all"
    ],
@@ -249,7 +249,7 @@
    "method": "GET",
    "path": "/loadcoach/cards",
    "handler": "cards_list",
-   "source": "loadcoach/app.py:3004",
+   "source": "loadcoach/app.py:3008",
    "abilities": [
     "manage-settings"
    ],
@@ -262,7 +262,7 @@
    "method": "GET",
    "path": "/loadcoach/classifier-conversions",
    "handler": "classifier_operations",
-   "source": "loadcoach/app.py:2283",
+   "source": "loadcoach/app.py:2287",
    "abilities": [],
    "returns": [
     "JSON"
@@ -273,7 +273,7 @@
    "method": "GET",
    "path": "/loadcoach/classifier-tools",
    "handler": "classifier_operations",
-   "source": "loadcoach/app.py:2283",
+   "source": "loadcoach/app.py:2287",
    "abilities": [],
    "returns": [
     "JSON"
@@ -284,7 +284,7 @@
    "method": "GET",
    "path": "/loadcoach/components",
    "handler": "components_here",
-   "source": "loadcoach/app.py:2268",
+   "source": "loadcoach/app.py:2272",
    "abilities": [
     "manage-settings"
    ],
@@ -297,7 +297,7 @@
    "method": "GET",
    "path": "/loadcoach/database-operations/{operation:path}",
    "handler": "database_operation",
-   "source": "loadcoach/app.py:3432",
+   "source": "loadcoach/app.py:3437",
    "abilities": [
     "manage-settings"
    ],
@@ -310,7 +310,7 @@
    "method": "GET",
    "path": "/loadcoach/databases",
    "handler": "databases_list",
-   "source": "loadcoach/app.py:3390",
+   "source": "loadcoach/app.py:3395",
    "abilities": [
     "manage-settings"
    ],
@@ -323,7 +323,7 @@
    "method": "GET",
    "path": "/loadcoach/databases/health",
    "handler": "databases_health",
-   "source": "loadcoach/app.py:3417",
+   "source": "loadcoach/app.py:3422",
    "abilities": [
     "manage-settings"
    ],
@@ -336,7 +336,7 @@
    "method": "GET",
    "path": "/loadcoach/databases/{database}/dump",
    "handler": "database_dump",
-   "source": "loadcoach/app.py:3438",
+   "source": "loadcoach/app.py:3443",
    "abilities": [
     "manage-settings"
    ],
@@ -349,7 +349,7 @@
    "method": "GET",
    "path": "/loadcoach/diagnostics/{entry:int}",
    "handler": "request_diagnostics",
-   "source": "loadcoach/app.py:1602",
+   "source": "loadcoach/app.py:1606",
    "abilities": [],
    "returns": [
     "JSON"
@@ -360,7 +360,7 @@
    "method": "GET",
    "path": "/loadcoach/download-credentials",
    "handler": "download_credentials",
-   "source": "loadcoach/app.py:2055",
+   "source": "loadcoach/app.py:2059",
    "abilities": [
     "manage-settings"
    ],
@@ -373,7 +373,7 @@
    "method": "GET",
    "path": "/loadcoach/downloads",
    "handler": "download_list",
-   "source": "loadcoach/app.py:2128",
+   "source": "loadcoach/app.py:2132",
    "abilities": [
     "manage-models"
    ],
@@ -386,7 +386,7 @@
    "method": "GET",
    "path": "/loadcoach/engines",
    "handler": "engines_list",
-   "source": "loadcoach/app.py:2258",
+   "source": "loadcoach/app.py:2262",
    "abilities": [
     "manage-models",
     "manage-settings"
@@ -411,7 +411,7 @@
    "method": "GET",
    "path": "/loadcoach/file",
    "handler": "file_facts",
-   "source": "loadcoach/app.py:2008",
+   "source": "loadcoach/app.py:2012",
    "abilities": [
     "manage-models"
    ],
@@ -424,7 +424,7 @@
    "method": "GET",
    "path": "/loadcoach/files",
    "handler": "file_list",
-   "source": "loadcoach/app.py:1727",
+   "source": "loadcoach/app.py:1731",
    "abilities": [
     "manage-models"
    ],
@@ -437,7 +437,7 @@
    "method": "GET",
    "path": "/loadcoach/files/content",
    "handler": "file_content",
-   "source": "loadcoach/app.py:1951",
+   "source": "loadcoach/app.py:1955",
    "abilities": [
     "manage-models"
    ],
@@ -450,7 +450,7 @@
    "method": "GET",
    "path": "/loadcoach/files/hash",
    "handler": "file_digest",
-   "source": "loadcoach/app.py:1941",
+   "source": "loadcoach/app.py:1945",
    "abilities": [
     "manage-models"
    ],
@@ -463,7 +463,7 @@
    "method": "GET",
    "path": "/loadcoach/files/mounted",
    "handler": "file_mounted",
-   "source": "loadcoach/app.py:1932",
+   "source": "loadcoach/app.py:1936",
    "abilities": [
     "manage-models"
    ],
@@ -476,7 +476,7 @@
    "method": "GET",
    "path": "/loadcoach/fingerprints",
    "handler": "fingerprint_list",
-   "source": "loadcoach/app.py:2651",
+   "source": "loadcoach/app.py:2655",
    "abilities": [
     "manage-models"
    ],
@@ -489,7 +489,7 @@
    "method": "GET",
    "path": "/loadcoach/flags",
    "handler": "flags",
-   "source": "loadcoach/app.py:2316",
+   "source": "loadcoach/app.py:2320",
    "abilities": [
     "manage-models"
    ],
@@ -502,7 +502,7 @@
    "method": "GET",
    "path": "/loadcoach/holds",
    "handler": "set_hold_list",
-   "source": "loadcoach/app.py:1372",
+   "source": "loadcoach/app.py:1376",
    "abilities": [],
    "returns": [
     "JSON"
@@ -513,7 +513,7 @@
    "method": "GET",
    "path": "/loadcoach/holds/{identifier}",
    "handler": "set_hold_one",
-   "source": "loadcoach/app.py:1377",
+   "source": "loadcoach/app.py:1381",
    "abilities": [
     "hold"
    ],
@@ -526,7 +526,7 @@
    "method": "GET",
    "path": "/loadcoach/hub",
    "handler": "hub_look",
-   "source": "loadcoach/app.py:2078",
+   "source": "loadcoach/app.py:2082",
    "abilities": [
     "manage-models"
    ],
@@ -539,7 +539,7 @@
    "method": "GET",
    "path": "/loadcoach/loadouts",
    "handler": "loadout_control",
-   "source": "loadcoach/app.py:2458",
+   "source": "loadcoach/app.py:2462",
    "abilities": [
     "load",
     "manage-models"
@@ -553,7 +553,7 @@
    "method": "GET",
    "path": "/loadcoach/me",
    "handler": "me",
-   "source": "loadcoach/app.py:1188",
+   "source": "loadcoach/app.py:1193",
    "abilities": [],
    "returns": [
     "JSON"
@@ -564,7 +564,7 @@
    "method": "GET",
    "path": "/loadcoach/model-setup",
    "handler": "model_setup_page",
-   "source": "loadcoach/app.py:2361",
+   "source": "loadcoach/app.py:2365",
    "abilities": [
     "manage-models"
    ],
@@ -577,7 +577,7 @@
    "method": "GET",
    "path": "/loadcoach/models",
    "handler": "model_list",
-   "source": "loadcoach/app.py:1633",
+   "source": "loadcoach/app.py:1637",
    "abilities": [
     "manage-models"
    ],
@@ -590,7 +590,7 @@
    "method": "GET",
    "path": "/loadcoach/peek/{entry:int}",
    "handler": "peek",
-   "source": "loadcoach/app.py:1610",
+   "source": "loadcoach/app.py:1614",
    "abilities": [],
    "returns": [
     "JSON"
@@ -601,7 +601,7 @@
    "method": "GET",
    "path": "/loadcoach/plugins/mirror",
    "handler": "plugin_mirror",
-   "source": "loadcoach/app.py:2789",
+   "source": "loadcoach/app.py:2793",
    "abilities": [
     "mirror-users"
    ],
@@ -638,7 +638,7 @@
    "method": "GET",
    "path": "/loadcoach/retired-models",
    "handler": "retired_models",
-   "source": "loadcoach/app.py:2664",
+   "source": "loadcoach/app.py:2668",
    "abilities": [
     "manage-models"
    ],
@@ -651,7 +651,7 @@
    "method": "GET",
    "path": "/loadcoach/settings",
    "handler": "settings_all",
-   "source": "loadcoach/app.py:2988",
+   "source": "loadcoach/app.py:2992",
    "abilities": [
     "manage-settings"
    ],
@@ -664,7 +664,7 @@
    "method": "GET",
    "path": "/loadcoach/settings/{program}/changes",
    "handler": "settings_changes",
-   "source": "loadcoach/app.py:3090",
+   "source": "loadcoach/app.py:3095",
    "abilities": [
     "follow-settings",
     "manage-settings"
@@ -678,7 +678,7 @@
    "method": "GET",
    "path": "/loadcoach/status",
    "handler": "status",
-   "source": "loadcoach/app.py:1181",
+   "source": "loadcoach/app.py:1186",
    "abilities": [],
    "returns": [
     "JSON"
@@ -700,7 +700,7 @@
    "method": "GET",
    "path": "/loadcoach/tools",
    "handler": "tools_info",
-   "source": "loadcoach/app.py:2992",
+   "source": "loadcoach/app.py:2996",
    "abilities": [
     "manage-settings"
    ],
@@ -713,7 +713,7 @@
    "method": "GET",
    "path": "/loadcoach/video-conversions",
    "handler": "video_conversion",
-   "source": "loadcoach/app.py:2300",
+   "source": "loadcoach/app.py:2304",
    "abilities": [
     "manage-models"
    ],
@@ -726,7 +726,7 @@
    "method": "GET",
    "path": "/v1/batches",
    "handler": "batch_list",
-   "source": "loadcoach/app.py:2849",
+   "source": "loadcoach/app.py:2853",
    "abilities": [
     "see-all"
    ],
@@ -739,7 +739,7 @@
    "method": "GET",
    "path": "/v1/batches/{number}",
    "handler": "batch_one",
-   "source": "loadcoach/app.py:2855",
+   "source": "loadcoach/app.py:2859",
    "abilities": [
     "stop"
    ],
@@ -787,7 +787,7 @@
    "method": "POST",
    "path": "/loadcoach/backups",
    "handler": "backup_create",
-   "source": "loadcoach/app.py:3208",
+   "source": "loadcoach/app.py:3213",
    "abilities": [
     "manage-settings"
    ],
@@ -800,7 +800,7 @@
    "method": "POST",
    "path": "/loadcoach/cards",
    "handler": "settings_change",
-   "source": "loadcoach/app.py:3026",
+   "source": "loadcoach/app.py:3030",
    "abilities": [
     "manage-settings"
    ],
@@ -813,7 +813,7 @@
    "method": "POST",
    "path": "/loadcoach/classifier-conversions",
    "handler": "classifier_operations",
-   "source": "loadcoach/app.py:2283",
+   "source": "loadcoach/app.py:2287",
    "abilities": [],
    "returns": [
     "JSON"
@@ -824,7 +824,7 @@
    "method": "POST",
    "path": "/loadcoach/classifier-tools",
    "handler": "classifier_operations",
-   "source": "loadcoach/app.py:2283",
+   "source": "loadcoach/app.py:2287",
    "abilities": [],
    "returns": [
     "JSON"
@@ -835,7 +835,7 @@
    "method": "POST",
    "path": "/loadcoach/clear",
    "handler": "clear",
-   "source": "loadcoach/app.py:1554",
+   "source": "loadcoach/app.py:1558",
    "abilities": [
     "clear-line"
    ],
@@ -848,7 +848,7 @@
    "method": "POST",
    "path": "/loadcoach/database-operations/{operation:path}",
    "handler": "database_operation",
-   "source": "loadcoach/app.py:3432",
+   "source": "loadcoach/app.py:3437",
    "abilities": [
     "manage-settings"
    ],
@@ -861,7 +861,7 @@
    "method": "POST",
    "path": "/loadcoach/download-credentials",
    "handler": "download_credentials",
-   "source": "loadcoach/app.py:2055",
+   "source": "loadcoach/app.py:2059",
    "abilities": [
     "manage-settings"
    ],
@@ -874,7 +874,7 @@
    "method": "POST",
    "path": "/loadcoach/downloads",
    "handler": "download_start",
-   "source": "loadcoach/app.py:2151",
+   "source": "loadcoach/app.py:2155",
    "abilities": [
     "manage-models"
    ],
@@ -887,7 +887,7 @@
    "method": "POST",
    "path": "/loadcoach/downloads/discard",
    "handler": "download_discard",
-   "source": "loadcoach/app.py:2235",
+   "source": "loadcoach/app.py:2239",
    "abilities": [
     "manage-models"
    ],
@@ -900,7 +900,7 @@
    "method": "POST",
    "path": "/loadcoach/downloads/stop",
    "handler": "download_stop",
-   "source": "loadcoach/app.py:2221",
+   "source": "loadcoach/app.py:2225",
    "abilities": [
     "manage-models"
    ],
@@ -913,7 +913,7 @@
    "method": "POST",
    "path": "/loadcoach/drain",
    "handler": "drain",
-   "source": "loadcoach/app.py:1458",
+   "source": "loadcoach/app.py:1462",
    "abilities": [
     "drain"
    ],
@@ -926,7 +926,7 @@
    "method": "POST",
    "path": "/loadcoach/files/copy",
    "handler": "file_copy",
-   "source": "loadcoach/app.py:1811",
+   "source": "loadcoach/app.py:1815",
    "abilities": [
     "manage-models"
    ],
@@ -939,7 +939,7 @@
    "method": "POST",
    "path": "/loadcoach/files/copy-mounted",
    "handler": "file_copy_mounted",
-   "source": "loadcoach/app.py:1878",
+   "source": "loadcoach/app.py:1882",
    "abilities": [
     "manage-models"
    ],
@@ -952,7 +952,7 @@
    "method": "POST",
    "path": "/loadcoach/files/delete",
    "handler": "file_delete",
-   "source": "loadcoach/app.py:1985",
+   "source": "loadcoach/app.py:1989",
    "abilities": [
     "manage-models"
    ],
@@ -965,7 +965,7 @@
    "method": "POST",
    "path": "/loadcoach/files/move",
    "handler": "file_move",
-   "source": "loadcoach/app.py:1779",
+   "source": "loadcoach/app.py:1783",
    "abilities": [
     "manage-models"
    ],
@@ -1002,7 +1002,7 @@
    "method": "POST",
    "path": "/loadcoach/hold",
    "handler": "hold",
-   "source": "loadcoach/app.py:1234",
+   "source": "loadcoach/app.py:1239",
    "abilities": [
     "hold"
    ],
@@ -1015,7 +1015,7 @@
    "method": "POST",
    "path": "/loadcoach/holds",
    "handler": "set_hold",
-   "source": "loadcoach/app.py:1289",
+   "source": "loadcoach/app.py:1294",
    "abilities": [
     "hold"
    ],
@@ -1028,7 +1028,7 @@
    "method": "POST",
    "path": "/loadcoach/holds/{identifier}",
    "handler": "set_hold_one",
-   "source": "loadcoach/app.py:1377",
+   "source": "loadcoach/app.py:1381",
    "abilities": [
     "hold"
    ],
@@ -1041,7 +1041,7 @@
    "method": "POST",
    "path": "/loadcoach/images/check",
    "handler": "image_check",
-   "source": "loadcoach/app.py:2140",
+   "source": "loadcoach/app.py:2144",
    "abilities": [
     "manage-models"
    ],
@@ -1054,7 +1054,7 @@
    "method": "POST",
    "path": "/loadcoach/loadouts",
    "handler": "loadout_control",
-   "source": "loadcoach/app.py:2458",
+   "source": "loadcoach/app.py:2462",
    "abilities": [
     "load",
     "manage-models"
@@ -1068,7 +1068,7 @@
    "method": "POST",
    "path": "/loadcoach/lock",
    "handler": "lock",
-   "source": "loadcoach/app.py:1500",
+   "source": "loadcoach/app.py:1504",
    "abilities": [
     "lock"
    ],
@@ -1081,7 +1081,7 @@
    "method": "POST",
    "path": "/loadcoach/machine-key",
    "handler": "machine_key",
-   "source": "loadcoach/app.py:2767",
+   "source": "loadcoach/app.py:2771",
    "abilities": [
     "manage-settings"
    ],
@@ -1094,7 +1094,7 @@
    "method": "POST",
    "path": "/loadcoach/model-forget-measure",
    "handler": "model_forget_measure",
-   "source": "loadcoach/app.py:2675",
+   "source": "loadcoach/app.py:2679",
    "abilities": [
     "manage-models"
    ],
@@ -1107,7 +1107,7 @@
    "method": "POST",
    "path": "/loadcoach/model-lock",
    "handler": "model_lock",
-   "source": "loadcoach/app.py:1421",
+   "source": "loadcoach/app.py:1425",
    "abilities": [
     "unload"
    ],
@@ -1120,7 +1120,7 @@
    "method": "POST",
    "path": "/loadcoach/model-measure-all",
    "handler": "model_measure_all",
-   "source": "loadcoach/app.py:2612",
+   "source": "loadcoach/app.py:2616",
    "abilities": [
     "manage-models"
    ],
@@ -1133,7 +1133,7 @@
    "method": "POST",
    "path": "/loadcoach/model-rename",
    "handler": "model_rename",
-   "source": "loadcoach/app.py:2690",
+   "source": "loadcoach/app.py:2694",
    "abilities": [
     "manage-models"
    ],
@@ -1146,7 +1146,7 @@
    "method": "POST",
    "path": "/loadcoach/model-setup",
    "handler": "model_setup_page",
-   "source": "loadcoach/app.py:2361",
+   "source": "loadcoach/app.py:2365",
    "abilities": [
     "manage-models"
    ],
@@ -1159,7 +1159,7 @@
    "method": "POST",
    "path": "/loadcoach/models/{name:path}",
    "handler": "model_put",
-   "source": "loadcoach/app.py:2330",
+   "source": "loadcoach/app.py:2334",
    "abilities": [
     "manage-models"
    ],
@@ -1172,7 +1172,7 @@
    "method": "POST",
    "path": "/loadcoach/schedules",
    "handler": "schedule_register",
-   "source": "loadcoach/app.py:3283",
+   "source": "loadcoach/app.py:3288",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1183,7 +1183,7 @@
    "method": "POST",
    "path": "/loadcoach/schedules/{identifier}",
    "handler": "schedule_control",
-   "source": "loadcoach/app.py:3318",
+   "source": "loadcoach/app.py:3323",
    "abilities": [
     "manage-settings"
    ],
@@ -1196,7 +1196,7 @@
    "method": "POST",
    "path": "/loadcoach/schedules/{identifier}/dispatch",
    "handler": "schedule_dispatch",
-   "source": "loadcoach/app.py:3339",
+   "source": "loadcoach/app.py:3344",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1207,7 +1207,7 @@
    "method": "POST",
    "path": "/loadcoach/schedules/{identifier}/edit",
    "handler": "schedule_edit",
-   "source": "loadcoach/app.py:3300",
+   "source": "loadcoach/app.py:3305",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1218,7 +1218,7 @@
    "method": "POST",
    "path": "/loadcoach/send-log",
    "handler": "send_log",
-   "source": "loadcoach/app.py:1479",
+   "source": "loadcoach/app.py:1483",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1229,7 +1229,7 @@
    "method": "POST",
    "path": "/loadcoach/settings/{program}",
    "handler": "settings_change",
-   "source": "loadcoach/app.py:3026",
+   "source": "loadcoach/app.py:3030",
    "abilities": [
     "manage-settings"
    ],
@@ -1242,7 +1242,7 @@
    "method": "POST",
    "path": "/loadcoach/settings/{program}/seen",
    "handler": "settings_seen",
-   "source": "loadcoach/app.py:3098",
+   "source": "loadcoach/app.py:3103",
    "abilities": [
     "follow-settings"
    ],
@@ -1255,7 +1255,7 @@
    "method": "POST",
    "path": "/loadcoach/stop-unlogged",
    "handler": "stop_unlogged",
-   "source": "loadcoach/app.py:1587",
+   "source": "loadcoach/app.py:1591",
    "abilities": [
     "stop"
    ],
@@ -1268,7 +1268,7 @@
    "method": "POST",
    "path": "/loadcoach/stop/{entry:int}",
    "handler": "stop",
-   "source": "loadcoach/app.py:1569",
+   "source": "loadcoach/app.py:1573",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1325,7 +1325,7 @@
    "method": "POST",
    "path": "/loadcoach/unload",
    "handler": "unload",
-   "source": "loadcoach/app.py:1444",
+   "source": "loadcoach/app.py:1448",
    "abilities": [
     "unload"
    ],
@@ -1338,7 +1338,7 @@
    "method": "POST",
    "path": "/loadcoach/unlock",
    "handler": "unlock",
-   "source": "loadcoach/app.py:1541",
+   "source": "loadcoach/app.py:1545",
    "abilities": [
     "break-lock"
    ],
@@ -1351,7 +1351,7 @@
    "method": "POST",
    "path": "/loadcoach/users/{name}/rename",
    "handler": "user_rename",
-   "source": "loadcoach/app.py:2741",
+   "source": "loadcoach/app.py:2745",
    "abilities": [
     "manage-users"
    ],
@@ -1364,7 +1364,7 @@
    "method": "POST",
    "path": "/loadcoach/video-conversions",
    "handler": "video_conversion",
-   "source": "loadcoach/app.py:2300",
+   "source": "loadcoach/app.py:2304",
    "abilities": [
     "manage-models"
    ],
@@ -1377,7 +1377,7 @@
    "method": "POST",
    "path": "/v1/batches/{number}/cancel",
    "handler": "batch_one",
-   "source": "loadcoach/app.py:2855",
+   "source": "loadcoach/app.py:2859",
    "abilities": [
     "stop"
    ],
@@ -1681,7 +1681,7 @@
    "method": "DELETE",
    "path": "/loadcoach/groups/{name}",
    "handler": "group_remove",
-   "source": "turnstile/accounts.py:559",
+   "source": "turnstile/accounts.py:623",
    "abilities": [
     "manage-groups"
    ],
@@ -1707,7 +1707,7 @@
    "method": "DELETE",
    "path": "/loadcoach/services/{name}",
    "handler": "Hosted.service_remove",
-   "source": "turnstile/app.py:4125",
+   "source": "turnstile/app.py:4137",
    "abilities": [
     "manage-hosted"
    ],
@@ -1720,7 +1720,7 @@
    "method": "DELETE",
    "path": "/loadcoach/sessions/{identifier}",
    "handler": "sessions",
-   "source": "turnstile/accounts.py:265",
+   "source": "turnstile/accounts.py:322",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1731,7 +1731,7 @@
    "method": "DELETE",
    "path": "/loadcoach/users/{name}",
    "handler": "user_remove",
-   "source": "turnstile/accounts.py:476",
+   "source": "turnstile/accounts.py:538",
    "abilities": [
     "manage-users"
    ],
@@ -1744,7 +1744,7 @@
    "method": "DELETE",
    "path": "/loadcoach/users/{name}/keys/{key_id}",
    "handler": "key_remove",
-   "source": "turnstile/accounts.py:623",
+   "source": "turnstile/accounts.py:690",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1870,7 +1870,7 @@
    "method": "DELETE",
    "path": "/owg/sso/apps/{name}",
    "handler": "app_remove",
-   "source": "turnstile/sso_routes.py:329",
+   "source": "turnstile/sso_routes.py:369",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1881,7 +1881,7 @@
    "method": "DELETE",
    "path": "/owg/sso/sessions/{sid}",
    "handler": "session_end",
-   "source": "turnstile/sso_routes.py:420",
+   "source": "turnstile/sso_routes.py:463",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1915,7 +1915,7 @@
    "method": "DELETE",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3568",
+   "source": "turnstile/app.py:3580",
    "abilities": [],
    "returns": [
     "JSON"
@@ -1937,7 +1937,7 @@
    "method": "DELETE",
    "path": "/v1/files/{number}",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4118",
+   "source": "turnstile/app.py:4130",
    "abilities": [],
    "returns": [
     "other"
@@ -1993,7 +1993,7 @@
    "method": "GET",
    "path": "/.well-known/openid-configuration",
    "handler": "discovery",
-   "source": "turnstile/sso_routes.py:120",
+   "source": "turnstile/sso_routes.py:131",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2015,7 +2015,7 @@
    "method": "GET",
    "path": "/loadcoach/account-notices",
    "handler": "personal_notices",
-   "source": "turnstile/accounts.py:279",
+   "source": "turnstile/accounts.py:336",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2051,7 +2051,7 @@
    "method": "GET",
    "path": "/loadcoach/batches",
    "handler": "batches_listed",
-   "source": "turnstile/app.py:3127",
+   "source": "turnstile/app.py:3139",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2103,7 +2103,7 @@
    "method": "GET",
    "path": "/loadcoach/groups",
    "handler": "group_list",
-   "source": "turnstile/accounts.py:501",
+   "source": "turnstile/accounts.py:563",
    "abilities": [
     "manage-groups",
     "manage-users"
@@ -2117,7 +2117,7 @@
    "method": "GET",
    "path": "/loadcoach/me",
    "handler": "me",
-   "source": "turnstile/accounts.py:212",
+   "source": "turnstile/accounts.py:269",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2259,7 +2259,7 @@
    "method": "GET",
    "path": "/loadcoach/services",
    "handler": "Hosted.service_list",
-   "source": "turnstile/app.py:4125",
+   "source": "turnstile/app.py:4137",
    "abilities": [
     "manage-hosted"
    ],
@@ -2272,7 +2272,7 @@
    "method": "GET",
    "path": "/loadcoach/services/{name}/models",
    "handler": "Hosted.service_offers",
-   "source": "turnstile/app.py:4125",
+   "source": "turnstile/app.py:4137",
    "abilities": [
     "manage-hosted"
    ],
@@ -2285,7 +2285,7 @@
    "method": "GET",
    "path": "/loadcoach/sessions",
    "handler": "sessions",
-   "source": "turnstile/accounts.py:265",
+   "source": "turnstile/accounts.py:322",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2309,7 +2309,7 @@
    "method": "GET",
    "path": "/loadcoach/users",
    "handler": "user_list",
-   "source": "turnstile/accounts.py:324",
+   "source": "turnstile/accounts.py:381",
    "abilities": [
     "manage-users"
    ],
@@ -2322,7 +2322,7 @@
    "method": "GET",
    "path": "/loadcoach/users/{name}",
    "handler": "user_one",
-   "source": "turnstile/accounts.py:328",
+   "source": "turnstile/accounts.py:385",
    "abilities": [
     "manage-settings",
     "manage-users"
@@ -2468,7 +2468,7 @@
    "method": "GET",
    "path": "/oauth/jwks",
    "handler": "jwks",
-   "source": "turnstile/sso_routes.py:127",
+   "source": "turnstile/sso_routes.py:138",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2479,7 +2479,18 @@
    "method": "GET",
    "path": "/oauth/userinfo",
    "handler": "userinfo",
-   "source": "turnstile/sso_routes.py:152",
+   "source": "turnstile/sso_routes.py:163",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "GET",
+   "path": "/owg/account/sign-in",
+   "handler": "own_sign_in",
+   "source": "turnstile/sso_routes.py:545",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2625,7 +2636,7 @@
    "method": "GET",
    "path": "/owg/sso/access/accounts/{name}",
    "handler": "account_access",
-   "source": "turnstile/sso_routes.py:351",
+   "source": "turnstile/sso_routes.py:392",
    "abilities": [
     "superuser"
    ],
@@ -2638,7 +2649,7 @@
    "method": "GET",
    "path": "/owg/sso/access/groups/{name}",
    "handler": "group_access",
-   "source": "turnstile/sso_routes.py:374",
+   "source": "turnstile/sso_routes.py:416",
    "abilities": [
     "manage-groups",
     "superuser"
@@ -2652,7 +2663,7 @@
    "method": "GET",
    "path": "/owg/sso/apps",
    "handler": "app_list",
-   "source": "turnstile/sso_routes.py:286",
+   "source": "turnstile/sso_routes.py:323",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2663,7 +2674,7 @@
    "method": "GET",
    "path": "/owg/sso/apps/{name}",
    "handler": "app_one",
-   "source": "turnstile/sso_routes.py:293",
+   "source": "turnstile/sso_routes.py:330",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2674,7 +2685,7 @@
    "method": "GET",
    "path": "/owg/sso/challenges/{challenge}",
    "handler": "challenge",
-   "source": "turnstile/sso_routes.py:168",
+   "source": "turnstile/sso_routes.py:179",
    "abilities": [],
    "returns": [
     "other"
@@ -2685,7 +2696,7 @@
    "method": "GET",
    "path": "/owg/sso/config",
    "handler": "config",
-   "source": "turnstile/sso_routes.py:208",
+   "source": "turnstile/sso_routes.py:244",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2696,7 +2707,7 @@
    "method": "GET",
    "path": "/owg/sso/my-apps",
    "handler": "my_apps",
-   "source": "turnstile/sso_routes.py:341",
+   "source": "turnstile/sso_routes.py:381",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2707,7 +2718,7 @@
    "method": "GET",
    "path": "/owg/sso/sessions",
    "handler": "sessions",
-   "source": "turnstile/sso_routes.py:407",
+   "source": "turnstile/sso_routes.py:449",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2777,7 +2788,7 @@
    "method": "GET",
    "path": "/turnstile/accounts",
    "handler": "accounts_list",
-   "source": "turnstile/app.py:1593",
+   "source": "turnstile/app.py:1599",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2788,7 +2799,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/distributions",
    "handler": "distribution_list",
-   "source": "turnstile/app.py:2952",
+   "source": "turnstile/app.py:2964",
    "abilities": [
     "manage-models"
    ],
@@ -2801,7 +2812,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/files",
    "handler": "artifact_files",
-   "source": "turnstile/app.py:2840",
+   "source": "turnstile/app.py:2852",
    "abilities": [
     "manage-models"
    ],
@@ -2814,7 +2825,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/settings",
    "handler": "front_file_settings",
-   "source": "turnstile/app.py:3317",
+   "source": "turnstile/app.py:3329",
    "abilities": [
     "manage-settings"
    ],
@@ -2827,7 +2838,7 @@
    "method": "GET",
    "path": "/turnstile/artifacts/{suffix:path}",
    "handler": "artifact_proxy",
-   "source": "turnstile/app.py:2770",
+   "source": "turnstile/app.py:2782",
    "abilities": [
     "manage-models"
    ],
@@ -2840,7 +2851,7 @@
    "method": "GET",
    "path": "/turnstile/components",
    "handler": "components_list",
-   "source": "turnstile/app.py:3534",
+   "source": "turnstile/app.py:3546",
    "abilities": [
     "manage-settings"
    ],
@@ -2879,7 +2890,7 @@
    "method": "GET",
    "path": "/turnstile/log-facts",
    "handler": "log_facts",
-   "source": "turnstile/app.py:1568",
+   "source": "turnstile/app.py:1574",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2890,7 +2901,7 @@
    "method": "GET",
    "path": "/turnstile/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1497",
+   "source": "turnstile/app.py:1503",
    "abilities": [
     "manage-settings"
    ],
@@ -2903,7 +2914,7 @@
    "method": "GET",
    "path": "/turnstile/machines",
    "handler": "machines_list",
-   "source": "turnstile/app.py:3160",
+   "source": "turnstile/app.py:3172",
    "abilities": [
     "manage-settings"
    ],
@@ -2916,7 +2927,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/cards",
    "handler": "machine_cards",
-   "source": "turnstile/app.py:3783",
+   "source": "turnstile/app.py:3795",
    "abilities": [
     "manage-settings"
    ],
@@ -2929,7 +2940,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/control/loadouts",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3924",
+   "source": "turnstile/app.py:3936",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2940,7 +2951,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/control/{action}",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3924",
+   "source": "turnstile/app.py:3936",
    "abilities": [],
    "returns": [
     "JSON"
@@ -2951,7 +2962,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/databases/{operation:path}",
    "handler": "machine_databases",
-   "source": "turnstile/app.py:3799",
+   "source": "turnstile/app.py:3811",
    "abilities": [
     "manage-settings"
    ],
@@ -2965,7 +2976,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/download-credentials",
    "handler": "machine_download_credentials",
-   "source": "turnstile/app.py:3390",
+   "source": "turnstile/app.py:3402",
    "abilities": [
     "manage-settings"
    ],
@@ -2978,7 +2989,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/engines",
    "handler": "machine_engines",
-   "source": "turnstile/app.py:3519",
+   "source": "turnstile/app.py:3531",
    "abilities": [
     "manage-models",
     "manage-settings"
@@ -2992,7 +3003,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1497",
+   "source": "turnstile/app.py:1503",
    "abilities": [
     "manage-settings"
    ],
@@ -3005,7 +3016,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3568",
+   "source": "turnstile/app.py:3580",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3016,7 +3027,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/probe-environment",
    "handler": "machine_probe_environment",
-   "source": "turnstile/app.py:3906",
+   "source": "turnstile/app.py:3918",
    "abilities": [
     "benchmark",
     "manage-models"
@@ -3030,7 +3041,7 @@
    "method": "GET",
    "path": "/turnstile/machines/{name}/settings",
    "handler": "machine_settings",
-   "source": "turnstile/app.py:3427",
+   "source": "turnstile/app.py:3439",
    "abilities": [
     "manage-settings"
    ],
@@ -3043,7 +3054,7 @@
    "method": "GET",
    "path": "/turnstile/models",
    "handler": "logical_models",
-   "source": "turnstile/app.py:3200",
+   "source": "turnstile/app.py:3212",
    "abilities": [
     "manage-models"
    ],
@@ -3056,7 +3067,7 @@
    "method": "GET",
    "path": "/turnstile/models/files",
    "handler": "model_files_available",
-   "source": "turnstile/app.py:2378",
+   "source": "turnstile/app.py:2390",
    "abilities": [
     "manage-models"
    ],
@@ -3069,7 +3080,7 @@
    "method": "GET",
    "path": "/turnstile/models/upscalers",
    "handler": "image_upscalers",
-   "source": "turnstile/app.py:2387",
+   "source": "turnstile/app.py:2399",
    "abilities": [
     "manage-models",
     "manage-workflows"
@@ -3083,7 +3094,7 @@
    "method": "GET",
    "path": "/turnstile/notification-feed",
    "handler": "notification_feed",
-   "source": "turnstile/accounts.py:284",
+   "source": "turnstile/accounts.py:341",
    "abilities": [
     "manage-settings",
     "mirror-users"
@@ -3097,7 +3108,7 @@
    "method": "GET",
    "path": "/turnstile/pick",
    "handler": "pick_for",
-   "source": "turnstile/app.py:1600",
+   "source": "turnstile/app.py:1606",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3108,7 +3119,7 @@
    "method": "GET",
    "path": "/turnstile/ready",
    "handler": "ready",
-   "source": "turnstile/app.py:1625",
+   "source": "turnstile/app.py:1631",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3132,7 +3143,7 @@
    "method": "GET",
    "path": "/turnstile/telemetry/{fingerprint}/history",
    "handler": "telemetry_history",
-   "source": "turnstile/app.py:3952",
+   "source": "turnstile/app.py:3964",
    "abilities": [
     "see-log"
    ],
@@ -3178,7 +3189,7 @@
    "method": "GET",
    "path": "/v1/batches",
    "handler": "batches_listed",
-   "source": "turnstile/app.py:3127",
+   "source": "turnstile/app.py:3139",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3189,7 +3200,7 @@
    "method": "GET",
    "path": "/v1/batches/{number}",
    "handler": "batch_one",
-   "source": "turnstile/app.py:3121",
+   "source": "turnstile/app.py:3133",
    "abilities": [],
    "returns": [
     "other"
@@ -3200,7 +3211,7 @@
    "method": "GET",
    "path": "/v1/files",
    "handler": "FrontBatches.uploads",
-   "source": "turnstile/app.py:4118",
+   "source": "turnstile/app.py:4130",
    "abilities": [],
    "returns": [
     "other"
@@ -3211,7 +3222,7 @@
    "method": "GET",
    "path": "/v1/files/{number}",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4118",
+   "source": "turnstile/app.py:4130",
    "abilities": [],
    "returns": [
     "other"
@@ -3222,7 +3233,7 @@
    "method": "GET",
    "path": "/v1/files/{number}/content",
    "handler": "FrontBatches.upload_one",
-   "source": "turnstile/app.py:4118",
+   "source": "turnstile/app.py:4130",
    "abilities": [],
    "returns": [
     "other"
@@ -3255,7 +3266,7 @@
    "method": "GET",
    "path": "/v1/openapi.json",
    "handler": "public_openapi",
-   "source": "turnstile/app.py:2116",
+   "source": "turnstile/app.py:2122",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3367,7 +3378,7 @@
    "method": "PATCH",
    "path": "/loadcoach/groups/{name}",
    "handler": "group_put",
-   "source": "turnstile/accounts.py:523",
+   "source": "turnstile/accounts.py:586",
    "abilities": [
     "manage-groups"
    ],
@@ -3402,7 +3413,7 @@
    "method": "POST",
    "path": "/loadcoach/groups/{name}",
    "handler": "group_put",
-   "source": "turnstile/accounts.py:523",
+   "source": "turnstile/accounts.py:586",
    "abilities": [
     "manage-groups"
    ],
@@ -3415,7 +3426,7 @@
    "method": "POST",
    "path": "/loadcoach/groups/{name}/members",
    "handler": "group_move_members",
-   "source": "turnstile/accounts.py:575",
+   "source": "turnstile/accounts.py:640",
    "abilities": [
     "manage-users"
    ],
@@ -3428,7 +3439,7 @@
    "method": "POST",
    "path": "/loadcoach/me",
    "handler": "choose",
-   "source": "turnstile/accounts.py:250",
+   "source": "turnstile/accounts.py:307",
    "abilities": [
     "manage-settings"
    ],
@@ -3493,7 +3504,7 @@
    "method": "POST",
    "path": "/loadcoach/services/{name}",
    "handler": "Hosted.service_put",
-   "source": "turnstile/app.py:4125",
+   "source": "turnstile/app.py:4137",
    "abilities": [
     "manage-hosted"
    ],
@@ -3506,7 +3517,7 @@
    "method": "POST",
    "path": "/loadcoach/services/{name}/key",
    "handler": "Hosted.service_key",
-   "source": "turnstile/app.py:4125",
+   "source": "turnstile/app.py:4137",
    "abilities": [
     "manage-hosted"
    ],
@@ -3519,7 +3530,7 @@
    "method": "POST",
    "path": "/loadcoach/sessions/end-others",
    "handler": "sessions",
-   "source": "turnstile/accounts.py:265",
+   "source": "turnstile/accounts.py:322",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3530,7 +3541,7 @@
    "method": "POST",
    "path": "/loadcoach/sign-in",
    "handler": "sign_in",
-   "source": "turnstile/accounts.py:152",
+   "source": "turnstile/accounts.py:203",
    "abilities": [
     "sign-in"
    ],
@@ -3543,7 +3554,7 @@
    "method": "POST",
    "path": "/loadcoach/sign-out",
    "handler": "sign_out",
-   "source": "turnstile/accounts.py:200",
+   "source": "turnstile/accounts.py:257",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3554,7 +3565,7 @@
    "method": "POST",
    "path": "/loadcoach/users",
    "handler": "user_add",
-   "source": "turnstile/accounts.py:353",
+   "source": "turnstile/accounts.py:411",
    "abilities": [
     "manage-users"
    ],
@@ -3567,7 +3578,7 @@
    "method": "POST",
    "path": "/loadcoach/users/{name}",
    "handler": "user_change",
-   "source": "turnstile/accounts.py:377",
+   "source": "turnstile/accounts.py:436",
    "abilities": [
     "manage-users"
    ],
@@ -3580,7 +3591,7 @@
    "method": "POST",
    "path": "/loadcoach/users/{name}/keys",
    "handler": "key_add",
-   "source": "turnstile/accounts.py:605",
+   "source": "turnstile/accounts.py:671",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3591,7 +3602,7 @@
    "method": "POST",
    "path": "/loadcoach/users/{name}/rename",
    "handler": "user_rename",
-   "source": "turnstile/accounts.py:439",
+   "source": "turnstile/accounts.py:500",
    "abilities": [
     "manage-users"
    ],
@@ -3713,7 +3724,7 @@
    "method": "POST",
    "path": "/oauth/revoke",
    "handler": "revoke",
-   "source": "turnstile/sso_routes.py:142",
+   "source": "turnstile/sso_routes.py:153",
    "abilities": [],
    "returns": [
     "other"
@@ -3724,7 +3735,7 @@
    "method": "POST",
    "path": "/oauth/token",
    "handler": "token",
-   "source": "turnstile/sso_routes.py:133",
+   "source": "turnstile/sso_routes.py:144",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3735,7 +3746,18 @@
    "method": "POST",
    "path": "/oauth/userinfo",
    "handler": "userinfo",
-   "source": "turnstile/sso_routes.py:152",
+   "source": "turnstile/sso_routes.py:163",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/account/passkeys",
+   "handler": "own_passkeys",
+   "source": "turnstile/sso_routes.py:561",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3746,7 +3768,18 @@
    "method": "POST",
    "path": "/owg/account/password",
    "handler": "own_password",
-   "source": "turnstile/sso_routes.py:451",
+   "source": "turnstile/sso_routes.py:495",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/account/recovery-codes",
+   "handler": "own_recovery_codes",
+   "source": "turnstile/sso_routes.py:590",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3757,7 +3790,7 @@
    "method": "POST",
    "path": "/owg/account/second-step",
    "handler": "own_second_step",
-   "source": "turnstile/sso_routes.py:474",
+   "source": "turnstile/sso_routes.py:518",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3856,7 +3889,7 @@
    "method": "POST",
    "path": "/owg/sso/access/accounts/{name}",
    "handler": "account_access",
-   "source": "turnstile/sso_routes.py:351",
+   "source": "turnstile/sso_routes.py:392",
    "abilities": [
     "superuser"
    ],
@@ -3869,7 +3902,7 @@
    "method": "POST",
    "path": "/owg/sso/access/groups/{name}",
    "handler": "group_access",
-   "source": "turnstile/sso_routes.py:374",
+   "source": "turnstile/sso_routes.py:416",
    "abilities": [
     "manage-groups",
     "superuser"
@@ -3883,7 +3916,7 @@
    "method": "POST",
    "path": "/owg/sso/apps/{name}",
    "handler": "app_put",
-   "source": "turnstile/sso_routes.py:301",
+   "source": "turnstile/sso_routes.py:339",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3894,7 +3927,7 @@
    "method": "POST",
    "path": "/owg/sso/apps/{name}/secret",
    "handler": "app_secret",
-   "source": "turnstile/sso_routes.py:317",
+   "source": "turnstile/sso_routes.py:356",
    "abilities": [],
    "returns": [
     "JSON"
@@ -3905,7 +3938,7 @@
    "method": "POST",
    "path": "/owg/sso/authorize",
    "handler": "authorize",
-   "source": "turnstile/sso_routes.py:225",
+   "source": "turnstile/sso_routes.py:262",
    "abilities": [],
    "returns": [
     "other"
@@ -3916,8 +3949,32 @@
    "method": "POST",
    "path": "/owg/sso/challenges/{challenge}/cancel",
    "handler": "challenge_cancel",
-   "source": "turnstile/sso_routes.py:200",
+   "source": "turnstile/sso_routes.py:236",
    "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/challenges/{challenge}/passkey",
+   "handler": "challenge_passkey",
+   "source": "turnstile/sso_routes.py:211",
+   "abilities": [],
+   "returns": [
+    "other"
+   ]
+  },
+  {
+   "program": "turnstile",
+   "method": "POST",
+   "path": "/owg/sso/challenges/{challenge}/passkey/sign-in",
+   "handler": "challenge_passkey_sign_in",
+   "source": "turnstile/sso_routes.py:220",
+   "abilities": [
+    "sign-in-page"
+   ],
    "returns": [
     "other"
    ]
@@ -3927,7 +3984,7 @@
    "method": "POST",
    "path": "/owg/sso/challenges/{challenge}/sign-in",
    "handler": "challenge_sign_in",
-   "source": "turnstile/sso_routes.py:174",
+   "source": "turnstile/sso_routes.py:185",
    "abilities": [
     "sign-in-page"
    ],
@@ -3940,7 +3997,7 @@
    "method": "POST",
    "path": "/owg/sso/consent",
    "handler": "consent",
-   "source": "turnstile/sso_routes.py:239",
+   "source": "turnstile/sso_routes.py:276",
    "abilities": [],
    "returns": [
     "other"
@@ -3951,7 +4008,7 @@
    "method": "POST",
    "path": "/owg/sso/console/client",
    "handler": "console_client",
-   "source": "turnstile/sso_routes.py:252",
+   "source": "turnstile/sso_routes.py:289",
    "abilities": [],
    "returns": [
     "other"
@@ -3962,7 +4019,7 @@
    "method": "POST",
    "path": "/owg/sso/end-session",
    "handler": "end_session",
-   "source": "turnstile/sso_routes.py:244",
+   "source": "turnstile/sso_routes.py:281",
    "abilities": [],
    "returns": [
     "other"
@@ -3973,7 +4030,7 @@
    "method": "POST",
    "path": "/owg/sso/resume",
    "handler": "resume",
-   "source": "turnstile/sso_routes.py:235",
+   "source": "turnstile/sso_routes.py:272",
    "abilities": [],
    "returns": [
     "other"
@@ -4086,7 +4143,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/arrange",
    "handler": "arrange",
-   "source": "turnstile/app.py:3000",
+   "source": "turnstile/app.py:3012",
    "abilities": [
     "manage-models"
    ],
@@ -4099,7 +4156,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/distribute",
    "handler": "distribute",
-   "source": "turnstile/app.py:2921",
+   "source": "turnstile/app.py:2933",
    "abilities": [
     "manage-models"
    ],
@@ -4112,7 +4169,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/distributions/clear",
    "handler": "distribution_clear",
-   "source": "turnstile/app.py:2978",
+   "source": "turnstile/app.py:2990",
    "abilities": [
     "manage-models"
    ],
@@ -4125,7 +4182,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/settings",
    "handler": "front_file_settings",
-   "source": "turnstile/app.py:3317",
+   "source": "turnstile/app.py:3329",
    "abilities": [
     "manage-settings"
    ],
@@ -4138,7 +4195,7 @@
    "method": "POST",
    "path": "/turnstile/artifacts/{suffix:path}",
    "handler": "artifact_proxy",
-   "source": "turnstile/app.py:2770",
+   "source": "turnstile/app.py:2782",
    "abilities": [
     "manage-models"
    ],
@@ -4164,7 +4221,7 @@
    "method": "POST",
    "path": "/turnstile/log",
    "handler": "log_from_compute",
-   "source": "turnstile/app.py:1554",
+   "source": "turnstile/app.py:1560",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4175,7 +4232,7 @@
    "method": "POST",
    "path": "/turnstile/log/prune",
    "handler": "prune_log",
-   "source": "turnstile/app.py:1578",
+   "source": "turnstile/app.py:1584",
    "abilities": [
     "manage-settings"
    ],
@@ -4188,7 +4245,7 @@
    "method": "POST",
    "path": "/turnstile/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1497",
+   "source": "turnstile/app.py:1503",
    "abilities": [
     "manage-settings"
    ],
@@ -4201,7 +4258,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/cards",
    "handler": "machine_cards",
-   "source": "turnstile/app.py:3783",
+   "source": "turnstile/app.py:3795",
    "abilities": [
     "manage-settings"
    ],
@@ -4214,7 +4271,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/control/loadouts",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3924",
+   "source": "turnstile/app.py:3936",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4225,7 +4282,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/control/{action}",
    "handler": "machine_control",
-   "source": "turnstile/app.py:3924",
+   "source": "turnstile/app.py:3936",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4236,7 +4293,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/databases/{operation:path}",
    "handler": "machine_databases",
-   "source": "turnstile/app.py:3799",
+   "source": "turnstile/app.py:3811",
    "abilities": [
     "manage-settings"
    ],
@@ -4250,7 +4307,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/download-credentials",
    "handler": "machine_download_credentials",
-   "source": "turnstile/app.py:3390",
+   "source": "turnstile/app.py:3402",
    "abilities": [
     "manage-settings"
    ],
@@ -4263,7 +4320,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/lifecycle",
    "handler": "machine_lifecycle",
-   "source": "turnstile/app.py:3176",
+   "source": "turnstile/app.py:3188",
    "abilities": [
     "manage-settings"
    ],
@@ -4276,7 +4333,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/machine-key",
    "handler": "rotate",
-   "source": "turnstile/app.py:1497",
+   "source": "turnstile/app.py:1503",
    "abilities": [
     "manage-settings"
    ],
@@ -4289,7 +4346,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/model-api/{operation:path}",
    "handler": "machine_model_api",
-   "source": "turnstile/app.py:3568",
+   "source": "turnstile/app.py:3580",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4300,7 +4357,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/model-lock",
    "handler": "machine_model_lock",
-   "source": "turnstile/app.py:3892",
+   "source": "turnstile/app.py:3904",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4311,7 +4368,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/settings/{program}",
    "handler": "machine_settings",
-   "source": "turnstile/app.py:3427",
+   "source": "turnstile/app.py:3439",
    "abilities": [
     "manage-settings"
    ],
@@ -4324,7 +4381,7 @@
    "method": "POST",
    "path": "/turnstile/machines/{name}/wake",
    "handler": "machine_wake",
-   "source": "turnstile/app.py:3139",
+   "source": "turnstile/app.py:3151",
    "abilities": [
     "front-wake",
     "superuser"
@@ -4338,7 +4395,7 @@
    "method": "POST",
    "path": "/turnstile/models/configure",
    "handler": "configure_models",
-   "source": "turnstile/app.py:3718",
+   "source": "turnstile/app.py:3730",
    "abilities": [
     "manage-models"
    ],
@@ -4351,7 +4408,7 @@
    "method": "POST",
    "path": "/turnstile/models/image-check",
    "handler": "image_model_check",
-   "source": "turnstile/app.py:2416",
+   "source": "turnstile/app.py:2428",
    "abilities": [
     "manage-models"
    ],
@@ -4364,7 +4421,7 @@
    "method": "POST",
    "path": "/turnstile/models/install",
    "handler": "install_model",
-   "source": "turnstile/app.py:2583",
+   "source": "turnstile/app.py:2595",
    "abilities": [
     "manage-models"
    ],
@@ -4377,7 +4434,7 @@
    "method": "POST",
    "path": "/turnstile/models/install/{number}/retry",
    "handler": "retry_installation",
-   "source": "turnstile/app.py:2641",
+   "source": "turnstile/app.py:2653",
    "abilities": [
     "manage-models"
    ],
@@ -4390,7 +4447,7 @@
    "method": "POST",
    "path": "/turnstile/models/location",
    "handler": "model_location",
-   "source": "turnstile/app.py:3237",
+   "source": "turnstile/app.py:3249",
    "abilities": [
     "manage-models"
    ],
@@ -4403,7 +4460,7 @@
    "method": "POST",
    "path": "/turnstile/models/rename",
    "handler": "rename_model",
-   "source": "turnstile/app.py:3257",
+   "source": "turnstile/app.py:3269",
    "abilities": [
     "manage-models"
    ],
@@ -4416,7 +4473,7 @@
    "method": "POST",
    "path": "/turnstile/power",
    "handler": "power_notice",
-   "source": "turnstile/app.py:1610",
+   "source": "turnstile/app.py:1616",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4427,7 +4484,7 @@
    "method": "POST",
    "path": "/turnstile/tool-app-assertion",
    "handler": "tool_app_assertion",
-   "source": "turnstile/app.py:2086",
+   "source": "turnstile/app.py:2092",
    "abilities": [],
    "returns": [
     "JSON"
@@ -4471,7 +4528,7 @@
    "method": "POST",
    "path": "/v1/batches",
    "handler": "batch_start",
-   "source": "turnstile/app.py:3117",
+   "source": "turnstile/app.py:3129",
    "abilities": [],
    "returns": [
     "other"
@@ -4482,7 +4539,7 @@
    "method": "POST",
    "path": "/v1/batches/{number}/cancel",
    "handler": "batch_one",
-   "source": "turnstile/app.py:3121",
+   "source": "turnstile/app.py:3133",
    "abilities": [],
    "returns": [
     "other"
@@ -4538,7 +4595,7 @@
    "method": "POST",
    "path": "/v1/files",
    "handler": "FrontBatches.file_upload",
-   "source": "turnstile/app.py:4118",
+   "source": "turnstile/app.py:4130",
    "abilities": [],
    "returns": [
     "other"
@@ -4903,7 +4960,7 @@
    "method": "DELETE",
    "path": "/api/v1/chat/{ref}",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:5405",
+   "source": "weightroom/app.py:5508",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5009,7 +5066,7 @@
    "method": "GET",
    "path": "/",
    "handler": "landing",
-   "source": "weightroom/app.py:1463",
+   "source": "weightroom/app.py:1464",
    "abilities": [],
    "returns": [
     "redirect"
@@ -5020,7 +5077,7 @@
    "method": "GET",
    "path": "/.well-known/openid-configuration",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5031,7 +5088,7 @@
    "method": "GET",
    "path": "/account",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5042,7 +5099,7 @@
    "method": "GET",
    "path": "/account/appearance",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5053,7 +5110,7 @@
    "method": "GET",
    "path": "/account/audio",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5064,7 +5121,7 @@
    "method": "GET",
    "path": "/account/keys",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5075,7 +5132,7 @@
    "method": "GET",
    "path": "/account/logs",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5109,7 +5166,7 @@
    "method": "GET",
    "path": "/account/privacy",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5120,7 +5177,7 @@
    "method": "GET",
    "path": "/account/workspace",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5131,7 +5188,7 @@
    "method": "GET",
    "path": "/alerts",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5142,7 +5199,7 @@
    "method": "GET",
    "path": "/allowances",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -5153,7 +5210,7 @@
    "method": "GET",
    "path": "/api/v1/account",
    "handler": "account_api",
-   "source": "weightroom/app.py:1796",
+   "source": "weightroom/app.py:1843",
    "abilities": [
     "front-phone"
    ],
@@ -5166,7 +5223,7 @@
    "method": "GET",
    "path": "/api/v1/account/logs",
    "handler": "account_logs_api",
-   "source": "weightroom/app.py:1876",
+   "source": "weightroom/app.py:1923",
    "abilities": [
     "hosted"
    ],
@@ -5193,7 +5250,7 @@
    "method": "GET",
    "path": "/api/v1/alerts",
    "handler": "alerts_api",
-   "source": "weightroom/app.py:7083",
+   "source": "weightroom/app.py:7186",
    "abilities": [
     "manage-settings"
    ],
@@ -5208,7 +5265,7 @@
    "method": "GET",
    "path": "/api/v1/allowances",
    "handler": "allowances_api",
-   "source": "weightroom/app.py:5478",
+   "source": "weightroom/app.py:5581",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -5222,9 +5279,22 @@
    "method": "GET",
    "path": "/api/v1/apps",
    "handler": "apps_api",
-   "source": "weightroom/app.py:1556",
+   "source": "weightroom/app.py:1557",
    "abilities": [
     "manage-settings"
+   ],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/api/v1/apps/logs",
+   "handler": "app_logs_api",
+   "source": "weightroom/app.py:1573",
+   "abilities": [
+    "restart-services"
    ],
    "returns": [
     "JSON"
@@ -5248,7 +5318,7 @@
    "method": "GET",
    "path": "/api/v1/backups",
    "handler": "backups_api",
-   "source": "weightroom/app.py:3474",
+   "source": "weightroom/app.py:3577",
    "abilities": [
     "manage-settings"
    ],
@@ -5261,7 +5331,7 @@
    "method": "GET",
    "path": "/api/v1/backups/{backup_id}",
    "handler": "backup_preview_api",
-   "source": "weightroom/app.py:3595",
+   "source": "weightroom/app.py:3698",
    "abilities": [
     "manage-settings"
    ],
@@ -5274,7 +5344,7 @@
    "method": "GET",
    "path": "/api/v1/batches",
    "handler": "batches_api",
-   "source": "weightroom/app.py:3139",
+   "source": "weightroom/app.py:3242",
    "abilities": [],
    "returns": [
     "JSON",
@@ -5286,7 +5356,7 @@
    "method": "GET",
    "path": "/api/v1/benchmarks/run/{number}",
    "handler": "benchmark_run_api",
-   "source": "weightroom/app.py:2271",
+   "source": "weightroom/app.py:2374",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5297,7 +5367,7 @@
    "method": "GET",
    "path": "/api/v1/benchmarks/{section}",
    "handler": "benchmarks_api",
-   "source": "weightroom/app.py:2236",
+   "source": "weightroom/app.py:2339",
    "abilities": [
     "stop"
    ],
@@ -5310,7 +5380,7 @@
    "method": "GET",
    "path": "/api/v1/chat",
    "handler": "chat_api",
-   "source": "weightroom/app.py:5373",
+   "source": "weightroom/app.py:5476",
    "abilities": [
     "unlogged"
    ],
@@ -5337,7 +5407,7 @@
    "method": "GET",
    "path": "/api/v1/chat/tools",
    "handler": "tool_chat_index_api",
-   "source": "weightroom/app.py:5096",
+   "source": "weightroom/app.py:5199",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5348,7 +5418,7 @@
    "method": "GET",
    "path": "/api/v1/chat/tools/{operation:path}",
    "handler": "tool_chat_api",
-   "source": "weightroom/app.py:5112",
+   "source": "weightroom/app.py:5215",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5359,7 +5429,7 @@
    "method": "GET",
    "path": "/api/v1/chat/{ref}",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:5405",
+   "source": "weightroom/app.py:5508",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5370,7 +5440,7 @@
    "method": "GET",
    "path": "/api/v1/chat/{ref}/stream",
    "handler": "chat_stream_api",
-   "source": "weightroom/app.py:5422",
+   "source": "weightroom/app.py:5525",
    "abilities": [],
    "returns": [
     "stream"
@@ -5395,7 +5465,7 @@
    "method": "GET",
    "path": "/api/v1/cloud-apis",
    "handler": "cloud_apis_api",
-   "source": "weightroom/app.py:3214",
+   "source": "weightroom/app.py:3317",
    "abilities": [
     "manage-hosted"
    ],
@@ -5408,7 +5478,7 @@
    "method": "GET",
    "path": "/api/v1/cloud-apis/{name}/models",
    "handler": "cloud_offers_api",
-   "source": "weightroom/app.py:3248",
+   "source": "weightroom/app.py:3351",
    "abilities": [
     "manage-hosted"
    ],
@@ -5421,7 +5491,7 @@
    "method": "GET",
    "path": "/api/v1/collections",
    "handler": "collections_api",
-   "source": "weightroom/app.py:5153",
+   "source": "weightroom/app.py:5256",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5432,7 +5502,7 @@
    "method": "GET",
    "path": "/api/v1/collections/{collection}",
    "handler": "collections_api",
-   "source": "weightroom/app.py:5153",
+   "source": "weightroom/app.py:5256",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5443,7 +5513,7 @@
    "method": "GET",
    "path": "/api/v1/collections/{collection}/sources/{chunk}",
    "handler": "collection_source_api",
-   "source": "weightroom/app.py:5245",
+   "source": "weightroom/app.py:5348",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5454,7 +5524,7 @@
    "method": "GET",
    "path": "/api/v1/components",
    "handler": "components_api",
-   "source": "weightroom/app.py:6818",
+   "source": "weightroom/app.py:6921",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -5468,7 +5538,7 @@
    "method": "GET",
    "path": "/api/v1/compute-nodes",
    "handler": "compute_nodes_api",
-   "source": "weightroom/app.py:4578",
+   "source": "weightroom/app.py:4681",
    "abilities": [
     "manage-settings",
     "restart-services",
@@ -5483,7 +5553,7 @@
    "method": "GET",
    "path": "/api/v1/databases/{operation:path}",
    "handler": "databases_api",
-   "source": "weightroom/app.py:3699",
+   "source": "weightroom/app.py:3802",
    "abilities": [
     "manage-settings"
    ],
@@ -5496,7 +5566,7 @@
    "method": "GET",
    "path": "/api/v1/docs",
    "handler": "docs_api_page",
-   "source": "weightroom/app.py:6792",
+   "source": "weightroom/app.py:6895",
    "abilities": [],
    "returns": [
     "other"
@@ -5534,7 +5604,7 @@
    "method": "GET",
    "path": "/api/v1/docs/{section}",
    "handler": "docs_api_page",
-   "source": "weightroom/app.py:6792",
+   "source": "weightroom/app.py:6895",
    "abilities": [],
    "returns": [
     "other"
@@ -5545,7 +5615,7 @@
    "method": "GET",
    "path": "/api/v1/docs/{section}/{topic}",
    "handler": "docs_api_page",
-   "source": "weightroom/app.py:6792",
+   "source": "weightroom/app.py:6895",
    "abilities": [],
    "returns": [
     "other"
@@ -5556,7 +5626,7 @@
    "method": "GET",
    "path": "/api/v1/downloads",
    "handler": "downloads_api",
-   "source": "weightroom/app.py:6574",
+   "source": "weightroom/app.py:6677",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5567,7 +5637,7 @@
    "method": "GET",
    "path": "/api/v1/dry-fit",
    "handler": "fit_api",
-   "source": "weightroom/app.py:2605",
+   "source": "weightroom/app.py:2708",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5578,7 +5648,7 @@
    "method": "GET",
    "path": "/api/v1/dry-fit/roles",
    "handler": "fit_roles_api",
-   "source": "weightroom/app.py:2632",
+   "source": "weightroom/app.py:2735",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5589,7 +5659,7 @@
    "method": "GET",
    "path": "/api/v1/file",
    "handler": "file_api",
-   "source": "weightroom/app.py:6393",
+   "source": "weightroom/app.py:6496",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5600,7 +5670,7 @@
    "method": "GET",
    "path": "/api/v1/files",
    "handler": "files_api",
-   "source": "weightroom/app.py:6247",
+   "source": "weightroom/app.py:6350",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5611,7 +5681,7 @@
    "method": "GET",
    "path": "/api/v1/fingerprints",
    "handler": "fingerprints_api",
-   "source": "weightroom/app.py:3784",
+   "source": "weightroom/app.py:3887",
    "abilities": [
     "see-log"
    ],
@@ -5624,7 +5694,7 @@
    "method": "GET",
    "path": "/api/v1/groups",
    "handler": "groups_api",
-   "source": "weightroom/app.py:6054",
+   "source": "weightroom/app.py:6157",
    "abilities": [
     "manage-groups",
     "manage-users",
@@ -5639,7 +5709,7 @@
    "method": "GET",
    "path": "/api/v1/hub",
    "handler": "hub_api",
-   "source": "weightroom/app.py:6509",
+   "source": "weightroom/app.py:6612",
    "abilities": [
     "manage-models"
    ],
@@ -5652,7 +5722,7 @@
    "method": "GET",
    "path": "/api/v1/log",
    "handler": "log_api",
-   "source": "weightroom/app.py:5519",
+   "source": "weightroom/app.py:5622",
    "abilities": [
     "stop"
    ],
@@ -5666,7 +5736,7 @@
    "method": "GET",
    "path": "/api/v1/log/choices",
    "handler": "log_choices_api",
-   "source": "weightroom/app.py:5590",
+   "source": "weightroom/app.py:5693",
    "abilities": [
     "see-log"
    ],
@@ -5679,7 +5749,7 @@
    "method": "GET",
    "path": "/api/v1/log/{number:int}",
    "handler": "entry_api",
-   "source": "weightroom/app.py:5672",
+   "source": "weightroom/app.py:5775",
    "abilities": [
     "manage-models",
     "restart-services"
@@ -5707,7 +5777,7 @@
    "method": "GET",
    "path": "/api/v1/models",
    "handler": "models_api",
-   "source": "weightroom/app.py:2427",
+   "source": "weightroom/app.py:2530",
    "abilities": [
     "front-manage-plugins",
     "manage-models"
@@ -5721,7 +5791,7 @@
    "method": "GET",
    "path": "/api/v1/models/editor",
    "handler": "models_editor_api",
-   "source": "weightroom/app.py:2471",
+   "source": "weightroom/app.py:2574",
    "abilities": [
     "manage-models"
    ],
@@ -5734,7 +5804,7 @@
    "method": "GET",
    "path": "/api/v1/models/{name:path}",
    "handler": "model_api_view",
-   "source": "weightroom/app.py:2824",
+   "source": "weightroom/app.py:2927",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5745,7 +5815,7 @@
    "method": "GET",
    "path": "/api/v1/output",
    "handler": "output_api",
-   "source": "weightroom/app.py:5740",
+   "source": "weightroom/app.py:5843",
    "abilities": [
     "restart-services"
    ],
@@ -5806,7 +5876,7 @@
    "method": "GET",
    "path": "/api/v1/reliability",
    "handler": "reliability_api",
-   "source": "weightroom/app.py:5605",
+   "source": "weightroom/app.py:5708",
    "abilities": [],
    "returns": [
     "JSON",
@@ -5818,7 +5888,7 @@
    "method": "GET",
    "path": "/api/v1/requests",
    "handler": "requests_api",
-   "source": "weightroom/app.py:1634",
+   "source": "weightroom/app.py:1681",
    "abilities": [],
    "returns": [
     "JSON",
@@ -5830,7 +5900,7 @@
    "method": "GET",
    "path": "/api/v1/requests/{number:int}",
    "handler": "request_api",
-   "source": "weightroom/app.py:1720",
+   "source": "weightroom/app.py:1767",
    "abilities": [
     "manage-models",
     "restart-services"
@@ -5867,7 +5937,7 @@
    "method": "GET",
    "path": "/api/v1/roles",
    "handler": "roles_api",
-   "source": "weightroom/app.py:3334",
+   "source": "weightroom/app.py:3437",
    "abilities": [
     "manage-models"
    ],
@@ -5880,7 +5950,7 @@
    "method": "GET",
    "path": "/api/v1/schedules",
    "handler": "schedules_api",
-   "source": "weightroom/app.py:6924",
+   "source": "weightroom/app.py:7027",
    "abilities": [
     "manage-settings"
    ],
@@ -5893,7 +5963,7 @@
    "method": "GET",
    "path": "/api/v1/schedules/timing",
    "handler": "schedule_timing_api",
-   "source": "weightroom/app.py:6991",
+   "source": "weightroom/app.py:7094",
    "abilities": [
     "manage-settings"
    ],
@@ -5906,7 +5976,7 @@
    "method": "GET",
    "path": "/api/v1/settings",
    "handler": "general_settings_api",
-   "source": "weightroom/app.py:4345",
+   "source": "weightroom/app.py:4448",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -5920,7 +5990,7 @@
    "method": "GET",
    "path": "/api/v1/settings/history",
    "handler": "settings_history_api",
-   "source": "weightroom/app.py:4255",
+   "source": "weightroom/app.py:4358",
    "abilities": [
     "manage-settings"
    ],
@@ -5933,7 +6003,7 @@
    "method": "GET",
    "path": "/api/v1/settings/image",
    "handler": "image_settings_api",
-   "source": "weightroom/app.py:4531",
+   "source": "weightroom/app.py:4634",
    "abilities": [
     "manage-settings"
    ],
@@ -5946,7 +6016,7 @@
    "method": "GET",
    "path": "/api/v1/settings/machine",
    "handler": "machine_settings_api",
-   "source": "weightroom/app.py:4283",
+   "source": "weightroom/app.py:4386",
    "abilities": [
     "manage-settings"
    ],
@@ -5959,7 +6029,7 @@
    "method": "GET",
    "path": "/api/v1/shell",
    "handler": "shell_api",
-   "source": "weightroom/app.py:6604",
+   "source": "weightroom/app.py:6707",
    "abilities": [],
    "returns": [
     "JSON"
@@ -5970,7 +6040,7 @@
    "method": "GET",
    "path": "/api/v1/status",
    "handler": "status_api",
-   "source": "weightroom/app.py:1467",
+   "source": "weightroom/app.py:1468",
    "abilities": [
     "clear-line",
     "drain",
@@ -5987,7 +6057,7 @@
    "method": "GET",
    "path": "/api/v1/strip/stream",
    "handler": "strip_api",
-   "source": "weightroom/app.py:6616",
+   "source": "weightroom/app.py:6719",
    "abilities": [],
    "returns": [
     "JSON",
@@ -6013,7 +6083,7 @@
    "method": "GET",
    "path": "/api/v1/system/voice",
    "handler": "voice_settings_api",
-   "source": "weightroom/app.py:3983",
+   "source": "weightroom/app.py:4086",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -6027,7 +6097,7 @@
    "method": "GET",
    "path": "/api/v1/system/voice/telephone",
    "handler": "voice_telephone_api",
-   "source": "weightroom/app.py:3904",
+   "source": "weightroom/app.py:4007",
    "abilities": [
     "manage-settings"
    ],
@@ -6040,7 +6110,7 @@
    "method": "GET",
    "path": "/api/v1/telemetry",
    "handler": "telemetry_api",
-   "source": "weightroom/app.py:6690",
+   "source": "weightroom/app.py:6793",
    "abilities": [
     "front-wake",
     "manage-settings"
@@ -6054,7 +6124,7 @@
    "method": "GET",
    "path": "/api/v1/tools",
    "handler": "tools_api",
-   "source": "weightroom/app.py:4852",
+   "source": "weightroom/app.py:4955",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -6068,7 +6138,7 @@
    "method": "GET",
    "path": "/api/v1/usage",
    "handler": "usage_api",
-   "source": "weightroom/app.py:5463",
+   "source": "weightroom/app.py:5566",
    "abilities": [],
    "returns": [
     "JSON"
@@ -6079,7 +6149,7 @@
    "method": "GET",
    "path": "/api/v1/users",
    "handler": "users_api",
-   "source": "weightroom/app.py:5909",
+   "source": "weightroom/app.py:6012",
    "abilities": [
     "manage-groups",
     "see-log"
@@ -6093,7 +6163,7 @@
    "method": "GET",
    "path": "/api/v1/voice/status",
    "handler": "voice_status_api",
-   "source": "weightroom/app.py:4051",
+   "source": "weightroom/app.py:4154",
    "abilities": [
     "manage-settings"
    ],
@@ -6106,7 +6176,7 @@
    "method": "GET",
    "path": "/api/v1/workflows",
    "handler": "workflows_api",
-   "source": "weightroom/app.py:5266",
+   "source": "weightroom/app.py:5369",
    "abilities": [],
    "returns": [
     "JSON"
@@ -6117,7 +6187,7 @@
    "method": "GET",
    "path": "/api/v1/workflows/{workflow}",
    "handler": "workflows_api",
-   "source": "weightroom/app.py:5266",
+   "source": "weightroom/app.py:5369",
    "abilities": [],
    "returns": [
     "JSON"
@@ -6128,7 +6198,18 @@
    "method": "GET",
    "path": "/apps",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
+   "abilities": [],
+   "returns": [
+    "page"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/apps/logs",
+   "handler": "web_page",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6150,7 +6231,7 @@
    "method": "GET",
    "path": "/backups",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6161,7 +6242,7 @@
    "method": "GET",
    "path": "/backups/{backup_id}",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6172,7 +6253,7 @@
    "method": "GET",
    "path": "/batches",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6183,7 +6264,7 @@
    "method": "GET",
    "path": "/batches/{number}",
    "handler": "batch_file",
-   "source": "weightroom/app.py:3202",
+   "source": "weightroom/app.py:3305",
    "abilities": [],
    "returns": [
     "page",
@@ -6195,7 +6276,7 @@
    "method": "GET",
    "path": "/benchmarks",
    "handler": "benchmark_page",
-   "source": "weightroom/app.py:2310",
+   "source": "weightroom/app.py:2413",
    "abilities": [],
    "returns": [
     "other"
@@ -6206,7 +6287,7 @@
    "method": "GET",
    "path": "/benchmarks/compare",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6217,7 +6298,7 @@
    "method": "GET",
    "path": "/benchmarks/manage",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6228,7 +6309,7 @@
    "method": "GET",
    "path": "/benchmarks/node-measurements",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6239,7 +6320,7 @@
    "method": "GET",
    "path": "/benchmarks/results",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6250,7 +6331,7 @@
    "method": "GET",
    "path": "/benchmarks/run/{number}",
    "handler": "benchmark_web_page",
-   "source": "weightroom/app.py:2226",
+   "source": "weightroom/app.py:2329",
    "abilities": [],
    "returns": [
     "page",
@@ -6262,7 +6343,7 @@
    "method": "GET",
    "path": "/benchmarks/runs",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6273,7 +6354,7 @@
    "method": "GET",
    "path": "/benchmarks/{section}",
    "handler": "benchmark_page",
-   "source": "weightroom/app.py:2310",
+   "source": "weightroom/app.py:2413",
    "abilities": [],
    "returns": [
     "other"
@@ -6284,7 +6365,7 @@
    "method": "GET",
    "path": "/cards",
    "handler": "cards_page",
-   "source": "weightroom/app.py:4971",
+   "source": "weightroom/app.py:5074",
    "abilities": [
     "manage-settings"
    ],
@@ -6297,7 +6378,7 @@
    "method": "GET",
    "path": "/chat",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6308,7 +6389,7 @@
    "method": "GET",
    "path": "/chat/classifier",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6319,7 +6400,7 @@
    "method": "GET",
    "path": "/chat/extraction",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6341,7 +6422,7 @@
    "method": "GET",
    "path": "/chat/images",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6352,7 +6433,7 @@
    "method": "GET",
    "path": "/chat/music",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6363,7 +6444,7 @@
    "method": "GET",
    "path": "/chat/sounds",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6374,7 +6455,7 @@
    "method": "GET",
    "path": "/chat/speech",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6385,7 +6466,7 @@
    "method": "GET",
    "path": "/chat/tools",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6396,7 +6477,7 @@
    "method": "GET",
    "path": "/chat/tools/{ref}",
    "handler": "tool_chat_web_page",
-   "source": "weightroom/app.py:5082",
+   "source": "weightroom/app.py:5185",
    "abilities": [],
    "returns": [
     "page"
@@ -6407,7 +6488,7 @@
    "method": "GET",
    "path": "/chat/transcribe",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6418,7 +6499,7 @@
    "method": "GET",
    "path": "/chat/video",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6429,7 +6510,7 @@
    "method": "GET",
    "path": "/chat/{ref}",
    "handler": "chat_web_page",
-   "source": "weightroom/app.py:5452",
+   "source": "weightroom/app.py:5555",
    "abilities": [],
    "returns": [
     "page"
@@ -6440,7 +6521,7 @@
    "method": "GET",
    "path": "/civitai",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6451,7 +6532,7 @@
    "method": "GET",
    "path": "/cloud-apis",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6462,7 +6543,7 @@
    "method": "GET",
    "path": "/collections",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6473,7 +6554,7 @@
    "method": "GET",
    "path": "/collections/{collection}",
    "handler": "collection_web_page",
-   "source": "weightroom/app.py:5142",
+   "source": "weightroom/app.py:5245",
    "abilities": [],
    "returns": [
     "page"
@@ -6484,7 +6565,7 @@
    "method": "GET",
    "path": "/collections/{collection}/documents/{document}/download",
    "handler": "collection_download",
-   "source": "weightroom/app.py:5252",
+   "source": "weightroom/app.py:5355",
    "abilities": [],
    "returns": [
     "other"
@@ -6495,7 +6576,7 @@
    "method": "GET",
    "path": "/collections/{collection}/sources/{chunk}",
    "handler": "collection_web_page",
-   "source": "weightroom/app.py:5142",
+   "source": "weightroom/app.py:5245",
    "abilities": [],
    "returns": [
     "page"
@@ -6506,7 +6587,7 @@
    "method": "GET",
    "path": "/compute-nodes",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6517,7 +6598,7 @@
    "method": "GET",
    "path": "/databases",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6528,7 +6609,7 @@
    "method": "GET",
    "path": "/databases/{machine}/operation/{operation:path}",
    "handler": "database_node_operation",
-   "source": "weightroom/app.py:3720",
+   "source": "weightroom/app.py:3823",
    "abilities": [
     "manage-settings"
    ],
@@ -6541,7 +6622,7 @@
    "method": "GET",
    "path": "/databases/{machine}/{database}/details",
    "handler": "database_details",
-   "source": "weightroom/app.py:3742",
+   "source": "weightroom/app.py:3845",
    "abilities": [
     "manage-settings"
    ],
@@ -6554,7 +6635,7 @@
    "method": "GET",
    "path": "/databases/{machine}/{database}/dump",
    "handler": "database_dump",
-   "source": "weightroom/app.py:3756",
+   "source": "weightroom/app.py:3859",
    "abilities": [
     "manage-settings"
    ],
@@ -6567,7 +6648,7 @@
    "method": "GET",
    "path": "/docs",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6578,7 +6659,7 @@
    "method": "GET",
    "path": "/docs/ask",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6589,7 +6670,7 @@
    "method": "GET",
    "path": "/docs/gaps",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6600,7 +6681,7 @@
    "method": "GET",
    "path": "/docs/{section}",
    "handler": "docs_page",
-   "source": "weightroom/app.py:6788",
+   "source": "weightroom/app.py:6891",
    "abilities": [],
    "returns": [
     "page"
@@ -6611,7 +6692,7 @@
    "method": "GET",
    "path": "/docs/{section}/{topic}",
    "handler": "docs_page",
-   "source": "weightroom/app.py:6788",
+   "source": "weightroom/app.py:6891",
    "abilities": [],
    "returns": [
     "page"
@@ -6622,7 +6703,7 @@
    "method": "GET",
    "path": "/dry-fit",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6633,7 +6714,7 @@
    "method": "GET",
    "path": "/file",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6644,7 +6725,7 @@
    "method": "GET",
    "path": "/files",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6655,7 +6736,7 @@
    "method": "GET",
    "path": "/fingerprints",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6666,7 +6747,7 @@
    "method": "GET",
    "path": "/groups",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6677,7 +6758,7 @@
    "method": "GET",
    "path": "/groups/{name}",
    "handler": "group_web_page",
-   "source": "weightroom/app.py:5900",
+   "source": "weightroom/app.py:6003",
    "abilities": [],
    "returns": [
     "page"
@@ -6688,7 +6769,7 @@
    "method": "GET",
    "path": "/guide",
    "handler": "guide_moved",
-   "source": "weightroom/app.py:6796",
+   "source": "weightroom/app.py:6899",
    "abilities": [],
    "returns": [
     "redirect"
@@ -6721,7 +6802,7 @@
    "method": "GET",
    "path": "/hub",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6866,7 +6947,7 @@
    "method": "GET",
    "path": "/log",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6877,7 +6958,7 @@
    "method": "GET",
    "path": "/log/{number:int}",
    "handler": "entry_web_page",
-   "source": "weightroom/app.py:5662",
+   "source": "weightroom/app.py:5765",
    "abilities": [],
    "returns": [
     "redirect"
@@ -6888,7 +6969,7 @@
    "method": "GET",
    "path": "/machines",
    "handler": "machines_page",
-   "source": "weightroom/app.py:6776",
+   "source": "weightroom/app.py:6879",
    "abilities": [],
    "returns": [
     "redirect"
@@ -6938,7 +7019,7 @@
    "method": "GET",
    "path": "/model-files",
    "handler": "model_files_picker",
-   "source": "weightroom/app.py:2555",
+   "source": "weightroom/app.py:2658",
    "abilities": [
     "manage-models"
    ],
@@ -6951,7 +7032,7 @@
    "method": "GET",
    "path": "/models",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6962,7 +7043,7 @@
    "method": "GET",
    "path": "/models/audio",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6973,7 +7054,7 @@
    "method": "GET",
    "path": "/models/image-workflows",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6984,7 +7065,7 @@
    "method": "GET",
    "path": "/models/images",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -6995,7 +7076,7 @@
    "method": "GET",
    "path": "/models/images/samplers",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7006,7 +7087,7 @@
    "method": "GET",
    "path": "/models/images/workflows",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7017,7 +7098,7 @@
    "method": "GET",
    "path": "/models/video",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7028,7 +7109,7 @@
    "method": "GET",
    "path": "/models/{name:path}",
    "handler": "model_web_page",
-   "source": "weightroom/app.py:2830",
+   "source": "weightroom/app.py:2933",
    "abilities": [],
    "returns": [
     "page",
@@ -7040,7 +7121,7 @@
    "method": "GET",
    "path": "/oauth/authorize",
    "handler": "routes.<locals>.authorize",
-   "source": "weightroom/sso_views.py:172",
+   "source": "weightroom/sso_views.py:173",
    "abilities": [],
    "returns": [
     "other"
@@ -7051,7 +7132,7 @@
    "method": "GET",
    "path": "/oauth/authorize/resume",
    "handler": "routes.<locals>.resume",
-   "source": "weightroom/sso_views.py:181",
+   "source": "weightroom/sso_views.py:182",
    "abilities": [],
    "returns": [
     "other"
@@ -7062,7 +7143,7 @@
    "method": "GET",
    "path": "/oauth/cancel",
    "handler": "routes.<locals>.cancel",
-   "source": "weightroom/sso_views.py:230",
+   "source": "weightroom/sso_views.py:254",
    "abilities": [],
    "returns": [
     "redirect"
@@ -7073,7 +7154,7 @@
    "method": "GET",
    "path": "/oauth/end-session",
    "handler": "routes.<locals>.end_session",
-   "source": "weightroom/sso_views.py:239",
+   "source": "weightroom/sso_views.py:263",
    "abilities": [],
    "returns": [
     "page",
@@ -7085,7 +7166,7 @@
    "method": "GET",
    "path": "/oauth/jwks",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7096,7 +7177,7 @@
    "method": "GET",
    "path": "/oauth/userinfo",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7107,7 +7188,7 @@
    "method": "GET",
    "path": "/output",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7118,10 +7199,21 @@
    "method": "GET",
    "path": "/outside",
    "handler": "outside_redirect",
-   "source": "weightroom/app.py:3320",
+   "source": "weightroom/app.py:3423",
    "abilities": [],
    "returns": [
     "redirect"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "GET",
+   "path": "/owg/account/{rest:path}",
+   "handler": "routes.<locals>.relayed",
+   "source": "weightroom/sso_views.py:281",
+   "abilities": [],
+   "returns": [
+    "JSON"
    ]
   },
   {
@@ -7227,7 +7319,7 @@
    "method": "GET",
    "path": "/owg/sso/challenges/{rest:path}",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7238,7 +7330,7 @@
    "method": "GET",
    "path": "/owg/sso/my-apps",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7249,7 +7341,7 @@
    "method": "GET",
    "path": "/plugins",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7260,7 +7352,7 @@
    "method": "GET",
    "path": "/plugins/activity",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7271,7 +7363,7 @@
    "method": "GET",
    "path": "/plugins/{plugin}",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7282,7 +7374,7 @@
    "method": "GET",
    "path": "/plugins/{plugin}/instances/{instance}",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7304,7 +7396,7 @@
    "method": "GET",
    "path": "/reliability",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7315,7 +7407,7 @@
    "method": "GET",
    "path": "/requests",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7326,7 +7418,7 @@
    "method": "GET",
    "path": "/requests/{number:int}",
    "handler": "request_web_page",
-   "source": "weightroom/app.py:1713",
+   "source": "weightroom/app.py:1760",
    "abilities": [],
    "returns": [
     "page"
@@ -7337,7 +7429,7 @@
    "method": "GET",
    "path": "/responses",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7362,7 +7454,7 @@
    "method": "GET",
    "path": "/roles",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7373,7 +7465,7 @@
    "method": "GET",
    "path": "/schedules",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7384,7 +7476,7 @@
    "method": "GET",
    "path": "/settings",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7395,7 +7487,7 @@
    "method": "GET",
    "path": "/settings/alerts",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7406,7 +7498,7 @@
    "method": "GET",
    "path": "/settings/downloads",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7417,7 +7509,7 @@
    "method": "GET",
    "path": "/settings/history",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7428,7 +7520,7 @@
    "method": "GET",
    "path": "/settings/image",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7439,7 +7531,7 @@
    "method": "GET",
    "path": "/settings/limits",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7450,7 +7542,7 @@
    "method": "GET",
    "path": "/settings/machine",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7461,7 +7553,7 @@
    "method": "GET",
    "path": "/settings/requests",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7472,7 +7564,7 @@
    "method": "GET",
    "path": "/settings/retention",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7483,7 +7575,7 @@
    "method": "GET",
    "path": "/settings/security",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7494,7 +7586,7 @@
    "method": "GET",
    "path": "/settings/video",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7505,7 +7597,7 @@
    "method": "GET",
    "path": "/settings/{section}",
    "handler": "settings_page",
-   "source": "weightroom/app.py:4513",
+   "source": "weightroom/app.py:4616",
    "abilities": [
     "manage-settings"
    ],
@@ -7519,7 +7611,7 @@
    "method": "GET",
    "path": "/sign-in",
    "handler": "sign_in_page",
-   "source": "weightroom/app.py:1376",
+   "source": "weightroom/app.py:1377",
    "abilities": [],
    "returns": [
     "redirect"
@@ -7580,7 +7672,7 @@
    "method": "GET",
    "path": "/status",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7591,7 +7683,7 @@
    "method": "GET",
    "path": "/system/audio",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7602,7 +7694,7 @@
    "method": "GET",
    "path": "/system/components",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7613,7 +7705,7 @@
    "method": "GET",
    "path": "/system/voice",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7624,7 +7716,7 @@
    "method": "GET",
    "path": "/system/voice/recordings",
    "handler": "voice_recordings",
-   "source": "weightroom/app.py:4103",
+   "source": "weightroom/app.py:4206",
    "abilities": [
     "manage-settings"
    ],
@@ -7637,7 +7729,7 @@
    "method": "GET",
    "path": "/system/voice/status",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7648,7 +7740,7 @@
    "method": "GET",
    "path": "/system/voice/telephone",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7659,7 +7751,7 @@
    "method": "GET",
    "path": "/telemetry",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7670,7 +7762,7 @@
    "method": "GET",
    "path": "/telemetry/{fingerprint}",
    "handler": "telemetry_host",
-   "source": "weightroom/app.py:6780",
+   "source": "weightroom/app.py:6883",
    "abilities": [],
    "returns": [
     "page"
@@ -7681,7 +7773,7 @@
    "method": "GET",
    "path": "/tools",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7692,7 +7784,7 @@
    "method": "GET",
    "path": "/usage",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7703,7 +7795,7 @@
    "method": "GET",
    "path": "/users",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7714,7 +7806,7 @@
    "method": "GET",
    "path": "/users/{name}",
    "handler": "user_web_page",
-   "source": "weightroom/app.py:5895",
+   "source": "weightroom/app.py:5998",
    "abilities": [],
    "returns": [
     "other"
@@ -7764,7 +7856,7 @@
    "method": "GET",
    "path": "/voice",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7775,7 +7867,7 @@
    "method": "GET",
    "path": "/voice/browser/config",
    "handler": "voice_config",
-   "source": "weightroom/app.py:3819",
+   "source": "weightroom/app.py:3922",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7808,7 +7900,7 @@
    "method": "GET",
    "path": "/workflows",
    "handler": "web_page",
-   "source": "weightroom/app.py:6639",
+   "source": "weightroom/app.py:6742",
    "abilities": [],
    "returns": [
     "page"
@@ -7819,7 +7911,7 @@
    "method": "GET",
    "path": "/workflows/{workflow}",
    "handler": "workflow_web_page",
-   "source": "weightroom/app.py:5259",
+   "source": "weightroom/app.py:5362",
    "abilities": [],
    "returns": [
     "page"
@@ -7863,7 +7955,7 @@
    "method": "POST",
    "path": "/alerts/{identifier}",
    "handler": "alert_action",
-   "source": "weightroom/app.py:7132",
+   "source": "weightroom/app.py:7235",
    "abilities": [
     "manage-settings"
    ],
@@ -7876,7 +7968,7 @@
    "method": "POST",
    "path": "/api/v1/account",
    "handler": "account_change_api",
-   "source": "weightroom/app.py:1825",
+   "source": "weightroom/app.py:1872",
    "abilities": [
     "front-phone"
    ],
@@ -7924,7 +8016,7 @@
    "method": "POST",
    "path": "/api/v1/allowances",
    "handler": "allowances_api",
-   "source": "weightroom/app.py:5478",
+   "source": "weightroom/app.py:5581",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -7938,7 +8030,7 @@
    "method": "POST",
    "path": "/api/v1/ask",
    "handler": "ask_api",
-   "source": "weightroom/app.py:5698",
+   "source": "weightroom/app.py:5801",
    "abilities": [],
    "returns": [
     "JSON"
@@ -7949,7 +8041,7 @@
    "method": "POST",
    "path": "/api/v1/backups",
    "handler": "backups_api",
-   "source": "weightroom/app.py:3474",
+   "source": "weightroom/app.py:3577",
    "abilities": [
     "manage-settings"
    ],
@@ -7962,7 +8054,7 @@
    "method": "POST",
    "path": "/api/v1/backups/retention",
    "handler": "backup_retention_api",
-   "source": "weightroom/app.py:3559",
+   "source": "weightroom/app.py:3662",
    "abilities": [
     "manage-settings"
    ],
@@ -7975,7 +8067,7 @@
    "method": "POST",
    "path": "/api/v1/benchmarks/manage",
    "handler": "benchmark_manage_api",
-   "source": "weightroom/app.py:2284",
+   "source": "weightroom/app.py:2387",
    "abilities": [
     "manage-settings"
    ],
@@ -7988,7 +8080,7 @@
    "method": "POST",
    "path": "/api/v1/chat",
    "handler": "chat_start_api",
-   "source": "weightroom/app.py:5395",
+   "source": "weightroom/app.py:5498",
    "abilities": [],
    "returns": [
     "JSON",
@@ -8013,7 +8105,7 @@
    "method": "POST",
    "path": "/api/v1/chat/tools",
    "handler": "tool_chat_api",
-   "source": "weightroom/app.py:5112",
+   "source": "weightroom/app.py:5215",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8024,7 +8116,7 @@
    "method": "POST",
    "path": "/api/v1/chat/tools/{operation:path}",
    "handler": "tool_chat_api",
-   "source": "weightroom/app.py:5112",
+   "source": "weightroom/app.py:5215",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8035,7 +8127,7 @@
    "method": "POST",
    "path": "/api/v1/chat/{ref}",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:5405",
+   "source": "weightroom/app.py:5508",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8046,7 +8138,7 @@
    "method": "POST",
    "path": "/api/v1/chat/{ref}/messages",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:5405",
+   "source": "weightroom/app.py:5508",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8057,7 +8149,7 @@
    "method": "POST",
    "path": "/api/v1/chat/{ref}/stop",
    "handler": "chat_conversation_api",
-   "source": "weightroom/app.py:5405",
+   "source": "weightroom/app.py:5508",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8068,7 +8160,7 @@
    "method": "POST",
    "path": "/api/v1/cloud-apis",
    "handler": "cloud_apis_api",
-   "source": "weightroom/app.py:3214",
+   "source": "weightroom/app.py:3317",
    "abilities": [
     "manage-hosted"
    ],
@@ -8081,7 +8173,7 @@
    "method": "POST",
    "path": "/api/v1/collections",
    "handler": "collections_change_api",
-   "source": "weightroom/app.py:5185",
+   "source": "weightroom/app.py:5288",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8092,7 +8184,7 @@
    "method": "POST",
    "path": "/api/v1/collections/{collection}",
    "handler": "collections_change_api",
-   "source": "weightroom/app.py:5185",
+   "source": "weightroom/app.py:5288",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8103,7 +8195,7 @@
    "method": "POST",
    "path": "/api/v1/compute-nodes/engines",
    "handler": "compute_engine_api",
-   "source": "weightroom/app.py:4722",
+   "source": "weightroom/app.py:4825",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8114,7 +8206,7 @@
    "method": "POST",
    "path": "/api/v1/compute-nodes/gpus",
    "handler": "compute_gpus_api",
-   "source": "weightroom/app.py:4698",
+   "source": "weightroom/app.py:4801",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8125,7 +8217,7 @@
    "method": "POST",
    "path": "/api/v1/compute-nodes/lifecycle",
    "handler": "compute_lifecycle_api",
-   "source": "weightroom/app.py:4684",
+   "source": "weightroom/app.py:4787",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8136,7 +8228,7 @@
    "method": "POST",
    "path": "/api/v1/compute-nodes/machine-key",
    "handler": "compute_machine_key_api",
-   "source": "weightroom/app.py:4773",
+   "source": "weightroom/app.py:4876",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8147,7 +8239,7 @@
    "method": "POST",
    "path": "/api/v1/compute-nodes/pair",
    "handler": "compute_pair_api",
-   "source": "weightroom/app.py:4793",
+   "source": "weightroom/app.py:4896",
    "abilities": [
     "superuser"
    ],
@@ -8160,7 +8252,7 @@
    "method": "POST",
    "path": "/api/v1/databases/migrations/{profile}/preview",
    "handler": "database_migration_preview_api",
-   "source": "weightroom/app.py:3663",
+   "source": "weightroom/app.py:3766",
    "abilities": [
     "manage-settings"
    ],
@@ -8173,7 +8265,7 @@
    "method": "POST",
    "path": "/api/v1/databases/{operation:path}",
    "handler": "databases_api",
-   "source": "weightroom/app.py:3699",
+   "source": "weightroom/app.py:3802",
    "abilities": [
     "manage-settings"
    ],
@@ -8213,7 +8305,7 @@
    "method": "POST",
    "path": "/api/v1/downloads",
    "handler": "downloads_api",
-   "source": "weightroom/app.py:6574",
+   "source": "weightroom/app.py:6677",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8224,7 +8316,7 @@
    "method": "POST",
    "path": "/api/v1/dry-fit",
    "handler": "fit_change_api",
-   "source": "weightroom/app.py:2646",
+   "source": "weightroom/app.py:2749",
    "abilities": [
     "manage-models"
    ],
@@ -8237,7 +8329,7 @@
    "method": "POST",
    "path": "/api/v1/file",
    "handler": "file_change_api",
-   "source": "weightroom/app.py:6427",
+   "source": "weightroom/app.py:6530",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8248,7 +8340,7 @@
    "method": "POST",
    "path": "/api/v1/files",
    "handler": "files_change_api",
-   "source": "weightroom/app.py:6273",
+   "source": "weightroom/app.py:6376",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8259,7 +8351,7 @@
    "method": "POST",
    "path": "/api/v1/groups",
    "handler": "add_group_api",
-   "source": "weightroom/app.py:6093",
+   "source": "weightroom/app.py:6196",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8270,7 +8362,7 @@
    "method": "POST",
    "path": "/api/v1/groups/{name}",
    "handler": "change_group_api",
-   "source": "weightroom/app.py:6108",
+   "source": "weightroom/app.py:6211",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8281,7 +8373,7 @@
    "method": "POST",
    "path": "/api/v1/hub",
    "handler": "hub_start_api",
-   "source": "weightroom/app.py:6555",
+   "source": "weightroom/app.py:6658",
    "abilities": [
     "manage-models"
    ],
@@ -8294,7 +8386,7 @@
    "method": "POST",
    "path": "/api/v1/model-installations/{number}/retry",
    "handler": "retry_model_install_api",
-   "source": "weightroom/app.py:2011",
+   "source": "weightroom/app.py:2058",
    "abilities": [
     "manage-models"
    ],
@@ -8307,7 +8399,7 @@
    "method": "POST",
    "path": "/api/v1/models",
    "handler": "add_model_api",
-   "source": "weightroom/app.py:2685",
+   "source": "weightroom/app.py:2788",
    "abilities": [
     "manage-models"
    ],
@@ -8320,7 +8412,7 @@
    "method": "POST",
    "path": "/api/v1/models/measure",
    "handler": "measure_models_api",
-   "source": "weightroom/app.py:2537",
+   "source": "weightroom/app.py:2640",
    "abilities": [
     "manage-models"
    ],
@@ -8333,7 +8425,7 @@
    "method": "POST",
    "path": "/api/v1/models/{name:path}",
    "handler": "model_change_api",
-   "source": "weightroom/app.py:2971",
+   "source": "weightroom/app.py:3074",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8366,7 +8458,7 @@
    "method": "POST",
    "path": "/api/v1/roles",
    "handler": "roles_api",
-   "source": "weightroom/app.py:3334",
+   "source": "weightroom/app.py:3437",
    "abilities": [
     "manage-models"
    ],
@@ -8379,7 +8471,7 @@
    "method": "POST",
    "path": "/api/v1/schedules",
    "handler": "schedules_api",
-   "source": "weightroom/app.py:6924",
+   "source": "weightroom/app.py:7027",
    "abilities": [
     "manage-settings"
    ],
@@ -8392,7 +8484,7 @@
    "method": "POST",
    "path": "/api/v1/schedules/{identifier}",
    "handler": "schedule_api",
-   "source": "weightroom/app.py:7013",
+   "source": "weightroom/app.py:7116",
    "abilities": [
     "manage-settings"
    ],
@@ -8405,7 +8497,7 @@
    "method": "POST",
    "path": "/api/v1/settings/history",
    "handler": "settings_history_api",
-   "source": "weightroom/app.py:4255",
+   "source": "weightroom/app.py:4358",
    "abilities": [
     "manage-settings"
    ],
@@ -8418,7 +8510,7 @@
    "method": "POST",
    "path": "/api/v1/settings/image",
    "handler": "image_settings_api",
-   "source": "weightroom/app.py:4531",
+   "source": "weightroom/app.py:4634",
    "abilities": [
     "manage-settings"
    ],
@@ -8431,7 +8523,7 @@
    "method": "POST",
    "path": "/api/v1/settings/model-files",
    "handler": "model_files_api",
-   "source": "weightroom/app.py:4478",
+   "source": "weightroom/app.py:4581",
    "abilities": [
     "manage-settings"
    ],
@@ -8444,7 +8536,7 @@
    "method": "POST",
    "path": "/api/v1/settings/{program}",
    "handler": "settings_save_api",
-   "source": "weightroom/app.py:4407",
+   "source": "weightroom/app.py:4510",
    "abilities": [
     "manage-settings"
    ],
@@ -8457,7 +8549,7 @@
    "method": "POST",
    "path": "/api/v1/system/voice/preview",
    "handler": "voice_preview_api",
-   "source": "weightroom/app.py:4116",
+   "source": "weightroom/app.py:4219",
    "abilities": [
     "manage-settings"
    ],
@@ -8470,7 +8562,7 @@
    "method": "POST",
    "path": "/api/v1/system/voice/regenerate",
    "handler": "voice_regenerate_api",
-   "source": "weightroom/app.py:4139",
+   "source": "weightroom/app.py:4242",
    "abilities": [
     "manage-settings"
    ],
@@ -8483,7 +8575,7 @@
    "method": "POST",
    "path": "/api/v1/system/voice/telephone",
    "handler": "voice_telephone_api",
-   "source": "weightroom/app.py:3904",
+   "source": "weightroom/app.py:4007",
    "abilities": [
     "manage-settings"
    ],
@@ -8496,7 +8588,7 @@
    "method": "POST",
    "path": "/api/v1/tools",
    "handler": "tools_api",
-   "source": "weightroom/app.py:4852",
+   "source": "weightroom/app.py:4955",
    "abilities": [
     "manage-settings",
     "restart-services"
@@ -8510,7 +8602,7 @@
    "method": "POST",
    "path": "/api/v1/tools/message",
    "handler": "tools_message_api",
-   "source": "weightroom/app.py:4937",
+   "source": "weightroom/app.py:5040",
    "abilities": [
     "manage-settings"
    ],
@@ -8536,7 +8628,7 @@
    "method": "POST",
    "path": "/api/v1/users",
    "handler": "add_user_api",
-   "source": "weightroom/app.py:5942",
+   "source": "weightroom/app.py:6045",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8547,7 +8639,7 @@
    "method": "POST",
    "path": "/api/v1/users/{name}",
    "handler": "change_user_api",
-   "source": "weightroom/app.py:5974",
+   "source": "weightroom/app.py:6077",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8558,7 +8650,7 @@
    "method": "POST",
    "path": "/api/v1/voice/calls/{call_id}/end",
    "handler": "voice_end_call_api",
-   "source": "weightroom/app.py:4073",
+   "source": "weightroom/app.py:4176",
    "abilities": [
     "manage-settings"
    ],
@@ -8571,7 +8663,7 @@
    "method": "POST",
    "path": "/api/v1/workflows",
    "handler": "workflows_change_api",
-   "source": "weightroom/app.py:5305",
+   "source": "weightroom/app.py:5408",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8582,7 +8674,7 @@
    "method": "POST",
    "path": "/api/v1/workflows/{workflow}",
    "handler": "workflows_change_api",
-   "source": "weightroom/app.py:5305",
+   "source": "weightroom/app.py:5408",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8593,7 +8685,7 @@
    "method": "POST",
    "path": "/batches",
    "handler": "batch_do",
-   "source": "weightroom/app.py:3165",
+   "source": "weightroom/app.py:3268",
    "abilities": [
     "stop"
    ],
@@ -8606,7 +8698,7 @@
    "method": "POST",
    "path": "/benchmarks/{section}",
    "handler": "benchmark_do",
-   "source": "weightroom/app.py:2316",
+   "source": "weightroom/app.py:2419",
    "abilities": [],
    "returns": [
     "redirect"
@@ -8628,7 +8720,7 @@
    "method": "POST",
    "path": "/control",
    "handler": "control",
-   "source": "weightroom/app.py:1579",
+   "source": "weightroom/app.py:1626",
    "abilities": [],
    "returns": [
     "redirect"
@@ -8639,7 +8731,7 @@
    "method": "POST",
    "path": "/databases/migrations/{profile}/start",
    "handler": "database_migration_start",
-   "source": "weightroom/app.py:3678",
+   "source": "weightroom/app.py:3781",
    "abilities": [
     "manage-settings"
    ],
@@ -8652,7 +8744,7 @@
    "method": "POST",
    "path": "/databases/{machine}/operation/{operation:path}",
    "handler": "database_node_operation",
-   "source": "weightroom/app.py:3720",
+   "source": "weightroom/app.py:3823",
    "abilities": [
     "manage-settings"
    ],
@@ -8857,7 +8949,7 @@
    "method": "POST",
    "path": "/log/reliability",
    "handler": "reliability_do",
-   "source": "weightroom/app.py:5649",
+   "source": "weightroom/app.py:5752",
    "abilities": [],
    "returns": [
     "redirect"
@@ -8868,7 +8960,7 @@
    "method": "POST",
    "path": "/machine/power/{action}",
    "handler": "power_action",
-   "source": "weightroom/app.py:6871",
+   "source": "weightroom/app.py:6974",
    "abilities": [],
    "returns": [
     "other"
@@ -8879,7 +8971,7 @@
    "method": "POST",
    "path": "/machine/services/{name}/{action}",
    "handler": "act_on_service",
-   "source": "weightroom/app.py:6840",
+   "source": "weightroom/app.py:6943",
    "abilities": [
     "restart-services"
    ],
@@ -8957,7 +9049,7 @@
    "method": "POST",
    "path": "/oauth/consent",
    "handler": "routes.<locals>.consent",
-   "source": "weightroom/sso_views.py:189",
+   "source": "weightroom/sso_views.py:190",
    "abilities": [],
    "returns": [
     "other"
@@ -8968,7 +9060,7 @@
    "method": "POST",
    "path": "/oauth/end-session",
    "handler": "routes.<locals>.end_session",
-   "source": "weightroom/sso_views.py:239",
+   "source": "weightroom/sso_views.py:263",
    "abilities": [],
    "returns": [
     "page",
@@ -8978,9 +9070,20 @@
   {
    "program": "weightroom",
    "method": "POST",
+   "path": "/oauth/passkey",
+   "handler": "routes.<locals>.passkey",
+   "source": "weightroom/sso_views.py:233",
+   "abilities": [],
+   "returns": [
+    "JSON"
+   ]
+  },
+  {
+   "program": "weightroom",
+   "method": "POST",
    "path": "/oauth/revoke",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -8991,7 +9094,7 @@
    "method": "POST",
    "path": "/oauth/sign-in",
    "handler": "routes.<locals>.sign_in",
-   "source": "weightroom/sso_views.py:200",
+   "source": "weightroom/sso_views.py:201",
    "abilities": [],
    "returns": [
     "redirect"
@@ -9002,7 +9105,7 @@
    "method": "POST",
    "path": "/oauth/token",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -9013,7 +9116,7 @@
    "method": "POST",
    "path": "/oauth/userinfo",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -9024,7 +9127,7 @@
    "method": "POST",
    "path": "/owg/account/{rest:path}",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -9035,7 +9138,7 @@
    "method": "POST",
    "path": "/owg/sso/challenges/{rest:path}",
    "handler": "routes.<locals>.relayed",
-   "source": "weightroom/sso_views.py:257",
+   "source": "weightroom/sso_views.py:281",
    "abilities": [],
    "returns": [
     "JSON"
@@ -9046,7 +9149,7 @@
    "method": "POST",
    "path": "/pair",
    "handler": "pair_node",
-   "source": "weightroom/app.py:4805",
+   "source": "weightroom/app.py:4908",
    "abilities": [],
    "returns": [
     "JSON"
@@ -9057,7 +9160,7 @@
    "method": "POST",
    "path": "/reliability",
    "handler": "reliability_do",
-   "source": "weightroom/app.py:5649",
+   "source": "weightroom/app.py:5752",
    "abilities": [],
    "returns": [
     "redirect"
@@ -9068,7 +9171,7 @@
    "method": "POST",
    "path": "/requests/unlogged/stop",
    "handler": "stop_unlogged_request",
-   "source": "weightroom/app.py:1767",
+   "source": "weightroom/app.py:1814",
    "abilities": [],
    "returns": [
     "redirect"
@@ -9079,7 +9182,7 @@
    "method": "POST",
    "path": "/requests/{number:int}/feedback",
    "handler": "feedback_do",
-   "source": "weightroom/app.py:1774",
+   "source": "weightroom/app.py:1821",
    "abilities": [],
    "returns": [
     "redirect"
@@ -9090,7 +9193,7 @@
    "method": "POST",
    "path": "/requests/{number:int}/stop",
    "handler": "stop_request",
-   "source": "weightroom/app.py:1759",
+   "source": "weightroom/app.py:1806",
    "abilities": [],
    "returns": [
     "redirect"
@@ -9150,7 +9253,7 @@
    "method": "POST",
    "path": "/settings/model-files",
    "handler": "change_file_locations",
-   "source": "weightroom/app.py:4558",
+   "source": "weightroom/app.py:4661",
    "abilities": [
     "manage-settings"
    ],
@@ -9164,7 +9267,7 @@
    "method": "POST",
    "path": "/settings/retention/prune-log",
    "handler": "prune_event_log",
-   "source": "weightroom/app.py:3579",
+   "source": "weightroom/app.py:3682",
    "abilities": [
     "manage-settings"
    ],
@@ -9178,7 +9281,7 @@
    "method": "POST",
    "path": "/settings/{program}",
    "handler": "change_settings",
-   "source": "weightroom/app.py:5015",
+   "source": "weightroom/app.py:5118",
    "abilities": [],
    "returns": [
     "page",
@@ -9190,7 +9293,7 @@
    "method": "POST",
    "path": "/sign-in",
    "handler": "sign_in",
-   "source": "weightroom/app.py:1394",
+   "source": "weightroom/app.py:1395",
    "abilities": [],
    "returns": [
     "redirect"
@@ -9201,7 +9304,7 @@
    "method": "POST",
    "path": "/sign-out",
    "handler": "sign_out",
-   "source": "weightroom/app.py:1436",
+   "source": "weightroom/app.py:1437",
    "abilities": [],
    "returns": [
     "redirect"
@@ -9238,7 +9341,7 @@
    "method": "POST",
    "path": "/telemetry/nodes/{name}/wake",
    "handler": "wake_node",
-   "source": "weightroom/app.py:6645",
+   "source": "weightroom/app.py:6748",
    "abilities": [],
    "returns": [
     "redirect"
@@ -9314,7 +9417,7 @@
    "method": "POST",
    "path": "/voice/browser/sessions",
    "handler": "voice_start",
-   "source": "weightroom/app.py:3829",
+   "source": "weightroom/app.py:3932",
    "abilities": [],
    "returns": [
     "JSON"
@@ -9325,7 +9428,7 @@
    "method": "POST",
    "path": "/wake",
    "handler": "wake_compute",
-   "source": "weightroom/app.py:1625",
+   "source": "weightroom/app.py:1672",
    "abilities": [
     "front-wake"
    ],
@@ -9338,7 +9441,7 @@
    "method": "WS",
    "path": "/voice/browser/sessions/{sid}/stream",
    "handler": "voice_stream",
-   "source": "weightroom/app.py:3848",
+   "source": "weightroom/app.py:3951",
    "abilities": [],
    "returns": [
     "websocket"

@@ -1,8 +1,8 @@
 <!--docs
 title = "Apps"
-summary = "See which suite apps are up, where they run and what each reports."
+summary = "See which suite apps are up, where they run, what each reports and what each printed."
 order = 105
-covers = ["/apps"]
+covers = ["/apps", "/apps/logs"]
 -->
 # Apps
 
@@ -31,6 +31,18 @@ The same list is `GET /api/v1/apps` for the console's own page (the React consol
 
 Weight Room asks each app's `GET /health/ready`. That never wakes the compute machine, and an app that has not yet adopted the suite's health shape shows as **Down** with the status it answered.
 
+## Read an app's logs
+
+1. Open **Apps → Logs**. It needs the **restart-services** ability, as **System logs** does.
+2. Choose the **App**. Choose a **Container** to leave the others out: `app` is the app itself, `migrate` is the step that changes its database at each deployment.
+3. Search, filter by level, or set **Around this moment** to see the seconds before and after something went wrong. Select a line to read all of it, with its request ID and any traceback.
+
+**Last lines** counts for each container. **Export filtered logs** saves what the filters show.
+
+The logs are what Docker still has: the last 30 MB of each container. A deployment replaces the container, and its earlier log goes with it. Apps remove secrets and e-mail addresses from their logs; Weight Room removes them once more before showing a line.
+
+The front machine's log helper reads the logs, so no container is given control of Docker. When the page says it is not installed, run `sudo /opt/suite-standards/ops/app-logs/setup.sh` on the front machine, then `owg restart weightroom`.
+
 ## The catalogue
 
 The page is read-only. The catalogue is the `[apps.NAME]` tables in `settings/weightroom.toml`; change it there and restart Weight Room (`owg restart weightroom`). `settings/examples/weightroom.toml` has a table for each app of the suite.
@@ -49,8 +61,8 @@ A table that cannot be used (a bad port, an unknown setting) is reported above t
 
 ## Limits and troubleshooting
 
-An app that shows **Not answering** may be stopped, on another address than the table says, or not listening on the machine Weight Room runs on. Check its port with `ss -ltn` and its journal. Managing each app's account and key from this tab is not built yet.
+An app that shows **Not answering** may be stopped, on another address than the table says, or not listening on the machine Weight Room runs on. Check its port with `ss -ltn` and its log under **Apps → Logs**. Managing each app's account and key from this tab is not built yet.
 
 ## Related
 
-[Status](/docs/monitoring/status), [Components](/docs/administration/components), [Where things run](/docs/operations/topology).
+[Status](/docs/monitoring/status), [System logs](/docs/monitoring/system-logs), [Components](/docs/administration/components), [Where things run](/docs/operations/topology).

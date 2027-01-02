@@ -21,6 +21,7 @@ import { DocsAsk, DocsGaps } from './pages/DocsHelp';
 import { Models } from './pages/Models';
 import { ModelConfiguration } from './pages/ModelConfiguration';
 import { Roles } from './pages/Roles';
+import { AppLogs } from './pages/AppLogs';
 import { Apps } from './pages/Apps';
 import { Batches } from './pages/Batches';
 import { BenchmarkRun } from './pages/BenchmarkRun';
@@ -78,6 +79,7 @@ export const ROUTES: Record<string, ComponentType> = {
   '/alerts': Alerts,
   '/allowances': Allowances,
   '/apps': Apps,
+  '/apps/logs': AppLogs,
   '/batches': Batches,
   '/benchmarks/runs': BenchmarkRuns,
   '/benchmarks/manage': BenchmarkManage,

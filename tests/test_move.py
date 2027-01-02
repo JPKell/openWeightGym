@@ -283,7 +283,7 @@ def test_pending_migrations_wait_for_the_migrate_role(suite_roles, tmp_path):
     )
     report = upgrade([settings], say=lambda _: None)["accounts"]
     assert sorted(report) == sorted(streams("accounts"))  # every stream gets its Alembic base (ADR 0004)
-    assert report["loadcoach.users"] == [STREAMS["loadcoach.users"][-1].name, "Alembic none → loadcoach_users_0001"]
+    assert report["loadcoach.users"] == [STREAMS["loadcoach.users"][-1].name, "Alembic none → loadcoach_users_0002"]
     assert report["suite.outbox"][:-1] == [migration.name for migration in STREAMS["suite.outbox"]]
     assert {name: steps for name, steps in report.items() if len(steps) > 1} == {
         name: report[name] for name in ("loadcoach.users", "suite.outbox")

@@ -42,6 +42,7 @@ export interface PhoneNumber { id: string; number: string; owner?: string }
 export interface User extends Account {
   password: string | boolean;
   second_step: boolean;
+  passkeys?: number;
   email?: string | null;
   sign_in_id?: string;
   why_not: string | null;

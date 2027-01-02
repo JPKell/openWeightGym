@@ -382,6 +382,7 @@ def test_turnstile_owg_bodies_are_models_that_describe_their_routes(tmp_path):
     # The fields each handler accepted before the models, so no answer changes.
     assert api.names(api.OwnPassword) == {"password", "new_password"}
     assert api.names(api.OwnSecondStep) == {"action", "password", "code"}
+    assert api.names(api.OwnPasskeys) == {"action", "password", "credential", "name", "id"}
     assert api.names(api.ExtractionUpload) == {"name", "data"}
     assert api.names(api.ExtractionPreset) == {"name", "spec"}
     assert api.names(api.ExtractionReview) == {"revision", "data", "reviewed"}

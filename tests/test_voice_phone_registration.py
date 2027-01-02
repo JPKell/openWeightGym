@@ -125,7 +125,7 @@ def test_registered_numbers_are_masked_to_admin_and_no_code_or_hash_is_exported(
     admin = {'authorization': 'Bearer ' + users.new_key('jordan')}
     response = client.get('/loadcoach/telephone', headers=admin)
     assert '+15555550999' not in response.text and '0999' in response.text
-    assert code not in response.text and 'scrypt$' not in response.text
+    assert code not in response.text and 'argon2id' not in response.text
     record = client.get('/loadcoach/users/pat', headers=admin)
     assert '+15555550999' not in record.text and record.json()['phone_numbers'][0]['number'].endswith('0999')
     ident = store.own(users.identity('pat'))[0]['id']

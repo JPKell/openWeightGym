@@ -16,6 +16,7 @@ On any other host these addresses say why they do not answer (404 elsewhere, 503
 
 from __future__ import annotations
 
+import json
 import secrets
 import time
 from urllib.parse import quote, urlencode, urlsplit
@@ -30,7 +31,7 @@ RELAYED = ("/.well-known/openid-configuration", "/oauth/jwks", "/oauth/token", "
 # The sign-in page's own calls, so that it needs only the issuer's address.
 RELAYED_UNDER = ("/owg/sso/challenges/", "/owg/account/")
 PASSED_HEADERS = ("authorization", "content-type", "accept", "x-loadcoach-from", "x-loadcoach-agent")
-PAGES = ("/oauth/authorize", "/oauth/authorize/resume", "/oauth/consent", "/oauth/sign-in", "/oauth/cancel",
+PAGES = ("/oauth/authorize", "/oauth/authorize/resume", "/oauth/consent", "/oauth/sign-in", "/oauth/passkey", "/oauth/cancel",
          "/oauth/end-session")
 # `same-origin`: no other site learns an issuer address (with its challenge), while the issuer's own forms still say
 # where they came from; under `no-referrer` a browser posts them with `Origin: null`, which `ours()` refuses.
@@ -155,7 +156,7 @@ def routes(issuer: Issuer, page, ours, typed, address_of) -> list[Route]:
             if target and await issuer.healthy(told.get("sign_in_page_health", "")):
                 answer = go(target + ("&" if "?" in target else "?") + urlencode({"challenge": said["challenge"]}))
             else:
-                answer = fallback_form(request, said["challenge"])
+                answer = fallback_form(request, said["challenge"], passkey=bool(told.get("passkeys")))
         elif "consent" in said:
             answer = framed(page(request, "sso_consent.html", consent=said["consent"]))
         else:
@@ -199,13 +200,14 @@ def routes(issuer: Issuer, page, ours, typed, address_of) -> list[Route]:
 
     async def sign_in(request: Request) -> Response:
         """The issuer's own sign-in form, used when the sign-in page is not answering."""
-        if not await here(request):
+        if not (told := await here(request)):
             return await elsewhere(request)
         if not ours(request):
             return shown_error(request, "This form was not sent from the sign-in page itself.", 403)
         form = await typed(request)
         challenge, name, password = str(form.get("challenge", "")), str(form.get("name", "")).strip(), str(form.get("password", ""))
-        again = lambda why, status=401, **more: fallback_form(request, challenge, status, name=name, password=password, why=why, **more)  # noqa: E731
+        again = lambda why, status=401, **more: fallback_form(request, challenge, status, name=name, password=password, why=why,
+                                                                        passkey=bool(told.get("passkeys")), **more)  # noqa: E731
         if form.get("new_password", "") != form.get("new_again", ""):
             return again("The two new passwords are not the same.", wants="password")
         asked = {"name": name, "password": password, **{field: str(form[field]).strip() for field in ("code", "new_password") if form.get(field)}}
@@ -223,9 +225,31 @@ def routes(issuer: Issuer, page, ours, typed, address_of) -> list[Route]:
             return response
         if why.get("code") == "password_change":
             return again(why["message"], wants="password", minimum=why.get("password_min_length", 8))
-        if why.get("code") in ("second_step_setup", "code_required", "code_wrong"):
-            return again(why["message"], wants="code", secret=why.get("secret"), uri=why.get("uri"))
+        if why.get("code") in ("second_step_setup", "code_required", "code_wrong", "passkey_required"):
+            return again(why["message"], wants="code", secret=why.get("secret"), uri=why.get("uri"),
+                         new_password=str(form.get("new_password", "")))
         return again(why.get("message", f"The sign-in service returned status {answer.status_code}."))
+
+    async def passkey(request: Request) -> Response:
+        """A passkey on the issuer's own form: without `credential` what the browser needs to ask for one, and with it the sign-in."""
+        if not await here(request):
+            return await elsewhere(request, for_apps=True)
+        if not ours(request):
+            return JSONResponse({"error": {"message": "This was not sent from the sign-in page itself."}}, status_code=403)
+        raw = await request.body()
+        try:
+            asked = json.loads(raw) if len(raw) <= 64 * 1024 else None
+        except ValueError:
+            asked = None
+        if not isinstance(asked, dict):
+            return JSONResponse({"error": {"message": "The body must be a JSON object."}}, status_code=400)
+        path = f"/owg/sso/challenges/{quote(str(asked.get('challenge', '')), safe='')}/passkey"
+        if "credential" in asked:
+            answer = await issuer.call("POST", path + "/sign-in", json={"credential": asked["credential"]}, headers={
+                "x-loadcoach-from": address_of(request), "x-loadcoach-agent": request.headers.get("user-agent", "")[:300]})
+        else:
+            answer = await issuer.call("POST", path)
+        return JSONResponse(answer.json(), status_code=answer.status_code, headers={"cache-control": "no-store"})
 
     async def cancel(request: Request) -> Response:
         """The person chose not to sign in: the app is told so."""
@@ -265,19 +289,20 @@ def routes(issuer: Issuer, page, ours, typed, address_of) -> list[Route]:
         except httpx.HTTPError:
             return JSONResponse({"error": "temporarily_unavailable", "error_description": "The sign-in service is not answering."},
                                 status_code=503, headers={"cache-control": "no-store"})
-        kept = {name: value for name, value in answer.headers.items() if name in ("content-type", "cache-control", "pragma", "www-authenticate")}
+        kept = {name: value for name, value in answer.headers.items() if name in ("content-type", "cache-control", "pragma", "www-authenticate", "retry-after")}
         return Response(answer.content, status_code=answer.status_code, headers=kept)
 
     return [
         *[Route(path, relayed, methods=["GET", "POST"] if path == "/oauth/userinfo" else ["POST"] if path in ("/oauth/token", "/oauth/revoke") else ["GET"])
           for path in RELAYED],
         # Relays of Turnstile's documented routes; the same prefixes pass IssuerHost below.
-        *[Route(prefix + "{rest:path}", relayed, methods=["GET", "POST"] if "challenges" in prefix else ["POST"])
+        *[Route(prefix + "{rest:path}", relayed, methods=["GET", "POST"])
           for prefix in RELAYED_UNDER],
         Route("/oauth/authorize", authorize),
         Route("/oauth/authorize/resume", resume),
         Route("/oauth/consent", consent, methods=["POST"]),
         Route("/oauth/sign-in", sign_in, methods=["POST"]),
+        Route("/oauth/passkey", passkey, methods=["POST"]),
         Route("/oauth/cancel", cancel),
         Route("/oauth/end-session", end_session, methods=["GET", "POST"]),
     ]

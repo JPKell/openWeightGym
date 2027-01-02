@@ -2,7 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { serve, show } from '../test/serve';
 import { pageFor } from '../routes';
-import { buckets, filterEntries, journalQuery, SystemLogs, type Entry, type Journal } from './SystemLogs';
+import { buckets, filterEntries, type Entry } from '../components/LogExplorer';
+import { journalQuery, SystemLogs, type Journal } from './SystemLogs';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); history.replaceState(null, '', '/'); });
 

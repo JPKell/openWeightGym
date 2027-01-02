@@ -265,12 +265,28 @@ Refusals use the error object in [Errors](#app-errors). Branch on `code` and sho
 |---|---|
 | 401 `wrong` | "Wrong name or password", and the form again |
 | 403 `second_step_setup` | The group requires an authenticator and none is set up. The body also has `secret` and `uri` (`otpauth://…`): show both, as text and as a QR code, then ask for a code. Send the name, password and `code` again |
-| 403 `code_required`, `code_wrong` | Ask for the six-digit authenticator code; send it with the name and password |
+| 403 `code_required`, `code_wrong` | Ask for the six-digit authenticator code or a recovery code; send it as `code` with the name and password (and `new_password`, if it was asked for) |
+| 403 `passkey_required` | The account signs in with a passkey: offer it (below), or ask for a recovery code and send that as `code` |
 | 403 `password_change` | The password was set by an administrator. Ask for a new one of at least `password_min_length` characters (in the body), twice, and send it as `new_password` with the name and password |
 | 429 `throttled` | Too many failures from this address or for this name. Wait `Retry-After` seconds |
 | 404 | The challenge ran out; go back to the app |
 | 503 `second_step_unavailable` | The account needs an authenticator, but this server cannot read authenticator secrets now. Show `message` and "try again later" |
 | 503 | Single sign-on is switched off or not answering; `message` says which. Show your own "try again later" |
+
+**Passkeys.** When the challenge's answer has `"passkeys": true`, offer a passkey instead of the form:
+
+1. `POST ISSUER/owg/sso/challenges/{ID}/passkey` (no body) answers `{"options": {…}}`, in the JSON form
+   of WebAuthn's request options: binary values are base64url. Pass them to
+   `navigator.credentials.get({publicKey: …})` in the browser, with `challenge` as bytes.
+2. `POST ISSUER/owg/sso/challenges/{ID}/passkey/sign-in` with `{"credential": {…}}`, the browser's answer with
+   its binary values as base64url (`id`, `rawId`, `type` and `response` with `clientDataJSON`,
+   `authenticatorData`, `signature` and `userHandle`). 200 `{"redirect_to": "…"}`, as for a password.
+
+Both take the same key and headers as the password call. 401 `passkey_wrong` means the passkey was not accepted:
+show `message` and keep the form. 400 `passkey_unavailable` means passkeys cannot be used on this server.
+A passkey stands for the password and the second step; the ID token's `amr` is then `["pop", "mfa"]`.
+
+**Passkey sign-in fields:** `credential`
 
 To let the person give up, `POST ISSUER/owg/sso/challenges/{ID}/cancel` and send the browser to
 the `redirect` in the answer: the app is told `access_denied`.
@@ -289,11 +305,28 @@ above, and call these with the person's access token as `Authorization: Bearer`:
 - `POST ISSUER/owg/account/second-step` with `action` `start`, `confirm` or `remove`, always
   with the current `password`. `start` answers `{"secret": "…", "uri": "otpauth://…"}`; `confirm`
   with a `code` from the authenticator finishes it; `remove` is refused with 400 `second_step`
-  when the person's group requires one.
+  when the person needs a second step and has no passkey.
+- `GET ISSUER/owg/account/sign-in` tells how the person signs in: `authenticator`, `second_step_required`,
+  `passkeys_available`, `passkeys` (each with `id`, `name`, `created`, `last_used` and `works_here`) and
+  `recovery_codes_left`.
+- `POST ISSUER/owg/account/passkeys` with `action` `start` and the current `password` answers
+  `{"options": {…}}` for `navigator.credentials.create`; `finish` with the browser's `credential` and a `name`
+  keeps it (201 `{"passkey": {"id": "…", "name": "…"}}`); `remove` with an `id` and the `password` forgets one.
+  400 `passkey` says why not; 404 `passkey` is an unknown `id`.
+- `POST ISSUER/owg/account/recovery-codes` with the current `password` makes ten single-use recovery codes in
+  place of any before them: 201 `{"codes": ["…"]}`. Show them once. 400 `second_step` when the person has
+  neither a passkey nor an authenticator.
+
+Every call that takes the current `password` answers 403 `password_wrong` for a wrong one, and after too many of
+them 429 `throttled` with `Retry-After`. That lock does not stop the person signing in.
 
 **Own password fields:** `password`, `new_password`
 
 **Own authenticator fields:** `action`, `password`, `code`
+
+**Own passkey fields:** `action`, `password`, `credential`, `name`, `id`
+
+**Own recovery code fields:** `password`
 
 A token without `owg-account` is refused with 403 `scope_missing`.
 
@@ -476,9 +509,14 @@ request types, cross-field constraints, examples, and response bodies.
 | `GET /owg/sso/my-apps` | The apps the signed-in person may use, and the console if they are shown it, for a launcher ([Single sign-on](#app-sso)) |
 | `GET /owg/sso/challenges/{id}` | Sign-in page: what a pending sign-in is for ([Single sign-on](#app-sso)) |
 | `POST /owg/sso/challenges/{id}/sign-in` | Sign-in page: check what the person typed |
+| `POST /owg/sso/challenges/{id}/passkey` | Sign-in page: what the browser needs to ask for a passkey |
+| `POST /owg/sso/challenges/{id}/passkey/sign-in` | Sign-in page: sign the person in with a passkey |
 | `POST /owg/sso/challenges/{id}/cancel` | Sign-in page: the person chose not to sign in |
 | `POST /owg/account/password` | Sign-in page: change the signed-in person's own password |
 | `POST /owg/account/second-step` | Sign-in page: set up, confirm or remove the person's own authenticator |
+| `GET /owg/account/sign-in` | Sign-in page: the person's authenticator, passkeys and recovery codes left |
+| `POST /owg/account/passkeys` | Sign-in page: add or remove the person's own passkeys |
+| `POST /owg/account/recovery-codes` | Sign-in page: make ten new recovery codes |
 | `GET /owg/docs/search` | Search the documentation this account may read (console listener) |
 | `GET /owg/docs/article` | Read one documentation article (console listener) |
 | `GET /owg/docs/catalogue` | List documentation topics (console listener) |

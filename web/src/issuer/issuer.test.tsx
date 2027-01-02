@@ -1,6 +1,6 @@
 import { ThemeProvider } from '@jpkell/ui';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IssuerPage, issuerState, type IssuerState, type NoticeState, type SignInState } from './Issuer';
 
 afterEach(() => { cleanup(); document.getElementById('owg-issuer')?.remove(); });
@@ -8,7 +8,7 @@ afterEach(() => { cleanup(); document.getElementById('owg-issuer')?.remove(); })
 const common = { site_name: 'Lab', banner: null, theme_defaults: { palette: 'galaxy', mode: 'dark' }, csrf: '' };
 const signIn = (more: Partial<SignInState> = {}): SignInState => ({
   view: 'sign-in', ...common, why: '', back: false, front_down: false, sso_restart: '', action: '/sign-in', hidden: {}, next: '/chat',
-  name: '', wants: '', password: '', minimum: 8, secret: '', restart: '', ...more,
+  name: '', wants: '', password: '', new_password: '', passkey: false, minimum: 8, secret: '', restart: '', ...more,
 });
 const draw = (state: IssuerState) => render(<ThemeProvider app="weight-room" defaultDensity="comfortable"><IssuerPage state={state} /></ThemeProvider>);
 const form = () => document.querySelector('form')!;
@@ -40,10 +40,43 @@ describe('issuer pages', () => {
     expect(field('password')!.type).toBe('hidden');
     expect(field('password')!.value).toBe('typed');
     expect(field('name')!.readOnly).toBe(true);
-    expect(field('code')!.getAttribute('pattern')).toBe('[0-9]{6}');
+    expect(field('code')!.maxLength).toBe(24);
+    expect(field('new_password')).toBeNull();
     expect(screen.getByText('ABCD')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('Enter the code.');
     expect(screen.getByRole('link', { name: 'Start again' }).getAttribute('href')).toBe('/oauth/cancel?challenge=c1');
+  });
+
+  it('send the new password along with the code, so that neither is asked for again', () => {
+    draw(signIn({ wants: 'code', name: 'pat', password: 'typed', new_password: 'my own words' }));
+    expect(field('new_password')!.type).toBe('hidden');
+    expect([field('new_password')!.value, field('new_again')!.value]).toEqual(['my own words', 'my own words']);
+  });
+
+  it('offer a passkey only when the issuer and the browser have them, and sign in with it', async () => {
+    const state = signIn({ action: '/oauth/sign-in', hidden: { challenge: 'c1' }, passkey: true });
+    draw(state);
+    expect(screen.queryByRole('button', { name: 'Sign in with a passkey' })).toBeNull();
+    cleanup();
+    const part = () => new Uint8Array([1, 2, 255]).buffer;
+    const get = vi.fn().mockResolvedValue({ id: 'AQL_', rawId: part(), type: 'public-key',
+      response: { clientDataJSON: part(), authenticatorData: part(), signature: part(), userHandle: null } });
+    const answers = [{ options: { challenge: 'AQL_', rpId: 'example', timeout: 1, userVerification: 'required' } }, { error: { message: 'Not known here.' } }];
+    const sent: unknown[] = [];
+    vi.stubGlobal('PublicKeyCredential', class {});
+    vi.stubGlobal('navigator', { ...navigator, credentials: { get } });
+    vi.stubGlobal('fetch', vi.fn(async (_: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      const said = answers.shift()!;
+      return { ok: !('error' in said), json: async () => said };
+    }));
+    draw(state);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' }));
+    expect(await screen.findByText('Not known here.')).toBeTruthy();
+    expect(get.mock.calls[0]![0].publicKey).toMatchObject({ rpId: 'example', userVerification: 'required' });
+    expect(sent).toEqual([{ challenge: 'c1' }, { challenge: 'c1', credential: { id: 'AQL_', rawId: 'AQL_', type: 'public-key',
+      response: { clientDataJSON: 'AQL_', authenticatorData: 'AQL_', signature: 'AQL_', userHandle: null } } }]);
+    vi.unstubAllGlobals();
   });
 
   it('ask for a password of their own, at least the minimum', () => {

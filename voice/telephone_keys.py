@@ -8,7 +8,7 @@ import tempfile
 from datetime import datetime, timezone
 
 
-def atomic_secret(path, value):
+def atomic_secret(path: Path, value: str) -> None:
     """Install a complete 0600 secret without exposing a partially written credential."""
     path = Path(path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

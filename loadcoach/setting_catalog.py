@@ -646,6 +646,9 @@ for name, kind, value, minimum, maximum, label, unit, help_text in (
 ):
     _add('turnstile',name,kind,tier=NOW,scope='front',page='security',section='Security and sign-in',
          default=value,min=minimum,max=maximum,label=label,unit=unit,control='number',help=help_text)
+_add('turnstile', 'admin_second_step', 'bool', tier=NOW, scope='front', page='security', section='Security and sign-in',
+     default=False, label='Administrators need a second step',
+     help='Anyone who is a superuser or may manage something signs in with a passkey, or with a password and an authenticator code. Someone without either sets up an authenticator at their next sign-in. Groups can require the same of their members.')
 _add('weightroom','trusted_proxies','list',tier=FILE,scope='front',page='security',section='Connection security',
      label='Trusted proxies',default=[],rule=_proxy_networks,
      help='Set trusted proxy IP addresses or CIDR networks in settings/weightroom.toml. Forwarded client addresses are ignored unless the socket peer is trusted; only the last untrusted hop is used.')
@@ -1042,3 +1045,6 @@ _add('turnstile', 'sso_console_description', 'text', tier=NOW, scope='front', pa
 _add('turnstile', 'sso_access_minutes', 'int', tier=NOW, scope='front', page='security', section='Single sign-on',
      default=5, min=1, max=60, label='Access token lifetime', unit='min', control='number',
      help='How long an app\'s access token lasts. Permission changes and revoked sign-ins reach each app within this time.')
+_add('turnstile', 'sso_key_days', 'int', tier=NOW, scope='front', page='security', section='Single sign-on',
+     default=90, min=7, max=365, label='Signing key replaced every', unit='days', control='number',
+     help='How long one key signs the sign-ins apps receive. The next key is published ahead of time, so replacing one signs nobody out. If a key may have leaked, run weightroom user signing-keys --leaked on the control node.')

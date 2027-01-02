@@ -1,10 +1,11 @@
 import { Alert, Button, Card, Input, useTheme } from '@jpkell/ui';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Labelled } from '../components/Labelled';
 import { ButtonLink } from '../components/links';
 import type { Shell } from '../api';
 import { SiteBanner } from '../shell/ConsoleShell';
 import { inherit, siteDefault } from '../shell/theme';
+import { passkeySignIn } from './passkey';
 
 /** What every signed-out page is told by the server (`issuer_view` in weightroom/app.py). */
 interface Common {
@@ -32,6 +33,10 @@ export interface SignInState extends Common {
   wants: '' | 'password' | 'code';
   /** What was typed before, sent along unseen while a second question is asked. */
   password: string;
+  /** The password of one's own chosen just before a code was asked for, sent along with the code. */
+  new_password: string;
+  /** The issuer's form offers signing in with a passkey. */
+  passkey: boolean;
   minimum: number;
   /** The authenticator secret to add, until a code made from it is accepted. */
   secret: string;
@@ -148,7 +153,8 @@ function SignIn({ state }: { state: SignInState }) {
         ? <p className="m-0"><ButtonLink href={state.sso_restart} primary>Sign in</ButtonLink></p>
         : (
           <form method="post" action={state.action} className="grid gap-3 sm:grid-cols-2">
-            <Hidden fields={wants ? { ...carried, password: state.password } : carried} csrf={state.csrf} />
+            <Hidden fields={wants ? { ...carried, password: state.password,
+              ...(state.new_password ? { new_password: state.new_password, new_again: state.new_password } : {}) } : carried} csrf={state.csrf} />
             <Labelled id="name" label="Name">
               <Input id="name" name="name" defaultValue={state.name} autoComplete="username" autoCapitalize="none" required
                 readOnly={!!wants} autoFocus={!wants} />
@@ -169,8 +175,8 @@ function SignIn({ state }: { state: SignInState }) {
                 <p className="m-0 mb-1">Add this secret to an authenticator app. It is shown until the first code made from it is accepted.</p>
                 <pre className="m-0 whitespace-pre-wrap break-all rounded-md bg-surface-sunken p-2 font-mono text-sm">{state.secret}</pre>
               </div>}
-              <Labelled id="code" label="Code from your authenticator app">
-                <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus />
+              <Labelled id="code" label={state.secret ? 'Code from your authenticator app' : 'Authenticator code or recovery code'}>
+                <Input id="code" name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} maxLength={24} required autoFocus />
               </Labelled>
             </>}
             <div className="flex items-center gap-3 sm:col-span-2">
@@ -180,7 +186,32 @@ function SignIn({ state }: { state: SignInState }) {
             </div>
           </form>
         )}
+      {state.passkey && !state.sso_restart && <PasskeyButton challenge={state.hidden.challenge ?? ''} />}
     </Entry>
+  );
+}
+
+/** Sign in with a passkey instead of what the form asks; nothing where the browser has none. */
+function PasskeyButton({ challenge }: { challenge: string }) {
+  const [busy, setBusy] = useState(false);
+  const [why, setWhy] = useState('');
+  if (typeof window.PublicKeyCredential === 'undefined') return null;
+  const go = async () => {
+    setBusy(true);
+    setWhy('');
+    try {
+      const where = await passkeySignIn(challenge);
+      if (where) { window.location.assign(where); return; }
+    } catch (problem) {
+      setWhy(problem instanceof Error ? problem.message : 'The passkey could not be used.');
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="flex flex-col items-start gap-2 border-t border-border pt-3">
+      {why && <Alert tone="danger" title={why} />}
+      <Button type="button" variant="secondary" loading={busy} onClick={() => void go()}>Sign in with a passkey</Button>
+    </div>
   );
 }
 

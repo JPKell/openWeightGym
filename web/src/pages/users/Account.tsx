@@ -82,7 +82,7 @@ export function AccessCard({ data, act, busy, locked }: CardProps) {
     <Card title="Sign-in & group">
       <KeyValueList items={[
         ['Password', user.password === 'temporary' ? 'Temporary · waiting for a new one' : user.password ? 'Set' : 'None · uses API keys'],
-        ['Authenticator', user.second_step ? 'Set up' : 'Not used'],
+        ['Second step', [user.second_step && 'Authenticator', user.passkeys && `${user.passkeys} ${user.passkeys === 1 ? 'passkey' : 'passkeys'}`].filter(Boolean).join(', ') || 'Not used'],
         ['Signed in now', user.sessions ? count(user.sessions, 'place') : 'Nowhere'],
       ]} />
       {user.media_bytes && (
@@ -94,7 +94,7 @@ export function AccessCard({ data, act, busy, locked }: CardProps) {
       <div className="mt-4 flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void act({ do: 'password-new' })} disabled={busy || locked}>Make a temporary password</Button>
-          {user.second_step && <TwoClickButton label="Forget their authenticator" confirm="Forget it?" variant="danger" disabled={busy || locked} onConfirm={() => void act({ do: 'password-code' })} />}
+          {(user.second_step || Boolean(user.passkeys)) && <TwoClickButton label="Forget their second step" confirm="Forget it?" variant="danger" disabled={busy || locked} onConfirm={() => void act({ do: 'password-code' })} />}
         </div>
         <form onSubmit={send({ do: 'email', email })}>
           <Labelled id="account-email" label={<>Email <small className="font-normal text-text-muted">given to apps that sign in with single sign-on</small></>}>

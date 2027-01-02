@@ -111,3 +111,31 @@ def test_nothing_is_changed_while_the_log_cannot_be_written(fake_llama_server):
         assert caller.post("/loadcoach/sign-out", headers=bearer(signed)).json() == {"signed_out": True}
         log.db.execute("DROP TRIGGER full")
         assert caller.patch("/loadcoach/groups/plain", headers=it.admin, json={"priority": "high"}).status_code == 200
+
+
+@pytest.mark.parametrize("token", [False, True])
+def test_guessing_the_current_password_locks_but_signing_in_still_works(fake_llama_server, token):
+    with gateway(fake_llama_server, groups=PEOPLE) as caller:
+        it = Setup(caller)
+        it.app = caller.post("/owg/sso/apps/kitchen", headers=it.admin, json={"sign_in_page": True}).json() | {
+            "client_secret": it.app["client_secret"]
+        }
+        signed = bearer(
+            caller.post("/loadcoach/sign-in", headers=it.front, json={"name": "pat", "password": "correct horse"}).json()["key"]
+        )
+        access = bearer(it.exchange(it.through(scope="openid owg-account")["redirect"]).json()["access_token"])
+
+        def change(current):
+            if token:
+                return caller.post("/owg/account/password", headers=access, json={"password": current, "new_password": "a battery staple"})
+            return caller.post("/loadcoach/users/pat", headers=signed, json={"current_password": current, "password": "a battery staple"})
+
+        answers = [change(f"guess {n}") for n in range(20)]
+        locked = [answer.status_code for answer in answers].index(429)
+        assert locked and {answer.status_code for answer in answers[:locked]} == {403}
+        assert int(answers[locked].headers["retry-after"]) > 0 and answers[locked].json()["error"]["code"] == "throttled"
+        assert change("correct horse").status_code == 429  # the right one too, until the lock ends
+        assert caller.post("/loadcoach/sign-in", headers=it.front, json={"name": "pat", "password": "correct horse"}).status_code == 201
+        assert any(what == "throttled" and user == "pat" for _, what, user, _ in entries(caller, "sign-in"))
+        caller.front.state.sso.users.failures.unlock("pat")
+        assert change("correct horse").status_code == 200

@@ -31,7 +31,7 @@ PAGES = (
     '/hub', '/civitai', '/fingerprints', '/cloud-apis', '/benchmarks/runs',
     '/benchmarks/results', '/benchmarks/compare',
     '/usage', '/allowances', '/requests', '/batches', '/responses', '/log', '/reliability',
-    '/plugins/activity', '/output', '/system/voice', '/system/audio',
+    '/apps', '/apps/logs', '/plugins/activity', '/output', '/system/voice', '/system/audio',
     '/telemetry', '/alerts', '/schedules', '/compute-nodes', '/users', '/groups',
     '/tools', '/plugins', '/backups', '/databases', '/settings',
     '/settings/requests', '/settings/retention', '/settings/alerts', '/settings/security', '/settings/limits',

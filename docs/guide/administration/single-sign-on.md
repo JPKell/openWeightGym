@@ -67,6 +67,24 @@ The issuer's own pages (its sign-in form, **Allow APP?**, **Signed out** and **S
 
 Register the sign-in page as an app as above, tick **This is the sign-in page**, and give its account's own key the **sign-in-page** ability under **Permissions**. Put that key on the page's server only. [Building a sign-in page](/docs/api/sign-in-page) walks through the calls the page makes.
 
+## Second steps: passkeys, authenticators and recovery codes
+
+People set these up themselves on your sign-in page, if it offers the [self-service calls](/docs/api/sign-in-page#self-service).
+
+- **A passkey** signs someone in without a password: their phone or computer checks a fingerprint, face or PIN. It cannot be phished and counts as the second step. It works on the sign-in page and on the issuer's own form.
+- **An authenticator app** adds a six-digit code to the password. Once someone has set one up it is always asked for, whether or not their group requires it.
+- **Recovery codes** stand in for either when a device is lost. Each of the ten works once.
+
+**Settings → Security → Administrators need a second step** requires one of every account that is a superuser or may manage something. Someone without one sets up an authenticator at their next sign-in, so nobody is locked out. Groups can require the same of their members.
+
+For someone who lost everything, open their account in **Users** and select **Forget their second step**: it removes their authenticator, passkeys and recovery codes. Without any administrator left, run `weightroom user forget-code NAME` on the control node.
+
+## Signing keys
+
+The issuer signs what apps receive with a key it replaces every 90 days (**Signing key replaced every**). The next key is published before it is used and the last one is kept until the replacement after, so nobody is signed out. `weightroom user signing-keys` on the control node lists them and `--rotate` replaces the key now. If a key may have leaked, `--leaked` also stops publishing the earlier keys at once; apps then refuse what those signed, and people open the app again.
+
+The keys are in `keys/sso-signing-keys.json`, encrypted with the same key as authenticator seeds. If that encryption key is lost, move the file away and restart: new signing keys are made.
+
 ## Limits and troubleshooting
 
 The **Single sign-on** card on a person's account lists shared sign-ins and offline grants. Use **End** to sign out of every app reached by that shared sign-in. Use **Revoke** to separately end an app's offline grant and its access tokens. Disabling an account or changing its password ends offline access. Everyone can see and revoke their own grants in **My account**. Sign-in and grant activity appear in the Event log.

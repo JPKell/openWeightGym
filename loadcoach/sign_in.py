@@ -20,7 +20,7 @@ class FailureCounter:
             account = 'invalid:' + hashlib.sha256(account.encode()).hexdigest()
         return account, str(address or 'unknown')[:100]
 
-    def remaining(self, account, address, now=None):
+    def remaining(self, account: str, address: str, now: float | None = None) -> int:
         """Read the remaining account/address lockout under the current clock."""
         now = time.time() if now is None else now
         account, address = self.scope(account, address)
@@ -29,7 +29,7 @@ class FailureCounter:
                                    (address,account,'')).fetchall()
         return max((max(0, math.ceil(until-now)) for (until,) in rows), default=0)
 
-    def failed(self, account, address):
+    def failed(self, account: str, address: str) -> int:
         """Atomically append a failure and return the active lock's Retry-After seconds."""
         account, address = self.scope(account, address)
         now, window = time.time(), self.setting('sign_in_window_minutes')*60
@@ -58,7 +58,7 @@ class FailureCounter:
             self.db.execute('DELETE FROM sign_in_failures WHERE updated<? AND locked_until<?', (now-7*86400,now))
         return max(0,math.ceil(until-now))
 
-    def succeeded(self, account, address):
+    def succeeded(self, account: str, address: str) -> None:
         """A correct sign-in clears only its pair; it never resets the spraying counter."""
         account, address = self.scope(account,address)
         with self.db:

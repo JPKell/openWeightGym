@@ -5,6 +5,7 @@ import json
 import re
 from collections import Counter
 from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 STAMP = re.compile(r'^\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)?')
@@ -12,7 +13,7 @@ ORIGIN = re.compile(r'^(?:\S+\s+)?[\w@./-]+(?:\[\d+\])?:\s*')
 CONTINUATION = re.compile(r'^(?:\s|Traceback\b|Caused by:|\w*(?:Error|Exception):)')
 
 
-def level(text):
+def level(text: str) -> str:
     """Journal short-iso has no priority field; these labels are inferred from text.
 
     A JSON line from the suite's logs (`{"level": "warning", ...}`) says its own level: use it.
@@ -36,9 +37,9 @@ def level(text):
     return 'unclassified'
 
 
-def workspace(lines, node, source, timezone):
+def workspace(lines: list[str], node: str, source: str, timezone: str) -> dict[str, Any]:
     """Parse retained journal lines while preserving continuation text and original records."""
-    entries = []
+    entries: list[dict[str, Any]] = []
     for line in lines:
         if line.strip() == '-- No entries --':  # journalctl's own word that nothing matched, not a record (QA-036)
             continue
@@ -60,7 +61,7 @@ def workspace(lines, node, source, timezone):
         entries.append(dict(raw=line, message=message or line, node=node, source=source,
                             at=instant.isoformat() if instant else None,
                             epoch=instant.timestamp() if instant else None))
-    occurrences = Counter()
+    occurrences: Counter[str] = Counter()
     for index, entry in enumerate(entries):
         digest = hashlib.blake2s(entry['raw'].encode(), digest_size=8).hexdigest()
         occurrences[digest] += 1

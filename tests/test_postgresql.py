@@ -651,6 +651,8 @@ def test_retired_compute_transfers_across_engines_without_recreating_front_table
         connection.execute('DROP TABLE client_accesses')
         connection.execute('DROP TABLE session_details')
         connection.execute('DROP TABLE sign_in_failures')
+        for table in ('passkeys', 'passkey_requests', 'recovery_codes'):
+            connection.execute(f'DROP TABLE {table}')
         connection.execute("DELETE FROM suite_schema_migrations WHERE stream='loadcoach.users' AND version>3")
     assert copy_store(source, postgres)['state'] == 'verified'
     with postgres.connection() as connection:

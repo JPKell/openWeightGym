@@ -415,7 +415,7 @@ package, its kind of work and its card or the CPU.
 groups, users (password hashes, authenticator secrets), API-key hashes, spending allowances and
 the `keys/` files; `scripts/import-accounts.sh OUT.tar ROOT` loads them into another control node
 installation, replacing same-named rows and copying only key files it lacks. No other secret
-or seed is involved: passwords are salted scrypt hashes and API keys plain SHA-256 hashes, so
+or seed is involved: passwords are salted Argon2id hashes and API keys plain SHA-256 hashes, so
 they check anywhere. The browser cookie secret (`data/secret.json`) is not carried; people sign
 in again. The tar is not encrypted: keep it private. `suite-identity` (below) is the encrypted,
 complete move of a host to the same paths.

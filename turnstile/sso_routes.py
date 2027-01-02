@@ -22,19 +22,21 @@ Who may call what:
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import json
+from datetime import UTC, datetime
 from functools import partial
+from typing import Any
 from urllib.parse import parse_qsl
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
-from loadcoach.users import SignInRefused, check_password
+from loadcoach.users import SignInRefused
 from turnstile import api
-from turnstile.accounts import address, audited, error, key_of, read_json
+from turnstile.accounts import address, audited, error, key_of, password_refused, read_json
+from turnstile.passkeys import PasskeyRefused
 from turnstile.sso import SCOPES, Refused, SingleSignOn
 
 NO_STORE = {"cache-control": "no-store", "pragma": "no-cache"}
@@ -42,6 +44,11 @@ NO_STORE = {"cache-control": "no-store", "pragma": "no-cache"}
 # client-facing ones (sign-in, own password, own authenticator), and a test holds it to them.
 # What the token endpoint reads. OAuth asks that anything else be ignored, not refused.
 TOKEN_FIELDS = ("grant_type", "code", "redirect_uri", "code_verifier", "client_id", "client_secret", "refresh_token", "scope")
+
+
+def instant(moment: float | None) -> str | None:
+    """A stored time as UTC text, or None."""
+    return None if moment is None else datetime.fromtimestamp(moment, UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def oauth_error(refused: Refused) -> JSONResponse:
@@ -162,7 +169,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
 
     # ---- for the sign-in page -----------------------------------------------------------------
 
-    def sign_in_page(request: Request):
+    def sign_in_page(request: Request) -> Response | None:
         """The 403 unless the caller is the sign-in page or weightroom's fallback form."""
         user = who(request)
         if user and (user.can("sign-in-page") or user.can("sign-in")):
@@ -201,6 +208,31 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
                 log.add("refused", "sign-in", name.lower(), peer, why=refused.code, via=via)
             return sign_in_refused(refused, users, name.lower())
 
+    async def challenge_passkey(request: Request) -> Response:
+        """What the browser needs to answer this challenge with a passkey."""
+        if denied := sign_in_page(request):
+            return denied
+        try:
+            return decided(lambda: sso.passkey_options(request.path_params["challenge"]))
+        except PasskeyRefused as refused:
+            return error(400, str(refused), "passkey_unavailable")
+
+    async def challenge_passkey_sign_in(request: Request) -> Response:
+        """Check a passkey's answer; on success, where to send the browser."""
+        if denied := sign_in_page(request):
+            return denied
+        asked = await read_json(request, api.names(api.PasskeySignIn))
+        if isinstance(asked, Response):
+            return asked
+        user = who(request)
+        peer, agent = where(request, user)
+        via = "sign-in page" if user.can("sign-in-page") else "fallback"
+        try:
+            return decided(lambda: sso.passkey_sign_in(request.path_params["challenge"], asked.get("credential"), via, peer, agent))
+        except PasskeyRefused as refused:
+            log.add("refused", "sign-in", "", peer, why="passkey_wrong", via=via)
+            return error(401, str(refused), "passkey_wrong")
+
     async def challenge_cancel(request: Request) -> Response:
         """The person chose not to sign in."""
         if denied := sign_in_page(request):
@@ -215,7 +247,8 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
             return denied
         return JSONResponse({"issuer": sso.issuer, "sign_in_page": sso.setting("sso_sign_in_page") or "",
                              "sign_in_page_health": sso.setting("sso_sign_in_page_health") or "",
-                             "console": (sso.setting("sso_console_address") or "").rstrip("/")})
+                             "console": (sso.setting("sso_console_address") or "").rstrip("/"),
+                             "passkeys": sso.passkeys.works_on(sso.issuer)})
 
     async def issuer_call(request: Request, shape: type[api.Body], work) -> Response:
         """Read one of the issuer's calls and run its decision."""
@@ -450,7 +483,7 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
 
     # ---- self-service for the sign-in page ----------------------------------------------------
 
-    def account_token(request: Request):
+    def account_token(request: Request) -> tuple[Any, Response | None]:
         """The person behind an owg-account access token, or the error to answer with."""
         scope = sso.scope_of(key_of(request))
         user = who(request)
@@ -467,9 +500,8 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         asked = await read_json(request, api.names(api.OwnPassword))
         if isinstance(asked, Response):
             return asked
-        stored = users.password_hash(user.name)
-        if not stored or not await asyncio.to_thread(check_password, stored, str(asked.get("password", ""))):
-            return error(403, "Your current password is incorrect.", "password_wrong")
+        if denied := await password_refused(users, log, request, user, asked.get("password", ""), "Your current password is incorrect.", "password_wrong"):
+            return denied
         try:
             users.change(user.name, password=str(asked.get("new_password", "")))
         except ValueError as problem:
@@ -491,9 +523,8 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         asked = await read_json(request, api.names(api.OwnSecondStep))
         if isinstance(asked, Response):
             return asked
-        stored = users.password_hash(user.name)
-        if not stored or not await asyncio.to_thread(check_password, stored, str(asked.get("password", ""))):
-            return error(403, "Your current password is incorrect.", "password_wrong")
+        if denied := await password_refused(users, log, request, user, asked.get("password", ""), "Your current password is incorrect.", "password_wrong"):
+            return denied
         action = asked.get("action")
         try:
             if action == "start":
@@ -511,6 +542,67 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         log.add("user", "changed", user.name, address(request), name=user.name, second_step=action, via="single sign-on")
         return JSONResponse({"second_step": action != "remove"})
 
+    async def own_sign_in(request: Request) -> Response:
+        """How this person signs in: their authenticator, passkeys and how many recovery codes are left. No secrets."""
+        user, denied = account_token(request)
+        if denied:
+            return denied
+        domain = sso.passkeys.domain()
+        return JSONResponse({
+            "authenticator": users.listing(user.name)[0]["second_step"],
+            "second_step_required": users.second_step_required(user.name),
+            "passkeys_available": domain is not None,
+            "passkeys": [{"id": one["id"], "name": one["name"], "created": instant(one["created"]), "last_used": instant(one["last_used"]),
+                          "works_here": one["domain"] == domain} for one in users.factors.passkeys(user.identity)],
+            "recovery_codes_left": users.factors.recovery_codes_left(user.identity),
+        }, headers=NO_STORE)
+
+    @tried
+    async def own_passkeys(request: Request) -> Response:
+        """Add a passkey (`start`, then `finish` with the browser's answer) or `remove` one. Starting and removing prove the password."""
+        user, denied = account_token(request)
+        if denied:
+            return denied
+        asked = await read_json(request, api.names(api.OwnPasskeys))
+        if isinstance(asked, Response):
+            return asked
+        action = asked.get("action")
+        if action not in ("start", "finish", "remove"):
+            return error(400, "action is start, finish or remove.")
+        if action != "finish" and (denied := await password_refused(
+                users, log, request, user, asked.get("password", ""), "Your current password is incorrect.", "password_wrong")):
+            return denied
+        try:
+            if action == "start":
+                return JSONResponse({"options": sso.passkeys.start_adding(user.identity, user.name)}, headers=NO_STORE)
+            if action == "finish":
+                made = sso.passkeys.add(user.identity, asked.get("credential"), str(asked.get("name") or ""))
+                log.add("user", "changed", user.name, address(request), name=user.name, passkey="added", passkey_name=made["name"], via="single sign-on")
+                return JSONResponse({"passkey": made}, status_code=201, headers=NO_STORE)
+            if not users.remove_passkey(user.name, str(asked.get("id") or "")):
+                return error(404, "You have no such passkey.", "passkey")
+        except (PasskeyRefused, ValueError) as problem:
+            return error(400, str(problem), "passkey")
+        log.add("user", "changed", user.name, address(request), name=user.name, passkey="removed", via="single sign-on")
+        return JSONResponse({"removed": True})
+
+    @tried
+    async def own_recovery_codes(request: Request) -> Response:
+        """Ten new single-use recovery codes, shown this once, in place of any before them. Proves the password."""
+        user, denied = account_token(request)
+        if denied:
+            return denied
+        asked = await read_json(request, api.names(api.OwnRecoveryCodes))
+        if isinstance(asked, Response):
+            return asked
+        if denied := await password_refused(users, log, request, user, asked.get("password", ""), "Your current password is incorrect.", "password_wrong"):
+            return denied
+        if not users.listing(user.name)[0]["second_step"] and not users.factors.passkeys(user.identity):
+            return error(400, "Recovery codes stand in for a passkey or an authenticator. Set one up first.", "second_step")
+        codes = users.factors.new_recovery_codes(user.identity)
+        log.add("user", "changed", user.name, address(request), name=user.name, recovery_codes="made", via="single sign-on")
+        return JSONResponse({"codes": codes}, status_code=201, headers=NO_STORE)
+
     return [
         Route("/.well-known/openid-configuration", discovery),
         Route("/oauth/jwks", jwks),
@@ -519,6 +611,8 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         Route("/oauth/userinfo", userinfo, methods=["GET", "POST"]),
         Route("/owg/sso/challenges/{challenge}", challenge),
         Route("/owg/sso/challenges/{challenge}/sign-in", challenge_sign_in, methods=["POST"]),
+        Route("/owg/sso/challenges/{challenge}/passkey", challenge_passkey, methods=["POST"]),
+        Route("/owg/sso/challenges/{challenge}/passkey/sign-in", challenge_passkey_sign_in, methods=["POST"]),
         Route("/owg/sso/challenges/{challenge}/cancel", challenge_cancel, methods=["POST"]),
         Route("/owg/sso/config", config),
         Route("/owg/sso/authorize", authorize, methods=["POST"]),
@@ -538,6 +632,9 @@ def routes(sso: SingleSignOn, users, log, caller) -> list[Route]:
         Route("/owg/sso/sessions/{sid}", session_end, methods=["DELETE"]),
         Route("/owg/account/password", own_password, methods=["POST"]),
         Route("/owg/account/second-step", own_second_step, methods=["POST"]),
+        Route("/owg/account/sign-in", own_sign_in),
+        Route("/owg/account/passkeys", own_passkeys, methods=["POST"]),
+        Route("/owg/account/recovery-codes", own_recovery_codes, methods=["POST"]),
     ]
 
 

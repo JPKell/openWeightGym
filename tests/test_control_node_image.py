@@ -128,7 +128,10 @@ def test_compose_file_is_valid():
         name: {(v["source"], v["target"], v.get("read_only", False)) for v in service["volumes"]} for name, service in services.items()
     }
     models = ("/mnt/owg", "/mnt", False)
-    assert mounts["turnstile"] == mounts["weightroom"] | {models}
+    logs = ("/run/suite-app-logs", "/run/suite-app-logs", True)  # Weight Room alone reads the apps' logs
+    assert mounts["turnstile"] - {models} == mounts["weightroom"] - {logs} == mounts["toollocker"]
+    assert logs in mounts["weightroom"] and "docker.sock" not in COMPOSE
     storage = next(v for v in services["turnstile"]["volumes"] if v["target"] == "/mnt")
     assert storage["bind"]["propagation"] == "rslave"  # the NAS mounts later, from the host
     assert all(models not in held for name, held in mounts.items() if name != "turnstile")
+    assert all(logs not in held for name, held in mounts.items() if name != "weightroom")

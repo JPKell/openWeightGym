@@ -64,7 +64,8 @@ Choose the next screen from the status and `error["code"]`:
 | Status, `code` | Show |
 |---|---|
 | 401 `wrong` | "Wrong name or password", and the form again |
-| 403 `code_required`, `code_wrong` | A field for the six-digit authenticator code. Send it with the name and password |
+| 403 `code_required`, `code_wrong` | A field for the six-digit authenticator code or a recovery code. Send it with the name and password |
+| 403 `passkey_required` | The passkey button, and a field for a recovery code |
 | 403 `second_step_setup` | `error["secret"]` as text and `error["uri"]` as a QR code, then the code field |
 | 403 `password_change` | Two fields for a new password of at least `error["password_min_length"]` characters; send it as `new_password` |
 | 429 `throttled` | "Too many tries", and wait `retry_after` seconds |
@@ -72,6 +73,12 @@ Choose the next screen from the status and `error["code"]`:
 | 503 | Single sign-on is off or not answering: "try again later" |
 
 Keep the name, and the password, only for the length of one sign-in; never write them to a log or a cookie. To show a **Cancel** button, post to `ISSUER/owg/sso/challenges/ID/cancel` and send the browser to the `redirect` in the answer: the app is told the person declined.
+
+### Offer a passkey
+
+When the challenge's answer has `"passkeys": true`, show a **Sign in with a passkey** button. Your server fetches the options from `…/challenges/ID/passkey`, the browser answers them with `navigator.credentials.get`, and your server posts that answer to `…/challenges/ID/passkey/sign-in`. The [brief](/docs/api/app-builder#app-sso-page) has the exact calls.
+
+Passkeys belong to a domain. Serve your page on the parent of the issuer's host (`example.com` for `auth.example.com`), or under it, so that the same passkey also works on the issuer's own form while your page is down. Moving the page to another domain later makes every passkey useless there: people sign in with a recovery code or an administrator forgets their second step.
 
 ### The person's address
 
@@ -83,7 +90,7 @@ Give the page an address that answers 2xx while it can sign people in, and enter
 
 ## Self-service
 
-To let people change their own password and authenticator on your page, register the page as a trusted app that may ask for `owg-account`, sign the person in through it as any app does, and call `ISSUER/owg/account/password` or `ISSUER/owg/account/second-step` with their access token. The brief lists the fields and answers. Changing a password ends the person's other sign-ins.
+To let people change their own password, authenticator, passkeys and recovery codes on your page, register the page as a trusted app that may ask for `owg-account`, sign the person in through it as any app does, and call the `ISSUER/owg/account/…` addresses with their access token. The brief lists the fields and answers. Changing a password ends the person's other sign-ins.
 
 ## Show the person's apps
 

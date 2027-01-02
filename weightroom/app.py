@@ -53,7 +53,7 @@ from weightroom.model_catalogue import catalogue as model_catalogue
 from weightroom.cloud_views import accounts_view
 from weightroom.account_views import routes as account_routes, device_name, chat_models
 from weightroom import batch_views
-from weightroom import suite_apps
+from weightroom import app_logs, suite_apps
 from weightroom import web_console
 from weightroom import evaluation_views
 from weightroom.docs_views import documentation_api, documentation_page
@@ -1112,7 +1112,8 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                       "sso_restart": more.get("sso_restart") or "", "action": more.get("action") or "/sign-in",
                       "hidden": {str(key): str(value) for key, value in (more.get("hidden") or {}).items()},
                       "next": more.get("next") or "/", "name": more.get("name") or "", "wants": wants,
-                      "password": (more.get("password") or "") if wants else "", "minimum": int(more.get("minimum") or 8),
+                      "password": (more.get("password") or "") if wants else "", "passkey": bool(more.get("passkey")),
+                      "new_password": (more.get("new_password") or "") if wants == "code" else "", "minimum": int(more.get("minimum") or 8),
                       "secret": more.get("secret") or "", "restart": more.get("restart") or ""}
             title = "Sign in · " + title
         elif view == "consent":
@@ -1430,7 +1431,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         if why.get("code") == "password_change":
             return again(why["message"], wants="password", minimum=why.get('password_min_length',8))
         if why.get("code") in ("second_step_setup", "code_required", "code_wrong"):
-            return again(why["message"], wants="code", secret=why.get("secret"), uri=why.get("uri"))
+            return again(why["message"], wants="code", secret=why.get("secret"), uri=why.get("uri"), new_password=form.get("new_password", ""))
         return again(why.get("message", f"The sign-in service returned status {answer.status_code}."))
 
     async def sign_out(request: Request) -> Response:
@@ -1568,6 +1569,52 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
                  **{key: row.get(key) for key in ("state", "state_for", "detail", "version", "standards", "up_for", "took_ms")}}
                 for row in shown["rows"]]
         return JSONResponse({"rows": rows, "counts": shown["counts"], "total": shown["total"], "problems": app_problems})
+
+    async def app_logs_api(request: Request, person: Person) -> Response:
+        """`GET /api/v1/apps/logs`: what one app of the suite printed (`app`, one container's `service` or all, the newest
+        `lines` of each, or `before`/`after` seconds around `at`), for the React App logs page. Read-only.
+
+        `apps` are the apps that can be read and `services` the chosen one's containers; `truncated` says older lines were
+        left out. `problem` says why there is nothing to read, such as the log helper not being installed. `at` is an ISO
+        instant (UTC when it has no offset). Needs `restart-services`, as System logs does.
+        """
+        from weightroom.request_views import instant
+
+        if 'restart-services' not in person.can:
+            return suite_errors.error_response(403, 'forbidden', "Your account needs the restart-services ability to read apps' logs.")
+        asked = request.query_params
+        problem, moment, before, after, lines = '', None, 60.0, 15.0, 200
+        try:
+            lines = int(asked.get('lines') or 200)
+            before, after = float(asked.get('before') or 60), float(asked.get('after') or 15)
+            if not 1 <= lines <= app_logs.MOST_LINES or not all(math.isfinite(value) and value >= 0 for value in (before, after)):
+                raise ValueError
+            if asked.get('at'):
+                stated = datetime.fromisoformat(asked['at'])
+                moment = (stated if stated.tzinfo else stated.replace(tzinfo=timezone.utc)).timestamp()
+        except (ValueError, OverflowError):
+            problem = f'Ask for 1 to {app_logs.MOST_LINES} lines, a date and time, and nonnegative seconds before and after it.'
+            moment, before, after, lines = None, 60.0, 15.0, 200
+        apps, app, containers, truncated = [], asked.get('app') or '', [], False
+        try:
+            apps = app_logs.choices((await app_logs.ask({'do': 'list'}))['apps'], app_entries)
+            if app and app not in {one['name'] for one in apps}:
+                return suite_errors.error_response(404, 'not_found', 'Choose one of the apps listed.')
+            app = app or (apps[0]['name'] if apps else '')
+            if app and not problem:
+                window = {} if moment is None else {'since': max(0, moment - before), 'until': moment + after}
+                told = await app_logs.ask({'do': 'read', 'app': app, 'lines': lines, **window})
+                containers, truncated = told['containers'], told['truncated']
+        except app_logs.Unavailable as why:
+            problem = str(why)
+        services = sorted({one['service'] for one in containers})
+        service = asked.get('service') or ''
+        chosen = [one for one in containers if not service or one['service'] == service]
+        return JSONResponse({
+            'apps': apps, 'app': app, 'services': services, 'service': service, 'lines': str(lines),
+            'at': instant(moment) if moment is not None else '', 'before': before, 'after': after,
+            'truncated': truncated, 'problem': problem, 'journal': await asyncio.to_thread(app_logs.journal, chosen, app),
+        }, headers={'Cache-Control': 'no-store'})
 
     async def carry_on(method: str, path: str, key: str) -> None:
         """Ask LoadCoach for something that may take minutes, without anyone waiting for the answer."""
@@ -5892,7 +5939,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
         admin = any(ability == "superuser" or ability.startswith("manage-") for ability in user.get("can", []))
         attention = [words for when, words in (
             (user["password"] == "temporary", "It has not signed in yet to choose its own password."),
-            (person_like and admin and not user["second_step"], "It may manage others but signs in without an authenticator."),
+            (person_like and admin and not user["second_step"] and not user.get("passkeys"), "It may manage others but signs in without a second step."),
             (not person_like and not user["keys"], "It has no password and no API key, so nothing can use it."),
         ) if when and user["enabled"]]
         return {"kind": "person" if person_like else "program", "state": "disabled" if not user["enabled"] else "invited" if user["password"] == "temporary" else "active",
@@ -7413,6 +7460,7 @@ def build_app(settings: Settings, client: httpx.AsyncClient | None = None, watch
             Route("/api/v1/shell", for_api(shell_api)),
             Route("/api/v1/strip/stream", for_api(strip_api)),
             Route("/api/v1/apps", for_api(apps_api)),
+            Route("/api/v1/apps/logs", for_api(app_logs_api)),
             Route("/api/v1/users", for_api(users_api)),
             Route("/api/v1/users", for_api(add_user_api), methods=["POST"]),
             Route("/api/v1/users/{name}", for_api(change_user_api), methods=["POST"]),

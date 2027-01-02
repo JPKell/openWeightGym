@@ -505,6 +505,36 @@ Table(
     Index("observation_trace", "trace_id", "owner_id", "at"),
 )
 Table(
+    "passkey_requests",
+    ACCOUNTS,
+    Column("hash", TEXT(), nullable=False),
+    Column("purpose", TEXT(), nullable=False),
+    Column("expires", DOUBLE_PRECISION(precision=53), nullable=False),
+    PrimaryKeyConstraint("hash", name="pk_passkey_requests"),
+)
+Table(
+    "passkeys",
+    ACCOUNTS,
+    Column("id", TEXT(), nullable=False),
+    Column("account", TEXT(), nullable=False),
+    Column("domain", TEXT(), nullable=False),
+    Column("public_key", TEXT(), nullable=False),
+    Column("counter", BIGINT(), nullable=False),
+    Column("name", TEXT(), nullable=False),
+    Column("created", DOUBLE_PRECISION(precision=53), nullable=False),
+    Column("last_used", DOUBLE_PRECISION(precision=53), nullable=True),
+    PrimaryKeyConstraint("id", name="pk_passkeys"),
+    Index("ix_passkeys_account", "account"),
+)
+Table(
+    "recovery_codes",
+    ACCOUNTS,
+    Column("hash", TEXT(), nullable=False),
+    Column("account", TEXT(), nullable=False),
+    PrimaryKeyConstraint("hash", name="pk_recovery_codes"),
+    Index("ix_recovery_codes_account", "account"),
+)
+Table(
     "responses",
     ACCOUNTS,
     Column("id", TEXT(), nullable=False),

@@ -25,11 +25,13 @@ import json
 import math
 import secrets
 import struct
+import threading
 import time
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
 from pathlib import Path
 
 from db import DatabaseSource, database, local_path, migrate
@@ -37,6 +39,7 @@ from db.schemas import USERS
 
 from loadcoach.suite_crypto import PREFIX, SealedWithoutKey, open_value, totp_keyring
 from loadcoach.groups import EVERYTHING, NAME, NOTHING, Group, Groups, adjusted, check_own, limited
+from loadcoach.second_factors import SecondFactors, is_recovery
 from loadcoach.preferences import DEFAULTS as CHOICES, validate as validate_choices
 
 # What a person may choose for themselves, and what each is until they choose. These are about
@@ -76,27 +79,47 @@ def key_identity(verifier: str) -> str:
     return hashlib.sha256(('suite-key-attribution:' + verifier).encode()).hexdigest()
 
 
+# Argon2id with 64 MiB, 3 passes and 1 lane: what the suite's sign-on plan chose (docs/sso-hardening-plan.md, decision 35).
+ARGON2 = {"memory_cost": 64 * 1024, "iterations": 3, "lanes": 1}
+EARLIER = "scrypt$"  # how a hash made before Argon2id begins
+_hashing = threading.BoundedSemaphore(4)  # each takes 64 MiB, so a burst of sign-ins waits its turn instead of filling memory
+
+
 def hash_password(password: str) -> str:
-    """Passwords are short and guessable, so they get a deliberately slow, salted hash."""
-    salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=1, maxmem=2**26, dklen=32)
-    return f"scrypt$15$8$1${salt.hex()}${digest.hex()}"
+    """Passwords are short and guessable, so they get a deliberately slow, salted hash that also needs memory."""
+    from cryptography.hazmat.primitives.kdf.argon2 import Argon2id  # here, since a plugin's runtime has this module without the library
+
+    with _hashing:
+        return Argon2id(salt=secrets.token_bytes(16), length=32, **ARGON2).derive_phc_encoded(password.encode())
 
 
 def check_password(stored: str, password: str) -> bool:
-    """True if `password` matches a hash made by hash_password. For the control node to use."""
-    try:
-        scheme, log_n, r, p, salt, digest = stored.split("$")
-        again = hashlib.scrypt(
-            password.encode(), salt=bytes.fromhex(salt), n=2 ** int(log_n), r=int(r), p=int(p), maxmem=2**26, dklen=32
-        )
-    except ValueError:
-        return False
-    return scheme == "scrypt" and secrets.compare_digest(again.hex(), digest)
+    """True if `password` matches a hash made by hash_password, or by the scrypt one before it. For the control node to use."""
+    from cryptography.exceptions import InvalidKey
+    from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
+
+    with _hashing:
+        if not stored.startswith(EARLIER):
+            try:
+                Argon2id.verify_phc_encoded(password.encode(), stored)
+            except (InvalidKey, ValueError):
+                return False
+            return True
+        try:
+            _, log_n, r, p, salt, digest = stored.split("$")
+            again = hashlib.scrypt(
+                password.encode(), salt=bytes.fromhex(salt), n=2 ** int(log_n), r=int(r), p=int(p), maxmem=2**26, dklen=32
+            )
+        except ValueError:
+            return False
+        return secrets.compare_digest(again.hex(), digest)
 
 
-# What a wrong name is checked against, so that it takes as long to refuse as a wrong password does.
-NOBODY = hash_password(secrets.token_urlsafe(16))
+@cache
+def nobody() -> str:
+    """What a wrong name is checked against, so that it takes as long to refuse as a wrong password does."""
+    return hash_password(secrets.token_urlsafe(16))
+
 
 from loadcoach.setting_catalog import default_for
 TRIES = default_for('turnstile', 'sign_in_max_failures')
@@ -169,6 +192,9 @@ class Users:
         self.seal_seeds()
         from loadcoach.sign_in import FailureCounter
         self.failures = FailureCounter(self.db, self.security_setting)
+        nobody()  # made now, so that the first wrong name is not slower than the rest
+        self.factors = SecondFactors(self.db)  # passkeys and recovery codes
+        self.passkey_domain: Callable[[], str | None] = lambda: None  # single sign-on says which; without it no passkey works
 
     def security_setting(self, name):
         """Read the current policy at use; standalone account stores use catalogue defaults."""
@@ -486,12 +512,12 @@ class Users:
                 return throttled(remaining)
             return SignInRefused(status, code, message)
 
-        account_query = "SELECT grp, password, must_change, totp, identity FROM users WHERE name = ? AND enabled <> 0"
+        account_query = "SELECT grp, password, must_change, totp, identity, own FROM users WHERE name = ? AND enabled <> 0"
         with self.db:
             row = self.db.execute(account_query, (name,)).fetchone()
         stored = row[1] if row and row[1] else None
         # The slow hash runs on another thread, so that everyone else's requests are not held up by it.
-        if not await asyncio.to_thread(check_password, stored or NOBODY, password) or not stored:
+        if not await asyncio.to_thread(check_password, stored or nobody(), password) or not stored:
             raise wrong(401, "wrong", "Wrong name or password.")
         # Hashing yields to account edits: a disabled, replaced or changed account must
         # authenticate again using its current credentials and second-step settings.
@@ -502,16 +528,25 @@ class Users:
             raise wrong(401, "wrong", "Wrong name or password.")
         if remaining := self.failures.remaining(name,address,now):
             raise throttled(remaining)
-        group_name, _, must_change, stored, _ = row
+        group_name, _, must_change, stored, identity, own = row
         group = self.groups.get(group_name, NOTHING)
 
-        if group.second_step:
+        # An authenticator someone set up is asked for whether or not their group or role requires one.
+        asked = self.second_step_required(name, group_name, own) or bool(stored and not stored.startswith("pending:"))
+        recovery = code if code is not None and is_recovery(code) else None
+        step = None
+        if asked and recovery is not None:
+            if not self.factors.holds(identity, recovery):
+                raise wrong(403, "code_wrong", "That recovery code is not right, or was already used.")
+        elif asked:
             try:
                 secret, pending = self.opened(stored)
             except SealedWithoutKey:
                 raise SignInRefused(503, "second_step_unavailable",
                                     "Sign-in with an authenticator is unavailable here: its key is missing.") from None
             if not secret or pending:
+                if self.has_passkey(identity):
+                    raise SignInRefused(403, "passkey_required", "Sign in with your passkey, or enter one of your recovery codes.")
                 # Not set up yet. The password was right, so hand over a secret for their app.
                 # It counts as set up the first time a code made from it comes back.
                 secret = secret or base64.b32encode(secrets.token_bytes(20)).decode()
@@ -524,7 +559,7 @@ class Users:
                 self.db.commit()
                 note(second_step="confirm")
             if code is None:
-                raise SignInRefused(403, "code_required", "Enter the code from your authenticator app.")
+                raise SignInRefused(403, "code_required", "Enter the code from your authenticator app, or a recovery code.")
             step = step_of(secret, code, now)
             if step is None or step <= self.used.get(name, 0):  # wrong, or the same code a second time
                 raise wrong(403, "code_wrong", "That code is not right. Wait for the next one and try again.")
@@ -533,14 +568,37 @@ class Users:
             minimum = self.security_setting('password_min_length')
             if not isinstance(new_password, str) or len(new_password) < minimum or new_password == password:
                 raise SignInRefused(403, "password_change", f"Choose a password of your own, at least {minimum} characters.")
+            self.check_password_length(new_password)
+
+        # Only now is the code used up, so that being asked to choose a password does not cost a code.
+        if recovery is not None and asked:
+            if not self.factors.use(identity, recovery):
+                raise wrong(403, "code_wrong", "That recovery code is not right, or was already used.")
+            note(recovery_code="used", recovery_codes_left=self.factors.recovery_codes_left(identity))
+        elif step is not None:
+            self.used[name] = step
+        if must_change and new_password is not None:
             self.change(name, password=new_password)
             note(password=True)
-
-        if group.second_step:
-            # Only now is the code used up, so that being asked to choose a password does not cost a code.
-            self.used[name] = step
         self.failures.succeeded(name,address)
-        return group, bool(group.second_step)
+        return group, asked
+
+    def has_passkey(self, identity: str) -> bool:
+        """Whether this account has a passkey that works on the sign-in page as it is set now."""
+        domain = self.passkey_domain()
+        return bool(domain and self.factors.passkeys(identity, domain))
+
+    def second_step_required(self, name: str, group_name: str | None = None, own: str | None = None) -> bool:
+        """Whether this account may not sign in with a password alone: its group says so, or it administers and the site says so."""
+        if group_name is None:
+            row = self.db.execute("SELECT grp, own FROM users WHERE name = ?", (name,)).fetchone()
+            if row is None:
+                return False
+            group_name, own = row
+        if self.groups.get(group_name, NOTHING).second_step:
+            return True
+        person = self.user(name, group_name, own) if self.security_setting("admin_second_step") else None
+        return person is not None and any(one == "superuser" or one.startswith("manage-") for one in person.group.can)
 
     def sealed(self, secret: str, pending: bool = False) -> str:
         """An authenticator seed as it is stored: encrypted when there is a key, `pending:` before it is confirmed."""
@@ -599,10 +657,24 @@ class Users:
 
     def remove_second_step(self, name: str) -> None:
         """Forget one's own authenticator, unless one's group requires it."""
-        row = self.db.execute("SELECT grp FROM users WHERE name = ?", (name,)).fetchone()
-        if row and self.groups.get(row[0], NOTHING).second_step:
-            raise ValueError("Your group requires an authenticator. Set up a new one instead of removing it.")
-        self.change(name, second_step=False)
+        identity = self.identity(name) or ""
+        others = self.has_passkey(identity)
+        if not others and self.second_step_required(name):
+            raise ValueError("Your account needs a second step. Add a passkey before removing your authenticator.")
+        with self.db:
+            self.db.execute("UPDATE users SET totp = NULL WHERE name = ?", (name,))
+            if not others:
+                self.factors.forget(identity)
+
+    def remove_passkey(self, name: str, identifier: str) -> bool:
+        """Forget one of one's own passkeys, unless it is the last second step of an account that needs one."""
+        identity = self.identity(name) or ""
+        row = self.db.execute("SELECT totp FROM users WHERE name = ?", (name,)).fetchone()
+        authenticator = bool(row and row[0] and not row[0].startswith("pending:"))
+        last = not authenticator and len(self.factors.passkeys(identity)) == 1
+        if last and self.second_step_required(name):
+            raise ValueError("Your account needs a second step. Add another passkey or an authenticator before removing this one.")
+        return self.factors.remove_passkey(identity, identifier)
 
     def end_sessions(self, name: str, but: str | None = None) -> None:
         """End every sign-in of this user, except the session key `but` if one is given."""
@@ -623,6 +695,27 @@ class Users:
         self.change(name, password=password, must_change=True)
         self.end_sessions(name)
         return password
+
+    def retire_earlier_passwords(self) -> list[str]:
+        """Make every account whose password is still on the earlier hash choose a new one, and give their names.
+
+        Such a password serves once more, to choose the new one. Every sign-in of those accounts ends now, in the console and
+        in every app, and so does what apps kept to act for them while they are away. API keys are not passwords and stay.
+        An account is done once: it is marked, and its next password gets the present hash.
+        """
+        with self.db:
+            found = self.db.execute("SELECT name, identity FROM users WHERE password LIKE ? AND must_change = 0", (EARLIER + "%",)).fetchall()
+            shared = {"sso_sessions", "sso_refresh", "sso_codes", "sso_offline_grants"} <= set(self.db.database.tables(self.db))
+            for name, identity in found:
+                self.db.execute("UPDATE users SET must_change = ? WHERE name = ?", (True, name))
+                self.db.execute("DELETE FROM keys WHERE user = ? AND kind='session'", (name,))
+                if shared:
+                    self.db.execute("DELETE FROM sso_refresh WHERE session IN (SELECT id FROM sso_sessions WHERE account=?) OR offline IN "
+                                    "(SELECT id FROM sso_offline_grants WHERE account=?)", (identity, identity))
+                    self.db.execute("DELETE FROM sso_codes WHERE session IN (SELECT id FROM sso_sessions WHERE account=?)", (identity,))
+                    self.db.execute("DELETE FROM sso_sessions WHERE account=?", (identity,))
+                    self.db.execute("DELETE FROM sso_offline_grants WHERE account=?", (identity,))
+        return sorted(name for name, _ in found)
 
     def forget_sessions(self) -> None:
         """Remove session keys that have ended. They no longer work either way; this only tidies."""
@@ -649,7 +742,7 @@ class Users:
         email: str | None = None,
     ):
         """Change what is given. `must_change` marks the password as one the user must replace at
-        their next sign-in. `second_step=False` forgets their authenticator, so it is set up anew.
+        their next sign-in. `second_step=False` forgets their authenticator, passkeys and recovery codes, to set up anew.
         `own` replaces what the account may do that differs from its group; empty takes it all away.
         `email` is the address single sign-on gives apps; empty forgets it."""
         if group is not None and group not in self.groups:
@@ -679,10 +772,12 @@ class Users:
                                 "(SELECT client_id FROM sso_apps WHERE account=?)", (identity, identity))
             if second_step is False:
                 self.db.execute("UPDATE users SET totp = NULL WHERE name = ?", (name,))
+                self.factors.forget(self.identity(name) or "")
 
     def remove(self, name: str) -> None:
         """Delete the account and its account/key spending allowances."""
         with self.db:
+            self.factors.forget(self.identity(name) or "")
             self.db.execute("DELETE FROM spending_allowances WHERE scope='user' AND subject=?", (self.identity(name),))
             for (verifier,) in self.db.execute('SELECT hash FROM keys WHERE user=?', (name,)).fetchall():
                 self.db.execute("DELETE FROM spending_allowances WHERE scope='key' AND subject=?", (key_identity(verifier),))
@@ -714,14 +809,16 @@ class Users:
                 "enabled": bool(enabled),
                 "password": "temporary" if has and temporary else bool(has),
                 "second_step": bool(secret and not secret.startswith("pending:")),
+                "passkeys": passkeys,
                 "sessions": sessions.get(name, 0),
                 "keys": keys.get(name, []),
                 "own": json.loads(own) if own else {},  # what the account has that differs from its group
                 "can": sorted(self.user(name, group, own).group.can),  # and so, everything it may do
                 "email": email or "",
             }
-            for name, group, enabled, has, temporary, secret, own, email in self.db.execute(
-                "SELECT name, grp, enabled, password IS NOT NULL, must_change, totp, own, email FROM users"
+            for name, group, enabled, has, temporary, secret, own, email, passkeys in self.db.execute(
+                "SELECT name, grp, enabled, password IS NOT NULL, must_change, totp, own, email,"
+                " (SELECT COUNT(*) FROM passkeys WHERE account = users.identity) FROM users"
                 " WHERE CAST(? AS TEXT) IS NULL OR name = ? ORDER BY name",
                 (only, only),
             )

@@ -36,6 +36,7 @@ MIGRATED: tuple[str, ...] = (
     "/alerts",
     "/allowances",
     "/apps",
+    "/apps/logs",
     "/batches",
     "/benchmarks/runs",
     "/benchmarks/manage",
@@ -196,6 +197,7 @@ def allowed(path: str, can: Iterable[str]) -> bool:
 REQUIRES: dict[str, tuple[str, str]] = {
     "/alerts": ("manage-settings", "You may not read operational alerts."),
     "/apps": ("manage-settings", "You may not see the suite's apps."),
+    "/apps/logs": ("restart-services", "Your account needs the restart-services ability to read apps' logs."),
     "/benchmarks/manage": ("manage-settings", "Your account may not manage benchmark settings."),
     "/compute-nodes": ("manage-settings", "Compute node settings require manage-settings."),
     "/databases": ("manage-settings", "You may not inspect databases."),

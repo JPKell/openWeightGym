@@ -1100,7 +1100,7 @@ What is recorded:
 | `user` | `added`, `changed`, `renamed`, `removed`, `key-added`, `key-removed` | `name`, and what changed. `via` is `sign-in` for a password chosen or an authenticator set up while signing in |
 | `user` | `signed-in`, `signed-out`, `session-ended`, `sessions-ended` | `hours`, `at_front_from` |
 | `sso` | `signed-in` (the password was checked), `app-signed-in` (an app was given its tokens, each time), `signed-out`, `session-revoked` | `app`, `via`, `second_step` |
-| `sso` | `refused`, `client-refused`, `token-refused`, `token-revoked`, `consented`, `consent-refused`, `offline-granted`, `offline-revoked` | `app`, `why`, `client_id` for an unknown app |
+| `sso` | `refused`, `client-refused`, `token-refused`, `token-revoked`, `consented`, `consent-refused`, `offline-granted`, `offline-revoked`, `signing-key-replaced` | `app`, `why`, `client_id` for an unknown app |
 | `sso` | `app-registered`, `app-changed`, `app-removed`, `secret-regenerated`, `access-changed` | `name` or `group`, and the settings or `apps` |
 | `sign-in` | `throttled`, `unlocked` | `retry_after`, `client_address` |
 | `telephone` | `signed-in`, `refused`: a call let in as an account, or not | `number` (its label), `from_number` (masked), `why` |
@@ -1348,8 +1348,8 @@ Neither keys nor passwords are stored. Only hashes are.
 
 - **A key** is long and random, so nobody can guess it, and one fast hash (SHA-256) is enough.
   It is hashed on every request and looked up by that hash.
-- **A password** is short and guessable, so it gets a deliberately slow, salted hash (scrypt)
-  that makes guessing expensive. Setting one takes a noticeable fraction of a second.
+- **A password** is short and guessable, so it gets a deliberately slow, salted hash (Argon2id,
+  64 MiB and 3 passes) that makes guessing expensive. Setting one takes a noticeable fraction of a second.
 
 **LoadCoach never checks a password.** It only keeps the hash. See the next part for why.
 

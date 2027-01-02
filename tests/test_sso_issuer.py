@@ -417,3 +417,110 @@ def test_the_issuer_pages_sign_in_and_ask_consent_under_the_strict_policy(issuer
         chromium.close()
     shown = browser.get(authorize(client_id=shy.client_id, prompt="login"), follow_redirects=False)
     assert shown.headers["referrer-policy"] == "same-origin" and shown.headers["x-frame-options"] == "DENY"
+
+
+def test_a_passkey_signs_in_on_the_issuers_own_form(issuer, desk):  # noqa: F811
+    """While the sign-in page is down, a passkey made there works on the fallback form, which is under the same domain."""
+    from test_passkeys import Device
+
+    browser, users, landing, app, _, told = issuer
+    told |= {"sso_sign_in_page": "https://example/sign-in", "sso_sign_in_page_health": ""}
+    face, phone, sso = browser.app.state.issuer, Device(origin=ISSUER), desk[1].front.state.sso.passkeys
+    made = sso.start_adding(users.identity("pat"), "pat")
+    sso.add(users.identity("pat"), phone.make(made), "Phone")
+
+    async def down(address):
+        return False
+
+    face.healthy, face.told = down, (0.0, {})
+    form = browser.get(authorize(client_id=app.client_id), follow_redirects=False)
+    state = front_helpers.issuer_state(form.text)
+    challenge = state["hidden"]["challenge"]
+    url, own = ISSUER + "/oauth/passkey", {"origin": ISSUER}
+    elsewhere = browser.post(url, json={"challenge": challenge}, headers={"origin": "https://evil.example"})
+    options = browser.post(url, json={"challenge": challenge}, headers=own).json()["options"]
+    signed = browser.post(url, json={"challenge": challenge, "credential": phone.answer(options)}, headers=own)
+    again = browser.post(url, json={"challenge": challenge, "credential": phone.answer(options)}, headers=own)
+    back = browser.get(signed.json()["redirect_to"], follow_redirects=False)
+
+    assert state["passkey"] is True and elsewhere.status_code == 403 and options["rpId"] == "example"
+    assert signed.status_code == 200 and "code=" in back.headers["location"]
+    assert again.status_code == 404 and browser.post(url, content=b"[1]", headers=own).status_code == 400
+
+
+def test_the_own_form_keeps_a_new_password_while_it_asks_for_a_code(issuer):
+    """Someone who must choose a password and enter a code is asked for each once."""
+    import time
+
+    from loadcoach.users import code_at
+
+    browser, users, _, app, _, told = issuer
+    told["sso_sign_in_page"] = ""
+    browser.app.state.issuer.told = (0.0, {})
+    users.change("pat", password="first password", must_change=True)
+    secret = users.start_second_step("pat")
+    users.confirm_second_step("pat", code_at(secret, int(time.time() // 30) - 1))
+    read = lambda page: front_helpers.issuer_state(page.text)  # noqa: E731
+    state = read(browser.get(authorize(client_id=app.client_id), follow_redirects=False))
+    fields = {**state["hidden"], "name": "pat", "password": "first password"}
+    send = lambda **more: browser.post(ISSUER + "/oauth/sign-in", data={**fields, **more}, headers={"origin": ISSUER}, follow_redirects=False)  # noqa: E731
+    code = code_at(secret, int(time.time() // 30))
+    assert read(send())["wants"] == "code"
+    assert read(send(code=code))["wants"] == "password"
+    asked = read(send(new_password="a battery staple", new_again="a battery staple"))
+    assert asked["wants"] == "code" and asked["new_password"] == "a battery staple"
+    assert send(code=code, new_password=asked["new_password"], new_again=asked["new_password"]).status_code == 303
+
+
+def test_a_locked_password_check_tells_the_sign_in_page_how_long(issuer):
+    """The issuer passes `Retry-After` on."""
+    browser, _, landing, app, _, _ = issuer
+    sent = browser.get(authorize(client_id=app.client_id), follow_redirects=False)
+    challenge = parse_qs(urlsplit(sent.headers["location"]).query)["challenge"][0]
+    for _ in range(30):
+        answer = browser.post(f"{ISSUER}/owg/sso/challenges/{challenge}/sign-in", headers=landing, json={"name": "pat", "password": "wrong"})
+        if answer.status_code == 429:
+            break
+    assert int(answer.headers["retry-after"]) > 0
+
+
+def test_a_real_browser_makes_a_passkey_and_signs_in_with_it(issuer, desk):  # noqa: F811
+    """Chromium, with a virtual authenticator, reads the server's options and answers the issuer's own form."""
+    from playwright.sync_api import sync_playwright
+
+    browser, users, _, app, _, told = issuer
+    told["sso_sign_in_page"] = ""
+    browser.app.state.issuer.told = (0.0, {})
+    passkeys, account_id = desk[1].front.state.sso.passkeys, users.identity("pat")
+    arrived = []
+
+    def answer(route):
+        if route.request.url.startswith(BACK):
+            arrived.append(route.request.url)
+            return route.fulfill(status=200, body="in")
+        asked = route.request
+        said = browser.request(asked.method, asked.url, content=asked.post_data_buffer, follow_redirects=False,
+                               headers={name: value for name, value in asked.headers.items() if name in ("content-type", "origin")})
+        if "location" in said.headers:  # a fulfilled redirect is not intercepted again, so the page goes on by itself
+            return route.fulfill(status=200, content_type="text/html", body=f"<script>location.replace({json.dumps(said.headers['location'])})</script>")
+        return route.fulfill(status=said.status_code, body=said.content, headers={
+            name: value for name, value in said.headers.items() if name in ("content-type", "content-security-policy")})
+
+    with sync_playwright() as driver:
+        chromium = driver.chromium.launch()
+        page = chromium.new_page()
+        page.set_default_timeout(8000)
+        page.route("**/*", answer)
+        devtools = page.context.new_cdp_session(page)
+        devtools.send("WebAuthn.enable")
+        devtools.send("WebAuthn.addVirtualAuthenticator", {"options": {
+            "protocol": "ctap2", "transport": "internal", "hasResidentKey": True, "hasUserVerification": True,
+            "isUserVerified": True, "automaticPresenceSimulation": True}})
+        page.goto(authorize(client_id=app.client_id))
+        made = page.evaluate("""async (options) => (await navigator.credentials.create(
+            {publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options)})).toJSON()""", passkeys.start_adding(account_id, "pat"))
+        passkeys.add(account_id, made, "Laptop")
+        page.get_by_role("button", name="Sign in with a passkey").click()
+        page.wait_for_url(BACK + "**")
+        chromium.close()
+    assert "code=" in arrived[0] and users.factors.passkeys(account_id)[0]["last_used"]

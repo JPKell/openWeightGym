@@ -295,11 +295,36 @@
     },
     "type": "object"
    },
+   "Own.passkey": {
+    "additionalProperties": false,
+    "properties": {
+     "action": {},
+     "credential": {},
+     "id": {},
+     "name": {},
+     "password": {}
+    },
+    "type": "object"
+   },
    "Own.password": {
     "additionalProperties": false,
     "properties": {
      "new_password": {},
      "password": {}
+    },
+    "type": "object"
+   },
+   "Own.recovery.code": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {}
+    },
+    "type": "object"
+   },
+   "Passkey.sign.in": {
+    "additionalProperties": false,
+    "properties": {
+     "credential": {}
     },
     "type": "object"
    },
@@ -749,6 +774,26 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/owg/account/passkeys": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Own.passkey"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Add a passkey (`start`, then `finish` with the browser's answer) or `remove` one. Starting and removing prove the password."
+   }
+  },
   "/owg/account/password": {
    "post": {
     "requestBody": {
@@ -769,6 +814,26 @@
     "summary": "Change one's own password, proving the current one. Other shared sign-ins end; this one stays."
    }
   },
+  "/owg/account/recovery-codes": {
+   "post": {
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Own.recovery.code"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Ten new single-use recovery codes, shown this once, in place of any before them. Proves the password."
+   }
+  },
   "/owg/account/second-step": {
    "post": {
     "requestBody": {
@@ -787,6 +852,16 @@
      }
     },
     "summary": "Set up, confirm or remove one's own authenticator, proving the current password."
+   }
+  },
+  "/owg/account/sign-in": {
+   "get": {
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "How this person signs in: their authenticator, passkeys and how many recovery codes are left. No secrets."
    }
   },
   "/owg/assets": {
@@ -1403,6 +1478,56 @@
      }
     },
     "summary": "The person chose not to sign in."
+   }
+  },
+  "/owg/sso/challenges/{id}/passkey": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "What the browser needs to answer this challenge with a passkey."
+   }
+  },
+  "/owg/sso/challenges/{id}/passkey/sign-in": {
+   "post": {
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Passkey.sign.in"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "default": {
+      "description": "See the app-builder brief for response shapes and errors."
+     }
+    },
+    "summary": "Check a passkey's answer; on success, where to send the browser."
    }
   },
   "/owg/sso/challenges/{id}/sign-in": {

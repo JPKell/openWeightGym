@@ -155,7 +155,7 @@ def user_command(users: Users, action: str, arguments: list[str], log: Log | Non
     elif action == "forget-code":
         users.change(name, second_step=False)
         note("changed", name=name, second_step=False)
-        print(f"{name}'s authenticator is forgotten. If their group asks for a code, they set one up at their next sign-in.")
+        print(f"{name}'s authenticator, passkeys and recovery codes are forgotten. If a second step is required of them, they set one up at their next sign-in.")
 
 
 def import_users(users: Users, file: Path) -> list[list[str]]:
@@ -791,6 +791,27 @@ def user_seeds(
         kind = "key " + bare.split(":")[1] if bare.startswith(PREFIX) else "plain text"
         kinds[kind] = kinds.get(kind, 0) + 1
     typer.echo("Seeds: " + (", ".join(f"{count} {kind}" for kind, count in sorted(kinds.items())) or "none"))
+
+
+@users_cli.command("signing-keys")
+def user_signing_keys(
+    ctx: typer.Context,
+    rotate: Annotated[bool, typer.Option("--rotate", help="Let the next key sign now. Nobody is signed out.")] = False,
+    leaked: Annotated[bool, typer.Option("--leaked", help="A key may have leaked: let the next key sign now, and stop publishing the earlier ones at once.")] = False,
+) -> None:
+    """The keys single sign-on signs with: their ids and ages, and replacing them ahead of time."""
+    from turnstile.sso_keys import Signer
+
+    _, users, log = opened(ctx)
+    if users is None:
+        raise ValueError("Run weightroom user signing-keys on the control node.")
+    signer = Signer((Path(ctx.find_root().params["config"]).parent / "../keys").resolve())
+    if (rotate or leaked) and (kid := signer.rotate(leaked=leaked)):
+        log.add("sso", "signing-key-replaced", "command-line", kid=kid, why="leaked" if leaked else "asked")
+    rows = [["KEY", "STATE", "SINCE"]]
+    for state, key in signer.keys.items():
+        rows.append([key.kid, state, datetime.fromtimestamp(key.created).astimezone().isoformat(timespec="seconds")])
+    table(rows)
 
 
 @users_cli.command("show")

@@ -128,12 +128,12 @@ class Cursor:
         """Delegate unsupported attributes to the wrapped object."""
         return getattr(self._cursor, name)
 
-    def fetchone(self):
+    def fetchone(self) -> Any:
         """Return the next result row, or None after the cursor is exhausted."""
         with self._lock:
             return self._cursor.fetchone()
 
-    def fetchall(self):
+    def fetchall(self) -> list[Any]:
         """Return all remaining result rows."""
         with self._lock:
             return self._cursor.fetchall()

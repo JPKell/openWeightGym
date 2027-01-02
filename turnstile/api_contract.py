@@ -147,6 +147,9 @@ def code_fields():
         'Sign-in page sign-in': api.names(api.SignIn),
         'Own password': api.names(api.OwnPassword),
         'Own authenticator': api.names(api.OwnSecondStep),
+        'Passkey sign-in': api.names(api.PasskeySignIn),
+        'Own passkey': api.names(api.OwnPasskeys),
+        'Own recovery code': api.names(api.OwnRecoveryCodes),
         'Token request': set(constant('turnstile/sso_routes.py', 'TOKEN_FIELDS')),
     }
 
@@ -218,6 +221,9 @@ BODY_CONTRACTS = {
     '/owg/extractions/{id}/review': ('Extraction review',),
     '/owg/account/password': ('Own password',),
     '/owg/account/second-step': ('Own authenticator',),
+    '/owg/account/passkeys': ('Own passkey',),
+    '/owg/account/recovery-codes': ('Own recovery code',),
+    '/owg/sso/challenges/{id}/passkey/sign-in': ('Passkey sign-in',),
 }
 
 

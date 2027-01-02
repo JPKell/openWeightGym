@@ -95,6 +95,29 @@ def signed_in(caller, log: Log, handler):
     return checked
 
 
+async def password_refused(users: Users, log: Log, request: Request, user: User, password: object, message: str, code: str | None = None) -> Response | None:
+    """The refusal unless `password` is this signed-in person's own, or None.
+
+    Wrong ones are counted as at sign-in, under the same limits. They are counted for the account alone, not for an address:
+    a stolen sign-in cannot go on guessing, and cannot keep the owner from signing in either.
+    """
+    where = f"password check {user.identity or user.name}"
+    left = users.failures.remaining(user.name, where)
+    if not left:
+        stored = users.password_hash(user.name)
+        right: bool = bool(stored) and await asyncio.to_thread(partial(check_password, str(stored), str(password)))
+        if right:
+            users.failures.succeeded(user.name, where)
+            return None
+        left = users.failures.failed(user.name, where)
+        if not left:
+            return error(403, message, code)
+    log.add("sign-in", "throttled", user.name, address(request), retry_after=left, path=request.url.path)
+    refused = error(429, "Too many wrong passwords. Try again later.", "throttled")
+    refused.headers["Retry-After"] = str(left)
+    return refused
+
+
 def audited(log: Log, handler: Callable[..., Awaitable[Response]], who: Callable[[Request], User | None] = lambda request: None, *,
             must: bool = True) -> Callable[..., Awaitable[Response]]:
     """Wrap a handler that changes accounts, groups, keys or app access, so that no change or refused try goes unrecorded.
@@ -448,10 +471,11 @@ def routes(users: Users, log: Log, caller, ask_compute, roles_for, outside=lambd
             return error(400, "group is a name, enabled is true or false, password is text, "
                               "second_step can only be set to false, temporary_password only to true.")  # fmt: skip
         own = user.name == name
-        if password and own and (stored := users.password_hash(name)):
+        if password and own and users.password_hash(name):
             # A sign-in that fell into the wrong hands must not be enough to change the password.
-            if not await asyncio.to_thread(check_password, stored, str(asked.get("current_password"))):
-                return error(403, "Your current password is incorrect. Enter it again to change your password.")
+            if denied := await password_refused(users, log, request, user, asked.get("current_password"),
+                                                "Your current password is incorrect. Enter it again to change your password."):
+                return denied
         try:
             users.change(name, group, enabled, password, must_change=not own, second_step=asked.get("second_step"), own=asked.get("own"),
                          email=asked["email"].strip() if "email" in asked else None)

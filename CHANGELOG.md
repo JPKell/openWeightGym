@@ -4,8 +4,21 @@ The app's own releases. Newest first. Deployment is `owg update; owg restart`.
 
 ## Unreleased
 
+**Before updating:** everyone with a password is signed out once and must choose a new password at the next sign-in. API keys keep working. Apps' offline access is granted again by signing in to them. An earlier version cannot check the new passwords: after `owg rollback`, set one with `weightroom user password NAME`.
+
+- Passwords are hashed with Argon2id (64 MiB, 3 passes). A password still on the earlier scrypt hash serves once more, to choose its replacement; that account's sign-ins and apps' offline access end when Turnstile starts (`user` `password-expired` in the Event log).
+- Passkeys: people sign in without a password on the sign-in page and on the issuer's own form. `POST /owg/sso/challenges/{id}/passkey` and `…/passkey/sign-in`; adding and removing them at `/owg/account/passkeys`; `GET /owg/account/sign-in` lists what someone has.
+- Ten single-use recovery codes (`POST /owg/account/recovery-codes`) stand in for a lost passkey or authenticator.
+- **Settings → Security → Administrators need a second step** (off by default) requires a passkey or an authenticator of everyone who may manage something.
+- Fixed: an authenticator someone set up of their own accord was never asked for at sign-in unless their group required it. It is asked for now.
+- Fixed: the issuer's and console's own sign-in forms went round in circles for someone who had to enter a code and choose a new password.
+- The issuer's signing key is replaced every 90 days without signing anyone out, and is encrypted where authenticator seeds are. `weightroom user signing-keys` lists the keys; `--rotate` and `--leaked` replace them at once.
+- Administrators' **Forget their authenticator** is now **Forget their second step**, and removes passkeys and recovery codes too.
+- Changing one's own password or authenticator locks after too many wrong current passwords, under the same limits as signing in (`429` `throttled` with `Retry-After`). The lock is the account's own and does not stop the person signing in.
 - The Event log records what it left out: each app a person enters, also when they were already signed in (`sso` `app-signed-in`); a wrong app secret (`client-refused`) and a token an app revokes (`token-revoked`); a password chosen or an authenticator set up during sign-in; a phone call let in or refused (`telephone` `signed-in`, `refused`); and every refused try to change accounts, groups, keys or app access (`refused` `403`, with who, what and why).
 - Accounts, groups, keys and app access are not changed while the Event log cannot be written: the answer is `503` with `audit_unavailable`. Signing in, ending a sign-in, changing one's own password and the `weightroom` command keep working.
+
+- **Apps → Logs** shows what each app of the suite printed, in the same explorer as System logs: by app and container, searched, filtered by level and around a moment. It needs **restart-services** and the log helper on the front machine (galaxy-standards `ops/app-logs/setup.sh`); `compose.yaml` gives Weight Room's container the helper's socket, never Docker's.
 
 ## 1.0.4 (2026-12-31)
 

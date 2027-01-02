@@ -83,7 +83,7 @@ def test_pin_hashing_three_attempts_and_idempotent_retry(admission):
     number['callers'] = {'mode': 'pin', 'entries': []}
     asyncio.run(store.set_pin(number['number'], '684297'))
     verifier = users.db.execute('SELECT verifier FROM telephone_pins').fetchone()[0]
-    assert verifier.startswith('scrypt$') and '684297' not in verifier
+    assert verifier.startswith('$argon2id$') and '684297' not in verifier
     response = send()
     assert '<Gather' in response.text and not app.state.phone_calls
     for attempt in range(3):
@@ -162,7 +162,7 @@ def test_caller_admin_endpoints_do_not_export_pin_hashes_or_plaintext(admission)
     assert post(action='add_caller', number='+15555550123', caller_number='+15555550999', caller_account='person', caller_note='Owner').status_code == 200
     result = send.panel.get('/loadcoach/telephone', headers=send.owner)
     assert result.json()['telephone']['numbers'][0]['pin_saved']
-    assert '903728' not in result.text and 'scrypt$' not in result.text
+    assert '903728' not in result.text and 'argon2id' not in result.text
     assert post(action='remove_caller', number='+15555550123', caller_number='+15555550999').status_code == 200
     assert post(action='remove_pin', number='+15555550123').status_code == 200
     assert not store.pin_saved('+15555550123')
